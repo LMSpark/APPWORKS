@@ -7,13 +7,15 @@ import { createLowcodeProjectGateways, lowcodeApi, lowcodeCatalogRuntimeDataSpac
  readLowcodeCatalogRuntimeRequestScope, verifyLowcodeNativeApplicationPlan } from '../lowcode-runtime'
 import { APPLICATION_CATALOG_PROJECT_ID } from '@/services/application-scope'
 import { readRepositoryScenarioText } from '../resources/repository/scenarios/resource'
-import { LowcodeDataSpaceAssembler, resolveLowcodeCommandBinding, type LowcodeDataSpaceAssembly } from './lowcode-data-space-assembler'
+import { LowcodeDataSpaceAssembler, resolveLowcodeCommandBinding, type LowcodeDataSpaceAssemblerInput, type LowcodeDataSpaceAssembly } from './lowcode-data-space-assembler'
 import {createRuntimeCommandBindings} from './lowcode-runtime-command-bindings'
 import { isRecord } from '@spark-appworks/spark-utils'
 import { ProjectWorkspace, ScenarioDefinitionRecords, ScenarioDefinitionResource, ScenarioViewConfig, DataSpaceReferenceLayoutResource, ProjectToolResource, type PageRuntimeSource, type ProjectBlueprintTreeData } from '@spark-appworks/spark-project-model'
 import {lowcodeDataSpaceLayout} from './lowcode-data-space-layout'
 import {DataSet,parseRuntimeDataSetPlanFile,type DataViewFilterTree} from '@spark-appworks/spark-data'
-import {readRuntimeDataSetPlan} from './runtime-data-set-plan-file'
+import {readRuntimeDataSetPlan,runtimePlanResourceTableNames} from './runtime-data-set-plan-file'
+import {createWorkflowScenarioBindings} from '../resources/structured-config/workflow-definition/execution/runtime-bindings'
+import {LOWCODE_FILE_RESOURCE_REGISTRY} from '../resources/repository/file-resource-registry'
 import {bindWechatChannelsAccounts} from '@/platform-adapters/resources/integration/mp-open/channels-accounts-resource'
 import {LowcodeDataSpaceMetadata} from './lowcode-data-space-metadata'
 import {LowcodeModelRelationAdapter} from './lowcode-model-relation-adapter'
@@ -430,7 +432,26 @@ export async function assembleLowcodeRuntimeDataSetPlan(input: Readonly<{
  getPage?: ApiModelRuleHost['getPage']
 }>): Promise<DataSet> {
  const plan = parseRuntimeDataSetPlanFile(input.text, input.scenarioId)
- const {dataSpace} = executionScopeOf(input.projectId)
+ input.assertCurrent()
+ const {dataSpace, readScope} = executionScopeOf(input.projectId)
+ let resourceOwners: Pick<LowcodeDataSpaceAssemblerInput, 'fileExecutors' | 'commandBindings'> = {}
+ if (plan.resources) {
+  const expected = runtimePlanResourceTableNames(input.scenarioId)
+  if (plan.resources.length !== expected.length || plan.resources.some(resource => !expected.includes(resource.tableName))) {
+   throw new Error('RUNTIME_DATA_SET_PLAN_RESOURCES: 场景资源身份不匹配')
+  }
+  const tables = Object.fromEntries(plan.resources.map(({tableName, ...definition}) => [tableName, definition]))
+  const config = new ScenarioViewConfig(input.scenarioId, JSON.stringify({scenarioId: input.scenarioId,tables}))
+  const commands = createWorkflowScenarioBindings({config,http:lowcodeHttp,readScope,assertCurrent:input.assertCurrent})
+  for (const resource of plan.resources) {
+   const registered = resource.resourceType === 'file'
+    ? LOWCODE_FILE_RESOURCE_REGISTRY.some(entry => entry.tableName === resource.tableName && entry.resourceId === resource.resourceId)
+    : Boolean(resolveLowcodeCommandBinding(commands.commandBindings, resource.resourceId))
+   if (!registered) throw new Error(`RUNTIME_DATA_SET_PLAN_RESOURCES: ${resource.tableName} 缺少匹配的资源 owner`)
+  }
+  resourceOwners = {...commands,fileExecutors:createLowcodeFileResourceExecutors({applicationId:input.projectId,api:lowcodeApi.design,
+   fileUpload:lowcodeDesignFileUpload,assertCurrent:input.assertCurrent})}
+ }
  const formalInput = {designScenarioId: DATA_SPACE_DESIGN_FORM_KEY, dataSpaceId: input.scenarioId,
   assertCurrent: input.assertCurrent}
  const [space, models] = await Promise.all([
@@ -438,7 +459,8 @@ export async function assembleLowcodeRuntimeDataSetPlan(input: Readonly<{
   dataSpace.design.readModelBatch({...formalInput, metaNames: [...new Set(plan.models.map(model => model.metaName))]}),
  ])
  input.assertCurrent()
- const result = new LowcodeDataSpaceAssembler(dataSpace.runtime, lowcodeHttp).assembleRuntimePlan({plan, space, models, ...(input.configureViews ? {configureViews: input.configureViews} : {})})
+ const result = new LowcodeDataSpaceAssembler(dataSpace.runtime, lowcodeHttp).assembleRuntimePlan({plan, space, models,
+  ...resourceOwners, ...(input.configureViews ? {configureViews: input.configureViews} : {})})
  try {
   registerApiModelRules(result.dataSet,{...(input.getPage?{getPage:input.getPage}:{}),assertCurrent:input.assertCurrent})
   registerNavigationHostModelRules(result.dataSet)

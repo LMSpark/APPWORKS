@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { RequestConfig } from '@spark-appworks/spark-utils'
 import {readFileSync} from 'node:fs'
 import {defineComponent, h} from 'vue'
 import {createMemoryHistory, createRouter} from 'vue-router'
@@ -6,11 +7,12 @@ import {PageRuntimePool} from '../../../../packages/spark-app/src/router/page-ru
 import {createPageToolPublicationManifest} from '@/services/project/page-tool-publication'
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import { DATA_SPACE_DESIGN_FORM_KEY, LowcodeApiError } from '@/platform-adapters/api'
-import { DataSet, DataViewFilter } from '@spark-appworks/spark-data'
+import { assertRuntimeDataSetPlanViewDefaults, buildRuntimeDataSetPlan, DataSet, DataViewFilter, parseRuntimeDataSetPlanFile } from '@spark-appworks/spark-data'
 import { PageRuntime, PageTool, ScenarioViewConfig, ProjectToolResource, ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
 import {cacheScenarioModels} from './cache/cache-scenario.fixture'
 import agentWorkflowConfig from '../../../../config/pages/shared/agent-workflow-files/pagedata.json'
+import workflowEditorConfig from '../../../../config/pages/structured-config/workflow-editor/pagedata.json'
 
 const mocks = vi.hoisted(() => ({
   readRequestScope: vi.fn(),
@@ -30,8 +32,8 @@ vi.mock('@/platform-adapters/lowcode-runtime', async () => {
   const {DataSpaceRuntimeApi} = await import('@spark-appworks/spark-data')
   const {HttpClientBase} = await import('@spark-appworks/spark-utils')
   class NoRequest extends HttpClientBase {
-    protected override async executeRequest() {
-      const response = await mocks.request()
+    protected override async executeRequest(config: RequestConfig) {
+      const response = await mocks.request(config)
       if (response) return response
       throw new Error('unexpected business request')
     }
@@ -223,6 +225,140 @@ describe('loadLowcodeRuntimeScenario', () => {
       mocks.request.mockReset()
       mocks.prepareRequest.mockReset()
     }
+  })
+
+  it('reopens the complete registered workflow editor with model queries and resource owners', async () => {
+    const scenarioConfig = workflowEditorConfig
+    const {scenarioId, tables} = scenarioConfig
+    const models = Object.values(tables).flatMap(table => {
+      if (!('modelBinding' in table)) return []
+      const {modelId: id, modelName: name} = table.modelBinding
+      const names = [...new Set(Object.values(table.views).flatMap(view => view.queryConfig.fields))]
+      const primaryKey = name === '_Base_ParamList' ? 'parid' : 'rowid'
+      return [{id, name, metaName: name, sourceName: name, sourceId: 'DB', sourceType: 'table', primaryKey,
+        businessMain: false, raw: {}, fields: names.map(field => ({
+          id: `${id}:${field}`, modelId: id, name: field, canonicalName: field, type: 'string', primaryKey: field === primaryKey,
+          description: '', output: true, computed: false, order: 0, orderType: '', raw: {},
+        }))}]
+    })
+    const resourceTableNames = ['WorkflowLayout', 'WorkflowExecution']
+    const planInput = {
+      scenarioId, space: {rowid: scenarioId, Name: scenarioId}, relations: [],
+      models: models.map(model => ({rowid: model.id, Name: model.metaName, Type: '数据库表'})),
+      fields: models.flatMap(model => model.fields.map(field => ({rowid: field.id, dataModelId: model.id, type: 'dataModel',
+        Name: field.name, FieldType: field.type, IsOutput: 1, IsPKey: field.primaryKey ? 1 : 0}))),
+      scenarioConfig, resourceTableNames,
+    }
+    const plan = buildRuntimeDataSetPlan(planInput)
+    expect(plan.schemaVersion).toBe(2)
+    expect(plan.views).toHaveLength(37)
+    const text = JSON.stringify(plan)
+    expect(parseRuntimeDataSetPlanFile(text, scenarioId).resources).toEqual(plan.resources)
+    expect(() => parseRuntimeDataSetPlanFile(JSON.stringify({...plan, schemaVersion: 1}))).toThrow('未知字段 resources')
+    expect(() => parseRuntimeDataSetPlanFile(JSON.stringify({...plan, resources: [...(plan.resources ?? []), ...(plan.resources ?? [])]})))
+      .toThrow('表名冲突')
+    expect(() => assertRuntimeDataSetPlanViewDefaults({scenarioId, scenarioConfig, resourceTableNames})).toThrow('资源与工作场景不一致')
+    expect(() => assertRuntimeDataSetPlanViewDefaults({scenarioId, scenarioConfig, resourceTableNames, plan})).not.toThrow()
+    expect(() => assertRuntimeDataSetPlanViewDefaults({scenarioId, scenarioConfig, resourceTableNames,
+      plan: {...plan, views: plan.views.slice(1)}})).toThrow('发布视图与工作场景不一致')
+    const modelTable = tables.Base_DataModel
+    const revisedInput = {...planInput, scenarioConfig: {...scenarioConfig, tables: {...tables,
+      Base_DataModel: {...modelTable, views: {default: modelTable.views.default}},
+    }}}
+    expect(() => assertRuntimeDataSetPlanViewDefaults({...revisedInput, plan})).toThrow('发布视图集合与工作场景不一致')
+    expect(() => assertRuntimeDataSetPlanViewDefaults({...revisedInput, plan: buildRuntimeDataSetPlan(revisedInput)})).not.toThrow()
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+    const sha256 = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+    mocks.readRequestScope.mockReturnValue(scope('published-token', 'APP'))
+    mocks.readSpaceDefinition.mockResolvedValue({dataSpaceId: scenarioId, name: scenarioId})
+    mocks.readModelBatch.mockResolvedValue(models)
+    mocks.readTextFile.mockResolvedValueOnce(text).mockResolvedValueOnce('{}')
+    const command = {
+      projectId: 'APP', scenarioId,
+      source: {mode: 'published' as const, sourceRevision: 'manifest-proof', publicationRef: 'r=1;s=1;t=1;m=1', scenarioIds: [scenarioId]},
+      dataset: {scenarioId, fileName: `${scenarioId}.dataset.json`, sha256, sourceRevision: plan.contentHash},
+    }
+    const newCall = (workflowId: string) => new PageRuntime({pageId:'workflow-design-page', scenarioIds:[scenarioId],
+      scenarioInputs:{[scenarioId]:{workflowId}}, loadScenario:()=>loadLowcodeRuntimeScenario(command)})
+    const first = newCall('FLOW-1'), second = newCall('FLOW-2')
+    try {
+      await first.load()
+      const opened = first.getDataSet(scenarioId)
+      if (!opened) throw Error('Missing reopened workflow Dataset')
+      expect(mocks.request).not.toHaveBeenCalled()
+      expect(mocks.readTextFile).toHaveBeenCalledTimes(1)
+      const definition = opened.getView('Base_WorkflowDefinition', 'default')
+      const declared = tables.Base_WorkflowDefinition.views.default
+      expect(definition).toMatchObject({primaryKey: 'rowid', autoLoad: true, autoSelectFirst: false,
+        isMultiSelect: false, queryContext: {workflowId: 'FLOW-1'}, filterExpression: declared.filterExpression,
+        queryConfig: expect.objectContaining({fields: declared.queryConfig.fields})})
+      expect(opened.getView('View_TblList', 'sourceCandidates')).toMatchObject({autoCurrentFirst: false,
+        valueField: 'rowid', labelField: 'tblname', sortExpression: [{field: 'rowid', direction: 'asc'}]})
+      expect(opened.getView('WorkflowExecution', 'default')?.primaryKey).toBe('commandId')
+      const layout = opened.getView('WorkflowLayout', 'default')
+      expect(layout?.primaryKey).toBe('workflowId')
+      if (!layout) throw Error('Missing reopened layout')
+      await expect(layout.requestRefresh()).resolves.toMatchObject({success:true})
+      expect(mocks.readTextFile).toHaveBeenLastCalledWith({appType:'designfile',customPath:'SysForm',fileName:'FLOW-1.json'})
+      expect(layout.currentRow?.['content']).toBe('{}')
+      mocks.readTextFile.mockRejectedValueOnce(new LowcodeApiError(404, 'layout missing'))
+      await expect(layout.requestRefresh()).resolves.toMatchObject({success:true})
+      expect(layout.currentRow).toBeNull()
+      mocks.readTextFile.mockRejectedValueOnce(new LowcodeApiError(403, 'layout denied'))
+      await expect(layout.requestRefresh()).resolves.toMatchObject({success:false})
+      expect(mocks.request).not.toHaveBeenCalled()
+      mocks.readTextFile.mockResolvedValueOnce(text)
+      await second.load()
+      const secondDefinition = second.getDataSet(scenarioId)?.getView('Base_WorkflowDefinition', 'default')
+      if (!definition || !secondDefinition) throw Error('Missing formal workflow definition view')
+      expect(secondDefinition).not.toBe(definition)
+      const read = (rowid: string) => ({status: 200, statusText: 'OK', headers: {},
+        data: {Code: 200, Result: {primaryKeyField: 'rowid', allowAdd: false, lingma_sys_key: 'table',
+          data: {Items: [{rowid, lingma_sys_key: 'row', lingma_sys_params: {r: [], e: [], h: [], m: [], d: false}}], Count: 1}}}})
+      mocks.request.mockResolvedValueOnce(read('FLOW-1')).mockResolvedValueOnce(read('FLOW-2'))
+      for (const view of [definition, secondDefinition]) {
+        await expect(view.requestRefresh()).resolves.toMatchObject({success:true})
+      }
+      expect(mocks.request).toHaveBeenCalledTimes(2)
+      for (const [index, workflowId] of ['FLOW-1','FLOW-2'].entries()) {
+        expect(mocks.request.mock.calls[index]?.[0]).toMatchObject({data:{Table:[{
+          Name: 'Base_WorkflowDefinition',
+          inputParams: [expect.objectContaining({Name:'workflowId',Value:workflowId})],
+          Fields: declared.queryConfig.fields.map(Name=>expect.objectContaining({Name})),
+        }]}})
+        expect(JSON.stringify(mocks.request.mock.calls[index]?.[0]?.data?.Table[0]?.Filter)).toContain(workflowId)
+      }
+
+      const scopedConfig = {...scenarioConfig, tables: {...tables, Base_WorkflowDefinition: {
+        ...tables.Base_WorkflowDefinition, views: {...tables.Base_WorkflowDefinition.views, default: {
+          ...declared, scopeFilter: {field:'sysid',operator:'eq',value:'APP'},
+        }},
+      }}}
+      const scopedPlan = buildRuntimeDataSetPlan({...planInput, scenarioConfig: scopedConfig})
+      const scopedText = JSON.stringify(scopedPlan)
+      const scopedDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(scopedText))
+      const scopedHash = Array.from(new Uint8Array(scopedDigest), byte => byte.toString(16).padStart(2, '0')).join('')
+      mocks.readTextFile.mockResolvedValueOnce(scopedText)
+      const scopedCall = new PageRuntime({pageId:'workflow-design-page', scenarioIds:[scenarioId],
+        scenarioInputs:{[scenarioId]:{workflowId:'FLOW-3'}}, loadScenario:()=>loadLowcodeRuntimeScenario({
+          ...command, dataset:{...command.dataset, sha256:scopedHash, sourceRevision:scopedPlan.contentHash},
+        })})
+      try {
+        await scopedCall.load()
+        const scoped = scopedCall.getDataSet(scenarioId)?.getView('Base_WorkflowDefinition', 'default')
+        if (!scoped) throw Error('Missing scoped workflow definition view')
+        mocks.request.mockResolvedValue(read('FLOW-3'))
+        await expect(scoped.requestRefresh()).resolves.toMatchObject({success:true})
+        await scoped.setFilter({field:'rowid',operator:'eq',value:'REPLACEMENT'})
+        await scoped.setFilter(undefined)
+        const filters = mocks.request.mock.calls.slice(2).map(([request]) => JSON.stringify(request.data.Table[0].Filter))
+        expect(filters).toHaveLength(3)
+        for (const filter of filters) expect(filter).toContain('sysid')
+        expect(filters[0]).toContain('FLOW-3')
+        expect(filters[1]).toContain('REPLACEMENT')
+        expect(filters[2]).not.toContain('rowid')
+      } finally { scopedCall.dispose(); mocks.request.mockReset() }
+    } finally { first.dispose(); second.dispose() }
   })
 
   it('reopens an independently proved Plan only after a current FileResource read', async () => {

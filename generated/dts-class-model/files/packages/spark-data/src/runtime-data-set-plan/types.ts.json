@@ -7,14 +7,16 @@
     "sourceFile": "packages/spark-data/src/runtime-data-set-plan/types.ts",
     "packageName": "@spark-appworks/spark-data",
     "modulePath": "runtime-data-set-plan/types",
-    "jsdoc": "@module @spark-appworks/spark-data:runtime-data-set-plan/types\n职责：定义后端独立 Dataset Plan 的 schemaVersion 1 JSON 合约。\n边界：文件只描述数据空间结构，不承载 rows、权限凭据、运行草稿或页面工具文件。\nAI用途：生成或验证 `{scenarioId}.dataset.json` 时，沿此唯一文件合同读写。",
+    "jsdoc": "@module @spark-appworks/spark-data:runtime-data-set-plan/types\n职责：定义独立 Dataset Plan 的版本化 JSON 合约。\n边界：文件只描述数据空间结构，不承载 rows、权限凭据、运行草稿或页面工具文件。\nAI用途：生成或验证 `{scenarioId}.dataset.json` 时，沿此唯一文件合同读写。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
+      "RuntimeDataSetPlanResource",
       "RuntimeDataSetPlanDependencyEmptyValueMode",
       "RuntimeDataSetPlanDependency",
       "RuntimeDataSetPlanInputParam",
       "RuntimeDataSetPlanModel",
       "RuntimeDataSetPlanModelField",
+      "RuntimeDataSetPlanModelViewOptions",
       "RuntimeDataSetPlanView",
       "RuntimeDataSetPlanViewFieldDisplay",
       "RuntimeDataSetPlanViewField",
@@ -23,6 +25,104 @@
     ]
   },
   "$defs": {
+    "RuntimeDataSetPlanResource": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "RuntimeDataSetPlanResource",
+      "properties": {
+        "tableName": {
+          "type": "string"
+        },
+        "resourceType": {
+          "enum": [
+            "file",
+            "command"
+          ]
+        },
+        "resourceId": {
+          "type": "string"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "const": "string"
+              },
+              "isPrimaryKey": {
+                "enum": [
+                  false,
+                  true
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "type"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "views": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "autoLoad": {
+                "const": false
+              },
+              "commitMode": {
+                "const": "staged"
+              },
+              "autoCurrentFirst": {
+                "enum": [
+                  false,
+                  true
+                ]
+              },
+              "queryContext": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {
+                  "const": ""
+                }
+              },
+              "queryConfig": {
+                "type": "object",
+                "properties": {
+                  "pagination": {
+                    "const": "none"
+                  }
+                },
+                "required": [
+                  "pagination"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "autoLoad",
+              "commitMode",
+              "queryContext"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "tableName",
+        "resourceType",
+        "resourceId",
+        "columns",
+        "views"
+      ],
+      "additionalProperties": false
+    },
     "RuntimeDataSetPlanDependencyEmptyValueMode": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "RuntimeDataSetPlanDependencyEmptyValueMode",
@@ -277,11 +377,220 @@
       ],
       "additionalProperties": false
     },
+    "RuntimeDataSetPlanModelViewOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "RuntimeDataSetPlanModelViewOptions",
+      "properties": {
+        "queryContext": {
+          "$ref": "../types.ts.json#/$defs/DataViewQueryContext"
+        },
+        "scopeFilter": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "operator": {
+                  "$ref": "../query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterOperator"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "../query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterJsonValue"
+                      }
+                    },
+                    {
+                      "$ref": "../query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterJsonObject"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "field",
+                "operator"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "logic": {
+                  "enum": [
+                    "and",
+                    "or"
+                  ]
+                },
+                "filters": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "../query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterTree"
+                  }
+                }
+              },
+              "required": [
+                "logic",
+                "filters"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "filterExpression": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "operator": {
+                  "$ref": "../query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterOperator"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "../query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterJsonValue"
+                      }
+                    },
+                    {
+                      "$ref": "../query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterJsonObject"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "field",
+                "operator"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "logic": {
+                  "enum": [
+                    "and",
+                    "or"
+                  ]
+                },
+                "filters": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "../query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterTree"
+                  }
+                }
+              },
+              "required": [
+                "logic",
+                "filters"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "sortExpression": {
+          "$ref": "../types.ts.json#/$defs/SortExpression"
+        },
+        "autoLoad": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "autoCurrentFirst": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "autoSelectFirst": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "selectionDelimiter": {
+          "type": "string"
+        },
+        "valueField": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "labelField": {
+          "type": "string"
+        },
+        "commitMode": {
+          "enum": [
+            "immediate",
+            "staged"
+          ]
+        },
+        "queryConfig": {
+          "type": "object",
+          "properties": {
+            "fields": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "maxRows": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "RuntimeDataSetPlanView": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "title": "RuntimeDataSetPlanView",
       "properties": {
+        "options": {
+          "$ref": "#/$defs/RuntimeDataSetPlanModelViewOptions"
+        },
         "id": {
           "type": "string"
         },
@@ -542,7 +851,16 @@
       "title": "RuntimeDataSetPlanFile",
       "properties": {
         "schemaVersion": {
-          "const": 1
+          "enum": [
+            2,
+            1
+          ]
+        },
+        "resources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RuntimeDataSetPlanResource"
+          }
         },
         "kind": {
           "const": "spark.runtimeDataSetPlan"
@@ -690,8 +1008,52 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-23T15:49:06.156Z",
+  "generatedAt": "2026-11-28T09:03:57.213Z",
   "models": {
+    "RuntimeDataSetPlanResource": {
+      "name": "RuntimeDataSetPlanResource",
+      "jsdoc": "可重开的资源声明，执行器、工作流身份和命令状态由新实例注入。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    tableName: string;\n    resourceType: 'file' | 'command';\n    resourceId: string;\n    columns: ReadonlyArray<Readonly<{\n        name: string;\n        type: 'string';\n        isPrimaryKey?: boolean;\n    }>>;\n    views: Readonly<Record<string, Readonly<{\n        autoLoad: false;\n        commitMode: 'staged';\n        autoCurrentFirst?: boolean;\n        queryContext: Readonly<Record<string, ''>>;\n        queryConfig?: Readonly<{\n            pagination: 'none';\n        }>;\n    }>>>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    tableName: string;\n    resourceType: 'file' | 'command';\n    resourceId: string;\n    columns: ReadonlyArray<Readonly<{\n        name: string;\n        type: 'string';\n        isPrimaryKey?: boolean;\n    }>>;\n    views: Readonly<Record<string, Readonly<{\n        autoLoad: false;\n        commitMode: 'staged';\n        autoCurrentFirst?: boolean;\n        queryContext: Readonly<Record<string, ''>>;\n        queryConfig?: Readonly<{\n            pagination: 'none';\n        }>;\n    }>>>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "tableName",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "resourceType",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "resourceId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "columns",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "views",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
     "RuntimeDataSetPlanDependencyEmptyValueMode": {
       "name": "RuntimeDataSetPlanDependencyEmptyValueMode",
       "jsdoc": "依赖值为空时的查询策略，与 reference Dataset Plan 文件一致。",
@@ -1019,21 +1381,51 @@
         }
       }
     },
-    "RuntimeDataSetPlanView": {
-      "name": "RuntimeDataSetPlanView",
-      "jsdoc": "Plan 中单个命名 DataView 的查询与依赖配置。",
+    "RuntimeDataSetPlanModelViewOptions": {
+      "name": "RuntimeDataSetPlanModelViewOptions",
+      "jsdoc": "v2 的静态模型视图配置，保留原查询、首查和选择合同。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 命名 DataView 正式 ID。 */\n    id: string;\n    /** 设计态代码。 */\n    code: string;\n    /** 视图名称。 */\n    name: string;\n    /** 视图说明。 */\n    description: string;\n    /** 所属模型 ID。 */\n    dataModelId: string;\n    /** 是否模型默认视图。 */\n    isDefault: boolean;\n    /** 查询输出类型。 */\n    outputType: string;\n    /** 后端 Filter JSON；GetDependValue 由 spark-data 物化。 */\n    filter: string;\n    /** 当前视图的源字段依赖。 */\n    dependencies: readonly RuntimeDataSetPlanDependency[];\n    /** 树查询父字段。 */\n    parentField: string;\n    /** 树查询子节点标记字段。 */\n    hasChildField: string;\n    /** 树查询类型。 */\n    selfType: string;\n    /** 树查询根值。 */\n    topValue: string;\n    /** 视图缓存策略。 */\n    cacheType: string;\n    /** 查询分页模式；缺省兼容既有 paged Plan。 */\n    pagination: 'paged' | 'none';\n    /** 是否逐页读取完整后端集合。 */\n    allPages: boolean;\n    /** 初始页码；非分页视图忽略。 */\n    page: number;\n    /** 每页行数；非分页视图忽略。 */\n    pageSize: number;\n}>",
+        "declarationTypeText": "Readonly<Pick<ViewMetadata, 'queryContext' | 'scopeFilter' | 'filterExpression' | 'sortExpression' | 'autoLoad' | 'autoCurrentFirst' | 'autoSelectFirst' | 'selectionDelimiter' | 'valueField' | 'labelField' | 'commitMode'> & {\n    queryConfig?: Readonly<Pick<NonNullable<ViewMetadata['queryConfig']>, 'fields' | 'maxRows'>>;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    /** 命名 DataView 正式 ID。 */\n    id: string;\n    /** 设计态代码。 */\n    code: string;\n    /** 视图名称。 */\n    name: string;\n    /** 视图说明。 */\n    description: string;\n    /** 所属模型 ID。 */\n    dataModelId: string;\n    /** 是否模型默认视图。 */\n    isDefault: boolean;\n    /** 查询输出类型。 */\n    outputType: string;\n    /** 后端 Filter JSON；GetDependValue 由 spark-data 物化。 */\n    filter: string;\n    /** 当前视图的源字段依赖。 */\n    dependencies: readonly RuntimeDataSetPlanDependency[];\n    /** 树查询父字段。 */\n    parentField: string;\n    /** 树查询子节点标记字段。 */\n    hasChildField: string;\n    /** 树查询类型。 */\n    selfType: string;\n    /** 树查询根值。 */\n    topValue: string;\n    /** 视图缓存策略。 */\n    cacheType: string;\n    /** 查询分页模式；缺省兼容既有 paged Plan。 */\n    pagination: 'paged' | 'none';\n    /** 是否逐页读取完整后端集合。 */\n    allPages: boolean;\n    /** 初始页码；非分页视图忽略。 */\n    page: number;\n    /** 每页行数；非分页视图忽略。 */\n    pageSize: number;\n}>",
+            "typeText": "Readonly<Pick<ViewMetadata, 'queryContext' | 'scopeFilter' | 'filterExpression' | 'sortExpression' | 'autoLoad' | 'autoCurrentFirst' | 'autoSelectFirst' | 'selectionDelimiter' | 'valueField' | 'labelField' | 'commitMode'> & {\n    queryConfig?: Readonly<Pick<NonNullable<ViewMetadata['queryConfig']>, 'fields' | 'maxRows'>>;\n}>",
             "targetName": "Readonly"
           }
         ],
         "members": {
           "attributes": [
+            {
+              "name": "queryConfig",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "RuntimeDataSetPlanView": {
+      "name": "RuntimeDataSetPlanView",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    /** 旧 Plan 缺省时沿原编译语义。 */\n    options?: RuntimeDataSetPlanModelViewOptions;\n    /** 命名 DataView 正式 ID。 */\n    id: string;\n    /** 设计态代码。 */\n    code: string;\n    /** 视图名称。 */\n    name: string;\n    /** 视图说明。 */\n    description: string;\n    /** 所属模型 ID。 */\n    dataModelId: string;\n    /** 是否模型默认视图。 */\n    isDefault: boolean;\n    /** 查询输出类型。 */\n    outputType: string;\n    /** 后端 Filter JSON；GetDependValue 由 spark-data 物化。 */\n    filter: string;\n    /** 当前视图的源字段依赖。 */\n    dependencies: readonly RuntimeDataSetPlanDependency[];\n    /** 树查询父字段。 */\n    parentField: string;\n    /** 树查询子节点标记字段。 */\n    hasChildField: string;\n    /** 树查询类型。 */\n    selfType: string;\n    /** 树查询根值。 */\n    topValue: string;\n    /** 视图缓存策略。 */\n    cacheType: string;\n    /** 查询分页模式；缺省兼容既有 paged Plan。 */\n    pagination: 'paged' | 'none';\n    /** 是否逐页读取完整后端集合。 */\n    allPages: boolean;\n    /** 初始页码；非分页视图忽略。 */\n    page: number;\n    /** 每页行数；非分页视图忽略。 */\n    pageSize: number;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    /** 旧 Plan 缺省时沿原编译语义。 */\n    options?: RuntimeDataSetPlanModelViewOptions;\n    /** 命名 DataView 正式 ID。 */\n    id: string;\n    /** 设计态代码。 */\n    code: string;\n    /** 视图名称。 */\n    name: string;\n    /** 视图说明。 */\n    description: string;\n    /** 所属模型 ID。 */\n    dataModelId: string;\n    /** 是否模型默认视图。 */\n    isDefault: boolean;\n    /** 查询输出类型。 */\n    outputType: string;\n    /** 后端 Filter JSON；GetDependValue 由 spark-data 物化。 */\n    filter: string;\n    /** 当前视图的源字段依赖。 */\n    dependencies: readonly RuntimeDataSetPlanDependency[];\n    /** 树查询父字段。 */\n    parentField: string;\n    /** 树查询子节点标记字段。 */\n    hasChildField: string;\n    /** 树查询类型。 */\n    selfType: string;\n    /** 树查询根值。 */\n    topValue: string;\n    /** 视图缓存策略。 */\n    cacheType: string;\n    /** 查询分页模式；缺省兼容既有 paged Plan。 */\n    pagination: 'paged' | 'none';\n    /** 是否逐页读取完整后端集合。 */\n    allPages: boolean;\n    /** 初始页码；非分页视图忽略。 */\n    page: number;\n    /** 每页行数；非分页视图忽略。 */\n    pageSize: number;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "options",
+              "jsdoc": "旧 Plan 缺省时沿原编译语义。",
+              "readable": true,
+              "writable": false
+            },
             {
               "name": "id",
               "jsdoc": "命名 DataView 正式 ID。",
@@ -1388,11 +1780,11 @@
       "jsdoc": "后端生成的独立 Runtime Dataset Plan 根合同。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 独立 Plan schema 版本。 */\n    schemaVersion: typeof RUNTIME_DATA_SET_PLAN_SCHEMA_VERSION;\n    /** 独立 Plan 文件类型。 */\n    kind: typeof RUNTIME_DATA_SET_PLAN_KIND;\n    /** Base_DataSet.rowid。 */\n    scenarioId: string;\n    /** 数据空间名称。 */\n    name: string;\n    /** 数据空间说明。 */\n    description: string;\n    /** 数据空间类型。 */\n    type: string;\n    /** 后端生成时间。 */\n    savedAt: string;\n    /** 后端稳定结构哈希。 */\n    contentHash: string;\n    /** 文件导出来源。 */\n    source: Readonly<{\n        /** 原数据空间 ID。 */\n        dataSetId: string;\n        /** 固定导出域。 */\n        exportedFrom: 'data-space-design';\n        /** 设计布局文件名；运行时不读取布局。 */\n        graphFile: string;\n    }>;\n    /** 运行入参定义。 */\n    inputParams: readonly RuntimeDataSetPlanInputParam[];\n    /** 正式模型投影。 */\n    models: readonly RuntimeDataSetPlanModel[];\n    /** 模型字段投影。 */\n    modelFields: readonly RuntimeDataSetPlanModelField[];\n    /** 命名 DataView。 */\n    views: readonly RuntimeDataSetPlanView[];\n    /** DataView 字段投影。 */\n    viewFields: readonly RuntimeDataSetPlanViewField[];\n    /** 字段值输入级联；query 级联由 view.dependencies 编码。 */\n    fieldCascades: readonly DataViewFieldCascade[];\n    /** 稳定模型关系。 */\n    relations: readonly RuntimeDataSetPlanRelation[];\n    /** 设计关系边摘要，不替代 relations。 */\n    linkage: Readonly<{\n        /** 模型关系链接。 */\n        edges: ReadonlyArray<Readonly<{\n            /** 父模型 ID。 */\n            parentModelId: string;\n            /** 子模型 ID。 */\n            childModelId: string;\n            /** 关系类型。 */\n            depType: string;\n            /** 过滤表达式。 */\n            filter: string;\n            /** 固定运行触发方式。 */\n            trigger: 'current';\n        }>>;\n    }>;\n}>",
+        "declarationTypeText": "Readonly<{\n    /** 独立 Plan schema 版本。 */\n    schemaVersion: typeof RUNTIME_DATA_SET_PLAN_SCHEMA_VERSION | typeof RUNTIME_DATA_SET_PLAN_RESOURCE_VERSION;\n    /** v2 资源表；v1 不携带此成员。 */\n    resources?: readonly RuntimeDataSetPlanResource[];\n    /** 独立 Plan 文件类型。 */\n    kind: typeof RUNTIME_DATA_SET_PLAN_KIND;\n    /** Base_DataSet.rowid。 */\n    scenarioId: string;\n    /** 数据空间名称。 */\n    name: string;\n    /** 数据空间说明。 */\n    description: string;\n    /** 数据空间类型。 */\n    type: string;\n    /** 后端生成时间。 */\n    savedAt: string;\n    /** 后端稳定结构哈希。 */\n    contentHash: string;\n    /** 文件导出来源。 */\n    source: Readonly<{\n        /** 原数据空间 ID。 */\n        dataSetId: string;\n        /** 固定导出域。 */\n        exportedFrom: 'data-space-design';\n        /** 设计布局文件名；运行时不读取布局。 */\n        graphFile: string;\n    }>;\n    /** 运行入参定义。 */\n    inputParams: readonly RuntimeDataSetPlanInputParam[];\n    /** 正式模型投影。 */\n    models: readonly RuntimeDataSetPlanModel[];\n    /** 模型字段投影。 */\n    modelFields: readonly RuntimeDataSetPlanModelField[];\n    /** 命名 DataView。 */\n    views: readonly RuntimeDataSetPlanView[];\n    /** DataView 字段投影。 */\n    viewFields: readonly RuntimeDataSetPlanViewField[];\n    /** 字段值输入级联；query 级联由 view.dependencies 编码。 */\n    fieldCascades: readonly DataViewFieldCascade[];\n    /** 稳定模型关系。 */\n    relations: readonly RuntimeDataSetPlanRelation[];\n    /** 设计关系边摘要，不替代 relations。 */\n    linkage: Readonly<{\n        /** 模型关系链接。 */\n        edges: ReadonlyArray<Readonly<{\n            /** 父模型 ID。 */\n            parentModelId: string;\n            /** 子模型 ID。 */\n            childModelId: string;\n            /** 关系类型。 */\n            depType: string;\n            /** 过滤表达式。 */\n            filter: string;\n            /** 固定运行触发方式。 */\n            trigger: 'current';\n        }>>;\n    }>;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    /** 独立 Plan schema 版本。 */\n    schemaVersion: typeof RUNTIME_DATA_SET_PLAN_SCHEMA_VERSION;\n    /** 独立 Plan 文件类型。 */\n    kind: typeof RUNTIME_DATA_SET_PLAN_KIND;\n    /** Base_DataSet.rowid。 */\n    scenarioId: string;\n    /** 数据空间名称。 */\n    name: string;\n    /** 数据空间说明。 */\n    description: string;\n    /** 数据空间类型。 */\n    type: string;\n    /** 后端生成时间。 */\n    savedAt: string;\n    /** 后端稳定结构哈希。 */\n    contentHash: string;\n    /** 文件导出来源。 */\n    source: Readonly<{\n        /** 原数据空间 ID。 */\n        dataSetId: string;\n        /** 固定导出域。 */\n        exportedFrom: 'data-space-design';\n        /** 设计布局文件名；运行时不读取布局。 */\n        graphFile: string;\n    }>;\n    /** 运行入参定义。 */\n    inputParams: readonly RuntimeDataSetPlanInputParam[];\n    /** 正式模型投影。 */\n    models: readonly RuntimeDataSetPlanModel[];\n    /** 模型字段投影。 */\n    modelFields: readonly RuntimeDataSetPlanModelField[];\n    /** 命名 DataView。 */\n    views: readonly RuntimeDataSetPlanView[];\n    /** DataView 字段投影。 */\n    viewFields: readonly RuntimeDataSetPlanViewField[];\n    /** 字段值输入级联；query 级联由 view.dependencies 编码。 */\n    fieldCascades: readonly DataViewFieldCascade[];\n    /** 稳定模型关系。 */\n    relations: readonly RuntimeDataSetPlanRelation[];\n    /** 设计关系边摘要，不替代 relations。 */\n    linkage: Readonly<{\n        /** 模型关系链接。 */\n        edges: ReadonlyArray<Readonly<{\n            /** 父模型 ID。 */\n            parentModelId: string;\n            /** 子模型 ID。 */\n            childModelId: string;\n            /** 关系类型。 */\n            depType: string;\n            /** 过滤表达式。 */\n            filter: string;\n            /** 固定运行触发方式。 */\n            trigger: 'current';\n        }>>;\n    }>;\n}>",
+            "typeText": "Readonly<{\n    /** 独立 Plan schema 版本。 */\n    schemaVersion: typeof RUNTIME_DATA_SET_PLAN_SCHEMA_VERSION | typeof RUNTIME_DATA_SET_PLAN_RESOURCE_VERSION;\n    /** v2 资源表；v1 不携带此成员。 */\n    resources?: readonly RuntimeDataSetPlanResource[];\n    /** 独立 Plan 文件类型。 */\n    kind: typeof RUNTIME_DATA_SET_PLAN_KIND;\n    /** Base_DataSet.rowid。 */\n    scenarioId: string;\n    /** 数据空间名称。 */\n    name: string;\n    /** 数据空间说明。 */\n    description: string;\n    /** 数据空间类型。 */\n    type: string;\n    /** 后端生成时间。 */\n    savedAt: string;\n    /** 后端稳定结构哈希。 */\n    contentHash: string;\n    /** 文件导出来源。 */\n    source: Readonly<{\n        /** 原数据空间 ID。 */\n        dataSetId: string;\n        /** 固定导出域。 */\n        exportedFrom: 'data-space-design';\n        /** 设计布局文件名；运行时不读取布局。 */\n        graphFile: string;\n    }>;\n    /** 运行入参定义。 */\n    inputParams: readonly RuntimeDataSetPlanInputParam[];\n    /** 正式模型投影。 */\n    models: readonly RuntimeDataSetPlanModel[];\n    /** 模型字段投影。 */\n    modelFields: readonly RuntimeDataSetPlanModelField[];\n    /** 命名 DataView。 */\n    views: readonly RuntimeDataSetPlanView[];\n    /** DataView 字段投影。 */\n    viewFields: readonly RuntimeDataSetPlanViewField[];\n    /** 字段值输入级联；query 级联由 view.dependencies 编码。 */\n    fieldCascades: readonly DataViewFieldCascade[];\n    /** 稳定模型关系。 */\n    relations: readonly RuntimeDataSetPlanRelation[];\n    /** 设计关系边摘要，不替代 relations。 */\n    linkage: Readonly<{\n        /** 模型关系链接。 */\n        edges: ReadonlyArray<Readonly<{\n            /** 父模型 ID。 */\n            parentModelId: string;\n            /** 子模型 ID。 */\n            childModelId: string;\n            /** 关系类型。 */\n            depType: string;\n            /** 过滤表达式。 */\n            filter: string;\n            /** 固定运行触发方式。 */\n            trigger: 'current';\n        }>>;\n    }>;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -1401,6 +1793,12 @@
             {
               "name": "schemaVersion",
               "jsdoc": "独立 Plan schema 版本。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "resources",
+              "jsdoc": "v2 资源表；v1 不携带此成员。",
               "readable": true,
               "writable": false
             },

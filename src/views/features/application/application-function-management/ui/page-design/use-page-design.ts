@@ -25,7 +25,7 @@ import {
 } from '@/services/project/page-tool-publication'
 import { lowcodeApi } from '@/platform-adapters/lowcode-runtime'
 import { assembleLowcodeRuntimeDataSetPlan, assembleLowcodeRuntimeScenario } from '@/platform-adapters/data-space/lowcode-data-space-runtime'
-import {readRuntimeDataSetPlan} from '@/platform-adapters/data-space/runtime-data-set-plan-file'
+import {readRuntimeDataSetPlan,runtimePlanResourceTableNames} from '@/platform-adapters/data-space/runtime-data-set-plan-file'
 import type { DevState } from '../blueprint-state/useDevState'
 import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-file-identity'
 
@@ -515,9 +515,13 @@ export function usePageDesign(state: DevState) {
         if (!useDatasetPublication) return
         for (const scenarioId of callDefinition.scenarioIds) {
           const working = state.editor.getScenarioViews(scenarioId)?.savedText
+          const resourceTableNames = runtimePlanResourceTableNames(scenarioId)
+          if (resourceTableNames.length && working === undefined) throw new Error(`场景 ${scenarioId} 缺少工作资源定义`)
           if (working === undefined) continue
           const scenarioConfig = new ProjectModel.ScenarioViewConfig(scenarioId, working).toJSON()
-          assertRuntimeDataSetPlanViewDefaults({scenarioId, scenarioConfig})
+          const source = datasetSources.find(candidate => candidate?.scenarioId === scenarioId)
+          assertRuntimeDataSetPlanViewDefaults({scenarioId, scenarioConfig, resourceTableNames,
+            ...(source && resourceTableNames.length ? {plan: parseRuntimeDataSetPlanFile(source.text, scenarioId)} : {})})
         }
       }
       let validated = false

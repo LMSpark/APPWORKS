@@ -1,13 +1,29 @@
 /**
  * @module @spark-appworks/spark-data:runtime-data-set-plan/types
- * 职责：定义后端独立 Dataset Plan 的 schemaVersion 1 JSON 合约。
+ * 职责：定义独立 Dataset Plan 的版本化 JSON 合约。
  * 边界：文件只描述数据空间结构，不承载 rows、权限凭据、运行草稿或页面工具文件。
  * AI用途：生成或验证 `{scenarioId}.dataset.json` 时，沿此唯一文件合同读写。
  */
-import type { DataViewFieldCascade } from '../types'
+import type { DataViewFieldCascade, ViewMetadata } from '../types'
 
 export const RUNTIME_DATA_SET_PLAN_SCHEMA_VERSION = 1 as const
+export const RUNTIME_DATA_SET_PLAN_RESOURCE_VERSION = 2 as const
 export const RUNTIME_DATA_SET_PLAN_KIND = 'spark.runtimeDataSetPlan' as const
+
+/** 可重开的资源声明，执行器、工作流身份和命令状态由新实例注入。 */
+export type RuntimeDataSetPlanResource = Readonly<{
+  tableName: string
+  resourceType: 'file' | 'command'
+  resourceId: string
+  columns: ReadonlyArray<Readonly<{name: string; type: 'string'; isPrimaryKey?: boolean}>>
+  views: Readonly<Record<string, Readonly<{
+    autoLoad: false
+    commitMode: 'staged'
+    autoCurrentFirst?: boolean
+    queryContext: Readonly<Record<string, ''>>
+    queryConfig?: Readonly<{pagination: 'none'}>
+  }>>>
+}>
 
 /** 依赖值为空时的查询策略，与 reference Dataset Plan 文件一致。 */
 export type RuntimeDataSetPlanDependencyEmptyValueMode = 'emptyResult' | 'omit' | 'asNull'
@@ -121,7 +137,16 @@ export type RuntimeDataSetPlanModelField = Readonly<{
 }>
 
 /** Plan 中单个命名 DataView 的查询与依赖配置。 */
+/** v2 的静态模型视图配置，保留原查询、首查和选择合同。 */
+export type RuntimeDataSetPlanModelViewOptions = Readonly<Pick<ViewMetadata,
+  'queryContext' | 'scopeFilter' | 'filterExpression' | 'sortExpression' | 'autoLoad' | 'autoCurrentFirst'
+  | 'autoSelectFirst' | 'selectionDelimiter' | 'valueField' | 'labelField' | 'commitMode'> & {
+  queryConfig?: Readonly<Pick<NonNullable<ViewMetadata['queryConfig']>, 'fields' | 'maxRows'>>
+}>
+
 export type RuntimeDataSetPlanView = Readonly<{
+  /** 旧 Plan 缺省时沿原编译语义。 */
+  options?: RuntimeDataSetPlanModelViewOptions
   /** 命名 DataView 正式 ID。 */
   id: string
   /** 设计态代码。 */
@@ -235,7 +260,9 @@ export type RuntimeDataSetPlanRelation = Readonly<{
 /** 后端生成的独立 Runtime Dataset Plan 根合同。 */
 export type RuntimeDataSetPlanFile = Readonly<{
   /** 独立 Plan schema 版本。 */
-  schemaVersion: typeof RUNTIME_DATA_SET_PLAN_SCHEMA_VERSION
+  schemaVersion: typeof RUNTIME_DATA_SET_PLAN_SCHEMA_VERSION | typeof RUNTIME_DATA_SET_PLAN_RESOURCE_VERSION
+  /** v2 资源表；v1 不携带此成员。 */
+  resources?: readonly RuntimeDataSetPlanResource[]
   /** 独立 Plan 文件类型。 */
   kind: typeof RUNTIME_DATA_SET_PLAN_KIND
   /** Base_DataSet.rowid。 */

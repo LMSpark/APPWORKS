@@ -1,5 +1,5 @@
 {
-  "gapCount": 9082,
+  "gapCount": 9094,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -25985,6 +25985,17 @@
       "declarationKind": "typeAlias"
     },
     {
+      "kind": "model",
+      "className": "RuntimePlanResourceSelection",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RuntimePlanResourceSelection 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
+      "declarationLine": 3,
+      "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
       "kind": "attribute",
       "className": "BuildRuntimeDataSetPlanInput",
       "memberName": "scenarioId",
@@ -25992,7 +26003,7 @@
       "chainBreak": "BuildRuntimeDataSetPlanInput.scenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 5,
+      "declarationLine": 9,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "interface"
     },
@@ -26004,7 +26015,7 @@
       "chainBreak": "BuildRuntimeDataSetPlanInput.space 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 6,
+      "declarationLine": 10,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "interface"
     },
@@ -26016,7 +26027,7 @@
       "chainBreak": "BuildRuntimeDataSetPlanInput.models 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 7,
+      "declarationLine": 11,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "interface"
     },
@@ -26028,7 +26039,7 @@
       "chainBreak": "BuildRuntimeDataSetPlanInput.fields 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 8,
+      "declarationLine": 12,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "interface"
     },
@@ -26040,7 +26051,7 @@
       "chainBreak": "BuildRuntimeDataSetPlanInput.relations 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 9,
+      "declarationLine": 13,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "interface"
     },
@@ -26052,7 +26063,7 @@
       "chainBreak": "BuildRuntimeDataSetPlanInput.scenarioConfig 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 10,
+      "declarationLine": 14,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "interface"
     },
@@ -26064,9 +26075,139 @@
       "chainBreak": "BuildRuntimeDataSetPlanInput.savedAt 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 11,
+      "declarationLine": 15,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "RuntimePlanResourceInput",
+      "memberName": "resourceTableNames",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RuntimePlanResourceInput.resourceTableNames 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
+      "declarationLine": 21,
+      "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "RuntimePlanResourceInput",
+      "memberName": "scenarioConfig",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RuntimePlanResourceInput.scenarioConfig 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
+      "declarationLine": 21,
+      "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "RuntimePlanResourceInput",
+      "memberName": "scenarioId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RuntimePlanResourceInput.scenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
+      "declarationLine": 21,
+      "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "model",
+      "className": "RuntimePlanResourceInput",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RuntimePlanResourceInput 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
+      "declarationLine": 21,
+      "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "RuntimeDataSetPlanResource",
+      "memberName": "tableName",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RuntimeDataSetPlanResource.tableName 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/runtime-data-set-plan/types.ts",
+      "declarationLine": 13,
+      "sourceFile": "packages/spark-data/src/runtime-data-set-plan/types.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "RuntimeDataSetPlanResource",
+      "memberName": "resourceType",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RuntimeDataSetPlanResource.resourceType 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/runtime-data-set-plan/types.ts",
+      "declarationLine": 14,
+      "sourceFile": "packages/spark-data/src/runtime-data-set-plan/types.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "RuntimeDataSetPlanResource",
+      "memberName": "resourceId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RuntimeDataSetPlanResource.resourceId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/runtime-data-set-plan/types.ts",
+      "declarationLine": 15,
+      "sourceFile": "packages/spark-data/src/runtime-data-set-plan/types.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "RuntimeDataSetPlanResource",
+      "memberName": "columns",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RuntimeDataSetPlanResource.columns 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/runtime-data-set-plan/types.ts",
+      "declarationLine": 16,
+      "sourceFile": "packages/spark-data/src/runtime-data-set-plan/types.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "RuntimeDataSetPlanResource",
+      "memberName": "views",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RuntimeDataSetPlanResource.views 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/runtime-data-set-plan/types.ts",
+      "declarationLine": 21,
+      "sourceFile": "packages/spark-data/src/runtime-data-set-plan/types.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "RuntimeDataSetPlanModelViewOptions",
+      "memberName": "queryConfig",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RuntimeDataSetPlanModelViewOptions.queryConfig 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/runtime-data-set-plan/types.ts",
+      "declarationLine": 140,
+      "sourceFile": "packages/spark-data/src/runtime-data-set-plan/types.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "model",
+      "className": "RuntimeDataSetPlanView",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RuntimeDataSetPlanView 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/runtime-data-set-plan/types.ts",
+      "declarationLine": 142,
+      "sourceFile": "packages/spark-data/src/runtime-data-set-plan/types.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -51112,7 +51253,7 @@
       "chainBreak": "PublishRuntimeDataSetPlanInput 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/runtime-data-set-plan-file.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
-      "declarationLine": 9,
+      "declarationLine": 11,
       "sourceFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
       "declarationKind": "typeAlias"
     },
@@ -51124,7 +51265,7 @@
       "chainBreak": "PublishRuntimeDataSetPlanInput.scenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/runtime-data-set-plan-file.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
-      "declarationLine": 10,
+      "declarationLine": 12,
       "sourceFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
       "declarationKind": "interface"
     },
@@ -51136,7 +51277,7 @@
       "chainBreak": "PublishRuntimeDataSetPlanInput.metadataDataSet 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/runtime-data-set-plan-file.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
-      "declarationLine": 11,
+      "declarationLine": 13,
       "sourceFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
       "declarationKind": "interface"
     },
@@ -51148,7 +51289,7 @@
       "chainBreak": "PublishRuntimeDataSetPlanInput.scenarioConfig 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/runtime-data-set-plan-file.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
-      "declarationLine": 12,
+      "declarationLine": 14,
       "sourceFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
       "declarationKind": "interface"
     },
@@ -51160,7 +51301,7 @@
       "chainBreak": "PublishRuntimeDataSetPlanInput.assertCurrent 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/runtime-data-set-plan-file.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
-      "declarationLine": 13,
+      "declarationLine": 15,
       "sourceFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
       "declarationKind": "typeAlias"
     },
@@ -51171,7 +51312,7 @@
       "chainBreak": "RuntimeDataSetPlanFileInput 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/runtime-data-set-plan-file.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
-      "declarationLine": 17,
+      "declarationLine": 19,
       "sourceFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
       "declarationKind": "typeAlias"
     },
@@ -51183,7 +51324,7 @@
       "chainBreak": "RuntimeDataSetPlanFileInput.scenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/runtime-data-set-plan-file.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
-      "declarationLine": 18,
+      "declarationLine": 20,
       "sourceFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
       "declarationKind": "interface"
     },
@@ -51195,7 +51336,7 @@
       "chainBreak": "RuntimeDataSetPlanFileInput.dataSet 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/runtime-data-set-plan-file.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
-      "declarationLine": 19,
+      "declarationLine": 21,
       "sourceFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
       "declarationKind": "interface"
     },
@@ -51207,7 +51348,7 @@
       "chainBreak": "RuntimeDataSetPlanFileInput.assertCurrent 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/runtime-data-set-plan-file.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
-      "declarationLine": 20,
+      "declarationLine": 22,
       "sourceFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
       "declarationKind": "typeAlias"
     },

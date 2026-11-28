@@ -255,12 +255,17 @@ export function compileRuntimeDataSetPlan(
         input: parseWireFilter(view.filter, `${view.id}.filter`), view, path: `${view.id}.filter`,
       })
       const projection = planProjection(plan, view, options)
+      const {queryConfig: extendedQuery, ...extendedView} = view.options ?? {}
+      if (converted.filter && extendedView.scopeFilter) {
+        throw new Error(`RUNTIME_DATA_SET_PLAN.${view.id}: 常驻范围不得在两个成员重复定义`)
+      }
       const definition = {
         ...(projection.length ? {fieldProjection: [...projection]} : {}),
         ...(converted.filter ? {scopeFilter: converted.filter} : {}),
         autoLoad: false, commitMode: 'staged' as const,
+        ...extendedView,
         queryConfig: {outputType: view.outputType, pagination: view.pagination, allPages: view.allPages,
-          autoQuery: view.dependencies.length > 0},
+          ...(view.options ? extendedQuery : {autoQuery: view.dependencies.length > 0})},
         page: view.page, pageSize: view.pageSize,
         ...(view.parentField ? {treeConfig: {
           idField: projection.find(field => field.primaryKey)?.viewField ?? plan.modelFields
@@ -284,6 +289,14 @@ export function compileRuntimeDataSetPlan(
         if (!tables[model.metaName]?.views[planViewId(view)]) throw new Error(`RUNTIME_DATA_SET_PLAN: 默认模型视图未装配 ${view.id}`)
       }
     }
+  }
+  for (const resource of plan.resources ?? []) {
+    const {tableName, resourceType, resourceId} = resource
+    if (tableName in tables) throw new Error(`RUNTIME_DATA_SET_PLAN: 资源表名冲突 ${tableName}`)
+    const view = resource.views['default']
+    if (!view) throw new Error(`RUNTIME_DATA_SET_PLAN: 资源缺少默认视图 ${tableName}`)
+    tables[tableName] = {tableName, resourceType, resourceId, columns: [...resource.columns],
+      views: {...resource.views, default: view}}
   }
   const metadata: DataSetMetadata = {
     schemaVersion: 2, scenarioId: plan.scenarioId, dataSetName: plan.name || plan.scenarioId,

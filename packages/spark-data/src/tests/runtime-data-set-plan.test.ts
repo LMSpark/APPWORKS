@@ -276,6 +276,42 @@ describe('runtime data set plan', () => {
     }
   })
 
+  it.each([
+    {member: 'treeConfig.rootParentValue', config: {treeConfig: {parentIdField: 'parentId', rootParentValue: '000000'}}},
+    {member: 'treeConfig.rootParentValue', config: {treeConfig: {parentIdField: 'parentId', rootParentValue: 0}}},
+    {member: 'treeConfig.rootParentValues', config: {treeConfig: {parentIdField: 'parentId', rootParentValues: []}}},
+    {member: 'treeConfig.textField', config: {treeConfig: {parentIdField: 'parentId', textField: 'title'}}},
+    {member: 'treeConfig.parentIdField', config: {treeConfig: {parentIdField: {field: 'payload', path: ['node']}}}},
+    {member: 'treeConfig.orderField', config: {treeConfig: {parentIdField: 'parentId', orderField: 'rank'}}},
+    {member: 'treeConfig.lazy', config: {treeConfig: {parentIdField: 'parentId', lazy: false}}},
+    {member: 'treeConfig.depthLimit', config: {treeConfig: {parentIdField: 'parentId', depthLimit: 0}}},
+    {member: 'treeConfig.treeMode', config: {treeConfig: {parentIdField: 'parentId', treeMode: 'nested'}}},
+    {member: 'valueField', config: {valueField: ['code', 'region']}},
+    {member: 'labelField', config: {labelField: 'title'}},
+    {member: 'fieldOptions', config: {fieldOptions: {code: {tableName: 'Codes', valueField: 'code', labelField: 'title'}}}},
+  ])('protects $member when Plan v1 cannot restore the original behavior', ({member, config}) => {
+    const build = (view: Record<string, unknown>) => buildRuntimeDataSetPlanText({
+      scenarioId: 'SPACE', space: {rowid: 'SPACE', Name: 'Space'},
+      models: [{rowid: 'MODEL', Name: 'Orders', MetaName: 'source_orders', Type: '数据库表'}],
+      fields: ['id', 'parentId', 'name'].map(name => ({rowid: name, dataModelId: 'MODEL', type: 'dataModel',
+        Name: name, FieldType: 'varchar', IsOutput: 1, IsPKey: name === 'id' ? 1 : 0})),
+      relations: [], scenarioConfig: {scenarioId: 'SPACE', tables: {Orders: {
+        modelBinding: {modelId: 'MODEL', modelName: 'Orders'}, views: {default: view},
+      }}},
+    })
+    const reopened = DataSet.fromRuntimeDataSetPlan(build({labelField: '', fieldOptions: {},
+      treeConfig: {parentIdField: 'parentId', textField: 'name', lazy: true, treeMode: 'flat'}}))
+    try {
+      const view = reopened.getView('Orders')
+      expect(view?.treeConfig).toEqual({idField: 'id', parentIdField: 'parentId'})
+      expect(view?.treeMode).toBe('flat')
+      expect(view?.fieldOptions).toEqual({})
+      expect(() => build(config)).toThrow(`SPACE Orders@default 不支持保存 ${member}`)
+    } finally {
+      reopened.destroy()
+    }
+  })
+
   it('keeps the runtime Plan structure hash independent of savedAt', () => {
     const input = {
       scenarioId: 'SPACE', space: {rowid: 'SPACE', Name: 'Space'}, models: [], fields: [], relations: [],

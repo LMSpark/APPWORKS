@@ -17,11 +17,19 @@ import {
 import { LowcodeApiError } from '@/platform-adapters/api'
 import {lowcodeApi, lowcodeDesignFileUpload} from '@/platform-adapters/lowcode-runtime'
 import {isFileMutationUnconfirmed, markFileMutationMayHaveApplied} from '@/platform-adapters/api/design/file-mutation-state'
+import {resolveSystemScenarioResource} from '@/registries/system-scenario-registry'
+import {WORKFLOW_LAYOUT_TABLE} from '../resources/structured-config/workflow-definition/layout/layout-resource'
 
 export const RUNTIME_DATA_SET_PLAN_FILE_TABLE = 'RuntimeDataSetPlanFile'
 const RESOURCE_ID = 'spark.runtimeDataSetPlan.file'
 const CUSTOM_PATH = 'DataSet'
 const writeViewId = (scenarioId: string): string => `dataset-${scenarioId}`
+
+/** 已承接独立重开的正式资源表，按系统场景登记定址。 */
+export function runtimePlanResourceTableNames(scenarioId: string): readonly string[] {
+  return resolveSystemScenarioResource(scenarioId)?.name === 'workflowEditor'
+    ? [WORKFLOW_LAYOUT_TABLE, 'WorkflowExecution'] : []
+}
 
 export type PublishRuntimeDataSetPlanInput = Readonly<{
   scenarioId: string
@@ -110,6 +118,7 @@ function planText(input: PublishRuntimeDataSetPlanInput): string {
     fields: rows(metadata.getView('Base_DataModel_Field', 'default'), 'Base_DataModel_Field'),
     relations: rows(metadata.getView('Base_DataModel_Relation', 'default'), 'Base_DataModel_Relation'),
     scenarioConfig: input.scenarioConfig,
+    resourceTableNames: runtimePlanResourceTableNames(input.scenarioId),
   })
   parseRuntimeDataSetPlanFile(text, input.scenarioId)
   return text

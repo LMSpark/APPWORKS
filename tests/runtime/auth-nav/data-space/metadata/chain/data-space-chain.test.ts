@@ -94,6 +94,11 @@ it.each([
   {label: 'selection locked while editing', config: {lockCurrentWhilePending: true}, error: '不支持保存 lockCurrentWhilePending'},
   {label: 'automatic initial load', config: {autoLoad: true}, error: '不支持保存 autoLoad'},
   {label: 'single selection', config: {selectionDelimiter: ''}, error: '不支持保存 selectionDelimiter'},
+  {label: 'a custom tree root', config: {treeConfig: {parentIdField: 'rowid', rootParentValue: '000000'}}, error: '不支持保存 treeConfig.rootParentValue'},
+  {label: 'a business selection label', config: {labelField: 'region'}, error: '不支持保存 labelField'},
+  {label: 'a column option override', config: {fieldOptions: {region: {
+    tableName: 'Regions', valueField: 'rowid', labelField: 'title',
+  }}}, error: '不支持保存 fieldOptions'},
   {label: 'an auxiliary filter lookup', config: {queryConfig: {filterLookups: [{
     field: 'region', sourceViewKey: 'CHAIN-TARGET@Choices@default', matchField: 'title', valueField: 'region',
   }]}}, error: '不支持保存 queryConfig.filterLookups'},

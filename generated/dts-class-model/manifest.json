@@ -10518,14 +10518,16 @@
         "sourceFile": "packages/spark-data/src/runtime-data-set-plan/types.ts",
         "packageName": "@spark-appworks/spark-data",
         "modulePath": "runtime-data-set-plan/types",
-        "jsdoc": "@module @spark-appworks/spark-data:runtime-data-set-plan/types\n职责：定义后端独立 Dataset Plan 的 schemaVersion 1 JSON 合约。\n边界：文件只描述数据空间结构，不承载 rows、权限凭据、运行草稿或页面工具文件。\nAI用途：生成或验证 `{scenarioId}.dataset.json` 时，沿此唯一文件合同读写。",
+        "jsdoc": "@module @spark-appworks/spark-data:runtime-data-set-plan/types\n职责：定义独立 Dataset Plan 的版本化 JSON 合约。\n边界：文件只描述数据空间结构，不承载 rows、权限凭据、运行草稿或页面工具文件。\nAI用途：生成或验证 `{scenarioId}.dataset.json` 时，沿此唯一文件合同读写。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
+          "RuntimeDataSetPlanResource",
           "RuntimeDataSetPlanDependencyEmptyValueMode",
           "RuntimeDataSetPlanDependency",
           "RuntimeDataSetPlanInputParam",
           "RuntimeDataSetPlanModel",
           "RuntimeDataSetPlanModelField",
+          "RuntimeDataSetPlanModelViewOptions",
           "RuntimeDataSetPlanView",
           "RuntimeDataSetPlanViewFieldDisplay",
           "RuntimeDataSetPlanViewField",
@@ -31358,7 +31360,15 @@
       "sourcePath": "packages/spark-data/src/runtime-data-set-plan/compiler.ts",
       "file": "files/packages/spark-data/src/runtime-data-set-plan/compiler.ts.json"
     },
+    "RuntimeDataSetPlanModelViewOptions": {
+      "sourcePath": "packages/spark-data/src/runtime-data-set-plan/types.ts",
+      "file": "files/packages/spark-data/src/runtime-data-set-plan/types.ts.json"
+    },
     "RuntimeDataSetPlanRelation": {
+      "sourcePath": "packages/spark-data/src/runtime-data-set-plan/types.ts",
+      "file": "files/packages/spark-data/src/runtime-data-set-plan/types.ts.json"
+    },
+    "RuntimeDataSetPlanResource": {
       "sourcePath": "packages/spark-data/src/runtime-data-set-plan/types.ts",
       "file": "files/packages/spark-data/src/runtime-data-set-plan/types.ts.json"
     },

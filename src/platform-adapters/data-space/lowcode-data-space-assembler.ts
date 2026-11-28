@@ -211,22 +211,6 @@ export class LowcodeDataSpaceAssembler {
    }
    dataSet.setSharedHttpClient(this.http)
    for (const table of Object.values(dataSet.tables)) {
-    if (table.resourceType !== 'file' || table.modelBinding) continue
-    const resourceId = table.resourceId, executor = input.fileExecutors?.[table.tableName]
-    if (!resourceId || !executor) throw new Error(`SCENARIO_FILE_OWNER: ${table.tableName} 文件身份不完整`)
-    table.forEachView(view => {
-     DataViewQuery.validateFields(view.queryConfig, new Set(table.columns.filter(column => !column.computeExpression && column.name !== '_pk').map(column => column.name)))
-     LowcodeDataSpaceViewFields.validateSelection({...view.toJson()}, new Set(view.columns.filter(column => column.name !== '_pk').map(column => column.name)))
-    })
-    const binding = {resource: {resourceType: 'file' as const, resourceId}}
-    if (resourceId === ProjectToolResource.resources.ProjectToolFile) {
-     // Declared queries and their clones use this owner. Explicit file and directory operations bind their own named views.
-     table.forEachView(view => view.bindQueryExecutor(executor, binding))
-    } else {
-     table.bindQueryExecutor(executor, binding)
-    }
-   }
-   for (const table of Object.values(dataSet.tables)) {
     if (table.resourceType !== 'logical-view' || table.modelBinding) continue
     const factory = ownProjectionFactory(input.projectionBindings, table.tableName)
     if (typeof factory !== 'function') throw new Error(`SCENARIO_PROJECTION_BINDING: ${table.tableName} 缺少显式只读投影工厂`)
@@ -251,6 +235,30 @@ export class LowcodeDataSpaceAssembler {
       new Set(LowcodeDataSpaceViewFields.selectionColumns(view, outputNames).map(column => column.name)))
     }, ...(input.modelAdapters?.[model.id] === undefined ? {} : {adapter: input.modelAdapters[model.id]})})
    }
+   this.bindResourceOwners(dataSet, input)
+   this.runtime.validateQueryDefinitions(dataSet)
+   return {dataSet, diagnostics: relations.diagnostics}
+  } catch (error) { dataSet.destroy(); throw error }
+ }
+
+ /** Bind the owners declared by this instance after its tables have been assembled. */
+ private bindResourceOwners(dataSet: DataSet, input: Pick<LowcodeDataSpaceAssemblerInput, 'fileExecutors' | 'commandBindings'>): void {
+   for (const table of Object.values(dataSet.tables)) {
+    if (table.resourceType !== 'file' || table.modelBinding) continue
+    const resourceId = table.resourceId, executor = input.fileExecutors && Object.hasOwn(input.fileExecutors, table.tableName) ? input.fileExecutors[table.tableName] : undefined
+    if (!resourceId || !executor) throw new Error(`SCENARIO_FILE_OWNER: ${table.tableName} 文件身份不完整`)
+    table.forEachView(view => {
+     DataViewQuery.validateFields(view.queryConfig, new Set(table.columns.filter(column => !column.computeExpression && column.name !== '_pk').map(column => column.name)))
+     LowcodeDataSpaceViewFields.validateSelection({...view.toJson()}, new Set(view.columns.filter(column => column.name !== '_pk').map(column => column.name)))
+    })
+    const binding = {resource: {resourceType: 'file' as const, resourceId}}
+    if (resourceId === ProjectToolResource.resources.ProjectToolFile) {
+     // Declared queries and their clones use this owner. Explicit file and directory operations bind their own named views.
+     table.forEachView(view => view.bindQueryExecutor(executor, binding))
+    } else {
+     table.bindQueryExecutor(executor, binding)
+    }
+   }
    for(const table of Object.values(dataSet.tables)){
     if(table.resourceType!=='command')continue
     const factory=resolveLowcodeCommandBinding(input.commandBindings, table.resourceId)
@@ -262,9 +270,6 @@ export class LowcodeDataSpaceAssembler {
      bindDataSetCommandSubmit(view,options)
     })
    }
-   this.runtime.validateQueryDefinitions(dataSet)
-   return {dataSet, diagnostics: relations.diagnostics}
-  } catch (error) { dataSet.destroy(); throw error }
  }
 
  /** Materialize the backend-owned independent Dataset Plan, then bind the verified formal model owners. */
@@ -273,7 +278,7 @@ export class LowcodeDataSpaceAssembler {
    space: FormalSpace
    models: readonly FormalModel[]
    configureViews?: (dataSet: DataSet) => void
- }>): LowcodeDataSpaceAssembly {
+ }> & Pick<LowcodeDataSpaceAssemblerInput, 'fileExecutors' | 'commandBindings'>): LowcodeDataSpaceAssembly {
    const plan = input.plan
    if (input.space.dataSpaceId !== plan.scenarioId || input.space.name !== plan.name && !plan.name.trim()) {
      throw new Error('RUNTIME_DATA_SET_PLAN_SPACE: 正式数据空间身份不匹配')
@@ -320,6 +325,7 @@ export class LowcodeDataSpaceAssembler {
        if (!table) continue
        this.bindFormalModel({dataSet, tableName: model.metaName, model})
      }
+     this.bindResourceOwners(dataSet, input)
      this.runtime.validateQueryDefinitions(dataSet)
      return {dataSet, diagnostics: []}
    } catch (error) {

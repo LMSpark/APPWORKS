@@ -314,31 +314,39 @@
           "type": "object",
           "properties": {
             "input": {
-              "type": "object",
-              "properties": {
-                "plan": {
-                  "$ref": "../../../packages/spark-data/src/runtime-data-set-plan/types.ts.json#/$defs/RuntimeDataSetPlanFile"
-                },
-                "space": {
-                  "$ref": "#/$defs/FormalSpace"
-                },
-                "models": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/$defs/FormalModel"
-                  }
-                },
-                "configureViews": {
+              "allOf": [
+                {
                   "type": "object",
-                  "title": "(dataSet: DataSet) => void"
+                  "properties": {
+                    "plan": {
+                      "$ref": "../../../packages/spark-data/src/runtime-data-set-plan/types.ts.json#/$defs/RuntimeDataSetPlanFile"
+                    },
+                    "space": {
+                      "$ref": "#/$defs/FormalSpace"
+                    },
+                    "models": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/FormalModel"
+                      }
+                    },
+                    "configureViews": {
+                      "type": "object",
+                      "title": "(dataSet: DataSet) => void"
+                    }
+                  },
+                  "required": [
+                    "plan",
+                    "space",
+                    "models"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "title": "Pick<LowcodeDataSpaceAssemblerInput, 'fileExecutors' | 'commandBindings'>"
                 }
-              },
-              "required": [
-                "plan",
-                "space",
-                "models"
-              ],
-              "additionalProperties": false
+              ]
             }
           },
           "additionalProperties": false
@@ -349,7 +357,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T07:00:09.131Z",
+  "generatedAt": "2026-11-28T08:37:55.498Z",
   "models": {
     "FormalModel": {
       "name": "FormalModel",
@@ -599,12 +607,41 @@
                 {
                   "name": "input",
                   "type": {
-                    "type": "reference",
-                    "name": "Readonly",
-                    "typeArguments": [
+                    "type": "intersection",
+                    "types": [
                       {
-                        "type": "unknown",
-                        "name": "{\n        plan: SparkData.RuntimeDataSetPlanFile;\n        space: FormalSpace;\n        models: readonly FormalModel[];\n        configureViews?: (dataSet: DataSet) => void;\n    }"
+                        "type": "reference",
+                        "name": "Readonly",
+                        "typeArguments": [
+                          {
+                            "type": "unknown",
+                            "name": "{\n        plan: SparkData.RuntimeDataSetPlanFile;\n        space: FormalSpace;\n        models: readonly FormalModel[];\n        configureViews?: (dataSet: DataSet) => void;\n    }"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "reference",
+                        "name": "Pick",
+                        "typeArguments": [
+                          {
+                            "type": "reference",
+                            "name": "LowcodeDataSpaceAssemblerInput",
+                            "sourcePath": "src/platform-adapters/data-space/lowcode-data-space-assembler.ts"
+                          },
+                          {
+                            "type": "union",
+                            "types": [
+                              {
+                                "type": "literal",
+                                "value": "fileExecutors"
+                              },
+                              {
+                                "type": "literal",
+                                "value": "commandBindings"
+                              }
+                            ]
+                          }
+                        ]
                       }
                     ]
                   }

@@ -8,10 +8,11 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import {DEFAULT_DATA_VIEW_MAX_ROWS} from '../query/data-view-query'
 import type {DataViewFilterJsonValue} from '../query/filter/data-view-filter-contract'
 import type {DataViewFieldCascade} from '../types'
-import {parseRuntimeDataSetPlanFile} from './parser'
+import {parsePlanModelViewOptions, parseRuntimeDataSetPlanFile, parseRuntimeDataSetPlanResource} from './parser'
 import {DataViewFieldCascadeDefinition} from '../strategies/cascade/field-cascade-definition'
 import {
   RUNTIME_DATA_SET_PLAN_KIND,
+  RUNTIME_DATA_SET_PLAN_RESOURCE_VERSION,
   RUNTIME_DATA_SET_PLAN_SCHEMA_VERSION,
   type RuntimeDataSetPlanDependency,
   type RuntimeDataSetPlanFile,
@@ -24,10 +25,14 @@ import {
 } from './types'
 
 type RuntimePlanRecord = Readonly<Record<string, unknown>>
+type RuntimePlanResourceSelection = Readonly<{
+  /** 由宿主选择本阶段已承接的正式资源表。 */
+  resourceTableNames?: readonly string[]
+}>
 type RuntimePlanFilter = Readonly<Record<string, unknown>>
 
 /** 构建独立 Plan 所需的正式元数据与已保存文件配置。 */
-export type BuildRuntimeDataSetPlanInput = Readonly<{
+export type BuildRuntimeDataSetPlanInput = RuntimePlanResourceSelection & Readonly<{
   scenarioId: string
   space: RuntimePlanRecord
   models: readonly RuntimePlanRecord[]
@@ -230,7 +235,8 @@ function planViewsAndFields(input: BuildRuntimeDataSetPlanInput, modelsById: Rea
     const fields = modelFields.filter(field => field.dataModelId === modelId)
     for (const [viewId, rawView] of Object.entries(tableViews)) {
       if (!isRecord(rawView)) throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${tableName}.${viewId}: 视图配置无效`)
-      assertPlanViewDefaults(rawView, `${input.scenarioId} ${tableName}@${viewId}`)
+      const viewPath = `${input.scenarioId} ${tableName}@${viewId}`
+      const options = readPlanViewOptions(rawView, viewPath, Boolean(input.resourceTableNames?.length))
       const recordId = stableViewRecordId(tableName, viewId)
       const cascadeDependencies: RuntimeDataSetPlanDependency[] = []
       const dependentFilters: RuntimePlanFilter[] = []
@@ -258,12 +264,13 @@ function planViewsAndFields(input: BuildRuntimeDataSetPlanInput, modelsById: Rea
           dependentFilters.push({Field: targetField, Operator: source, ValueFun: {Type: 'GetDependValue', DependKey: dependKey}})
         }
       }
-      const scopeFilter = wireFilter(rawView['scopeFilter'], `${tableName}.${viewId}.scopeFilter`)
+      const scopeFilter = options ? undefined : wireFilter(rawView['scopeFilter'], `${tableName}.${viewId}.scopeFilter`)
       const allFilters = [...scopeFilter ? [scopeFilter] : [], ...dependentFilters]
       const filter = allFilters.length === 0 ? '' : JSON.stringify(allFilters.length === 1 ? allFilters[0] : {Type: 'And', Filters: allFilters})
       const queryConfig = isRecord(rawView['queryConfig']) ? rawView['queryConfig'] : {}
       const projection = Array.isArray(rawView['fieldProjection']) ? rawView['fieldProjection'].filter(isRecord) : []
       views.push({
+        ...(options ? {options} : {}),
         id: recordId, code: viewId, name: viewId, description: '',
         dataModelId: modelId, isDefault: viewId === 'default', outputType: text(queryConfig['outputType']) || 'Table',
         filter, dependencies: cascadeDependencies,
@@ -351,6 +358,8 @@ function assertPlanViewDefaults(view: RuntimePlanRecord, viewIdentity: string): 
     autoCurrentFirst: true,
     autoSelectFirst: true,
     selectionDelimiter: ',',
+    valueField: undefined,
+    labelField: '',
   }
   for (const [member, defaultValue] of Object.entries(runtimeDefaults)) {
     const configured = view[member]
@@ -358,6 +367,46 @@ function assertPlanViewDefaults(view: RuntimePlanRecord, viewIdentity: string): 
       throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${member}: ${viewIdentity} 不支持保存 ${member}`)
     }
   }
+  const fieldOptions = view['fieldOptions']
+  if (fieldOptions !== undefined && (!isRecord(fieldOptions) || Object.keys(fieldOptions).length > 0)) {
+    throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.fieldOptions: ${viewIdentity} 不支持保存 fieldOptions`)
+  }
+
+  const tree = view['treeConfig']
+  if (!isRecord(tree)) return
+  const parent = tree['parentIdField']
+  if (parent !== undefined && !text(parent)) {
+    throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.treeConfig.parentIdField: ${viewIdentity} 不支持保存 treeConfig.parentIdField`)
+  }
+  // Plan v1 has no equivalents for these settings; reopening uses the ordinary tree defaults.
+  const treeDefaults = {
+    rootParentValue: undefined,
+    rootParentValues: undefined,
+    orderField: undefined,
+    depthLimit: undefined,
+    textField: 'name',
+    lazy: true,
+    treeMode: 'flat',
+  }
+  for (const [member, defaultValue] of Object.entries(treeDefaults)) {
+    const configured = tree[member]
+    if (configured !== undefined && configured !== defaultValue) {
+      throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.treeConfig.${member}: ${viewIdentity} 不支持保存 treeConfig.${member}`)
+    }
+  }
+}
+
+function readPlanViewOptions(view: RuntimePlanRecord, viewIdentity: string, extended: boolean) {
+  if (!extended) {
+    assertPlanViewDefaults(view, viewIdentity)
+    return undefined
+  }
+  const {queryContext, scopeFilter, filterExpression, sortExpression, autoLoad, autoCurrentFirst, autoSelectFirst,
+    selectionDelimiter, valueField, labelField, commitMode, queryConfig, ...legacy} = view
+  const {fields, maxRows, ...legacyQuery} = isRecord(queryConfig) ? queryConfig : {}
+  assertPlanViewDefaults({...legacy, queryConfig: legacyQuery}, viewIdentity)
+  return parsePlanModelViewOptions({queryContext, scopeFilter, filterExpression, sortExpression, autoLoad, autoCurrentFirst,
+    autoSelectFirst, selectionDelimiter, valueField, labelField, commitMode, queryConfig: {fields, maxRows}}, viewIdentity)
 }
 
 function isPlanQueryCascadeForView(cascade: unknown, tableName: string, viewId: string): cascade is RuntimePlanRecord {
@@ -394,23 +443,62 @@ function requirePlanQueryCascadeBindings(cascade: RuntimePlanRecord, index: numb
   })
 }
 
-/** 核工作场景的视图默认查询配置和查询级联可由 Plan v1 表达，用于已有 Plan 的新发布。 */
-export function assertRuntimeDataSetPlanViewDefaults(input: Pick<BuildRuntimeDataSetPlanInput, 'scenarioId' | 'scenarioConfig'>): void {
+/** 新发布前核对工作场景的视图、资源及可表达的查询级联。 */
+export function assertRuntimeDataSetPlanViewDefaults(input: RuntimePlanResourceInput & Readonly<{plan?: RuntimeDataSetPlanFile}>): void {
+  const resources = collectPlanResources(input)
+  if (resources && JSON.stringify(resources) !== JSON.stringify(input.plan?.resources)) {
+    throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.resources: ${input.scenarioId} 发布 Plan 资源与工作场景不一致`)
+  }
   const tables = input.scenarioConfig['tables']
   if (!isRecord(tables)) return
   const rawCascades = input.scenarioConfig['viewCascades']
   const cascades: readonly unknown[] = Array.isArray(rawCascades) ? rawCascades : []
+  const expectedViewIds = new Set<string>()
   for (const [tableName, table] of Object.entries(tables)) {
     if (!isRecord(table) || table['resourceType'] === 'file' || table['resourceType'] === 'command'
       || !isRecord(table['modelBinding']) || !isRecord(table['views'])) continue
+    const modelId = table['modelBinding']['modelId']
     for (const [viewId, view] of Object.entries(table['views'])) {
       if (!isRecord(view)) continue
-      assertPlanViewDefaults(view, `${input.scenarioId} ${tableName}@${viewId}`)
+      const viewIdentity = `${input.scenarioId} ${tableName}@${viewId}`
+      const options = readPlanViewOptions(view, viewIdentity, Boolean(resources))
+      if (options) {
+        const recordId = stableViewRecordId(tableName, viewId)
+        expectedViewIds.add(recordId)
+        const published = input.plan?.views.find(item => item.id === recordId && item.dataModelId === modelId)
+        const query = isRecord(view['queryConfig']) ? view['queryConfig'] : {}
+        if (!published || JSON.stringify(options) !== JSON.stringify(published.options)
+          || published.outputType !== (text(query['outputType']) || 'Table')
+          || published.pagination !== (query['pagination'] === 'none' ? 'none' : 'paged')
+          || published.allPages !== (query['allPages'] === true)
+          || published.page !== (typeof view['page'] === 'number' ? view['page'] : 1)
+          || published.pageSize !== (typeof view['pageSize'] === 'number' ? view['pageSize'] : 20)) {
+          throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.options: ${viewIdentity} 发布视图与工作场景不一致`)
+        }
+      }
       for (const [index, cascade] of cascades.entries()) {
         if (isPlanQueryCascadeForView(cascade, tableName, viewId)) requirePlanQueryCascadeBindings(cascade, index, input.scenarioId)
       }
     }
   }
+  if (resources && input.plan) {
+    const extraView = input.plan.views.find(view => !expectedViewIds.has(view.id))
+    if (extraView) {
+      throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.options: ${input.scenarioId} 发布视图集合与工作场景不一致，含多余视图 ${extraView.id}`)
+    }
+  }
+}
+
+type RuntimePlanResourceInput = Pick<BuildRuntimeDataSetPlanInput, 'scenarioId' | 'scenarioConfig' | 'resourceTableNames'>
+
+function collectPlanResources(input: RuntimePlanResourceInput) {
+  if (!input.resourceTableNames?.length) return undefined
+  const tables = input.scenarioConfig['tables']
+  return input.resourceTableNames.map(tableName => {
+    const table = isRecord(tables) && Object.hasOwn(tables, tableName) ? tables[tableName] : undefined
+    if (!isRecord(table)) throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.resources: ${input.scenarioId} 缺少 ${tableName}`)
+    return parseRuntimeDataSetPlanResource({...table, tableName}, `${input.scenarioId}.resources.${tableName}`)
+  })
 }
 
 /** 正式行与文件配置都已校验时，生成稳定结构哈希并返回冻结 Plan。 */
@@ -437,6 +525,11 @@ export function buildRuntimeDataSetPlan(input: BuildRuntimeDataSetPlanInput): Ru
     })
     : input.relations.map((item, index) => formalRelation(item, index, modelsById))
   const {views, viewFields} = planViewsAndFields(input, modelsById, modelFields)
+  const resources = collectPlanResources(input)
+  if (resources && (new Set(resources.map(resource => resource.tableName)).size !== resources.length
+    || resources.some(resource => models.some(model => model.metaName === resource.tableName)))) {
+    throw new Error('RUNTIME_DATA_SET_PLAN_BUILD.resources: 资源表名冲突')
+  }
   const fieldCascades: DataViewFieldCascade[] = []
   const rawCascades = input.scenarioConfig['viewCascades']
   if (rawCascades !== undefined) {
@@ -446,7 +539,9 @@ export function buildRuntimeDataSetPlan(input: BuildRuntimeDataSetPlanInput): Ru
     }
   }
   const body = {
-    schemaVersion: RUNTIME_DATA_SET_PLAN_SCHEMA_VERSION, kind: RUNTIME_DATA_SET_PLAN_KIND, scenarioId,
+    schemaVersion: resources ? RUNTIME_DATA_SET_PLAN_RESOURCE_VERSION : RUNTIME_DATA_SET_PLAN_SCHEMA_VERSION,
+    kind: RUNTIME_DATA_SET_PLAN_KIND, scenarioId,
+    ...(resources ? {resources} : {}),
     name: text(input.space['Name']), description: text(input.space['description']), type: text(input.space['Type']),
     source: {dataSetId: scenarioId, exportedFrom: 'data-space-design' as const, graphFile: `${scenarioId}.json`},
     inputParams: inputParams(input.space['inputParams']),

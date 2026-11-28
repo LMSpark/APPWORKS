@@ -12,7 +12,7 @@
 
 **2026-11-28 当前接续。** 统一应用导航 `0a02ae27a` 已确认推送。父子菜单、原生伴随页和发布文件冷读共用一次主仓冻结回归。类型、ESLint、规则门禁及 782 套、13,100 项全量通过，4,416 份工程输入验证前后与提交前一致。三批已提交并推送至 `e3a8a6cfa`。D849 Page11–14 的发布前置和业务回读按同一验收条目推进。五层治理、其他业务包及各正式服务终点继续由完整验收表追踪。 [应用导航](#application-navigation-entry-ownership-20261125) [联合结算](#aw05-navigation-joint-checkout-20261128) [SmartBid 验收](#d849-parent-child-acceptance-evidence-20261128)
 
-**2026-11-28 阶段收口。** 已推送的 `d1ea90225` 为本轮代码基线。Plan v1 集合上限与查询级联在生成和发布入口共用校验。第 02 包 DOCX 导入仍缺附件传递的正式合同，文档导出已核到任务受理，缺按原任务核验终态和取得产物的合同。完整 20 包、四文件与 SmartBid 的剩余验收继续按本台账跟踪。 [Plan v1](#runtime-plan-view-defaults-20261127) [第 02 包复核](#appworks-docx-contract-checkpoint)
+**2026-11-28 阶段收口。** `4f5c927ec` 已推送，公共宿主的并列 DataView 首查通过根门禁和 782 文件、13,171 项全量。当前接续按 AW-05 核对第 04、14、20 包共用的 Plan 持久表达。两组仓内配置已在隔离重开时复现删除约束、草稿锁、自动加载和默认选择变化。第 02 包 DOCX 导入仍缺附件传递的正式合同，文档导出已核到任务受理，缺按原任务核验终态和取得产物的合同。完整 20 包、四文件与 SmartBid 继续按本台账验收。 [Plan v1](#runtime-plan-view-defaults-20261127) [本轮对照](#aw05-plan-view-control-roundtrip-20261128) [第 02 包复核](#appworks-docx-contract-checkpoint)
 
 <a id="appworks-root-issue-register"></a>
 
@@ -1022,6 +1022,16 @@ AW-07 按「正式操作 × 缺失能力」核对后引用业务验收项。跨�
 **Plan v1 常驻范围与初始过滤。** 原 DataView 会组合常驻范围和可替换条件。Plan v1 只持久化一份静态表达式，重开后将它作为常驻范围。旧生成器遇到双层配置优先选范围并丢掉初始过滤。包级与真实设计会话夹具均复现，后者把派生 Plan 文件续办标为已完成。现由原生成器报告场景和正式命名视图，在文件 DataView 申请前停止。保留原元数据确认回执和派生续办，两次尝试零 Plan 文件写入且元数据仅提交一次。常驻范围单独生成后仍可重开。正式格式须独立表达两层，并核首查、替换及清空过滤后的请求。 [生成器](../packages/spark-data/src/runtime-data-set-plan/builder.ts) [设计会话](../tests/runtime/auth-nav/data-space/metadata/chain/data-space-chain.test.ts) 现行方案 `plan-page-publication-scenario-proof.md`
 
 <a id="runtime-plan-view-defaults-20261127"></a>
+
+<a id="aw05-plan-view-control-roundtrip-20261128"></a>
+
+**已登记场景复扫。** 用改前和改后同一个预检入口分别读取仓内 40 份登记场景。两版通过此项预检的均为登录、文件管理、Agent 工作流文件三份，40 份的首条诊断也一致。三份通过项的独立装配仍存在下文所列资源表达缺口。SPARK Data 包全量 62 个文件、1,510 项通过。正式 ClassModel 生成成功，生成分片只变化时间戳，声明清单只变化对应 builder 项。
+
+**AW-05 · 六项配置已接入共同预检。** 生成器和已有 Plan 的新发布共用 SPARK Data 检查。禁止删除、未提交锁、自动加载、自动当前行、自动选中及选择分隔符仅在与 v1 独立重开等价时通过。场景、命名视图和成员进入诊断，旧版解析及读取维持原合同。六项包级、四项正式设计保存和十五项发布时点反例在改前均失败。改后三套共 237 项通过，SPARK Data 包类型和受改 ESLint 退出 0。设计保留原元数据回执并标记 Plan 待续办，零错误 Plan 写入。发布在首读、场景装配或指针准备发现差异时停止后续写入，保留已确认的原快照。固定候选根门禁退出 0。全仓首轮进程中断，已记录通过 695 个套件、12,856 项。按 Vitest 收集清单补跑缺少终态的 87 个套件、340 项，退出 0。两段按路径无重复地覆盖全部 782 个套件、13,196 项，4,492 份冻结输入的指纹一致。正式格式的持久表达与实服独立重开仍开放。 [共同检查](../packages/spark-data/src/runtime-data-set-plan/builder.ts) [发布回归](../tests/app/dev/use-dev-state-page-data-history.test.ts) [设计回归](../tests/runtime/auth-nav/data-space/metadata/chain/data-space-chain.test.ts)
+
+**AW-05 · Plan v1 视图行为的隔离重开。** 在 `4f5c927ec` 提取两份仓内正式命名视图的实际配置，配最小模型和字段夹具走工作定义装配，以及 Plan 生成、正式解析、编译和新 DataSet 装配。接口管理 `Base_InterfaceProvider@authentication` 的 `allowDelete:false`、`autoLoad:true` 重开为 `true`、`false`，`commitMode:staged` 保持。接口定义 `Base_Interface_PublicParam@outputBinding` 的禁止删除、未提交锁、禁止自动置当前行及禁止自动选中首行四项均翻转。两个 Plan 都成功生成并解析。定位是 v1 缺对应表达且编译器使用自己的固定值或 DataView 默认值。宿主通用模型绑定只补正式主键及 owner，个别入口的宿主配置不能恢复其他场景的工作定义。此处 `allowDelete` 是前端业务收窄条件，测试没有派发删除，也未验证实服权限。两次运行退出 0，临时脚本已移除。 [接口认证工作配置](../config/pages/integration/api-config/pagedata.json) [接口输出工作配置](../config/pages/integration/api-interface/pagedata.json) [Plan 编译器](../packages/spark-data/src/runtime-data-set-plan/compiler.ts)
+
+**覆盖与验收关口。** 仓内正式模型绑定视图中，禁止删除 7 项分布于 3 个场景，未提交锁 7 项分布于 3 个场景，自动加载 40 项分布于 12 个场景。禁用自动当前行及禁用自动选中分别有 305 和 315 项。另有 83 项自定义选择分隔符、171 项显式值或标签字段、2 项视图列选项覆盖及 3 项树设置待逐项核等价性。数量可重叠，仅表示源码声明。两个探针裁掉了已有前置拦截的其他成员，证明这些成员可单独漏过，未声称原完整登记可以发布。共同修法落在 SPARK Data 的 Plan 表达和新发布预检，按删除约束与草稿保护、自动加载、选择与树语义成组核对。先证明默认项等价，再对不能表达且行为不同的配置给出准确诊断。正式格式须覆盖持久表达和冷重开，不能仅靠增加 v1 拒绝条件完成四文件推广。入口验收仍须覆盖原场景回执、零错误 Plan 写、零错误指针发布及独立重开后的实际组件消费。生产修订待实施，服务正式表达与实服待验。
 
 **Plan v1 视图默认项。** 包级和真实设计会话证明旧生成器会丢掉非空查询上下文或独立排序。当前工作区在派生写入前报场景、视图及原成员。原工作场景成功保存与 Plan 待续办独立：接口/逻辑视图的原查询说明按键重开，并实际把 `region=east` 送入请求。设计器自己的排序保留，视图定义可保存并独立重开。三项改前失败，修订后 2 文件、57 项通过，目标 ESLint 通过。工作区依赖同文件既有 Plan 续办差异，不能拆开入当前提交。正式扩展格式和实服发布回执仍待承接。 [生成器](../packages/spark-data/src/runtime-data-set-plan/builder.ts) [原设计会话](../src/platform-adapters/data-space/view-design/lowcode-data-space-view-design.ts) [实际消费者](../tests/runtime/auth-nav/data-space/metadata/chain/data-space-chain.test.ts)
 

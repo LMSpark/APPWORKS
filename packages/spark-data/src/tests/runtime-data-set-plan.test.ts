@@ -251,6 +251,31 @@ describe('runtime data set plan', () => {
       .toBe(true)
   })
 
+  it.each([
+    ['allowDelete', false], ['lockCurrentWhilePending', true], ['autoLoad', true],
+    ['autoCurrentFirst', false], ['autoSelectFirst', false], ['selectionDelimiter', ''],
+  ])('rejects nonrepresentable view behavior %s, while the explicit runtime default still reopens', (member, value) => {
+    const build = (config: Record<string, unknown>) => buildRuntimeDataSetPlanText({
+      scenarioId: 'SPACE', space: {rowid: 'SPACE', Name: 'Space'},
+      models: [{rowid: 'MODEL', Name: 'Orders', MetaName: 'source_orders', Type: '数据库表'}],
+      fields: [], relations: [],
+      scenarioConfig: {scenarioId: 'SPACE', tables: {Orders: {
+        modelBinding: {modelId: 'MODEL', modelName: 'Orders'}, views: {named: config},
+      }}},
+    })
+    const defaults = {
+      allowDelete: true, lockCurrentWhilePending: false, autoLoad: false,
+      autoCurrentFirst: true, autoSelectFirst: true, selectionDelimiter: ',',
+    }
+    const reopened = DataSet.fromRuntimeDataSetPlan(build(defaults))
+    try {
+      expect(reopened.getView('Orders', 'named')).toMatchObject(defaults)
+      expect(() => build({[member]: value})).toThrow(`SPACE Orders@named 不支持保存 ${member}`)
+    } finally {
+      reopened.destroy()
+    }
+  })
+
   it('keeps the runtime Plan structure hash independent of savedAt', () => {
     const input = {
       scenarioId: 'SPACE', space: {rowid: 'SPACE', Name: 'Space'}, models: [], fields: [], relations: [],

@@ -90,6 +90,10 @@ it.each([
   {label: 'a non-default row limit', config: {queryConfig: {allPages: true, maxRows: 1}}, error: '不支持保存非默认 queryConfig.maxRows'},
   {label: 'a named completion callback', config: {onRequestComplete: 'loadFollowup'}, error: '不支持保存 onRequestComplete'},
   {label: 'no ordinary create input fields', config: {newRowFields: []}, error: '不支持保存 newRowFields'},
+  {label: 'deletion disabled', config: {allowDelete: false}, error: '不支持保存 allowDelete'},
+  {label: 'selection locked while editing', config: {lockCurrentWhilePending: true}, error: '不支持保存 lockCurrentWhilePending'},
+  {label: 'automatic initial load', config: {autoLoad: true}, error: '不支持保存 autoLoad'},
+  {label: 'single selection', config: {selectionDelimiter: ''}, error: '不支持保存 selectionDelimiter'},
   {label: 'an auxiliary filter lookup', config: {queryConfig: {filterLookups: [{
     field: 'region', sourceViewKey: 'CHAIN-TARGET@Choices@default', matchField: 'title', valueField: 'region',
   }]}}, error: '不支持保存 queryConfig.filterLookups'},

@@ -923,6 +923,11 @@ describe('tool and shared scenario editing owners',()=>{
   const unsupportedPlanDefaults = [
    {member:'onRequestComplete',working:fixtureText(20).replace('"pageSize":20','"pageSize":20,"onRequestComplete":"loadFollowup"'),error:'不支持保存 onRequestComplete'},
    {member:'newRowFields',working:fixtureText(20).replace('"pageSize":20','"pageSize":20,"newRowFields":[]'),error:'不支持保存 newRowFields'},
+   {member:'allowDelete',working:fixtureText(20).replace('"pageSize":20','"pageSize":20,"allowDelete":false'),error:'不支持保存 allowDelete'},
+   {member:'lockCurrentWhilePending',working:fixtureText(20).replace('"pageSize":20','"pageSize":20,"lockCurrentWhilePending":true'),error:'不支持保存 lockCurrentWhilePending'},
+   {member:'autoLoad',working:fixtureText(20).replace('"pageSize":20','"pageSize":20,"autoLoad":true'),error:'不支持保存 autoLoad'},
+   {member:'autoSelectFirst',working:fixtureText(20).replace('"pageSize":20','"pageSize":20,"autoSelectFirst":false'),error:'不支持保存 autoSelectFirst'},
+   {member:'selectionDelimiter',working:fixtureText(20).replace('"pageSize":20','"pageSize":20,"selectionDelimiter":""'),error:'不支持保存 selectionDelimiter'},
    {member:'queryConfig.filterLookups',working:fixtureText(20).replace('"pageSize":20','"pageSize":20,"queryConfig":{"filterLookups":[{"field":"id","sourceViewKey":"scene@Orders@detail","matchField":"id","valueField":"id"}]}'),error:'不支持保存 queryConfig.filterLookups'},
    {member:'viewCascades input bindings',working:materializeCascade({inputBindings:[{sourceField:'id',target:'queryContext.parentId'}]}),error:'不支持查询输入级联'},
    {member:'viewCascades manual trigger',working:materializeCascade({autoLoad:false}),error:'不支持手动查询级联'},

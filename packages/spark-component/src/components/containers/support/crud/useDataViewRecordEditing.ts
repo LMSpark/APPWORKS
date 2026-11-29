@@ -160,14 +160,21 @@ export function useDataViewRecordEditing(input:DataViewRecordEditingInput):DataV
   const batchId=saveJournal.value.batchId
   if(!sameContext()||busy.value||!ownUnconfirmed.value||!journalOwnView.value||!batchId)return
   busy.value=true;error.value=''
+  let scopeChanged=false
+  const invalidateScope=()=>{scopeChanged=true}
+  const stillOwnsFeedback=()=>!scopeChanged&&sameContext()
+  view.events.on('configChanged',invalidateScope)
   try{
    const result=await dataSet.verifySaveJournalAndRead({batchId,receiptViews:[view],readbackViews:[]})
-   if(!sameContext())return
+   if(!stillOwnsFeedback())return
    const outcome=result.journal.views.find(matchesJournalRecord)
    if(outcome?.state==='applied')acceptSavedRecord()
    else error.value=result.verificationError?.message??outcome?.originalError?.message??'原保存结果仍未确认'
-  }catch(cause){if(sameInput())message(cause)}
-  finally{if(isActive()){busy.value=false;changed()}}
+  }catch(cause){if(stillOwnsFeedback())message(cause)}
+  finally{
+   view.events.off('configChanged',invalidateScope)
+   if(isActive()){busy.value=false;changed()}
+  }
  }
  async function continuePhase():Promise<void>{
   if(!isCurrent()||busy.value||ownUnconfirmed.value||foreignRecovery.value)return

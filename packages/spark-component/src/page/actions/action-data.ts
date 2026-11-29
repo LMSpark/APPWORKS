@@ -751,8 +751,9 @@ export async function executeSaveDataSet(
   ctx: ActionExecutionContext,
 ): Promise<boolean> {
   const notifier = createActionNotifier(ctx, desc)
-  if (!desc.scenarioId.trim()) throw new Error('save-dataset 必须指定场景 scenarioId')
-  const dataSet = ctx.getDataSet(desc.scenarioId)
+  const scenarioId = desc.scenarioId
+  if (!scenarioId.trim()) throw new Error('save-dataset 必须指定场景 scenarioId')
+  const dataSet = ctx.getDataSet(scenarioId)
   if (!dataSet) {
     notifier.notify('warning', desc.emptyMessage ?? 'DataSet 未就绪')
     return false
@@ -781,7 +782,20 @@ export async function executeSaveDataSet(
     }
   }
 
-  const result = await dataSet.saveChanges(options)
+  // 原 DataSet 仍负责结算。新页面或后继视图不得消费旧动作的成功、错误或续接。
+  const isOriginalOwner = () => {
+    if (dataSet.destroyed || targets.some(({view}) => view.destroyed || dataSet.getView(view.tableName, view.viewId) !== view)) return false
+    try {return ctx.getDataSet(scenarioId) === dataSet}
+    catch {return false}
+  }
+  let result
+  try {
+    result = await dataSet.saveChanges(options)
+  } catch (error) {
+    if (!isOriginalOwner()) return false
+    throw error
+  }
+  if (!isOriginalOwner()) return false
   const receipt = result.data
   const confirmed = receipt ? receipt.createdCount + receipt.savedCount + receipt.deletedCount : 0
   if (result.success && receipt?.failedCount === 0 && receipt.failedEditingRows === 0) {

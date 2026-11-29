@@ -247,6 +247,29 @@ describe('save-dataset target completion after real source receipts', () => {
     } finally {release(); f.dispose()}
   })
 
+  it.each(['confirmed', 'lost receipt'] as const)('keeps a %s result with the original DataSet after the action owner changes', async result => {
+    const f = await fixture()
+    const replacement = DataSet.fromJson({scenarioId: 'META', tables: {}})
+    const getDataSet = vi.spyOn(f.ctx, 'getDataSet')
+    let release = () => {}
+    f.gate(new Promise<void>(resolve => {release = resolve}))
+    try {
+      f.view.updateEditingValue(f.key('one'), 'pageSize', 43)
+      if (result === 'lost receipt') f.loseResponse()
+      const pending = f.saveAndContinue()
+      await vi.waitFor(() => expect(f.writes).toHaveLength(1))
+      getDataSet.mockReturnValue(replacement)
+      release()
+      await pending
+
+      expect(f.read().tables.Parents.views.one.pageSize).toBe(43)
+      expect(f.writes).toHaveLength(1)
+      expect(f.view.hasUnconfirmedSave).toBe(result === 'lost receipt')
+      expect(replacement.saveJournal.batchId).toBeNull()
+      expect(f.messages).toEqual([])
+    } finally {release(); replacement.destroy(); f.dispose()}
+  })
+
   it('keeps the real standard button available after local discard and displays source errors before recovery', async () => {
     const f = await fixture()
     const runtime = new PageRuntime({pageId: 'save-recovery', scenarioIds: ['META'], loadScenario: async () => f.dataSet})

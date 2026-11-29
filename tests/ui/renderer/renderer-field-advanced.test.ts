@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, reactive, toRaw } from 'vue'
 import type { PageServiceCapability } from '@spark-appworks/spark-component'
 import {
@@ -225,6 +225,39 @@ describe('advanced renderer fields', async () => {
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(states.at(-1)).toEqual({pending: 0, error: '上传失败'})
     expect(failing.find('[role="alert"]').text()).toBe('上传失败')
+  })
+
+  it('retries the original File and inserts only the returned original path', async () => {
+    const model = createEditableFieldModel('<p>Original</p>')
+    const uploader = vi.fn<(file: File) => Promise<string>>().mockRejectedValueOnce(Error('原回执待核验'))
+      .mockResolvedValueOnce('/tenant/ApplicationFunMan/Prototype/original.png')
+    const wrapper = await mountWithFieldContext(FieldHtmlEditor, model, undefined, {imageUploader: uploader})
+    const input = wrapper.find('input.html-editor-image-input')
+    const file = new File(['x'], 'original.png', {type: 'image/png'})
+    Object.defineProperty(input.element, 'files', {value: [file], configurable: true})
+    await input.trigger('change')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('原回执待核验'))
+    const retry = wrapper.findAll('button').find(button => button.text() === '重试原图片')
+    expect(retry).toBeDefined()
+    await retry!.trigger('click')
+    await vi.waitFor(() => expect(model['content']).toBe('<p>Original</p><img src="/tenant/ApplicationFunMan/Prototype/original.png" alt="original.png">'))
+    expect(uploader.mock.calls[0]?.[0]).toBe(file)
+    expect(uploader.mock.calls[1]?.[0]).toBe(file)
+    expect(wrapper.text()).not.toContain('重试原图片')
+  })
+
+  it('does not insert a late image receipt after the original field is unmounted', async () => {
+    const model = createEditableFieldModel('<p>Original</p>')
+    let finish!: (path: string) => void
+    const uploader = () => new Promise<string>(resolve => {finish = resolve})
+    const wrapper = await mountWithFieldContext(FieldHtmlEditor, model, undefined, {imageUploader: uploader})
+    const input = wrapper.find('input.html-editor-image-input')
+    Object.defineProperty(input.element, 'files', {value: [new File(['x'], 'original.png', {type: 'image/png'})], configurable: true})
+    await input.trigger('change')
+    wrapper.unmount()
+    finish('/tenant/ApplicationFunMan/Prototype/original.png')
+    await Promise.resolve()
+    expect(model['content']).toBe('<p>Original</p>')
   })
 
   it('date field should switch to range mode when range filtering is enabled', async () => {

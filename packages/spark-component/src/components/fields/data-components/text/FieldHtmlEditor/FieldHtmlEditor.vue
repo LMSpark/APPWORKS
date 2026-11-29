@@ -17,7 +17,7 @@ AI用途：需要理解 field html editor 的实际渲染结构、slot/toolbar/�
           <el-button size="small" :disabled="!isCurrentFieldEditable || sourceMode" @click="applyCommand('underline')">U</el-button>
           <el-button size="small" :disabled="!isCurrentFieldEditable || sourceMode" @click="applyCommand('insertUnorderedList')">• List</el-button>
           <el-button size="small" :disabled="!isCurrentFieldEditable || sourceMode" @click="applyCommand('insertOrderedList')">1. List</el-button>
-          <el-button size="small" class="toggle-source" :disabled="!isCurrentFieldEditable" @click="toggleSourceMode">
+          <el-button size="small" class="toggle-source" :disabled="!isCurrentFieldEditable || imageUploadPending > 0" @click="toggleSourceMode">
             {{ sourceMode ? '预览' : 'HTML' }}
           </el-button>
           <template v-if="imageUploader">
@@ -28,6 +28,8 @@ AI用途：需要理解 field html editor 的实际渲染结构、slot/toolbar/�
               :disabled="!isCurrentFieldEditable || sourceMode"
               @click="imageInputRef?.click()"
             >图片</el-button>
+            <el-button v-if="canRetryImage" size="small" :disabled="!isCurrentFieldEditable || sourceMode || imageUploadPending > 0"
+              @click="retryImage">重试原图片</el-button>
             <input
               ref="imageInputRef"
               class="html-editor-image-input"
@@ -117,6 +119,8 @@ const {
   plainValue,
   imageUploadPending,
   imageUploadError,
+  canRetryImage,
+  retryImage,
   handleSourceChange,
   handleSurfaceInput,
   handleImageSelect,

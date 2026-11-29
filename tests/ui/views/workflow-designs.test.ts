@@ -397,6 +397,68 @@ describe('WorkflowDesigns on design projection DataViews', () => {
     expect(mocks.message.success).toHaveBeenCalledWith('设计稿已保存')
   })
 
+  it.each(['design','definition'] as const)('reports no write after withdrawing the %s draft before collection',async file=>{
+    const wrapper=await mountPage(),owner=mocks.owner()!
+    const view=file==='design'?owner.design.workflow:owner.definitionView
+    if(file==='definition')await button(wrapper,'Definition').trigger('click')
+    await flushPromises()
+    view.updateEditingValue('alpha',file==='design'?'title':'content',file==='design'?'撤回标题':'{"draft":true}')
+    await flushPromises()
+    const save=owner.dataSet.saveChanges.bind(owner.dataSet)
+    vi.spyOn(owner.dataSet,'saveChanges').mockImplementationOnce(options=>{view.discardPendingChanges();return save(options)})
+    const read=vi.spyOn(owner,'refreshDirectory')
+    await button(wrapper,file==='design'?'保存':'保存 Definition').trigger('click');await flushPromises()
+    expect(uploads()).toEqual([])
+    expect(mocks.message.success).not.toHaveBeenCalled()
+    expect(mocks.message.error).toHaveBeenCalledWith(expect.stringMatching(/未提交|没有已确认/))
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('verifies the original design without resubmitting it or continuing to publication',async()=>{
+    usePublishableDesign()
+    const wrapper=await mountPage(),owner=mocks.owner()!
+    owner.design.workflow.updateEditingValue('alpha','title','原设计稿更新');await flushPromises()
+    mocks.readback=()=> 'readback unavailable'
+    await button(wrapper,'保存').trigger('click');await flushPromises()
+    expect(owner.design.workflow.hasUnconfirmedSave).toBe(true)
+    mocks.readback=text=>text
+    const save=vi.spyOn(owner.dataSet,'saveChanges'),verify=vi.spyOn(owner.dataSet,'verifySaveJournalAndRead')
+    await button(wrapper,'发布 Definition').trigger('click');await flushPromises()
+    expect(verify).toHaveBeenCalledOnce()
+    expect(save).not.toHaveBeenCalled()
+    expect(owner.design.workflow.hasUnconfirmedSave).toBe(false)
+    expect(uploads()).toEqual(['design.json'])
+    expect(mocks.creations()).toBe(0)
+  })
+
+  it('retains design confirmation when the subsequent directory read fails',async()=>{
+    const wrapper=await mountPage(),owner=mocks.owner()!
+    owner.design.workflow.updateEditingValue('alpha','title','已确认设计稿');await flushPromises()
+    mocks.directoryError=()=>new Error('目录暂不可读')
+    await button(wrapper,'保存').trigger('click');await flushPromises()
+    expect(mocks.message.error).toHaveBeenCalledWith(expect.stringContaining('设计稿已确认，但目录回读失败'))
+    expect(uploads()).toEqual(['design.json'])
+    expect(owner.design.workflow.hasUnconfirmedSave).toBe(false)
+    mocks.directoryError=()=>undefined
+    await button(wrapper,'刷新目录').trigger('click');await flushPromises()
+    expect(uploads()).toEqual(['design.json'])
+  })
+
+  it('reports partial design confirmation when one selected view is withdrawn',async()=>{
+    const wrapper=await mountPage(),owner=mocks.owner()!
+    owner.design.workflow.updateEditingValue('alpha','title','已派发标题')
+    const nodes=owner.design.nodes,node=nodes.rows.find(row=>row['nodeId']==='start')??nodes.rows[0]!
+    const id=nodes.getPkKey(node)!
+    nodes.updateEditingValue(id,'title','未派发节点')
+    await flushPromises()
+    const save=owner.dataSet.saveChanges.bind(owner.dataSet)
+    vi.spyOn(owner.dataSet,'saveChanges').mockImplementationOnce(options=>{nodes.discardPendingChanges();return save(options)})
+    await button(wrapper,'保存').trigger('click');await flushPromises()
+    expect(mocks.message.error).toHaveBeenCalledWith(expect.stringContaining('设计稿部分变更已确认'))
+    expect(uploads()).toEqual(['design.json'])
+    expect(saved().workflow.graph.nodes[0].data.title).toBe('开始')
+  })
+
   it('cancel discards node moves and new lines without writing', async () => {
     const wrapper = await mountPage()
     graph(wrapper).props('onNodeMove')?.({id: 'workflow.graph#start', x: 216, y: 160, edges: []})
@@ -621,7 +683,10 @@ describe('WorkflowDesigns on design projection DataViews', () => {
     expect(mocks.message.error.mock.calls.map(([text]) => text)).not.toContainEqual(expect.stringContaining('打开 Definition 失败'))
     expect(wrapper.findComponent(FieldJson).exists()).toBe(true)
     mocks.readback = text => text
+    const save=vi.spyOn(owner.dataSet,'saveChanges'),verify=vi.spyOn(owner.dataSet,'verifySaveJournalAndRead')
     await button(wrapper, '保存 Definition').trigger('click'); await flushPromises()
+    expect(save).not.toHaveBeenCalled()
+    expect(verify).toHaveBeenCalledOnce()
     expect(owner.definitionView.hasUnconfirmedSave).toBe(false)
     expect(uploads()).toEqual(['definition.json'])
     expect(discard).not.toHaveBeenCalled()

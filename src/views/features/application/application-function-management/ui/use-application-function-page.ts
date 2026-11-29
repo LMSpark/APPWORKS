@@ -476,14 +476,20 @@ export function useApplicationFunctionPage() {
     return () => {if (toolLeaveGuard === guard) toolLeaveGuard = undefined}
   }
 
+  function hasPendingImageUpload(): boolean {
+    const dataSet = treeContext.value?.owner.dataSet
+    return prototype.uploadState.value.pending > 0
+      || (dataSet !== undefined && !dataSet.destroyed && imageUploaders.get(dataSet)?.hasUnconfirmedUpload === true)
+  }
+
   /** 图片上传或工具操作待处理时保留当前工作区。 */
   function uploadsBlockSwitch(): boolean {
     if (toolLeaveGuard?.()) {
       error.value = '页面工具有未完成操作，请先保存、取消或核验后再切换'
       return true
     }
-    if (prototype.uploadState.value.pending === 0) return false
-    error.value = '图片正在上传，请等待完成后再切换'
+    if (!hasPendingImageUpload()) return false
+    error.value = prototype.uploadState.value.pending > 0 ? '图片正在上传，请等待完成后再切换' : '图片上传待核验，请处理原图片后再切换'
     return true
   }
 
@@ -814,7 +820,7 @@ export function useApplicationFunctionPage() {
       return false
     }
     if (prototype.uploadBlocked.value) {
-      error.value = prototype.uploadState.value.pending > 0 ? '图片正在上传，请稍后保存' : '存在上传失败的图片，请重新上传后保存'
+      error.value = prototype.uploadState.value.pending > 0 ? '图片正在上传，请稍后保存' : '请先处理原图片上传，再保存原型'
       return false
     }
     if (state.hasAnyFileDirty.value || state.editor.dirtyScenarioIds.length > 0) {
@@ -909,7 +915,7 @@ export function useApplicationFunctionPage() {
   }
 
   const hasPendingChanges = () => state.hasAnyDirty.value || toolLeaveGuard?.() === true
-    || prototype.versionBusy.value || prototype.versionCommitPending.value
+    || prototype.versionBusy.value || prototype.versionCommitPending.value || hasPendingImageUpload()
   useSystemPageDirtySource({ get isDirty() { return hasPendingChanges() } })
   const guardPendingChanges = () => {
     if (!hasPendingChanges()) return true

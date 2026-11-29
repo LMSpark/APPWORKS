@@ -1,4 +1,4 @@
-import {afterEach, describe, expect, it} from 'vitest'
+import {afterEach, describe, expect, it, vi} from 'vitest'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {abandonRuleDeletion, retryRuleDeletionReadback, settleRuleDeletion, stageRuleDeletion, submitRuleDeletion,
   verifyRuleDeletion} from '@/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-deletion'
@@ -16,6 +16,44 @@ async function prepare() {
 }
 
 describe('维度规则删除回执', () => {
+  it.each(['child','rule'])('撤回 %s 原删除目标后不派发',async withdrawn=>{
+    const f=await prepare()
+    const [view,id]=withdrawn==='child' ? [f.condition,'COND1'] as const : [f.rule,'R1'] as const
+    view.discardPendingChanges([id])
+    expect(view.dirtyTracking.isPendingDelete(id)).toBe(false)
+    await submitRuleDeletion(f.state)
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.state.message).toContain('原目标已撤回')
+    expect(f.http.records['Bil_Dimension_Rule']).toMatchObject([{rowid:'R1'}])
+    expect(f.http.records['Bil_Dimension_Rule_Condition']).toMatchObject([{rowid:'COND1'}])
+    expect(f.http.records['Bil_Dimension_Rule_Result']).toMatchObject([{rowid:'RESULT1'}])
+  })
+
+  it.each(['child','rule'])('只核验 %s 阶段的原批次',async lost=>{
+    const f=await prepare()
+    let calls=0
+    f.http.beforeSave=async()=>{if (++calls===(lost==='child'?1:2)) f.http.failAfterWrite=true}
+    await submitRuleDeletion(f.state)
+    expect(f.state.phase).toBe('verify')
+    const batchId=f.state.batchId
+    expect(batchId).toBeTruthy()
+    const verify=vi.spyOn(f.dataSet,'verifySaveJournalAndRead')
+    const ordinary=vi.spyOn(f.dataSet,'saveChanges')
+    const count=f.http.saves.length
+    await verifyRuleDeletion(f.state)
+    expect(f.http.saves).toHaveLength(count)
+    expect(verify).toHaveBeenCalledExactlyOnceWith({
+      batchId,receiptViews:lost==='child'?[f.condition,f.result]:[f.rule],readbackViews:[],
+    })
+    expect(ordinary).not.toHaveBeenCalled()
+    if(lost==='child') {
+      expect(f.state.phase).toBe('continue')
+      await submitRuleDeletion(f.state)
+    }
+    expect(f.state.phase).toBe('done')
+    expect(f.http.saves.map(item=>item.table)).toEqual(['Bil_Dimension_Rule_Condition','Bil_Dimension_Rule_Result','Bil_Dimension_Rule'])
+  })
+
   it('按子项、规则顺序提交，并精确回读确认删除', async () => {
     const f = await prepare()
     await submitRuleDeletion(f.state)

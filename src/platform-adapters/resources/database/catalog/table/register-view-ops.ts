@@ -80,9 +80,12 @@ async function submitCommandRow(dataSet: DataSet, view: DataView, id: string): P
   }
 }
 
-async function submitRegistrationBatch(dataSet: DataSet, view: DataView, ids: readonly string[]): Promise<void> {
-  let confirmed = 0
-  for (const id of ids) {
+type RegistrationBatchSubmission = Readonly<{ids: readonly string[]; batchKey: string}>
+
+/** A continuation includes the confirmations already recorded by this command view for the same batch. */
+async function submitRegistrationBatch(dataSet: DataSet, view: DataView, batch: RegistrationBatchSubmission): Promise<void> {
+  let confirmed = view.rows.filter(row => row['batchKey'] === batch.batchKey && row['registrationStatus'] === '已确认').length
+  for (const id of batch.ids) {
     try {
       await submitCommandRow(dataSet, view, id)
     } catch (cause) {
@@ -220,7 +223,7 @@ export async function databaseCatalogRegisterTables(
     const id = await registerTableItem({dataSet, dbId: db, item, batchKey})
     if (id) ids.push(id)
   }
-  await submitRegistrationBatch(dataSet, view, ids)
+  await submitRegistrationBatch(dataSet, view, {ids, batchKey})
   await databaseCatalogSettleCommandInput(dataSet)
   await refreshCatalog(dataSet, DATABASE_CATALOG_TABLE_MODEL)
 }
@@ -249,7 +252,7 @@ export async function databaseCatalogRegisterViews(
     const id = await registerViewItem({dataSet, dbId: db, item, batchKey})
     if (id) ids.push(id)
   }
-  await submitRegistrationBatch(dataSet, view, ids)
+  await submitRegistrationBatch(dataSet, view, {ids, batchKey})
   await databaseCatalogSettleCommandInput(dataSet)
   await refreshCatalog(dataSet, DATABASE_CATALOG_VIEW_MODEL)
 }

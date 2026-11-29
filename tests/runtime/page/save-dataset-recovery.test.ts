@@ -344,4 +344,33 @@ describe('save-dataset target completion after real source receipts', () => {
       expect(f.messages.at(-1)).toMatchObject({type: 'warning', message: expect.stringMatching(/待保存|剩余修改/)})
     } finally {wrapper.unmount(); f.dispose()}
   })
+
+  it.each(['before', 'during'] as const)('releases sibling views when a recovery target becomes stale %s entering the batch', async timing => {
+    const f = await fixture()
+    try {
+      const other = f.dataSet.getView('DataViewDefinition', 'other')!
+      await other.refresh()
+      f.view.updateEditingValue(f.key('one'), 'pageSize', 43)
+      other.updateEditingValue(f.key('two'), 'pageSize', 58)
+      f.loseResponse()
+      await expect(f.dataSet.saveChanges({views: [
+        {tableName:'DataViewDefinition',viewId:'default',ids:[f.key('one')]},
+        {tableName:'DataViewDefinition',viewId:'other',ids:[f.key('two')]},
+      ]})).rejects.toThrow('lost receipt')
+      const batchId = f.dataSet.saveJournal.batchId
+      if (!batchId) throw new Error('Original batch missing')
+      expect(f.view.mutating).toBe(false)
+      expect(other.mutating).toBe(false)
+      const switchOther = () => {other.queryContext = {...other.queryContext, successor: true}}
+      if (timing === 'before') switchOther()
+      else f.view.events.on('mutatingChanged', mutating => {if (mutating) switchOther()})
+      const verification = await f.dataSet.verifySaveJournalAndRead({batchId, receiptViews:[f.view,other],readbackViews:[]})
+      expect(verification.settlement).toBe('unknown')
+      expect(f.writes).toHaveLength(1)
+      expect(f.view.mutating).toBe(false)
+      expect(other.mutating).toBe(false)
+      expect(f.view.hasUnconfirmedSave).toBe(true)
+      expect(other.hasUnconfirmedSave).toBe(true)
+    } finally {f.dispose()}
+  })
 })

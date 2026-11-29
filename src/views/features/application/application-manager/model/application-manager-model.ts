@@ -133,6 +133,7 @@ export class ApplicationManagerRecord {
   private relationId: string | number | undefined
   private rootAdded = false
   private mainConfirmed = false
+  private pendingAddress: {batchId: string; value: string} | undefined
   private confirmedAddress: {value: string; readyForReadback: boolean} | undefined
 
   private constructor(state: ApplicationManagerRecordState) {
@@ -283,12 +284,27 @@ export class ApplicationManagerRecord {
     const pending = this.saveViews.filter(view => view.hasUnconfirmedSave)
     if (pending.length) {
       try {
-        const result = await this.dataSet.saveChanges({views: pending.map(view => ({tableName: view.tableName, viewId: view.viewId})), applyEditingRows: false})
-        if (!result.success || this.hasUnconfirmedSave) throw new Error(result.message ?? '原提交仍待核验')
-        if (this.created && pending.includes(this.main)) this.mainConfirmed = true
-        const remaining = this.saveViews.some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())
+        const address = this.pendingAddress
+        let incomplete = false
+        if (address) {
+          const result = await this.dataSet.verifySaveJournalAndRead({batchId: address.batchId, receiptViews: pending, readbackViews: []})
+          if (this.hasUnconfirmedSave || result.settlement === 'unknown') throw result.verificationError ?? new Error('原提交仍待核验')
+          if (this.dataSet.saveJournal.batchId !== address.batchId) throw new Error('原运行地址保存批次已变化')
+          const main = this.main
+          const confirmed = result.journal.views.some(view => view.tableName === main.tableName && view.viewId === main.viewId
+            && view.state === 'applied' && view.ids.length === 1 && view.ids[0] === this.appId)
+          this.pendingAddress = undefined
+          if (!confirmed) return {success: false, mainSaved: false, message: '原运行地址提交未获确认'}
+          this.confirmedAddress = {value: address.value, readyForReadback: false}
+          incomplete = result.settlement === 'partial'
+        } else {
+          const result = await this.dataSet.saveChanges({views: pending.map(view => ({tableName: view.tableName, viewId: view.viewId})), applyEditingRows: false})
+          if (!result.success || this.hasUnconfirmedSave) throw new Error(result.message ?? '原提交仍待核验')
+          if (this.created && pending.includes(this.main)) this.mainConfirmed = true
+        }
+        const remaining = incomplete || this.saveViews.some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())
         if (!remaining && this.confirmedAddress) return this.verifyConfirmedAddress()
-        return {success: !remaining, mainSaved: this.created ? this.mainConfirmed : !remaining,
+        return {success: !remaining, mainSaved: this.created ? this.mainConfirmed : this.confirmedAddress !== undefined || !remaining,
           message: remaining ? '原提交已确认，仍有未提交的修改，可继续保存' : '原提交已确认'}
       } catch (cause) {
         return {success: false, mainSaved: this.mainConfirmed, message: `原提交核验：${failure(cause)}`}
@@ -303,7 +319,13 @@ export class ApplicationManagerRecord {
     try {
       if (!this.created) {
         const expectedAddress = main.getEditingPatch(this.appId)?.['WebUrl']
-        const result = await this.dataSet.saveChangesInPhases([{views: [mainTarget, ...ownerTarget]}])
+        const save = this.dataSet.saveChangesInPhases([{views: [mainTarget, ...ownerTarget]}])
+        const batchId = this.dataSet.saveJournal.batchId
+        const result = await save.finally(() => {
+          if (main.hasUnconfirmedSave && batchId && typeof expectedAddress === 'string') {
+            this.pendingAddress = {batchId, value: expectedAddress}
+          }
+        })
         if (typeof expectedAddress === 'string') {
           const receipt = result.results[0]?.data?.viewResults.find(item => item.tableName === main.tableName && item.viewId === main.viewId)
           if (receipt?.savedCount === 1 && receipt.failedCount === 0 && receipt.failedEditingRows === 0) {

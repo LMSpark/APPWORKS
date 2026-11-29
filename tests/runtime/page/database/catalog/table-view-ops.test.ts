@@ -126,6 +126,26 @@ describe.each(['table', 'view'] as const)('physical %s registration receipt', ki
     expect(posts()).toHaveLength(1)
   })
 
+  it('retains the confirmed prefix when the same batch again rejects its remaining item', async () => {
+    const {register, posts, exists, command} = await openRegistration()
+    const result = {FirstAccepted: '注册成功', RejectAgain: kind === 'table' ? '表不存在' : '视图不存在'}
+    if (kind === 'table') http.registerTableResult = result
+    else http.registerViewResult = result
+    const names = ['FirstAccepted', 'RejectAgain']
+
+    await expect(register(names)).rejects.toThrow('已确认注册 1 项')
+    expect(command.hasUnconfirmedSave).toBe(false)
+    await expect(register(names)).rejects.toThrow('已确认注册 1 项')
+
+    expect(posts().map(request => request.data)).toEqual([
+      [expect.objectContaining({table_name: 'FirstAccepted'})],
+      [expect.objectContaining({table_name: 'RejectAgain'})],
+      [expect.objectContaining({table_name: 'RejectAgain'})],
+    ])
+    expect(exists('FirstAccepted')).toBe(true)
+    expect(exists('RejectAgain')).toBe(false)
+  })
+
   it('verifies the original registration batch without entering ordinary save', async () => {
     const {ds, command, register, verify, posts, exists} = await openRegistration()
     const lostAck = kind === 'table' ? http.applyThenFailRegisterTableNames : http.applyThenFailRegisterViewNames

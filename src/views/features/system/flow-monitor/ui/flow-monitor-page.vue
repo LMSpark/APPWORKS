@@ -6,7 +6,7 @@ AI用途：迁移系统运维流程监控时，核对状态字典、创建人映
 -->
 <template>
   <RendererSection :bordered="false" :grid-columns="1" :grid-gap="16"
-    :status="loading ? '正在读取流程列表…' : ''" :error="error || creatorError" :retryable="!loading && (!ready || !!creatorError)" @retry="loadCurrentRoute">
+    :status="loading ? '正在读取流程列表…' : ''" :error="error || creatorError" :retryable="!loading && (!ready || !!creatorError)" @retry="retryCurrentLoad">
     <SparkPageRenderer v-if="runtime && host" :page-runtime="runtime" :route-snapshot="routeSnapshot" :host="host" :auto-load="false" />
   </RendererSection>
 </template>
@@ -75,6 +75,15 @@ function textValue(row: DataRow, field: string): string {
 const runtime = computed(() => ready.value ? session.runtime : undefined)
 
 const creatorError = ref('')
+let retryCreatorLookup: (() => void) | undefined
+function retryCurrentLoad(): void {
+  if (loading.value) return
+  if (error.value || !ready.value || !retryCreatorLookup) {
+    void loadCurrentRoute()
+    return
+  }
+  if (creatorError.value) retryCreatorLookup()
+}
 watch(runtime, (current, _old, onCleanup) => {
   creatorError.value = ''
   if (!current) return
@@ -105,8 +114,13 @@ watch(runtime, (current, _old, onCleanup) => {
       if (isCurrent()) creatorError.value = cause instanceof Error ? cause.message : String(cause)
     })
   }
+  retryCreatorLookup = () => reloadCreators(list.requestState)
   list.events.on('requestStateChanged', reloadCreators)
-  onCleanup(() => { revision++; list.events.off('requestStateChanged', reloadCreators) })
+  onCleanup(() => {
+    revision++
+    retryCreatorLookup = undefined
+    list.events.off('requestStateChanged', reloadCreators)
+  })
   reloadCreators(list.requestState)
 })
 

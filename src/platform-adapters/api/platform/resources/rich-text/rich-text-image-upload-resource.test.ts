@@ -1,5 +1,5 @@
 // @vitest-environment node
-import {afterEach,describe,expect,it} from 'vitest'
+import {afterEach,describe,expect,it,vi} from 'vitest'
 import {DataSet} from '@spark-appworks/spark-data'
 import {HttpClientBase,type HttpResponse,type RequestConfig} from '@spark-appworks/spark-utils'
 import {LowcodeDesignFileUpload} from '../../../design/lowcode-design-file-upload.js'
@@ -46,16 +46,25 @@ describe('rich text image upload command resource',()=>{
   expect([a,b]).toEqual(['/tenant/ApplicationFunMan/Prototype/img1.png','/tenant/ApplicationFunMan/Prototype/img2.png'])
   const names=f.uploads().map(request=>(request.data as FormData).get('newName'));expect(names).toEqual(['a.png','b.png'])
  })
- it('keeps an ACK-but-unverified upload unknown and only re-verifies it before the next image',async()=>{
-  const f=fixture();f.http.failRead=true
-  await expect(f.resource.upload(f.image('a.png'))).rejects.toThrow();expect(f.resource.hasUnconfirmedUpload).toBe(true)
+ it('recovers the original image without dispatching the same or another image',async()=>{
+  const f=fixture(),a=f.image('a.png');f.http.failRead=true
+  await expect(f.resource.upload(a)).rejects.toThrow();expect(f.resource.hasUnconfirmedUpload).toBe(true)
+  const save=vi.spyOn(f.ds,'saveChanges'),verify=vi.spyOn(f.ds,'verifySaveJournalAndRead'),batchId=f.ds.saveJournal.batchId
+  await expect(f.resource.upload(f.image('a.png'))).rejects.toThrow('请重试原图片')
+  await expect(f.resource.upload(f.image('b.png'))).rejects.toThrow('请重试原图片')
+  await expect(f.resource.upload(a)).resolves.toBe('/tenant/ApplicationFunMan/Prototype/img1.png')
+  expect(save).not.toHaveBeenCalled()
+  expect(verify).toHaveBeenCalledExactlyOnceWith({batchId,receiptViews:[f.resource.view],readbackViews:[]})
+  expect(f.uploads()).toHaveLength(1);expect(f.resource.hasUnconfirmedUpload).toBe(false)
   await expect(f.resource.upload(f.image('b.png'))).resolves.toBe('/tenant/ApplicationFunMan/Prototype/img2.png')
   expect(f.uploads()).toHaveLength(2);expect(f.resource.hasUnconfirmedUpload).toBe(false)
  })
  it('never retransmits a lost ACK and refuses further uploads while it stays unknown',async()=>{
   const f=fixture();f.http.loseAck=true
-  await expect(f.resource.upload(f.image('a.png'))).rejects.toThrow();f.http.loseAck=false
-  await expect(f.resource.upload(f.image('b.png'))).rejects.toThrow('上一张图片上传结果仍未确认')
+  const image=f.image('a.png')
+  await expect(f.resource.upload(image)).rejects.toThrow();f.http.loseAck=false
+  await expect(f.resource.upload(image)).rejects.toThrow('原图片上传ACK缺失')
+  await expect(f.resource.upload(f.image('b.png'))).rejects.toThrow('请重试原图片')
   expect(f.uploads()).toHaveLength(1);expect(f.resource.hasUnconfirmedUpload).toBe(true)
  })
  it('refuses a second resource on the same DataSet',()=>{

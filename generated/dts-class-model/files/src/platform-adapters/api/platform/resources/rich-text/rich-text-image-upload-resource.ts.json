@@ -80,7 +80,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.306Z",
+  "generatedAt": "2026-11-28T21:38:27.427Z",
   "models": {
     "RichTextImageUploadResourceInput": {
       "name": "RichTextImageUploadResourceInput",
@@ -167,7 +167,7 @@
           "methods": [
             {
               "name": "upload",
-              "jsdoc": "串行上传一张图片：经命令 DataView 新增一行并由 DataSet.saveChanges 提交，返回核验后的持久路径。\n存在未知回执时先只核验原命令（不重传）；核验仍未确定则拒绝本次上传。",
+              "jsdoc": "串行上传一张图片：经命令 DataView 新增一行并由 DataSet.saveRecord 提交，返回核验后的持久路径。\n存在未知回执时只允许用同一个原 File 核验并取回原地址；其他图片须另行提交。",
               "parameters": [
                 {
                   "name": "file",

@@ -4,7 +4,7 @@
  * 边界：只服务 field-level/data-field 的 setup/runtime 组合，不直接声明页面配置，也不替代组件 props。
  * AI用途：需要理解 use html editor state 的响应式状态来源、值转换或事件副作用时，使用本模块定位实际运行规则。
  */
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import type { DataRow } from '@spark-appworks/spark-data'
 import type { Ref } from 'vue'
 import type { ValueRef } from '../../../../shared-types.js'
@@ -91,43 +91,62 @@ export function useHtmlEditorState(options: UseHtmlEditorStateOptions) {
    */
   const imageUploadPending = ref(0)
   const imageUploadError = ref('')
+  type ImageInsertion = Readonly<{file: File; baseline: string; surface: HTMLElement}>
+  const failedImage = shallowRef<ImageInsertion>()
+  const canRetryImage = computed(() => failedImage.value !== undefined)
+  let active = true
+  onScopeDispose(() => {active = false})
   function reportImageState(): void {
     options.onImageUploadState?.({pending: imageUploadPending.value, error: imageUploadError.value})
   }
-  function readEditable(): boolean {
-    return options.isCurrentFieldEditable.value
+  function assertImageTarget(insertion: ImageInsertion): void {
+    if (!active || options.editorRef.value !== insertion.surface || sourceMode.value || !options.isCurrentFieldEditable.value
+      || (htmlValue.value !== insertion.baseline && lastEmitted !== htmlValue.value)) throw new Error('原编辑字段已变化，图片未插入')
   }
-  async function insertImage(file: File): Promise<void> {
+  async function uploadImage(insertion: ImageInsertion): Promise<void> {
     const upload = options.readImageUploader?.()
-    if (!upload || sourceMode.value || !options.isCurrentFieldEditable.value) return
+    if (!upload || imageUploadPending.value > 0) return
+    imageUploadPending.value++
+    imageUploadError.value = ''
+    reportImageState()
+    let confirmed = false
+    try {
+      assertImageTarget(insertion)
+      const src = await upload(insertion.file)
+      confirmed = true
+      assertImageTarget(insertion)
+      const image = document.createElement('img')
+      image.setAttribute('src', src)
+      image.setAttribute('alt', insertion.file.name)
+      const safeImage = sanitizeRichTextHtml(image.outerHTML)
+      if (!safeImage.includes('<img')) throw new Error('图片地址未通过富文本安全策略')
+      updateValue(insertion.surface.innerHTML + safeImage)
+      failedImage.value = undefined
+    } catch (error) {
+      if (active) {
+        if (confirmed && failedImage.value === insertion) failedImage.value = undefined
+        if (!confirmed) failedImage.value ??= insertion
+        imageUploadError.value = error instanceof Error ? error.message : String(error)
+      }
+    } finally {
+      imageUploadPending.value--
+      if (active) reportImageState()
+    }
+  }
+
+  async function insertImage(file: File): Promise<void> {
+    const surface = options.editorRef.value
+    if (!surface || sourceMode.value || !options.isCurrentFieldEditable.value) return
     if (!/^image\/(?:gif|jpeg|png|webp)$/i.test(file.type) && !/\.(?:gif|jpe?g|png|webp)$/i.test(file.name)) {
       imageUploadError.value = '仅支持 png/jpg/gif/webp 图片'
       reportImageState()
       return
     }
-    const baseline = htmlValue.value
-    imageUploadPending.value++
-    imageUploadError.value = ''
-    reportImageState()
-    try {
-      const src = await upload(file)
-      if (htmlValue.value !== baseline && lastEmitted !== htmlValue.value) throw new Error('字段内容已切换，图片未插入')
-      const image = document.createElement('img')
-      image.setAttribute('src', src)
-      image.setAttribute('alt', file.name)
-      const surface = options.editorRef.value
-      // 上传期间字段可能已切换为只读；经函数读取最新值，避免沿用 await 前的类型收窄。
-      if (!surface || !readEditable()) throw new Error('编辑器已不可编辑，图片未插入')
-      surface.appendChild(image)
-      const next = sanitizeRichTextHtml(surface.innerHTML)
-      if (!next.includes('<img')) throw new Error('图片地址未通过富文本安全策略')
-      updateValue(next)
-    } catch (error) {
-      imageUploadError.value = error instanceof Error ? error.message : String(error)
-    } finally {
-      imageUploadPending.value--
-      reportImageState()
-    }
+    await uploadImage({file, baseline: htmlValue.value, surface})
+  }
+
+  function retryImage(): void {
+    if (failedImage.value) void uploadImage(failedImage.value)
   }
 
   function handleImageSelect(event: Event): void {
@@ -158,6 +177,8 @@ export function useHtmlEditorState(options: UseHtmlEditorStateOptions) {
     plainValue,
     imageUploadPending,
     imageUploadError,
+    canRetryImage,
+    retryImage,
     handleSourceChange,
     handleSurfaceInput,
     handleImageSelect,

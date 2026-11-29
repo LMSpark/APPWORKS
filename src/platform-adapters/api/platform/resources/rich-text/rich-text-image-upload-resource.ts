@@ -86,8 +86,8 @@ export class RichTextImageUploadResource{
  public get hasUnconfirmedUpload():boolean{return this.view.hasUnconfirmedSave}
 
  /**
-  * 串行上传一张图片：经命令 DataView 新增一行并由 DataSet.saveChanges 提交，返回核验后的持久路径。
-  * 存在未知回执时先只核验原命令（不重传）；核验仍未确定则拒绝本次上传。
+  * 串行上传一张图片：经命令 DataView 新增一行并由 DataSet.saveRecord 提交，返回核验后的持久路径。
+  * 存在未知回执时只允许用同一个原 File 核验并取回原地址；其他图片须另行提交。
   */
  public upload(file:File):Promise<string>{
   const run=this.#flight.catch(()=>undefined).then(async()=>this.uploadNow(file))
@@ -100,8 +100,16 @@ export class RichTextImageUploadResource{
   if(!IMAGE_NAME.test(file.name))throw Error('仅支持png/jpg/gif/webp图片文件')
   const previous=this.#pendingId
   if(previous!==undefined){
-   try{await this.save(previous)}catch(error){if(this.view.hasUnconfirmedSave)throw Error(`上一张图片上传结果仍未确认，请稍后重试：${error instanceof Error?error.message:String(error)}`)}
-   this.release(previous)
+   if(this.#intents.get(previous)?.file!==file)throw Error('上一张图片上传结果尚未确认，请重试原图片')
+   const {batchId,views}=this.#dataSet.saveJournal
+   const [original]=views
+   if(!batchId||views.length!==1||original?.state!=='unknown'||original.owner!=='command'
+    ||original.tableName!==this.view.tableName||original.viewId!==this.view.viewId
+    ||original.ids.length!==1||original.ids[0]!==previous||!this.view.hasUnconfirmedSaveFor(original.ids))throw Error('原图片批次无法核验')
+   const result=await this.#dataSet.verifySaveJournalAndRead({batchId,receiptViews:[this.view],readbackViews:[]})
+   this.#guard()
+   if(result.settlement!=='confirmed')throw result.verificationError??result.journal.originalError??Error('原图片上传结果仍未确认')
+   return this.finish(previous)
   }
   await this.view.refresh()
   this.#next=file
@@ -113,18 +121,20 @@ export class RichTextImageUploadResource{
    id=key
   }finally{this.#next=undefined}
   this.#pendingId=id
-  try{await this.save(id)}catch(error){if(!this.view.hasUnconfirmedSave)this.release(id);throw error}
+  try{
+   const result=await this.#dataSet.saveRecord(this.view,id)
+   this.#guard()
+   if(result.createdCount!==1)throw Error('图片上传缺少原命令回执')
+  }catch(error){if(!this.view.hasUnconfirmedSave)this.release(id);throw error}
+  return this.finish(id)
+ }
+
+ private finish(id:string):string{
   const row=this.view.rows.find(item=>this.view.getPkKey(item)===id),intent=this.#intents.get(id)
   const path=row?.['imagePath']
   if(typeof path!=='string'||!path||path!==intent?.ack?.templatePath)throw Error('图片上传回执与原ACK不一致')
   this.release(id)
   return path
- }
-
- private async save(id:string):Promise<void>{
-  const result=await this.#dataSet.saveChanges({views:[{tableName:TABLE,viewId:'default',ids:[id]}]})
-  this.#guard()
-  if(!result.success)throw result.error??Error(result.message??'图片上传命令未确认')
  }
 
  private release(id:string):void{

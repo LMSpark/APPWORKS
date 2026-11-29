@@ -711,20 +711,56 @@ async function finishDeletion(result: 'saved' | 'cancelled' | 'preserved'): Prom
   }
 }
 
+async function verifyWorkflowFileSave(dataSet: DataSet, views: readonly DataView[], id?: string | number): Promise<void> {
+  const {batchId, views: original} = dataSet.saveJournal
+  const matches = original.filter(item => item.state === 'unknown' && views.some(view => view.tableName === item.tableName && view.viewId === item.viewId))
+  if (!batchId || !matches.length || id !== undefined && (matches.length !== 1 || matches[0]?.ids.length !== 1 || matches[0].ids[0] !== id)) {
+    throw new Error('请通过原工作流文件入口核验保存结果')
+  }
+  const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: views, readbackViews: []})
+  if (result.settlement === 'confirmed') return
+  const cause = result.verificationError ?? result.journal.originalError
+  if (result.settlement === 'not-applied') {
+    dataSet.releaseSettledSaveJournal(batchId)
+    throw new Error('原保存明确未生效，已保留草稿，请重新确认保存', {cause})
+  }
+  throw cause ?? new Error('原工作流文件保存尚未完整确认')
+}
+
 async function save(): Promise<boolean> {
   const current = owner.value
+  const targetId = workflowId.value
   if (!current || !design.value) return false
   if (publicationUnconfirmed.value) {pageService.showMessage('首次发布结果尚未确认，请先核验原命令', 'error'); return false}
+  const views = designViews.value.filter(pendingIn)
+  const verifying = views.some(view => view.hasUnconfirmedSave)
+  const isCurrent = () => active && owner.value === current && workflowId.value === targetId
   saving.value = true
   try {
-    const views = designViews.value.filter(pendingIn).map(view => ({tableName: view.tableName, viewId: view.viewId}))
-    const result = await current.dataSet.saveChanges({views})
-    if (!result.success || designViews.value.some(pendingIn)) throw result.error ?? new Error(result.message ?? 'design.json 保存回执未确认')
-    pageService.showMessage('设计稿已保存', 'success')
-    void refreshDirectory()
-    return true
+    if (verifying) await verifyWorkflowFileSave(current.dataSet, views)
+    else {
+      const result = await current.dataSet.saveChanges({views: views.map(({tableName, viewId}) => ({tableName, viewId}))})
+      const receipt = result.data
+      const applied = receipt?.viewResults.filter(item => item.createdCount + item.savedCount + item.deletedCount > 0) ?? []
+      if (result.success && receipt && !receipt.failedCount && !receipt.failedEditingRows && !applied.length) throw new Error('本次未提交设计稿变更')
+      const complete = applied.length === views.length && views.every(view => applied.some(item => item.tableName === view.tableName && item.viewId === view.viewId))
+      if (!result.success || !receipt || receipt.failedCount || receipt.failedEditingRows || !complete) {
+        const cause = result.error ?? new Error(result.message ?? 'design.json 保存回执未确认')
+        if (applied.length) throw new Error(`设计稿部分变更已确认：${cause.message}`, {cause})
+        throw cause
+      }
+      if (receipt.followUpError) throw new Error(`设计稿已确认，但后续处理失败：${receipt.followUpError.message}`, {cause: receipt.followUpError})
+    }
+    if (!isCurrent()) return false
+    try {
+      await current.refreshDirectory()
+      if (isCurrent()) pageService.showMessage(verifying ? '原设计稿保存已确认' : '设计稿已保存', 'success')
+    } catch (cause) {
+      if (isCurrent()) pageService.showMessage(`设计稿已确认，但目录回读失败：${message(cause)}`, 'error')
+    }
+    return !verifying && isCurrent() && !designViews.value.some(pendingIn)
   } catch (error) {
-    pageService.showMessage(`保存失败: ${message(error)}`, 'error')
+    if (isCurrent()) pageService.showMessage(`保存失败: ${message(error)}`, 'error')
     return false
   } finally {saving.value = false; revision.value++}
 }
@@ -830,8 +866,13 @@ async function openDefinition(): Promise<void> {
 async function saveDefinitionView(view: DataView, id: string | number): Promise<void> {
   const dataSet = view.dataSet
   if (!dataSet) throw new Error('definition.json 视图已释放')
-  const result = await dataSet.saveChanges({views: [{tableName: AGENT_WORKFLOW_FILE_TABLE, viewId: 'definition', ids: [id]}]})
-  if (!result.success || pendingIn(view)) throw result.error ?? new Error(result.message ?? 'definition.json 保存回执未确认')
+  if (view.hasUnconfirmedSave) {
+    await verifyWorkflowFileSave(dataSet, [view], id)
+    return
+  }
+  const receipt = await dataSet.saveRecord(view, id)
+  if (receipt.savedCount !== 1) throw new Error('definition.json 没有已确认的更新回执')
+  if (receipt.followUpError) throw new Error(`definition.json 已确认，但后续处理失败：${receipt.followUpError.message}`, {cause: receipt.followUpError})
 }
 
 async function saveDefinition(): Promise<void> {

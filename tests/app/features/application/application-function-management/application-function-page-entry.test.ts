@@ -7,7 +7,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import ElementPlus from 'element-plus'
 import {DataSet, DataViewFilter, isDataRow, type DataRow, type DataView, type DataViewFilterTree, type DataViewNewRowIdentity} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
-import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
+import {LOWCODE_APPLICATION_CATALOG_FORM_KEY, LowcodeDesignFileUpload} from '@/platform-adapters/api'
 import {FieldText, sanitizeRichTextHtml} from '@spark-appworks/spark-component'
 import {BLUEPRINT_AI_REJECTED} from '@/views/features/application/application-function-management/ui/application-function-page-contract'
 import {BlueprintWorkspaceDataView, type BlueprintModuleCreateCandidate} from '@/services/project/blueprint-workspace-dataview'
@@ -911,6 +911,34 @@ describe('application function page AI and prototype', () => {
     expect(rows[0]?.['htmlDesc']).toBe(sanitizeRichTextHtml(raw))
     expect(rows[0]?.['htmlDesc']).not.toMatch(/script|onclick/)
     expect(page.notice.value).toBe('需求原型已保存')
+  })
+
+  it('recovers the original image through the prototype field and saves its original path', async () => {
+    const {page, wrapper, rows} = await setup({nodeId: 'NODE-1', blueprintTab: 'prototype'})
+    const path = '/tenant/ApplicationFunMan/Prototype/original.png'
+    vi.spyOn(lowcodeApi, 'readRequestScope').mockReturnValue({token: 'scope', headers: {'X-AppId': TARGET, 'tenant-id': 'fixture'}})
+    const upload = vi.spyOn(LowcodeDesignFileUpload.prototype, 'uploadBinaryVersion').mockResolvedValue({
+      templatePath: path, locator: {appType: 'wwwroot', customPath: 'ApplicationFunMan/Prototype', fileName: 'original.png'},
+    })
+    const verify = vi.spyOn(LowcodeDesignFileUpload.prototype, 'verifyBinaryVersion')
+      .mockRejectedValueOnce(Error('原字节回读暂时中断')).mockResolvedValue(undefined)
+    const file = new File(['fixture'], 'original.png', {type: 'image/png'})
+    const input = wrapper.get('input.html-editor-image-input')
+    Object.defineProperty(input.element, 'files', {value: [file], configurable: true})
+    await input.trigger('change')
+    await vi.waitFor(() => expect(page.prototype.uploadState.value.error).toContain('未确认'))
+    page.selectTab('basic')
+    expect(page.activeTab.value).toBe('prototype')
+    expect(page.error.value).toContain('待核验')
+    const retry = wrapper.findAll('button').find(button => button.text() === '重试原图片')
+    if (!retry) throw Error('原图片核验按钮缺失')
+    await retry.trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('.html-editor-surface img').attributes('src')).toBe(path))
+    expect(upload).toHaveBeenCalledOnce()
+    expect(verify).toHaveBeenCalledTimes(2)
+    expect(verify.mock.calls[1]?.[0].file).toBe(file)
+    expect(await page.prototype.savePrototype()).toBe(true)
+    expect(rows[0]?.['htmlDesc']).toContain(path)
   })
 
   it('retains version deletion confirmation separately when the subsequent read fails', async () => {

@@ -109,15 +109,19 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
     uploadState.value = state
   }
 
-  function imageUploader(file: File): Promise<string> {
-    const context = input.context()
-    if (!context) return Promise.reject(new Error('蓝图上下文未就绪，不能上传图片'))
-    return input.createUploader(context).upload(file)
+  async function imageUploader(file: File): Promise<string> {
+    const context = input.context(), nodeId = input.selectedNodeId.value
+    if (!context) throw new Error('蓝图上下文未就绪，不能上传图片')
+    const isCurrent = () => input.active.value && input.isLive(context, nodeId)
+    if (!isCurrent()) throw new Error('蓝图上下文未就绪，不能上传图片')
+    const path = await input.createUploader(context).upload(file)
+    if (!isCurrent()) throw new Error('原型目标已变化，图片未插入')
+    return path
   }
 
   function assertUploadsSettled(): boolean {
     if (uploadState.value.pending > 0) input.error.value = '图片正在上传，请稍后保存'
-    else if (uploadState.value.error) input.error.value = '存在上传失败的图片，请重新上传后保存'
+    else if (uploadState.value.error) input.error.value = '请先处理原图片上传，再保存原型'
     return !uploadBlocked.value
   }
 

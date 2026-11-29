@@ -204,6 +204,58 @@ it('blocks dispatch of the remaining batch when cancellation fails partway',asyn
  }finally{dataSet.destroy()}
 })
 
+it.each(['multiple','upload-recovery','withdrawn-init'] as const)('settles PDF upload and initialization separately for %s',async mode=>{
+ const http=new class extends HttpClientBase{
+  readonly calls:RequestConfig[]=[]
+  protected override async executeRequest(config:RequestConfig):Promise<HttpResponse<unknown>>{
+   this.calls.push(config)
+   const data=config.data
+   if(!isRecord(data)||typeof data['requestId']!=='string'||!Array.isArray(data['files']))throw Error('Missing original PDF command')
+   return{data:{Code:200,Result:{protocolVersion:'2.0',inspectJobId:'JOB',requestId:data['requestId'],status:'QUEUED',fileCount:data['files'].length}},status:200,statusText:'OK',headers:{}}
+  }
+ }()
+ const upload=vi.spyOn(LowcodeDesignFileUpload.prototype,'uploadBinaryVersion').mockImplementation(async ({file})=>({
+  templatePath:`/tenant/filedata/${file.name}`,locator:{appType:'filedata',customPath:'',fileName:file.name},
+ }))
+ const bytes=vi.spyOn(LowcodeDesignFileUpload.prototype,'verifyBinaryVersion').mockResolvedValue(undefined)
+ if(mode==='upload-recovery')bytes.mockRejectedValueOnce(Error('Uploaded bytes temporarily unavailable'))
+ const dataSet=assemble(undefined,http)
+ const session=new PdfInspectionExecutionSession({dataSet,configId:'RULE',limits:{maxFiles:2,maxFileBytes:32,maxTotalFileBytes:64},
+  assertReady:()=>{},resolveRecoveryUrl:id=>`/pdf?pdfInspectionRequestId=${id}`})
+ const uploadView=dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)!,init=dataSet.getView(PDF_INSPECTION_INIT_TABLE)!
+ try{
+  await uploadView.refresh();await init.refresh()
+  await session.stageAll(mode==='withdrawn-init'?[new File(['1'],'one.pdf')]:[new File(['1'],'one.pdf'),new File(['2'],'two.pdf')])
+  const saveChanges=dataSet.saveChanges.bind(dataSet),save=vi.spyOn(dataSet,'saveChanges')
+  if(mode==='withdrawn-init'){
+   save.mockImplementation(options=>{
+    if(options?.views?.[0]?.tableName===PDF_INSPECTION_INIT_TABLE)init.discardPendingChanges([...init.dirtyTracking.pendingCreateIds])
+    return saveChanges(options)
+   })
+   await expect(session.submit()).rejects.toThrow('没有已确认的保存回执')
+   expect(session.accepted).toBe(false)
+   expect(http.calls).toEqual([])
+   expect(session.requestId).toBeUndefined()
+   save.mockRestore()
+  }
+  if(mode==='upload-recovery'){
+   await expect(session.submit()).rejects.toThrow()
+   save.mockClear()
+   const verify=vi.spyOn(dataSet,'verifySaveJournalAndRead'),batchId=dataSet.saveJournal.batchId
+   expect(await session.submit()).toBeUndefined()
+   expect(save).not.toHaveBeenCalled()
+   expect(verify).toHaveBeenCalledExactlyOnceWith({batchId,receiptViews:[uploadView],readbackViews:[]})
+   expect(http.calls).toEqual([])
+   expect(upload).toHaveBeenCalledTimes(1)
+   expect(session.submitLabel).toBe('继续上传文件')
+  }
+  expect(await session.submit()).toEqual(session.requestId)
+  expect(upload).toHaveBeenCalledTimes(mode==='withdrawn-init'?1:2)
+  expect(http.calls).toHaveLength(1)
+  expect(http.calls[0]?.data).toMatchObject({requestId:session.requestId,files:session.uploadIds.map(fileId=>({fileId}))})
+ }finally{upload.mockRestore();bytes.mockRestore();dataSet.destroy()}
+})
+
 it('loads PDF history through the formal scenario assembler and the exported readonly binding',async()=>{
  const http=new HistoryHttp()
  const dataSet=assemble(PDF_INSPECTION_HISTORY_TABLE,http)

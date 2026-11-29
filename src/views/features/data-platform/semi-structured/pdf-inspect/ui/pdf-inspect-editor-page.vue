@@ -14,6 +14,7 @@ import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appwork
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {RendererSection, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {LowcodePdfInspect} from '@/platform-adapters/resources/semi-structured/pdf-inspect/resource'
+import {settleSemiStructuredSave} from '@/platform-adapters/resources/semi-structured/save-receipt'
 import {validatePdfRuleConfig} from '@/platform-adapters/resources/semi-structured/pdf-inspect/rule-config'
 import {PageTool,type PageRuntime} from '@spark-appworks/spark-project-model'
 import {resolveExecutionProjectId} from '@/services/application-scope'
@@ -98,8 +99,9 @@ async function save(): Promise<void> {
     const edited=id===undefined||id===null?undefined:view?.getEditingRow(id)
     if(!unconfirmed.value&&original&&edited&&(edited['rule_config']!==original['rule_config']
       ||edited['enabled']===1&&original['enabled']!==1))validatePdfRuleConfig(edited['rule_config'])
-    const result = await dataSet.value.saveChanges({views: [{tableName: LowcodePdfInspect.catalogMetaName, viewId: 'definition'}]})
-    if (!result.success) throw new Error(result.message ?? '规则保存未完整确认')
+    if (!view) throw new Error('PDF正式规则视图缺失')
+    const result = await settleSemiStructuredSave(view)
+    if (result.followUpError) throw new Error(`规则已确认，后续处理失败：${result.followUpError.message}`, {cause: result.followUpError})
   } catch (cause) {if (active && own === generation) error.value = cause instanceof Error ? cause.message : String(cause)}
   finally {if (active && own === generation) {busy.value = false; revision.value++}}
 }

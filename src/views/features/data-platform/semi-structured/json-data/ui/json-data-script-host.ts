@@ -2,6 +2,7 @@ import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {LowcodeJsonData} from '@/platform-adapters/resources/semi-structured/json-data/resource'
+import {settleSemiStructuredSave} from '@/platform-adapters/resources/semi-structured/save-receipt'
 import {isRecord} from '@spark-appworks/spark-utils'
 
 /** Opens the exact catalog record in the tool's existing scenario. */
@@ -51,11 +52,10 @@ export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,edita
      content=id['content']
      parseJsonDocument(content)
     }
-    await catalog.addRow({name,description:name,path:''})
+    const key=crypto.randomUUID().replaceAll('-','').toUpperCase()
+    const row=await catalog.addRowWithIdentity({field:'rowid',value:key},{name,description:name,path:''})
     assertActive()
-    const row=catalog.dirtyTracking.pendingCreateRows[0]
-    if(!row)throw new Error('JSON目录新增草稿缺失')
-    const key=String(catalog.getPkKey(row))
+    if(catalog.getPkKey(row)!==key||!catalog.dirtyTracking.isPendingCreate(key))throw new Error('JSON目录新增草稿缺失')
     creating=key
     imported=command==='jsonData.importDocument'
     fileConfirmed=false
@@ -91,9 +91,9 @@ export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,edita
      if(view.hasUnconfirmedSave)throw new Error('请先核验原保存结果')
      view.discardPendingChanges()
     }else{
-     const result=await dataSet.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId}]})
+     const result=await settleSemiStructuredSave(view)
      assertActive()
-     if(!result.success)throw new Error(result.message??'目录保存未完整确认')
+     if(result.followUpError)throw new Error(`目录已确认，后续处理失败：${result.followUpError.message}`,{cause:result.followUpError})
     }
     return
    }
@@ -135,19 +135,20 @@ export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,edita
       if(invalid)throw new Error(invalid.message)
      }
      if(!fileConfirmed){
-      const result=await dataSet.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId}]})
+      const result=await settleSemiStructuredSave(view)
       assertActive()
-      if(!result.success)throw new Error(result.message??'保存未完整确认')
       fileConfirmed=creating===id
+      if(result.followUpError)throw new Error(`正文已确认，后续处理失败：${result.followUpError.message}`,{cause:result.followUpError})
+      if(result.verified&&fileConfirmed)return
      }
      if(creating===id&&catalog){
-      const result=await dataSet.saveChanges({views:[{tableName:catalog.tableName,viewId:catalog.viewId,ids:[id]}]})
+      const result=await settleSemiStructuredSave(catalog,{id,operation:'create'})
       assertActive()
-      if(!result.success)throw new Error(result.message??'目录保存未完整确认')
       view.dataTable?.destroyView(view.viewId)
       document=undefined
       creating=undefined
       fileConfirmed=false
+      if(result.followUpError)return {closed:true,readError:`正文和目录已保存，但后续处理失败。${result.followUpError.message}`}
       if(imported)return {closed:true}
       await catalog.refresh()
       assertActive()

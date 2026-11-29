@@ -117,7 +117,7 @@ it('commits target and mappings through one native multi-view batch and never re
   expect(command.getState().done).toBe(true)
   await command.save(); expect(save).toHaveBeenCalledTimes(1)
 })
-it('keeps the original joint capture unknown without resubmitting either model', async () => {
+it('keeps the joint capture unknown while parent proof is denied and later verifies without resubmitting either model', async () => {
   const s = await source(), f = await target()
   const command = await ExcelConfigurationEdit.stage({dataSet: f.ds, nodeId: 'C1', source: s.dataSet, assertCurrent: () => {}})
   f.http.failAfterWrite = true
@@ -125,9 +125,14 @@ it('keeps the original joint capture unknown without resubmitting either model',
   const writes = f.http.saves.length
   expect(command.getState().canCancel).toBe(false)
   expect(() => command.cancel()).toThrow('核验')
-  await expect(command.save()).rejects.toThrow('SPARK_SAVE_UNVERIFIABLE')
+  f.http.hiddenFields['Base_ImportData_Config'] = ['pid']
+  await expect(command.save()).rejects.toThrow('树字段未返回或不可读: pid')
   expect(f.http.saves).toHaveLength(writes)
   expect(command.getState().done).toBe(false)
+  delete f.http.hiddenFields['Base_ImportData_Config']
+  await command.save()
+  expect(command.getState().done).toBe(true)
+  expect(f.http.saves).toHaveLength(writes)
 })
 it('rejects a late direct child without refreshing the original reference contract or dispatching writes', async () => {
   const s = await source(), f = await target()

@@ -10,6 +10,7 @@ import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
+import {settleSemiStructuredSave} from '../save-receipt'
 import {cancelPdfInspectionFile,capturePdfInspectionUpload,PDF_INSPECTION_UPLOAD_TABLE,stagePdfInspectionFile} from './upload-command'
 import {PDF_INSPECTION_SCENARIO_ID} from './runtime-bindings'
 
@@ -61,26 +62,45 @@ export class PdfInspectionExecutionSession{
     this.cancellationPending=false
     this.input.onChange?.()
   }
-  async submit():Promise<string>{
+  /** 核验上传后等待用户继续。仅初始化已确认并结算恢复定位时返回原请求编号。 */
+  async submit():Promise<string|undefined>{
     if(this.busy||this.cancellationPending||!this.uploadIds.length)throw new Error('PDF_INSPECTION_EXECUTION: 原文件命令未就绪')
     this.busy=true;this.dispatched=true;this.input.onChange?.()
     try{
-      const upload=this.input.dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)
-      if(!upload)throw new Error('原上传命令未绑定')
-      const uploadIds=this.uploadIds.filter(id=>upload.dirtyTracking.isPendingCreate(id))
-      if(uploadIds.length){
-        const saved=await this.input.dataSet.saveChanges({views:[{tableName:PDF_INSPECTION_UPLOAD_TABLE,viewId:'default',ids:uploadIds}]})
-        if(!saved.success)throw saved.error??new Error(saved.message??'原文件上传尚未核定')
+      const {dataSet}=this.input,upload=dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)
+      const init=dataSet.getView(PDF_INSPECTION_INIT_TABLE)
+      if(!upload||!init)throw new Error('原上传或初始化命令未绑定')
+      if(upload.hasUnconfirmedSave){
+        const original=dataSet.saveJournal.views.find(item=>item.state==='unknown'&&item.tableName===upload.tableName&&item.viewId===upload.viewId)
+        const id=original?.ids[0]
+        if(typeof id!=='string'||!this.uploadIds.includes(id))throw new Error('原上传批次不属于本次文件选择')
+        await settleSemiStructuredSave(upload,{id,operation:'create'})
+        this.submitLabel=this.uploadIds.some(fileId=>upload.dirtyTracking.isPendingCreate(fileId))?'继续上传文件':'继续初始化任务'
+        return undefined
       }
-      this.requestId??=await stagePdfInspectionTask(this.input.dataSet,{configId:this.input.configId,uploadIds:this.uploadIds,
+      const visibleKeys=new Set(upload.rows.map(row=>upload.getPkKey(row)))
+      if(this.uploadIds.some(id=>!visibleKeys.has(id)))throw new Error('原文件缺少暂存记录或上传回执')
+      const pending=this.uploadIds.filter(id=>upload.dirtyTracking.isPendingCreate(id))
+      for(const id of pending){
+        const receipt=await settleSemiStructuredSave(upload,{id,operation:'create'})
+        if(receipt.followUpError)throw receipt.followUpError
+      }
+      this.requestId??=await stagePdfInspectionTask(dataSet,{configId:this.input.configId,uploadIds:this.uploadIds,
         assertRule:this.input.assertReady,resolveRecoveryUrl:this.input.resolveRecoveryUrl})
       this.input.onChange?.()
       if(!this.accepted){
-        const saved=await this.input.dataSet.saveChanges({views:[{tableName:PDF_INSPECTION_INIT_TABLE,viewId:'default',ids:[this.requestId]}]})
-        if(!saved.success)throw saved.error??new Error(saved.message??'原请求尚未核定')
+        const id=this.requestId
+        const receipt=await settleSemiStructuredSave(init,{id,operation:'create'}).catch((cause:unknown)=>{
+          if(!init.hasUnconfirmedSave&&!init.dirtyTracking.isPendingCreate(id)&&!init.rows.some(row=>init.getPkKey(row)===id)){
+            const binding=bindings.get(dataSet)
+            if(binding?.activeId===id){binding.resource.releaseCancelled(init,id);delete binding.activeId;delete this.requestId}
+          }
+          throw cause
+        })
         this.accepted=true;this.input.onChange?.()
+        if(receipt.followUpError)throw receipt.followUpError
       }
-      settlePdfInspectionTask(this.input.dataSet,this.requestId)
+      settlePdfInspectionTask(dataSet,this.requestId)
       return this.requestId
     }catch(error){
       const upload=this.input.dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)

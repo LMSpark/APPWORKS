@@ -165,7 +165,7 @@
         },
         "method.submit.return": {
           "type": "object",
-          "title": "Promise<string>"
+          "title": "Promise<string | undefined>"
         }
       }
     },
@@ -346,7 +346,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-24T08:52:51.462Z",
+  "generatedAt": "2026-11-28T20:56:32.143Z",
   "models": {
     "PdfInspectionExecutionInput": {
       "name": "PdfInspectionExecutionInput",
@@ -523,14 +523,18 @@
             },
             {
               "name": "submit",
+              "jsdoc": "核验上传后等待用户继续。仅初始化已确认并结算恢复定位时返回原请求编号。",
               "parameters": [],
               "type": {
                 "type": "reference",
                 "name": "Promise",
                 "typeArguments": [
                   {
-                    "type": "intrinsic",
-                    "name": "string"
+                    "type": "optional",
+                    "elementType": {
+                      "type": "intrinsic",
+                      "name": "string"
+                    }
                   }
                 ]
               }

@@ -24,6 +24,7 @@ import {buildDataViewKey,RequestState,type DataRow,type DataView} from '@spark-a
 import * as SparkComponent from '@spark-appworks/spark-component'
 import {APPLICATION_CATALOG_PROJECT_ID, resolveExecutionProjectId} from '@/services/application-scope'
 import {LowcodeExcelImport} from '@/platform-adapters/resources/semi-structured/excel-import/resource'
+import {settleSemiStructuredSave} from '@/platform-adapters/resources/semi-structured/save-receipt'
 import {startExcelSchemeCreation,saveExcelSchemeCreation,cancelExcelSchemeCreation,readExcelSchemeCreation,endExcelSchemeCreation} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/creation'
 import {selectExcelTemplate,cancelExcelTemplate,saveExcelTemplate,readExcelTemplate,retainExcelTemplate} from '@/platform-adapters/resources/semi-structured/excel-import/catalog/template'
 import ExcelEditor from './excel-import-editor-page.vue'
@@ -110,7 +111,11 @@ async function saveEdit():Promise<void>{
   acting.value=true;error.value=''
   try{
    if(creating.value){await saveExcelSchemeCreation(current);if(readExcelSchemeCreation(current)?.phase!=='complete')return;await target.refresh();if(target.loadingError)throw target.loadingError}
-   else{const result=await current.saveChanges({views:[{tableName:target.tableName,viewId:target.viewId,ids:[id]}]});if(!result.success)throw Error(result.message??'方案保存未完整确认')}
+   else{
+    if(target.dataSet!==current)throw Error('方案保存上下文已变化')
+    const result=await settleSemiStructuredSave(target,{id,operation:'update'})
+    if(result.followUpError&&active&&own===generation)error.value=`方案已确认，后续处理失败：${result.followUpError.message}`
+   }
    if(active&&own===generation&&!templatePending.value){cancelExcelTemplate(current);editingId.value=undefined}
   }
   catch(cause){if(active&&own===generation)error.value=cause instanceof Error?cause.message:String(cause)}

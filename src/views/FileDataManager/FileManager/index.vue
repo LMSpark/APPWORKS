@@ -16,6 +16,7 @@ import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute} from 'vue-router'
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import {RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
+import {settleSemiStructuredSave} from '@/platform-adapters/resources/semi-structured/save-receipt'
 import {useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import rule from './rule.json?raw'
@@ -91,34 +92,41 @@ async function runFileAction(action: (view: DataView, assertCurrent: () => void)
 type FileCommitOptions=Readonly<{
  view:DataView
  assertCurrent:()=>void
- change:()=>Promise<unknown>
+ stage:()=>Promise<string|number>
+ operation:'create'|'delete'
  done:string
 }>
-async function commit({view,assertCurrent,change,done}:FileCommitOptions): Promise<void> {
+async function readConfirmedDirectory(view:DataView,assertCurrent:()=>void,done:string):Promise<void>{
   assertCurrent()
+  const result=await view.requestRefresh({defer:false})
+  assertCurrent()
+  if(result.refreshStatus!=='read')throw new Error(`文件操作已确认，但目录回读失败：${result.message??'本次读取未完成'}`)
+  pageService.showMessage(done,'success')
+}
+
+async function commit({view,assertCurrent,stage,operation,done}:FileCommitOptions): Promise<void> {
+  assertCurrent()
+  const id=await stage()
+  let result:Awaited<ReturnType<typeof settleSemiStructuredSave>>
   try {
-    await change()
     assertCurrent()
-    const result = await view.saveChanges()
-    assertCurrent()
-    if (!result.success) throw new Error(result.message || '保存失败')
-    await view.refresh()
-    assertCurrent()
-    if (view.loadingError) throw view.loadingError
-    pageService.showMessage(done, 'success')
+    result=await settleSemiStructuredSave(view,{id,operation})
   } catch (cause) {
     if (!view.destroyed && !view.hasUnconfirmedSave) {
-      try {assertCurrent(); await view.discardAndReload()} catch (reload) {
-        if (!view.destroyed) error.value = reload instanceof Error ? reload.message : String(reload)
+      try {assertCurrent();view.discardPendingChanges([id])} catch (discard) {
+        if (!view.destroyed) error.value = discard instanceof Error ? discard.message : String(discard)
       }
     }
     throw cause
   }
+  if(result.followUpError)throw new Error(`文件操作已确认，但后续处理失败：${result.followUpError.message}`,{cause:result.followUpError})
+  await readConfirmedDirectory(view,assertCurrent,done)
 }
 
 async function verifyFileAction(): Promise<void> {
   await runFileAction(async (view, assertCurrent) => {
-    await commit({view,assertCurrent,change:async()=>{},done:'原文件操作已确认'})
+    await settleSemiStructuredSave(view)
+    await readConfirmedDirectory(view,assertCurrent,'原文件操作已确认')
   }, true)
 }
 
@@ -128,7 +136,11 @@ async function pickAndUpload(): Promise<void> {
     assertCurrent()
     if (selected.length > 1) throw new Error('每次只能上传一个文件')
     const file = selected[0]?.file
-    if (file) await commit({view,assertCurrent,change:()=>view.addRow({content:file}),done:`${file.name} 已上传`})
+    if (file) await commit({view,assertCurrent,operation:'create',stage:async()=>{
+      const row=await view.addRow({content:file}),id=view.getPkKey(row)
+      if(id===undefined)throw new Error('上传暂存缺少原文件身份')
+      return id
+    },done:`${file.name} 已上传`})
   })
 }
 
@@ -175,8 +187,10 @@ async function remove(row: DataRow): Promise<void> {
     assertCurrent()
     assertRow()
     if (view.deleteActionState(row) !== 'enabled') throw new Error('当前文件不允许删除')
-    await commit({view,assertCurrent,change:async()=>{
-      if (!await view.removeRow(key)) throw new Error('文件删除未暂存')
+    await commit({view,assertCurrent,operation:'delete',stage:async()=>{
+      const result=await view.removeRow(key)
+      if (!result||typeof result==='object'&&!result.success) throw new Error('文件删除未暂存')
+      return key
     },done:`${String(key)} 已删除`})
   })
 }

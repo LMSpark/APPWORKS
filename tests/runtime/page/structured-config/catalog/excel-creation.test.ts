@@ -1,4 +1,4 @@
-import {afterEach,describe,expect,it} from 'vitest'
+import {afterEach,describe,expect,it,vi} from 'vitest'
 import {DataSet} from '@spark-appworks/spark-data'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
@@ -44,7 +44,10 @@ describe('Excel scheme creation through declared native views',()=>{
  it('confirms the original Added receipt by exact readback before any code allocation',async()=>{
   const f=await fixture(),id=await f.start();f.http.failAfterWrite=true
   await expect(saveExcelSchemeCreation(f.ds)).rejects.toThrow()
+  const save=vi.spyOn(f.ds,'saveChanges'),verify=vi.spyOn(f.ds,'verifySaveJournalAndRead'),batchId=f.ds.saveJournal.batchId
   await expect(saveExcelSchemeCreation(f.ds)).resolves.toBeUndefined()
+  expect(save).not.toHaveBeenCalled()
+  expect(verify).toHaveBeenCalledExactlyOnceWith({batchId,receiptViews:[f.list],readbackViews:[]})
   expect(readExcelSchemeCreation(f.ds)?.id).toBe(id)
   expect(f.http.allocations).toHaveLength(0)
   expect(f.http.saves).toHaveLength(1)
@@ -56,7 +59,12 @@ describe('Excel scheme creation through declared native views',()=>{
  })
  it('keeps malformed allocation unknown and forbids cancel or a second allocation',async()=>{
   const f=await fixture();await f.start();f.http.allocationBody={Code:500,Message:'failed'};await expect(saveExcelSchemeCreation(f.ds)).rejects.toThrow()
-  expect(()=>cancelExcelSchemeCreation(f.ds)).toThrow();await expect(saveExcelSchemeCreation(f.ds)).rejects.toThrow();expect(f.http.allocations).toHaveLength(1)
+  const save=vi.spyOn(f.ds,'saveChanges'),verify=vi.spyOn(f.ds,'verifySaveJournalAndRead'),batchId=f.ds.saveJournal.batchId
+  expect(()=>cancelExcelSchemeCreation(f.ds)).toThrow();await expect(saveExcelSchemeCreation(f.ds)).rejects.toThrow('原领码查询合同')
+  expect(save).not.toHaveBeenCalled()
+  expect(verify).toHaveBeenCalledExactlyOnceWith({batchId,receiptViews:[f.command],readbackViews:[]})
+  expect(f.http.allocations).toHaveLength(1)
+  expect(f.http.saves).toHaveLength(1)
   await expect(endExcelSchemeCreation(f.ds)).rejects.toThrow();expect(f.command.hasUnconfirmedSave).toBe(true)
  })
  it('does not infer allocation permission from a historical empty coding field',async()=>{
@@ -79,10 +87,37 @@ describe('Excel scheme creation through declared native views',()=>{
  it('confirms unknown coding writeback by exact readback without allocating again',async()=>{
   const f=await fixture();await f.start();f.http.beforeSave=async()=>{if(f.http.allocations.length){delete f.http.beforeSave;f.http.failAfterWrite=true}}
   await expect(saveExcelSchemeCreation(f.ds)).rejects.toThrow();expect(f.http.saves).toHaveLength(2)
+  const save=vi.spyOn(f.ds,'saveChanges'),verify=vi.spyOn(f.ds,'verifySaveJournalAndRead'),batchId=f.ds.saveJournal.batchId
   await expect(saveExcelSchemeCreation(f.ds)).resolves.toBeUndefined()
+  expect(save).not.toHaveBeenCalled()
+  expect(verify).toHaveBeenCalledExactlyOnceWith({batchId,receiptViews:[f.target],readbackViews:[]})
   expect(f.http.saves).toHaveLength(2)
   expect(f.http.allocations).toHaveLength(1)
   expect(readExcelSchemeCreation(f.ds)).toMatchObject({phase:'writeback',unconfirmed:false})
+ })
+ it.each([false,true])('retries only the read after coding is confirmed, including when the original empty value returns (%s)',async revert=>{
+  const f=await fixture(),id=await f.start()
+  f.http.beforeDefinitionRead=async table=>{if(table==='Base_Import_solution'&&f.http.saves.length===2)throw Error('Coding read unavailable')}
+  const failed=await saveExcelSchemeCreation(f.ds).catch((cause:unknown)=>cause)
+  expect(failed).toBeInstanceOf(Error)
+  expect(f.http.saves).toHaveLength(2)
+  expect(f.http.allocations).toHaveLength(1)
+  const row=f.http.records['Base_Import_solution']!.find(item=>item['rowid']===id)!
+  expect(row['coding']).toBe('EXCEL-002')
+  delete f.http.beforeDefinitionRead
+  const save=vi.spyOn(f.ds,'saveChanges')
+  if(revert){
+   row['coding']=''
+   await expect(saveExcelSchemeCreation(f.ds)).rejects.toThrow('与原回执不一致')
+   expect(row['coding']).toBe('')
+  }else{
+   await saveExcelSchemeCreation(f.ds)
+   expect(readExcelSchemeCreation(f.ds)?.phase).toBe('complete')
+  }
+  expect(save).not.toHaveBeenCalled()
+  expect(f.http.saves).toHaveLength(2)
+  expect(f.http.allocations).toHaveLength(1)
+  expect(failed).toMatchObject({message:expect.stringContaining('编码写回已确认')})
  })
  it('independently reopens the persisted result without minting a new creation proof',async()=>{
   const f=await fixture(),id=await f.start();await saveExcelSchemeCreation(f.ds);const reopened=await fixture(f.http)

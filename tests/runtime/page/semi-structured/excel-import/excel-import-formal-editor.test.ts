@@ -97,6 +97,94 @@ function seedLayout():string{
 async function layoutTab(f:Awaited<ReturnType<typeof open>>):Promise<void>{f.wrapper.findAllComponents(RendererTabs)[0]!.getComponent(ElTabs).vm.$emit('update:modelValue','layout');await flushPromises()}
 function layoutField(f:Awaited<ReturnType<typeof open>>,label:string){return f.wrapper.findAllComponents(FieldJson).find(field=>field.props('label')===label)!}
 async function enableLayout(f:Awaited<ReturnType<typeof open>>):Promise<void>{await layoutTab(f);await vi.waitFor(()=>expect(layoutField(f,'启用设置').props('readonly')).toBe(false));layoutField(f,'启用设置').getComponent(ElSelect).vm.$emit('update:modelValue',true);await flushPromises()}
+const ordinarySaves=[
+  ['Base_Import_solution','保存增强规则开关','核验增强规则开关保存结果'],
+  ['Base_ImportData_Config','保存配置','核验配置保存结果'],
+  ['Base_ImportData_Field','保存字段','核验字段保存结果'],
+] as const
+async function stageOrdinaryEdit(f:Awaited<ReturnType<typeof open>>,table:typeof ordinarySaves[number][0]):Promise<void>{
+  await f.choose()
+  if(table==='Base_Import_solution'){
+    f.wrapper.findAllComponents(FieldCheckbox).find(field=>field.props('field')==='transform_enabled')!.getComponent(ElCheckbox).vm.$emit('update:modelValue',true)
+  }else if(table==='Base_ImportData_Config'){
+    await f.wrapper.findAllComponents(FieldText).find(field=>field.props('field')==='sheetName'&&field.props('label')==='工作表名称')!.get('input').setValue('新工作表名称')
+  }else{
+    const mapping=f.wrapper.findAllComponents(RendererTable).find(item=>item.props('dataViewKey')?.includes('@Base_ImportData_Field@'))!
+    await mapping.get('tbody tr').trigger('click');await flushPromises()
+    await mapping.findAllComponents(FieldText).find(field=>field.props('field')==='title'&&field.find('input').exists())!.get('input').setValue('新字段标题')
+  }
+  await flushPromises()
+}
+
+describe('ordinary Excel design save receipts',()=>{
+  it.each(ordinarySaves)('%s does not confirm a withdrawn draft or start its follow-up read',async(table,saveLabel)=>{
+    const f=await open();await stageOrdinaryEdit(f,table)
+    const nativeSave=DataSet.prototype.saveChanges
+    const save=vi.spyOn(DataSet.prototype,'saveChanges').mockImplementationOnce(function(this:DataSet,options){
+      const selection=options?.views?.[0]
+      expect(selection?.tableName).toBe(table)
+      this.getView(table,selection?.viewId)!.discardPendingChanges()
+      return nativeSave.call(this,options)
+    })
+    try{
+      const reads=state.http.reads.length
+      await f.click(saveLabel)
+      expect(state.http.saves).toEqual([])
+      expect(state.http.reads).toHaveLength(reads)
+      expect(f.wrapper.text()).toMatch(/本次未提交变更|原记录没有已确认的保存回执/)
+    }finally{save.mockRestore()}
+  })
+
+  it.each(ordinarySaves)('%s verifies only its original batch after the response is lost',async(table,saveLabel,verifyLabel)=>{
+    const f=await open();await stageOrdinaryEdit(f,table)
+    state.http.failAfterWrite=true
+    await f.click(saveLabel)
+    expect(state.http.saves.map(item=>item.table)).toEqual([table])
+    const save=vi.spyOn(DataSet.prototype,'saveChanges'),verify=vi.spyOn(DataSet.prototype,'verifySaveJournalAndRead')
+    const readStart=state.http.reads.length
+    try{
+      await f.click(verifyLabel)
+      expect(verify).toHaveBeenCalledOnce()
+      expect(save).not.toHaveBeenCalled()
+      expect(state.http.saves.map(item=>item.table)).toEqual([table])
+      const result=await verify.mock.results[0]?.value
+      expect(result?.settlement,result?.verificationError?.message??f.wrapper.text()).toBe('confirmed')
+      if(table==='Base_ImportData_Config'){
+        const request=state.http.reads.slice(readStart).find(read=>read.table===table)?.data
+        expect(request).toMatchObject({Table:[{Fields:[{Name:'rowid'},{Name:'pid'},{Name:'sheetName'}]}]})
+      }
+      expect(state.dirtySources[0]?.isDirty,f.wrapper.text()).toBe(false)
+    }finally{save.mockRestore();verify.mockRestore()}
+  })
+
+  it('keeps the confirmed field write when its filter directory cannot be read',async()=>{
+    const f=await open();await stageOrdinaryEdit(f,'Base_ImportData_Field')
+    state.http.beforeSave=async()=>{
+      state.http.beforeDefinitionRead=async table=>{if(table==='Base_ImportData_Field')throw new Error('过滤字段目录暂不可读')}
+    }
+    await f.click('保存字段')
+    expect(f.wrapper.text()).toContain('字段已保存，但过滤字段目录读取失败')
+    expect(f.wrapper.text()).toContain('过滤字段目录暂不可读')
+    expect(state.http.saves.map(item=>item.table)).toEqual(['Base_ImportData_Field'])
+    expect(state.http.records['Base_ImportData_Field']?.[0]?.['title']).toBe('新字段标题')
+  })
+
+  it('retains the original tree save when its parent key becomes unreadable',async()=>{
+    const f=await open();await stageOrdinaryEdit(f,'Base_ImportData_Config')
+    state.http.failAfterWrite=true
+    await f.click('保存配置')
+    state.http.hiddenFields['Base_ImportData_Config']=['pid']
+    await f.click('核验配置保存结果')
+    expect(f.wrapper.text()).toContain('树字段未返回或不可读: pid')
+    expect(state.dirtySources[0]?.isDirty).toBe(true)
+    expect(state.http.saves).toHaveLength(1)
+    delete state.http.hiddenFields['Base_ImportData_Config']
+    await f.click('核验配置保存结果')
+    expect(state.dirtySources[0]?.isDirty).toBe(false)
+    expect(state.http.saves).toHaveLength(1)
+  })
+})
+
 async function rejectedLayoutRow(f:Awaited<ReturnType<typeof open>>){await layoutTab(f);const field=layoutField(f,'主表字段');await vi.waitFor(()=>expect(field.props('readonly')).toBe(false));await field.get('[data-json-add]').trigger('click');await flushPromises();await field.get('[data-json-save-row]').trigger('click');await flushPromises();return field}
 async function selectTarget(f: Awaited<ReturnType<typeof open>>) {
   await f.click('选择目标数据')

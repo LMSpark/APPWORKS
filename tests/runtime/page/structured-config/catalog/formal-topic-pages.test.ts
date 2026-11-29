@@ -280,7 +280,7 @@ describe('formal topic catalog pages', () => {
       expect((state.http as TopicBackend).allocations).toBe(outcome==='read-failure-end'?0:1)
     }
   })
-  it.each(['cancel','save','unknown'] as const)('edits the original Excel scheme through its native row with %s',async outcome=>{
+  it.each(['cancel','save','unknown','withdrawn'] as const)('edits the original Excel scheme through its native row with %s',async outcome=>{
     state.http.records['Base_Import_solution']!.push({rowid:'E2',coding:'KEEP2',solutionName:'另一个方案',description:'keep',dataSetId:'S1'})
     state.http.records['Base_Import_solution']![0]!['templatePath']='keep-template.xlsx'
     const loading=vi.spyOn(LowcodeExcelImport,'loadCatalog'),router=createRouter({history:createMemoryHistory(),routes:[{path:'/catalog',component:Excel,meta:{blueprintScenarioId:EXCEL}},{path:'/other',component:{template:'<div>other</div>'}}]});await router.push('/catalog');await router.isReady()
@@ -290,7 +290,29 @@ describe('formal topic catalog pages', () => {
     const name=form.findAllComponents(FieldText).find(field=>field.props('field')==='solutionName')!;await name.get('input').setValue('  修改后的方案  ');await flushPromises();await router.push('/other');expect(router.currentRoute.value.path).toBe('/catalog')
     const click=async(label:string)=>{const button=wrapper.findAll('button').find(item=>item.text()===label);expect(button,label).toBeDefined();await button!.trigger('click');await flushPromises()}
     if(outcome==='cancel'){await click('取消修改');expect(state.http.saves).toEqual([]);expect(state.http.records['Base_Import_solution']![0]?.['solutionName']).toBe('订单导入')}
-    else{if(outcome==='unknown')state.http.failAfterWrite=true;await click('保存方案');expect(state.http.saves).toHaveLength(1);if(outcome==='unknown'){expect(wrapper.findAll('button').find(button=>button.text()==='取消修改')?.attributes('disabled')).toBeDefined();await click('核验保存结果');expect(state.http.saves).toHaveLength(1)}expect(state.http.records['Base_Import_solution']![0]).toMatchObject({rowid:'E1',solutionName:'修改后的方案',coding:'EXCEL1',templatePath:'keep-template.xlsx'});expect(state.http.records['Base_Import_solution']![1]?.['solutionName']).toBe('另一个方案')}
+    else if(outcome==='withdrawn'){
+      const save=ds.saveChanges.bind(ds)
+      vi.spyOn(ds,'saveChanges').mockImplementationOnce(options=>{
+        ds.getView('Base_Import_solution')!.discardPendingChanges(['E1'])
+        return save(options)
+      })
+      await click('保存方案')
+      expect(state.http.saves).toEqual([])
+      expect(wrapper.findComponent(RendererForm).exists()).toBe(true)
+      expect(wrapper.text()).toContain('原记录没有已确认的保存回执')
+      return
+    }else{
+      if(outcome==='unknown')state.http.failAfterWrite=true
+      await click('保存方案');expect(state.http.saves).toHaveLength(1)
+      if(outcome==='unknown'){
+        expect(wrapper.findAll('button').find(button=>button.text()==='取消修改')?.attributes('disabled')).toBeDefined()
+        const save=vi.spyOn(ds,'saveChanges'),verify=vi.spyOn(ds,'verifySaveJournalAndRead')
+        await click('核验保存结果')
+        expect(save).not.toHaveBeenCalled();expect(verify).toHaveBeenCalledOnce();expect(state.http.saves).toHaveLength(1)
+      }
+      expect(state.http.records['Base_Import_solution']![0]).toMatchObject({rowid:'E1',solutionName:'修改后的方案',coding:'EXCEL1',templatePath:'keep-template.xlsx'})
+      expect(state.http.records['Base_Import_solution']![1]?.['solutionName']).toBe('另一个方案')
+    }
     expect(wrapper.findComponent(RendererForm).exists()).toBe(false)
   })
   it.each(['cancel','save'])('binds trigger conditions to the original definition and guards unapplied input before %s',async outcome=>{

@@ -68,6 +68,7 @@ async function importJsonDocument() {
     documentBinding = await $page.invokeHostCommand('jsonData.importDocument', {name:file.name,content})
     const result = await $page.invokeHostCommand('jsonData.saveDocument', documentBinding.contextRowId)
     if (result?.closed) documentBinding = undefined
+    if (result?.readError) error = result.readError
   } catch (cause) {
     if (!String(cause?.message).startsWith('PAGE_RUNTIME_STALE')) error = String(cause?.message || cause)
   } finally {
@@ -273,7 +274,7 @@ function bindJsonSave() {
   const unknown = currentDocument()?.hasUnconfirmedSave === true
   return {visible: documentBinding?.editable === true, disabled: !!documentBinding?.loadError || currentDocument()?.mutating === true,
     label: documentBinding?.creating && catalogView()?.hasUnconfirmedSave ? '核验目录保存结果' :
-      unknown ? '核验内容保存结果' : documentBinding?.creating ? '创建JSON' : '保存内容'}
+      unknown ? '核验内容保存结果' : fileAlreadyConfirmed(currentDocument()) ? '继续保存目录' : documentBinding?.creating ? '创建JSON' : '保存内容'}
 }
 
 function bindJsonCancel() {

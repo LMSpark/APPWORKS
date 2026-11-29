@@ -69,6 +69,8 @@ type DataSpaceQueryWithConfigInput = Readonly<{
   view?: DataView
   accept?: (context: DataSpaceQueryContext) => void
   definition?: FormalModelDescriptor
+  /** 原结果接纳需要读取的树结构字段，保存核验沿用其正式请求名。 */
+  treeProofFields?: readonly string[]
 }>
 type DataSpaceRuntimeQueryFlight = Promise<DataSpaceQueryContext>
 type DataSpaceRuntimeQueryFlights = Set<DataSpaceRuntimeQueryFlight>
@@ -102,7 +104,7 @@ export class DataSpaceRuntimeApi {
   /** 结果未确认的保存批次：同批原查询上下文共享一条记录，再次保存只核验、不重放。 */
   readonly #unconfirmed = new Map<DataSpaceQueryContext, DataSpaceRuntimeUnconfirmed>()
   /** 每个查询基线的原查询选项与请求配置；核验回读沿用其调用参数，仅替换为主键过滤。 */
-  readonly #queryOrigins = new WeakMap<DataSpaceQueryContext, Readonly<Pick<DataSpaceQueryWithConfigInput, 'identity' | 'options' | 'config' | 'accept' | 'definition'>>>()
+  readonly #queryOrigins = new WeakMap<DataSpaceQueryContext, Readonly<Pick<DataSpaceQueryWithConfigInput, 'identity' | 'options' | 'config' | 'accept' | 'definition' | 'treeProofFields'>>>()
 
   /** 建立共享查询缓存与保存请求 owner，使用同一个请求 scope 读取器。 */
   public constructor(options: DataSpaceRuntimeApiOptions) {
@@ -139,7 +141,7 @@ export class DataSpaceRuntimeApi {
   public releaseQueryCache(page: object): void {this.queryCache.releaseResults(page)}
 
   private async queryWithConfig(input: DataSpaceQueryWithConfigInput, heldMutationKeys?: ReadonlySet<string>): Promise<DataSpaceQueryContext> {
-    const {identity, options, config, view, accept, definition, assertQueryCurrent} = input
+    const {identity, options, config, view, accept, definition, treeProofFields, assertQueryCurrent} = input
     const scope = this.currentScope()
     const normalized = new DataSpaceQueryTable(identity).identity
     const key = this.resourceKey(scope, normalized)
@@ -186,7 +188,8 @@ export class DataSpaceRuntimeApi {
         }
       }
       this.#contexts.set(context, key)
-      this.#queryOrigins.set(context, {identity: normalized, options, config, ...(accept === undefined ? {} : {accept}), ...(definition === undefined ? {} : {definition})})
+      this.#queryOrigins.set(context, {identity: normalized, options, config, ...(accept === undefined ? {} : {accept}),
+        ...(definition === undefined ? {} : {definition}), ...(treeProofFields === undefined ? {} : {treeProofFields})})
       return context
     } finally {
       flights.delete(flight)
@@ -521,6 +524,7 @@ export class DataSpaceRuntimeApi {
       },
       config,
       view,
+      ...(treeFields.size === 0 ? {} : {treeProofFields: [...treeFields].map(requestField)}),
       accept: result => {
         result.bindFormalModel(model, {aggregateResult})
         for (const row of result.rows) for (const field of treeFields) {
@@ -720,7 +724,7 @@ export class DataSpaceRuntimeApi {
       }
       const requestKey = origin.definition?.fields.find(field => field.canonicalName === recovery.primaryKey)?.name
         ?? recovery.primaryKey
-      const fieldNames = new Set<string>([requestKey])
+      const fieldNames = new Set<string>([requestKey, ...(origin.treeProofFields ?? [])])
       for (const entry of recovery.entries) {
         for (const field of entry.changedFields) {
           fieldNames.add(origin.definition?.fields.find(item => item.canonicalName === field)?.name ?? field)

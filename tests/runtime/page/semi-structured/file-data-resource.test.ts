@@ -39,7 +39,7 @@ function fixture(formalDataSet?:DataSet) {
   const fileUpload = {
     uploadBinaryVersion: vi.fn(async (command: {file: File; scenarioId: string; fieldName: string; appType: string; customPath: string; assertReady?:()=>void}) => {
       command.assertReady?.()
-      expect(command).toMatchObject({appType: 'filedata', customPath: '', fieldName: 'files', scenarioId: 'FILES'})
+      expect(command).toMatchObject({appType: 'filedata', customPath: '', fieldName: 'files', scenarioId: formalDataSet?.scenarioId ?? 'FILES'})
       names.push(command.file.name)
       const receipt: LowcodeBinaryFileUploadReceipt = {templatePath: `/NewApp/${command.file.name}`,
         locator: {appType: 'filedata', customPath: '', fileName: command.file.name, isCrossEnterprise: false}}
@@ -166,9 +166,9 @@ describe('filedata DataView resource', () => {
   })
 })
 
-it('consumes the file catalog tool and verifies the original row again after confirming deletion', async()=>{
+async function mountFormalFileManager(file?:File){
   const formal=DataSet.fromJson(JSON.parse(configText))
-  const {dataSet,view,api}=fixture(formal)
+  const resource=fixture(formal),{dataSet}=resource
   runtimeSource.dataSet=dataSet
   registerAllRenderers()
   const stubs=config.global.stubs
@@ -187,17 +187,28 @@ it('consumes the file catalog tool and verifies the original row again after con
   await dynamic.registerRoutes()
   await router.push(`/apps/app${path}`)
   expect(router.currentRoute.value.meta).toMatchObject({nodeId: navigationId, blueprintScenarioId: dataSpaceId})
-  let confirm:((value:boolean)=>void)|undefined
+  const confirm:{resolve?:(value:boolean)=>void}={}
+  const messages=vi.fn()
   const wrapper=mount(defineComponent({setup(){
     const service=provideTestPageService(router)
-    service.showConfirm=()=>new Promise(resolve=>{confirm=resolve})
+    service.showConfirm=()=>new Promise(resolve=>{confirm.resolve=resolve})
+    service.showMessage=messages
+    service.browseFiles=async()=>file?[{file,name:file.name,lastModified:file.lastModified,type:file.type,size:file.size}]:[]
     return()=>h(RouterView)
   }}),{global:{plugins:[router,ElementPlus,Spark.createPlugin()]}})
+  const close=()=>{wrapper.unmount();config.global.stubs=stubs;runtimeSource.dataSet=undefined;if(!dataSet.destroyed)dataSet.destroy()}
   try{
     await vi.waitFor(()=>expect(wrapper.findComponent(SparkPageRenderer).exists()).toBe(true))
     expect(wrapper.getComponent(SparkPageRenderer).props('pageRuntime')?.getDataSet(formal.scenarioId!)).toBe(dataSet)
     const remove=()=>wrapper.getComponent(RendererTable).get('tbody tr').findAll('button').find(button=>button.text()==='删除')!
     await vi.waitFor(()=>expect(remove().text()).toBe('删除'))
+    return {...resource,wrapper,remove,confirm,messages,close}
+  }catch(cause){close();throw cause}
+}
+
+it('consumes the file catalog tool and verifies the original row again after confirming deletion', async()=>{
+  const {wrapper,view,api,dataSet,remove,confirm,messages,close}=await mountFormalFileManager()
+  try{
     const createObjectURL=vi.fn((_blob:Blob)=>'blob:file-download-test')
     const revokeObjectURL=vi.fn()
     const browserURL=URL
@@ -225,32 +236,100 @@ it('consumes the file catalog tool and verifies the original row again after con
       await vi.waitFor(()=>expect(revokeObjectURL).toHaveBeenCalledWith('blob:file-download-test'),{timeout:2000})
     }finally{browserClick.mockRestore()}
     await remove().trigger('click')
-    expect(confirm).toBeDefined()
+    expect(confirm.resolve).toBeDefined()
     await view.refresh()
-    confirm!(true)
+    confirm.resolve!(true)
     await flushPromises()
     expect(api.removeFile).not.toHaveBeenCalled()
-    confirm=undefined
+    delete confirm.resolve
     const deleteOriginal=api.removeFile.getMockImplementation()!
     api.removeFile.mockImplementationOnce(async input=>{
       await deleteOriginal(input)
       throw new Error('receipt lost')
     })
     await remove().trigger('click')
-    expect(confirm).toBeDefined()
-    confirm!(true)
+    expect(confirm.resolve).toBeDefined()
+    confirm.resolve!(true)
     await vi.waitFor(()=>expect(api.removeFile).toHaveBeenCalledOnce())
     await vi.waitFor(()=>expect(view.hasUnconfirmedSave).toBe(true))
     const verify=()=>wrapper.findAll('button').find(button=>button.text()==='核验原文件操作')
     await vi.waitFor(()=>expect(verify()).toBeDefined())
+    const ordinary=vi.spyOn(dataSet,'saveChanges'),localSave=vi.spyOn(view,'saveChanges'),verifyBatch=vi.spyOn(dataSet,'verifySaveJournalAndRead')
     await verify()!.trigger('click')
     await vi.waitFor(()=>expect(view.hasUnconfirmedSave).toBe(false))
+    expect(ordinary).not.toHaveBeenCalled()
+    expect(localSave).not.toHaveBeenCalled()
+    expect(verifyBatch).toHaveBeenCalledOnce()
     expect(view.rows).toEqual([])
     expect(api.removeFile).toHaveBeenCalledOnce()
-  }finally{
-    wrapper.unmount()
-    config.global.stubs=stubs
-    runtimeSource.dataSet=undefined
-    if(!dataSet.destroyed)dataSet.destroy()
-  }
+    await vi.waitFor(()=>expect(messages).toHaveBeenCalledWith('原文件操作已确认','success'))
+  }finally{close()}
+})
+
+it.each(['upload','delete'] as const)('reports zero dispatch when the %s draft is withdrawn',async operation=>{
+  const f=await mountFormalFileManager(new File(['sample'],'b.txt'))
+  try{
+    const readCount=f.api.listFiles.mock.calls.length
+    if(operation==='upload'){
+      const add=f.view.addRow.bind(f.view)
+      vi.spyOn(f.view,'addRow').mockImplementationOnce(async row=>{
+        const staged=await add(row)
+        f.view.discardPendingChanges()
+        return staged
+      })
+      await f.wrapper.findAll('button').find(button=>button.text()==='上传')!.trigger('click')
+    }else{
+      const remove=f.view.removeRow.bind(f.view)
+      vi.spyOn(f.view,'removeRow').mockImplementationOnce(async key=>{
+        const staged=await remove(key)
+        f.view.discardPendingChanges([key])
+        return staged
+      })
+      await f.remove().trigger('click')
+      f.confirm.resolve!(true)
+    }
+    await flushPromises()
+    expect(f.messages).toHaveBeenCalledWith(expect.stringMatching(/未提交|没有已确认/),'error')
+    expect(f.messages).not.toHaveBeenCalledWith(expect.anything(),'success')
+    expect(f.api.removeFile).not.toHaveBeenCalled()
+    expect(f.fileUpload.uploadBinaryVersion).not.toHaveBeenCalled()
+    expect(f.api.listFiles).toHaveBeenCalledTimes(readCount)
+  }finally{f.close()}
+})
+
+it.each(['upload','delete'] as const)('keeps the confirmed %s when the subsequent directory read fails',async operation=>{
+  const f=await mountFormalFileManager(new File(['sample'],'b.txt'))
+  try{
+    const read=f.api.listFiles.getMockImplementation()!,before=f.api.listFiles.mock.calls.length
+    f.api.listFiles.mockImplementationOnce(read).mockRejectedValueOnce(new Error('目录暂不可读'))
+    if(operation==='upload')await f.wrapper.findAll('button').find(button=>button.text()==='上传')!.trigger('click')
+    else{await f.remove().trigger('click');f.confirm.resolve!(true)}
+    await vi.waitFor(()=>expect(f.messages).toHaveBeenCalledWith(expect.stringContaining('文件操作已确认，但目录回读失败'),'error'))
+    expect(f.api.listFiles).toHaveBeenCalledTimes(before+2)
+    expect(f.fileUpload.uploadBinaryVersion).toHaveBeenCalledTimes(operation==='upload'?1:0)
+    expect(f.api.removeFile).toHaveBeenCalledTimes(operation==='delete'?1:0)
+    expect(f.view.hasUnconfirmedSave).toBe(false)
+    await f.view.requestRefresh({defer:false})
+    expect(f.view.rows.map(row=>row['fileName'])).toEqual(operation==='upload'?['a.txt','b.txt']:[])
+    expect(f.fileUpload.uploadBinaryVersion).toHaveBeenCalledTimes(operation==='upload'?1:0)
+    expect(f.api.removeFile).toHaveBeenCalledTimes(operation==='delete'?1:0)
+  }finally{f.close()}
+})
+
+it('verifies an acknowledged upload by the original batch without uploading again',async()=>{
+  const f=await mountFormalFileManager(new File(['sample'],'b.txt'))
+  try{
+    f.fileUpload.verifyBinaryVersion.mockRejectedValueOnce(new Error('原字节暂不可读'))
+    await f.wrapper.findAll('button').find(button=>button.text()==='上传')!.trigger('click')
+    await vi.waitFor(()=>expect(f.view.hasUnconfirmedSave).toBe(true))
+    const original=f.dataSet.saveJournal.batchId
+    const verify=vi.spyOn(f.dataSet,'verifySaveJournalAndRead'),ordinary=vi.spyOn(f.dataSet,'saveChanges')
+    await f.wrapper.findAll('button').find(button=>button.text()==='核验原文件操作')!.trigger('click')
+    await vi.waitFor(()=>expect(f.messages).toHaveBeenCalledWith('原文件操作已确认','success'))
+    expect(verify).toHaveBeenCalledWith({batchId:original,receiptViews:[f.view],readbackViews:[]})
+    expect(ordinary).not.toHaveBeenCalled()
+    expect(f.fileUpload.uploadBinaryVersion).toHaveBeenCalledOnce()
+    expect(f.fileUpload.verifyBinaryVersion).toHaveBeenCalledTimes(2)
+    expect(f.view.rows.map(row=>row['fileName'])).toEqual(['a.txt','b.txt'])
+  }finally{f.close()}
 })

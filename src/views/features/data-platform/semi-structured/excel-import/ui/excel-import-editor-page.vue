@@ -25,6 +25,7 @@ import treeScript from './design-tool/script.js?raw'
 import treeStyle from './design-tool/style.css?raw'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import {LowcodeExcelImport} from '@/platform-adapters/resources/semi-structured/excel-import/resource'
+import {settleSemiStructuredSave} from '@/platform-adapters/resources/semi-structured/save-receipt'
 import {resolveExecutionProjectId} from '@/services/application-scope'
 import {ExcelConfigurationEdit} from '@/platform-adapters/resources/semi-structured/excel-import/configuration-edit'
 import {ExcelConfigurationRemoval} from '@/platform-adapters/resources/semi-structured/excel-import/configuration-removal'
@@ -400,8 +401,9 @@ async function save(table: string): Promise<void> {await act(table,async target=
   }
   const owner=table===schemeTable?catalog.value:dataSet.value
   if(table===schemeTable && !validTarget.value)throw new Error('方案身份与调用参数不一致')
-  const result=await owner!.saveChanges({views:[{tableName:target.tableName,viewId:target.viewId,...(table===schemeTable?{ids:[importConfigId.value]}:{})}]})
-  if(!result.success)throw new Error(result.message??'保存未完整确认')
+  if(!owner||target.dataSet!==owner)throw new Error('导入设计保存上下文已变化')
+  const result=await settleSemiStructuredSave(target,table===schemeTable?{id:importConfigId.value,operation:'update'}:undefined)
+  if(result.followUpError)throw new Error(`保存已确认，后续处理失败：${result.followUpError.message}`,{cause:result.followUpError})
   if(table===fieldsTable)await refreshFilterDirectory(target)
 })}
 async function refreshFilterDirectory(target:NonNullable<ReturnType<typeof view>>):Promise<void>{
@@ -409,8 +411,8 @@ async function refreshFilterDirectory(target:NonNullable<ReturnType<typeof view>
   if(!ds||ds.destroyed)return
   const directory=ds.getView(fieldsTable,'foreignKeyFields')
   if(!directory)throw Error('字段已保存，但过滤字段目录视图不存在')
-  await directory.refresh()
-  if(directory.loadingError)throw Error('字段已保存，但过滤字段目录读取失败，请刷新目录')
+  const result=await directory.requestRefresh({defer:false})
+  if(result.refreshStatus!=='read')throw Error(`字段已保存，但过滤字段目录读取失败：${result.message??'本次读取未完成'}`)
 }
 function cancel(table: string): void {if(!busy.value&&!unconfirmed.value){try{if(targetChange.value && [nodesTable,fieldsTable].includes(table)){if(!targetChange.value.owns(table))throw new Error('请从原入口取消结构修改');targetChange.value.cancel();targetChange.value=undefined}else view(table)?.discardPendingChanges();error.value='';revision.value++}catch(cause){error.value=cause instanceof Error?cause.message:String(cause)}}}
 function discardAll(): boolean {if(busy.value||unconfirmed.value)return false;fieldReference.value=undefined;if(removal.value){try{removal.value.cancel();removal.value=undefined}catch{return false}}if(targetChange.value){try{targetChange.value.cancel();targetChange.value=undefined}catch{return false}}for(const target of views.value)target.discardPendingChanges();revision.value++;return !hasPending.value}

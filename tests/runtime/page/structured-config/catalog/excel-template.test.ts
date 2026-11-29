@@ -1,4 +1,4 @@
-import {afterEach,describe,expect,it} from 'vitest'
+import {afterEach,describe,expect,it,vi} from 'vitest'
 import {DataSet} from '@spark-appworks/spark-data'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
@@ -38,7 +38,16 @@ async function fixture(){
 describe('Excel template through the original scheme DataView',()=>{
  it('selects, changes and cancels without a request or business draft',async()=>{const f=await fixture();f.choose();f.choose();expect(readExcelTemplate(f.ds)?.phase).toBe('selected');cancelExcelTemplate(f.ds);expect(readExcelTemplate(f.ds)).toBeUndefined();expect(f.http.files).toEqual([]);expect(f.http.saves).toEqual([]);expect(f.list.hasEditingChanges()).toBe(false)})
  it('uploads once and independently confirms only templatePath on the original scheme',async()=>{const f=await fixture();f.choose();await saveExcelTemplate(f.ds);expect(f.http.files).toHaveLength(2);expect(f.http.saves).toHaveLength(1);expect(f.http.saves[0]).toMatchObject({added:[],changed:[{rowid:'S1',templatePath:'/tenant/xlsxtemp/renamed.xlsx'}]});expect(Object.keys(f.http.saves[0]!.changed[0]!).sort()).toEqual(['rowid','templatePath']);expect(readExcelTemplate(f.ds)?.phase).toBe('complete');expect(f.target.rows[0]?.['templatePath']).toBe('/tenant/xlsxtemp/renamed.xlsx')})
- it('recovers ACK byte verification without uploading again or silently writing the scheme',async()=>{const f=await fixture();f.choose();f.http.failRead=true;await expect(saveExcelTemplate(f.ds)).rejects.toThrow();await saveExcelTemplate(f.ds);expect(f.http.saves).toEqual([]);await saveExcelTemplate(f.ds);expect(f.http.files.filter(r=>r.url==='/api/File/UploadFile')).toHaveLength(1);expect(f.http.saves).toHaveLength(1)})
+ it('recovers ACK byte verification without uploading again or silently writing the scheme',async()=>{
+  const f=await fixture();f.choose();f.http.failRead=true;await expect(saveExcelTemplate(f.ds)).rejects.toThrow()
+  const save=vi.spyOn(f.ds,'saveChanges'),verify=vi.spyOn(f.ds,'verifySaveJournalAndRead'),batchId=f.ds.saveJournal.batchId
+  await saveExcelTemplate(f.ds)
+  expect(save).not.toHaveBeenCalled()
+  expect(verify).toHaveBeenCalledExactlyOnceWith({batchId,receiptViews:[f.ds.getView('TemplateUpload')],readbackViews:[]})
+  expect(f.http.saves).toEqual([])
+  await saveExcelTemplate(f.ds)
+  expect(f.http.files.filter(r=>r.url==='/api/File/UploadFile')).toHaveLength(1);expect(f.http.saves).toHaveLength(1)
+ })
  it('never repeats an upload with completely lost ACK',async()=>{const f=await fixture();f.choose();f.http.loseAck=true;await expect(saveExcelTemplate(f.ds)).rejects.toThrow();await expect(saveExcelTemplate(f.ds)).rejects.toThrow();expect(()=>cancelExcelTemplate(f.ds)).toThrow();expect(f.http.files).toHaveLength(1);expect(f.http.saves).toEqual([])})
  it('rejects pending ordinary edits before uploading',async()=>{const f=await fixture();f.choose();f.list.updateEditingValue('S1','description','待保存');await expect(saveExcelTemplate(f.ds)).rejects.toThrow();expect(f.http.files).toEqual([])})
  it('does not overwrite a different persisted template after known DB failure',async()=>{const f=await fixture();f.choose();f.http.rejectNextSave=true;await expect(saveExcelTemplate(f.ds)).rejects.toThrow();f.http.records['Base_Import_solution']![0]!['templatePath']='/tenant/xlsxtemp/other.xlsx';await expect(saveExcelTemplate(f.ds)).rejects.toThrow();expect(f.http.files.filter(r=>r.url==='/api/File/UploadFile')).toHaveLength(1);expect(f.http.records['Base_Import_solution']![0]?.['templatePath']).toBe('/tenant/xlsxtemp/other.xlsx')})
@@ -46,10 +55,38 @@ describe('Excel template through the original scheme DataView',()=>{
   const f=await fixture();f.choose();f.http.failAfterWrite=true
   await expect(saveExcelTemplate(f.ds)).rejects.toThrow()
   const files=f.http.files.length
+  const save=vi.spyOn(f.ds,'saveChanges'),verify=vi.spyOn(f.ds,'verifySaveJournalAndRead'),batchId=f.ds.saveJournal.batchId
   await expect(saveExcelTemplate(f.ds)).resolves.toBeUndefined()
+  expect(save).not.toHaveBeenCalled()
+  expect(verify).toHaveBeenCalledExactlyOnceWith({batchId,receiptViews:[f.target],readbackViews:[]})
   expect(readExcelTemplate(f.ds)).toMatchObject({phase:'publication',unconfirmed:false})
   expect(f.http.saves).toHaveLength(1)
   expect(f.http.files).toHaveLength(files)
+ })
+ it('retries only the directory read after the template path is written',async()=>{
+  const f=await fixture();f.choose()
+  f.http.beforeDefinitionRead=async table=>{if(table==='Base_Import_solution'&&f.http.saves.length)throw Error('Template read unavailable')}
+  await expect(saveExcelTemplate(f.ds)).rejects.toThrow('模板路径已确认，但原方案回读失败')
+  expect(readExcelTemplate(f.ds)).toMatchObject({phase:'publication',unconfirmed:false})
+  expect(f.http.records['Base_Import_solution']?.[0]?.['templatePath']).toBe('/tenant/xlsxtemp/renamed.xlsx')
+  delete f.http.beforeDefinitionRead
+  const save=vi.spyOn(f.ds,'saveChanges')
+  await saveExcelTemplate(f.ds)
+  expect(save).not.toHaveBeenCalled()
+  expect(f.http.saves).toHaveLength(1)
+  expect(f.http.files.filter(request=>request.url==='/api/File/UploadFile')).toHaveLength(1)
+  expect(readExcelTemplate(f.ds)?.phase).toBe('complete')
+ })
+ it('does not reapply a confirmed path when another save restored the original value',async()=>{
+  const f=await fixture();f.choose()
+  f.http.beforeDefinitionRead=async table=>{if(table==='Base_Import_solution'&&f.http.saves.length)throw Error('Template read unavailable')}
+  await expect(saveExcelTemplate(f.ds)).rejects.toThrow('模板路径已确认')
+  delete f.http.beforeDefinitionRead
+  const saved=f.http.records['Base_Import_solution']![0]!
+  saved['templatePath']='/tenant/xlsxtemp/old.xlsx'
+  await expect(saveExcelTemplate(f.ds)).rejects.toThrow('当前路径与已确认的回执不一致')
+  expect(f.http.saves).toHaveLength(1)
+  expect(saved['templatePath']).toBe('/tenant/xlsxtemp/old.xlsx')
  })
  it('rejects a late unrelated draft without discarding it or writing it with the path',async()=>{const f=await fixture();f.choose();let injected=false;const off=f.ds.onAnyViewChange({editingFieldChanged:()=>{if(!injected&&f.target.getEditingRow('S1')?.['templatePath']==='/tenant/xlsxtemp/renamed.xlsx'){injected=true;f.target.updateEditingValue('S1','description','late')}}});await expect(saveExcelTemplate(f.ds)).rejects.toThrow('不能夹带');off();expect(f.http.saves).toEqual([]);expect(f.target.getEditingRow('S1')?.['description']).toBe('late')})
  it('rejects an application switch before file dispatch',async()=>{const f=await fixture();f.choose();f.scope.headers['X-AppId']='OTHER';await expect(saveExcelTemplate(f.ds)).rejects.toThrow();expect(f.http.files).toEqual([])})

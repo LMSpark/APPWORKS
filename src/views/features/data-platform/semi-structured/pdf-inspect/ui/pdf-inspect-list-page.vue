@@ -139,6 +139,11 @@ async function submitInspection(): Promise<void> {
   executionBusy.value = true; preparationError.value = ''
   try {
     const requestId=await run.submit()
+    if (execution.value !== run) return
+    if (requestId === undefined) {
+      executionMessage.value = '原文件上传回执已确认，请继续本次核验。'
+      return
+    }
     executionMessage.value = `任务已接纳，原请求编号 ${requestId}`
     executionBusy.value = false
     execution.value = undefined

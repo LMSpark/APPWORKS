@@ -9,12 +9,13 @@ import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord,type HttpClientBase} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '../../../../data-space/lowcode-data-space-assembler'
 
+import {settleSemiStructuredSave} from '../../save-receipt'
 import {bindExcelTemplate} from './template'
 
 const scene='36B01771C627B9BF5CD493DC75B996A1',model='Base_Import_solution',commandTable='BusinessCodeAssignment',rule='A3A38857F7584319844A826EF9AAA881'
 const fields=['solutionName','description','dataSetId','templatePath'] as const
 type Phase='input'|'created'|'allocation'|'writeback'|'complete'|'retained'
-type Intent={id:string;phase:Phase;commandId:string|undefined;signature:string|undefined;allocationGuard:(()=>void)|undefined}
+type Intent={id:string;phase:Phase;commandId:string|undefined;signature:string|undefined;allocationGuard:(()=>void)|undefined;codingConfirmed:boolean}
 type State={ds:DataSet;catalog:DataView;target:DataView;command:DataView;scope:()=>void;intent:Intent|undefined;busy:boolean;permit:boolean}
 type Input=Readonly<{config:ScenarioViewConfig;http:HttpClientBase;readScope:ConstructorParameters<typeof BusinessCodeAssignmentResource>[0]['readScope'];assertCurrent:()=>void}>
 const states=new WeakMap<DataSet,State>()
@@ -49,10 +50,15 @@ async function readTarget(state:State,intent:Intent):Promise<DataRow>{
  state.target.queryContext={importConfigId:intent.id};await state.target.refresh();original(state,intent)
  return targetRow(state,intent)
 }
-async function saveView(state:State,view:DataView,id:string):Promise<Awaited<ReturnType<DataSet['saveChanges']>>>{
- const result=await state.ds.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId,ids:[id]}]});state.scope()
- if(!result.success||result.data?.failedCount||result.data?.failedEditingRows)throw Error(result.message??'Excel本阶段保存未完整确认')
- return result
+async function readConfirmedCoding(state:State,intent:Intent,code:string):Promise<void>{
+ try{
+  if((await readTarget(state,intent))['coding']!==code)throw Error('当前编码与原回执不一致')
+ }catch(cause){throw new Error(`Excel编码写回已确认，但原方案回读失败：${cause instanceof Error?cause.message:String(cause)}`,{cause})}
+}
+async function saveView(state:State,view:DataView,id:string){
+ const receipt=await settleSemiStructuredSave(view,{id,operation:view===state.target?'update':'create'})
+ state.scope()
+ return receipt
 }
 /** 首次场景装配绑定本地声明命令，不从历史空coding授予领码资格。 */
 export function createExcelCatalogBindings(input:Input):Pick<LowcodeDataSpaceAssemblerInput,'commandBindings'>{
@@ -87,7 +93,7 @@ export async function startExcelSchemeCreation(ds:DataSet):Promise<string>{
  try{
   const row=await state.catalog.addRow({}),id=state.catalog.getPkKey(row)
   state.scope();if(typeof id!=='string'||!id||!state.catalog.dirtyTracking.isPendingCreate(id))throw Error('Excel原DataView未产生本次Added身份')
-  state.intent={id,phase:'input',commandId:undefined,signature:undefined,allocationGuard:undefined};return id
+  state.intent={id,phase:'input',commandId:undefined,signature:undefined,allocationGuard:undefined,codingConfirmed:false};return id
  }finally{state.busy=false}
 }
 /** 只返回流程身份，不复制表单字段或已分配编码。 */
@@ -108,7 +114,7 @@ export async function endExcelSchemeCreation(ds:DataSet):Promise<void>{
  state.busy=true
  try{
   if(state.target.hasEditingChanges()||state.target.dirtyTracking.hasPendingChanges()){
-   if(intent.phase!=='writeback')throw Error('原方案尚有其他修改')
+   if(intent.phase!=='writeback'||intent.codingConfirmed)throw Error('原方案尚有其他修改')
    assertOnlyCoding(state,intent,assignedCode(state,intent));state.target.discardPendingChanges([intent.id])
   }
   await readTarget(state,intent)
@@ -135,13 +141,11 @@ export async function saveExcelSchemeCreation(ds:DataSet):Promise<void>{
  try{
   original(state,intent)
   if(intent.phase==='input'){
-   const recovering=state.catalog.hasUnconfirmedSave
-   if(!recovering&&!state.catalog.dirtyTracking.isPendingCreate(intent.id))throw Error('缺少本次原Added，不能以空操作成功授予领码')
-   const result=await saveView(state,state.catalog,intent.id)
-   if(result.data?.createdCount!==1)throw Error('Excel新增回执未确认恰好一次原Added')
+   const receipt=await saveView(state,state.catalog,intent.id)
    const row=state.catalog.rows.find(item=>state.catalog.getPkKey(item)===intent.id);if(!row)throw Error('Excel新增回执缺少原行')
    intent.signature=signature(row);intent.phase='created'
-   if(recovering)return
+   if(receipt.followUpError)throw new Error(`Excel方案新增已确认，但后续处理失败：${receipt.followUpError.message}`,{cause:receipt.followUpError})
+   if(receipt.verified)return
   }
   if(intent.phase==='created'){
    if(state.catalog.hasPendingSavedRowPermissions)await state.catalog.refreshSavedRowPermissions()
@@ -159,13 +163,23 @@ export async function saveExcelSchemeCreation(ds:DataSet):Promise<void>{
   }
   if(intent.phase==='allocation'){
    if(!intent.commandId)throw Error('Excel原领码命令缺失')
-   await saveView(state,state.command,intent.commandId);assignedCode(state,intent);intent.phase='writeback'
+   const receipt=await saveView(state,state.command,intent.commandId)
+   assignedCode(state,intent);intent.phase='writeback'
+   if(receipt.followUpError)throw receipt.followUpError
+   if(receipt.verified)return
   }
   if(intent.phase==='writeback'){
    if(!clean(state.catalog))throw Error('Excel原方案存在其他未处理修改，不能夹带回写')
    const code=assignedCode(state,intent)
    if(state.target.hasUnconfirmedSave){
-    await saveView(state,state.target,intent.id);return
+    await saveView(state,state.target,intent.id)
+    intent.codingConfirmed=true
+    return
+   }
+   if(intent.codingConfirmed){
+    await readConfirmedCoding(state,intent,code)
+    intent.phase='complete'
+    return
    }
    if(state.target.hasEditingChanges()||state.target.dirtyTracking.hasPendingChanges()){
     assertOnlyCoding(state,intent,code)
@@ -176,8 +190,11 @@ export async function saveExcelSchemeCreation(ds:DataSet):Promise<void>{
    if(row['coding']!==code){
     if(row['coding']!==null&&row['coding']!==undefined&&row['coding']!=='')throw Error('Excel原行编码与已分配回执冲突')
     if(state.target.fieldAccess(row,'coding').write!=='allowed')throw Error('Excel原行编码当前不可写')
-    state.target.updateEditingValue(intent.id,'coding',code);assertOnlyCoding(state,intent,code);await saveView(state,state.target,intent.id)
-    const saved=await readTarget(state,intent);if(saved['coding']!==code)throw Error('Excel编码写回尚未独立确认')
+    state.target.updateEditingValue(intent.id,'coding',code);assertOnlyCoding(state,intent,code)
+    const receipt=await saveView(state,state.target,intent.id)
+    intent.codingConfirmed=true
+    if(receipt.followUpError)throw new Error(`Excel编码写回已确认，但后续处理失败：${receipt.followUpError.message}`,{cause:receipt.followUpError})
+    await readConfirmedCoding(state,intent,code)
    }
    intent.phase='complete'
   }

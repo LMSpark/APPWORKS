@@ -9,6 +9,7 @@ import ElementPlus from 'element-plus'
 import VXETable from 'vxe-table'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { LowcodeApiError } from '@/platform-adapters/api'
+import {isRecord,type HttpResponse,type RequestConfig} from '@spark-appworks/spark-utils'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {FieldJson,FieldText,JsonTreeEditor,RendererTable,Spark,SparkPageRenderer,registerAllRenderers,PAGE_SERVICE,PAGE_RUNTIME_SERVICES,useSparkComponent,type PageServiceCapability,type PageSelectedFile,type PageBrowseFilesOptions} from '@spark-appworks/spark-component'
 import {LowcodeJsonData} from '@/platform-adapters/resources/semi-structured/json-data/resource'
@@ -194,6 +195,9 @@ it('renders the shared JSON catalog through the three tool files without reading
   await click('核验内容保存结果')
   await flushPromises()
   expect(state.uploads).toHaveLength(3)
+  expect(state.http.saves).toHaveLength(2)
+  await click('继续保存目录')
+  await flushPromises()
   expect(state.http.saves).toHaveLength(3)
   const record=state.http.saves[2]?.added[0]
   expect(record?.['name']).toBe('配置导入.json')
@@ -293,11 +297,31 @@ it('keeps catalog edits out of an open content operation',async()=>{
 })
 it('keeps a catalog save unknown when the original database receipt is lost',async()=>{
  const f=await open();const input=f.wrapper.getComponent(RendererTable).findAll('input').find(item=>item.element.value==='样例JSON');expect(input).toBeDefined();await input!.setValue('改名');await flushPromises();state.http.failAfterWrite=true;await f.click('保存');expect(state.http.saves).toHaveLength(1)
+ const ds=f.wrapper.getComponent(SparkPageRenderer).props('pageRuntime')!.getDataSet(SCENE)!
+ const save=vi.spyOn(ds,'saveChanges'),verify=vi.spyOn(ds,'verifySaveJournalAndRead')
  const cancel=f.wrapper.findAll('button').find(b=>b.text()==='取消目录修改');expect(cancel?.attributes('disabled')).toBeDefined();await f.click('核验目录保存结果');expect(state.http.saves).toHaveLength(1);expect(state.dirty[0]?.isDirty).toBe(false);expect(state.uploads).toEqual([])
+ expect(save).not.toHaveBeenCalled();expect(verify).toHaveBeenCalledOnce()
  expect(f.wrapper.text()).not.toContain('SPARK_SAVE_UNVERIFIABLE')
 })
 
 async function setNewName(wrapper:VueWrapper,name:string){const field=wrapper.findAllComponents(FieldText).find(item=>item.props('field')==='name'&&item.props('dataViewKey')===`${SCENE}@Base_JsonData@default`);expect(field,'new catalog name field').toBeDefined();await field!.get('input').setValue(name);await flushPromises()}
+it.each(['create','import'] as const)('does not create a catalog record when %s submits no document',async mode=>{
+ const f=await open()
+ const ds=f.wrapper.getComponent(SparkPageRenderer).props('pageRuntime')!.getDataSet(SCENE)!
+ if(mode==='create'){await f.click('新增');await setNewName(f.wrapper,'已撤回正文')}
+ else pickJson('withdrawn.json','{"withdrawn":true}')
+ const save=ds.saveChanges.bind(ds)
+ vi.spyOn(ds,'saveChanges').mockImplementationOnce(options=>{
+  const selected=options?.views?.[0]
+  expect(selected?.tableName).toBe('JsonDocumentFile')
+  ds.getView('JsonDocumentFile',selected?.viewId)!.discardPendingChanges()
+  return save(options)
+ })
+ await f.click(mode==='create'?'创建JSON':'导入JSON')
+ expect(state.uploads).toEqual([])
+ expect(state.http.saves).toEqual([])
+ expect(f.wrapper.text()).toContain('本次未提交变更')
+})
 it('keeps the new catalog form on its original row when the shared view cursor changes',async()=>{
  const opening=vi.spyOn(LowcodeJsonData,'loadCatalog');const f=await open();const loaded=opening.mock.results[0];opening.mockRestore();if(loaded?.type!=='return')throw new Error('Catalog load missing');const instance=await loaded.value
  await f.click('新增');const catalog=instance.getView('Base_JsonData')!;const id=catalog.getPkKey(catalog.dirtyTracking.pendingCreateRows[0]!)
@@ -352,7 +376,53 @@ it('holds the created file and unknown catalog result without replaying either w
 })
 it('verifies an unknown new file before saving metadata and never uploads it twice',async()=>{
  const f=await open();await f.click('新增');await setNewName(f.wrapper,'file unknown');state.lose=true;await f.click('创建JSON');expect(state.uploads).toHaveLength(1);expect(state.http.saves).toEqual([]);expect(f.wrapper.findAll('button').find(b=>b.text()==='取消新增')?.attributes('disabled')).toBeDefined()
- await f.click('核验内容保存结果');expect(state.uploads).toHaveLength(1);expect(state.http.saves).toHaveLength(1);expect(state.dirty[0]?.isDirty).toBe(false)
+ await f.click('核验内容保存结果');expect(state.uploads).toHaveLength(1);expect(state.http.saves).toEqual([])
+ await f.click('继续保存目录');expect(state.uploads).toHaveLength(1);expect(state.http.saves).toHaveLength(1);expect(state.dirty[0]?.isDirty).toBe(false)
+})
+it('retains the confirmed file when a follow-up fails, then saves only its catalog row',async()=>{
+ const f=await open();await f.click('新增');await setNewName(f.wrapper,'正文已确认')
+ const ds=f.wrapper.getComponent(SparkPageRenderer).props('pageRuntime')!.getDataSet(SCENE)!
+ const removeFollowUp=ds.setSaveCompletionHandler(async()=>{throw new Error('后续读取中断')})
+ await f.click('创建JSON')
+ expect(f.wrapper.text()).toContain('正文已确认，后续处理失败')
+ expect(state.uploads).toHaveLength(1);expect(state.http.saves).toEqual([])
+ removeFollowUp()
+ await f.click('继续保存目录')
+ expect(state.uploads).toHaveLength(1);expect(state.http.saves).toHaveLength(1);expect(state.dirty[0]?.isDirty).toBe(false)
+})
+it('retries a definitively rejected catalog insert without writing its confirmed file again',async()=>{
+ const f=await open();await f.click('新增');await setNewName(f.wrapper,'目录续办');state.http.rejectNextSave=true
+ await f.click('创建JSON')
+ expect(f.wrapper.text()).toContain('Rejected before write')
+ expect(state.uploads).toHaveLength(1);expect(state.http.saves).toEqual([])
+ await f.click('继续保存目录')
+ expect(state.uploads).toHaveLength(1);expect(state.http.saves).toHaveLength(1);expect(state.dirty[0]?.isDirty).toBe(false)
+})
+it('treats a mismatched catalog receipt key as unknown and verifies the key that names the file',async()=>{
+ const http=new class extends ApiBackend{
+  protected override async executeRequest(request:RequestConfig):Promise<HttpResponse<unknown>>{
+   const response=await super.executeRequest(request)
+   const envelope=response.data
+   if(request.url==='/api/DataOperation/BatchTableOperateRequestByCRUD'&&isRecord(envelope)&&isRecord(envelope['Result'])){
+    const created=envelope['Result']['maplistadd']
+    if(Array.isArray(created)&&isRecord(created[0])){
+     const rows=created[0]['Base_JsonData']
+     if(Array.isArray(rows)&&isRecord(rows[0]))rows[0]['rowid']='WRONG'
+    }
+   }
+   return response
+  }
+ }()
+ http.records=state.http.records;state.http=http
+ state.runtime=new DataSpaceRuntimeApi({http,readScope:()=>({token:'scope',headers:{'X-AppId':'APP'}})})
+ const f=await open();await f.click('新增');await setNewName(f.wrapper,'原目录键');await f.click('创建JSON')
+ expect(f.wrapper.text()).toContain('核验目录保存结果')
+ expect(state.uploads).toHaveLength(1);expect(http.saves).toHaveLength(1)
+ const stored=http.records['Base_JsonData']?.find(row=>row['name']==='原目录键')
+ expect(state.uploads[0]).toBe(`${String(stored?.['rowid'])}.json`)
+ await f.click('核验目录保存结果')
+ expect(state.dirty[0]?.isDirty).toBe(false)
+ expect(state.uploads).toHaveLength(1);expect(http.saves).toHaveLength(1)
 })
 it('keeps a confirmed file and unknown metadata capture after empty verification without replaying either source',async()=>{
  const f=await open();await f.click('新增');await setNewName(f.wrapper,'retry metadata');state.http.beforeSave=async()=>{delete state.http.beforeSave;throw new Error('no database receipt')};await f.click('创建JSON');expect(state.uploads).toHaveLength(1);expect(state.http.saves).toEqual([])
@@ -380,7 +450,9 @@ it('cancels file picking without drafts or writes',async()=>{
  const f=await open();await f.click('导入JSON');expect(state.browseCalls).toHaveLength(1);expect(state.http.saves).toEqual([]);expect(state.uploads).toEqual([]);expect(state.dirty[0]?.isDirty).toBe(false);await f.router.push('/other');expect(f.router.currentRoute.value.path).toBe('/other')
 })
 it('holds an uncertain import and verifies its file once before creating the catalog record',async()=>{
- const f=await open();pickJson('unknown.json','{"imported":true}');state.lose=true;await f.click('导入JSON');expect(state.uploads).toHaveLength(1);expect(state.http.saves).toEqual([]);await f.click('核验内容保存结果');expect(state.uploads).toHaveLength(1);expect(state.http.saves).toHaveLength(1);expect(state.dirty[0]?.isDirty).toBe(false)
+ const f=await open();pickJson('unknown.json','{"imported":true}');state.lose=true;await f.click('导入JSON');expect(state.uploads).toHaveLength(1);expect(state.http.saves).toEqual([])
+ await f.click('核验内容保存结果');expect(state.uploads).toHaveLength(1);expect(state.http.saves).toEqual([])
+ await f.click('继续保存目录');expect(state.uploads).toHaveLength(1);expect(state.http.saves).toHaveLength(1);expect(state.dirty[0]?.isDirty).toBe(false)
 })
 it('reports local file read failure without creating resources',async()=>{
  const f=await open();pickJson('unreadable.json','{}',async()=>{throw new Error('File read failed')});await f.click('导入JSON');expect(state.http.saves).toEqual([]);expect(state.uploads).toEqual([]);expect(state.dirty[0]?.isDirty).toBe(false);expect(f.wrapper.text()).toContain('File read failed')

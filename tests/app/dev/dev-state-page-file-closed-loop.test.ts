@@ -2490,6 +2490,60 @@ describe('DevState 页面文件闭环', () => {
     expect(state.project.getActivePage()?.isLoaded).toBe(false)
   })
 
+  it.each(['manual', 'restore'] as const)('settles the original %s file journal without another save', async mode => {
+    const root=blueprintRoot([node('demo-node','Demo','cfg:demo','APP-A')],'APP-A')
+    const fixture=createBlueprintRuntimeDataSet('APP-A',root)
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const scope=effectScope(),state=scope.run(()=>useDevState())!
+    try {
+      await state.openEditingProject({projectId:'APP-A'},{force:true})
+      await state.selectNode(state.treeData.value[0]!)
+      pageFiles.files.set('demo/rule.json','[]')
+      pageFiles.files.set('demo/pagedata.json','{"dataSetName":"TestDS","tables":{}}')
+      pageFiles.files.set('demo/script.js','baseline')
+      pageFiles.files.set('demo/style.css','baseline style')
+      pageFiles.files.set('demo/4__script.js','original intended text')
+      await ensureDevStateActivePageLoaded(state)
+      const view=await state.loadPageToolFileDataView({pageId:'demo',fileName:'script.js'})
+      const row=view.currentRow,id=row&&view.getPkKey(row),dataSet=view.dataSet
+      if(id===null||id===undefined||!dataSet)throw Error('Missing original working view')
+      pageFiles.upload.mockImplementationOnce(async command=>{
+        pageFiles.files.set(`${command.pageId}/${command.fileName}`,command.text)
+        pageFiles.readFailures=1
+      })
+      if(mode==='manual') {
+        await view.editRowById(id,{text:'original intended text'})
+        state.stagePageToolFileDataView({pageId:'demo',fileName:'script.js',text:'original intended text'})
+        await expect(state.savePageToolFile({pageId:'demo',fileName:'script.js'})).rejects.toThrow()
+      } else {
+        await expect(state.restorePageToolVersion({projectId:'APP-A',pageId:'demo',customPath:'APP-A/demo',
+          fileName:'script.js',version:4,assertCurrent:()=>{}})).rejects.toThrow()
+      }
+      expect(pageFiles.files.get('demo/script.js')).toBe('original intended text')
+      expect(view.hasUnconfirmedSave).toBe(true)
+      const batchId=dataSet.saveJournal.batchId
+      expect(batchId).toBeTruthy()
+      expect(dataSet.saveJournal.views[0]?.state).toBe('unknown')
+      const ordinary=vi.spyOn(dataSet,'saveChanges')
+      const verify=vi.spyOn(dataSet,'resolveUnconfirmedSaves')
+      await useDevFileEditor(state,ref('script.js')).save()
+      expect(view.hasUnconfirmedSave).toBe(false)
+      expect(pageFiles.upload).toHaveBeenCalledTimes(1)
+      expect(view.currentRow?.['text']).toBe('original intended text')
+      expect(dataSet.saveJournal).toMatchObject({batchId,completed:true,views:[{state:'applied'}]})
+      expect(ordinary).not.toHaveBeenCalled()
+      expect(verify).toHaveBeenCalledExactlyOnceWith([view])
+      const sibling=await state.loadPageToolFileDataView({pageId:'demo',fileName:'style.css'})
+      const siblingRow=sibling.currentRow,siblingId=siblingRow&&sibling.getPkKey(siblingRow)
+      if(siblingId===null||siblingId===undefined)throw Error('Missing independent file row')
+      await sibling.editRowById(siblingId,{text:'next style'})
+      state.stagePageToolFileDataView({pageId:'demo',fileName:'style.css',text:'next style'})
+      await expect(state.savePageToolFile({pageId:'demo',fileName:'style.css'})).resolves.toBeUndefined()
+      expect(pageFiles.upload).toHaveBeenCalledTimes(2)
+      expect(pageFiles.files.get('demo/style.css')).toBe('next style')
+    } finally {scope.stop()}
+  })
+
   it('通过正式 ProjectToolFile DataView 恢复版本并回读同一文件行', async () => {
     const root=blueprintRoot([node('demo-node','Demo','cfg:demo','APP-A')],'APP-A')
     const fixture=createBlueprintRuntimeDataSet('APP-A',root)

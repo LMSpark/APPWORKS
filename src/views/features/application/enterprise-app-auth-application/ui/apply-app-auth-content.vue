@@ -59,6 +59,7 @@ const {session, ready, loading, error: loadError, loadCurrentRoute} = useFeature
 
 const applyId = ref<string | number>(), appName = ref(''), revision = ref(0)
 const busy = ref(false), error = ref(''), applyError = ref('')
+let failedFormRefresh: DataView | undefined
 const published = computed(() => ready.value ? session.runtime?.resolveView(publishedKey) : undefined)
 const auths = computed(() => ready.value ? session.runtime?.resolveView(authKey) : undefined)
 const bump = () => {revision.value++}
@@ -148,11 +149,7 @@ async function submit(): Promise<void> {
     if (!session.isCurrent(runtime)) return
     pageService.showMessage('已提交申请，等待审批', 'success')
     applyId.value = undefined
-    const readback = await view.requestRefresh({defer: false})
-    if (!session.isCurrent(runtime) || auths.value !== view) return
-    if (readback.refreshStatus !== 'read') {
-      error.value = `申请已提交，申请表单刷新失败：${readback.message ?? '读取未完成'}。请重新打开页面后继续`
-    }
+    if (!await refreshConfirmedForm(view)) return
     emit('applied')
     if (!props.embedded) await published.value?.refresh()
   } catch (cause) {
@@ -168,8 +165,36 @@ async function submit(): Promise<void> {
     bump()
   }
 }
-/** Close the embedded window without replacing the original runtime or its unsettled save. */
-defineExpose({closeDraft: cancel})
+async function refreshConfirmedForm(view: DataView): Promise<boolean> {
+  const runtime = session.runtime
+  if (!runtime || auths.value !== view || !session.isCurrent(runtime)) return false
+  const readback = await view.requestRefresh({defer: false})
+  if (!session.isCurrent(runtime) || auths.value !== view) return false
+  if (readback.refreshStatus === 'read') {
+    if (failedFormRefresh === view) error.value = ''
+    failedFormRefresh = undefined
+  } else {
+    failedFormRefresh = view
+    error.value = `申请已提交，申请表单刷新失败：${readback.message ?? '读取未完成'}。请重新打开页面后继续`
+  }
+  return true
+}
+
+/** Reopen the retained form and retry only its failed post-confirmation read. */
+async function reopen(): Promise<void> {
+  const view = failedFormRefresh
+  if (!view || auths.value !== view || busy.value || view.hasUnconfirmedSave) return
+  busy.value = true
+  try {
+    await refreshConfirmedForm(view)
+  } finally {
+    busy.value = false
+    bump()
+  }
+}
+
+/** Close or reopen the embedded window while retaining its original save owner. */
+defineExpose({closeDraft: cancel, reopen})
 </script>
 
 <style scoped>

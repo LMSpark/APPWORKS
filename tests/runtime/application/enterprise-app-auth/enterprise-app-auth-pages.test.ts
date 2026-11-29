@@ -410,6 +410,46 @@ describe('申请应用授权', () => {
     expect(http.saves).toHaveLength(0)
   })
 
+  it('内嵌申请已确认且表单读取失败，重开仅重读原视图并按结果恢复新增', async () => {
+    const {wrapper} = await open(MyPage, MY)
+    await click('申请应用授权')
+    const child = outerApplyDialog(wrapper).getComponent(SparkPageRenderer).props('pageRuntime')
+    const form = child.resolveView(applyKey)
+    if (!form) throw new Error('缺少原内嵌申请表单')
+    await click('申请')
+    const original = form.requestRefresh.bind(form)
+    let readingForm = false
+    const refresh = vi.spyOn(form, 'requestRefresh').mockImplementation(async options => {
+      readingForm = true
+      try {return await original(options)} finally {readingForm = false}
+    })
+    http.beforeDefinitionRead = async table => {
+      if (readingForm && table === 'enterprise_app_auth') throw new Error('内嵌表单隔离回读失败')
+    }
+    await click('提交申请')
+    expect(http.saves).toHaveLength(1)
+    expect(refresh).toHaveBeenCalledExactlyOnceWith({defer: false})
+    expect(form.hasUnconfirmedSave).toBe(false)
+    expect(form.loadingError?.message).toBe('内嵌表单隔离回读失败')
+    expect(outerApplyDialog(wrapper).props('modelValue')).toBe(false)
+
+    await click('申请应用授权')
+    expect(refresh).toHaveBeenCalledTimes(2)
+    expect(http.saves).toHaveLength(1)
+    expect(buttons('申请').filter(button => !button.disabled)).toHaveLength(0)
+    outerApplyDialog(wrapper).getComponent(ElDialog).vm.$emit('update:modelValue', false)
+    await settle()
+
+    delete http.beforeDefinitionRead
+    await click('申请应用授权')
+    const reopened = outerApplyDialog(wrapper).getComponent(SparkPageRenderer).props('pageRuntime')
+    expect(reopened).toBe(child)
+    expect(http.saves).toHaveLength(1)
+    expect(refresh).toHaveBeenCalledTimes(3)
+    expect(form.loadingError).toBeFalsy()
+    expect(buttons('申请').filter(button => !button.disabled).length).toBeGreaterThan(0)
+  })
+
   it('内嵌申请已写入而回执丢失，关闭外层再打开仍持有原批次，不能发起第二笔', async () => {
     const {wrapper, observed} = await open(MyPage, MY)
     await click('申请应用授权')
@@ -428,6 +468,7 @@ describe('申请应用授权', () => {
     expect(batchId).toEqual(expect.any(String))
     expect(view.hasUnconfirmedSaveFor([originalId])).toBe(true)
     expect(http.saves).toHaveLength(1)
+    const refresh = vi.spyOn(view, 'requestRefresh')
     outer.getComponent(ElDialog).vm.$emit('update:modelValue', false)
     await settle()
     expect(outerApplyDialog(wrapper).props('modelValue')).toBe(false)
@@ -439,6 +480,7 @@ describe('申请应用授权', () => {
     expect(observed.size).toBe(2)
     expect(current.resolveView(applyKey)).toBe(view)
     expect(current.getDataSet(APPLY)?.saveJournal.batchId).toBe(batchId)
+    expect(refresh).not.toHaveBeenCalled()
     expect(view.hasUnconfirmedSaveFor([originalId])).toBe(true)
     expect(document.body.textContent).toContain('保存结果未知')
     expect(buttons('申请').filter(button => !button.disabled)).toHaveLength(0)

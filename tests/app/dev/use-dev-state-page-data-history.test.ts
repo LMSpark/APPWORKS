@@ -848,6 +848,84 @@ describe('tool and shared scenario editing owners',()=>{
    return {page, state, save, wrapper}
   }
 
+  it.each(['missing', 'stale'] as const)('blocks the pointer when the %s working manifest has no real save receipt', async kind => {
+   configurePagedataAssembly()
+   const path = 'homepage/orders-page/publication-manifest.json'
+   if (kind === 'stale') designWorking.set(path, '{"previous":true}')
+   const {page,state,save,wrapper}=await openPublication('[]')
+   const write = vi.spyOn(designWorking,'set')
+   try {
+    const manifest = state.getPagePublicationManifestDataView('orders-page')
+    const dataSet = manifest.dataSet!
+    const original = dataSet.saveChanges.bind(dataSet)
+    let withdrawn = 0
+    let appliedBeforeSave = false
+    vi.spyOn(dataSet,'saveChanges').mockImplementation(async options => {
+     const requested = options?.views?.some(view => view.tableName === manifest.tableName && view.viewId === manifest.viewId)
+     if (requested && withdrawn === 0) {
+      appliedBeforeSave = manifest.hasEditingChanges() || manifest.dirtyTracking.hasPendingChanges()
+      manifest.discardPendingChanges()
+      withdrawn++
+     }
+     return original(options)
+    })
+    const status=()=>state.statusMessages.value.map(message=>message.text).join(' ')
+    page.actions.value.saveDelivery()
+    await vi.waitFor(()=>expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
+    expect(withdrawn).toBe(1)
+    expect(appliedBeforeSave).toBe(true)
+    expect(designWorking.get(path)).toBe(kind === 'stale' ? '{"previous":true}' : undefined)
+    expect.soft([...designVersions.keys()].filter(key=>key.includes('/versions/publication-manifest.json/'))).toEqual([])
+    expect.soft([...designVersions.entries()].filter(([key])=>key.includes('/versions/publication-manifest.json/'))
+     .map(([,text])=>text)).toEqual([])
+    expect.soft(save).not.toHaveBeenCalled()
+    expect.soft(savedVersions.has('orders-page-node')).toBe(false)
+    expect.soft(status()).toContain('交付保存失败')
+    expect(write).not.toHaveBeenCalled()
+
+    page.actions.value.saveDelivery()
+    await vi.waitFor(()=>expect(status()).toContain('发布指针已一次切换并读回'))
+    expect(write).toHaveBeenCalledOnce()
+    expect(save).toHaveBeenCalledOnce()
+    const finalText = designWorking.get(path)
+    expect(finalText).toContain('orders-page')
+    expect([...designVersions.entries()].filter(([key])=>key.includes('/versions/publication-manifest.json/'))
+      .map(([,text])=>text)).toEqual([finalText])
+   } finally {write.mockRestore();wrapper.unmount()}
+  })
+
+  it('recovers the original working manifest write before completing publication', async () => {
+   configurePagedataAssembly()
+   const key = 'homepage/orders-page/publication-manifest.json'
+   const set = designWorking.set.bind(designWorking)
+   const write = vi.spyOn(designWorking, 'set').mockImplementationOnce((path, text) => {
+    set(path, text)
+    const error = new Error('working manifest receipt lost')
+    error.name = 'RequestError'
+    Object.assign(error, {config: {url: '/api/File/UploadFile'}})
+    throw error
+   })
+   const {page,state,save,wrapper}=await openPublication('[]')
+   const status=()=>state.statusMessages.value.map(message=>message.text).join(' ')
+   try {
+    page.actions.value.saveDelivery()
+    await vi.waitFor(()=>expect(status()).toContain('交付保存失败'))
+    expect(designWorking.has(key)).toBe(true)
+    expect(write).toHaveBeenCalledOnce()
+    expect(save).not.toHaveBeenCalled()
+    page.verifyPendingWrites()
+    await vi.waitFor(()=>expect(status()).toContain('原提交已确认'))
+    expect(write).toHaveBeenCalledOnce()
+    expect(save).not.toHaveBeenCalled()
+    page.actions.value.saveDelivery()
+    await vi.waitFor(()=>expect(status()).toContain('发布指针已一次切换并读回'))
+    expect(write).toHaveBeenCalledOnce()
+    expect(save).toHaveBeenCalledOnce()
+    expect([...designVersions.entries()].filter(([path]) => path.includes('/versions/publication-manifest.json/'))
+      .map(([,text])=>text)).toEqual([designWorking.get(key)])
+   } finally {write.mockRestore();wrapper.unmount()}
+  })
+
   it.each(['disposed', 'denied'])('holds the delivery state while a browser lock is pending and recovers after it is %s', async outcome => {
    configurePagedataAssembly()
    const {page,state,save,wrapper}=await openPublication('[]')

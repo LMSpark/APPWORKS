@@ -617,11 +617,13 @@ export function usePageDesign(state: DevState) {
         manifestView.acknowledgeSourceWriteAttempt()
       }
       const manifestRow = manifestView.currentRow
+      let manifestId: string | number | undefined
       if (!manifestRow) {
         await validateNewPublication()
-        await manifestView.addRow({text: manifestText})
+        const created = await manifestView.addRow({text: manifestText})
+        manifestId = manifestView.getPkKey(created)
       } else {
-        const manifestId = manifestView.getPkKey(manifestRow)
+        manifestId = manifestView.getPkKey(manifestRow)
         if (manifestId === undefined) throw new Error('发布 manifest 文件 DataView 缺少身份')
         const edited = manifestView.getEditingRow(manifestId) ?? manifestRow
         if (edited['text'] !== manifestText) {
@@ -629,11 +631,12 @@ export function usePageDesign(state: DevState) {
           await manifestView.editRowById(manifestId, {text: manifestText})
         }
       }
+      if (manifestId === undefined) throw new Error('发布 manifest 文件 DataView 缺少身份')
       if (manifestView.dirtyTracking.hasPendingChanges() || manifestView.hasEditingChanges()) {
         await validateNewPublication()
-        const result = await current.dataSet.saveChanges({views: [{tableName: manifestView.tableName, viewId: manifestView.viewId}]})
+        const receipt = await current.dataSet.saveRecord(manifestView, manifestId)
         assertTarget()
-        if (!result.success) throw result.error ?? new Error(result.message ?? '发布 manifest 工作文件保存失败')
+        if (receipt.followUpError) throw receipt.followUpError
       }
       if (!intent.snapshots['publication-manifest.json']) await validateNewPublication()
       const manifestVersion = await journal.snapshot({

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
-import { createMemoryHistory, createRouter, type Router } from 'vue-router'
+import { createMemoryHistory, createRouter, createWebHistory, type Router } from 'vue-router'
 import type { RuntimeNavigation } from '@spark-appworks/spark-app'
 import type { LowcodeApplicationSelectionReceipt } from '@/platform-adapters/api'
 import { createDynamicRouter } from '../../../../packages/spark-app/src/router/dynamic'
@@ -74,8 +74,8 @@ const platformNavigation: RuntimeNavigation = {
   items: [{ id: 'audit', title: 'Audit', itemKind: 'system-page', path: '/audit' }],
 }
 
-async function createGuardRouter(withPlatformNavigation = false) {
-  const router = createRouter({ history: createMemoryHistory(), routes: [
+async function createGuardRouter(withPlatformNavigation = false, history = createMemoryHistory()) {
+  const router = createRouter({ history, routes: [
     { path: '/', component: page },
     { path: '/login', component: page },
     { path: '/about', component: page },
@@ -117,7 +117,20 @@ async function createGuardRouter(withPlatformNavigation = false) {
   }
 }
 
+const historyCleanups: Array<() => void> = []
+
+function createBrowserHistoryFixture() {
+  window.history.replaceState(null, '', '/')
+  const history = createWebHistory()
+  historyCleanups.push(() => {
+    history.destroy()
+    window.history.replaceState(null, '', '/')
+  })
+  return history
+}
+
 afterEach(() => {
+  historyCleanups.splice(0).forEach(cleanup => cleanup())
   testState.loggedIn = true
   testState.principal = { enterpriseName: 'acme', applicationId: 'APP-A' }
   testState.receiptError = null
@@ -135,6 +148,49 @@ afterEach(() => {
 })
 
 describe('ProjectNavigationGuard', () => {
+  it.each(['leaf', 'root'])('preserves back and forward entries on a cross-app %s push', async target => {
+    const { router, dynamic, errors } = await createGuardRouter(false, createBrowserHistoryFixture())
+    const source = '/apps/APP-A/dashboard?tab=original#source'
+    const destination = '/apps/APP-B/dashboard?tab=target#destination'
+    await router.push(source)
+    const sourceLength = window.history.length
+    await router.push(target === 'leaf' ? destination : '/apps/APP-B?tab=target#destination')
+    expect(router.currentRoute.value.fullPath).toBe(destination)
+    expect(testState.principal?.applicationId).toBe('APP-B')
+    expect(dynamic.getApplicationNavTree()?.projectId).toBe('APP-B')
+    expect(window.history.length).toBe(sourceLength + 1)
+
+    router.back()
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(source))
+    expect(testState.principal?.applicationId).toBe('APP-A')
+    expect(dynamic.getApplicationNavTree()?.projectId).toBe('APP-A')
+    expect(router.currentRoute.value.matched.length).toBeGreaterThan(0)
+
+    router.forward()
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(destination))
+    expect(testState.principal?.applicationId).toBe('APP-B')
+    expect(dynamic.getApplicationNavTree()?.projectId).toBe('APP-B')
+    expect(window.history.length).toBe(sourceLength + 1)
+    expect(errors).toEqual([])
+  })
+
+  it('keeps explicit cross-app navigation replacement limited to the current entry', async () => {
+    const { router, dynamic } = await createGuardRouter(false, createBrowserHistoryFixture())
+    const source = '/apps/APP-A/dashboard?step=one'
+    await router.push(source)
+    await router.push('/apps/APP-A/dashboard?step=two')
+    const previousLength = window.history.length
+    const destination = '/apps/APP-B/dashboard?step=three'
+    await router.replace(destination)
+    expect(router.currentRoute.value.fullPath).toBe(destination)
+    expect(window.history.length).toBe(previousLength)
+
+    router.back()
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(source))
+    expect(testState.principal?.applicationId).toBe('APP-A')
+    expect(dynamic.getApplicationNavTree()?.projectId).toBe('APP-A')
+  })
+
   it('preserves public and unauthenticated routing decisions', async () => {
     const { router } = await createGuardRouter()
     testState.loggedIn = false

@@ -177,6 +177,21 @@ it('exposes and verifies the original DataSet journal through the shared record 
  expect(e.state.saveJournal.value).toMatchObject({completed:true,currentRecoverableAction:'none',views:[{state:'applied'}]})
  expect(e.finished).toEqual(['saved'])
 })
+it.each([true,false])('requires an applied record after phase continuation (withdrawn: %s)',async withdrawn=>{
+ const f=await fixture(),e=editor(f)
+ f.view.updateEditingValue('A','caption','next stage')
+ const journal=f.ds.prepareSaveJournalPhases([{views:[{tableName:'Records',viewId:'default',ids:['A']}]}])
+ if(withdrawn){
+  const prepare=f.view.prepareQuerySave.bind(f.view)
+  vi.spyOn(f.view,'prepareQuerySave').mockImplementationOnce(input=>{f.view.discardEditingRows(['A']);return prepare(input)})
+ }
+ await e.state.continuePhase()
+ expect(f.ds.saveJournal).toMatchObject({batchId:journal.batchId,completed:true,views:[{ids:['A'],state:withdrawn?'not-applied':'applied'}]})
+ expect(f.http.saves).toHaveLength(withdrawn?0:1)
+ expect(f.http.records['Records']?.[0]?.['caption']).toBe(withdrawn?'base':'next stage')
+ expect(e.finished).toEqual(withdrawn?[]:['saved'])
+ expect(e.state.error.value).toBe(withdrawn?'原记录没有已确认的保存回执':'')
+})
 it('retains an unknown draft without allowing an old runtime interaction to affect a new page',async()=>{
  const f=await fixture(),e=editor(f);f.view.updateEditingValue('A','caption','once');f.http.failAfterWrite=true
  await e.state.save();e.state.retainDraft()

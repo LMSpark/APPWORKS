@@ -108,9 +108,41 @@
         "requestDigest"
       ],
       "additionalProperties": false
+    },
+    "SubmissionEventsReadResult": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "SubmissionEventsReadResult",
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "../../../../../../../../services/smart-bid/content/review/submission-attempt-recovery.ts.json#/$defs/Event"
+          }
+        },
+        "assertCurrent": {
+          "type": "object",
+          "title": "() => void"
+        },
+        "combinedWithdrawalTarget": {
+          "type": "string"
+        },
+        "recordFound": {
+          "enum": [
+            false,
+            true
+          ]
+        }
+      },
+      "required": [
+        "events",
+        "assertCurrent",
+        "recordFound"
+      ],
+      "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.108Z",
+  "generatedAt": "2026-11-28T22:45:44.367Z",
   "models": {
     "Recovery": {
       "name": "Recovery",
@@ -165,6 +197,35 @@
               "name": "requestDigest",
               "readable": true,
               "writable": true
+            }
+          ]
+        }
+      }
+    },
+    "SubmissionEventsReadResult": {
+      "name": "SubmissionEventsReadResult",
+      "jsdoc": "完整查空与已读取但没有事件的登记行分别保留，只有登记行能证明撤回目标。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Recovery[1] & Readonly<{\n    /** 本次正式查询是否读到原事件登记行。完整查空时为 false，即使原请求本身已登记。 */\n    recordFound: boolean;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "intersection",
+            "typeText": "Recovery[1]"
+          },
+          {
+            "kind": "intersection",
+            "typeText": "Readonly<{\n    /** 本次正式查询是否读到原事件登记行。完整查空时为 false，即使原请求本身已登记。 */\n    recordFound: boolean;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "recordFound",
+              "jsdoc": "本次正式查询是否读到原事件登记行。完整查空时为 false，即使原请求本身已登记。",
+              "readable": true,
+              "writable": false
             }
           ]
         }

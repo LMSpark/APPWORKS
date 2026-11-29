@@ -17,6 +17,11 @@ type Recovery=Parameters<typeof recoverSubmissionAttempt>
 type Scope=Recovery[0]
 /** 原渠道记录中的单个办理事件。 */
 type Event=Recovery[1]['events'][number]
+/** 完整查空与已读取但没有事件的登记行分别保留，只有登记行能证明撤回目标。 */
+type SubmissionEventsReadResult=Recovery[1]&Readonly<{
+ /** 本次正式查询是否读到原事件登记行。完整查空时为 false，即使原请求本身已登记。 */
+ recordFound:boolean
+}>
 const scopeKeys=['projectId','lotId','subjectId','channelId','requestDigest'] as const
 const scopeConditions=[...scopeKeys.map(field=>[field,field] as const),['id','attemptRef'] as const]
 const fields=['id',...scopeKeys,'events','combinedWithdrawalTarget']
@@ -40,7 +45,7 @@ function readEvent(scope:Scope,value:unknown,assertCurrent:()=>void):Event{
 }
 
 /** 完整空结果保留原查询证明并交未知。 */
-export async function readRegisteredSubmissionEvents(host:ContentRevisionReadHost,original:Scope):Promise<Recovery[1]>{
+export async function readRegisteredSubmissionEvents(host:ContentRevisionReadHost,original:Scope):Promise<SubmissionEventsReadResult>{
  const {runtime,scenarioId,projectId}=host
  host.assertCurrent()
  const scope=Object.freeze({...original})
@@ -61,13 +66,13 @@ export async function readRegisteredSubmissionEvents(host:ContentRevisionReadHos
  if(view.countReported!==true||view.total!==view.rows.length||view.nextPageAvailable===true||view.rows.length>1)
   throw Error('SUBMISSION_EVENTS_INCOMPLETE')
  const assertRead=view.captureReadResult(),row=view.rows[0]
- if(!row)return Object.freeze({events:Object.freeze([]),assertCurrent:()=>{assertScope();assertRead()}})
+ if(!row)return Object.freeze({recordFound:false,events:Object.freeze([]),assertCurrent:()=>{assertScope();assertRead()}})
  const assertRow=view.captureReadRow(row,fields),assertCurrent=()=>{assertScope();assertRead();assertRow()}
  const {events,combinedWithdrawalTarget}=row
  if(row['id']!==scope.attemptRef||scopeKeys.some(field=>row[field]!==scope[field])||!Array.isArray(events)||
   (combinedWithdrawalTarget!==null&&!identity(combinedWithdrawalTarget)))throw Error('SUBMISSION_EVENTS_SCOPE')
  const parsed=events.map((event:unknown)=>Object.freeze(readEvent(scope,event,assertCurrent)))
  assertCurrent()
- return Object.freeze({events:Object.freeze(parsed),assertCurrent,
+ return Object.freeze({recordFound:true,events:Object.freeze(parsed),assertCurrent,
   ...(combinedWithdrawalTarget===null?{}:{combinedWithdrawalTarget})})
 }

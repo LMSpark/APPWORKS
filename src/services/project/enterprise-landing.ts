@@ -14,6 +14,12 @@ import {isCommittedApplicationPage} from './project-shell'
 
 const DEFAULT_APPLICATION = {field: 'ent_config', path: ['defaultApplicationId']} as const
 
+function readSingleEnterpriseRow(view: DataView): DataRow | undefined {
+  if (view.rows.length !== 1 || view.nextPageAvailable === true || (view.countReported === true && view.total !== 1)) return undefined
+  const row = view.rows[0]
+  return row && view.fieldAccess(row, 'rowid').read === 'visible' ? row : undefined
+}
+
 /** 本企业默认应用配置；持有目录作用域 DataSet，使用后须 destroy。 */
 export class EnterpriseDefaultApplication {
   private constructor(private readonly dataSet: DataSet, private readonly view: DataView, private readonly recordId: string) {}
@@ -28,7 +34,7 @@ export class EnterpriseDefaultApplication {
       const result = await view.requestRefresh()
       assertCurrent()
       if (!result.success) throw new Error(result.message ?? '企业配置查询失败')
-      const row = view.rows.length === 1 ? view.rows[0] : undefined
+      const row = readSingleEnterpriseRow(view)
       const id = row ? view.getPkKey(row) : undefined
       if (id === undefined || id === '') throw new Error('未读取到唯一的本企业配置记录')
       return new EnterpriseDefaultApplication(dataSet, view, String(id))
@@ -39,8 +45,8 @@ export class EnterpriseDefaultApplication {
   }
 
   private get row(): DataRow {
-    const row = this.view.rows.find(item => String(this.view.getPkKey(item)) === this.recordId)
-    if (!row) throw new Error('本企业配置记录已不在当前结果中')
+    const row = readSingleEnterpriseRow(this.view)
+    if (!row || String(this.view.getPkKey(row)) !== this.recordId) throw new Error('未读取到唯一的原企业配置记录')
     return row
   }
 
@@ -69,9 +75,17 @@ export class EnterpriseDefaultApplication {
       if (!this.view.hasUnconfirmedSaveFor([this.recordId])) this.view.discardPendingChanges([this.recordId])
       throw error
     }
-    const result = await this.view.requestRefresh({defer: false})
-    if (result.refreshStatus !== 'read') throw new Error('默认应用已提交，但回读失败，请刷新核对')
-    if (this.applicationId !== (applicationId ?? '')) throw new Error('默认应用回读结果与提交不一致，请刷新核对')
+    let savedApplicationId: string
+    try {
+      const result = await this.view.requestRefresh({defer: false})
+      if (result.refreshStatus !== 'read') throw result.error ?? new Error(result.message ?? '企业配置回读未完成')
+      savedApplicationId = this.applicationId
+    } catch (cause) {
+      throw new Error('默认应用已提交，但回读失败，请刷新核对', {cause})
+    }
+    if (savedApplicationId !== (applicationId ?? '')) {
+      throw new Error('默认应用已提交，但回读结果与提交不一致，请刷新核对')
+    }
   }
 
   destroy(): void {

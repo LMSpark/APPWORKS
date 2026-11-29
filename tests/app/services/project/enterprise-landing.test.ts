@@ -205,7 +205,8 @@ it('ignores a late enterprise default application after the user leaves the logi
 })
 
 
-it.each(['zero-write','deferred-reload'] as const)('keeps actual enterprise default receipts distinct (%s)', async mode => {
+it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise','hidden-config','different-value','confirmed'] as const)(
+  'keeps actual enterprise default receipts distinct (%s)', async mode => {
   const {DataSet,DataSpaceRuntimeApi}=await import('@spark-appworks/spark-data')
   const {ApiBackend}=await import('../../../runtime/page/api-provider/api-provider.fixture')
   const {loadLowcodeEnterpriseCatalog,getFormalModelView}=await import('@/platform-adapters/lowcode-application-catalog')
@@ -240,7 +241,7 @@ it.each(['zero-write','deferred-reload'] as const)('keeps actual enterprise defa
       expect(backend.saves).toEqual([])
       expect(outcome).toMatchObject({message:'原记录没有已确认的保存回执'})
       expect(backend.reads).toHaveLength(1)
-    }else{
+    }else if(mode==='deferred-reload'){
       const stop=ds.setSaveCompletionHandler(()=>{
         formal.updateEditingMember(id,{field:'ent_config',path:['note'],value:'later draft'})
       })
@@ -251,6 +252,25 @@ it.each(['zero-write','deferred-reload'] as const)('keeps actual enterprise defa
       expect(formal.refreshPending).toBe(false)
       expect(formal.hasEditingChanges(id)).toBe(true)
       expect(backend.reads).toHaveLength(1)
+    }else{
+      const stop=ds.setSaveCompletionHandler(()=>{
+        if(mode==='extra-enterprise') backend.records[model]?.push({rowid:'ENT-2',ent_config:'{}'})
+        if(mode==='missing-enterprise') backend.records[model]=[]
+        if(mode==='hidden-config') backend.hiddenFieldsById[model]={[id]:['ent_config']}
+        if(mode==='different-value') backend.records[model]=[{rowid:id,ent_config:'{"defaultApplicationId":"APP-OTHER"}'}]
+      })
+      const outcome=await config.save('APP-A').then(()=> 'fulfilled',reason=>reason)
+      stop()
+      expect(backend.saves).toHaveLength(1)
+      expect(backend.saves[0]?.changed[0]?.['rowid']).toBe(id)
+      expect(backend.reads).toHaveLength(2)
+      if(mode==='confirmed'){
+        expect(outcome).toBe('fulfilled')
+        expect(config.applicationId).toBe('APP-A')
+      }else{
+        const expected=mode==='different-value'?'回读结果与提交不一致':'回读失败'
+        expect(outcome).toMatchObject({message:expect.stringContaining(`默认应用已提交，但${expected}`)})
+      }
     }
   }finally{config.destroy()}
 })

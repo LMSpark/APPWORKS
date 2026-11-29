@@ -69,6 +69,23 @@ describe('共享记录字段表单', () => {
     expect(f.info.getEditingRow('I1')?.['RptName']).toBe('原名称')
     expect(f.http.saves).toHaveLength(0)
   })
+  it('原阶段零写入时保持记录弹窗并提示回执未确认', async () => {
+    const f = await open()
+    f.info.updateEditingValue('I1', 'RptName', '待提交名称')
+    const journal = f.dataSet.prepareSaveJournalPhases([{views: [{tableName: 'Base_ReportInfo', viewId: 'default', ids: ['I1']}]}])
+    const prepare = f.info.prepareQuerySave.bind(f.info)
+    vi.spyOn(f.info, 'prepareQuerySave').mockImplementationOnce(input => {
+      f.info.discardEditingRows(['I1'])
+      return prepare(input)
+    })
+    await flushPromises()
+    await f.click('继续下一保存阶段')
+    expect(f.dataSet.saveJournal).toMatchObject({batchId: journal.batchId, completed: true, views: [{ids: ['I1'], state: 'not-applied'}]})
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.http.records['Base_ReportInfo']?.[0]?.['RptName']).toBe('原名称')
+    expect(f.closed).not.toHaveBeenCalled()
+    expect(document.body.querySelector('.el-dialog [role="alert"]')?.textContent).toContain('原记录没有已确认的保存回执')
+  })
 
   it('组合标题缺少视图或字段列表时明确报错', async () => {
     const f = await createReportRuntime('REPORT')

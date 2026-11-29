@@ -4,7 +4,7 @@
  * 边界：值与待提交状态始终归原DataView；不查询、不复制草稿、不创建保存owner。
  */
 import {computed,onBeforeUnmount,ref,shallowRef,toRaw,type ComputedRef} from 'vue'
-import type {DataSet,DataView,DataRow,DataSetSaveJournal,DataSetSaveRecoverableAction} from '@spark-appworks/spark-data'
+import type {DataSet,DataView,DataRow,DataSetSaveJournal,DataSetSaveJournalView,DataSetSaveRecoverableAction} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {recordValueProof} from './record-value-proof.js'
 /** 明确区分本窗保存、取消与关闭保留原修改。 */
@@ -123,8 +123,9 @@ export function useDataViewRecordEditing(input:DataViewRecordEditingInput):DataV
  const foreignRecovery=computed(()=>{revision.value;return view.hasUnconfirmedSave&&!ownUnconfirmed.value})
  const recoveryEnded=computed(()=>failure.value!==undefined&&!ownUnconfirmed.value&&!foreignRecovery.value)
  const saveJournal=computed(()=>{revision.value;return dataSet.saveJournal})
- const journalOwnView=computed(()=>saveJournal.value.views.some(item=>item.tableName===view.tableName&&item.viewId===view.viewId
-  &&item.ids.length===1&&item.ids[0]===id))
+ const matchesJournalRecord=(item:DataSetSaveJournalView)=>item.tableName===view.tableName&&item.viewId===view.viewId
+  &&item.ids.length===1&&item.ids[0]===id
+ const journalOwnView=computed(()=>saveJournal.value.views.some(matchesJournalRecord))
  const recoverableAction=computed<DataSetSaveRecoverableAction>(()=>journalOwnView.value
   ?saveJournal.value.currentRecoverableAction:'none')
  const permissionsPending=computed(()=>{revision.value;return confirmedCreation.value&&view.hasPendingSavedRowPermissions})
@@ -162,8 +163,7 @@ export function useDataViewRecordEditing(input:DataViewRecordEditingInput):DataV
   try{
    const result=await dataSet.verifySaveJournalAndRead({batchId,receiptViews:[view],readbackViews:[]})
    if(!sameContext())return
-   const outcome=result.journal.views.find(item=>item.tableName===view.tableName&&item.viewId===view.viewId
-    &&item.ids.length===1&&item.ids[0]===id)
+   const outcome=result.journal.views.find(matchesJournalRecord)
    if(outcome?.state==='applied')acceptSavedRecord()
    else error.value=result.verificationError?.message??outcome?.originalError?.message??'原保存结果仍未确认'
   }catch(cause){if(sameInput())message(cause)}
@@ -171,10 +171,21 @@ export function useDataViewRecordEditing(input:DataViewRecordEditingInput):DataV
  }
  async function continuePhase():Promise<void>{
   if(!isCurrent()||busy.value||ownUnconfirmed.value||foreignRecovery.value)return
+  const originalJournal=dataSet.saveJournal
+  if(originalJournal.currentRecoverableAction!=='continue-phase'||!originalJournal.views.some(matchesJournalRecord))return
   busy.value=true;error.value=''
   try{
    await dataSet.continueSaveJournal()
-   if(sameContext()&&dataSet.saveJournal.completed)finish('saved')
+   if(!sameContext())return
+   const journal=dataSet.saveJournal
+   if(journal.batchId!==originalJournal.batchId)throw Error('原保存批次已变化')
+   if(!journal.completed){error.value=journal.originalError?.message??'原保存阶段未完成';return}
+   const records=journal.views.filter(matchesJournalRecord)
+   if(records.length===0||records.some(record=>record.state!=='applied')){
+    error.value='原记录没有已确认的保存回执'
+    return
+   }
+   acceptSavedRecord()
   }catch(cause){if(sameInput())message(cause)}
   finally{if(isActive()){busy.value=false;changed()}}
  }

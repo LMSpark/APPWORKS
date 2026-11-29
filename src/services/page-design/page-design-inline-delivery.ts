@@ -115,18 +115,33 @@ function createPageDesignDeliveryPort(
       })()
       const sceneSave = scene && shouldSaveScene ? scene.saveChanges({views: sceneViews}).then(result => {
         if (!result.success) throw result.error ?? new Error(result.message ?? '场景定义保存失败')
+        const receipt = result.data
+        if (!receipt) throw new Error('缺少场景定义保存回执')
+        if (receipt.createdCount + receipt.savedCount + receipt.deletedCount === 0) return {state: 'not-submitted' as const}
+        const confirmed = sceneViews.every(target => receipt.viewResults.some(view =>
+          view.tableName === target.tableName && view.viewId === target.viewId
+          && view.createdCount + view.savedCount + view.deletedCount > 0))
+        if (!confirmed) throw new Error('场景定义保存仅部分确认，请核对原命名视图')
+        return {state: 'confirmed' as const, followUpError: receipt.followUpError}
       }) : undefined
       const scenarioResults = Promise.allSettled(sceneSave ? [sceneSave] : [])
-      const results = [...await fileResults, ...await scenarioResults]
-      const errors = results.flatMap(result => result.status === 'rejected' ? [toError(result.reason).message] : [])
+      const [files, scenarios] = await Promise.all([fileResults, scenarioResults])
+      const sceneResult = scenarios[0]
+      const sceneOutcome = sceneResult?.status === 'fulfilled' ? sceneResult.value : undefined
+      const errors = [...files, ...scenarios].flatMap(result => result.status === 'rejected' ? [toError(result.reason).message] : [])
+      if (sceneOutcome?.state === 'not-submitted') errors.push('场景定义未提交，缺少实际保存分项')
+      if (sceneOutcome?.state === 'confirmed' && sceneOutcome.followUpError) {
+        errors.push(`场景定义保存已确认，后续处理失败：${sceneOutcome.followUpError.message}`)
+      }
       const remainingFiles = new Set(context.editor.project.findPageTool(context.pageId)?.getDirtyFileNames() ?? [])
       const scenePending = scene !== null && scenarioId !== undefined && pendingDefinitionViews(scene, scenarioId).length > 0
+      const sceneStatus = scenePending ? 'dirty' : sceneOutcome?.state === 'confirmed' ? 'saved'
+        : sceneOutcome?.state === 'not-submitted' ? 'skipped' : 'dirty'
       const artifacts: AiDeliveryArtifact[] = [...targetNames.map((name, index): AiDeliveryArtifact => ({kind: 'page-file', name,
-        status: results[index]?.status === 'fulfilled' && !remainingFiles.has(name) ? 'saved' : 'dirty'})),
-      ...sceneArtifact.map(artifact => ({...artifact, status: shouldSaveScene ? scenePending || results[targetNames.length]?.status !== 'fulfilled'
-        ? 'dirty' as const : 'saved' as const : artifact.status}))]
-      const remaining: string[] = targetNames.filter((name, index) => results[index]?.status === 'fulfilled' && remainingFiles.has(name))
-      if (shouldSaveScene && results[targetNames.length]?.status === 'fulfilled' && scenePending && scenarioId) remaining.push(scenarioId)
+        status: files[index]?.status === 'fulfilled' && !remainingFiles.has(name) ? 'saved' : 'dirty'})),
+      ...sceneArtifact.map(artifact => ({...artifact, status: shouldSaveScene ? sceneStatus : artifact.status}))]
+      const remaining: string[] = targetNames.filter((name, index) => files[index]?.status === 'fulfilled' && remainingFiles.has(name))
+      if (sceneOutcome?.state === 'confirmed' && scenePending && scenarioId) remaining.push(scenarioId)
       if (remaining.length) errors.push(`本轮提交已确认，仍有修改待保存：${remaining.join('、')}`)
       return {
         mode: options.mode,

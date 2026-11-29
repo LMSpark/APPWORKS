@@ -2,11 +2,24 @@
  * @module app:platform-adapters/resources/semi-structured/save-receipt
  * 职责：半结构化资源保存入口消费原视图分项回执及原批次核验。
  * 边界：业务后置提交、页面状态与独立回读由调用者处理。
+ * AI用途：识别文件、JSON、Excel 和 PDF 的共用提交入口，区分原回执核验、明确未应用以及已确认后的处理失败。
  */
 import type {DataView} from '@spark-appworks/spark-data'
 
-type ConfirmedSave = Readonly<{verified: boolean; followUpError?: Error}>
-type SaveRecordTarget = Readonly<{id: string | number; operation: 'create' | 'update' | 'delete'}>
+/** 已确认的本次保存。调用方据此识别结果来自普通提交还是原批次核验。 */
+type ConfirmedSave = Readonly<{
+  /** 是否经过原未确认批次的核验并接纳原回执。 */
+  verified: boolean
+  /** 已确认保存后的后续处理错误。调用方可处理后续事项，仍须保留原确认。 */
+  followUpError?: Error
+}>
+/** 由调用方从同一正式视图指定的原记录及预期操作。 */
+type SaveRecordTarget = Readonly<{
+  /** 原视图使用的正式行键。新增时使用该视图当前记录的暂存键。 */
+  id: string | number
+  /** 预期新增、更新或删除。回执须确认对应的实际操作。 */
+  operation: 'create' | 'update' | 'delete'
+}>
 
 /** 接纳本视图或指定行操作的回执，结果未知时只核验原 DataSet 批次。 */
 export async function settleSemiStructuredSave(view: DataView, record?: SaveRecordTarget): Promise<ConfirmedSave> {

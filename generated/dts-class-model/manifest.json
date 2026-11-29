@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1538,
+  "scannedFileCount": 1539,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -15419,6 +15419,19 @@
         "packageName": "app",
         "modulePath": "platform-adapters/resources/semi-structured/pdf-inspect/upload-command",
         "jsdoc": "@module app:lowcode/resources/semi-structured/pdf-inspect/upload-command\n职责：把当前用户选择的原 File 暂存到正式 PDF 上传命令。\n边界：只有原 DataSet 保存会派发上传；原文件和回执由资源适配保留。\nAI用途：沿正式命令暂存文件，或读取已验证字节的上传输入证明。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/platform-adapters/resources/semi-structured/save-receipt.ts": {
+      "file": "files/src/platform-adapters/resources/semi-structured/save-receipt.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/semi-structured/save-receipt",
+        "sourcePath": "src/platform-adapters/resources/semi-structured/save-receipt.ts",
+        "sourceFile": "src/platform-adapters/resources/semi-structured/save-receipt.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/semi-structured/save-receipt",
+        "jsdoc": "@module app:platform-adapters/resources/semi-structured/save-receipt\n职责：半结构化资源保存入口消费原视图分项回执及原批次核验。\n边界：业务后置提交、页面状态与独立回读由调用者处理。\nAI用途：识别文件、JSON、Excel 和 PDF 的共用提交入口，区分原回执核验、明确未应用以及已确认后的处理失败。",
         "jsdocSource": "leading-jsdoc",
         "symbols": []
       }

@@ -164,6 +164,42 @@ describe('native DataView catalog',()=>{
     expect(fixture.writes).toBe(0)
     expect(fixture.rows.map(row=>row['rowid'])).toEqual(['TARGET'])
   })
+  it('keeps the delete confirmation open when the original draft was withdrawn before dispatch',async()=>{
+    const fixture=writable(),{wrapper}=await page(), ds=fixture.dataSet!
+    const view=ds.getView('Base_DataSet','catalog')!
+    const save=ds.saveChanges.bind(ds)
+    vi.spyOn(ds,'saveChanges').mockImplementationOnce(options=>{view.discardPendingChanges(['TARGET']);return save(options)})
+    await wrapper.get('tbody tr').trigger('click');await flushPromises()
+    await button(wrapper,'删除').trigger('click');await flushPromises()
+    await wrapper.findAll('button').filter(item=>item.text()==='删除').at(-1)!.trigger('click');await flushPromises()
+    expect(fixture.writes).toBe(0)
+    expect(fixture.rows[0]?.['rowid']).toBe('TARGET')
+    expect(wrapper.text()).toContain('没有已确认的保存回执')
+    expect(wrapper.text()).toContain('确认删除')
+  })
+  it('verifies the original deletion and retries only the failed directory read',async()=>{
+    const fixture=writable(),{wrapper}=await page(),ds=fixture.dataSet!,execute=executeQuery.getMockImplementation()!
+    fixture.onWrite(()=>{throw Error('Unknown removal')})
+    await wrapper.get('tbody tr').trigger('click');await flushPromises()
+    await button(wrapper,'删除').trigger('click');await flushPromises()
+    await wrapper.findAll('button').filter(item=>item.text()==='删除').at(-1)!.trigger('click');await flushPromises()
+    const verify=vi.spyOn(ds,'verifySaveJournalAndRead'),save=vi.spyOn(ds,'saveChanges')
+    const batchId=ds.saveJournal.batchId,view=ds.getView('Base_DataSet','catalog')!
+    executeQuery.mockImplementation(async (...args)=>{
+      if(args[0]===view)throw Error('Directory unavailable')
+      return execute(...args)
+    })
+    await button(wrapper,'核验删除结果').trigger('click');await flushPromises()
+    expect(verify).toHaveBeenCalledExactlyOnceWith({batchId,receiptViews:[view],readbackViews:[]})
+    expect(save).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('已删除，但目录尚未重新读取成功')
+    executeQuery.mockImplementation(execute)
+    await button(wrapper,'重新读取').trigger('click');await flushPromises()
+    expect(fixture.writes).toBe(1)
+    expect(save).not.toHaveBeenCalled()
+    const reopened=await owner();await reopened.initialize()
+    expect(reopened.view.rows).toHaveLength(0)
+  })
   it('rejects a delete when the selection changes during the formal model preflight query',async()=>{
     const fixture=writable();fixture.rows.push({rowid:'OTHER',Name:'Other directory item',Type:'datasource',sysid:'APP',createuser:'USER',createtime:'2026-01-02'})
     const {wrapper}=await page(),view=fixture.dataSet?.getView('Base_DataSet','catalog')
@@ -359,20 +395,36 @@ describe('catalog original-view mutations',()=>{
     await expect(value.saveEdit()).rejects.toThrow();expect(server.save).not.toHaveBeenCalled();expect(value.editing).toMatchObject({unconfirmed:false,readbackFailed:false})
   })
   it('does not save unchanged edits or expand the editable property set',async()=>{
-    const server=writable(),value=await selected();value.beginEdit();await value.saveEdit();expect(server.save).not.toHaveBeenCalled()
+    const server=writable(),value=await selected();value.beginEdit();expect(await value.saveEdit()).toBe(false);expect(server.save).not.toHaveBeenCalled()
     value.beginEdit();value.view.updateEditingValue('TARGET','sysid','OTHER');await expect(value.saveEdit()).rejects.toThrow()
     expect(server.save).not.toHaveBeenCalled()
+  })
+  it.each(['add','edit'] as const)('does not complete %s when its draft was withdrawn before dispatch',async mode=>{
+    const server=writable(),value=await selected(),ds=value.dataSet
+    if(mode==='add')await value.beginCreate();else value.beginEdit()
+    const id=value.editing!.id
+    value.view.updateEditingValue(id,'Name','Not written')
+    if(mode==='add')value.view.updateEditingValue(id,'sysid','APP')
+    const save=ds.saveChanges.bind(ds)
+    vi.spyOn(ds,'saveChanges').mockImplementationOnce(options=>{value.view.discardPendingChanges([id]);return save(options)})
+    await expect(value.saveEdit()).rejects.toThrow('没有已确认的保存回执')
+    expect(server.writes).toBe(0)
+    expect(value.editing?.readbackFailed).toBe(false)
   })
   it('rejects an obsolete query and scope before committing',async()=>{
     const server=writable(),value=await selected();value.beginEdit();value.view.updateEditingValue('TARGET','Name','Obsolete')
     readRequestScope.mockReturnValue({token:'scope-b',headers:{'X-AppId':'app-a'}})
     await expect(value.saveEdit()).rejects.toThrow('STALE');expect(server.save).not.toHaveBeenCalled()
   })
-  it('never replays an unknown write and verifies it through the original save entry',async()=>{
+  it('verifies an unknown write from the original batch without reentering ordinary save',async()=>{
     const server=writable(),value=await selected();value.beginEdit();value.view.updateEditingValue('TARGET','Name','Applied')
     server.onWrite(()=>{throw Error('Network lost after write')});await expect(value.saveEdit()).rejects.toThrow()
     expect(value.editing?.unconfirmed).toBe(true);expect(()=>value.cancelEdit()).toThrow('核验')
+    const save=vi.spyOn(value.dataSet,'saveChanges'),verify=vi.spyOn(value.dataSet,'verifySaveJournalAndRead')
+    const batchId=value.dataSet.saveJournal.batchId
     await value.saveEdit()
+    expect(save).not.toHaveBeenCalled()
+    expect(verify).toHaveBeenCalledExactlyOnceWith({batchId,receiptViews:[value.view],readbackViews:[]})
     expect(server.save).toHaveBeenCalledTimes(2);expect(server.writes).toBe(1);expect(value.view.rows[0]?.['Name']).toBe('Applied');expect(value.editing).toBeUndefined()
   })
   it('retains confirmed-write readback failure and retries only the read',async()=>{
@@ -382,6 +434,20 @@ describe('catalog original-view mutations',()=>{
     await expect(value.saveEdit()).rejects.toThrow('Read unavailable');expect(value.editing?.readbackFailed).toBe(true)
     executeQuery.mockImplementation(execute);await value.saveEdit();expect(server.save).toHaveBeenCalledTimes(1)
     expect(value.view.rows[0]?.['Name']).toBe('Applied')
+  })
+  it('keeps a later edit after verifying the original receipt and submits it only on a new action',async()=>{
+    const server=writable(),value=await selected()
+    value.beginEdit();value.view.updateEditingValue('TARGET','Name','Originally submitted')
+    let loseFirst=true
+    server.onWrite(()=>{if(loseFirst){loseFirst=false;throw Error('Original receipt lost')}})
+    await expect(value.saveEdit()).rejects.toThrow('Original receipt lost')
+    value.view.updateEditingValue('TARGET','description','Later draft')
+    await expect(value.saveEdit()).rejects.toThrow('后续草稿已保留')
+    expect(value.view.getEditingRow('TARGET')?.['description']).toBe('Later draft')
+    expect(server.writes).toBe(1)
+    expect(await value.saveEdit()).toBe(true)
+    expect(server.writes).toBe(2)
+    expect(server.rows[0]).toMatchObject({Name:'Originally submitted',description:'Later draft'})
   })
   it('keeps add/edit disabled for a formal read-only query',async()=>{
     executeQuery.mockImplementation(async(view:DataView)=>context(view,(defaults[view.tableName]??[]).map(row=>({...row,lingma_sys_params:{e:[],d:false}}))))

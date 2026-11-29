@@ -34,7 +34,7 @@ class FlowAppendRevokeHttp extends HttpClientBase {
   }
 }
 
-it.each(['list', 'revoke', 'unknown', 'expired-refresh', 'expired-save', 'add-cancel', 'add-success', 'add-unknown', 'add-late', 'add-target', 'dictionary-error', 'dictionary-stale'])('keeps the original list and command through %s', async outcome => {
+it.each(['list', 'revoke', 'unknown', 'revoke-withdrawn', 'expired-refresh', 'expired-save', 'add-cancel', 'add-success', 'add-unknown', 'add-withdrawn', 'add-late', 'add-target', 'dictionary-error', 'dictionary-stale'])('keeps the original list and command through %s', async outcome => {
   const scene = 'A5BADCEE11D2438CB9E75C2453A220A6'
 
   const pageText = readFileSync('config/pages/workflow/flow-workbench/pagedata.json', 'utf8'), pageTables = JSON.parse(pageText).tables
@@ -67,6 +67,11 @@ it.each(['list', 'revoke', 'unknown', 'expired-refresh', 'expired-save', 'add-ca
   }
   const select = vi.fn(async () => [{label: '王五', value: 'U3:王五'}])
   const save = vi.spyOn(ds, 'saveChanges')
+  const verify = vi.spyOn(ds, 'verifySaveJournalAndRead')
+  if (outcome.endsWith('-withdrawn')) save.mockImplementationOnce(options => {
+    command.discardPendingChanges([...command.dirtyTracking.pendingCreateIds])
+    return DataSet.prototype.saveChanges.call(ds, options)
+  })
   const tool = new PageTool({pageId: 'append-list'})
   for (const filename of ['rule.json', 'script.js', 'style.css'] as const) {
     tool.hydrateFileText(filename, readFileSync(`src/views/features/workflow/flow-runtime/run-page/ui/tool/${filename}`, 'utf8'))
@@ -148,14 +153,23 @@ it.each(['list', 'revoke', 'unknown', 'expired-refresh', 'expired-save', 'add-ca
         if (outcome === 'add-unknown') {
           const ids = [...command.dirtyTracking.pendingCreateIds]
           expect(command.hasUnconfirmedSave).toBe(true); expect(input.rows[0]?.['receiveUsers']).toEqual(['U3:王五'])
+          const batchId = ds.saveJournal.batchId
+          save.mockClear()
           await click('核验原命令结果')
+          expect(save).not.toHaveBeenCalled()
+          expect(verify).toHaveBeenCalledExactlyOnceWith({batchId, receiptViews: [command], readbackViews: []})
           expect(command.hasUnconfirmedSave).toBe(true); expect([...command.dirtyTracking.pendingCreateIds]).toEqual(ids)
           const cancel = Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent?.trim() === '取消')
           expect(cancel?.disabled).toBe(true)
+        } else if (outcome === 'add-withdrawn') {
+          expect(command.hasUnconfirmedSave).toBe(false)
+          expect(input.rows[0]?.['receiveUsers']).toEqual(['U3:王五'])
+          expect(readList).toHaveBeenCalledTimes(1)
+          expect(wrapper.text()).toContain('没有已确认的保存回执')
         } else {expect(command.hasUnconfirmedSave).toBe(false); expect(input.rows).toEqual([]); expect(readList).toHaveBeenCalledTimes(2)}
       }
       const posts = http.calls.filter(call => call.method === 'POST')
-      expect(posts).toHaveLength(['add-cancel', 'add-late', 'add-target'].includes(outcome) ? 0 : 1)
+      expect(posts).toHaveLength(['add-cancel', 'add-late', 'add-target', 'add-withdrawn'].includes(outcome) ? 0 : 1)
       if (posts.length) expect(posts[0]?.data).toEqual(['U3:王五'])
       return
     }
@@ -164,6 +178,12 @@ it.each(['list', 'revoke', 'unknown', 'expired-refresh', 'expired-save', 'add-ca
       if (outcome === 'expired-refresh') vi.spyOn(command, 'refresh').mockImplementationOnce(async () => {await command.loadFromServer(); await list.refresh()})
       if (outcome === 'expired-save') save.mockImplementationOnce(async options => {await list.refresh(); return DataSet.prototype.saveChanges.call(ds, options)})
       await buttons[0]!.trigger('click'); await flushPromises()
+      if (outcome === 'revoke-withdrawn') {
+        expect(http.calls).toHaveLength(0)
+        expect(readList).toHaveBeenCalledTimes(1)
+        expect(wrapper.text()).toContain('没有已确认的保存回执')
+        return
+      }
       if (outcome.startsWith('expired')) {
         expect(http.calls).toHaveLength(0)
         expect(command.hasUnconfirmedSave).toBe(false)
@@ -178,7 +198,11 @@ it.each(['list', 'revoke', 'unknown', 'expired-refresh', 'expired-save', 'add-ca
         expect(command.hasUnconfirmedSave).toBe(true)
         const ids = [...command.dirtyTracking.pendingCreateIds]
         expect(wrapper.text()).toContain('未知')
+        const batchId = ds.saveJournal.batchId
+        save.mockClear()
         await wrapper.findAll('button').find(button => button.text() === '核验原命令结果')!.trigger('click'); await flushPromises()
+        expect(save).not.toHaveBeenCalled()
+        expect(verify).toHaveBeenCalledExactlyOnceWith({batchId, receiptViews: [command], readbackViews: []})
         expect(command.hasUnconfirmedSave).toBe(true)
         expect([...command.dirtyTracking.pendingCreateIds]).toEqual(ids)
         expect(http.calls).toHaveLength(1); expect(readList).toHaveBeenCalledTimes(1)

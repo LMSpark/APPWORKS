@@ -10,10 +10,16 @@ export async function verifyApprovalCommand(dataSet: DataSet): Promise<void> {
   const view = dataSet.getView('ApprovalCommand', 'default')
   if (!view || view.destroyed || dataSet.destroyed) throw Error('审批命令视图未装配')
   if (view.mutating) throw Error('原审批命令仍在执行')
-  const isUnconfirmed = () => view.hasUnconfirmedSave
-  if (!isUnconfirmed()) throw Error('没有待核验的原审批命令')
-  const result = await dataSet.saveChanges({views: [{tableName: 'ApprovalCommand', viewId: 'default'}]})
-  if (!result.success || isUnconfirmed()) throw Error('原审批命令结果仍待核验')
+  if (!view.hasUnconfirmedSave) throw Error('没有待核验的原审批命令')
+  const {batchId, views} = dataSet.saveJournal
+  const [original] = views
+  if (!batchId || views.length !== 1 || original?.state !== 'unknown' || original.owner !== 'command'
+    || original.tableName !== view.tableName || original.viewId !== view.viewId || original.ids.length !== 1
+    || !view.hasUnconfirmedSaveFor(original.ids)) throw Error('原审批命令批次无法核验')
+  const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: []})
+  if (result.settlement !== 'confirmed') {
+    throw result.verificationError ?? result.journal.originalError ?? Error('原审批命令结果仍待核验')
+  }
 }
 
 /** 只从原查询owner预检，不新增命令行；业务回调调用整个DataSet保存也不会提前派发审批。 */
@@ -26,6 +32,7 @@ export async function assertApprovalCommandAvailable(dataSet: DataSet, input: Re
   FlowRunCommandResource.assertCanPrepare(view, input)
 }
 
+/** 只提交本次新增的命令键。撤回本地命令草稿后不得推进审批界面。 */
 export async function submitApprovalCommand(dataSet: DataSet, input: Readonly<DataRow>, assertInput?: () => void): Promise<void> {
   const view = dataSet.getView('ApprovalCommand', 'default')
   if (!view) throw Error('原审批命令视图已失效')
@@ -34,9 +41,10 @@ export async function submitApprovalCommand(dataSet: DataSet, input: Readonly<Da
   const key = crypto.randomUUID()
   const release = assertInput ? FlowRunCommandResource.registerInputProof(view, key, assertInput) : () => {}
   try {
-    await view.addRow({...input, [view.primaryKey]: key, ...(view.getColumn('isReturn') ? {isReturn: input['isReturn'] ?? false} : {}),
+    const command = await view.addRow({...input, [view.primaryKey]: key, ...(view.getColumn('isReturn') ? {isReturn: input['isReturn'] ?? false} : {}),
       ...(view.getColumn('receiveUsers') ? {receiveUsers: input['receiveUsers'] ?? []} : {}), nextNode: input['nextNode'] ?? []})
-    const result = await dataSet.saveChanges({views: [{tableName: 'ApprovalCommand', viewId: 'default'}]})
-    if (!result.success) throw Error('审批命令未确认完成')
+    if (view.getPkKey(command) !== key) throw Error('原审批命令键已变化')
+    const result = await dataSet.saveRecord(view, key)
+    if (result.createdCount !== 1) throw Error('审批命令没有已确认的保存回执')
   } finally {release()}
 }

@@ -35,12 +35,14 @@
           <RendererButton v-if="editing.readbackFailed" label="重新读取" :disabled="busy" @click="saveEdit" />
         </template>
       </RendererDialog>
-      <RendererDialog v-if="deleteOpen" :model-value="true" title="删除确认" :width="420" :close-disabled="busy" @update:model-value="closeDelete">
-        <DisplayAlert alert-type="warning" :closable="false" :show-icon="true" :title="`确认删除“${deleteName}”吗？`" />
+      <RendererDialog v-if="deleteOpen" :model-value="true" title="删除确认" :width="420"
+        :close-disabled="busy || !!deletionRecovery" @update:model-value="closeDelete">
+        <DisplayAlert alert-type="warning" :closable="false" :show-icon="true" :title="deletionMessage" />
         <DisplayAlert v-if="actionError" alert-type="error" :closable="false" :title="actionError" />
         <template #footer>
-          <RendererButton label="取消" :disabled="busy" @click="closeDelete" />
-          <RendererButton label="删除" button-type="danger" :disabled="busy" @click="confirmDelete" />
+          <RendererButton v-if="!deletionRecovery" label="取消" :disabled="busy" @click="closeDelete" />
+          <RendererButton :label="deletionRecovery === 'verify' ? '核验删除结果' : deletionRecovery === 'read' ? '重新读取' : '删除'"
+            :button-type="deletionRecovery ? 'primary' : 'danger'" :disabled="busy" @click="confirmDelete" />
         </template>
       </RendererDialog>
       <RendererDialog v-if="designId" :model-value="true" title="数据集设计" width="92vw" top="4vh" :append-to-body="true"
@@ -102,6 +104,9 @@ const listError = computed(() => {revision.value; return owner.value?.view.loadi
 const appsError = computed(() => {revision.value; return owner.value?.apps.loadingError?.message ?? ''})
 const unresolved = computed(() => {revision.value; return owner.value?.unresolvedCreatorCount ?? 0})
 const editing = computed(() => {revision.value; return owner.value?.editing})
+const deletionRecovery = computed(() => {revision.value; return owner.value?.deletionRecovery})
+const deletionMessage = computed(() => deletionRecovery.value === 'verify' ? '删除结果尚未确认，请核验原提交。'
+  : deletionRecovery.value === 'read' ? '已删除，但目录尚未重新读取成功。' : `确认删除“${deleteName.value}”吗？`)
 const bindingsKey = computed(() => {revision.value; const view = owner.value?.bindings
   return view ? buildDataViewKey('Base_NavigationInfo', view.viewId, scenarioId.value) : ''})
 const bindingsEmpty = computed(() => {revision.value; return owner.value?.bindings?.rows.length === 0})
@@ -157,13 +162,13 @@ function choose(row: DataRow): void {
   const original = toRaw(row)
   if (current?.isCurrent() && current.view.rows.includes(original)) current.view.setSelectedRows([original])
 }
-async function act(operation: (catalog: LowcodeDataSpaceCatalog) => void | Promise<void>, success = ''): Promise<void> {
+async function act(operation: (catalog: LowcodeDataSpaceCatalog) => void | Promise<void | boolean>, success = ''): Promise<void> {
   const catalog = owner.value
   if (!catalog || busy.value) return
   const action = ++actionGeneration
   const current = () => owner.value === catalog && action === actionGeneration
   busy.value = true; actionError.value = ''
-  try {await operation(catalog); if (current() && success) pageService.showMessage(success, 'success')}
+  try {const result = await operation(catalog); if (current() && success && result !== false) pageService.showMessage(success, 'success')}
   catch (cause) {if (current()) actionError.value = cause instanceof Error ? cause.message : String(cause)}
   finally {if (current()) {busy.value = false; revision.value++}}
 }
@@ -181,13 +186,13 @@ function openDelete(): void {
   actionError.value = ''; deleteOpen.value = true
 }
 function closeDelete(): void {
-  if (busy.value) return
+  if (busy.value || deletionRecovery.value) return
   deleteOpen.value = false; deleteTarget.value = undefined; actionError.value = ''
 }
 async function confirmDelete(): Promise<void> {
   const target = deleteTarget.value
   if (!target) {actionError.value = '删除目标已变化'; return}
-  await act(catalog => catalog.deleteSelected(target), '删除成功')
+  await act(catalog => catalog.deletionRecovery ? catalog.recoverDeletion(target) : catalog.deleteSelected(target), '删除成功')
   if (!actionError.value) closeDelete()
 }
 async function copyApi(): Promise<void> {
@@ -219,6 +224,7 @@ function closeDesign(): void {
 async function retryApps(): Promise<void> {await owner.value?.apps.refresh()}
 function release(): void {
   actionGeneration++
+  deleteOpen.value = false; deleteTarget.value = undefined
   bindingsOpen.value = false; bindingsReady.value = false; busy.value = false; actionError.value = ''
   unsubscribe?.(); unsubscribe = undefined
   session.dispose()

@@ -270,6 +270,49 @@ describe('save-dataset target completion after real source receipts', () => {
     } finally {release(); replacement.destroy(); f.dispose()}
   })
 
+  it.each([
+    ['confirmed', 'unchanged'],
+    ['confirmed', 'switched'],
+    ['confirmed', 'restored'],
+    ['confirmed', 'unselected'],
+    ['lost receipt', 'unchanged'],
+    ['lost receipt', 'switched'],
+    ['lost receipt', 'restored'],
+  ] as const)('keeps %s action feedback scoped when the query is %s', async (receipt, transition) => {
+    const f = await fixture()
+    let unblock = () => {}
+    f.gate(new Promise<void>(resolve => {unblock = resolve}))
+    const originalContext = f.view.queryContext
+    const previous = f.key('one')
+    f.view.updateEditingValue(previous, 'pageSize', 43)
+    if (receipt === 'lost receipt') f.loseResponse()
+    const action = f.saveAndContinue()
+    try {
+      await vi.waitFor(() => expect(f.writes).toHaveLength(1))
+      if (transition === 'switched' || transition === 'restored') f.view.queryContext = {...originalContext, successor: true}
+      if (transition === 'unselected') {
+        const other = f.dataSet.getView('DataViewDefinition', 'other')!
+        other.queryContext = {...other.queryContext, successor: true}
+      }
+      if (transition === 'restored') f.view.queryContext = originalContext
+      unblock()
+      await action
+      expect(f.writes).toHaveLength(1)
+      expect(f.read().tables.Parents.views.one.pageSize).toBe(43)
+      if ((transition === 'unchanged' || transition === 'unselected') && receipt === 'confirmed') {
+        expect(f.messages).toEqual([{type: 'success', message: '全部保存成功'}, {type: 'info', message: 'confirmed-only'}])
+      } else if (transition === 'unchanged') {
+        expect(f.messages.at(-1)).toMatchObject({type: 'error', message: expect.stringContaining('lost receipt')})
+      } else {
+        expect(f.messages).toEqual([])
+      }
+    } finally {
+      unblock()
+      await action
+      f.dispose()
+    }
+  })
+
   it('keeps the real standard button available after local discard and displays source errors before recovery', async () => {
     const f = await fixture()
     const runtime = new PageRuntime({pageId: 'save-recovery', scenarioIds: ['META'], loadScenario: async () => f.dataSet})

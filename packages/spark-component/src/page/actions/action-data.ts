@@ -783,17 +783,26 @@ export async function executeSaveDataSet(
   }
 
   // 原 DataSet 仍负责结算。新页面或后继视图不得消费旧动作的成功、错误或续接。
+  const originalViews = new Set(targets.map(({view}) => view))
+  let scopeChanged = false
+  const invalidateScope = () => {scopeChanged = true}
   const isOriginalOwner = () => {
-    if (dataSet.destroyed || targets.some(({view}) => view.destroyed || dataSet.getView(view.tableName, view.viewId) !== view)) return false
+    if (scopeChanged || dataSet.destroyed) return false
+    for (const view of originalViews) {
+      if (view.destroyed || dataSet.getView(view.tableName, view.viewId) !== view) return false
+    }
     try {return ctx.getDataSet(scenarioId) === dataSet}
     catch {return false}
   }
+  for (const view of originalViews) view.events.on('configChanged', invalidateScope)
   let result
   try {
     result = await dataSet.saveChanges(options)
   } catch (error) {
     if (!isOriginalOwner()) return false
     throw error
+  } finally {
+    for (const view of originalViews) view.events.off('configChanged', invalidateScope)
   }
   if (!isOriginalOwner()) return false
   const receipt = result.data

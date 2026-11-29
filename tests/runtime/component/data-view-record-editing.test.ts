@@ -272,3 +272,45 @@ it('releases UI listeners without cancelling an already dispatched original save
  const saving=e.state.save();await vi.waitFor(()=>expect(entered).toBe(true));e.wrapper.unmount();release();await saving
  expect(f.http.saves).toHaveLength(1);expect(e.finished).toEqual([]);expect(f.http.records['Records']![0]?.['caption']).toBe('late confirmed')
 })
+
+it.each([
+ ['edit','unchanged'],
+ ['edit','switched'],
+ ['edit','restored'],
+ ['delete','unchanged'],
+ ['delete','switched'],
+ ['delete','restored'],
+] as const)('keeps receipt read and record UX scoped for %s when query is %s', async (mode, transition) => {
+ const f = await fixture(), e = mode === 'edit' ? editor(f) : operation(f,'delete')
+ if (mode === 'edit') f.view.updateEditingValue('A','caption','written once')
+ f.http.failAfterWrite = true
+ await e.state.save()
+ expect(e.state.ownUnconfirmed.value).toBe(true)
+ const original = f.view.queryContext
+ const reads = f.http.reads.length
+ let started = false
+ let releaseRead = () => {}
+ const blocked = new Promise<void>(resolve => { releaseRead = resolve })
+ f.http.interceptors.request.use({onRequest:async request => {
+  if (request.url === '/api/DataOperation/GetData') {
+   started = true
+   await blocked
+  }
+  return request
+ }})
+ const verify = e.state.verifyOriginalReceipt()
+ try {
+  await vi.waitFor(() => expect(started).toBe(true))
+  if (transition !== 'unchanged') f.view.queryContext = {target: 'successor'}
+  if (transition === 'restored') f.view.queryContext = original
+ } finally {
+  releaseRead()
+  await verify
+ }
+ expect(f.http.saves).toHaveLength(1)
+ expect(f.http.reads).toHaveLength(reads + 1)
+ expect(e.state.error.value).toBe('')
+ expect(e.finished).toEqual(transition === 'unchanged' ? ['saved'] : [])
+ if (mode === 'edit') expect(f.http.records['Records']?.find(row => row['rowid'] === 'A')?.['caption']).toBe('written once')
+ else expect(f.http.records['Records']?.find(row => row['rowid'] === 'A')).toBeUndefined()
+})

@@ -332,21 +332,18 @@ async function recoverOrVerifyCopy(dataSet: DataSet, capture: CopyCapture, comma
   if (!stage) throw new Error('复制尚未生成提交捕获')
   const recovering = capture.tableView.hasUnconfirmedSave || capture.stageFieldView.hasUnconfirmedSave
   if (recovering) {
-    const result = await dataSet.saveChanges({
-      views: [
-        {tableName: DATABASE_CATALOG_TABLE_MODEL, viewId: capture.tableView.viewId, ids: [capture.newTableId]},
-        {tableName: DATABASE_CATALOG_FIELD_MODEL, viewId: capture.stageFieldView.viewId, ids: stage.stagedFieldIds},
-      ],
-    })
-    if (!result.success) throw new Error(result.message ?? '复制原提交核验失败')
+    const result = await dataSet.verifySaveJournalAndRead({batchId: stage.batchId,
+      receiptViews: [capture.tableView, capture.stageFieldView], readbackViews: []})
+    if (result.settlement === 'partial') throw new Error('部分复制已确认，其余原提交未应用')
+    if (result.settlement !== 'confirmed') {
+      throw result.verificationError ?? result.journal.originalError ?? new Error('复制原提交未完整确认')
+    }
     stage.saveAccepted = true
-  } else if (!stage.saveAccepted && (
-    capture.tableView.dirtyTracking.hasPendingChanges()
-    || capture.stageFieldView.dirtyTracking.hasPendingChanges()
-  )) {
-    throw new Error('复制提交已明确失败，请取消本次草稿后重试')
   }
-  return verifyReadback({dataSet,capture,stage,commandView})
+  if (!stage.saveAccepted) throw new Error('复制原提交未完整确认，请核对原批次')
+  return verifyReadback({dataSet,capture,stage,commandView}).catch((cause: unknown) => {
+    throw new Error(`复制已确认，回读失败：${cause instanceof Error ? cause.message : String(cause)}`, {cause})
+  })
 }
 
 export async function databaseCatalogVerifyTableCopy(dataSet: DataSet): Promise<string> {
@@ -432,7 +429,19 @@ export async function databaseCatalogCopyTable(dataSet: DataSet): Promise<string
   if(!batch)throw new Error('复制表没有有效保存批次')
   capture.stage = {tablePayload, fieldPayloads, stagedFieldIds, saveAccepted:false, batchId:batch}
   const result = await dataSet.saveChanges(selection)
-  if (!result.success) throw new Error(result.message ?? '复制表失败')
+  const receipt = result.data
+  const header = receipt?.viewResults.find(item => item.tableName === capture.tableView.tableName && item.viewId === capture.tableView.viewId)
+  const fields = receipt?.viewResults.find(item => item.tableName === capture.stageFieldView.tableName && item.viewId === capture.stageFieldView.viewId)
+  const confirmed = receipt?.createdCount ?? 0
+  const complete = receipt && result.success && !receipt.failedCount && !receipt.failedEditingRows
+    && !receipt.savedCount && !receipt.deletedCount && confirmed === 1 + stagedFieldIds.length
+    && header?.createdCount === 1 && (fields?.createdCount ?? 0) === stagedFieldIds.length
+  if (!complete) {
+    if (confirmed > 0) throw new Error('部分复制已确认，表头或字段缺少完整新增回执')
+    if (result.success && !receipt?.failedCount && !receipt?.failedEditingRows) throw new Error('本次复制未取得新增回执')
+    throw result.error ?? new Error(result.message ?? '复制表失败')
+  }
   capture.stage.saveAccepted = true
-  return verifyReadback({dataSet,capture,stage:capture.stage,commandView})
+  if (receipt.followUpError) throw new Error(`复制已确认，后续处理失败：${receipt.followUpError.message}`, {cause: receipt.followUpError})
+  return recoverOrVerifyCopy(dataSet, capture, commandView)
 }

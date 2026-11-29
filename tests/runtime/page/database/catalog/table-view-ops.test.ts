@@ -879,6 +879,35 @@ describe('database/catalog/table/view-ops', () => {
     expect(http.requests.filter(request=>request.url==='/api/DataOperation/BatchTableOperateRequestByCRUD')).toHaveLength(0)
   })
 
+  it.each([false, true])('requires both copy receipts before reading the target (table only=%s)', async tableOnly => {
+    http.allowAddByModel.add(DATABASE_CATALOG_FIELD_MODEL)
+    const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
+    sets.push(ds)
+    const {tableView} = await prepareTableCopy(ds, 'IncompleteCopy')
+    const stageFieldView = ds.getView(DATABASE_CATALOG_FIELD_MODEL, DATABASE_CATALOG_FIELD_COPY_VIEW)!
+    const save = ds.saveChanges.bind(ds)
+    vi.spyOn(ds, 'saveChanges').mockImplementationOnce(async options => {
+      const tableTarget = options?.views?.find(view => view.tableName === DATABASE_CATALOG_TABLE_MODEL)
+      const fieldTarget = options?.views?.find(view => view.tableName === DATABASE_CATALOG_FIELD_MODEL)
+      if (!tableTarget?.ids || !fieldTarget?.ids) throw new Error('Missing declared copy targets')
+      if (!tableOnly) tableView.discardPendingChanges(tableTarget.ids)
+      stageFieldView.discardPendingChanges(fieldTarget.ids)
+      return save(options)
+    })
+
+    const outcome = await databaseCatalogCopyTable(ds).catch((cause: unknown) => cause)
+    const writes = () => http.requests.filter(request => request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD')
+    expect(writes()).toHaveLength(tableOnly ? 1 : 0)
+    expect(http.rows[DATABASE_CATALOG_TABLE_MODEL]!.some(row => row['tblname'] === 'IncompleteCopy')).toBe(tableOnly)
+    expect(http.rows[DATABASE_CATALOG_FIELD_MODEL]!.some(row => row['tblname'] === 'IncompleteCopy')).toBe(false)
+    expect(outcome).toMatchObject({
+      message: expect.stringContaining(tableOnly ? '部分复制已确认' : '本次复制未取得新增回执'),
+    })
+    const beforeVerification = http.requests.length
+    await expect(databaseCatalogVerifyTableCopy(ds)).rejects.toThrow('复制原提交未完整确认')
+    expect(http.requests).toHaveLength(beforeVerification)
+  })
+
   it('recovers a lost table-copy ACK through original table and field captures', async () => {
     http.allowAddByModel.add(DATABASE_CATALOG_FIELD_MODEL)
     http.copySaveLostAck = true
@@ -892,8 +921,10 @@ describe('database/catalog/table/view-ops', () => {
     expect(stageView.hasUnconfirmedSave).toBe(true)
     expect(() => databaseCatalogCancelTableCopy(ds)).toThrow('不能清除')
     const writes = http.requests.filter(request => request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD').length
+    const save = vi.spyOn(ds, 'saveChanges')
 
     await expect(databaseCatalogVerifyTableCopy(ds)).resolves.toEqual(expect.any(String))
+    expect(save).not.toHaveBeenCalled()
     expect(http.requests.filter(request => request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD')).toHaveLength(writes)
     expect(tableView.hasUnconfirmedSave).toBe(false)
     expect(stageView.hasUnconfirmedSave).toBe(false)
@@ -906,7 +937,7 @@ describe('database/catalog/table/view-ops', () => {
     sets.push(ds)
     await prepareTableCopy(ds, 'ReadbackCopy')
 
-    await expect(databaseCatalogCopyTable(ds)).rejects.toThrow('复制回读连接中断')
+    await expect(databaseCatalogCopyTable(ds)).rejects.toThrow('复制已确认，回读失败：复制回读连接中断')
     const writes = http.requests.filter(request => request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD').length
     expect(() => databaseCatalogCancelTableCopy(ds)).toThrow('尚未读回完成')
 

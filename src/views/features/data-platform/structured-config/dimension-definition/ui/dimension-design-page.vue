@@ -8,9 +8,10 @@ AI用途：迁移参考仓 integration/dimension 页面时，核对规则启用�
   <RendererSection class="dimension-page" title="维度中心" :bordered="false" :grid-columns="1" :grid-gap="16"
     :status="loading ? '正在加载维度配置…' : ''" :error="error" :retryable="!loading && !ready" retry-text="重试" @retry="loadCurrentRoute">
     <template v-if="ready" #header-actions>
-      <RendererButton label="刷新" :disabled="busy || !!dialog || !!ruleDialog || !!deletion" @click="refreshAll" />
+      <RendererButton label="刷新" :disabled="busy || !!dialog || !!ruleDialog || !!deletion || !!recordDeletion" @click="refreshAll" />
     </template>
     <DisplayAlert v-if="message" :alert-type="deletion ? 'warning' : 'info'" :closable="false" :show-icon="true" :title="message" />
+    <RendererButton v-if="recordDeletion" label="核验目录删除结果" :disabled="busy" @click="verifyRecordDeletion" />
     <div v-if="deletion" class="dimension-page__actions">
       <RendererButton v-if="deletion.phase === 'verify'" label="核验原删除结果" :disabled="busy" @click="verifyDelete" />
       <RendererButton v-if="deletion.phase === 'verify'" label="放弃核验并回读" :disabled="busy" @click="abandonDelete" />
@@ -119,6 +120,7 @@ const tab = ref('binding'), busy = ref(false), message = ref(''), revision = ref
 const dialog = shallowRef<Dialog>()
 const ruleDialog = shallowRef<Readonly<{id: string | number; created: boolean; epoch: number}>>()
 const deletion = shallowRef<DimensionRuleDeletion>()
+const recordDeletion = shallowRef<Readonly<{view: DataView; id: string | number; batchId: string}>>()
 const workspaceViews: Readonly<Record<string, readonly string[]>> = {
   binding: [bindingKey()], event: [templateKey], rule: [ruleKey, templateKey],
   definition: [definitionKey], dictionary: [dictTypeKey], category: [categoryKey],
@@ -128,7 +130,7 @@ let epoch = 0, stop: (() => void) | undefined
 
 function hasPending(): boolean {
   const runtime = session.runtime
-  if (busy.value || ruleDialog.value || deletion.value || runtime?.isDirty) return true
+  if (busy.value || ruleDialog.value || deletion.value || recordDeletion.value || runtime?.isDirty) return true
   if (!runtime || runtime.destroyed) return false
   return runtime.call.scenarioIds.some(id => {
     const dataSet = runtime.getDataSet(id)
@@ -252,8 +254,9 @@ async function load(viewKey: string, context: Record<string, string>): Promise<D
   if (target.loadingError) throw target.loadingError
   return target
 }
-async function guarded(action: () => Promise<void>): Promise<void> {
+async function guarded(action: () => Promise<void>, verifyingRecord = false): Promise<void> {
   if (busy.value) return
+  if (recordDeletion.value && !verifyingRecord) {message.value = '请先核验原目录删除结果'; return}
   busy.value = true; message.value = ''
   try { await action() } catch (cause) { message.value = failure(cause) } finally { busy.value = false }
 }
@@ -319,6 +322,7 @@ const addRule = () => guarded(async () => {
   }
 })
 function edit(viewKey: string, row: DataRow): void {
+  if (recordDeletion.value) {message.value = '请先核验原目录删除结果'; return}
   const id = view(viewKey).getPkKey(row)
   if (id === undefined) { message.value = '记录缺少原生身份'; return }
   open(viewKey, id, false)
@@ -366,21 +370,53 @@ async function deleteGuard(viewKey: string, row: DataRow, id: string | number): 
   return undefined
 }
 const LABEL_FIELDS = ['definition_name', 'biz_category_name', 'field_code', 'dim_code']
+async function readDeletedRecord(target: DataView): Promise<void> {
+  const result = await target.requestRefresh({defer: false})
+  if (result.refreshStatus !== 'read') throw new Error(`删除已确认，但目录回读失败：${result.message ?? '本次读取未完成'}`)
+  message.value = '删除成功'
+}
 const remove = (viewKey: string, row: DataRow) => guarded(async () => {
   const target = view(viewKey), id = target.getPkKey(row)
-  if (id === undefined) throw new Error('记录缺少原生身份')
+  const ds = target.dataSet
+  if (id === undefined || !ds) throw new Error('记录缺少原生身份')
+  const assertRow = target.captureReadRow(row, [viewKey === definitionKey ? 'definition_code' : 'biz_category_code'])
   const blocked = await deleteGuard(viewKey, row, id)
   if (blocked) throw new Error(blocked)
   if (!await confirmDelete(LABEL_FIELDS.map(field => text(row, field)).find(Boolean) ?? String(id))) return
-  await target.removeRow(id)
-  const result = await target.dataSet?.saveChanges({views: [{tableName: target.tableName, viewId: target.viewId, ids: [id]}]})
-  if (!result?.success) {
-    if (!target.hasUnconfirmedSave) target.discardPendingChanges([id])
-    throw new Error(result?.error?.message ?? '删除结果未确认，请刷新核验')
+  if (view(viewKey) !== target) throw new Error('原删除目标已变化')
+  assertRow()
+  const staged = await target.removeRow(id)
+  if (!staged || typeof staged === 'object' && !staged.success) throw new Error('本次删除未暂存')
+  let receipt: Awaited<ReturnType<typeof ds.saveRecord>>
+  try {receipt = await ds.saveRecord(target, id)} catch (cause) {
+    const {batchId} = ds.saveJournal
+    if (target.hasUnconfirmedSave && batchId) recordDeletion.value = {view: target, id, batchId}
+    else if (!target.destroyed) target.discardPendingChanges([id])
+    throw cause
   }
-  message.value = '删除成功'
-  await target.refresh()
+  if (receipt.followUpError) throw new Error(`删除已确认，但后续处理失败：${receipt.followUpError.message}`, {cause: receipt.followUpError})
+  await readDeletedRecord(target)
 })
+const verifyRecordDeletion = () => guarded(async () => {
+  const original = recordDeletion.value, target = original?.view, ds = target?.dataSet
+  if (!original || !target || !ds || !target.hasUnconfirmedSave || !ds.saveJournal.views.some(item => item.state === 'unknown'
+    && item.tableName === target.tableName && item.viewId === target.viewId && item.ids.length === 1 && item.ids[0] === original.id)) {
+    throw new Error('原目录删除捕获已失效')
+  }
+  const result = await ds.verifySaveJournalAndRead({batchId: original.batchId, receiptViews: [target], readbackViews: []})
+  if (result.settlement !== 'confirmed') {
+    const cause = result.verificationError ?? result.journal.originalError
+    if (result.settlement === 'not-applied') {
+      ds.releaseSettledSaveJournal(original.batchId)
+      recordDeletion.value = undefined
+      target.discardPendingChanges([original.id])
+      throw new Error('原目录删除明确未生效', {cause})
+    }
+    throw cause ?? new Error('原目录删除尚未确认')
+  }
+  recordDeletion.value = undefined
+  await readDeletedRecord(target)
+}, true)
 const removeRule = (row: DataRow) => guarded(async () => {
   const rule = view(ruleKey), id = rule.getPkKey(row)
   if (id === undefined) throw new Error('规则缺少原生身份')

@@ -56,9 +56,41 @@ describe('initialization original-path standard-component dialog',()=>{
     f.service.http.failAfterWrite=true;await f.click('保存')
     await vi.waitFor(()=>expect(f.workspace.view.hasUnconfirmedSave).toBe(true))
     expect(f.wrapper.getComponent(FieldDate).props('readonly')).toBe(true)
+    expect(()=>f.workspace.beforeDateChange()).toThrow()
+    const batchId=f.ds.saveJournal.batchId
+    const save=vi.spyOn(f.ds,'saveChanges'),verify=vi.spyOn(f.ds,'verifySaveJournalAndRead')
+    f.service.http.beforeDefinitionRead=async table=>{if(table==='Base_CodeSerialPerform')throw new Error('原分配回读暂不可用')}
+    await f.click('核验保存结果')
+    expect(f.workspace.view.hasUnconfirmedSave).toBe(true)
+    expect(f.wrapper.getComponent(FieldDate).props('readonly')).toBe(true)
+    expect(f.service.http.saves).toHaveLength(1)
+    delete f.service.http.beforeDefinitionRead
     await f.click('核验保存结果');expect(f.workspace.view.hasUnconfirmedSave).toBe(false)
+    expect(save).not.toHaveBeenCalled()
+    expect(verify).toHaveBeenCalledTimes(2)
+    expect(verify).toHaveBeenLastCalledWith({batchId,receiptViews:[f.workspace.view],readbackViews:[]})
+    expect(f.calls.every(call=>call.date==='2026-11')).toBe(true)
     expect(f.service.http.saves).toHaveLength(1)
     expect(f.wrapper.getComponent(FieldDate).props('readonly')).toBe(false)
+    const reopened=await workspaceFixture()
+    reopened.service.http.records=f.service.http.records
+    await reopened.workspace.open()
+    expect(reopened.workspace.view).not.toBe(f.workspace.view)
+    expect(reopened.workspace.view.rows).toEqual([expect.objectContaining({prefix:'A202611',recordId:'OLD',InitVal:'007'})])
+    expect(reopened.service.http.saves).toEqual([])
+  })
+  it('reports a draft withdrawn before dispatch without changing the original allocation',async()=>{
+    const f=await open();await f.value().get('input').setValue('007');await flushPromises()
+    const save=f.ds.saveChanges.bind(f.ds)
+    vi.spyOn(f.ds,'saveChanges').mockImplementationOnce(options=>{
+      f.workspace.view.discardPendingChanges()
+      return save(options)
+    })
+    await f.click('保存')
+    expect(document.body.textContent).toContain('本次未提交初值变更')
+    expect(f.service.http.saves).toEqual([])
+    expect(f.service.http.records['Base_CodeSerialPerform']?.[0]?.['Code']).toBe('003')
+    expect(f.workspace.view.rows[0]?.['InitVal']).toBe('005')
   })
   it('does not clear the candidate result for an unchanged date value',async()=>{
     const f=await open(),count=f.calls.length

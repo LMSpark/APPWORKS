@@ -126,8 +126,25 @@ async function saveCatalog(): Promise<void> {
   if (!target || !edit || !current || busy.value) return
   busy.value = true; error.value = ''
   try {
-    const result = await current.saveChanges({views: [{tableName: target.tableName, viewId: target.viewId, ids: [edit.id]}]})
-    if (!result.success) throw new Error(result.message ?? '目录保存未完整确认')
+    if (target.dataSet !== current) throw new Error('目录原保存视图已失效')
+    if (target.hasUnconfirmedSave) {
+      const {batchId, views} = current.saveJournal
+      if (!batchId || !views.some(item => item.state === 'unknown' && item.tableName === target.tableName && item.viewId === target.viewId
+        && item.ids.length === 1 && item.ids[0] === edit.id)) throw new Error('请从原目录记录核验保存结果')
+      const result = await current.verifySaveJournalAndRead({batchId, receiptViews: [target], readbackViews: []})
+      if (result.settlement !== 'confirmed') {
+        const cause = result.verificationError ?? result.journal.originalError
+        if (result.settlement === 'not-applied') {
+          current.releaseSettledSaveJournal(batchId)
+          throw new Error('原目录保存明确未生效，已保留草稿，请重新确认保存', {cause})
+        }
+        throw cause ?? new Error('原目录保存未完整确认')
+      }
+    } else {
+      const result = await current.saveRecord(target, edit.id)
+      if ((edit.create ? result.createdCount : result.savedCount) !== 1) throw new Error('原记录没有已确认的保存回执')
+      if (result.followUpError && active && own === generation) error.value = `目录已确认，但后续处理失败：${result.followUpError.message}`
+    }
     if (active && own === generation && !target.hasUnconfirmedSave && !target.hasEditingChanges(edit.id) && !target.dirtyTracking.hasPendingChanges()) editing.value = undefined
   } catch (cause) {if (active && own ===generation) error.value = cause instanceof Error ? cause.message : String(cause)}
   finally {if (active && own === generation) {busy.value = false; revision.value++}}

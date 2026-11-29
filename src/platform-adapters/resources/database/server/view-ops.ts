@@ -132,9 +132,25 @@ export function databaseServerCancelEdit(view: DataView, edit: DatabaseServerEdi
 }
 
 async function commit(dataSet: DataSet, view: DataView, id: string): Promise<void> {
-  const result = await dataSet.saveChanges({views: [{tableName: view.tableName, viewId: view.viewId, ids: [id]}]})
-  if (!result.success) throw new Error(result.message ?? '服务器保存失败')
-  await databaseServerRefresh(view)
+  if (view.hasUnconfirmedSave) {
+    const {batchId, views} = dataSet.saveJournal
+    const original = views.find(item => item.tableName === view.tableName && item.viewId === view.viewId && item.state === 'unknown')
+    if (!batchId || original?.ids.length !== 1 || original.ids[0] !== id) throw new Error('原服务器编辑批次或记录已变化')
+    const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: []})
+    if (result.settlement !== 'confirmed') throw result.verificationError ?? result.journal.originalError ?? new Error('原服务器编辑未确认')
+    if (view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) return
+  } else {
+    const receipt = await dataSet.saveRecord(view, id)
+    if (receipt.followUpError) throw new Error(`编辑已确认，后续处理失败：${receipt.followUpError.message}`, {cause: receipt.followUpError})
+  }
+  await readConfirmedEdit(view, id)
+}
+
+async function readConfirmedEdit(view: DataView, id: string): Promise<void> {
+  const readback = await view.requestRefresh({defer: false})
+  if (readback.refreshStatus !== 'read') {
+    throw new Error(`编辑已确认，目录回读失败：${readback.error?.message ?? readback.message ?? '未完成本次读取'}`, {cause: readback.error})
+  }
   if (!row(view, id)) throw new Error(`服务器保存回执成功，但重新读取目录未见该记录（${id}），请勿重复提交`)
 }
 
@@ -190,7 +206,7 @@ export async function databaseServerSaveEdit(dataSet: DataSet, view: DataView, e
     return undefined
   }
   if (ui?.readbackFailed) {
-    await databaseServerRefresh(view)
+    await readConfirmedEdit(view, edit.id)
     return undefined
   }
   const target = editTarget(edit, '服务器编辑目标或查询已变化')

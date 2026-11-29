@@ -182,6 +182,31 @@ describe('data-code list page', () => {
     wrapper.unmount()
   })
 
+  it('keeps the confirmed result visible when the directory reread fails and retries only reading', async () => {
+    const {wrapper, ds} = await openList()
+    await wrapper.findComponent(RendererTable).get('.el-table__body .el-table__row').trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === '方案设计')!.trigger('click'); await flushPromises()
+    const editor = wrapper.getComponent(DataCodeEditor)
+    await vi.waitFor(() => expect(editor.findAllComponents(FieldText).some(field => field.props('field') === 'Name' && field.find('input').exists())).toBe(true))
+    const input = editor.findAllComponents(FieldText).find(field => field.props('field') === 'Name')!.get('input')
+    await input.setValue('已确认新名称'); await input.trigger('change'); await flushPromises()
+    const read = ds.getView('Base_CodeDesign')!
+    http.beforeDefinitionRead = async table => {
+      if (table === read.tableName) throw new Error('目录暂不可读')
+    }
+    await editor.findAll('button').find(button => button.text() === '保存设计')!.trigger('click'); await flushPromises()
+    expect(wrapper.findComponent(DataCodeEditor).exists()).toBe(false)
+    expect(wrapper.text()).toContain('保存已确认，目录回读失败')
+    expect(http.saves).toHaveLength(1)
+
+    delete http.beforeDefinitionRead
+    await wrapper.findAll('button').find(button => button.text() === '刷新')!.trigger('click'); await flushPromises()
+    expect(wrapper.text()).not.toContain('保存已确认，目录回读失败')
+    expect(read.rows[0]?.['Name']).toBe('已确认新名称')
+    expect(http.saves).toHaveLength(1)
+    wrapper.unmount()
+  })
+
   it('locks close and discard during saving and keeps the captured target when the directory selection changes', async () => {
     const {wrapper, ds} = await openList()
     await wrapper.findComponent(RendererTable).get('.el-table__body .el-table__row').trigger('click')

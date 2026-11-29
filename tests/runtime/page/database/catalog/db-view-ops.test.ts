@@ -3,8 +3,11 @@ import {DataSet, RequestState} from '@spark-appworks/spark-data'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import {LowcodeDatabaseDirectory} from '@/platform-adapters/resources/database/directory'
 import {DATABASE_CATALOG_DB_MODEL} from '@/platform-adapters/resources/database/catalog/table-view'
+import {DATABASE_SERVER_MODEL} from '@/platform-adapters/resources/database/server/resource'
+import {databaseServerBeginEdit, databaseServerSaveEdit, requireDatabaseServerView} from '@/platform-adapters/resources/database/server/view-ops'
 import {
   databaseCatalogDbBeginCreate,
+  databaseCatalogDbBeginEdit,
   databaseCatalogDbCancelEdit,
   databaseCatalogQueryUnregisteredDbNames,
   databaseCatalogDbSaveEdit,
@@ -34,6 +37,76 @@ beforeEach(() => {
 })
 
 afterEach(() => {sets.splice(0).forEach(ds => ds.destroy()); vi.clearAllMocks()})
+
+describe.each(['server', 'database'] as const)('existing %s catalog edit receipts', kind => {
+  async function stageEdit() {
+    const ds = await LowcodeDatabaseDirectory.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
+    sets.push(ds)
+    const server = kind === 'server'
+    const view = server ? requireDatabaseServerView(ds) : requireDatabaseCatalogDbView(ds)
+    await view.refresh()
+    const row = view.rows[0]!
+    view.setSelectedRows([row])
+    const id = view.getPkKey(row)!
+    const field = server ? 'description' : 'Remark'
+    const model = server ? DATABASE_SERVER_MODEL : DATABASE_CATALOG_DB_MODEL
+    let submit: () => Promise<unknown>
+    if (server) {
+      const edit = databaseServerBeginEdit(view)
+      submit = () => databaseServerSaveEdit(ds, view, edit)
+    } else {
+      const edit = databaseCatalogDbBeginEdit(view)
+      submit = () => databaseCatalogDbSaveEdit(ds, view, edit)
+    }
+    view.updateEditingValue(id, field, '目录维护说明')
+    const stored = () => http.rows[model]!.find(item => item['rowid'] === id)?.[field]
+    return {ds, view, id, field, submit, stored}
+  }
+  const writes = () => http.requests.filter(request => request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD')
+
+  it('requires the original update receipt when the captured change is withdrawn', async () => {
+    const {ds, view, id, submit, stored} = await stageEdit()
+    const save = ds.saveChanges.bind(ds)
+    vi.spyOn(ds, 'saveChanges').mockImplementationOnce(async options => {
+      view.discardPendingChanges([id])
+      return save(options)
+    })
+    const outcome = await submit().catch((cause: unknown) => cause)
+    expect(writes()).toHaveLength(0)
+    expect(stored()).toBe('')
+    expect(outcome).toMatchObject({message: expect.stringContaining('原记录没有已确认的保存回执')})
+  })
+
+  it('retains the confirmed update when the catalog read fails', async () => {
+    const {ds, submit, stored} = await stageEdit()
+    const save = ds.saveChanges.bind(ds)
+    vi.spyOn(ds, 'saveChanges').mockImplementationOnce(async options => {
+      const result = await save(options)
+      http.failNextCatalogRead = true
+      return result
+    })
+    await expect(submit()).rejects.toThrow('编辑已确认，目录回读失败')
+    expect(stored()).toBe('目录维护说明')
+    await submit()
+    expect(writes()).toHaveLength(1)
+  })
+
+  it('verifies the original update without reentering ordinary save', async () => {
+    const {ds, view, id, field, submit, stored} = await stageEdit()
+    http.copySaveLostAck = true
+    await expect(submit()).rejects.toThrow()
+    expect(view.hasUnconfirmedSave).toBe(true)
+    expect(stored()).toBe('目录维护说明')
+    const {batchId} = ds.saveJournal
+    view.updateEditingValue(id, field, '后来说明')
+    const save = vi.spyOn(ds, 'saveChanges')
+    await submit()
+    expect(save).not.toHaveBeenCalled()
+    expect(ds.saveJournal.batchId).toBe(batchId)
+    expect(view.getEditingRow(id)?.[field]).toBe('后来说明')
+    expect(writes()).toHaveLength(1)
+  })
+})
 
 describe('database/catalog/db-view-ops', () => {
   it('edits only the selected existing database row through its original DataView/DataSet', async () => {

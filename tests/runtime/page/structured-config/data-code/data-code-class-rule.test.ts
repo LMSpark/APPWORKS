@@ -62,6 +62,25 @@ async function fixture(denyDelete = false, withSources = false) {
 }
 
 describe('classification selection through original views', () => {
+  it.each(['新增', '编辑'])('%s uses the staged business table for field options without saving the design', async action => {
+    const f = await fixture()
+    f.service.http.records['Base_TblField']!.push({rowid: 'F4', tblid: 'T_NEW', enname: 'new_class_id', cnname: '新分类ID'})
+    f.main.updateEditingValue('C1', 'BusTableRowid', 'T_NEW')
+    f.main.updateEditingValue('C1', 'BusTableName', '新业务表')
+    f.catalog.setCurrentRowById('K1'); await flushPromises()
+
+    await f.click(action)
+
+    const business = f.ds.getView('Base_TblField')!
+    expect(business.queryContext['busTableRowid']).toBe('T_NEW')
+    expect(business.rows.map(row => row['enname'])).toEqual(['new_class_id'])
+    expect(f.main.currentRow?.['BusTableRowid']).toBe('T1')
+    await f.click('取消编辑')
+    expect(f.main.getEditingRow('C1')?.['BusTableRowid']).toBe('T_NEW')
+    expect(f.catalog.dirtyTracking.pendingCreateIds.size).toBe(0)
+    expect(f.service.http.saves).toEqual([])
+  })
+
   it('consumes a fresh formal table-level create denial for the add action', async () => {
     const f = await fixture()
     await vi.waitFor(() => expect(f.catalog.requestState).toBe(RequestState.Loaded))
@@ -378,7 +397,8 @@ describe('classification selection through original views', () => {
     f.service.http.failAfterWrite = true
     await expect(CodeDesignOps.saveCodeClasses(f.ds)).rejects.toThrow('SPARK_SAVE_UNCONFIRMED')
     expect(f.catalog.hasUnconfirmedSave).toBe(true)
-    await expect(CodeDesignOps.saveCodeClasses(f.ds)).resolves.toMatchObject({success:true,data:{savedCount:1}})
+    await expect(CodeDesignOps.saveCodeClasses(f.ds)).resolves.toMatchObject({success:true})
+    expect(f.ds.saveJournal.views).toEqual([expect.objectContaining({tableName: 'Base_CodeClassTable', state: 'applied'})])
     expect(f.catalog.hasUnconfirmedSave).toBe(false)
     expect(f.service.http.saves).toHaveLength(1)
     expect(f.service.http.records['Base_CodeClassTable']![0]?.['description']).toBe('新说明')

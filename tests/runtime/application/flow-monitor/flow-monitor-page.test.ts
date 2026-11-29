@@ -3,7 +3,7 @@ import {expect, it, vi} from 'vitest'
 import {config, flushPromises, mount} from '@vue/test-utils'
 import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import ElementPlus from 'element-plus'
-import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
+import {DataSpaceRuntimeApi, DataViewFilter} from '@spark-appworks/spark-data'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {Spark, registerAllRenderers} from '@spark-appworks/spark-component'
 import FlowMonitorPage from '@/views/features/system/flow-monitor/ui/flow-monitor-page.vue'
@@ -22,6 +22,8 @@ it.each([
   {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'no-creator'},
   {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'late-creator'},
   {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'retry'},
+  {label: '办理', buildRoute: buildFlowRunPageRoute, hidden: false, lookup:'retry'},
+  {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'host-retry'},
 ])('checks original process identities for $label (hidden definition: $hidden, creator: $lookup)', async ({label, buildRoute, hidden, lookup}) => {
   const scene = 'E328FBBF518141973C575D612CD75151'
   const path = '/apps/APP/monitor'
@@ -38,7 +40,7 @@ it.each([
   http.records = {
     View_FlowObjList: [
       {rowid: 'WF1', WFMID: 'DEF1', TITLE: '第一条', CrtUserID: lookup==='no-creator'?'':'CREATOR-ON-PAGE'},
-      {rowid: 'WF2', WFMID: 'DEF2', TITLE: '第二条', CrtUserID: lookup==='no-creator'?'':'CREATOR-ON-PAGE'},
+      {rowid: 'WF2', WFMID: 'DEF2', TITLE: '第二条', CrtUserID: lookup==='no-creator'?'':lookup==='retry'?'NEXT-CREATOR':'CREATOR-ON-PAGE'},
     ],
     Base_UserInfo: [
       {rowid:'UNRELATED-USER',UserName:'其他人员'},
@@ -48,17 +50,18 @@ it.each([
   }
   if(lookup==='hidden-creator')http.hiddenFields['View_FlowObjList']=['CrtUserID']
   let releaseOlder: (()=>void)|undefined
-  let firstLookup=true
+  let firstLookup=true, failCreator=false
   http.beforeDefinitionRead=async table=>{
+    if(table==='Base_UserInfo'&&failCreator){failCreator=false;throw Error('创建人读取失败')}
     if(table!=='Base_UserInfo'||!firstLookup)return
     firstLookup=false
-    if(lookup==='retry')throw new Error('创建人读取失败')
     if(lookup==='late-creator')await new Promise<void>(resolve=>{releaseOlder=resolve})
   }
   const api = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'scope', headers: {'X-AppId': 'APP'}})})
   const ds = new LowcodeDataSpaceAssembler(api, http).assemble({config: new ScenarioViewConfig(scene, source),
     space: {dataSpaceId: scene, name: 'Flow monitor'}, models, relations: []}).dataSet
   const loader = vi.spyOn(scenarioLoader, 'loadLowcodeRuntimeScenario').mockResolvedValue(ds)
+  if (lookup==='host-retry') loader.mockRejectedValueOnce(Error('流程场景首次装配失败'))
   const target = buildRoute({wfid: 'WF2', flowid: 'DEF2'}, {projectId: 'APP'})
   const router = createRouter({history: createMemoryHistory(), routes: [
     {path, component: FlowMonitorPage, meta: {nodeId: 'MONITOR', blueprintScenarioId: scene, systemPageIdentityState: 'resolved'}},
@@ -73,6 +76,17 @@ it.each([
   const wrapper = mount(withTestPageService(RouterView, router), {attachTo: document.body, global: {plugins: [router, ElementPlus, Spark.createPlugin()]}})
   try {
     const buttons = () => wrapper.findAll('button').filter(button => button.text() === label)
+    const retry = async () => {
+      const button = wrapper.findAll('button').find(item => item.text() === '重试')
+      if (!button) throw Error('缺少正式重试按钮')
+      await button.trigger('click')
+      await flushPromises()
+    }
+    if (lookup==='host-retry') {
+      await vi.waitFor(() => expect(wrapper.text()).toContain('流程场景首次装配失败'))
+      await retry()
+      await vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(2))
+    }
     await vi.waitFor(() => expect(buttons(), wrapper.text()).toHaveLength(2))
 
     if(lookup==='hidden-creator'||lookup==='no-creator'){
@@ -89,22 +103,41 @@ it.each([
       await flushPromises()
       expect(wrapper.text()).not.toContain('本页创建人')
       expect(ds.getView('Base_UserInfo')?.rows.map(row=>row['rowid'])).toEqual(['NEXT-CREATOR'])
+    }else if(lookup==='retry'){
+      const list=ds.getView('View_FlowObjList')!, creators=ds.getView('Base_UserInfo')!
+      http.paginatedTables.add('View_FlowObjList')
+      const filter=DataViewFilter.condition({field:'TITLE',operator:'contains',value:'条'}).toJSON()
+      list.filterExpression=filter
+      await list.setPageSize(1)
+      await vi.waitFor(()=>expect(creators.rows.map(row=>row['rowid'])).toEqual(['CREATOR-ON-PAGE']))
+      failCreator=true
+      await list.setPage(2)
+      await vi.waitFor(()=>expect(wrapper.text()).toContain('创建人读取失败'))
+      expect(list.rows.map(row=>row['rowid'])).toEqual(['WF2'])
+      const beforeRetry=http.reads.length
+      await retry()
+      expect(loader).toHaveBeenCalledTimes(1)
+      await vi.waitFor(()=>expect(wrapper.text()).toContain('新查询创建人'))
+      expect(list.page).toBe(2)
+      expect(list.filterExpression).toEqual(filter)
+      expect(list.rows.map(row=>row['rowid'])).toEqual(['WF2'])
+      expect(creators.rows.map(row=>row['rowid'])).toEqual(['NEXT-CREATOR'])
+      const readbacks=http.reads.slice(beforeRetry)
+      expect(readbacks.map(read=>read.table)).toEqual(['Base_UserInfo'])
+      expect(JSON.stringify(readbacks[0]?.data)).toContain('NEXT-CREATOR')
+      expect(JSON.stringify(readbacks[0]?.data)).not.toContain('CREATOR-ON-PAGE')
+      expect(wrapper.text()).not.toContain('创建人读取失败')
     }else{
-      if(lookup==='retry'){
-        await vi.waitFor(()=>expect(wrapper.text()).toContain('创建人读取失败'))
-        expect(wrapper.text()).not.toContain('本页创建人')
-        await ds.getView('View_FlowObjList')?.refresh()
-      }
       await vi.waitFor(()=>expect(wrapper.text()).toContain('本页创建人'))
       const creatorReads=http.reads.filter(read=>read.table==='Base_UserInfo')
-      expect(creatorReads).toHaveLength(lookup==='retry'?2:1)
+      expect(creatorReads).toHaveLength(1)
       const request=JSON.stringify(creatorReads.at(-1)?.data)
       expect(request).toContain('CREATOR-ON-PAGE')
       expect(request).not.toContain('UNRELATED-USER')
       expect(ds.getView('Base_UserInfo')?.rows.map(row=>row['rowid'])).toEqual(['CREATOR-ON-PAGE'])
     }
     const navigate = vi.spyOn(router, 'push')
-    await buttons()[1]!.trigger('click')
+    await buttons()[lookup==='retry'?0:1]!.trigger('click')
     await flushPromises()
     if (hidden) {
       expect(navigate).not.toHaveBeenCalled()

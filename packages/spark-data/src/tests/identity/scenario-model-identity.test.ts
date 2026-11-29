@@ -238,6 +238,7 @@ describe('SPARK DataSet save preflight', () => {
     const save = vi.spyOn(view, 'saveChanges')
     await expect(original.dataSet.saveChanges({ views: [{ tableName: 'Foreign', viewId: 'default' }] }))
       .rejects.toThrow('DATA_SET_SAVE_IDENTITY')
+    expect(original.dataSet.saveJournal.batchId).toBeNull()
     expect(apply).not.toHaveBeenCalled()
     expect(save).not.toHaveBeenCalled()
     expect(view.getEditingPatch('1')).toEqual({ name: 'foreign draft' })

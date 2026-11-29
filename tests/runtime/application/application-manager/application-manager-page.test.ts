@@ -396,6 +396,41 @@ describe('application manager restored with standard components and formal DataV
     expect(bodyText()).not.toContain('编辑应用系统')
   })
 
+  it('defers the portal after recovering a lost URL receipt until the independent readback succeeds', async () => {
+    const {wrapper,view,dataSet}=await open()
+    rowButtonFor(wrapper,'needle description','编辑').click()
+    await settle()
+    const form=view('Base_AppSystemList','form')
+    form.updateEditingValue('APP-1','WebUrl','/new-runtime-route')
+    const portal=[...document.body.querySelectorAll('.el-form-item')].find(item=>item.textContent?.includes('租户门户'))
+    portal?.querySelector<HTMLElement>('.el-switch')?.click()
+    await settle()
+    http.failAfterWrite=true
+    await click('保存')
+    expect(form.hasUnconfirmedSave).toBe(true)
+    expect(http.saves).toHaveLength(1)
+    const dataset=dataSet()
+    const verify=dataset.verifySaveJournalAndRead.bind(dataset)
+    const row=http.records['Base_AppSystemList']?.find(item=>item['rowid']==='APP-1')!
+    const reconcile=vi.spyOn(dataset,'verifySaveJournalAndRead').mockImplementationOnce(async options=>{
+      const result=await verify(options)
+      expect(result.journal.views).toContainEqual(expect.objectContaining({viewId:'form',ids:['APP-1'],state:'applied'}))
+      row['WebUrl']='/changed-after-original-verification'
+      return result
+    })
+    await click('核验原提交')
+    expect(reconcile).toHaveBeenCalledOnce()
+    expect(form.hasUnconfirmedSave).toBe(false)
+    expect(http.saves).toHaveLength(1)
+    expect(defaultApp.save).not.toHaveBeenCalled()
+    expect(bodyText()).toContain('站点运行地址回读未确认')
+    row['WebUrl']='/new-runtime-route'
+    await click('核验运行地址')
+    expect(http.saves).toHaveLength(1)
+    expect(defaultApp.save).toHaveBeenCalledExactlyOnceWith('APP-1')
+    expect(bodyText()).not.toContain('编辑应用系统')
+  })
+
   it('retains the original address while the same edit retries a companion', async () => {
     const {wrapper, view} = await open()
     rowButtonFor(wrapper, 'needle description', '编辑').click()

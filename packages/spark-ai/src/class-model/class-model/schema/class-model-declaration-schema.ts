@@ -332,6 +332,10 @@ export class ClassModelDeclarationSchema {
   /** 能沿正式声明追到键时沿用声明顺序，交叉对象按各部分的声明先后合并。 */
   private declaredObjectKeyOrder(node: ts.TypeNode, visited = new Set<ts.TypeAliasDeclaration>()): string[] | undefined {
     if (ts.isParenthesizedTypeNode(node)) return this.declaredObjectKeyOrder(node.type, visited)
+    if (ts.isIndexedAccessTypeNode(node)) {
+      const parameter = this.declaredParameterType(node)
+      return parameter === undefined ? undefined : this.declaredObjectKeyOrder(parameter, visited)
+    }
     if (ts.isTypeLiteralNode(node)) return this.objectPropertyNames(node)
     if (ts.isIntersectionTypeNode(node)) {
       const parts = node.types.map(part => this.declaredObjectKeyOrder(part, visited))
@@ -355,6 +359,30 @@ export class ClassModelDeclarationSchema {
     if (symbol.name !== 'Omit' || keys === undefined) return keys
     const omittedType = this.checker.getTypeFromTypeNode(node)
     return keys.filter(key => this.checker.getPropertyOfType(omittedType, key) !== undefined)
+  }
+
+  /** Read the source parameter annotation for an unambiguous Parameters<F>[N]. */
+  private declaredParameterType(node: ts.IndexedAccessTypeNode): ts.TypeNode | undefined {
+    const {objectType, indexType} = node
+    if (!ts.isTypeReferenceNode(objectType)) return undefined
+    const utility = this.typeReferenceSymbol(objectType)
+    const declaration = utility?.declarations?.[0]
+    const callable = objectType.typeArguments?.[0]
+    if (utility?.name !== 'Parameters' || declaration === undefined || callable === undefined
+      || !this.program.isSourceFileDefaultLibrary(declaration.getSourceFile())
+      || !ts.isTypeQueryNode(callable) || !ts.isLiteralTypeNode(indexType) || !ts.isNumericLiteral(indexType.literal)) return undefined
+    const index = Number(indexType.literal.text)
+    if (!Number.isInteger(index) || index < 0) return undefined
+    const binding = this.checker.getSymbolAtLocation(callable.exprName)
+    const symbol = binding !== undefined && binding.flags & ts.SymbolFlags.Alias
+      ? this.checker.getAliasedSymbol(binding) : binding
+    const declarations = symbol?.declarations
+    const callableDeclaration = declarations?.[0]
+    if (declarations?.length !== 1 || callableDeclaration === undefined || !ts.isFunctionDeclaration(callableDeclaration)) return undefined
+    const first = callableDeclaration.parameters[0]?.name
+    const offset = first !== undefined && ts.isIdentifier(first) && first.text === 'this' ? 1 : 0
+    const parameter = callableDeclaration.parameters[index + offset]
+    return parameter?.dotDotDotToken === undefined ? parameter?.type : undefined
   }
 
   private typeReferenceSymbol(node: ts.TypeReferenceNode): ts.Symbol | undefined {

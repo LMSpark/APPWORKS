@@ -25,7 +25,7 @@ import ReportCreateDialog from './report-create-dialog.vue'
 import ReportVersionDialog from './report-version-dialog.vue'
 import ReportModelDialog from './report-model-dialog.vue'
 import {formatDay, syncAppName, textOf} from './report-format'
-import {commitReportChanges, reportPendingReason, reportSaveReadback, UNCONFIRMED_HINT} from './report-save'
+import {commitReportChangesAndRead, reportPendingReason, UNCONFIRMED_HINT} from './report-save'
 
 import rule from './tool/rule.json?raw'
 import script from './tool/script.js?raw'
@@ -235,6 +235,7 @@ const remove = (row: DataRow) => guarded(async () => {
   assertReport()
   assertSettled()
   const versions = view(versionsKey)
+  const reports = view(reportKey)
   versions.queryContext = {reportId: String(id)}
   await versions.refresh()
   if (versions.loadingError) throw versions.loadingError
@@ -255,17 +256,16 @@ const remove = (row: DataRow) => guarded(async () => {
     assertReport()
     await info.removeRow(id)
     dispatched = true
-    await commitReportChanges({label: '删除报表', kind: 'delete', targets: [{view: versions, ids: versionIds}, {view: info, ids: [id]}]})
+    readback = await commitReportChangesAndRead(
+      {label: '删除报表', kind: 'delete', targets: [{view: versions, ids: versionIds}, {view: info, ids: [id]}]},
+      {views: [info, reports], scope: '目录'},
+    )
   } catch (cause) {
     if (!dispatched) {
       if (info.dirtyTracking.hasPendingChanges()) info.discardPendingChanges([id])
       if (versions.dirtyTracking.hasPendingChanges()) versions.discardPendingChanges(versionIds)
     }
     throw cause
-  } finally {
-    if (dispatched && ![info, versions].some(item => item.hasUnconfirmedSave)) {
-      readback = await reportSaveReadback([info, view(reportKey)], '目录')
-    }
   }
   if (readback) message.value = '删除成功。' + readback
   else pageService.showMessage('删除成功', 'success')

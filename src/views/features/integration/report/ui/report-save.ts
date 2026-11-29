@@ -7,6 +7,7 @@ import type {DataRow, DataSet, DataSetSaveChangesResult, DataView} from '@spark-
 
 export type ReportSaveTarget = Readonly<{view: DataView; ids: ReadonlyArray<string | number>}>
 type ReportSaveRequest = Readonly<{label: string; kind: 'delete' | 'update'; targets: readonly ReportSaveTarget[]}>
+type ReportReadback = Readonly<{views: readonly DataView[]; scope: string}>
 
 export const UNCONFIRMED_HINT = '结果未确认，请在报表目录点击“核验原保存结果”，勿重复操作'
 
@@ -108,8 +109,22 @@ export async function commitReportChanges({label, kind, targets}: ReportSaveRequ
   return batch
 }
 
+/** 原提交与后置读取独立结算。原提交未知时由原批次核验，普通后置读取暂缓。 */
+export async function commitReportChangesAndRead(request: ReportSaveRequest, readback: ReportReadback): Promise<string | undefined> {
+  let failure: Error | undefined
+  try {
+    await commitReportChanges(request)
+  } catch (cause) {
+    failure = cause instanceof Error ? cause : new Error(String(cause))
+  }
+  const readbackError = request.targets.some(({view}) => view.hasUnconfirmedSave)
+    ? undefined : await reportSaveReadback(readback.views, readback.scope)
+  if (failure) throw readbackError ? new Error(`${failure.message}；${readbackError}`, {cause: failure}) : failure
+  return readbackError
+}
+
 /** 回读调用方声明的视图，保留已获回执，并说明本次读取失败或延期。 */
-export async function reportSaveReadback(views: readonly DataView[], scope: string): Promise<string | undefined> {
+async function reportSaveReadback(views: readonly DataView[], scope: string): Promise<string | undefined> {
   const results = await Promise.allSettled(views.map(view => view.requestRefresh()))
   const errors = results.flatMap(result => {
     if (result.status === 'rejected') {

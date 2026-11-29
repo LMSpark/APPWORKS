@@ -21,7 +21,7 @@ import {getSparkNodeChildren, type DataRow, type DataView, type SparkNode} from 
 import * as Components from '@spark-appworks/spark-component'
 import FeatureRecordDialog from '@/views/features/shared/record/feature-record-dialog.vue'
 import {isOn, textOf} from './report-format'
-import {commitReportChanges, reportPendingReason, reportSaveReadback, stageReportUpdate} from './report-save'
+import {commitReportChangesAndRead, reportPendingReason, stageReportUpdate} from './report-save'
 const {PAGE_RUNTIME, RendererDialog, SparkComponentRenderer, DisplayAlert, useSparkComponent} = Components
 const props = defineProps<{infoKey: string; infoId: string | number; tableRule: SparkNode; toolbarRule: SparkNode | undefined; formRule: SparkNode | undefined}>()
 const emit = defineEmits<{close: []}>()
@@ -139,12 +139,13 @@ const remove = (row: DataRow) => guarded(async () => {
   try {
     await versions.removeRow(id)
     dispatched = true
-    await commitReportChanges({label: '删除版本', kind: 'delete', targets: [{view: versions, ids: [id]}]})
+    readback = await commitReportChangesAndRead(
+      {label: '删除版本', kind: 'delete', targets: [{view: versions, ids: [id]}]},
+      {views: [versions], scope: '版本'},
+    )
   } catch (cause) {
     if (!dispatched && versions.dirtyTracking.hasPendingChanges(id)) versions.discardPendingChanges([id])
     throw cause
-  } finally {
-    if (dispatched && !versions.hasUnconfirmedSave) readback = await reportSaveReadback([versions], '版本')
   }
   message.value = readback ? '删除成功。' + readback : '删除成功'
 })
@@ -174,17 +175,15 @@ const activate = (row: DataRow) => guarded(async () => {
       return
     }
     dispatched = true
-    await commitReportChanges({label: '启动版本', kind: 'update', targets: [
+    readback = await commitReportChangesAndRead({label: '启动版本', kind: 'update', targets: [
       {view: versions, ids}, {view: info, ids: headChanged ? [props.infoId] : []},
-    ]})
+    ]}, {views: [versions], scope: '版本'})
   } catch (cause) {
     if (!dispatched) {
       if (versions.hasEditingChanges() || versions.dirtyTracking.hasPendingChanges()) versions.discardPendingChanges(ids)
       if (info.hasEditingChanges(props.infoId) || info.dirtyTracking.hasPendingChanges(props.infoId)) info.discardPendingChanges([props.infoId])
     }
     throw cause
-  } finally {
-    if (dispatched && ![versions, info].some(item => item.hasUnconfirmedSave)) readback = await reportSaveReadback([versions], '版本')
   }
   const confirmed = label ? `已启动版本 ${label}` : '已启动版本'
   message.value = readback ? confirmed + '。' + readback : confirmed

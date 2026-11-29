@@ -890,3 +890,97 @@ it('keeps the original report receipt in its own runtime when the same record is
     second.runtime.dispose()
   }
 })
+
+it.each(['delete','activate'] as const)('reports partial receipt and independent readback failure (%s)', async mode => {
+  const f = await open()
+  await seed(f)
+  const dataSet = f.info.dataSet
+  if (!dataSet) throw Error('Missing report DataSet')
+  const previous = f.http.records['Base_ReportInfo']?.[0]?.['version_id']
+  const beforeSave = dataSet.saveChanges.bind(dataSet)
+  const withdraw = vi.spyOn(dataSet, 'saveChanges').mockImplementationOnce(options => {
+    const target = options?.views?.find(item => item.tableName === f.info.tableName)
+    if (!target) throw Error('Missing report header selection')
+    f.info.discardPendingChanges(target.ids)
+    return beforeSave(options)
+  })
+  const relevantTable = mode === 'delete' ? 'Base_ReportInfo' : 'Base_Report'
+  let readbacks = 0
+  f.http.beforeDefinitionRead = async table => {
+    if (table === relevantTable && f.http.saves.length > 0) {
+      readbacks++
+      throw Error('隔离夹具回读失败')
+    }
+  }
+  try {
+    if (mode === 'delete') {
+      await rowAction(f, '删除', infoRow(f))
+      await confirmBox(true)
+    } else {
+      await rowAction(f, '历史版本', infoRow(f))
+      const versions = f.runtime.resolveView(`${scenario}@Base_Report@byReport`)
+      await vi.waitFor(() => expect(versions?.rows).toHaveLength(2))
+      const version = versions?.rows.find(row => row['rowid'] === 'V2')
+      if (!version) throw Error('Missing version')
+      await rowAction(f, '启动', version, 1)
+    }
+    await vi.waitFor(() => expect(readbacks).toBe(1))
+    await flushPromises()
+    expect(withdraw).toHaveBeenCalledOnce()
+    expect(f.http.saves.map(save => save.table)).toEqual(['Base_Report'])
+    expect(f.http.records['Base_ReportInfo']).toHaveLength(1)
+    expect(f.http.records['Base_ReportInfo']?.[0]?.['version_id']).toBe(previous)
+    if (mode === 'delete') expect(f.http.records['Base_Report']).toHaveLength(0)
+    else expect(f.http.records['Base_Report']?.find(row => row['rowid'] === 'V2')?.['State']).toBe('1')
+    expect(document.body.textContent).toContain('报表保存仅部分确认')
+    expect(document.body.textContent).toContain(mode === 'delete' ? '目录回读失败' : '版本回读失败')
+    expect(document.body.textContent).toContain('隔离夹具回读失败')
+  } finally {
+    delete f.http.beforeDefinitionRead
+    withdraw.mockRestore()
+  }
+  const reopened = await readPersistedReport(scenario, f.http)
+  expect(reopened.info.rows).toHaveLength(1)
+  expect(reopened.info.rows[0]?.['version_id']).toBe(previous)
+  if (mode === 'delete') expect(reopened.versions.rows).toHaveLength(0)
+  else expect(reopened.versions.rows.find(row => row['rowid'] === 'V2')?.['State']).toBe('1')
+})
+
+it('reports a zero-dispatch version deletion and independent readback failure', async () => {
+  const f = await open()
+  await seed(f)
+  await rowAction(f, '历史版本', infoRow(f))
+  const versions = f.runtime.resolveView(`${scenario}@Base_Report@byReport`)
+  const dataSet = f.info.dataSet
+  if (!versions || !dataSet) throw Error('Missing report views')
+  await vi.waitFor(() => expect(versions.rows).toHaveLength(2))
+  const version = versions.rows.find(row => row['rowid'] === 'V2')
+  if (!version) throw Error('Missing version')
+  const submit = dataSet.saveChanges.bind(dataSet)
+  let collected = false, readbacks = 0
+  const withdraw = vi.spyOn(dataSet, 'saveChanges').mockImplementationOnce(options => {
+    versions.discardPendingChanges(['V2'])
+    collected = true
+    return submit(options)
+  })
+  f.http.beforeDefinitionRead = async table => {
+    if (table === 'Base_Report' && collected) {
+      readbacks++
+      throw Error('隔离夹具回读失败')
+    }
+  }
+  try {
+    await rowAction(f, '删除', version, 1)
+    await vi.waitFor(() => expect(readbacks).toBe(1))
+    await flushPromises()
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.http.records['Base_Report']).toHaveLength(2)
+    expect(document.body.textContent).toContain('没有已确认的报表保存回执')
+    expect(document.body.textContent).toContain('版本回读失败')
+  } finally {
+    delete f.http.beforeDefinitionRead
+    withdraw.mockRestore()
+  }
+  const reopened = await readPersistedReport(scenario, f.http)
+  expect(reopened.versions.rows.map(row => row['rowid'])).toEqual(['V1', 'V2'])
+})

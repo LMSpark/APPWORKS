@@ -18,6 +18,7 @@ vi.mock('@/platform-adapters/lowcode-runtime', () => ({lowcodeApi: {}, lowcodeHt
 class FlowAppendRevokeHttp extends HttpClientBase {
   readonly calls: RequestConfig[] = []
   unknown = false
+  beforeUnknownReceipt?: Promise<void>
   badDictionary = false
   dictionaryCalls: RequestConfig[] = []
   protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
@@ -29,7 +30,10 @@ class FlowAppendRevokeHttp extends HttpClientBase {
     }
     this.calls.push(config)
     if (config.method === 'GET') return {data: {Code: 200, Result: [{nodeId: 'N2', maxNum: 2, minNum: 1, allowChange: '0', userList: [{UserId: 'U1', UserName: '张三'}, {UserId: 'U3', UserName: '王五'}]}]}, status: 200, statusText: 'OK', headers: {}}
-    if (this.unknown) throw Error('lost receipt')
+    if (this.unknown) {
+      await this.beforeUnknownReceipt
+      throw Error('lost receipt')
+    }
     return {data: {Code: 200, Result: true}, status: 200, statusText: 'OK', headers: {}}
   }
 }
@@ -92,8 +96,13 @@ it.each(['list', 'revoke', 'unknown', 'revoke-withdrawn', 'expired-refresh', 'ex
         stepViewKey: `${scene}@WFOBJ_FLOW_RELATIONLINE_STEP@default`})
     },
   })
+  let confirmation: Promise<unknown> | undefined
+  let releaseUnknownReceipt: (() => void) | undefined
   const host = {runtime, assertCurrent() {}, invoke(name: string, input: unknown) {
-    if (name.startsWith('append.')) return append.value?.invoke(name.slice('append.'.length), input)
+    if (!name.startsWith('append.')) return
+    const pending = append.value?.invoke(name.slice('append.'.length), input)
+    if (name === 'append.confirmAppendInput') confirmation = Promise.resolve(pending)
+    return pending
   }}
   const Host = defineComponent({setup() {
     const {sparkProvide} = useSparkComponent({type: 'append-test'})
@@ -148,8 +157,19 @@ it.each(['list', 'revoke', 'unknown', 'revoke-withdrawn', 'expired-refresh', 'ex
         expect(input.rows).toEqual([])
       } else if (outcome === 'add-cancel') {await click('取消'); expect(input.rows).toEqual([])}
       else {
-        if (outcome === 'add-unknown') http.unknown = true
+        if (outcome === 'add-unknown') {
+          http.unknown = true
+          http.beforeUnknownReceipt = new Promise(resolve => {releaseUnknownReceipt = resolve})
+        }
         await click('确认')
+        expect(confirmation).toBeDefined()
+        if (outcome === 'add-unknown') {
+          await vi.waitFor(() => expect(http.calls.filter(call => call.method === 'POST')).toHaveLength(1))
+          expect(command.mutating).toBe(true)
+          releaseUnknownReceipt?.()
+        }
+        await confirmation
+        await flushPromises()
         if (outcome === 'add-unknown') {
           const ids = [...command.dirtyTracking.pendingCreateIds]
           expect(command.hasUnconfirmedSave).toBe(true); expect(input.rows[0]?.['receiveUsers']).toEqual(['U3:王五'])
@@ -215,5 +235,12 @@ it.each(['list', 'revoke', 'unknown', 'revoke-withdrawn', 'expired-refresh', 'ex
     expect(wrapper.findComponent(RendererTable).exists()).toBe(false)
     expect(readList).toHaveBeenCalledTimes(1)
     expect(source.rows).toHaveLength(3)
-  } finally {wrapper.unmount(); runtime.dispose(); config.global.stubs = originalStubs}
+  } finally {
+    releaseUnknownReceipt?.()
+    await Promise.allSettled([confirmation])
+    await flushPromises()
+    wrapper.unmount()
+    runtime.dispose()
+    config.global.stubs = originalStubs
+  }
 })

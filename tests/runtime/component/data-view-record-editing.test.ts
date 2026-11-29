@@ -155,7 +155,11 @@ it('confirms the original capture and retains a later edit when the persisted va
  const f=await fixture(),e=editor(f);f.view.updateEditingValue('A','caption','once');f.http.failAfterWrite=true
  await e.state.save();expect(e.state.ownUnconfirmed.value).toBe(true);e.state.cancel();expect(e.finished).toEqual([])
  f.view.updateEditingValue('A','extra','later draft')
+ const batchId=f.ds.saveJournal.batchId
+ const ordinarySave=vi.spyOn(f.ds,'saveChanges'),verify=vi.spyOn(f.ds,'verifySaveJournalAndRead')
  await e.state.save()
+ expect(ordinarySave).not.toHaveBeenCalled()
+ expect(verify).toHaveBeenCalledExactlyOnceWith({batchId,receiptViews:[f.view],readbackViews:[]})
  expect(e.state.error.value).toBe('')
  const reopened=await fixture(f.http)
  expect(reopened.view.rows.find(row=>row['rowid']==='A')).toMatchObject({caption:'once',extra:'original'})

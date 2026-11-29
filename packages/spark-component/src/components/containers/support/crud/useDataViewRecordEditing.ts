@@ -151,6 +151,10 @@ export function useDataViewRecordEditing(input:DataViewRecordEditingInput):DataV
   if(mode!=='pending'||busy.value||view.hasUnconfirmedSave||confirmedCreation.value)return
   try{if(!isCurrent())throw Error('RECORD_EDIT_STALE: 原待提交记录已变化');view.discardPendingChanges([id]);finish('cancelled')}catch(cause){message(cause)}
  }
+ function acceptSavedRecord():void{
+  confirmedCreation.value=created
+  if(!created||!view.hasPendingSavedRowPermissions)finish('saved')
+ }
  async function verifyOriginalReceipt():Promise<void>{
   const batchId=saveJournal.value.batchId
   if(!sameContext()||busy.value||!ownUnconfirmed.value||!journalOwnView.value||!batchId)return
@@ -160,8 +164,8 @@ export function useDataViewRecordEditing(input:DataViewRecordEditingInput):DataV
    if(!sameContext())return
    const outcome=result.journal.views.find(item=>item.tableName===view.tableName&&item.viewId===view.viewId
     &&item.ids.length===1&&item.ids[0]===id)
-   if(outcome?.state==='applied')finish('saved')
-   else error.value=outcome?.originalError?.message??'原保存结果仍未确认'
+   if(outcome?.state==='applied')acceptSavedRecord()
+   else error.value=result.verificationError?.message??outcome?.originalError?.message??'原保存结果仍未确认'
   }catch(cause){if(sameInput())message(cause)}
   finally{if(isActive()){busy.value=false;changed()}}
  }
@@ -191,16 +195,16 @@ export function useDataViewRecordEditing(input:DataViewRecordEditingInput):DataV
  async function save():Promise<void>{
   if(!active||closed.value||busy.value||input.pendingInputs?.())return
   if(foreignRecovery.value||recoveryEnded.value&&!permissionsPending.value){error.value='RECORD_EDIT_RECOVERY: 本窗不能接管其它提交或重发已结束意图';return}
-  const recovering=ownUnconfirmed.value;busy.value=true;error.value=''
+  if(ownUnconfirmed.value){await verifyOriginalReceipt();return}
+  busy.value=true;error.value=''
   try{
    if(!sameContext())throw Error('RECORD_EDIT_STALE: 原保存实例或查询身份已变化')
    if(permissionsPending.value){await view.refreshSavedRowPermissions();if(sameContext())finish('saved');return}
-   if(recovering){if(!failure.value||!view.hasUnconfirmedSaveFor([id],failure.value))return}
-   else if(!isCurrent())throw Error('RECORD_EDIT_STALE: 原记录编辑身份已失效，请重新打开')
-   if(!recovering&&mode==='edit'&&!created&&!view.hasEditingChanges(id)&&!view.dirtyTracking.hasPendingChanges(id)){
+   if(!isCurrent())throw Error('RECORD_EDIT_STALE: 原记录编辑身份已失效，请重新打开')
+   if(mode==='edit'&&!created&&!view.hasEditingChanges(id)&&!view.dirtyTracking.hasPendingChanges(id)){
     finish('cancelled');return
    }
-   if(!recovering&&mode==='delete'&&!deleteSnapshot){
+   if(mode==='delete'&&!deleteSnapshot){
     if(view.hasEditingChanges(id)||view.dirtyTracking.hasPendingChanges(id)||view.deleteActionState(original)!=='enabled')throw Error('RECORD_EDIT_DELETE: 原记录已变化或不可删除')
     if(await view.removeRow(id)!==true)throw Error('RECORD_EDIT_DELETE: 删除未登记')
     deleteSnapshot=view.dirtyTracking.getPendingDeleteSnapshot(id)
@@ -208,7 +212,7 @@ export function useDataViewRecordEditing(input:DataViewRecordEditingInput):DataV
     if(!sameContext()||!originalIdentity())throw Error('RECORD_EDIT_STALE: 原删除身份已变化')
    }
    const deleting=mode==='delete'||view.dirtyTracking.isPendingDelete(id)
-   const result=await dataSet.saveChanges({...(recovering||mode!=='edit'?{applyEditingRows:false}:{}),views:[{tableName:view.tableName,viewId:view.viewId,ids:[id]}]})
+   const result=await dataSet.saveChanges({...(mode!=='edit'?{applyEditingRows:false}:{}),views:[{tableName:view.tableName,viewId:view.viewId,ids:[id]}]})
    if(!sameContext())return
    const batch=result.data,receipt=batch?.viewResults[0]
    if(!result.success||receipt?.failedCount||receipt?.failedEditingRows){
@@ -220,8 +224,7 @@ export function useDataViewRecordEditing(input:DataViewRecordEditingInput):DataV
     error.value='原记录没有已确认的保存回执'
     return
    }
-   confirmedCreation.value=created
-   if(!(confirmedCreation.value&&view.hasPendingSavedRowPermissions))finish('saved')
+   acceptSavedRecord()
   }catch(cause){if(sameInput()){if(cause instanceof Error&&view.hasUnconfirmedSaveFor([id],cause))failure.value=cause;message(cause)}}
   finally{if(isActive()){busy.value=false;changed()}}
  }

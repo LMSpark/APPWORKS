@@ -22,7 +22,7 @@ import type {
 } from './types'
 import { RequestState } from './types'
 import type { DataSetAppServices } from './types'
-import { captureDataViewPendingDraft, captureDataViewReadbackScope, DataView, type DataSetSaveResolution, type DataViewSaveDispatchProof } from './data-view'
+import { captureDataViewPendingDraft, captureDataViewReadbackScope, captureDataViewSaveIntent, DataView, type DataSetSaveResolution, type DataViewSaveDispatchProof } from './data-view'
 import type { SaveChangesData } from './strategies/crud/dirty-tracking-delegate'
 import type { HttpClientBase } from '@spark-appworks/spark-utils'
 import { deepClone, Logger, isRecord, SparkAIModel, toError } from '@spark-appworks/spark-utils'
@@ -162,7 +162,8 @@ type DataSetSaveJournalViewRecord = {
   state: DataSetSaveJournalView['state']
   originalError: Error | undefined
   dispatch?: DataViewSaveDispatchProof
-  matchesPendingDraft: () => boolean
+  matchesPendingDraft: (allowWithdrawn?: boolean) => boolean
+  matchesStagedDraft?: (allowWithdrawn?: boolean) => boolean
   draftDiscarded: boolean
 }
 
@@ -194,6 +195,7 @@ type DataSetSaveVerification = Readonly<{journal: DataSetSaveJournal; error?: Er
 type DataSetSaveExecution = Readonly<{
   options: DataSetSaveChangesOptions
   records: readonly DataSetSaveJournalViewRecord[]
+  dispatchDraftMatches: ReadonlyMap<DataView, () => boolean>
   dispatched: Map<DataView, DataViewSaveDispatchProof | true>
   claimDispatch(): void
 }>
@@ -1611,11 +1613,11 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     return [...ids]
   }
 
-  private saveJournalPendingSignature(view: DataView, ids: ReadonlyArray<string | number>): string {
+  private saveJournalPendingSignature(view: DataView, ids: ReadonlyArray<string | number>, includeEditing = true): string {
     return saveRecoveryDigest(JSON.stringify(ids.map(id => ({
       id,
       row: view.rows.find(candidate => view.getPkKey(candidate) === id),
-      editing: view.getEditingRow(id),
+      ...(includeEditing ? {editing: view.getEditingRow(id)} : {}),
       dirty: view.getDirtyChanges(id),
       create: view.dirtyTracking.isPendingCreate(id),
       change: view.dirtyTracking.hasPendingChanges(id),
@@ -1623,10 +1625,16 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     }))))
   }
 
-  private captureSaveJournalDraft(view: DataView, ids: ReadonlyArray<string | number>): () => boolean {
-    const signature = this.saveJournalPendingSignature(view, ids)
-    const matchesRows = ids.map(id => view[captureDataViewPendingDraft](id))
-    return () => matchesRows.every(matches => matches()) && this.saveJournalPendingSignature(view, ids) === signature
+  private captureSaveJournalDraft(view: DataView, ids: ReadonlyArray<string | number>, includeEditing = true): (allowWithdrawn?: boolean) => boolean {
+    const captures = ids.map(id => ({
+      id,
+      matches: view[captureDataViewPendingDraft](id, includeEditing),
+      signature: this.saveJournalPendingSignature(view, [id], includeEditing),
+    }))
+    return (allowWithdrawn = false) => captures.every(({id, matches, signature}) => {
+      if (allowWithdrawn && (!includeEditing || !view.hasEditingChanges(id)) && !view.dirtyTracking.hasPendingChanges(id)) return true
+      return matches() && this.saveJournalPendingSignature(view, [id], includeEditing) === signature
+    })
   }
 
   private createSaveJournal(phases: readonly DataSetSaveChangesOptions[]): DataSetSaveJournalRecord {
@@ -1653,6 +1661,7 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
           resourceType: table?.modelBinding !== undefined && table.resourceType === undefined
             ? 'database-table' : table?.resourceType, owner, state: 'pending' as const,
           originalError: undefined, matchesPendingDraft: this.captureSaveJournalDraft(target.view, ids), draftDiscarded: false,
+          ...(options.applyEditingRows === false ? {matchesStagedDraft: this.captureSaveJournalDraft(target.view, ids, false)} : {}),
         }]
       }),
     }))
@@ -2177,11 +2186,19 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
   ): Promise<CrudResult<DataSetSaveChangesResult>> {
     const completion = this._saveCompletion
     const preflight = Symbol()
+    const records = phase.views.filter(record => record.state !== 'applied' && !record.draftDiscarded)
+    const includeEditing = options.applyEditingRows ?? true
+    const dispatchDraftMatches = new Map(records.map(record => {
+      const matches = journal.prepared ? record.matchesStagedDraft ?? record.matchesPendingDraft
+        : this.captureSaveJournalDraft(record.view, record.ids, includeEditing)
+      return [record.view, () => matches(true)] as const
+    }))
     phase.preflight = preflight
     this._saveChangesInFlight++
     const execution: DataSetSaveExecution = {
       options,
-      records: phase.views.filter(record => record.state !== 'applied' && !record.draftDiscarded),
+      records,
+      dispatchDraftMatches,
       dispatched: new Map(),
       claimDispatch: () => {
         if (phase.preflight !== preflight || this._saveDispatchOwner) {
@@ -2252,6 +2269,13 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     if (recovering) options = {...options, applyEditingRows: false}
     const mode = options.mode ?? this.saveChangesConfig?.mode ?? 'perView'
     let referenceCheck: Awaited<ReturnType<typeof DataView.prepareQuerySaveDomainReferences>>
+    const preparedWrites = new Set<DataView>()
+    const saveIntents = new Map<DataView, (includeEditing: boolean) => boolean>()
+    const assertDraftMatches = (matches: boolean | undefined): void => {
+      if (matches === false) {
+        throw new Error('DATA_SET_SAVE_JOURNAL_CHANGED: 原待派发草稿已变化，请重新确认保存')
+      }
+    }
     try {
       this.assertScenarioSaveTargets(targets, mode, options)
       if (this.scenarioId !== undefined) {
@@ -2261,7 +2285,10 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
         for (const target of active) {
           const preparation = target.view.prepareQuerySave({ ...(target.ids === undefined ? {} : { ids: target.ids }),
             includeEditingRows: options.applyEditingRows ?? true })
-          if (preparation !== undefined) assertPrepared.push(await preparation)
+          if (preparation !== undefined) {
+            preparedWrites.add(target.view)
+            assertPrepared.push(await preparation)
+          }
         }
         for (const check of assertPrepared) check()
         for (const target of active) {
@@ -2269,7 +2296,14 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
             includeEditingRows: options.applyEditingRows ?? true })
         }
         const checking=DataView.prepareQuerySaveDomainReferences({targets,includeEditingRows:options.applyEditingRows??true})
-        if(checking!==undefined)referenceCheck=await checking
+        if (checking !== undefined) referenceCheck = await checking
+        else for (const {view, ids} of active) {
+          if (!preparedWrites.has(view)) assertDraftMatches(execution.dispatchDraftMatches.get(view)?.())
+          saveIntents.set(view, view[captureDataViewSaveIntent]({
+            ...(ids === undefined ? {} : {ids}),
+            includeEditingRows: options.applyEditingRows ?? true,
+          }))
+        }
       }
     } catch (cause) {
       // A failed recovery preflight cannot certify the earlier unknown submission.
@@ -2292,6 +2326,13 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
         const shouldApply = shouldApplyEditingRows && hasEditingChanges(view, target.ids)
         const shouldSave = view.hasUnconfirmedSave || hasPendingChanges(view, target.ids)
         if (!shouldApply && !shouldSave) continue
+        if (saveIntents.size > 0) {
+          try {
+            assertDraftMatches(saveIntents.get(view)?.(shouldApplyEditingRows))
+          } catch (error) {
+            throw new DataSetSavePreflightError(error)
+          }
+        }
 
         const viewResult: DataSetSaveChangesViewResult = {
           tableName: view.tableName,
@@ -2345,6 +2386,11 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
       }
 
       if (querySaves.length > 0) {
+        try {
+          for (const {target} of querySaves) assertDraftMatches(saveIntents.get(target.view)?.(false))
+        } catch (error) {
+          throw new DataSetSavePreflightError(error)
+        }
         const selected = querySaves.map(({ target }) => {
           const record = execution.records.find(item => item.view === target.view)
           if (!record || recovering && record.state === 'unknown' && record.dispatch?.matchesUnconfirmed(target.view) !== true) return target

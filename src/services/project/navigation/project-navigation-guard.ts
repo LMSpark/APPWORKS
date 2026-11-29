@@ -1,5 +1,5 @@
 import { getDynamicRouter, getNavHomePath } from '@spark-appworks/spark-app'
-import { START_LOCATION, type RouteLocationNormalized, type NavigationGuardReturn, type RouteLocationRaw, type Router } from 'vue-router'
+import { START_LOCATION, type RouteLocationNormalized, type NavigationGuardReturn, type RouteLocationPathRaw, type RouteLocationRaw, type Router } from 'vue-router'
 import {
   activateLowcodeApplication,
   enterLowcodeApplicationCatalog,
@@ -18,7 +18,7 @@ import {
 
 type ProjectNavigationGuardOptions = {
   /** 在当前路由注册表解析恢复目标，确认其仍有实际匹配记录。 */
-  router: Pick<Router, 'resolve'>
+  router: Pick<Router, 'resolve' | 'options'>
   publicPaths: ReadonlySet<string>
   publicHomePath: string
   isPlatformWorkspacePath: (path: string) => boolean
@@ -31,6 +31,7 @@ type NavigationLocation = { location: RouteLocationRaw; assertCurrent: () => voi
 
 type NavigationIntent = {
   signal: AbortSignal
+  replaceHistoryEntry: boolean
   isCurrent: () => boolean
   assertCurrent: () => void
 }
@@ -73,8 +74,12 @@ export class ProjectNavigationGuard {
 
     const authenticationIsCurrent = lowcodeApi.platform.captureAuthenticationScope()
     const isCurrent = (): boolean => !controller.signal.aborted && authenticationIsCurrent()
+    // A history traversal moves the browser entry before the guard runs. Re-resolve that entry in place.
+    const historyLocation = this.options.router.options.history.location
+    const replaceHistoryEntry = from !== START_LOCATION && to.fullPath !== from.fullPath && historyLocation === to.fullPath
     const intent: NavigationIntent = {
       signal: controller.signal,
+      replaceHistoryEntry,
       isCurrent,
       assertCurrent() {
         if (!isCurrent()) throw new Error('应用导航意图已失效')
@@ -93,21 +98,22 @@ export class ProjectNavigationGuard {
         this.prepared.set(to, { ...prepared, isCurrent })
         return undefined
       }
-      return this.applicationHome(to, projectId, dynamic)
+      const home = this.applicationHome(to, projectId, dynamic)
+      return home && replaceHistoryEntry ? {...home, replace: true} : home
     } catch (cause: unknown) {
       if (!isCurrent()) return false
       throw cause
     }
   }
 
-  private applicationHome(to: RouteLocationNormalized, projectId: string, dynamic: DynamicRouter): RouteLocationRaw | undefined {
+  private applicationHome(to: RouteLocationNormalized, projectId: string, dynamic: DynamicRouter): RouteLocationPathRaw | undefined {
     if (!parseApplicationPathScope(to.path) || stripApplicationPath(to.path).replace(/\//g, '') !== '') return undefined
     const path = dynamic.getApplicationNavTree()?.homePath ?? getNavHomePath()
     const home = this.options.router.resolve(buildApplicationPath({ projectId }, path))
     if (home.path === to.path || resolveExecutionProjectId(home.path) !== projectId || !this.isManagedLocation(home, dynamic)) {
       throw new Error('当前应用没有已登记的可用首页')
     }
-    return { path: home.path, query: { ...to.query, ...home.query }, hash: home.hash || to.hash, replace: true }
+    return { path: home.path, query: { ...to.query, ...home.query }, hash: home.hash || to.hash }
   }
 
   private chooseProject(projectId: string, dynamic: DynamicRouter, intent: NavigationIntent) {
@@ -151,8 +157,9 @@ export class ProjectNavigationGuard {
         receipt.assertCurrent()
       }
       await this.registerProject(projectId, dynamic, assertTargetCurrent)
-      const target = this.applicationHome(to, projectId, dynamic)
-        ?? { path: to.path, query: to.query, hash: to.hash, replace: true }
+      const destination = this.applicationHome(to, projectId, dynamic)
+        ?? { path: to.path, query: to.query, hash: to.hash }
+      const target = intent.replaceHistoryEntry ? {...destination, replace: true} : destination
       if (!this.isManagedLocation(target, dynamic)) throw new Error('目标页面未在当前人的正式导航中登记')
       return { location: target, assertCurrent: assertTargetCurrent }
     } catch (cause: unknown) {

@@ -25,10 +25,15 @@
             "resolve": {
               "type": "object",
               "title": "{ <Name extends keyof RouteMap = string | symbol>(to: RouteLocationAsRelativeTyped<RouteMap, Name>, currentLocation?: RouteLocationNormalizedLoaded): RouteLocationResolved<Name>; (to: RouteLocationAsString | RouteLocationAsRelative | RouteLocationAsPath, currentLocation?: RouteLocationNormalizedLoaded): RouteLocatio..."
+            },
+            "options": {
+              "type": "object",
+              "title": "RouterOptions"
             }
           },
           "required": [
-            "resolve"
+            "resolve",
+            "options"
           ],
           "additionalProperties": false
         },
@@ -118,14 +123,14 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T21:00:24.529Z",
+  "generatedAt": "2026-11-29T07:47:53.000Z",
   "models": {
     "ProjectNavigationGuardOptions": {
       "name": "ProjectNavigationGuardOptions",
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "{\n    /** 在当前路由注册表解析恢复目标，确认其仍有实际匹配记录。 */\n    router: Pick<Router, 'resolve'>;\n    publicPaths: ReadonlySet<string>;\n    publicHomePath: string;\n    isPlatformWorkspacePath: (path: string) => boolean;\n    /** 由仍有效的切换报告原始失败，供界面展示恢复原因。 */\n    reportRecovery: (cause: unknown) => void;\n}",
+        "declarationTypeText": "{\n    /** 在当前路由注册表解析恢复目标，确认其仍有实际匹配记录。 */\n    router: Pick<Router, 'resolve' | 'options'>;\n    publicPaths: ReadonlySet<string>;\n    publicHomePath: string;\n    isPlatformWorkspacePath: (path: string) => boolean;\n    /** 由仍有效的切换报告原始失败，供界面展示恢复原因。 */\n    reportRecovery: (cause: unknown) => void;\n}",
         "members": {
           "attributes": [
             {

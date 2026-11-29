@@ -282,4 +282,67 @@ describe('pageDesign inline delivery',()=>{
       expect(sceneView.hasEditingChanges()||sceneView.dirtyTracking.hasPendingChanges()).toBe(true)
     }finally{owner.dispose()}
   })
+
+  it.each([
+    {withFile: false, withdrawn: true},
+    {withFile: true, withdrawn: true},
+    {withFile: true, withdrawn: false},
+    {withFile: true, withdrawn: false, partial: true},
+  ])('keeps actual scene receipts in inline delivery ($withFile, $withdrawn, $partial)', async ({withFile, withdrawn, partial}) => {
+    const tables = partial ? {Orders: {modelBinding: {modelId: 'orders-model', modelName: 'Orders'}, views: {default: {pageSize: 20}}}} : {}
+    let remote = JSON.stringify({scenarioId: 'SCENE-A', tables}), writes = 0
+    const scenarioViews = {readScope: () => 'scope-A', readText: async () => remote,
+      writeText: async (_id: string, text: string) => {remote = text; writes++}}
+    const owner = createFileOwner({scenarioViews, scenarioDefinitions: loadDefinitions})
+    const reopened = new ProjectWorkspace({projectId: 'APP', blueprint: {}, scenarioViews, scenarioDefinitions: loadDefinitions})
+    try {
+      if (withFile) {
+        await owner.bind('script.js')
+        owner.page.setFileText('script.js', 'independent file')
+      }
+      const scene = await owner.workspace.loadScenarioDefinitions({scenarioId: 'SCENE-A'})
+      const view = scene.getView('DataSpaceLayoutDefinition')!
+      await view.refresh()
+      if (view.loadingError) throw view.loadingError
+      const id = view.getPkKey(view.rows[0]!)!
+      view.updateEditingValue(id, 'modelPositions', {Model: {x: 12, y: 30}})
+      if (withdrawn || partial) {
+        const target = partial ? scene.getView('DataViewDefinition')! : view
+        if (partial) {
+          await target.refresh()
+          if (target.loadingError) throw target.loadingError
+          target.updateEditingValue(target.getPkKey(target.rows[0]!)!, 'pageSize', 37)
+        }
+        const targetId = target.getPkKey(target.rows[0]!)!
+        const save = scene.saveChanges.bind(scene)
+        vi.spyOn(scene, 'saveChanges').mockImplementationOnce(options => {
+          target.discardPendingChanges([targetId])
+          return save(options)
+        })
+      } else {
+        scene.setSaveCompletionHandler(() => {throw Error('工作 Plan 后续处理失败')})
+      }
+
+      const result = await createPageDesignInlineDeliveryPort({autoSave: true})
+        .save({editor: owner.workspace, pageId: 'PAGE', scenarioId: 'SCENE-A', savePageFile: owner.savePageFile})
+      expect(writes).toBe(withdrawn ? 0 : 1)
+      expect(owner.uploads).toHaveBeenCalledTimes(withFile ? 1 : 0)
+      if (withFile) expect(owner.files.get('APP/PAGE/script.js')).toBe('independent file')
+      const independent = await reopened.loadScenarioDefinitions({scenarioId: 'SCENE-A'})
+      const reopenedLayout = independent.getView('DataSpaceLayoutDefinition')!
+      await reopenedLayout.refresh()
+      expect(reopenedLayout.rows[0]?.['modelPositions']).toEqual(withdrawn ? undefined : {Model: {x: 12, y: 30}})
+      if (partial) {
+        const definition = independent.getView('DataViewDefinition')!
+        await definition.refresh()
+        expect(definition.rows[0]?.['pageSize']).toBe(20)
+      }
+      const message = withdrawn ? '场景定义未提交' : partial ? '场景定义保存仅部分确认' : '工作 Plan 后续处理失败'
+      expect(result).toMatchObject({status: 'failed', message: expect.stringContaining(message),
+        artifacts: [
+          ...(withFile ? [{kind: 'page-file', name: 'script.js', status: 'saved'}] : []),
+          {kind: 'scenario-view', name: 'SCENE-A', status: withdrawn ? 'skipped' : partial ? 'dirty' : 'saved'},
+        ]})
+    } finally {reopened.dispose(); owner.dispose()}
+  })
 })

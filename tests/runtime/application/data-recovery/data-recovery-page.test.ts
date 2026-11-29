@@ -360,6 +360,36 @@ it.each(['restore', 'undo'] as const)('verifies a lost %s receipt without replay
   }
 })
 
+it.each(['restore', 'undo'] as const)('preserves the confirmed %s and both failed reads after verifying the original receipt', async action => {
+  const fixture = await recoverySessionFixture()
+  try {
+    fixture.owner.loseNextReceipt()
+    const view = action === 'restore' ? fixture.source : fixture.target
+    await fixture.session[action](view.rows[0]!)
+    const batchId = fixture.dataSet.saveJournal.batchId
+    expect(batchId).toEqual(expect.any(String))
+    expect(fixture.session.pendingVerification).toBe(true)
+
+    const sourceRead = vi.spyOn(fixture.source, 'requestRefresh').mockRejectedValueOnce(new Error('source unavailable'))
+    const targetRead = vi.spyOn(fixture.target, 'requestRefresh').mockResolvedValueOnce({
+      success: false, refreshStatus: 'failed', message: 'registration unavailable',
+    })
+    await fixture.session.verify()
+
+    expect(fixture.dataSet.saveJournal).toMatchObject({batchId, completed: true})
+    expect(fixture.owner.writes).toHaveBeenCalledOnce()
+    expect(fixture.owner.verify).toHaveBeenCalledOnce()
+    expect(fixture.session.pendingVerification).toBe(false)
+    expect(sourceRead).toHaveBeenCalledExactlyOnceWith({defer: false})
+    expect(targetRead).toHaveBeenCalledExactlyOnceWith({defer: false})
+    expect(fixture.session.notice).toBe(action === 'restore' ? '恢复登记已确认' : '撤销恢复登记已确认')
+    expect(fixture.session.message).toContain('待恢复数据（source unavailable）')
+    expect(fixture.session.message).toContain('已恢复数据（registration unavailable）')
+  } finally {
+    fixture.dataSet.destroy()
+  }
+})
+
 it('undoes only the captured recovery status and refreshes after its readback', async () => {
   const fixture = await recoverySessionFixture()
   try {
@@ -419,7 +449,7 @@ it('preserves the confirmed recovery registration when its list cannot be read',
     await fixture.session.restore(fixture.source.rows[0]!)
     expect(fixture.owner.writes).toHaveBeenCalledOnce()
     expect(fixture.session.notice).toBe('恢复登记已确认')
-    expect(fixture.session.message).toBe('恢复记录已确认，列表回读失败：source unavailable')
+    expect(fixture.session.message).toBe('恢复记录已确认，列表回读失败：待恢复数据（source unavailable）')
   } finally {fixture.dataSet.destroy()}
 })
 

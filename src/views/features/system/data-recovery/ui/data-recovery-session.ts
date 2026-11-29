@@ -245,13 +245,20 @@ export class DataRecoverySession {
   private async refreshAfterCommit(operation: RecoveryCommit, followUpError?: Error): Promise<void> {
     if (!this.input.isCurrentTable(operation.tableId)) return
     this.noticeState.value = operation.done
-    const views = [this.input.source, this.input.target]
-    const reads = await Promise.allSettled(views.map(view => view.requestRefresh({defer: false})))
+    const lists = [['待恢复数据', this.input.source], ['已恢复数据', this.input.target]] as const
+    const diagnostics = await Promise.all(lists.map(async ([label, view]) => {
+      try {
+        const result = await view.requestRefresh({defer: false})
+        if (result.refreshStatus === 'read') return undefined
+        return `${label}（${result.message ?? '列表未完成读取'}）`
+      } catch (cause) {
+        return `${label}（${failure(cause)}）`
+      }
+    }))
     if (!this.input.isCurrentTable(operation.tableId)) return
-    const failed = reads.find(read => read.status === 'rejected' || read.value.refreshStatus !== 'read')
-    if (failed) {
-      const reason = failed.status === 'rejected' ? failure(failed.reason) : failed.value.message ?? '列表未完成读取'
-      this.messageState.value = `恢复记录已确认，列表回读失败：${reason}`
+    const failures = diagnostics.filter(message => message !== undefined)
+    if (failures.length > 0) {
+      this.messageState.value = `恢复记录已确认，列表回读失败：${failures.join('、')}`
     } else if (followUpError) {
       this.messageState.value = `恢复记录已确认，后续处理失败：${followUpError.message}`
     }

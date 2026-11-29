@@ -51,6 +51,7 @@ const {viewKey, session, ready, loading, error, reloadBlocked, loadCurrentRoute}
 const reportKey = key('Base_Report'), appKey = key('Base_AppSystemList')
 
 type Dialog = Readonly<{kind: 'create' | 'edit' | 'version' | 'model'; infoId: string | number; reportId?: string | number; epoch: number}>
+type DialogCloseResult = 'abandoned' | Readonly<{modelReadbackError: string | undefined}>
 type DialogControls = Readonly<{invoke: (command: string, row?: DataRow) => void | Promise<void>}>
 const busy = ref(false), message = ref(''), revision = ref(0)
 const dialog = shallowRef<Dialog>()
@@ -145,7 +146,7 @@ function captureDialog(page: PageRuntime, kind: Dialog['kind']) {
       if (!isCurrent() || controls?.owner !== opened) return undefined
       return controls.target.invoke(action, isDataRow(row) ? row : undefined)
     },
-    onClose: (reason?: 'abandoned') => {
+    onClose: (reason?: DialogCloseResult) => {
       if (isCurrent()) return closeDialog(reason)
       return undefined
     },
@@ -212,10 +213,14 @@ const create = () => guarded(async () => {
     throw cause
   }
 })
-async function closeDialog(reason?: 'abandoned'): Promise<void> {
+async function closeDialog(reason?: DialogCloseResult): Promise<void> {
   const original = reason === 'abandoned' ? dialog.value : undefined
   dialog.value = undefined
   controls = undefined
+  if (typeof reason === 'object') {
+    if (reason.modelReadbackError) message.value = `绑定模型已确认；${reason.modelReadbackError}`
+    return
+  }
   await guarded(async () => {
     if (reportViews().some(item => item.hasUnconfirmedSave)) throw new Error(`存在${UNCONFIRMED_HINT}`)
     await Promise.all([view(viewKey.value).refresh(), view(reportKey).refresh()])

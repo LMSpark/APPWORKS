@@ -83,6 +83,11 @@ describe('declared object key order', () => {
     'export type Mapped = { [K in "getDataSet" | "resolveView"]?: boolean };',
     'export type RecordKeys = Record<"getDataSet" | "resolveView", boolean>;',
     'export type SymbolPicked = Pick<Runtime, typeof opaque | "getDataSet" | "resolveView">;',
+    'type BasisForward = "baselineId" | "stageRef" | "scopeRef";',
+    'type BasisReverse = "scopeRef" | "stageRef" | "baselineId";',
+    'type FactSelection = Readonly<{ factId: string; version?: number; baselineId: string; stageRef: unknown }>',
+    'declare function readFact(host: string, input: FactSelection & Pick<{ scopeRef: unknown; purposeRef: unknown; useAt: number }, "scopeRef" | "purposeRef" | "useAt">): void;',
+    'export type ParameterBasis = Omit<Parameters<typeof readFact>[1], "factId" | "version" | "purposeRef" | "useAt">;',
   ].join('\n')
 
   function projectInFreshProgram(seedName: string, targetName: string) {
@@ -119,6 +124,13 @@ describe('declared object key order', () => {
     expect(first.json).toBe(second.json)
     expect(first.keys).toEqual(keys)
     expect(first.required).toEqual(optional === true ? undefined : required ?? keys)
+  })
+  it('keeps declaration order through an omitted function parameter', () => {
+    const first = projectInFreshProgram('BasisForward', 'ParameterBasis')
+    const second = projectInFreshProgram('BasisReverse', 'ParameterBasis')
+    expect(first.json).toBe(second.json)
+    expect(first.keys).toEqual(['baselineId', 'stageRef', 'scopeRef'])
+    expect(first.required).toEqual(first.keys)
   })
 })
 

@@ -3959,7 +3959,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
     }) : DataView.querySaveDispatchBatches(dispatchItems)
     const dispatchObservers = new Map(targets.map(target => [target.view, target.recordDispatch]))
     const previousErrors=new Map(active.map(({view})=>[view,view.mutatingError]))
-    active.forEach(({ view }) => view._trackMutating(1))
+    const started = new Set<DataView>()
     const results = new Map<DataView, CrudResult<SaveChangesData>>()
     const dispatched = new Set<DataView>()
     const returned = new Set<DataView>()
@@ -3967,6 +3967,11 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
     const dispatchOutcomes = new Map<DataView, {state: DataViewSaveDispatchState; receipt?: SaveChangesData}>()
     let failure: Error | null = null
     try {
+      for (const {view} of active) {
+        const previousCount = view._mutatingCount
+        try {view._trackMutating(1)}
+        finally {if (view._mutatingCount > previousCount) started.add(view)}
+      }
       for (const batch of batches) {
         const executor=batch[0]?.executor
         if(!executor)throw new Error('DATA_VIEW_SAVE_OWNER: 实际派发批次缺少原owner')
@@ -4059,7 +4064,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
       throw failure
     } finally {
       active.forEach(({ view, capture }) => {
-        if (view.destroyed) return
+        if (view.destroyed || !started.has(view)) return
         if(dispatched.has(view) && !results.has(view)){
           const originalFailure = view.#unconfirmedQuerySave === capture
             ? view.#unconfirmedQuerySaveFailure?.original

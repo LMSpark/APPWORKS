@@ -132,6 +132,7 @@ AI用途：需要理解 renderer table 的实际渲染结构、slot/toolbar/状�
     <DisplayPagination
       v-if="showPagination"
       class="renderer-table-pagination"
+      :disabled="viewQueryFailed"
       background
       :layout="props.pagination?.showJumper === false ? 'total, sizes, prev, pager, next' : 'total, sizes, prev, pager, next, jumper'"
       :page-sizes="props.pagination?.pageSizes ?? [10, 20, 50, 100]"
@@ -354,7 +355,7 @@ const tableQuerySorting = computed(() => {
   if (!dataState.supportsQuerySorting.value) return false
   if (dataState.resultReplacementBlocked.value || dataState.mutating.value) return false
   const state = dataState.requestState.value
-  if (state === RequestState.Preparing || state === RequestState.Loading) return false
+  if (state === RequestState.Preparing || state === RequestState.Loading || viewQueryFailed.value) return false
   return dataState.loadingError.value === null
 })
 provide(TABLE_COLUMN_SORTING_KEY, tableQuerySorting)
@@ -595,7 +596,7 @@ async function handleSortChange({ prop, order }: { prop: string | null, order: E
   // el-table.sort() 回放视图排序时同样触发 sort-change；与视图一致即无变化，否则会与回退互相触发形成微任务死循环。
   const current = viewNativeSort(view)
   if (prop && order ? current?.prop === prop && current.order === order : current === null) return
-  if (dataState.resultReplacementBlocked.value) {
+  if (!tableQuerySorting.value) {
     await restoreNativeTableSort()
     return
   }

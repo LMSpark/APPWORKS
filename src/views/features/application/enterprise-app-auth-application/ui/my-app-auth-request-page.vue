@@ -97,6 +97,7 @@ const rendererHost = computed(() => {
     if (command === 'requests.apply' && !busy.value) {
       applyMounted.value = true
       applyOpen.value = true
+      await applyContent.value?.reopen()
     }
     if (command === 'requests.cancel' && isDataRow(input)) await operate(input, cancel)
     if (command === 'requests.reapply' && isDataRow(input)) await operate(input, reapply)

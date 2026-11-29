@@ -227,13 +227,36 @@ function assertEditTarget(view: DataView, edit: DatabaseCatalogDbEditState): Dat
 }
 
 async function commit(dataSet: DataSet, view: DataView, edit: DatabaseCatalogDbEditState): Promise<void> {
-  if (edit.savedId === undefined) {
-    const result = await dataSet.saveChanges({views: [{tableName: view.tableName, viewId: view.viewId, ids: [edit.id]}]})
-    if (!result.success) throw new Error(result.message ?? '数据库保存失败')
-    const receipt = result.data?.viewResults.find(item => item.tableName === view.tableName && item.viewId === view.viewId)
-    edit.savedId = receipt?.createdIdentities?.find(item => item.submittedId === edit.id)?.savedId ?? edit.id
+  if (edit.mode === 'edit' && view.hasUnconfirmedSave) {
+    const {batchId, views} = dataSet.saveJournal
+    const original = views.find(item => item.tableName === view.tableName && item.viewId === view.viewId && item.state === 'unknown')
+    if (!batchId || original?.ids.length !== 1 || original.ids[0] !== edit.id) throw new Error('原数据库编辑批次或记录已变化')
+    const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: []})
+    if (result.settlement !== 'confirmed') throw result.verificationError ?? result.journal.originalError ?? new Error('原数据库编辑未确认')
+    edit.savedId = edit.id
+    if (view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) return
   }
-  const id = edit.savedId
+  if (edit.savedId === undefined) {
+    if (edit.mode === 'edit') {
+      const receipt = await dataSet.saveRecord(view, edit.id)
+      edit.savedId = edit.id
+      if (receipt.followUpError) throw new Error(`编辑已确认，后续处理失败：${receipt.followUpError.message}`, {cause: receipt.followUpError})
+    } else {
+      const result = await dataSet.saveChanges({views: [{tableName: view.tableName, viewId: view.viewId, ids: [edit.id]}]})
+      if (!result.success) throw new Error(result.message ?? '数据库保存失败')
+      const receipt = result.data?.viewResults.find(item => item.tableName === view.tableName && item.viewId === view.viewId)
+      edit.savedId = receipt?.createdIdentities?.find(item => item.submittedId === edit.id)?.savedId ?? edit.id
+    }
+  }
+  try {
+    await readSavedDatabase(view, edit.savedId)
+  } catch (cause) {
+    if (edit.mode === 'add') throw cause
+    throw new Error(`编辑已确认，目录回读失败：${cause instanceof Error ? cause.message : String(cause)}`, {cause})
+  }
+}
+
+async function readSavedDatabase(view: DataView, id: string | number): Promise<void> {
   await view.refresh()
   if (view.loadingError) throw view.loadingError
   if (view.rows.some(row => view.getPkKey(row) === id)) return

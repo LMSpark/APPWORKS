@@ -115,21 +115,30 @@ function openDesign(codeDesignId: string, create: boolean): void {
 }
 async function refreshCatalog(): Promise<void> {
   if (catalogLocked.value || !view.value) return
-  try {await view.value.refresh()}
-  catch (cause) {error.value = cause instanceof Error ? cause.message : String(cause)}
+  await readCatalog()
 }
-async function closeDesign(open: boolean, discarded = false): Promise<void> {
-  if (open || designPage.value?.unconfirmed || (discarded ? designPage.value?.hasPending : designPending.value)) return
-  const own = generation
+async function readCatalog(saved = false): Promise<void> {
+  const own = generation, current = view.value
+  if (!current) return
+  error.value = ''
+  try {
+    const result = await current.requestRefresh({defer: false})
+    if (result.refreshStatus !== 'read') throw new Error(result.message ?? '目录读取未完成')
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : String(cause)
+    if (active && own === generation && view.value === current) error.value = saved ? `保存已确认，目录回读失败：${message}` : message
+  }
+}
+async function closeDesign(open: boolean, reason?: 'saved' | 'discarded'): Promise<void> {
+  if (open || designPage.value?.unconfirmed || (reason === 'discarded' ? designPage.value?.hasPending : designPending.value)) return
   designTarget.value = undefined
-  try {await view.value?.refresh()}
-  catch (cause) {if (active && own === generation) error.value = cause instanceof Error ? cause.message : String(cause)}
+  await readCatalog(reason === 'saved')
 }
-async function savedDesign(): Promise<void> {await closeDesign(false)}
+async function savedDesign(): Promise<void> {await closeDesign(false, 'saved')}
 async function discardDesign(): Promise<void> {
   if (designPage.value?.busy || designPage.value?.unconfirmed) return
   if (designPage.value?.discardChanges() !== true) return
-  await closeDesign(false, true)
+  await closeDesign(false, 'discarded')
 }
 watch(scenarioId, async id => {
   const own = ++generation

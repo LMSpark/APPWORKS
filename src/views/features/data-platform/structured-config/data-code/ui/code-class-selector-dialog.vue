@@ -37,6 +37,7 @@ import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {buildDataViewKey, parseDataViewKey, RequestState, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererDialog, RendererTable, useSparkComponent} from '@spark-appworks/spark-component'
 import {codeNodeTypeLabel, saveCodeClasses, selectCodeClass} from '@/platform-adapters/resources/structured-config/data-code/design-ops'
+import {readCodeRuleBusinessTable} from '@/platform-adapters/resources/structured-config/data-code/rule-target'
 import CodeClassEditDialog from './code-class-edit-dialog.vue'
 const props = defineProps<{dataViewKey: string; nodeId: string | number}>()
 const emit = defineEmits<{close: []}>()
@@ -71,10 +72,8 @@ function editClass(): void {
   if (!ready.value || busy.value || unconfirmed.value) return
   try {
     const view = assertTarget(), row = view.currentRow, classId = row ? view.getPkKey(row) : undefined
-    const main = view.dataSet?.getView('Base_CodeDesign'), owner = main?.currentRow
-    if (classId === undefined || !owner || main?.fieldAccess(owner, 'BusTableRowid').read !== 'visible') throw new Error('缺少分类或业务表身份')
-    const busTableRowid = owner['BusTableRowid']
-    if (typeof busTableRowid !== 'string' || !busTableRowid) throw new Error('当前设计未选择业务表')
+    if (classId === undefined || !view.dataSet) throw new Error('缺少分类或业务表身份')
+    const busTableRowid = readCodeRuleBusinessTable(view.dataSet, target.nodeId)
     editing.value = {classId, busTableRowid}
   } catch (cause) {error.value = cause instanceof Error ? cause.message : String(cause)}
 }
@@ -82,12 +81,13 @@ async function addClass(): Promise<void> {
   if (!ready.value || busy.value || unconfirmed.value) return
   acting.value = true; error.value = ''
   try {
-    const view = assertTarget(), main = view.dataSet?.getView('Base_CodeDesign'), owner = main?.currentRow
+    const view = assertTarget(), dataSet = view.dataSet
+    if (!dataSet) throw new Error('分类目录数据空间已释放')
+    const busTableRowid = readCodeRuleBusinessTable(dataSet, target.nodeId)
+    const main = dataSet.getView('Base_CodeDesign'), owner = main?.currentRow
     const ownerId = owner ? main?.getPkKey(owner) : undefined, row = ownerId === undefined ? owner : main?.getEditingRow(ownerId) ?? owner
-    if (!owner || main?.hasUnconfirmedSave || main?.fieldAccess(owner, 'BusTableRowid').read !== 'visible'
-      || main.fieldAccess(owner, 'BusTableName').read !== 'visible' || typeof row?.['BusTableRowid'] !== 'string' || !row['BusTableRowid']
-      || typeof row['BusTableName'] !== 'string' || !row['BusTableName'].trim()) throw new Error('当前设计缺少可读业务表身份或名称')
-    const busTableRowid = row['BusTableRowid']
+    if (!owner || main?.fieldAccess(owner, 'BusTableName').read !== 'visible'
+      || typeof row?.['BusTableName'] !== 'string' || !row['BusTableName'].trim()) throw new Error('当前设计缺少可读业务表名称')
     const added = await view.addRow({Name: '', TableRowid: '', TableName: '', TextFieldName: '', ValueFieldName: '',
       BusFilterField: '', BusTableName: row['BusTableName'], description: ''})
     const classId = view.getPkKey(added)

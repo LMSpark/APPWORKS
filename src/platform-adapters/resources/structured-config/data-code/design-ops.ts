@@ -2,13 +2,82 @@
  * @module app:lowcode/resources/structured-config/data-code/design-ops
  * 编码定义的领域编译与提交范围；查询、草稿、权限及提交仍由正式DataSet/DataView负责。
  */
-import type {DataRow, DataSet, DataView} from '@spark-appworks/spark-data'
+import type {CrudResult, DataRow, DataSet, DataSetSaveChangesResult, DataView} from '@spark-appworks/spark-data'
 
 const SCENE = '868E62F90DB8118C74CDC9F6BCA61157'
 const text = (value: unknown): string => String(value ?? '').trim()
 function editableRow(view: DataView, row: DataRow): DataRow {
   const key = view.getPkKey(row)
   return key === undefined ? row : view.getEditingRow(key) ?? row
+}
+
+async function settleCodeSave(dataSet: DataSet, views: readonly DataView[]): Promise<CrudResult<DataSetSaveChangesResult>> {
+  const original = dataSet.saveJournal
+  const {batchId, currentRecoverableAction: action} = original
+  if (batchId && !original.completed) {
+    if (original.views.some(item => !views.some(view => view.tableName === item.tableName && view.viewId === item.viewId))) {
+      throw new Error('请从原编码保存入口处理未完成的批次')
+    }
+    if (action === 'verify-original-receipt') {
+      const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: views, readbackViews: []})
+      if (result.settlement === 'confirmed') return {success: true}
+      if (result.settlement === 'pending') throw new Error('原回执已核验，仍有待提交项，请再次确认保存')
+      const error = result.verificationError ?? result.journal.originalError ?? new Error('原编码保存结果尚未完整确认')
+      if (result.settlement === 'unknown') throw error
+      dataSet.releaseSettledSaveJournal(batchId)
+      throw new Error(result.settlement === 'partial' ? `部分变更已确认：${error.message}` : `原保存明确未生效：${error.message}`, {cause: error})
+    }
+    if (action !== 'continue-phase') throw new Error('请先处理原编码保存批次')
+  }
+
+  const continuing = batchId !== null && action === 'continue-phase'
+  let attemptId: string | null = null
+  let result: CrudResult<DataSetSaveChangesResult> | undefined
+  try {
+    if (continuing) {
+      attemptId = batchId
+      result = (await dataSet.continueSaveJournal()).results.at(-1)
+    } else {
+      const saving = dataSet.saveChanges({views: views.map(({tableName, viewId}) => ({tableName, viewId}))})
+      const next = dataSet.saveJournal.batchId
+      if (next !== batchId) attemptId = next
+      result = await saving
+    }
+  } catch (cause) {
+    const journal = dataSet.saveJournal
+    if (attemptId && journal.batchId === attemptId) {
+      const message = cause instanceof Error ? cause.message : String(cause)
+      if (journal.currentRecoverableAction === 'discard-not-applied') {
+        if (journal.views.some(view => view.state === 'pending')) dataSet.abandonPreparedSaveJournal(attemptId)
+        else dataSet.releaseSettledSaveJournal(attemptId)
+      } else if (journal.currentRecoverableAction === 'continue-phase' && message.startsWith('DATA_SET_SAVE_JOURNAL_CHANGED:')) {
+        dataSet.abandonPreparedSaveJournal(attemptId)
+        throw new Error('原待提交草稿已变化，请重新确认保存', {cause})
+      }
+      if (journal.views.some(view => view.state === 'applied')) {
+        throw new Error(`部分变更已确认：${message}`, {cause})
+      }
+    }
+    throw cause
+  }
+  if (!result) throw new Error('原编码保存未取得提交回执')
+  const journal = dataSet.saveJournal
+  if (attemptId && journal.batchId === attemptId && journal.currentRecoverableAction === 'discard-not-applied'
+    && !journal.views.some(view => view.state === 'pending')) dataSet.releaseSettledSaveJournal(attemptId)
+  return confirmCodeSave(result)
+}
+
+function confirmCodeSave(result: CrudResult<DataSetSaveChangesResult>): CrudResult<DataSetSaveChangesResult> {
+  const receipt = result.data
+  const confirmed = receipt?.viewResults.some(view => view.createdCount + view.savedCount + view.deletedCount > 0)
+  if (!result.success || !receipt || receipt.failedCount || receipt.failedEditingRows) {
+    const error = result.error ?? new Error(result.message ?? '编码保存未完整确认')
+    if (confirmed) throw new Error(`部分变更已确认：${error.message}`, {cause: error})
+    throw error
+  }
+  if (!confirmed) throw new Error('本次未提交变更')
+  if (receipt.followUpError) throw new Error(`保存已确认，后续处理失败：${receipt.followUpError.message}`, {cause: receipt.followUpError})
+  return result
 }
 /** @param dataSet 本次编码设计实例。 @param value 节点类型值。 @returns 当前获准读取的类型标题，未解析时为空。 */
 export function codeNodeTypeLabel(dataSet: DataSet, value: unknown): string {
@@ -62,7 +131,7 @@ export async function saveCodeClasses(dataSet: DataSet) {
       if (typeof value !== 'string' || !value.trim()) throw new Error(`${label}不能为空`)
     }
   }
-  return dataSet.saveChanges({views: [{tableName: 'Base_CodeClassTable', viewId: 'default'}]})
+  return settleCodeSave(dataSet, [view])
 }
 
 /**
@@ -110,7 +179,7 @@ export async function saveCodingSequences(dataSet: DataSet) {
     const id = view.getPkKey(row)
     if (id !== undefined && (view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id))) sequenceValues(view, editableRow(view, row))
   }
-  return dataSet.saveChanges({views: [{tableName: 'Base_CodingSequence', viewId: 'default'}]})
+  return settleCodeSave(dataSet, [view])
 }
 
 /**
@@ -145,8 +214,9 @@ export async function saveDataCodeDesign(dataSet: DataSet) {
   if (main.rows.length !== 1 || mainRow === undefined) throw new Error('当前应用下未找到唯一编码设计')
   const mainKey = main.getPkKey(mainRow)
   if (mainKey === undefined) throw new Error('编码设计缺少正式主键')
-  const views = [{tableName: 'Base_CodeDesign', viewId: 'default'}, {tableName: 'Base_CodeNodeDesign', viewId: 'default'}]
-  if (main.hasUnconfirmedSave || nodes.hasUnconfirmedSave) return dataSet.saveChanges({views})
+  const views = [main, nodes]
+  const journal = dataSet.saveJournal
+  if (journal.batchId && !journal.completed) return settleCodeSave(dataSet, views)
   if (nodes.hasEditingChanges() || nodes.dirtyTracking.hasPendingChanges()) {
     const effective = nodes.rows.map(row => editableRow(nodes, row))
     const writes: Array<{id: string | number; value: string}> = []
@@ -176,5 +246,5 @@ export async function saveDataCodeDesign(dataSet: DataSet) {
     for (const write of writes) nodes.updateEditingValue(write.id, 'CodeNodeDesignJson', write.value)
     main.updateEditingValue(mainKey, 'CodeDescription', description)
   }
-  return dataSet.saveChanges({views})
+  return settleCodeSave(dataSet, views)
 }

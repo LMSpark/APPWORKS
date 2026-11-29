@@ -4,9 +4,8 @@
  * 边界：不持候选草稿、不提交设计、不绕过资源unknown与目标守卫。
  * AI用途：原生弹窗只绑定这两个视图；宿主按DataSet复用本实例。
  */
-import type { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { createCodeInitializationView, type CodeInitializationClient } from '@/platform-adapters/api'
-import {ensureDataSetStaticInputTable,type DataSet,type DataView} from '@spark-appworks/spark-data'
+import {ensureDataSetStaticInputTable,type CrudResult,type DataSet,type DataSetSaveChangesResult,type DataSpaceRuntimeApi,type DataView} from '@spark-appworks/spark-data'
 import {getCodeInitializationPlan,type CodeInitializationPlan} from './initialization-plan'
 import {resolveCodeInitializationDate,type InitializationDate} from './initialization-date'
 
@@ -49,5 +48,27 @@ export class CodeInitializationWorkspace {
   async reload():Promise<void>{this.currentPlan();await this.view.refresh();if(this.view.loadingError)throw this.view.loadingError}
   cancel():void {this.currentPlan();this.view.discardPendingChanges()}
   assertClose():void {if(this.view.hasUnconfirmedSave||this.view.hasEditingChanges()||this.view.dirtyTracking.hasPendingChanges())throw new Error('请先保存或明确取消初始化修改')}
-  save(){this.currentPlan();return this.options.dataSet.saveChanges({views:[{tableName:this.view.tableName,viewId:this.view.viewId}]})}
+  async save(): Promise<CrudResult<DataSetSaveChangesResult>> {
+    this.currentPlan()
+    const {dataSet}=this.options, view=this.view
+    if (view.hasUnconfirmedSave) {
+      const {batchId}=dataSet.saveJournal
+      if (!batchId) throw new Error('初始化缺少原保存批次')
+      const result=await dataSet.verifySaveJournalAndRead({batchId,receiptViews:[view],readbackViews:[]})
+      if (result.settlement==='confirmed') return {success:true}
+      const cause=result.verificationError??result.journal.originalError
+      if (result.settlement==='not-applied') {
+        dataSet.releaseSettledSaveJournal(batchId)
+        throw new Error('原初值保存明确未生效，已保留草稿，请重新确认保存',{cause})
+      }
+      throw cause??new Error('初值原保存批次尚未完整确认')
+    }
+
+    const result=await dataSet.saveView(view)
+    if (result.state==='confirmed') return {success:true,data:result.receipt}
+    if (result.state==='not-submitted') throw new Error('本次未提交初值变更')
+    if (result.state==='partial') throw new Error(`部分初值已确认：${result.error.message}`,{cause:result.error})
+    if (result.state==='follow-up-failed') throw new Error(`初值已确认，后续处理失败：${result.error.message}`,{cause:result.error})
+    throw result.error
+  }
 }

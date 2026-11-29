@@ -150,12 +150,36 @@ describe('logic-view list page', () => {
       await wrapper.findAll('button').find(b => b.text() === '保存目录')!.trigger('click'); await flushPromises()
       expect(http.saves).toHaveLength(1)
       expect(wrapper.findAll('button').find(b => b.text() === '取消')!.attributes('disabled')).toBeDefined()
+      const ds=wrapper.getComponent(SparkPageRenderer).props('pageRuntime')!.getDataSet(LowcodeLogicView.navigationScenarioId)!
+      const save=vi.spyOn(ds,'saveChanges'),verify=vi.spyOn(ds,'verifySaveJournalAndRead')
       await wrapper.findAll('button').find(b => b.text() === '核验目录保存结果')!.trigger('click'); await flushPromises()
+      expect(save).not.toHaveBeenCalled()
+      expect(verify).toHaveBeenCalledOnce()
       expect(http.saves).toHaveLength(1)
       expect(http.records['Base_DataViewList']).toHaveLength(2)
       expect(wrapper.findComponent(RendererForm).exists()).toBe(false)
       expect(wrapper.findAll('button').find(b => b.text() === '核验目录保存结果')).toBeUndefined()
     } finally {wrapper.unmount()}
+  })
+
+  it.each(['create','edit'] as const)('leaves the directory editor open when %s is withdrawn before dispatch',async mode=>{
+    const {wrapper}=await openList()
+    try{
+      if(mode==='edit')await wrapper.getComponent(RendererTable).get('.el-table__body .el-table__row').trigger('click')
+      await flushPromises()
+      await wrapper.findAll('button').find(item=>item.text()===(mode==='create'?'新增视图':'编辑视图'))!.trigger('click');await flushPromises()
+      const form=wrapper.getComponent(RendererForm)
+      await form.findAllComponents(FieldText).find(field=>field.props('field')==='name')!.get('input').setValue('撤回目录草稿')
+      if(mode==='create')form.getComponent(FieldSelect).getComponent(ElSelect).vm.$emit('update:modelValue','APP')
+      await flushPromises()
+      const ds=wrapper.getComponent(SparkPageRenderer).props('pageRuntime')!.getDataSet(LowcodeLogicView.navigationScenarioId)!
+      const save=ds.saveChanges.bind(ds)
+      vi.spyOn(ds,'saveChanges').mockImplementationOnce(options=>{ds.getView('Base_DataViewList')!.discardPendingChanges();return save(options)})
+      await wrapper.findAll('button').find(item=>item.text()==='保存目录')!.trigger('click');await flushPromises()
+      expect(http.saves).toEqual([])
+      expect(wrapper.findComponent(RendererForm).exists()).toBe(true)
+      expect(document.body.textContent).toContain('原记录没有已确认的保存回执')
+    }finally{wrapper.unmount()}
   })
 
   it('creates the catalog record before design navigation and saves only that native row', async () => {

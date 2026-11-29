@@ -105,6 +105,53 @@ async function open(options: OpenOptions = {}) {
 }
 
 describe('维度规则页面入口与生命周期', () => {
+  it.each([
+    ['Bil_Dimension_Definition','维度定义','D1','withdrawn'],
+    ['Bil_Dimension_Biz_Category','业务分类','C1','withdrawn'],
+    ['Bil_Dimension_Definition','维度定义','D1','unknown'],
+    ['Bil_Dimension_Biz_Category','业务分类','C1','unknown'],
+  ] as const)('%s separates deletion dispatch and receipt (%s %s %s)',async (table,tab,id,outcome)=>{
+    const f=await open({tab,prepare:fixture=>{
+      fixture.http.records[table]=table==='Bil_Dimension_Definition'
+        ? [{id,definition_code:'cost',definition_name:'成本'}]
+        : [{rowid:id,biz_category_code:'unused',biz_category_name:'未引用分类'}]
+    }}),view=f.dataSet.getView(table)!
+    const begin=async()=>{
+      const rendered=f.wrapper.findAllComponents(RendererTable).find(item=>item.props('dataViewKey')?.endsWith(`@${table}@default`))!
+      const action=rendered.props('actions')?.children?.find(item=>typeof item==='object'&&item?.props?.['label']==='删除')
+      const row=view.rows.find(item=>view.getPkKey(item)===id)
+      if(!row||typeof action!=='object'||typeof action.props?.['onClick']!=='function')throw new Error('缺少原单键删除入口')
+      action.props['onClick'](row);await flushPromises()
+      const confirm=[...document.querySelectorAll<HTMLButtonElement>('.el-message-box__btns button')].reverse().find(button=>button.textContent?.trim()==='确定')!
+      confirm.click();await flushPromises()
+    }
+    if(outcome==='withdrawn'){
+      const original=f.dataSet.saveChanges.bind(f.dataSet)
+      vi.spyOn(f.dataSet,'saveChanges').mockImplementationOnce(options=>{view.discardPendingChanges([id]);return original(options)})
+      await begin()
+      expect(f.http.saves).toEqual([])
+      expect(f.wrapper.text()).not.toContain('删除成功')
+      expect(f.wrapper.text()).toContain('原记录没有已确认的保存回执')
+      return
+    }
+    f.http.failAfterWrite=true
+    await begin()
+    expect(view.hasUnconfirmedSave,f.wrapper.text()).toBe(true)
+    expect(f.instance.isDirty).toBe(true)
+    f.http.beforeDefinitionRead=async name=>{
+      if(name!==table)return
+      delete f.http.beforeDefinitionRead
+      f.http.beforeDefinitionRead=async next=>{if(next===table)throw new Error('目录暂不可读')}
+    }
+    const save=vi.spyOn(f.dataSet,'saveChanges')
+    await f.click('核验目录删除结果')
+    expect(save).not.toHaveBeenCalled()
+    expect(view.hasUnconfirmedSave).toBe(false)
+    expect(f.wrapper.text()).toContain('删除已确认，但目录回读失败')
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.http.records[table]?.some(row=>(row['id']??row['rowid'])===id)).toBe(false)
+    delete f.http.beforeDefinitionRead
+  })
   it('实际标准表行按钮传递原生行并打开事件锚点所属应用节点', async () => {
     vi.stubGlobal('ResizeObserver', class {observe() {} unobserve() {} disconnect() {}})
     const f = await open({realRender: true, preload: false, tab: '事件合同', prepare: fixture => {

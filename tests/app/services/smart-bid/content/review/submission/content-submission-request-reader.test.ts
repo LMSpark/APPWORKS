@@ -23,18 +23,22 @@ it('reads a fixed original request and rejects payload drift despite an unchange
  }}})
  const view=ds.getView('SubmissionAttempt','originalRequest')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'SubmissionAttempt'})
  let rows:typeof row[]=[]
- view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+ const save=vi.fn(async()=>{throw Error('NO_WRITE')})
+ view.bindQueryExecutor({save,executeQuery:async()=>new DataSpaceQueryContext({
   identity:table.identity,scope:'q',readScope:()=> 'q',snapshot:table.applyResult({Result:{primaryKeyField:'id',
    data:{Count:rows.length,Items:rows.map(item=>({...item,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}))}}}),
  })})
  const eventView=ds.getView('SubmissionAttempt','originalEvents')
  if(!eventView)throw Error('TEST_SUBMISSION_EVENT_VIEW_REQUIRED')
  const eventTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'SubmissionAttempt'})
- const executeEvents=vi.fn(async()=>new DataSpaceQueryContext({
-  identity:eventTable.identity,scope:'events',readScope:()=> 'events',snapshot:eventTable.applyResult({Result:{primaryKeyField:'id',
-   data:{Count:1,Items:[{...originalEvents,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}}),
- }))
- eventView.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:executeEvents})
+ let eventRowVisible=true
+ const executeEvents=vi.fn(async()=>{
+  const items=eventRowVisible?[{...originalEvents,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]:[]
+  return new DataSpaceQueryContext({identity:eventTable.identity,scope:'events',readScope:()=> 'events',
+   snapshot:eventTable.applyResult({Result:{primaryKeyField:'id',data:{Count:items.length,Items:items}}}),
+  })
+ })
+ eventView.bindQueryExecutor({save,executeQuery:executeEvents})
  const host={runtime:{resolveView:(key:string)=>key==='S@SubmissionAttempt@originalRequest'?view:
   key==='S@SubmissionAttempt@originalEvents'?eventView:undefined},
   scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
@@ -67,9 +71,15 @@ it('reads a fixed original request and rejects payload drift despite an unchange
   rows=[{...row,requestDigest:combinedDigest,requestPayload:combinedPayload}]
   originalEvents.requestDigest=combinedDigest
   Object.assign(event,{channelId:'PORTAL',requestDigest:combinedDigest})
-  originalEvents.combinedWithdrawalTarget=combinedPayload.combinedWithdrawalTarget
   const readCombined=()=>page.invoke('content.submission.readOriginal',{...original,requestDigest:combinedDigest},signal)
+  eventRowVisible=false
+  await expect(readCombined()).resolves.toMatchObject({status:'UNKNOWN',registered:true,
+   combinedWithdrawalTarget:'WITHDRAW_TARGET',newDelivery:null,oldWithdrawal:null})
+  eventRowVisible=true
+  await expect(readCombined()).rejects.toThrow('SUBMISSION_PAGE_WITHDRAWAL_SCOPE')
+  originalEvents.combinedWithdrawalTarget=combinedPayload.combinedWithdrawalTarget
   await expect(readCombined()).resolves.toMatchObject({status:'PARTIAL',newDelivery:{evidenceRef:'EVENT'},oldWithdrawal:null})
+  expect(save).not.toHaveBeenCalled()
   for(const script of [page13,page14])expect(script.trim()).toBe('')
  }finally{ds.destroy()}
 })

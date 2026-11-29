@@ -337,14 +337,16 @@ export function createContentSubmissionScriptHost<Runtime extends Pick<PageRunti
    const original=await readRegisteredSubmissionRequest(host,{projectId,attemptRef,requestKey,requestDigest})
    original.assertCurrent()
    if(original.state==='UNKNOWN')return Object.freeze({status:'UNKNOWN' as const,registered:false,assertCurrent:original.assertCurrent})
-   const {lotId,subjectId,channelId}=original
+   const {lotId,subjectId,channelId,combinedWithdrawalTarget}=original
    const exact=Object.freeze({projectId,attemptRef,requestDigest,lotId,subjectId,channelId})
    const source=await readRegisteredSubmissionEvents(host,exact)
    original.assertCurrent()
-   if((source.combinedWithdrawalTarget??null)!==original.combinedWithdrawalTarget)
+   if(source.recordFound&&(source.combinedWithdrawalTarget??null)!==combinedWithdrawalTarget)
     throw Error('SUBMISSION_PAGE_WITHDRAWAL_SCOPE')
-   const result=recoverSubmissionAttempt(exact,{...source,assertCurrent:()=>{original.assertCurrent();source.assertCurrent()}})
-   return Object.freeze({...result,registered:true,combinedWithdrawalTarget:original.combinedWithdrawalTarget})
+   const result=recoverSubmissionAttempt(exact,{events:source.events,
+    ...(combinedWithdrawalTarget===null?{}:{combinedWithdrawalTarget}),
+    assertCurrent:()=>{original.assertCurrent();source.assertCurrent()}})
+   return Object.freeze({...result,registered:true,combinedWithdrawalTarget})
   },
  }
 }

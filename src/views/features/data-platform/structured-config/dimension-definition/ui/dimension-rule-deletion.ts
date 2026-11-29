@@ -110,6 +110,14 @@ export async function submitRuleDeletion(state: DimensionRuleDeletion): Promise<
   const phases = [...(children.length ? [{views: selectors(children)}] : []), {views: selectors([rule])}]
   state.phase = 'pending'
   try {
+    const original = state.dataSet.saveJournal
+    const applied = original.batchId === state.batchId ? original.views.filter(view => view.state === 'applied') : []
+    for (const target of state.targets) {
+      const confirmed = applied.find(view => view.tableName === target.view.tableName && view.viewId === target.view.viewId)
+      if (target.ids.some(id => !target.view.dirtyTracking.isPendingDelete(id) && !confirmed?.ids.includes(id))) {
+        throw new Error('规则删除的原目标已撤回，本次未提交')
+      }
+    }
     const prepared = state.dataSet.prepareSaveJournalPhases(phases)
     if (!prepared.batchId) throw new Error('规则删除没有有效保存批次')
     state.batchId=prepared.batchId
@@ -134,11 +142,20 @@ export async function verifyRuleDeletion(state: DimensionRuleDeletion): Promise<
   }
   state.phase = 'pending'
   try {
-    const response = await state.dataSet.saveChanges({views: selectors(unresolved)})
+    if (!state.batchId) throw new Error('规则删除缺少原保存批次')
+    const result = await state.dataSet.verifySaveJournalAndRead({
+      batchId: state.batchId, receiptViews: unresolved.map(target => target.view), readbackViews: [],
+    })
     assertCurrent(state)
-    if (!response.success) throw new Error('原删除未全部确认')
+    if (result.settlement === 'unknown') throw result.verificationError ?? state.failure
     state.failure = undefined
-    if (state.targets.some(target => target.ids.some(id => target.view.dirtyTracking.hasPendingChanges(id)))) {
+    if (result.settlement === 'not-applied' || result.settlement === 'partial') {
+      state.phase = 'continue'
+      state.message = '原删除尚有未生效目标，可继续删除或放弃本地修改'
+      return
+    }
+    if (result.settlement === 'pending'
+      || state.targets.some(target => target.ids.some(id => target.view.dirtyTracking.hasPendingChanges(id)))) {
       state.phase = 'continue'
       state.message = '原删除阶段已确认，剩余删除须由用户明确继续'
       return

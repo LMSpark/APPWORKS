@@ -984,3 +984,48 @@ it('reports a zero-dispatch version deletion and independent readback failure', 
   const reopened = await readPersistedReport(scenario, f.http)
   expect(reopened.versions.rows.map(row => row['rowid'])).toEqual(['V1', 'V2'])
 })
+
+it.each(['readable', 'confirmed', 'partial'] as const)('AW-03 model binding settles the original receipt and readback (%s)', async mode => {
+  const f = await open()
+  await seed(f)
+  await rowAction(f, '模型', infoRow(f))
+  const picker = f.runtime.resolveView(`${scenario}@Base_DataSet@picker`)
+  await vi.waitFor(() => expect(picker?.rows).toHaveLength(2))
+  const choose = f.wrapper.findAllComponents(RendererTable).at(1)?.props('onRowClick')
+  const target = picker?.rows.find(row => row['rowid'] === 'D2')
+  if (!choose || !target) throw Error('Missing model picker')
+  await choose(target, undefined, undefined, {cancel: false})
+  await flushPromises()
+  const submit = f.dataSet.saveChanges.bind(f.dataSet)
+  if (mode === 'partial') vi.spyOn(f.dataSet, 'saveChanges').mockImplementationOnce(options => {
+    f.info.discardPendingChanges(['R1'])
+    return submit(options)
+  })
+  let readbacks = 0
+  f.http.beforeDefinitionRead = async table => {
+    if (table === 'Base_ReportInfo' && f.http.saves.length > 0) {
+      readbacks++
+      if (mode !== 'readable') throw Error('隔离夹具回读失败')
+    }
+  }
+  try {
+    await f.click('确定')
+    const expected = mode === 'partial' ? ['Base_Report'] : ['Base_ReportInfo', 'Base_Report']
+    await vi.waitFor(() => expect(f.http.saves.map(save => save.table).sort()).toEqual(expected.sort()))
+    await flushPromises()
+    expect(f.http.records['Base_ReportInfo']?.[0]?.['version_dataid']).toBe(mode === 'partial' ? 'D1' : 'D2')
+    expect(f.http.records['Base_Report']?.find(row => row['rowid'] === 'V1')?.['DataFormID']).toBe('D2')
+    if (mode === 'partial') expect(document.body.textContent).toContain('报表保存仅部分确认')
+    expect.soft(readbacks).toBe(1)
+    if (mode === 'readable') {
+      expect.soft(document.body.textContent).not.toContain('隔离夹具回读失败')
+      expect.soft(f.wrapper.findAllComponents(RendererDialog).some(dialog => dialog.props('title') === '选择模型')).toBe(false)
+    } else expect.soft(document.body.textContent).toContain('隔离夹具回读失败')
+    if (mode === 'confirmed') expect.soft(document.body.textContent).toContain('绑定模型已确认')
+  } finally {
+    delete f.http.beforeDefinitionRead
+  }
+  const reopened = await readPersistedReport(scenario, f.http)
+  expect(reopened.info.rows[0]?.['version_dataid']).toBe(mode === 'partial' ? 'D1' : 'D2')
+  expect(reopened.versions.rows.find(row => row['rowid'] === 'V1')?.['DataFormID']).toBe('D2')
+})

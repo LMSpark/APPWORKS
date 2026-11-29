@@ -20,10 +20,10 @@ import {computed, onMounted, ref} from 'vue'
 import {getSparkNodeChildren, nodeId, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import {isOn, textOf} from './report-format'
-import {commitReportChanges, reportPendingReason, stageReportUpdate} from './report-save'
+import {commitReportChangesAndRead, reportPendingReason, stageReportUpdate} from './report-save'
 const {PAGE_RUNTIME, RendererDialog, SparkComponentRenderer, DisplayAlert, useSparkComponent} = Components
 const props = defineProps<{infoKey: string; reportKey: string; tableRule: SparkNode; footerRule: SparkNode | undefined; infoId: string | number}>()
-const emit = defineEmits<{close: []}>()
+const emit = defineEmits<{close: [result?: {modelReadbackError: string | undefined}]}>()
 const {sparkConsume} = useSparkComponent({type: 'report-model-dialog'})
 const busy = ref(false), ready = ref(false), message = ref(''), selectedId = ref(''), selectedName = ref('')
 
@@ -105,10 +105,10 @@ async function submit(): Promise<void> {
       return
     }
     dispatched = true
-    await commitReportChanges({label: '绑定模型', kind: 'update', targets: [
+    const modelReadbackError = await commitReportChangesAndRead({label: '绑定模型', kind: 'update', targets: [
       {view: info, ids: headChanged ? [props.infoId] : []}, {view: report, ids: versionChanged ? [versionId] : []},
-    ]})
-    emit('close')
+    ]}, {views: [info, report], scope: '模型绑定'})
+    emit('close', {modelReadbackError})
   } catch (cause) {
     message.value = failure(cause)
     if (!dispatched && versionId) {

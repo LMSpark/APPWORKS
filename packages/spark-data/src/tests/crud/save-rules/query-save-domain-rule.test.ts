@@ -6,7 +6,7 @@ import type {DataTableQuerySaveRule,DataTableQuerySaveRuleGroup,DataTableQuerySa
 import type {DataRow} from '../../../types'
 async function fixture(options:Readonly<{layoutType?:string;declaredPk?:boolean;omitted?:string;undefinedChanges?:'clear';newRowsNeedAdd?:boolean}>={}){
  const layoutType=options.layoutType??'string'
- const ds=DataSet.fromJson({scenarioId:'S',tables:{Items:{modelBinding:{modelId:'M',modelName:'Items'},columns:[{name:'id',type:'string',isPrimaryKey:options.declaredPk??true},{name:'layout',type:layoutType},{name:'kind',type:'string'},{name:'name',type:'string'}],views:{default:{commitMode:'staged'}}}}})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{Items:{modelBinding:{modelId:'M',modelName:'Items'},columns:[{name:'id',type:'string',isPrimaryKey:options.declaredPk??true},{name:'layout',type:layoutType},{name:'kind',type:'string'},{name:'name',type:'string'}],views:{default:{commitMode:'staged'}, secondary:{commitMode:'staged'}}}}})
  const view=ds.getView('Items')!,stored:DataRow[]=[{id:'1',layout:'ok',kind:'flat',name:'first'},{id:'2',layout:'ok',kind:'flat',name:'second'}],masked=new Set<string>()
  if(options.omitted!==undefined)for(const row of stored)Reflect.deleteProperty(row,options.omitted)
  let writes=0,pending=false,failAfterWrite=false,allowAdd=true
@@ -103,6 +103,133 @@ describe('DataTable instance query save rule',()=>{
       expect(f.stored[1]?.['layout']).toBe('ok')
       expect(f.view.getEditingRow('2')?.['layout']).toBe('later row')
     }finally{f.ds.destroy()}
+  })
+  it('does not absorb a later edit to a prepared row into the earlier save', async () => {
+    const f = await fixture()
+    try {
+      await f.view.editRowById('1', {layout: 'original'})
+      const prepared = f.ds.prepareSaveJournal()
+      expect(prepared.views.map(view => view.ids)).toEqual([['1']])
+      f.view.updateEditingValue('1', 'layout', 'later draft')
+      await f.ds.saveChanges().catch(() => {})
+      expect(f.writes()).toBeLessThanOrEqual(1)
+      expect(f.stored[0]?.['layout']).not.toBe('later draft')
+    } finally {f.ds.destroy()}
+  })
+  it('isolates a later edit to the captured row while async reference validation is pending', async () => {
+    const f = await fixture()
+    let release = () => {}
+    let entered = false
+    try {
+      await f.view.editRowById('1', {layout: 'original'})
+      const gate = new Promise<void>(resolve => {release = resolve})
+      f.view.dataTable!.setQuerySaveRule({groups: [{fields: ['layout'], validate: () => undefined,
+        references: {fields: ['layout'], triggerFields: ['layout'], validate: async () => {
+          entered = true
+          await gate
+          return undefined
+        }}}]})
+      f.ds.prepareSaveJournal()
+      const saving = f.ds.saveChanges().catch(error => error)
+      await vi.waitFor(() => expect(entered).toBe(true))
+      f.view.updateEditingValue('1', 'layout', 'later draft')
+      release()
+      await saving
+      expect(f.stored[0]?.['layout']).not.toBe('later draft')
+      expect(f.view.getEditingRow('1')?.['layout']).toBe('later draft')
+    } finally {release(); f.ds.destroy()}
+  })
+  it('retains a later edit to the second view while DataSet awaits the first view locally', async () => {
+    const f = await fixture()
+    let release = () => {}
+    let entered = false
+    try {
+      const secondary = f.ds.getView('Items', 'secondary')!
+      secondary.bindQueryExecutor(f.owner)
+      await secondary.refresh()
+      f.view.updateEditingValue('1', 'layout', 'first original')
+      secondary.updateEditingValue('2', 'layout', 'second original')
+      const gate = new Promise<void>(resolve => {release = resolve})
+      const apply = f.view.applyEditingRows.bind(f.view)
+      const applying = vi.spyOn(f.view, 'applyEditingRows').mockImplementationOnce(async ids => {
+        entered = true
+        await gate
+        return apply(ids)
+      })
+      const prepared = f.ds.prepareSaveJournal()
+      expect(prepared.views.map(view => view.ids)).toEqual([['1'], ['2']])
+      const operation = f.ds.saveChanges().catch(error => error)
+      await vi.waitFor(() => expect(entered).toBe(true))
+      secondary.updateEditingValue('2', 'layout', 'later draft')
+      release()
+      await operation
+      expect(applying).toHaveBeenCalledOnce()
+      expect(f.stored[1]?.['layout']).not.toBe('later draft')
+      expect(secondary.getEditingRow('2')?.['layout']).toBe('later draft')
+    } finally {release(); f.ds.destroy()}
+  })
+  it('does not dispatch a new staged edit on the first view while applying the second view', async () => {
+    const f = await fixture()
+    let release = () => {}
+    try {
+      const secondary = f.ds.getView('Items', 'secondary')!
+      secondary.bindQueryExecutor(f.owner)
+      await secondary.refresh()
+      f.view.updateEditingValue('1', 'layout', 'first original')
+      secondary.updateEditingValue('2', 'layout', 'second original')
+      const gate = new Promise<void>(resolve => {release = resolve})
+      const apply = secondary.applyEditingRows.bind(secondary)
+      const applying = vi.spyOn(secondary, 'applyEditingRows').mockImplementationOnce(async ids => {
+        await gate
+        return apply(ids)
+      })
+
+      const operation = f.ds.saveChanges().catch(error => error)
+      await vi.waitFor(() => expect(applying).toHaveBeenCalledOnce())
+      await f.view.editRowById('1', {layout: 'later staged draft'})
+      expect(f.view.dirtyTracking.hasPendingChanges('1')).toBe(true)
+      release()
+      await operation
+      expect(f.stored[0]?.['layout']).not.toBe('later staged draft')
+      expect(f.view.dirtyTracking.hasPendingChanges('1')).toBe(true)
+    } finally {release(); f.ds.destroy()}
+  })
+  it('dispatches the original staged draft without absorbing a later excluded editor overlay', async () => {
+    const f = await fixture()
+    try {
+      await f.view.editRowById('1', {layout: 'original staged draft'})
+      const options = {applyEditingRows: false}
+      f.ds.prepareSaveJournal(options)
+      f.view.updateEditingValue('1', 'name', 'unsent editor overlay')
+      const result = await f.ds.saveChanges(options)
+      expect(result.success).toBe(true)
+      expect(f.writes()).toBe(1)
+      expect(f.stored[0]).toMatchObject({layout: 'original staged draft', name: 'first'})
+      expect(f.view.getEditingRow('1')?.['name']).toBe('unsent editor overlay')
+    } finally {f.ds.destroy()}
+  })
+  it('preserves the first row when its staged value changes while the same view applies the second row', async () => {
+    const f = await fixture()
+    let release = () => {}
+    let entered = false
+    try {
+      f.view.updateEditingValue('1', 'layout', 'first original')
+      f.view.updateEditingValue('2', 'layout', 'second original')
+      const gate = new Promise<void>(resolve => {release = resolve})
+      const edit = f.view.editRowById.bind(f.view)
+      vi.spyOn(f.view, 'editRowById').mockImplementation(async (id, data) => {
+        if (id === '2') {entered = true; await gate}
+        return edit(id, data)
+      })
+
+      const operation = f.ds.saveChanges().catch(error => error)
+      await vi.waitFor(() => expect(entered).toBe(true))
+      await f.view.editRowById('1', {layout: 'later staged draft'})
+      release()
+      await operation
+      expect(f.stored[0]?.['layout']).not.toBe('later staged draft')
+      expect(f.view.dirtyTracking.hasPendingChanges('1')).toBe(true)
+    } finally {release(); f.ds.destroy()}
   })
   it('does not allow a prepared batch to be cancelled during asynchronous preflight',async()=>{
     const f=await fixture()

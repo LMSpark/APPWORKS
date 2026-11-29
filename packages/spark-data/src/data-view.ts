@@ -482,6 +482,7 @@ function normalizeServerRowsData(
 /** @internal DataSet 原回执后置读取使用的视图范围捕获。 */
 export const captureDataViewReadbackScope = Symbol('captureDataViewReadbackScope')
 export const captureDataViewPendingDraft = Symbol('captureDataViewPendingDraft')
+export const captureDataViewSaveIntent = Symbol('captureDataViewSaveIntent')
 
 /**
  * DataView - 单个表视图的数据操作子模块。
@@ -2090,13 +2091,13 @@ treeManager?: TreeManager | undefined
   get dirtyTracking(): DirtyTrackingDelegate { return this.dirtyTrackingDelegate }
 
   /** Reuse the row's existing edit and staged snapshots as its in-memory draft identity. */
-  [captureDataViewPendingDraft](id: string | number): () => boolean {
+  [captureDataViewPendingDraft](id: string | number, includeEditing = true): () => boolean {
     const tracking = this.dirtyTrackingDelegate
-    const editing = this._editingPatches.get(id)
+    const editing = includeEditing ? this._editingPatches.get(id) : undefined
     const changed = tracking.getOriginal(id)
     const deleted = tracking.getPendingDeleteSnapshot(id)
     const created = tracking.isPendingCreate(id) ? this.getRowById(id) : undefined
-    return () => this._editingPatches.get(id) === editing
+    return () => (!includeEditing || this._editingPatches.get(id) === editing)
       && tracking.getOriginal(id) === changed
       && tracking.getPendingDeleteSnapshot(id) === deleted
       && (tracking.isPendingCreate(id) ? this.getRowById(id) : undefined) === created
@@ -4274,13 +4275,24 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
   }
 
   /** 仅比较实际变化，允许编辑覆盖被原链应用为相同的暂存行。 */
-  private domainSaveSignature(capture:DataViewQuerySavePreview): unknown[] {
+  private domainSaveSignature(capture:DataViewQuerySavePreview) {
     const rows=this.querySaveRuleRows(capture)
     return [
       ...rows.filter(item=>item.created||item.fields.size>0).map(item=>({kind:item.created?'create':'update',id:item.id,row:this.stripComputedColumns(item.row),fields:[...item.fields].sort(),
         ...(!item.created?{original:capture.context.rows.filter(row=>this.querySaveKey(capture.context,row)===this.querySaveKey(capture.context,item.row)).map(row=>this.stripComputedColumns(row))}:{})})),
       ...capture.deleted.map(item=>({kind:'delete',id:item.id,row:this.stripComputedColumns(item.row)})),
     ]
+  }
+
+  /** @internal 保留预检后本次捕获的实际变化，后置编辑覆盖不进入已有暂存派发。 */
+  [captureDataViewSaveIntent](input: DataViewQuerySaveValidationInput): (includeEditingRows: boolean) => boolean {
+    const original = this.previewQuerySave(input)
+    const expected = new Map(this.domainSaveSignature(original).map(change => [change.id, change]))
+    return includeEditingRows => {
+      const current = this.previewQuerySave({...input, includeEditingRows})
+      return current.context === original.context && this.domainSaveSignature(current).every(change =>
+        this.sameQuerySaveValue(change, expected.get(change.id)))
+    }
   }
 
   /** 隔离投影本模型声明的可读依赖，不把主键、权限或DataRow交给领域回调。 */

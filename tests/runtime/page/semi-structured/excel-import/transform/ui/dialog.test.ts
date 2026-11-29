@@ -1,4 +1,4 @@
-import {afterEach,describe,expect,it} from 'vitest'
+import {afterEach,describe,expect,it,vi} from 'vitest'
 import {config,mount,flushPromises} from '@vue/test-utils'
 import {defineComponent,h,ref,shallowRef} from 'vue'
 import {createMemoryHistory,createRouter} from 'vue-router'
@@ -182,7 +182,11 @@ describe('original DataView transform rule dialog',()=>{
   expect(f.rules.hasUnconfirmedSave).toBe(true)
   await f.click('取消')
   expect(f.wrapper.getComponent(RuleDialog).emitted('close')).toBeUndefined()
+  const batchId=f.ds.saveJournal.batchId
+  const ordinarySave=vi.spyOn(f.ds,'saveChanges'),verify=vi.spyOn(f.ds,'verifySaveJournalAndRead')
   await f.click('核验原保存结果')
+  expect(ordinarySave).not.toHaveBeenCalled()
+  expect(verify).toHaveBeenCalledExactlyOnceWith({batchId,receiptViews:[f.rules],readbackViews:[]})
   expect(f.http.saves).toHaveLength(1)
   expect(f.rules.hasUnconfirmedSave).toBe(false)
   expect(f.wrapper.getComponent(RuleDialog).emitted('close')).toHaveLength(1)

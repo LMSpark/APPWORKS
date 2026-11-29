@@ -148,8 +148,11 @@ async function submit(): Promise<void> {
     if (!session.isCurrent(runtime)) return
     pageService.showMessage('已提交申请，等待审批', 'success')
     applyId.value = undefined
-    await view.refresh()
-    if (!session.isCurrent(runtime)) return
+    const readback = await view.requestRefresh({defer: false})
+    if (!session.isCurrent(runtime) || auths.value !== view) return
+    if (readback.refreshStatus !== 'read') {
+      error.value = `申请已提交，申请表单刷新失败：${readback.message ?? '读取未完成'}。请重新打开页面后继续`
+    }
     emit('applied')
     if (!props.embedded) await published.value?.refresh()
   } catch (cause) {

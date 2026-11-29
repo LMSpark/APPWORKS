@@ -360,6 +360,38 @@ describe('申请应用授权', () => {
     expect(document.body.textContent).not.toContain('应用：资源计划[erp]')
   })
 
+  it('reports the confirmed direct request and the failed form refresh without replay', async () => {
+    const initial = await open(ApplyPage, MY)
+    const originalId = initial.runtime().instanceId
+    await click('申请')
+    const form = initial.runtime().resolveView(`${APPLY}@enterprise_app_auth@default`)
+    if (!form) throw Error('缺少原申请表单视图')
+    const refresh = vi.spyOn(form, 'requestRefresh')
+    const failReadback = vi.fn()
+    http.beforeDefinitionRead = async table => {
+      if (table === 'enterprise_app_auth' && http.saves.length > 0) {
+        failReadback()
+        throw Error('申请表单隔离回读失败')
+      }
+    }
+    await click('提交申请')
+    expect(http.saves).toHaveLength(1)
+    const [saved] = http.saves[0]!.added
+    expect(saved).toMatchObject({app_id: 'APP-X', operator: 'U1'})
+    expect(http.records['enterprise_app_auth']).toContainEqual(saved)
+    expect(refresh).toHaveBeenCalledExactlyOnceWith({defer: false})
+    expect(failReadback).toHaveBeenCalled()
+    expect(document.body.textContent).toContain('申请已提交，申请表单刷新失败：申请表单隔离回读失败')
+    expect(buttons('申请').filter(button => !button.disabled)).toHaveLength(0)
+
+    delete http.beforeDefinitionRead
+    initial.wrapper.unmount()
+    const reopened = await open(ApplyPage, MY)
+    expect(reopened.runtime().instanceId).not.toBe(originalId)
+    expect(buttons('申请').filter(button => !button.disabled).length).toBeGreaterThan(0)
+    expect(http.saves).toHaveLength(1)
+  })
+
   it('内嵌申请关闭外层后清掉未提交草稿，再打开仍能选择应用', async () => {
     const {wrapper} = await open(MyPage, MY)
     await click('申请应用授权')

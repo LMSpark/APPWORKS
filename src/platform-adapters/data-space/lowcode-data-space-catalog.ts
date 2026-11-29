@@ -41,6 +41,7 @@ export class LowcodeDataSpaceCatalog {
   #revision = 0
   readonly #unsubscribe: () => void
   #edit: {id: string; mode: 'add' | 'edit'; row: DataRow; revision: number} | undefined
+  #receipt: {id: string; action: 'add' | 'edit' | 'delete'; batchId?: string} | undefined
   #bindings: DataView | undefined
   #ancestors: DataView | undefined
   #bindingTarget: DataRow | undefined
@@ -112,14 +113,18 @@ export class LowcodeDataSpaceCatalog {
 
   /**
    * 弹窗只持有操作身份；草稿、提交中与未确认状态都读取目录DataView自身状态。
-   * unconfirmed：原提交结果未确认，只能经原保存入口核验；readbackFailed：已确认提交后的重新读取失败。
+   * 未确认只核验原批次。已确认但目录读取失败时仅重读。
    */
   public get editing() {
     const edit = this.#edit
     if (!edit) return undefined
     const unconfirmed = this.view.hasUnconfirmedSave
-    const pending = this.view.hasEditingChanges(edit.id) || this.view.dirtyTracking.hasPendingChanges()
-    return {id: edit.id, mode: edit.mode, unconfirmed, readbackFailed: !unconfirmed && !pending && !!this.view.loadingError}
+    return {id: edit.id, mode: edit.mode, unconfirmed, readbackFailed: !unconfirmed && this.#receipt?.id === edit.id && !this.#receipt.batchId}
+  }
+  /** 原删除仍在核验或只等目录回读时，确认框以此选择对应动作。 */
+  public get deletionRecovery(): 'verify' | 'read' | undefined {
+    if (this.#receipt?.action === 'delete') return this.#receipt.batchId ? 'verify' : 'read'
+    return undefined
   }
   private row(id: string): DataRow | undefined {return this.view.rows.find(row => this.view.getPkKey(row) === id)}
   /** 新增继续消费正式查询的表级授权，不能由页面身份放行。 */
@@ -130,7 +135,7 @@ export class LowcodeDataSpaceCatalog {
     return this.idle() && !!row && this.view.editActionState(row) === 'enabled'
       && ['Name', 'description'].some(field => this.view.fieldAccess(row, field).write === 'allowed')
   }
-  private idle(): boolean {return this.isCurrent() && !this.#edit && !this.view.mutating && this.view.requestState === RequestState.Loaded
+  private idle(): boolean {return this.isCurrent() && !this.#edit && !this.#receipt && !this.view.hasUnconfirmedSave && !this.view.mutating && this.view.requestState === RequestState.Loaded
     && !this.view.loadingError && !this.view.hasEditingChanges() && !this.view.dirtyTracking.hasPendingChanges()}
   private editRow(): DataRow {
     this.assertCurrent()
@@ -166,19 +171,21 @@ export class LowcodeDataSpaceCatalog {
     if (!edit) return
     if (this.view.hasUnconfirmedSave) throw new Error('请先核验未确认的保存结果')
     if (this.view.mutating) throw new Error('保存进行中，不能取消')
-    if (this.editing?.readbackFailed) {this.#edit = undefined; return}
-    this.editRow(); this.view.discardPendingChanges([edit.id]); this.#edit = undefined
+    if (this.editing?.readbackFailed) {this.#receipt = undefined; this.#edit = undefined; return}
+    if (this.view.hasEditingChanges(edit.id) || this.view.dirtyTracking.hasPendingChanges(edit.id)) {
+      this.editRow(); this.view.discardPendingChanges([edit.id])
+    }
+    this.#edit = undefined
   }
   /**
    * 仅保存当前空间记录；DataSet处理编辑覆盖、权限、批次及真实回执。
-   * 结果未确认时再次调用即走原保存入口核验（不重放写入）。
+   * 返回本次是否确认并重读目录。没有改动时直接关闭编辑。
    */
-  public async saveEdit(): Promise<void> {
+  public async saveEdit(): Promise<boolean> {
     const edit = this.#edit
     if (!edit) throw new Error('当前没有目录编辑')
     if (this.view.mutating) throw new Error('当前编辑不能重复提交')
-    if (this.view.hasUnconfirmedSave) {await this.commit(edit.id); return}
-    if (this.editing?.readbackFailed) {await this.reload(); return}
+    if (this.view.hasUnconfirmedSave || this.editing?.readbackFailed) return this.finishRecord(edit.id, edit.mode)
     const row = this.editRow()
     const allowed = edit.mode === 'add' ? ['Name', 'description', 'sysid'] : ['Name', 'description']
     const patch = this.view.getEditingPatch(edit.id) ?? {}, value = this.view.getEditingRow(edit.id)
@@ -197,20 +204,61 @@ export class LowcodeDataSpaceCatalog {
     }
     if (edit.mode === 'add' && (this.apps.requestState !== RequestState.Loaded || !this.apps.rows.some(app =>
       this.apps.fieldAccess(app, 'rowid').read === 'visible' && app['rowid'] === this.view.getEditingRow(edit.id)?.['sysid']))) throw new Error('所属应用不在当前可读候选项中')
-    if (edit.mode === 'edit' && !this.view.hasEditingChanges(edit.id)) {this.#edit = undefined; return}
-    await this.commit(edit.id)
+    if (edit.mode === 'edit' && !this.view.hasEditingChanges(edit.id)) {this.#edit = undefined; return false}
+    await this.saveRecord(edit.id, edit.mode)
+    return this.finishRecord(edit.id, edit.mode)
   }
-  /** 原保存入口提交一条目录记录；成功后重读目录，失败保留草稿，未确认交原执行器核验。 */
-  private async commit(id: string): Promise<void> {
-    const result = await this.dataSet.saveChanges({views: [{tableName: this.view.tableName, viewId: this.view.viewId, ids: [id]}]})
+  private async saveRecord(id: string, action: 'add' | 'edit' | 'delete'): Promise<void> {
     this.assertCurrent()
-    if (!result.success) throw new Error(result.message ?? '数据空间保存失败')
-    await this.reload()
+    const {view, dataSet} = this
+    const previousBatchId = dataSet.saveJournal.batchId
+    let result: Awaited<ReturnType<DataSet['saveRecord']>>
+    try {result = await dataSet.saveRecord(view, id)} catch (cause) {
+      const {batchId} = dataSet.saveJournal
+      if (view.hasUnconfirmedSave && batchId && batchId !== previousBatchId) this.#receipt = {id, action, batchId}
+      else if (action === 'delete' && !view.destroyed && !view.hasUnconfirmedSave) view.discardPendingChanges([id])
+      throw cause
+    }
+    if ((action === 'add' ? result.createdCount : action === 'edit' ? result.savedCount : result.deletedCount) !== 1) {
+      throw new Error('原记录没有已确认的保存回执')
+    }
+    this.#receipt = {id, action}
+    if (result.followUpError) throw new Error(`目录变更已确认，但后续处理失败：${result.followUpError.message}`, {cause: result.followUpError})
   }
-  private async reload(): Promise<void> {
-    await this.view.refresh(); this.assertCurrent()
-    if (this.view.loadingError) throw this.view.loadingError
+  private async finishRecord(id: string, action: 'add' | 'edit' | 'delete'): Promise<boolean> {
+    this.assertCurrent()
+    const {view, dataSet} = this, receipt = this.#receipt
+    if (receipt?.id !== id || receipt.action !== action) throw new Error('原目录提交不属于当前操作')
+    if (receipt.batchId) {
+      const {batchId, views} = dataSet.saveJournal
+      if (batchId !== receipt.batchId || !views.some(item => item.state === 'unknown' && item.tableName === view.tableName
+        && item.viewId === view.viewId && item.ids.length === 1 && item.ids[0] === id)) throw new Error('原目录批次已失效')
+      const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: []})
+      this.assertCurrent()
+      if (result.settlement !== 'confirmed') {
+        const cause = result.verificationError ?? result.journal.originalError
+        if (result.settlement === 'not-applied') {
+          dataSet.releaseSettledSaveJournal(batchId)
+          this.#receipt = undefined
+          if (action === 'delete') view.discardPendingChanges([id])
+          throw new Error('原目录提交明确未生效', {cause})
+        }
+        throw cause ?? new Error('原目录提交尚未确认')
+      }
+      this.#receipt = {id, action}
+    }
+    if (this.#edit && (view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id))) {
+      const row = this.row(id)
+      this.#receipt = undefined
+      if (row) this.#edit = {id, mode: 'edit', row, revision: this.#revision}
+      throw new Error('原保存已确认，后续草稿已保留，请另行提交')
+    }
+    const read = await view.requestRefresh({defer: false})
+    this.assertCurrent()
+    if (read.refreshStatus !== 'read') throw new Error(read.message ?? '目录重新读取未完成')
+    this.#receipt = undefined
     this.#edit = undefined
+    return true
   }
 
   /** 删除仍消费正式查询的行级授权；空间下仍有模型时拒绝，避免遗留孤立模型、字段与关系。 */
@@ -244,15 +292,17 @@ export class LowcodeDataSpaceCatalog {
     } finally {models.dataTable?.destroyView(check.viewId)}
     this.assertDeleteTarget(row, id)
     if (!this.canDelete()) throw new Error('当前不能删除此数据空间')
-    await this.view.removeRow(id)
-    const result = await this.dataSet.saveChanges({views: [{tableName: this.view.tableName, viewId: this.view.viewId, ids: [id]}]})
-    this.assertCurrent()
-    if (!result.success) {
-      if (!this.view.hasUnconfirmedSave) this.view.discardPendingChanges([id])
-      throw new Error(result.message ?? '删除数据空间失败')
-    }
-    await this.view.refresh(); this.assertCurrent()
-    if (this.view.loadingError) throw this.view.loadingError
+    const staged = await this.view.removeRow(id)
+    if (staged === false || typeof staged === 'object' && !staged.success) throw new Error('本次删除未暂存')
+    await this.saveRecord(id, 'delete')
+    await this.finishRecord(id, 'delete')
+  }
+
+  /** 删除确认窗口仅继续本次原提交的核验或目录读取。 */
+  public async recoverDeletion(row: DataRow): Promise<void> {
+    const receipt = this.#receipt
+    if (receipt?.action !== 'delete' || this.view.getPkKey(row) !== receipt.id) throw new Error('原目录删除目标已失效')
+    await this.finishRecord(receipt.id, 'delete')
   }
 
   /** 绑定结果视图与祖先目录分别持有原查询结果，不构造页面数据数组。 */

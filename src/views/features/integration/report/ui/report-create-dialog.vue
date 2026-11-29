@@ -18,7 +18,7 @@
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, shallowRef} from 'vue'
-import {DataViewSaveNotAppliedError, getSparkNodeChildren, nodeId, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
+import {getSparkNodeChildren, nodeId, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import {isOn, syncAppName, textOf} from './report-format'
 const {PAGE_RUNTIME, RendererDialog, SparkComponentRenderer, DisplayAlert, useSparkComponent, consumeRequiredPageService} = Components
@@ -189,12 +189,36 @@ function finishIfConfirmed(): boolean {
   emit('close')
   return true
 }
+async function verifyOriginalCreation(): Promise<void> {
+  const batchId = preparedBatchId
+  if (!batchId || dataSet.saveJournal.batchId !== batchId || !ownUnknown.value) throw new Error('原报表新增批次已失效')
+  const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: targets.map(target => target.view), readbackViews: []})
+  if (!isCurrent()) return
+  const next = new Set(confirmed.value)
+  for (const {view, id} of targets) {
+    if (result.journal.views.some(item => item.state === 'applied' && item.tableName === view.tableName
+      && item.viewId === view.viewId && item.ids.length === 1 && item.ids[0] === id)) next.add(view)
+  }
+  confirmed.value = next
+  if (result.settlement === 'unknown') {
+    throw result.verificationError ?? result.journal.originalError ?? new Error('原报表新增仍待核验')
+  }
+  failure.value = undefined
+  if (result.settlement === 'not-applied') {
+    throw new Error('原报表新增未生效，已保留草稿', {cause: result.verificationError ?? result.journal.originalError})
+  }
+  if (result.settlement === 'partial') dataSet.releaseSettledSaveJournal(batchId)
+  finishIfConfirmed()
+}
 async function submit(): Promise<void> {
   if (busy.value || abandonInterrupted.value || foreignUnknown.value || recoveryEnded.value || missingReceipt.value || !isCurrent()) return
   hint.value = ''
-  const recovering = ownUnknown.value
   busy.value = true
   try {
+    if (ownUnknown.value) {
+      await verifyOriginalCreation()
+      return
+    }
     if (permissionsPending.value) {
       for (const target of targets) if (confirmed.value.has(target.view) && target.view.hasPendingSavedRowPermissions) {
         await target.view.refreshSavedRowPermissions()
@@ -203,7 +227,7 @@ async function submit(): Promise<void> {
       finishIfConfirmed()
       return
     }
-    if (!recovering && confirmed.value.size === 0) {
+    if (confirmed.value.size === 0) {
       const row = editing(info, binding.infoId)
       if (!row || !textOf(row, 'RptName')) {hint.value = '请填写报表名称'; return}
       const invalid = syncAppName({info, apps, id: binding.infoId, row})
@@ -227,7 +251,6 @@ async function submit(): Promise<void> {
   } catch (cause) {
     if (!active) return
     if (cause instanceof Error && targets.some(target => target.view.hasUnconfirmedSaveFor([target.id], cause))) failure.value = cause
-    else if (recovering && cause instanceof DataViewSaveNotAppliedError && !unknown.value) failure.value = undefined
     hint.value = cause instanceof Error ? cause.message : String(cause)
     if (unknown.value) hint.value += ownUnknown.value ? '；请核验原保存结果' : '；存在其他待核验提交，不能接管'
   } finally {

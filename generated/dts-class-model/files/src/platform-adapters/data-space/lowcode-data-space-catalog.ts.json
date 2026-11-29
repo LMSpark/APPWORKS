@@ -61,6 +61,12 @@
           ],
           "additionalProperties": false
         },
+        "deletionRecovery": {
+          "enum": [
+            "verify",
+            "read"
+          ]
+        },
         "bindings": {
           "$ref": "../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
         },
@@ -154,7 +160,7 @@
         },
         "method.saveEdit.return": {
           "type": "object",
-          "title": "Promise<void>"
+          "title": "Promise<boolean>"
         },
         "method.canDelete.params": {
           "type": "object",
@@ -174,6 +180,19 @@
           "additionalProperties": false
         },
         "method.deleteSelected.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.recoverDeletion.params": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "$ref": "../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.recoverDeletion.return": {
           "type": "object",
           "title": "Promise<void>"
         },
@@ -260,7 +279,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:02:15.403Z",
+  "generatedAt": "2026-11-28T20:21:39.272Z",
   "models": {
     "LowcodeDataSpaceCatalog": {
       "name": "LowcodeDataSpaceCatalog",
@@ -301,7 +320,13 @@
             },
             {
               "name": "editing",
-              "jsdoc": "弹窗只持有操作身份；草稿、提交中与未确认状态都读取目录DataView自身状态。\nunconfirmed：原提交结果未确认，只能经原保存入口核验；readbackFailed：已确认提交后的重新读取失败。",
+              "jsdoc": "弹窗只持有操作身份；草稿、提交中与未确认状态都读取目录DataView自身状态。\n未确认只核验原批次。已确认但目录读取失败时仅重读。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "deletionRecovery",
+              "jsdoc": "原删除仍在核验或只等目录回读时，确认框以此选择对应动作。",
               "readable": true,
               "writable": false
             },
@@ -415,7 +440,7 @@
             },
             {
               "name": "saveEdit",
-              "jsdoc": "仅保存当前空间记录；DataSet处理编辑覆盖、权限、批次及真实回执。\n结果未确认时再次调用即走原保存入口核验（不重放写入）。",
+              "jsdoc": "仅保存当前空间记录；DataSet处理编辑覆盖、权限、批次及真实回执。\n返回本次是否确认并重读目录。没有改动时直接关闭编辑。",
               "parameters": [],
               "type": {
                 "type": "reference",
@@ -423,7 +448,7 @@
                 "typeArguments": [
                   {
                     "type": "intrinsic",
-                    "name": "void"
+                    "name": "boolean"
                   }
                 ]
               }
@@ -440,6 +465,29 @@
             {
               "name": "deleteSelected",
               "jsdoc": "先核空间下的模型数，再经原DataView暂存删除并由DataSet提交；不级联删除其他记录或场景文件。",
+              "parameters": [
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataRow"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "recoverDeletion",
+              "jsdoc": "删除确认窗口仅继续本次原提交的核验或目录读取。",
               "parameters": [
                 {
                   "name": "row",

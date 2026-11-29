@@ -208,7 +208,14 @@ describe('报表系统页的新增生命周期', () => {
       await vi.waitFor(() => expect(f.info.hasUnconfirmedSave).toBe(true))
       await f.router.push('/clean')
       expect(f.router.currentRoute.value.path).toBe('/report')
+      const dataSet = f.info.dataSet
+      if (!dataSet) throw Error('缺少原报表 DataSet')
+      const save = vi.spyOn(dataSet, 'saveChanges')
+      const verify = vi.spyOn(dataSet, 'verifySaveJournalAndRead')
+      const batchId = dataSet.saveJournal.batchId
       await f.click('核验原保存结果')
+      expect(save).not.toHaveBeenCalled()
+      expect(verify).toHaveBeenCalledExactlyOnceWith({batchId, receiptViews: [f.info, f.report], readbackViews: []})
       expect(document.body.textContent).not.toContain('SPARK_SAVE_UNVERIFIABLE')
       expect(f.info.hasUnconfirmedSave).toBe(false)
       expect(f.report.hasUnconfirmedSave).toBe(false)

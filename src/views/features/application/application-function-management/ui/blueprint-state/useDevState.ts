@@ -539,6 +539,13 @@ export function useDevState() {
       }
       if(recovered.state==='confirmed'){
         if(typeof recovered.text!=='string')throw new Error('PAGE_TOOL_FILE_SAVE_UNKNOWN: 已确认的原文件提交缺少原文本')
+        const originalDataSet=view.dataSet
+        if(!originalDataSet)throw new Error('文件视图缺少原 DataSet')
+        const resolution=await originalDataSet.resolveUnconfirmedSaves([view])
+        assertCurrent()
+        const result=resolution.views.find(item=>item.tableName===view.tableName&&item.viewId===view.viewId)
+        if(result?.state!=='confirmed')throw result?.error??new Error('PAGE_TOOL_FILE_SAVE_UNKNOWN: 原文件保存捕获仍未确认')
+        return undefined
       }
       else view.acknowledgeSourceWriteAttempt()}
     const current=view.rows.find(candidate=>candidate['pageId']===pageId&&candidate['fileName']===fileName),currentId=current&&view.getPkKey(current)

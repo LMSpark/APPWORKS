@@ -299,6 +299,49 @@ describe('formal query-save receipt identity', () => {
     }finally{release();f.dataSet.destroy()}
   })
 
+  it.each(['unchanged', 'changed', 'restored'] as const)(
+    'keeps post-save readback on its original query when the input is %s during receipt verification', async mode => {
+      const f = await resourceOwners()
+      const persist = f.database.save.getMockImplementation()!
+      let pending = false
+      let release!: () => void, entered!: () => void
+      const gate = new Promise<void>(resolve => {release = resolve})
+      const started = new Promise<void>(resolve => {entered = resolve})
+      f.database.hasUnconfirmedSave.mockImplementation(() => pending)
+      f.database.save.mockImplementation(async command => {
+        if (!pending) {
+          pending = true
+          throw new Error('item result lost')
+        }
+        entered()
+        await gate
+        const receipts = await persist(command)
+        pending = false
+        return receipts
+      })
+      try {
+        f.items.updateEditingValue('1', 'title', 'Confirmed item')
+        await expect(f.dataSet.saveChanges()).rejects.toThrow('item result lost')
+        const batchId = f.dataSet.saveJournal.batchId
+        if (!batchId) throw new Error('missing original batch')
+        const originalContext = {target: 'original'}
+        f.file.queryContext = originalContext
+        const read = vi.spyOn(f.fileOwner, 'executeQuery')
+        const outcome = f.dataSet.verifySaveJournalAndRead({batchId, receiptViews: [f.items], readbackViews: [f.file, f.orders]})
+        await Promise.race([started, outcome])
+        if (mode !== 'unchanged') f.file.queryContext = {target: 'replacement'}
+        if (mode === 'restored') f.file.queryContext = originalContext
+        release()
+
+        await expect(outcome).resolves.toMatchObject({settlement: 'confirmed', journal: {batchId, completed: true},
+          readbacks: [{view: f.file, refreshStatus: mode === 'unchanged' ? 'read' : 'invalidated'},
+            {view: f.orders, refreshStatus: 'read'}]})
+        expect(read).toHaveBeenCalledTimes(mode === 'unchanged' ? 1 : 0)
+        expect(f.batches).toEqual([['Items']])
+      } finally {release(); f.dataSet.destroy()}
+    },
+  )
+
   it('withholds post-save reads while the original result remains unknown',async()=>{
     const f=await resourceOwners()
     const read=vi.spyOn(f.fileOwner,'executeQuery')
@@ -1520,6 +1563,48 @@ it('cannot continue a pending source against a new view with the same identity t
     await expect(f.dataSet.continueSaveJournal()).rejects.toThrow('DATA_SET_SAVE_JOURNAL_CHANGED')
     expect(f.fileOwner.save).not.toHaveBeenCalled()
     expect(replacement.dirtyTracking.hasPendingChanges('1')).toBe(true)
+  } finally {
+    f.dataSet.destroy()
+  }
+})
+
+it.each([
+  {mode: 'editing', entry: 'continue'},
+  {mode: 'staged', entry: 'continue'},
+  {mode: 'staged', entry: 'save'},
+])('does not $entry with a same-value replacement $mode draft', async ({ mode, entry }) => {
+  const f = await resourceOwners()
+  const persist = f.database.save.getMockImplementation()
+  if (persist === undefined) throw new Error('missing fixture transport')
+  let pending = false
+  f.database.hasUnconfirmedSave.mockImplementation(() => pending)
+  f.database.save.mockImplementationOnce(async command => {
+    const receipts = await persist(command)
+    pending = true
+    f.database.save.mockImplementationOnce(async () => {
+      pending = false
+      return receipts
+    })
+    throw new Error('database receipt lost')
+  })
+  const editFile = async () => {
+    f.file.updateEditingValue('1', 'title', 'file draft')
+    if (mode === 'staged') await f.file.applyEditingRows(['1'])
+  }
+  try {
+    f.items.updateEditingValue('1', 'title', 'database draft')
+    await editFile()
+    await expect(f.dataSet.saveChanges()).rejects.toThrow('database receipt lost')
+    await f.dataSet.verifySaveJournal()
+    const original = f.file.getEditingRow('1')
+    f.file.discardPendingChanges(['1'])
+    await editFile()
+    expect(f.file.getEditingRow('1')).toEqual(original)
+    const resume = entry === 'save' ? f.dataSet.saveChanges() : f.dataSet.continueSaveJournal()
+    await expect(resume).rejects.toThrow('DATA_SET_SAVE_JOURNAL_CHANGED')
+    expect(f.batches).toEqual([['Items']])
+    expect(f.fileOwner.save).not.toHaveBeenCalled()
+    expect(f.file.getEditingRow('1')).toEqual(original)
   } finally {
     f.dataSet.destroy()
   }

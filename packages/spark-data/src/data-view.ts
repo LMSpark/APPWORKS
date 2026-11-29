@@ -479,6 +479,10 @@ function normalizeServerRowsData(
 // DataView 类
 // ─────────────────────────────────────────────
 
+/** @internal DataSet 原回执后置读取使用的视图范围捕获。 */
+export const captureDataViewReadbackScope = Symbol('captureDataViewReadbackScope')
+export const captureDataViewPendingDraft = Symbol('captureDataViewPendingDraft')
+
 /**
  * DataView - 单个表视图的数据操作子模块。
  * 查询失败保留旧结果并暂停写入；重试成功才恢复，等待期间的编辑必须显式处理。
@@ -486,6 +490,7 @@ function normalizeServerRowsData(
  */
 export class DataView implements DataSource {
   private _onRequestComplete = ''
+  private readbackScopeRevision = 0
 
   /** 查询完成后的页面函数名；空字符串禁用。宿主消费requestCompleted，数据层不执行页面脚本。 */
   get onRequestComplete(): string {return this._onRequestComplete}
@@ -2084,6 +2089,19 @@ treeManager?: TreeManager | undefined
   /** 手工编辑追踪委托 */
   get dirtyTracking(): DirtyTrackingDelegate { return this.dirtyTrackingDelegate }
 
+  /** Reuse the row's existing edit and staged snapshots as its in-memory draft identity. */
+  [captureDataViewPendingDraft](id: string | number): () => boolean {
+    const tracking = this.dirtyTrackingDelegate
+    const editing = this._editingPatches.get(id)
+    const changed = tracking.getOriginal(id)
+    const deleted = tracking.getPendingDeleteSnapshot(id)
+    const created = tracking.isPendingCreate(id) ? this.getRowById(id) : undefined
+    return () => this._editingPatches.get(id) === editing
+      && tracking.getOriginal(id) === changed
+      && tracking.getPendingDeleteSnapshot(id) === deleted
+      && (tracking.isPendingCreate(id) ? this.getRowById(id) : undefined) === created
+  }
+
   /** 当前编辑态行集合（按 rows 顺序返回 overlay 后的浅拷贝，含重新求值的计算列）。 */
   get editingRows(): DataRow[] {
     if (this._editingPatches.size === 0) return []
@@ -2658,6 +2676,19 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
   private refreshBlocked(): boolean {
     return this.mutating || this.requestState === RequestState.Loading || this.requestState === RequestState.Preparing
       || this.hasUnconfirmedSave || this.hasEditingChanges() || this._dirtyTrackingDelegate?.hasPendingChanges() === true
+  }
+
+  /** @internal 固定查询输入与配置代次，切换后恢复原值也需重新发起读取。 */
+  [captureDataViewReadbackScope](): () => boolean {
+    const revision = this.readbackScopeRevision
+    try {
+      const identity = this.refreshIdentity()
+      return () => {
+        if (this.destroyed || revision !== this.readbackScopeRevision) return false
+        try {return this.refreshIdentity() === identity}
+        catch {return false}
+      }
+    } catch {return () => false}
   }
 
   private refreshIdentity(): string {
@@ -4841,6 +4872,7 @@ async moveTreeNode(nodeId: string | number, newParentId: string | number | null,
   }
 
   private emitConfigChanged(): void {
+    this.readbackScopeRevision++
     this.events.emit('configChanged')
   }
 

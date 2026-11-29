@@ -22,7 +22,7 @@ import type {
 } from './types'
 import { RequestState } from './types'
 import type { DataSetAppServices } from './types'
-import { DataView, type DataSetSaveResolution, type DataViewSaveDispatchProof } from './data-view'
+import { captureDataViewPendingDraft, captureDataViewReadbackScope, DataView, type DataSetSaveResolution, type DataViewSaveDispatchProof } from './data-view'
 import type { SaveChangesData } from './strategies/crud/dirty-tracking-delegate'
 import type { HttpClientBase } from '@spark-appworks/spark-utils'
 import { deepClone, Logger, isRecord, SparkAIModel, toError } from '@spark-appworks/spark-utils'
@@ -162,7 +162,7 @@ type DataSetSaveJournalViewRecord = {
   state: DataSetSaveJournalView['state']
   originalError: Error | undefined
   dispatch?: DataViewSaveDispatchProof
-  pendingSignature: string
+  matchesPendingDraft: () => boolean
   draftDiscarded: boolean
 }
 
@@ -1623,6 +1623,12 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     }))))
   }
 
+  private captureSaveJournalDraft(view: DataView, ids: ReadonlyArray<string | number>): () => boolean {
+    const signature = this.saveJournalPendingSignature(view, ids)
+    const matchesRows = ids.map(id => view[captureDataViewPendingDraft](id))
+    return () => matchesRows.every(matches => matches()) && this.saveJournalPendingSignature(view, ids) === signature
+  }
+
   private createSaveJournal(phases: readonly DataSetSaveChangesOptions[]): DataSetSaveJournalRecord {
     const built = phases.map(options => ({
       options: {
@@ -1646,7 +1652,7 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
           view: target.view, tableName: target.view.tableName, viewId: target.view.viewId, ids,
           resourceType: table?.modelBinding !== undefined && table.resourceType === undefined
             ? 'database-table' : table?.resourceType, owner, state: 'pending' as const,
-          originalError: undefined, pendingSignature: this.saveJournalPendingSignature(target.view, ids), draftDiscarded: false,
+          originalError: undefined, matchesPendingDraft: this.captureSaveJournalDraft(target.view, ids), draftDiscarded: false,
         }]
       }),
     }))
@@ -1713,8 +1719,7 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     for (const record of records) {
       const view = this.getView(record.tableName, record.viewId)
       if (view !== record.view || view.destroyed
-        || (checkDraft && record.state !== 'unknown' &&
-          this.saveJournalPendingSignature(view, record.ids) !== record.pendingSignature)) {
+        || (checkDraft && record.state !== 'unknown' && !record.matchesPendingDraft())) {
         throw new Error('DATA_SET_SAVE_JOURNAL_CHANGED: 原待派发范围的视图或草稿已变化')
       }
     }
@@ -1900,7 +1905,6 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
    */
   async verifySaveJournalAndRead(options: DataSetSaveJournalReadOptions): Promise<DataSetSaveJournalReadResult> {
     const {batchId, discardNotApplied} = options
-    const readbackViews = [...new Set(options.readbackViews)]
     const permitted = new Set(options.receiptViews)
     const original = this._saveJournal
     if (original?.batchId !== batchId || this.destroyed
@@ -1915,6 +1919,9 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
       throw new Error('DATA_SET_SAVE_JOURNAL_SCOPE: 原保存捕获不属于当前核验视图')
     }
 
+    const readbackTargets = [...new Set(options.readbackViews)].map(view => ({
+      view, isOriginalScope: view[captureDataViewReadbackScope](),
+    }))
     const verification = await this.verifyOriginalSaveJournal()
     let journal = verification.journal
     if (journal.batchId !== batchId) throw new Error('DATA_SET_SAVE_JOURNAL_BATCH: 原保存批次已变化')
@@ -1943,8 +1950,8 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
       }
     }
     const readbacks = journal.currentRecoverableAction === 'none'
-      ? await Promise.all(readbackViews.map(async (view): Promise<DataSetSaveJournalReadResult['readbacks'][number]> => {
-        const isCurrent = () => this._saveJournal === original && this.ownsSaveRecoveryView(view)
+      ? await Promise.all(readbackTargets.map(async ({view, isOriginalScope}): Promise<DataSetSaveJournalReadResult['readbacks'][number]> => {
+        const isCurrent = () => this._saveJournal === original && this.ownsSaveRecoveryView(view) && isOriginalScope()
         const invalidated = {view, success: false, refreshStatus: 'invalidated'} as const
         if (!isCurrent()) return invalidated
         try {
@@ -2055,7 +2062,7 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     for (const record of selected) {
       const view = this.getView(record.tableName, record.viewId)
       if (!view || view !== record.view || view.hasUnconfirmedSave
-        || record.pendingSignature !== this.saveJournalPendingSignature(view, record.ids)) {
+        || !record.matchesPendingDraft()) {
         throw new Error('DATA_SET_SAVE_JOURNAL_CHANGED: 原未应用草稿已变化，请保留而非覆盖或丢弃')
       }
     }
@@ -2154,6 +2161,10 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     const phase = journal.phases[journal.completedPhases]
     if (!phase) throw new Error('DATA_SET_SAVE_JOURNAL_PHASE: 原保存阶段缺失')
     const records = phase.views.filter(record => record.state !== 'applied' && !record.draftDiscarded)
+    if (journal === current && (journal.completedPhases > 0 || records.length < phase.views.length)
+      && !records.some(record => record.state === 'unknown' || record.view.hasUnconfirmedSave)) {
+      this.assertJournalViews(records.filter(record => record.state === 'pending'), true)
+    }
     const effective = journal.prepared || records.length !== phase.views.length
       ? this.journalViewOptions(phase.options, records) : phase.options
     return this.saveWithJournal(journal, phase, effective)
@@ -2311,7 +2322,7 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
           else {
             execution.dispatched.set(view, true)
             const record = execution.records.find(item => item.view === view)
-            if (record) record.pendingSignature = this.saveJournalPendingSignature(view, record.ids)
+            if (record) record.matchesPendingDraft = this.captureSaveJournalDraft(view, record.ids)
             const saveResult = await view.saveChanges(target.ids)
             const saveData = saveResult.data
             if (saveData) {
@@ -2337,7 +2348,7 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
         const selected = querySaves.map(({ target }) => {
           const record = execution.records.find(item => item.view === target.view)
           if (!record || recovering && record.state === 'unknown' && record.dispatch?.matchesUnconfirmed(target.view) !== true) return target
-          if (!recovering) record.pendingSignature = this.saveJournalPendingSignature(target.view, record.ids)
+          if (!recovering) record.matchesPendingDraft = this.captureSaveJournalDraft(target.view, record.ids)
           return { ...target, recordDispatch: (proof: DataViewSaveDispatchProof) => {
             execution.dispatched.set(target.view, proof)
           } }

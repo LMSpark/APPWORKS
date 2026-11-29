@@ -29,7 +29,7 @@ function matches(row: Row, filter: unknown): boolean {
 }
 
 /** Only the transport and file store are replaced; formal readers and runtime remain real. */
-export function dataSpaceChainFixture(options: {metadataCreate?: boolean} = {}) {
+export function dataSpaceChainFixture(options: {metadataCreate?: boolean; includeOrderName?: boolean} = {}) {
   const meta = DATA_SPACE_DESIGN_FORM_KEY
   const target = 'CHAIN-TARGET'
   const requests: RequestConfig[] = []
@@ -84,7 +84,8 @@ export function dataSpaceChainFixture(options: {metadataCreate?: boolean} = {}) 
     Base_DataModel_Relation: ['rowid', 'dataSetId', 'parentModId', 'childModId', 'parentTable', 'childTable', 'filter', 'depType', 'cascadeDel'],
   }
   for (const [name, table] of Object.entries(metadataConfig.tables)) if ('modelBinding' in table) addModel(meta, table.modelBinding.modelId, name, metadataFields[name]!)
-  addModel(target, 'ORDER-MODEL', 'Orders', ['rowid', 'region', 'category', 'choice', 'minimum'])
+  addModel(target, 'ORDER-MODEL', 'Orders', ['rowid', 'region', 'category', 'choice', 'minimum',
+    ...(options.includeOrderName ? ['name'] : [])])
   addModel(target, 'CHOICE-MODEL', 'Choices', ['rowid', 'orderId', 'region', 'category', 'code', 'title', 'amount', 'kind'])
   addModel('OTHER', 'OTHER-MODEL', 'Orders', ['rowid', 'privateField'])
   let scope = 'CHAIN-SCOPE'

@@ -90,11 +90,22 @@ it.each([
   {label: 'a non-default row limit', config: {queryConfig: {allPages: true, maxRows: 1}}, error: '不支持保存非默认 queryConfig.maxRows'},
   {label: 'a named completion callback', config: {onRequestComplete: 'loadFollowup'}, error: '不支持保存 onRequestComplete'},
   {label: 'no ordinary create input fields', config: {newRowFields: []}, error: '不支持保存 newRowFields'},
+  {label: 'deletion disabled', config: {allowDelete: false}, error: '不支持保存 allowDelete'},
+  {label: 'selection locked while editing', config: {lockCurrentWhilePending: true}, error: '不支持保存 lockCurrentWhilePending'},
+  {label: 'automatic initial load', config: {autoLoad: true}, error: '不支持保存 autoLoad'},
+  {label: 'single selection', config: {selectionDelimiter: ''}, error: '不支持保存 selectionDelimiter'},
+  {label: 'a custom tree root', config: {treeConfig: {parentIdField: 'rowid', rootParentValue: '000000'}}, error: '不支持保存 treeConfig.rootParentValue'},
+  {label: 'an explicit tree name field', config: {treeConfig: {parentIdField: 'rowid', textField: 'name'}},
+    includeOrderName: true, error: '不支持保存 treeConfig.textField'},
+  {label: 'a business selection label', config: {labelField: 'region'}, error: '不支持保存 labelField'},
+  {label: 'a column option override', config: {fieldOptions: {region: {
+    tableName: 'Regions', valueField: 'rowid', labelField: 'title',
+  }}}, error: '不支持保存 fieldOptions'},
   {label: 'an auxiliary filter lookup', config: {queryConfig: {filterLookups: [{
     field: 'region', sourceViewKey: 'CHAIN-TARGET@Choices@default', matchField: 'title', valueField: 'region',
   }]}}, error: '不支持保存 queryConfig.filterLookups'},
-])('keeps the confirmed metadata save when $label prevent Plan generation', async ({config, error}) => {
-  const f = dataSpaceChainFixture()
+])('keeps the confirmed metadata save when $label prevent Plan generation', async ({config, error, includeOrderName = false}) => {
+  const f = dataSpaceChainFixture({includeOrderName})
   const scenario: unknown = JSON.parse(f.files.get(f.target)!)
   const tables = isRecord(scenario) ? scenario['tables'] : undefined
   if (!isRecord(tables) || !isRecord(tables['OrderTable'])

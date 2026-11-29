@@ -343,6 +343,51 @@ function assertPlanViewDefaults(view: RuntimePlanRecord, viewIdentity: string): 
   if (lookups !== undefined && (!Array.isArray(lookups) || lookups.length > 0)) {
     throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.queryConfig.filterLookups: ${viewIdentity} 不支持保存 queryConfig.filterLookups`)
   }
+  // These members are not stored by Plan v1. Explicit values must match a reopened view.
+  const runtimeDefaults = {
+    allowDelete: true,
+    lockCurrentWhilePending: false,
+    autoLoad: false,
+    autoCurrentFirst: true,
+    autoSelectFirst: true,
+    selectionDelimiter: ',',
+    valueField: undefined,
+    labelField: '',
+  }
+  for (const [member, defaultValue] of Object.entries(runtimeDefaults)) {
+    const configured = view[member]
+    if (configured !== undefined && configured !== defaultValue) {
+      throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${member}: ${viewIdentity} 不支持保存 ${member}`)
+    }
+  }
+  const fieldOptions = view['fieldOptions']
+  if (fieldOptions !== undefined && (!isRecord(fieldOptions) || Object.keys(fieldOptions).length > 0)) {
+    throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.fieldOptions: ${viewIdentity} 不支持保存 fieldOptions`)
+  }
+
+  const tree = view['treeConfig']
+  if (!isRecord(tree)) return
+  const parent = tree['parentIdField']
+  if (parent !== undefined && !text(parent)) {
+    throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.treeConfig.parentIdField: ${viewIdentity} 不支持保存 treeConfig.parentIdField`)
+  }
+  // Plan v1 has no equivalents for these settings; reopening uses the ordinary tree defaults.
+  const treeDefaults = {
+    rootParentValue: undefined,
+    rootParentValues: undefined,
+    orderField: undefined,
+    depthLimit: undefined,
+    // DataView's tree manager defaults to name, but the standard tree prefers label when the field is omitted.
+    textField: undefined,
+    lazy: true,
+    treeMode: 'flat',
+  }
+  for (const [member, defaultValue] of Object.entries(treeDefaults)) {
+    const configured = tree[member]
+    if (configured !== undefined && configured !== defaultValue) {
+      throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.treeConfig.${member}: ${viewIdentity} 不支持保存 treeConfig.${member}`)
+    }
+  }
 }
 
 function isPlanQueryCascadeForView(cascade: unknown, tableName: string, viewId: string): cascade is RuntimePlanRecord {

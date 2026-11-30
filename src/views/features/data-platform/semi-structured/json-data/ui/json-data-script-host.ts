@@ -78,10 +78,10 @@ export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,edita
     }
    }
    if(command==='jsonData.reloadCatalog'){
-    if(!editable||document||!catalog||!catalog.hasPendingSavedRowPermissions||catalog.mutating||catalog.hasUnconfirmedSave||catalog.hasEditingChanges()||catalog.dirtyTracking.hasPendingChanges())throw new Error('JSON_CATALOG_REQUEST')
-    await catalog.refresh()
+    if(!editable||document||!catalog||catalog.mutating||catalog.hasUnconfirmedSave||catalog.hasEditingChanges()||catalog.dirtyTracking.hasPendingChanges())throw new Error('JSON_CATALOG_REQUEST')
+    const readback=await catalog.requestRefresh({defer:false})
     assertActive()
-    if(catalog.loadingError)throw catalog.loadingError
+    if(readback.refreshStatus!=='read')throw new Error(readback.message??'本次读取未完成',{cause:readback.error})
     return
    }
    if(command==='jsonData.saveCatalog'||command==='jsonData.cancelCatalog'){
@@ -150,9 +150,10 @@ export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,edita
       fileConfirmed=false
       if(result.followUpError)return {closed:true,readError:`正文和目录已保存，但后续处理失败。${result.followUpError.message}`}
       if(imported)return {closed:true}
-      await catalog.refresh()
+      const readback=await catalog.requestRefresh({defer:false})
       assertActive()
-      if(catalog.loadingError)return {closed:true,readError:`正文和目录已保存，但目录回读失败。${catalog.loadingError.message}`}
+      if(readback.refreshStatus!=='read')return {closed:true,directoryReadPending:true,
+       readError:`正文和目录已保存，但目录回读失败。${readback.message??'本次读取未完成'}`}
       if(!catalog.rows.some(row=>catalog.getPkKey(row)===id))return {closed:true}
       const saved=LowcodeJsonData.openDocument(dataSet,id)
       document=saved

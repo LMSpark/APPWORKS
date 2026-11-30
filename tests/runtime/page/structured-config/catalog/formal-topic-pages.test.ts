@@ -280,6 +280,43 @@ describe('formal topic catalog pages', () => {
       expect((state.http as TopicBackend).allocations).toBe(outcome==='read-failure-end'?0:1)
     }
   })
+  it('keeps a confirmed Excel scheme distinct from a directory read blocked by a later draft',async()=>{
+    const router=createRouter({history:createMemoryHistory(),routes:[{path:'/catalog',component:Excel,meta:{blueprintScenarioId:EXCEL}}]})
+    await router.push('/catalog')
+    await router.isReady()
+    const wrapper=mount(withTestPageService(RouterView,router),{attachTo:document.body,global:{plugins:[router,ElementPlus,Spark.createPlugin()]}})
+    wrappers.push(wrapper)
+    await vi.waitFor(()=>expect(wrapper.text()).toContain('订单导入'))
+    const click=async(label:string)=>{
+      const button=wrapper.findAll('button').find(item=>item.text()===label)
+      expect(button,label).toBeDefined()
+      await button!.trigger('click')
+      await flushPromises()
+    }
+    const list=wrapper.getComponent(SparkPageRenderer).props('pageRuntime').getDataSet(EXCEL)!.getView('Base_Import_solution')!
+    await click('新增方案')
+    const form=wrapper.getComponent(RendererForm)
+    const name=form.findAllComponents(FieldText).find(field=>field.props('field')==='solutionName')!
+    await name.get('input').setValue('原方案已确认')
+    await flushPromises()
+    state.http.beforeDefinitionRead=async table=>{
+      if(table==='Base_Import_solution'&&state.http.saves.length===2){
+        delete state.http.beforeDefinitionRead
+        list.updateEditingValue('E1','solutionName','后到目录草稿')
+      }
+    }
+    await click('保存方案')
+    expect(state.http.saves).toHaveLength(2)
+    expect(state.http).toHaveProperty('allocations',1)
+    expect(list.getEditingRow('E1')?.['solutionName']).toBe('后到目录草稿')
+    expect(wrapper.text()).toContain('Excel方案和编码已确认，但目录回读失败')
+    expect(wrapper.findComponent(RendererForm).exists()).toBe(false)
+    list.discardPendingChanges(['E1'])
+    await flushPromises()
+    await click('刷新')
+    expect(state.http.saves).toHaveLength(2)
+    expect(state.http).toHaveProperty('allocations',1)
+  })
   it.each(['cancel','save','unknown','withdrawn'] as const)('edits the original Excel scheme through its native row with %s',async outcome=>{
     state.http.records['Base_Import_solution']!.push({rowid:'E2',coding:'KEEP2',solutionName:'另一个方案',description:'keep',dataSetId:'S1'})
     state.http.records['Base_Import_solution']![0]!['templatePath']='keep-template.xlsx'

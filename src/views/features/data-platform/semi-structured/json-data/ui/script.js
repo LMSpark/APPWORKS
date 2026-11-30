@@ -6,6 +6,7 @@ let inputPending = false
 let editorRevision = 0
 let catalogEditable = false
 let error = ''
+let directoryReadPending = false
 const catalogKey = 'FFDEF2AED3E19A38C0FCDDC748CF939B@Base_JsonData@default'
 
 async function __init__() {
@@ -18,7 +19,8 @@ function catalogView() {
 
 function bindCatalogReload() {
   const catalog = catalogView()
-  return {visible: catalogEditable && !documentBinding && catalog?.hasPendingSavedRowPermissions === true, disabled: acting || catalog?.mutating === true}
+  return {visible: catalogEditable && !documentBinding && (directoryReadPending || catalog?.hasPendingSavedRowPermissions === true),
+    disabled: acting || catalog?.mutating === true || catalog?.hasEditingChanges() === true || catalog?.dirtyTracking.hasPendingChanges() === true}
 }
 
 async function reloadJsonCatalog() {
@@ -27,6 +29,7 @@ async function reloadJsonCatalog() {
   acting = true
   try {
     await $page.invokeHostCommand('jsonData.reloadCatalog')
+    directoryReadPending = false
     error = ''
   } catch (cause) {
     error = '目录回读失败。' + String(cause?.message || cause)
@@ -68,6 +71,7 @@ async function importJsonDocument() {
     documentBinding = await $page.invokeHostCommand('jsonData.importDocument', {name:file.name,content})
     const result = await $page.invokeHostCommand('jsonData.saveDocument', documentBinding.contextRowId)
     if (result?.closed) documentBinding = undefined
+    if (result?.directoryReadPending) directoryReadPending = true
     if (result?.readError) error = result.readError
   } catch (cause) {
     if (!String(cause?.message).startsWith('PAGE_RUNTIME_STALE')) error = String(cause?.message || cause)
@@ -291,6 +295,7 @@ async function submitJsonDocument(command) {
   try {
     const result = await $page.invokeHostCommand(command, documentBinding.contextRowId)
     if (result?.closed) documentBinding = undefined
+    if (result?.directoryReadPending) directoryReadPending = true
     if (result?.readError) error = result.readError
     if (result?.binding) documentBinding = result.binding
     editorRevision++

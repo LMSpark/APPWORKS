@@ -368,6 +368,30 @@ it('closes the confirmed creation when the directory reread fails and reopens th
 it('cancels a new JSON before either source is written',async()=>{
  const f=await open();await f.click('新增');await setNewName(f.wrapper,'cancel');await f.edit('{"cancel":true}');await f.click('取消新增');expect(state.http.saves).toEqual([]);expect(state.uploads).toEqual([]);expect(state.http.records['Base_JsonData']).toHaveLength(2);expect(state.dirty[0]?.isDirty).toBe(false);await f.router.push('/other');expect(f.router.currentRoute.value.path).toBe('/other')
 })
+it('keeps a confirmed creation distinct from a directory read blocked by a later draft',async()=>{
+ const f=await open()
+ await f.click('新增')
+ await setNewName(f.wrapper,'原目录已确认')
+ const ds=f.wrapper.getComponent(SparkPageRenderer).props('pageRuntime')!.getDataSet(SCENE)!
+ const list=ds.getView('Base_JsonData')!
+ const release=ds.setSaveCompletionHandler(()=>{
+  if(state.http.saves.length===1)list.updateEditingValue('J1','name','后到目录草稿')
+ })
+ try{
+  await f.click('创建JSON')
+  expect(state.uploads).toHaveLength(1)
+  expect(state.http.saves).toHaveLength(1)
+  expect(list.getEditingRow('J1')?.['name']).toBe('后到目录草稿')
+  expect(f.wrapper.text()).toContain('正文和目录已保存，但目录回读失败')
+  expect(f.wrapper.findAll('button').some(button=>button.text()==='创建JSON')).toBe(false)
+  list.discardPendingChanges(['J1'])
+  await flushPromises()
+  await f.click('重新读取目录')
+  expect(f.wrapper.text()).not.toContain('目录回读失败')
+  expect(state.uploads).toHaveLength(1)
+  expect(state.http.saves).toHaveLength(1)
+ }finally{release()}
+})
 it('holds the created file and unknown catalog result without replaying either write',async()=>{
  const f=await open();await f.click('新增');await setNewName(f.wrapper,'unknown');state.http.failAfterWrite=true;await f.click('创建JSON');expect(state.uploads).toHaveLength(1);expect(state.http.saves).toHaveLength(1);await f.router.push('/other');expect(f.router.currentRoute.value.path).toBe('/json');expect(f.wrapper.findAll('button').find(b=>b.text()==='取消新增')?.attributes('disabled')).toBeDefined()
  expect(f.wrapper.text()).toContain('正文已保存，目录保存结果尚未确认')

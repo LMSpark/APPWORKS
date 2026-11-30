@@ -110,12 +110,17 @@ async function saveEdit():Promise<void>{
   if(!target||id===undefined||!current||acting.value)return
   acting.value=true;error.value=''
   try{
-   if(creating.value){await saveExcelSchemeCreation(current);if(readExcelSchemeCreation(current)?.phase!=='complete')return;await target.refresh();if(target.loadingError)throw target.loadingError}
-   else{
-    if(target.dataSet!==current)throw Error('方案保存上下文已变化')
-    const result=await settleSemiStructuredSave(target,{id,operation:'update'})
-    if(result.followUpError&&active&&own===generation)error.value=`方案已确认，后续处理失败：${result.followUpError.message}`
+   if(creating.value){
+    await saveExcelSchemeCreation(current)
+    if(!active||own!==generation||view.value!==target||readExcelSchemeCreation(current)?.phase!=='complete')return
+    if(!templatePending.value){cancelExcelTemplate(current);editingId.value=undefined}
+    const readback=await target.requestRefresh({defer:false})
+    if(readback.refreshStatus!=='read')throw new Error(`Excel方案和编码已确认，但目录回读失败：${readback.message??'本次读取未完成'}`,{cause:readback.error})
+    return
    }
+   if(target.dataSet!==current)throw Error('方案保存上下文已变化')
+   const result=await settleSemiStructuredSave(target,{id,operation:'update'})
+   if(result.followUpError&&active&&own===generation)error.value=`方案已确认，后续处理失败：${result.followUpError.message}`
    if(active&&own===generation&&!templatePending.value){cancelExcelTemplate(current);editingId.value=undefined}
   }
   catch(cause){if(active&&own===generation)error.value=cause instanceof Error?cause.message:String(cause)}

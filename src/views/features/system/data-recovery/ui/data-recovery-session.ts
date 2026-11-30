@@ -2,12 +2,15 @@ import {ref, shallowRef} from 'vue'
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 
 const RECOVERY_TABLE = 'Base_TableData_Recovery'
-const RESTORE_FIELDS = ['data_id', 'table_id', 'db_id', 'sys_id'] as const
+const SCOPE_FIELDS = ['table_id', 'db_id', 'sys_id'] as const
+const RESTORE_FIELDS = ['data_id', ...SCOPE_FIELDS] as const
 
 type DataRecoveryOwners = Readonly<{table: DataView; database: DataView; application: DataView}>
+type RecoveryScope = Readonly<{tableId: string; dbId: string; appId: string}>
+type RecoverySelection = Readonly<{scope: RecoveryScope; tableRow: DataRow; databaseRow: DataRow; applicationRow: DataRow}>
 type RecoveryCommit = Readonly<{
   id: string | number
-  tableId: string
+  scope: RecoveryScope
   discard: () => void
   done: string
 }>
@@ -25,6 +28,10 @@ export type DataRecoverySessionInput = Readonly<{
 function text(row: DataRow | null | undefined, field: string): string {
   const raw = row?.[field]
   return typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : ''
+}
+
+function visibleKey(view: DataView, row: DataRow, field: string): string {
+  return view.fieldAccess(row, field).read === 'visible' ? text(row, field) : ''
 }
 
 function failure(cause: unknown): string {
@@ -70,6 +77,11 @@ export class DataRecoverySession {
     if (!row || !target.rows.includes(row) || target.getPkKey(row) === undefined) return '恢复记录身份已失效'
     const pending = this.pendingTargetBlocker()
     if (pending) return pending
+    const scope = this.readSelection()?.scope
+    if (scope?.tableId !== visibleKey(target, row, 'table_id')
+      || visibleKey(target, row, 'db_id') !== scope.dbId || visibleKey(target, row, 'sys_id') !== scope.appId) {
+      return '恢复记录不属于当前应用、数据库和数据表'
+    }
     return target.editActionState(row) === 'enabled' && target.fieldAccess(row, 'status').write === 'allowed'
       ? ''
       : '当前无撤销该恢复记录的权限'
@@ -96,38 +108,24 @@ export class DataRecoverySession {
       const blocker = this.restoreBlocker(row)
       if (blocker) throw new Error(`无法恢复：${blocker}`)
       const sourceIdentity = this.dataIdentity(row)
-      const selectedTable = this.input.owners.table.currentRow
-      const selectedDatabase = this.input.owners.database.currentRow
-      const selectedApplication = this.input.owners.application.currentRow
-      const tableId = text(selectedTable, 'rowid')
-      const dbId = text(selectedDatabase, 'conid')
-      const appId = text(selectedApplication, 'rowid')
-      if (!sourceIdentity || !selectedTable || !selectedDatabase || !selectedApplication || !tableId || !dbId || !appId) {
-        throw new Error('恢复缺少当前来源身份')
-      }
-      const checks = [
-        this.input.source.captureReadRow(row, [sourceIdentity.field]),
-        this.input.owners.table.captureReadRow(selectedTable, ['rowid']),
-        this.input.owners.database.captureReadRow(selectedDatabase, ['conid']),
-        this.input.owners.application.captureReadRow(selectedApplication, ['rowid']),
-      ]
+      const selection = this.readSelection()
+      if (!sourceIdentity || !selection) throw new Error('恢复缺少当前来源身份')
+      const {scope} = selection
+      const assertSource = this.input.source.captureReadRow(row, [sourceIdentity.field])
+      const assertSelection = this.captureSelection(selection)
       if (!await this.input.confirm('确认恢复该条数据吗？')) return
       this.input.assertOperationCurrent()
-      for (const check of checks) check()
-      if (this.input.owners.table.currentRow !== selectedTable
-        || this.input.owners.database.currentRow !== selectedDatabase
-        || this.input.owners.application.currentRow !== selectedApplication) {
-        throw new Error('恢复对象已变化，请重新选择')
-      }
+      assertSource()
+      assertSelection()
       const currentBlocker = this.restoreBlocker(row)
       if (currentBlocker) throw new Error(currentBlocker)
       const created = await this.input.target.addRow({
-        data_id: String(sourceIdentity.id), table_id: tableId, db_id: dbId, sys_id: appId,
+        data_id: String(sourceIdentity.id), table_id: scope.tableId, db_id: scope.dbId, sys_id: scope.appId,
       })
       const id = this.input.target.getPkKey(created)
       if (id === undefined) throw new Error('恢复记录新增缺少正式行身份')
       await this.commit({
-        id, tableId, discard: () => this.input.target.discardPendingChanges([id]), done: '恢复登记已确认',
+        id, scope, discard: () => this.input.target.discardPendingChanges([id]), done: '恢复登记已确认',
       })
     } catch (cause) {
       this.messageState.value = `恢复失败：${failure(cause)}`
@@ -137,25 +135,27 @@ export class DataRecoverySession {
   }
 
   public async undo(row: DataRow): Promise<void> {
-    const tableId = text(this.input.owners.table.currentRow, 'rowid')
-    if (this.locked || !tableId) return
+    if (this.locked) return
     this.busyState.value = true
     this.clearMessage()
     try {
       this.input.assertOperationCurrent()
-      const id = this.input.target.rows.includes(row) ? this.input.target.getPkKey(row) : undefined
+      const {target} = this.input
+      const id = target.rows.includes(row) ? target.getPkKey(row) : undefined
+      const selection = this.readSelection()
       const blocker = this.undoBlocker(row)
-      if (id === undefined || blocker) throw new Error(`无法撤销恢复：${blocker || '恢复记录身份已失效'}`)
-      const original = this.input.target.captureReadRow(row, ['status'])
+      if (id === undefined || !selection || blocker) throw new Error(`无法撤销恢复：${blocker || '恢复记录身份已失效'}`)
+      const assertOriginal = target.captureReadRow(row, [...new Set([...target.effectivePkFields, ...SCOPE_FIELDS, 'status'])])
+      const assertSelection = this.captureSelection(selection)
       if (!await this.input.confirm('撤销恢复后，原数据将重新进入回收站。确认继续吗？')) return
       this.input.assertOperationCurrent()
-      original()
-      if (text(this.input.owners.table.currentRow, 'rowid') !== tableId) throw new Error('恢复记录视图已变化，请重新选择')
+      assertOriginal()
+      assertSelection()
       const currentBlocker = this.undoBlocker(row)
       if (currentBlocker) throw new Error(currentBlocker)
-      this.input.target.updateEditingValue(id, 'status', 1)
+      target.updateEditingValue(id, 'status', 1)
       await this.commit({
-        id, tableId, discard: () => this.input.target.discardPendingChanges([id]), done: '撤销恢复登记已确认',
+        id, scope: selection.scope, discard: () => target.discardPendingChanges([id]), done: '撤销恢复登记已确认',
       })
     } catch (cause) {
       this.messageState.value = `撤销恢复失败：${failure(cause)}`
@@ -208,6 +208,36 @@ export class DataRecoverySession {
     return {field, id}
   }
 
+  private readSelection(): RecoverySelection | undefined {
+    const {table, database, application} = this.input.owners
+    const tableRow = table.currentRow, databaseRow = database.currentRow, applicationRow = application.currentRow
+    if (!tableRow || !databaseRow || !applicationRow) return undefined
+    const tableId = visibleKey(table, tableRow, 'rowid')
+    const dbId = visibleKey(database, databaseRow, 'conid')
+    const appId = visibleKey(application, applicationRow, 'rowid')
+    return tableId && dbId && appId ? {scope: {tableId, dbId, appId}, tableRow, databaseRow, applicationRow} : undefined
+  }
+
+  private captureSelection(selection: RecoverySelection): () => void {
+    const {table, database, application} = this.input.owners
+    const checks = [
+      table.captureReadRow(selection.tableRow, ['rowid']),
+      database.captureReadRow(selection.databaseRow, ['conid']),
+      application.captureReadRow(selection.applicationRow, ['rowid']),
+    ]
+    return () => {
+      if (table.currentRow !== selection.tableRow || database.currentRow !== selection.databaseRow
+        || application.currentRow !== selection.applicationRow) throw new Error('恢复对象已变化，请重新选择')
+      for (const check of checks) check()
+    }
+  }
+
+  private isCurrentScope(scope: RecoveryScope): boolean {
+    if (!this.input.isCurrentTable(scope.tableId)) return false
+    const selected = this.readSelection()?.scope
+    return selected?.tableId === scope.tableId && selected.dbId === scope.dbId && selected.appId === scope.appId
+  }
+
   private pendingTargetBlocker(): string {
     const {target} = this.input
     if (target.hasUnconfirmedSave || target.mutating || target.hasPendingSavedRowPermissions
@@ -224,7 +254,7 @@ export class DataRecoverySession {
     let followUpError: Error | undefined
     try {
       this.input.assertOperationCurrent()
-      if (!this.input.isCurrentTable(operation.tableId)) throw new Error('恢复对象已变化，请重新选择')
+      if (!this.isCurrentScope(operation.scope)) throw new Error('恢复对象已变化，请重新选择')
       if (!dataSet) throw new Error('恢复记录视图缺少DataSet')
       followUpError = (await dataSet.saveRecord(target, operation.id)).followUpError
     } catch (cause) {
@@ -243,10 +273,11 @@ export class DataRecoverySession {
   }
 
   private async refreshAfterCommit(operation: RecoveryCommit, followUpError?: Error): Promise<void> {
-    if (!this.input.isCurrentTable(operation.tableId)) return
+    if (!this.isCurrentScope(operation.scope)) return
     this.noticeState.value = operation.done
     const lists = [['待恢复数据', this.input.source], ['已恢复数据', this.input.target]] as const
     const diagnostics = await Promise.all(lists.map(async ([label, view]) => {
+      if (!this.isCurrentScope(operation.scope)) return undefined
       try {
         const result = await view.requestRefresh({defer: false})
         if (result.refreshStatus === 'read') return undefined
@@ -255,7 +286,10 @@ export class DataRecoverySession {
         return `${label}（${failure(cause)}）`
       }
     }))
-    if (!this.input.isCurrentTable(operation.tableId)) return
+    if (!this.isCurrentScope(operation.scope)) {
+      this.noticeState.value = ''
+      return
+    }
     const failures = diagnostics.filter(message => message !== undefined)
     if (failures.length > 0) {
       this.messageState.value = `恢复记录已确认，列表回读失败：${failures.join('、')}`

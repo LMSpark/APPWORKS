@@ -86,7 +86,11 @@ async function bindRecoveryRows(view: DataView, rows: readonly DataRow[], option
   return {writes, verify, loseNextReceipt: () => {loseReceipt = true}}
 }
 
-async function recoverySessionFixture(confirm: (message:string)=>Promise<boolean>=async()=>true,rejectTargetSave=false) {
+async function recoverySessionFixture(
+  confirm: (message:string)=>Promise<boolean> = async () => true,
+  rejectTargetSave = false,
+  recoveredScope: Readonly<Partial<Record<'sys_id' | 'db_id' | 'table_id', string>>> = {},
+) {
   const models = {
     Base_AppSystemList: ['rowid'],
     Base_AppAndSource_Relation: ['rowid', 'conid'],
@@ -113,9 +117,9 @@ async function recoverySessionFixture(confirm: (message:string)=>Promise<boolean
   const target = view('Base_TableData_Recovery')
   const [owner] = await Promise.all([
     bindRecoveryRows(target, [{rowid: 'REC-1', sys_id: 'APP-1', db_id: 'DB-1', data_id: 'DATA-2',
-      table_id: 'T-1', status: 0}], {allowAdd: true, editableFields: ['status'], rejectSave: rejectTargetSave}),
-    bindRecoveryRows(application, [{rowid: 'APP-1'}]),
-    bindRecoveryRows(database, [{rowid: 'DB-ROW', conid: 'DB-1'}]),
+      table_id: 'T-1', status: 0, ...recoveredScope}], {allowAdd: true, editableFields: ['status'], rejectSave: rejectTargetSave}),
+    bindRecoveryRows(application, [{rowid: 'APP-1'}, {rowid: 'APP-2'}]),
+    bindRecoveryRows(database, [{rowid: 'DB-ROW', conid: 'DB-1'}, {rowid: 'DB-ROW-2', conid: 'DB-2'}]),
     bindRecoveryRows(table, [{rowid: 'T-1', tblname: 'Example'}]),
     bindRecoveryRows(source, [{rowid: 'DATA-1', data: 'deleted'}], {editableFields: ['data']}),
   ])
@@ -405,7 +409,7 @@ it('undoes only the captured recovery status and refreshes after its readback', 
     expect(fixture.session.message).toBe('')
 
     expect(fixture.confirmation).toHaveBeenCalledWith('撤销恢复后，原数据将重新进入回收站。确认继续吗？')
-    expect(fixture.target.captureReadRow).toHaveBeenCalledWith(recovered, ['status'])
+    expect(fixture.target.captureReadRow).toHaveBeenCalledWith(recovered, ['rowid', 'table_id', 'db_id', 'sys_id', 'status'])
     expect(original).toHaveBeenCalledOnce()
     expect(edit).toHaveBeenCalledWith('REC-1', 'status', 1)
     expect(fixture.dataSet.saveChanges).toHaveBeenCalledWith({views: [{
@@ -418,6 +422,97 @@ it('undoes only the captured recovery status and refreshes after its readback', 
   } finally {
     fixture.dataSet.destroy()
   }
+})
+
+it.each([{sys_id: 'APP-2'}, {db_id: 'DB-2'}, {table_id: 'T-2'}])(
+  'does not offer undo for a registration outside the selected target (%o)', async scope => {
+    const fixture = await recoverySessionFixture(undefined, false, scope)
+    try {
+      const original = fixture.target.rows[0]!
+      expect(fixture.session.canUndo(original)).toBe(false)
+      await fixture.session.undo(original)
+      expect(fixture.confirmation).not.toHaveBeenCalled()
+      expect(fixture.owner.writes).not.toHaveBeenCalled()
+      expect(fixture.target.hasEditingChanges()).toBe(false)
+    } finally { fixture.dataSet.destroy() }
+  },
+)
+
+it.each(['application', 'database', 'same-key table'] as const)(
+  'does not stage the original undo after the confirmed %s changes', async changed => {
+    let confirmUndo: (approved: boolean) => void = () => undefined
+    const confirmation = new Promise<boolean>(resolve => {confirmUndo = resolve})
+    const fixture = await recoverySessionFixture(() => confirmation)
+    try {
+      const edit = vi.spyOn(fixture.target, 'updateEditingValue')
+      const waiting = fixture.session.undo(fixture.target.rows[0]!)
+      expect(fixture.confirmation).toHaveBeenCalledOnce()
+      if (changed === 'application') fixture.application.setCurrentRowById('APP-2')
+      else if (changed === 'database') fixture.database.setCurrentRowById('DB-ROW-2')
+      else {
+        const oldTable = fixture.table.currentRow
+        await fixture.table.refresh()
+        fixture.table.setCurrentRowById('T-1')
+        expect(fixture.table.currentRow).not.toBe(oldTable)
+      }
+      confirmUndo(true)
+      await waiting
+      expect(edit).not.toHaveBeenCalled()
+      expect(fixture.owner.writes).not.toHaveBeenCalled()
+      expect(fixture.target.rows[0]?.['status']).toBe(0)
+    } finally { fixture.dataSet.destroy() }
+  },
+)
+
+it.each(['restore', 'undo'] as const)(
+  'settles the original %s without refreshing a new application scope with the same table', async action => {
+    const fixture = await recoverySessionFixture()
+    try {
+      const sourceRefresh = vi.spyOn(fixture.source, 'requestRefresh')
+      const targetRefresh = vi.spyOn(fixture.target, 'requestRefresh')
+      fixture.owner.writes.mockImplementationOnce(() => fixture.application.setCurrentRowById('APP-2'))
+      const view = action === 'restore' ? fixture.source : fixture.target
+      await fixture.session[action](view.rows[0]!)
+      expect(fixture.owner.writes).toHaveBeenCalledOnce()
+      expect(fixture.dataSet.saveJournal.views).toMatchObject([{state: 'applied'}])
+      expect(sourceRefresh).not.toHaveBeenCalled()
+      expect(targetRefresh).not.toHaveBeenCalled()
+      expect(fixture.session.notice).toBe('')
+    } finally { fixture.dataSet.destroy() }
+  },
+)
+
+it.each(['restore', 'undo'] as const)('does not submit %s if an application switch follows local staging', async action => {
+  const fixture = await recoverySessionFixture()
+  try {
+    const switchApplication = () => fixture.application.setCurrentRowById('APP-2')
+    fixture.target.events.on(action === 'restore' ? 'rowsChanged' : 'editingFieldChanged', switchApplication)
+    const view = action === 'restore' ? fixture.source : fixture.target
+    await fixture.session[action](view.rows[0]!)
+    expect(fixture.application.currentRow?.['rowid']).toBe('APP-2')
+    expect(fixture.owner.writes).not.toHaveBeenCalled()
+    expect(fixture.target.hasEditingChanges()).toBe(false)
+    expect(fixture.target.dirtyTracking.hasPendingChanges()).toBe(false)
+    expect(fixture.session.notice).toBe('')
+  } finally { fixture.dataSet.destroy() }
+})
+
+it.each(['restore', 'undo'] as const)('stops the second %s read when the first read changes application', async action => {
+  const fixture = await recoverySessionFixture()
+  try {
+    const sourceRefresh = vi.spyOn(fixture.source, 'requestRefresh').mockImplementationOnce(async () => {
+      fixture.application.setCurrentRowById('APP-2')
+      return {success: true, refreshStatus: 'read'}
+    })
+    const targetRefresh = vi.spyOn(fixture.target, 'requestRefresh')
+    const view = action === 'restore' ? fixture.source : fixture.target
+    await fixture.session[action](view.rows[0]!)
+    expect(fixture.owner.writes).toHaveBeenCalledOnce()
+    expect(fixture.dataSet.saveJournal.views).toMatchObject([{state: 'applied'}])
+    expect(sourceRefresh).toHaveBeenCalledOnce()
+    expect(targetRefresh).not.toHaveBeenCalled()
+    expect(fixture.session.notice).toBe('')
+  } finally { fixture.dataSet.destroy() }
 })
 
 it.each(['restore','undo'] as const)('does not confirm %s after the original edit is withdrawn', async action => {

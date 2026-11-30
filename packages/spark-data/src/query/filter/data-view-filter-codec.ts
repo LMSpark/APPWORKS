@@ -4,6 +4,7 @@
  * 边界：完整校验全部子项与值函数，拒绝循环和残缺条件。
  * AI用途：在 API 边界保留显式空值并转换运算符。
  */
+import { isRecord as isWireRecord } from '@spark-appworks/spark-utils'
 import { DataViewFilter } from './data-view-filter'
 import type { DataViewFilterTree, DataViewFilterValueFunction } from './data-view-filter-contract'
 
@@ -36,10 +37,6 @@ function encodeFilter(filter: DataViewFilter): DataViewFilterWire {
 }
 
 type FilterDecodeContext = { path: string; ancestors: Set<object> }
-
-function isWireRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function decodeTree(input: unknown, context: FilterDecodeContext): unknown {
   if (!isWireRecord(input)) throw new Error(`${context.path}: 过滤定义必须是 wire 节点对象`)

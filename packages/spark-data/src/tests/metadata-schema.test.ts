@@ -4,6 +4,7 @@
 import { describe, it, expect } from 'vitest'
 import { DataSet } from '../dataset'
 import { DataTable } from '../data-table'
+import { DataView } from '../data-view'
 import {normalizeDataSetMetadata} from '../metadata'
 import type { DataViewFieldProjection, TableMetadata, ViewMetadata, DataSetMetadata } from '../types'
 
@@ -46,6 +47,23 @@ describe('TableMetadata canonical structure', () => {
     expect(viewMeta.rows).toEqual([{ id: 1 }])
     expect(viewMeta.page).toBe(1)
     expect(tableMeta).not.toHaveProperty('rows')
+  })
+
+  it('DataView.fromJson keeps object and JSON inputs equivalent and preserves parse errors', () => {
+    const config = {
+      rows: [{ id: 1, name: 'Alice' }],
+      page: 2,
+      pageSize: 25,
+      autoCurrentFirst: false,
+    }
+    const fromObject = DataView.fromJson(config, 'Users', 'grid')
+    const fromString = DataView.fromJson(JSON.stringify(config), 'Users', 'grid')
+
+    expect(fromString.toJson()).toEqual(fromObject.toJson())
+    expect(() => DataView.fromJson('{', 'Users', 'grid'))
+      .toThrow('DataView.fromJson: 无效的 JSON 数据')
+    expect(() => DataView.fromJson('null', 'Users', 'grid'))
+      .toThrow('DataView.fromJson: JSON 必须解析为对象')
   })
 
   it('DataTable.toJson() should return valid TableMetadata with default view under views', () => {

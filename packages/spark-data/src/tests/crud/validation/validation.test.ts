@@ -234,3 +234,22 @@ describe('DataView - 无 Validator 时的行为', () => {
     }
   })
 })
+
+describe('DataTable - Validator 兼容生命周期', () => {
+  it('仅计算列的构造语义与刷新后的生命周期保持稳定', () => {
+    const table = new DataTable('Totals', [
+      { name: 'displayTotal', type: 'number', isComputed: true, computeExpression: '1' },
+    ])
+
+    expect(table.validator).toBeDefined()
+    expect(table.validator?.isValid({})).toBe(true)
+
+    table.updateColumn('displayTotal', { label: 'Display Total' })
+    expect(table.validator).toBeUndefined()
+
+    table.addColumns([{ name: 'amount', type: 'number', allowDBNull: false }])
+    expect(table.validator).toBeDefined()
+    expect(table.validator?.isValid({ amount: 1 })).toBe(true)
+    expect(table.validator?.isValid({})).toBe(false)
+  })
+})

@@ -3,6 +3,7 @@
  * 职责：校验既有ValueFun在GetData请求字段中的聚合适用范围。
  * 边界：复用单值函数解析；仅规范安全请求覆盖，不执行值函数、不改模型定义。
  */
+import { isRecord } from '@spark-appworks/spark-utils'
 import type { DataViewFilterFunctionContext, DataViewFilterValueFunction } from '../filter/data-view-filter-contract'
 import { getDataViewFilterFunctionDefinitions } from '../filter/data-view-filter-catalog'
 import type {FormalModelField} from './formal-model'
@@ -10,10 +11,6 @@ import {parseDataSpaceValueFunction} from './value-function'
 
 /** 查询聚合所需的正式字段身份及后端字段类型。 */
 type DataSpaceAggregateField = Pick<FormalModelField, 'canonicalName' | 'name' | 'type'>
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 const functions = {Sum: 'SUM', Count: 'COUNT', Avg: 'AVERAGE', Min: 'MIN', Max: 'MAX'} as const
 

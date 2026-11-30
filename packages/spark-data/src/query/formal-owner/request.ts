@@ -4,7 +4,7 @@
  * 边界：请求前后检查 scope 与代次，保存依据实际动作回执确认。
  * AI用途：使用原封包和上下文组装统一 CRUD 请求。
  */
-import type { HttpClientBase } from '@spark-appworks/spark-utils'
+import { isRecord, type HttpClientBase } from '@spark-appworks/spark-utils'
 import type { DataSpaceQueryIdentity, DataSpaceQueryOptions, DataSpaceRequestScope } from '../formal-table-contract'
 import type { DataSpaceQueryContext } from './query-context'
 import { DataSpaceQueryTable } from './query-table'
@@ -14,10 +14,6 @@ import { readDataSpaceSaveReceipt } from './save-result'
 import {DataSpaceApiError} from './request-error'
 
 export {DataSpaceApiError} from './request-error'
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 /**
  * 保存请求已发出但结果无法确认：传输异常、响应后执行域失效或回执与提交不一致。

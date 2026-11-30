@@ -4,13 +4,11 @@
  * 边界：不推导关联、不重新查询、不公开原嵌套凭据，不生成可提交实体身份。
  * AI用途：由原查询owner承接Navigation及可唯一判定的HierarchyData子集合。
  */
+import { isRecord } from '@spark-appworks/spark-utils'
 import type {DataSpaceQueryIdentity, DataSpaceQueryNestedNode} from '../formal-table-contract'
 import type {DataSpaceQueryTable} from './query-table'
 import {DataSpaceQueryContext} from './query-context'
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 /** 原响应及执行域，所有后代共同消费同一范围与有界预算。 */
 type NestedInput = Readonly<{
   /** 根模型的正式场景与注册名。 */

@@ -4,6 +4,7 @@
  * 边界：任何非法节点都拒绝整树，不暴露部分解析结果。
  * AI用途：构造、序列化和校验完整字段过滤树。
  */
+import { isRecord } from '@spark-appworks/spark-utils'
 import { DATA_VIEW_FILTER_OPERATORS, getDataViewFilterFieldOperators, getDataViewFilterFunctionDefinitions, isUnaryDataViewFilterOperator } from './data-view-filter-catalog'
 import type {DataColumn} from '../../types'
 import type {
@@ -38,10 +39,6 @@ type FilterFunctionValidationCommand = Readonly<{
   path: string
   issues: DataViewFilterIssue[]
 }>
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function isOperator(value: unknown): value is DataViewFilterOperator {
   return DATA_VIEW_FILTER_OPERATORS.some(operator => operator === value)

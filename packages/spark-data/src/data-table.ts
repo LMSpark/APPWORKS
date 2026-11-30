@@ -275,13 +275,12 @@ export class DataTable {
 
     // 初始化数据校验器（仅对用户定义列创建，排除框架计算列）
     if (hasUserColumns) {
-      const schemaColumns: DataColumn[] = []
-      for (const column of this.columns) {
-        if (column.isComputed === true) continue
-        schemaColumns.push(column)
-      }
-      this.validator = new DataValidator({ columns: schemaColumns })
+      this.validator = new DataValidator({ columns: this._validationColumns() })
     }
+  }
+
+  private _validationColumns(): DataColumn[] {
+    return this.columns.filter((column) => column.isComputed !== true)
   }
 
   /**
@@ -292,7 +291,7 @@ export class DataTable {
    * - 重新把 dataTable 绑定到所有视图，刷新列缓存、主键列等派生信息。
    */
   private _refreshColumnRuntime(): void {
-    const schemaColumns = this.columns.filter((column) => column.isComputed !== true)
+    const schemaColumns = this._validationColumns()
 
     if (schemaColumns.length > 0) {
       this.validator = new DataValidator({ columns: schemaColumns })

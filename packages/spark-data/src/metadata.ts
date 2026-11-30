@@ -70,9 +70,6 @@ export function parseViewMetadataInput(
     }
     return normalizeViewMetadata(parsed, tableName, viewId)
   }
-  if (isRecord(data)) {
-    return normalizeViewMetadata(data, tableName, viewId)
-  }
   return normalizeViewMetadata(data, tableName, viewId)
 }
 

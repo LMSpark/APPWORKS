@@ -4,6 +4,7 @@
  * 边界：保留后端权限与正式主键，不从普通 id 字段猜测身份。
  * AI用途：核对请求模型 Name、输出投影与结果元数据。
  */
+import { isRecord } from '@spark-appworks/spark-utils'
 import type {
   DataSpaceQueryIdentity,
   DataSpaceQueryOptions,
@@ -11,10 +12,6 @@ import type {
   DataSpaceWireQueryRequest,
 } from '../formal-table-contract'
 import { encodeDataSpaceQueryOptions } from './query-options'
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 type QueryFieldProjection = Record<string, unknown>
 /** 冻结的后端原行、总数及权限凭据；countReported 区分实际总数与行数推导。 */

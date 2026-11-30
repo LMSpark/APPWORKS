@@ -19541,7 +19541,8 @@
         "symbols": [
           "FileChangeEvent",
           "DataBatchJobEvent",
-          "DataChangeEvent"
+          "DataChangeEvent",
+          "AppSseConnectionLease"
         ]
       }
     },
@@ -25318,6 +25319,10 @@
     "ApprovedPrice": {
       "sourcePath": "src/services/smart-bid/operation/agent-module/models/response-action-modules.ts",
       "file": "files/src/services/smart-bid/operation/agent-module/models/response-action-modules.ts.json"
+    },
+    "AppSseConnectionLease": {
+      "sourcePath": "src/services/sse-events.ts",
+      "file": "files/src/services/sse-events.ts.json"
     },
     "AppThemeCapability": {
       "sourcePath": "packages/spark-app/src/shell/theme/index.ts",

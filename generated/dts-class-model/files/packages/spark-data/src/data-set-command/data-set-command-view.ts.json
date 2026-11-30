@@ -463,7 +463,15 @@
           "title": "DataSetCommandScopeGuard"
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "$defs": {
+        "method.onOwnerAdmitted.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.onOwnerAdmitted.return": true
+      }
     },
     "QueryResult": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -859,7 +867,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T23:47:42.000Z",
+  "generatedAt": "2026-11-30T09:02:59.180Z",
   "models": {
     "DataSetCommandColumnSpec": {
       "name": "DataSetCommandColumnSpec",
@@ -904,11 +912,11 @@
       "jsdoc": "本次写命令的生命周期。已派发时继续结算原回执，不再消费取消信号。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 命令派发前可取消；派发后保留正式结果及原请求核验。 */\n    signal?: AbortSignal;\n    /** 复核本次业务、执行域和原 owner；发现失效时同步抛错。 */\n    assertCurrent?: DataSetCommandScopeGuard;\n}>",
+        "declarationTypeText": "Readonly<{\n    /** 命令派发前可取消；派发后保留正式结果及原请求核验。 */\n    signal?: AbortSignal;\n    /** 复核本次业务、执行域和原 owner；发现失效时同步抛错。 */\n    assertCurrent?: DataSetCommandScopeGuard;\n    /** 最后一次派发 guard 通过后、实际 submit 前同步通知；返回值必须为 undefined。 */\n    onOwnerAdmitted?: () => void;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    /** 命令派发前可取消；派发后保留正式结果及原请求核验。 */\n    signal?: AbortSignal;\n    /** 复核本次业务、执行域和原 owner；发现失效时同步抛错。 */\n    assertCurrent?: DataSetCommandScopeGuard;\n}>",
+            "typeText": "Readonly<{\n    /** 命令派发前可取消；派发后保留正式结果及原请求核验。 */\n    signal?: AbortSignal;\n    /** 复核本次业务、执行域和原 owner；发现失效时同步抛错。 */\n    assertCurrent?: DataSetCommandScopeGuard;\n    /** 最后一次派发 guard 通过后、实际 submit 前同步通知；返回值必须为 undefined。 */\n    onOwnerAdmitted?: () => void;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -925,6 +933,17 @@
               "jsdoc": "复核本次业务、执行域和原 owner；发现失效时同步抛错。",
               "readable": true,
               "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "onOwnerAdmitted",
+              "jsdoc": "最后一次派发 guard 通过后、实际 submit 前同步通知；返回值必须为 undefined。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
             }
           ]
         }

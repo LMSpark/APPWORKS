@@ -89,13 +89,34 @@ type EventNormalizer<T> = (data: unknown) => T | null
 
 const eventSubscribers = new Map<string, Set<(data: unknown) => void>>()
 const envelopeEventSubscribers = new Map<string, Set<(event: AiAgentAppSseEvent) => void>>()
-const allEnvelopeEventSubscribers = new Set<(event: AiAgentAppSseEvent) => void>()
+type EnvelopeEventSubscriber = (event: AiAgentAppSseEvent, connectionGeneration: number) => void
+const allEnvelopeEventSubscribers = new Set<EnvelopeEventSubscriber>()
 const notificationSubscribers = new Set<(message: LowcodeNotificationMessage) => void>()
 
-let sharedSubscription: LowcodeRealtimeSubscription | null = null
-let sharedReadyPromise: Promise<void> | null = null
-let resolveSharedReady: (() => void) | null = null
-let rejectSharedReady: ((error: Error) => void) | null = null
+/** 捕获一条已完成握手的 SSE 连接代次，供异步 turn 固定事件与关闭归属。 */
+export type AppSseConnectionLease = Readonly<{
+  /** 连接建立时分配的内部单调代次。 */
+  generation: number
+  /** 此连接结束或被显式释放时结算。 */
+  closed: Promise<void>
+  /** 当前连接仍是共享连接时通过；被替换或释放后同步抛错。 */
+  assertCurrent(): void
+}>
+
+type SharedConnection = {
+  generation: number
+  subscription: LowcodeRealtimeSubscription | null
+  ready: Promise<void>
+  closed: Promise<void>
+  resolveReady: () => void
+  rejectReady: (error: Error) => void
+  resolveClosed: () => void
+  readySettled: boolean
+  closedSettled: boolean
+}
+
+let nextConnectionGeneration = 0
+let sharedConnection: SharedConnection | null = null
 
 /** 畸形事件计数保留在模块内，方便诊断日志定位协议接入质量。 */
 let malformedEventCount = 0
@@ -165,11 +186,16 @@ export function createAppSseEventSource(): AiAgentAppSseEventSource {
  */
 export function onAnyServerEnvelopeEvent(
   callback: (event: AiAgentAppSseEvent) => void,
+  connection?: AppSseConnectionLease,
 ): () => void {
-  allEnvelopeEventSubscribers.add(callback)
+  const subscriber: EnvelopeEventSubscriber = (event, generation) => {
+    if (connection !== undefined && connection.generation !== generation) return
+    callback(event)
+  }
+  allEnvelopeEventSubscribers.add(subscriber)
   ensureConnection()
   return () => {
-    allEnvelopeEventSubscribers.delete(callback)
+    allEnvelopeEventSubscribers.delete(subscriber)
     if (totalSubscribers() === 0) teardownConnection()
   }
 }
@@ -180,15 +206,39 @@ const DEFAULT_APP_SSE_READY_TIMEOUT_MS = 15_000
  * 等待 lowcode SSE 返回 connected 事件。
  */
 export function waitForAppSseConnection(timeoutMs = DEFAULT_APP_SSE_READY_TIMEOUT_MS): Promise<void> {
-  ensureConnection()
-  const ready = sharedReadyPromise
-  if (ready === null) return Promise.reject(new Error('lowcode SSE connection was not initialized.'))
-  return Promise.race([
-    ready,
-    new Promise<void>((_, reject) => {
-      window.setTimeout(() => reject(new Error(`Timed out waiting for lowcode SSE connection (${timeoutMs}ms).`)), timeoutMs)
-    }),
-  ])
+  return waitForAppSseConnectionLease(timeoutMs).then(() => undefined)
+}
+
+/** 捕获已握手连接代次；Agent collector 只消费与该 lease 同代次的事件。 */
+export async function waitForAppSseConnectionLease(
+  timeoutMs = DEFAULT_APP_SSE_READY_TIMEOUT_MS,
+): Promise<AppSseConnectionLease> {
+  const connection = ensureConnection()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      connection.ready,
+      new Promise<void>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(`Timed out waiting for lowcode SSE connection (${timeoutMs}ms).`))
+        }, timeoutMs)
+      }),
+    ])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+  if (sharedConnection !== connection) {
+    throw new Error('lowcode SSE connection was replaced before it became ready.')
+  }
+  return {
+    generation: connection.generation,
+    closed: connection.closed,
+    assertCurrent: () => {
+      if (sharedConnection !== connection || !connection.readySettled) {
+        throw new Error('lowcode SSE connection is no longer current.')
+      }
+    },
+  }
 }
 
 export function onPageConfigChange(
@@ -238,34 +288,70 @@ export function onNotificationEvent(
 
 // Connection lifecycle ------------------------------------------------------
 
-function ensureConnection(): void {
-  if (sharedSubscription !== null) return
-  sharedReadyPromise = new Promise<void>((resolve, reject) => {
-    resolveSharedReady = resolve
-    rejectSharedReady = reject
+function ensureConnection(): SharedConnection {
+  if (sharedConnection !== null) return sharedConnection
+  let resolveReady!: () => void
+  let rejectReady!: (error: Error) => void
+  let resolveClosed!: () => void
+  const ready = new Promise<void>((resolve, reject) => {
+    resolveReady = resolve
+    rejectReady = reject
   })
+  ready.catch(() => undefined)
+  const connection: SharedConnection = {
+    generation: ++nextConnectionGeneration,
+    subscription: null,
+    ready,
+    closed: new Promise<void>((resolve) => {
+      resolveClosed = resolve
+    }),
+    resolveReady: () => resolveReady(),
+    rejectReady,
+    resolveClosed: () => resolveClosed(),
+    readySettled: false,
+    closedSettled: false,
+  }
+  sharedConnection = connection
   try {
-    sharedSubscription = lowcodeRealtime.connect({
+    connection.subscription = lowcodeRealtime.connect({
       scope: 'spark-appworks',
-      onEvent: dispatchLowcodeRealtimeEvent,
+      onEvent: event => dispatchLowcodeRealtimeEvent(connection, event),
     })
-    void sharedSubscription.closed.catch((error: unknown) => {
-      rejectSharedReady?.(error instanceof Error ? error : new Error(String(error)))
-      teardownConnection()
-      logger.warn('lowcode SSE 连接已关闭', { error: errorMessage(error) })
-    })
+    void connection.subscription.closed.then(
+      () => finishConnection(connection),
+      (error: unknown) => finishConnection(connection, error),
+    )
   } catch (error) {
-    rejectSharedReady?.(error instanceof Error ? error : new Error(String(error)))
-    teardownConnection()
+    finishConnection(connection, error)
     throw error
   }
+  return connection
 }
 
-function dispatchLowcodeRealtimeEvent(event: LowcodeRealtimeEvent): void {
+function finishConnection(connection: SharedConnection, error?: unknown): void {
+  const cause = error === undefined
+    ? new Error('lowcode SSE connection closed.')
+    : error instanceof Error ? error : new Error(String(error))
+  if (!connection.readySettled) {
+    connection.readySettled = true
+    connection.rejectReady(cause)
+  }
+  if (!connection.closedSettled) {
+    connection.closedSettled = true
+    connection.resolveClosed()
+  }
+  if (sharedConnection !== connection) return
+  sharedConnection = null
+  if (error !== undefined) logger.warn('lowcode SSE 连接已关闭', { error: errorMessage(error) })
+}
+
+function dispatchLowcodeRealtimeEvent(connection: SharedConnection, event: LowcodeRealtimeEvent): void {
+  if (sharedConnection !== connection) return
   if (event.event === 'connected') {
-    resolveSharedReady?.()
-    resolveSharedReady = null
-    rejectSharedReady = null
+    if (!connection.readySettled) {
+      connection.readySettled = true
+      connection.resolveReady()
+    }
     return
   }
   try {
@@ -283,7 +369,7 @@ function dispatchLowcodeRealtimeEvent(event: LowcodeRealtimeEvent): void {
       ?? (message !== null && typeof message['title'] === 'string' && message['title'].trim() !== ''
         ? message['title']
         : event.event)
-    dispatchPayload(eventType, content)
+    dispatchPayload(eventType, content, connection.generation)
   } catch (error) {
     malformedEventCount += 1
     logger.warn('丢弃畸形 lowcode SSE 事件', {
@@ -311,10 +397,10 @@ function readEnvelopeName(payload: unknown): string | null {
     : null
 }
 
-function dispatchPayload(eventType: string, parsed: unknown): void {
+function dispatchPayload(eventType: string, parsed: unknown, connectionGeneration: number): void {
   const rawData = typeof parsed === 'string' ? parsed : JSON.stringify(parsed)
   const envelopeEvent = normalizeServerEnvelopeEvent(eventType, rawData, parsed)
-  dispatchEnvelopeEvent(eventType, envelopeEvent)
+  dispatchEnvelopeEvent(eventType, envelopeEvent, connectionGeneration)
 
   if (!eventSubscribers.has(eventType)) return
   const data = unwrapServerEventPayload(eventType, parsed)
@@ -327,11 +413,18 @@ function dispatchPayload(eventType: string, parsed: unknown): void {
 }
 
 function teardownConnection(): void {
-  sharedSubscription?.close()
-  sharedSubscription = null
-  sharedReadyPromise = null
-  resolveSharedReady = null
-  rejectSharedReady = null
+  const connection = sharedConnection
+  if (connection === null) return
+  sharedConnection = null
+  if (!connection.readySettled) {
+    connection.readySettled = true
+    connection.rejectReady(new Error('lowcode SSE connection was closed.'))
+  }
+  if (!connection.closedSettled) {
+    connection.closedSettled = true
+    connection.resolveClosed()
+  }
+  connection.subscription?.close()
 }
 
 function totalSubscribers(): number {
@@ -360,8 +453,8 @@ function unwrapServerEventPayload(eventType: string, payload: unknown): unknown 
   throw new Error(readEnvelopeErrorMessage(payload))
 }
 
-function dispatchEnvelopeEvent(eventType: string, event: AiAgentAppSseEvent): void {
-  for (const callback of allEnvelopeEventSubscribers) callback(event)
+function dispatchEnvelopeEvent(eventType: string, event: AiAgentAppSseEvent, connectionGeneration: number): void {
+  for (const callback of allEnvelopeEventSubscribers) callback(event, connectionGeneration)
   const subscribers = envelopeEventSubscribers.get(eventType)
   if (subscribers === undefined) return
 

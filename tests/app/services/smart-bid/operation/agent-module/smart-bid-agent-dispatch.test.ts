@@ -196,10 +196,8 @@ it('drops only the command cancelled after staging and before the save starts',a
   expect([...f.view.dirtyTracking.pendingCreateIds]).toEqual([unrelatedKey])
 
   state.sent=false
-  const next={...f.command,requestKey:'NEXT'}
-  state.script=`return await this.dispatchOperation(${JSON.stringify(next)})`
-  expect((await f.dispatcher.dispatch(next,f.signal)).outcome.state).toBe('ACTION_APPLIED')
-  expect(f.submit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({requestKey:'NEXT'}),expect.anything())
+  expect((await f.dispatcher.dispatch(f.command,f.signal)).outcome.state).toBe('ACTION_APPLIED')
+  expect(f.submit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({requestKey:'ORIGINAL'}),expect.anything())
   expect([...f.view.dirtyTracking.pendingCreateIds]).toEqual([unrelatedKey])
  }finally{f.runtime.dispose()}
 })
@@ -228,6 +226,10 @@ it('does not dispatch if cancellation arrives while SPARK Data computes the comm
   expect(f.verify).not.toHaveBeenCalled()
   expect(f.view.hasUnconfirmedSave).toBe(false)
   expect([...f.view.dirtyTracking.pendingCreateIds]).toEqual([])
+
+  state.sent=false
+  expect((await f.dispatcher.dispatch(f.command,f.signal)).outcome.state).toBe('ACTION_APPLIED')
+  expect(f.submit).toHaveBeenCalledOnce()
  }finally{proof.mockRestore();f.runtime.dispose()}
 })
 
@@ -246,6 +248,25 @@ it('drops the staged command when the original owner is no longer unique before 
   expect(f.submit).not.toHaveBeenCalled()
   expect(f.verify).not.toHaveBeenCalled()
   expect([...f.view.dirtyTracking.pendingCreateIds]).toEqual([])
+
+  f.runtime.getDataSet('SPACE')!.removeTable('Replacement')
+  state.sent=false
+  expect((await f.dispatcher.dispatch(f.command,f.signal)).outcome.state).toBe('ACTION_APPLIED')
+  expect(f.submit).toHaveBeenCalledOnce()
+ }finally{f.runtime.dispose()}
+})
+
+it('releases an unadmitted direct ClassModel call when command staging fails',async()=>{
+ const f=await openCommandRuntime()
+ try{
+  vi.spyOn(f.view,'addRow').mockRejectedValueOnce(Error('PRE_ADMISSION_STAGE_FAILED'))
+  await expect(f.dispatcher.operationModule.dispatchOperation(f.command)).rejects.toThrow('PRE_ADMISSION_STAGE_FAILED')
+  expect(f.submit).not.toHaveBeenCalled()
+
+  await expect(f.dispatcher.operationModule.dispatchOperation(f.command)).resolves.toMatchObject({
+   operationId:f.command.operationId,requestKey:f.command.requestKey,
+  })
+  expect(f.submit).toHaveBeenCalledOnce()
  }finally{f.runtime.dispose()}
 })
 

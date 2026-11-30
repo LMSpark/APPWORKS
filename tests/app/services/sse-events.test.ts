@@ -53,6 +53,52 @@ describe('lowcode SSE bridge', () => {
     await expect(pending).resolves.toBeUndefined()
   })
 
+  it('does not let an older stream close or emit into its replacement', async () => {
+    const streams: Array<{
+      onEvent: (event: LowcodeRealtimeEvent) => void
+      close: ReturnType<typeof vi.fn>
+      end: () => void
+    }> = []
+    realtime.connect.mockImplementation((options: { onEvent(event: LowcodeRealtimeEvent): void }) => {
+      let resolveClosed!: () => void
+      const close = vi.fn()
+      streams.push({ onEvent: options.onEvent, close, end: () => resolveClosed() })
+      return { closed: new Promise<void>(resolve => { resolveClosed = resolve }), close }
+    })
+    const sse = await import('@/services/sse-events')
+    const callback = vi.fn()
+    const stopOld = sse.onAnyServerEnvelopeEvent(callback)
+    const oldReady = sse.waitForAppSseConnection(1_000)
+    streams[0]!.onEvent({ event: 'connected', data: { connectionUid: 'OLD' } })
+    await oldReady
+    stopOld()
+
+    stopSubscription = sse.onAnyServerEnvelopeEvent(callback)
+    const newReady = sse.waitForAppSseConnection(1_000)
+    streams[1]!.onEvent({ event: 'connected', data: { connectionUid: 'NEW' } })
+    await newReady
+    streams[0]!.end()
+    const toolEvent = {
+      event: 'message',
+      data: {
+        messageType: 'AI',
+        content: JSON.stringify({
+          protocolVersion: 4,
+          ok: true,
+          data: { toolCallId: 'CALL' },
+          context: { session: { sessionId: 'S1' }, turn: { turnId: 'T1' } },
+          event: { channel: 'sse', name: 'tool_call', terminal: false },
+        }),
+      },
+    }
+    streams[0]!.onEvent(toolEvent)
+    streams[1]!.onEvent(toolEvent)
+
+    expect(callback).toHaveBeenCalledOnce()
+    expect(streams[0]!.close).toHaveBeenCalledOnce()
+    expect(streams[1]!.close).not.toHaveBeenCalled()
+  })
+
   it('unwraps SparkEnvelope messages carried by lowcode JsonSseMessage', async () => {
     const sse = await import('@/services/sse-events')
     const callback = vi.fn()

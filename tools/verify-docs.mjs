@@ -147,6 +147,7 @@ const domainModelStatuses = new Set([
 ])
 
 const registeredDocPrefixes = [
+  'architecture/',
   'ai-coding-kit/',
   'backend-api-contracts/',
   'config/',

@@ -331,6 +331,15 @@ section DirectoryRegistry {
     allowed_files: ["README.md", "*.dm", "kebab-case.md", "legacy UPPER_SNAKE allowlist"]
   }
 
+  entry architecture {
+    path: "architecture/"
+    owner: "architecture"
+    purpose: "按当前主仓源码划分的五层调用说明；只描述源码已证明的事实，不是实施计划。"
+    index: "architecture/README.md"
+    allowed_files: ["README.md", "NN-kebab-case.md"]
+    new_file_rule: "新增层级说明需同步本节与 tools/verify-docs.mjs 的 registeredDocPrefixes；行号会失效，定位以符号名为准。"
+  }
+
   entry docs_architecture {
     path: "docs/architecture/"
     owner: "architecture"

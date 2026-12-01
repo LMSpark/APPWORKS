@@ -390,6 +390,7 @@ async function startApp() {
           publicHomePath: preAuthNavTree.homePath ?? '/',
           isPlatformWorkspacePath,
         })
+        navigationGuard.installRouteSubmission()
         router.beforeEach((to, from) => navigationGuard.resolve(to, from))
         router.beforeResolve((to) => navigationGuard.commit(to))
 

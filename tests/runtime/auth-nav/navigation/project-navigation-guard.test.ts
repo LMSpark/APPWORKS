@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
-import { createMemoryHistory, createRouter, createWebHistory, type Router } from 'vue-router'
+import { createMemoryHistory, createRouter, createWebHistory, isNavigationFailure, NavigationFailureType, type Router } from 'vue-router'
+import { HttpClientBase, type HttpResponse, type RequestConfig } from '@spark-appworks/spark-utils'
+import { LowcodeApi } from '@/platform-adapters/api'
 import type { RuntimeNavigation } from '@spark-appworks/spark-app'
 import type { LowcodeApplicationSelectionReceipt } from '@/platform-adapters/api'
 import { createDynamicRouter } from '../../../../packages/spark-app/src/router/dynamic'
@@ -106,6 +108,7 @@ async function createGuardRouter(withPlatformNavigation = false, history = creat
   })
   const errors: unknown[] = []
   router.onError((error) => errors.push(error))
+  guard.installRouteSubmission()
   router.beforeEach((to, from) => guard.resolve(to, from))
   router.beforeResolve((to) => guard.commit(to))
   return {
@@ -129,8 +132,93 @@ function createBrowserHistoryFixture() {
   return history
 }
 
+class ScopeHttpClient extends HttpClientBase {
+  protected override async executeRequest(_config: RequestConfig): Promise<HttpResponse<unknown>> {
+    return { data: null, status: 200, statusText: 'OK', headers: {} }
+  }
+}
+
+class ScopeStorage {
+  readonly #values = new Map<string, string>()
+  getItem(key: string): string | null { return this.#values.get(key) ?? null }
+  setItem(key: string, value: string): void { this.#values.set(key, value) }
+  removeItem(key: string): void { this.#values.delete(key) }
+}
+
+const scopeApi = new LowcodeApi({ http: new ScopeHttpClient(), sessionStorage: new ScopeStorage() })
+
+function rememberSession(): void {
+  scopeApi.session.save({
+    accessToken: 'fixture-access', refreshToken: 'fixture-refresh',
+    accessExpiresAt: Date.now() + 60_000, refreshExpiresAt: Date.now() + 120_000,
+    identity: { userId: 'USER-1', account: 'fixture', displayName: 'fixture', enterpriseId: 'TENANT-1',
+      enterpriseShortName: 'acme', role: null, raw: {} },
+    enterprise: { id: 'TENANT-1', name: 'acme', code: 'acme', shortName: 'acme', shortCode: 'acme', raw: {} },
+  })
+}
+
+function rememberApplication(applicationId: string): void {
+  testState.principal = { enterpriseName: 'acme', applicationId }
+  scopeApi.application.save({
+    application: { id: applicationId, code: applicationId, name: applicationId, description: '',
+      enterpriseId: 'OWNER-1', enterpriseShortName: 'owner', isDefault: false },
+    navigationRootId: `ROOT-${applicationId}`,
+  })
+}
+
+function completeActivation(
+  applicationId: string,
+  signal?: AbortSignal,
+  beforeCommit?: () => void,
+): LowcodeApplicationSelectionReceipt {
+  signal?.throwIfAborted()
+  beforeCommit?.()
+  rememberApplication(applicationId)
+  return testState.makeReceipt()
+}
+
+function holdActivation(applicationId: string) {
+  const started = deferred<void>()
+  let settle: (() => void) | undefined
+  testState.activation = (id, signal, beforeCommit) => new Promise((resolve, reject) => {
+    const fail = () => reject(signal?.reason ?? new Error('应用选择已取消'))
+    if (id !== applicationId) {
+      resolve(completeActivation(id, signal, beforeCommit))
+      return
+    }
+    if (signal?.aborted) {
+      fail()
+      return
+    }
+    signal?.addEventListener('abort', fail, { once: true })
+    started.resolve()
+    settle = () => {
+      if (signal?.aborted) return
+      resolve(completeActivation(id, signal, beforeCommit))
+    }
+  })
+  return { started: started.promise, release() { settle?.() } }
+}
+
+function holdFirstAssembly(setLoadNavigation: (loader: () => Promise<RuntimeNavigation>) => void) {
+  const started = deferred<void>()
+  const gate = deferred<RuntimeNavigation>()
+  let held = false
+  setLoadNavigation(() => {
+    if (!held) {
+      held = true
+      started.resolve()
+      return gate.promise
+    }
+    return Promise.resolve(navigationFor(testState.principal?.applicationId ?? 'homepage'))
+  })
+  return { started: started.promise, release(navigation: RuntimeNavigation) { gate.resolve(navigation) } }
+}
+
 afterEach(() => {
   historyCleanups.splice(0).forEach(cleanup => cleanup())
+  scopeApi.session.clear()
+  scopeApi.application.clear()
   testState.loggedIn = true
   testState.principal = { enterpriseName: 'acme', applicationId: 'APP-A' }
   testState.receiptError = null
@@ -484,6 +572,120 @@ describe('ProjectNavigationGuard', () => {
     expect(reset).not.toHaveBeenCalled()
     expect(dispose).not.toHaveBeenCalled()
   })
+
+  it.each(['push', 'replace'] as const)(
+    'keeps the source scope when %s submits the current address before application selection finishes',
+    async (method) => {
+      const source = '/apps/APP-A/dashboard?tab=original#source'
+      rememberSession()
+      rememberApplication('APP-A')
+      const { router, dynamic } = await createGuardRouter(false, createBrowserHistoryFixture())
+      await router.push(source)
+      const instanceId = dynamic.getSystemPageInstance(router.currentRoute.value)?.instanceId
+      const historyLength = window.history.length
+      const held = holdActivation('APP-B')
+      const superseded = router.push('/apps/APP-B/dashboard?tab=target#destination')
+      await held.started
+      const reentry = await router[method](source)
+      held.release()
+      await superseded
+
+      expect(isNavigationFailure(reentry, NavigationFailureType.duplicated)).toBe(false)
+      expect(router.currentRoute.value.fullPath).toBe(source)
+      expect(scopeApi.readRequestScope().headers['X-AppId']).toBe('APP-A')
+      expect(dynamic.getApplicationNavTree()?.projectId).toBe('APP-A')
+      expect(dynamic.getSystemPageInstance(router.currentRoute.value)?.instanceId).toBe(instanceId)
+      expect(window.history.length).toBe(historyLength)
+      expect(vi.mocked(activateLowcodeApplication).mock.calls.find((call) => call[0] === 'APP-B')?.[1]?.aborted).toBe(true)
+    },
+  )
+
+  it.each(['push', 'replace'] as const)(
+    'reassembles the source application when %s submits the current address after selection and before navigation assembly',
+    async (method) => {
+      const source = '/apps/APP-A/dashboard?tab=original#source'
+      rememberSession()
+      rememberApplication('APP-A')
+      const { router, dynamic, setLoadNavigation } = await createGuardRouter(false, createBrowserHistoryFixture())
+      await router.push(source)
+      const instanceId = dynamic.getSystemPageInstance(router.currentRoute.value)?.instanceId
+      const historyLength = window.history.length
+      testState.activation = (applicationId, signal, beforeCommit) => Promise.resolve(completeActivation(applicationId, signal, beforeCommit))
+      const assembly = holdFirstAssembly(setLoadNavigation)
+      const superseded = router.push('/apps/APP-B/dashboard?tab=target#destination')
+      await assembly.started
+      expect(router.currentRoute.value.fullPath).toBe(source)
+      expect(scopeApi.readRequestScope().headers['X-AppId']).toBe('APP-B')
+
+      const reentry = await router[method](source)
+      assembly.release(navigationFor('APP-B'))
+      await superseded
+
+      expect(isNavigationFailure(reentry, NavigationFailureType.duplicated)).toBe(false)
+      expect(router.currentRoute.value.fullPath).toBe(source)
+      expect(scopeApi.readRequestScope().headers['X-AppId']).toBe('APP-A')
+      expect(dynamic.getApplicationNavTree()?.projectId).toBe('APP-A')
+      const restored = dynamic.getSystemPageInstance(router.currentRoute.value)?.instanceId
+      expect(restored).toBeDefined()
+      expect(restored).not.toBe(instanceId)
+      expect(window.history.length).toBe(historyLength)
+    },
+  )
+
+  it('lets a newer application win when it is submitted during same-address reentry', async () => {
+    const source = '/apps/APP-A/dashboard?tab=original#source'
+    const destination = '/apps/APP-C/dashboard?tab=next#later'
+    rememberSession()
+    rememberApplication('APP-A')
+    const { router, dynamic, setLoadNavigation } = await createGuardRouter(false, createBrowserHistoryFixture())
+    await router.push(source)
+    const reentrySelection = deferred<void>()
+    testState.activation = (applicationId, signal, beforeCommit) => {
+      if (applicationId !== 'APP-A') return Promise.resolve(completeActivation(applicationId, signal, beforeCommit))
+      return new Promise((resolve, reject) => {
+        const fail = () => reject(signal?.reason ?? new Error('应用选择已取消'))
+        if (signal?.aborted) {
+          fail()
+          return
+        }
+        signal?.addEventListener('abort', fail, { once: true })
+        reentrySelection.resolve()
+      })
+    }
+    const assembly = holdFirstAssembly(setLoadNavigation)
+    const superseded = router.push('/apps/APP-B/dashboard?tab=target#destination')
+    await assembly.started
+    const reentry = router.push(source)
+    await reentrySelection.promise
+    const current = router.push(destination)
+    assembly.release(navigationFor('APP-B'))
+    const reentryResult = await reentry
+    await current
+    await superseded
+
+    expect(isNavigationFailure(reentryResult, NavigationFailureType.duplicated)).toBe(false)
+    expect(router.currentRoute.value.fullPath).toBe(destination)
+    expect(scopeApi.readRequestScope().headers['X-AppId']).toBe('APP-C')
+    expect(dynamic.getApplicationNavTree()?.projectId).toBe('APP-C')
+    expect(dynamic.getSystemPageInstance(router.currentRoute.value)?.instanceId).toBeDefined()
+  })
+
+  it('keeps an idle same-address push as a duplicate navigation', async () => {
+    const source = '/apps/APP-A/dashboard?tab=original#source'
+    rememberSession()
+    rememberApplication('APP-A')
+    const { router, dynamic } = await createGuardRouter()
+    await router.push(source)
+    const instanceId = dynamic.getSystemPageInstance(router.currentRoute.value)?.instanceId
+
+    const reentry = await router.push(source)
+
+    expect(isNavigationFailure(reentry, NavigationFailureType.duplicated)).toBe(true)
+    expect(router.currentRoute.value.fullPath).toBe(source)
+    expect(scopeApi.readRequestScope().headers['X-AppId']).toBe('APP-A')
+    expect(dynamic.getApplicationNavTree()?.projectId).toBe('APP-A')
+    expect(dynamic.getSystemPageInstance(router.currentRoute.value)?.instanceId).toBe(instanceId)
+  })
 })
 
 
@@ -525,6 +727,7 @@ describe('initial application navigation', () => {
       isPlatformWorkspacePath: path => path.startsWith('/platform'),
       reportRecovery,
     })
+    guard.installRouteSubmission()
     router.beforeEach((to, from) => guard.resolve(to, from))
     router.beforeResolve(to => guard.commit(to))
     started = true

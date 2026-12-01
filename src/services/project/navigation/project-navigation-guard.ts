@@ -16,9 +16,11 @@ import {
   stripApplicationPath,
 } from '@/services/application-scope'
 
+type NavigationRouter = Pick<Router, 'resolve' | 'options' | 'push' | 'replace'>
+
 type ProjectNavigationGuardOptions = {
   /** 在当前路由注册表解析恢复目标，确认其仍有实际匹配记录。 */
-  router: Pick<Router, 'resolve' | 'options'>
+  router: NavigationRouter
   publicPaths: ReadonlySet<string>
   publicHomePath: string
   isPlatformWorkspacePath: (path: string) => boolean
@@ -40,9 +42,35 @@ const catalogHome = buildApplicationPath({ projectId: APPLICATION_CATALOG_PROJEC
 
 export class ProjectNavigationGuard {
   private activeNavigation: AbortController | null = null
+  private activeResolves = 0
+  private submissionInstalled = false
   private readonly prepared = new WeakMap<RouteLocationNormalized, NavigationLocation & { isCurrent: () => boolean }>()
 
   public constructor(private readonly options: ProjectNavigationGuardOptions) {}
+
+  /**
+   * 在途切换再次提交当前历史条目时，于 Vue Router 的重复判定前用 replace 重入守卫。
+   * 空闲的同址提交仍返回原来的重复结果。浏览器前进后退不经过这里。
+   */
+  public installRouteSubmission(): void {
+    if (this.submissionInstalled) return
+    this.submissionInstalled = true
+    const router = this.options.router
+    const originalPush = router.push.bind(router)
+    const originalReplace = router.replace.bind(router)
+    const submit = (to: RouteLocationRaw, original: NavigationRouter['push']): ReturnType<NavigationRouter['push']> => {
+      if (this.activeResolves > 0) {
+        const resolved = router.resolve(to)
+        if (resolved.fullPath === router.options.history.location) {
+          const reentry = { path: resolved.path, query: resolved.query, hash: resolved.hash, force: true }
+          return originalReplace(reentry)
+        }
+      }
+      return original(to)
+    }
+    router.push = (to) => submit(to, originalPush)
+    router.replace = (to) => submit(to, originalReplace)
+  }
 
   /** Runs only after Vue Router has checked that earlier navigation steps were not superseded. */
   public commit(to: RouteLocationNormalized): NavigationGuardReturn {
@@ -56,6 +84,15 @@ export class ProjectNavigationGuard {
   }
 
   public async resolve(to: RouteLocationNormalized, from: RouteLocationNormalized): Promise<NavigationGuardReturn> {
+    this.activeResolves += 1
+    try {
+      return await this.resolveCurrent(to, from)
+    } finally {
+      this.activeResolves -= 1
+    }
+  }
+
+  private async resolveCurrent(to: RouteLocationNormalized, from: RouteLocationNormalized): Promise<NavigationGuardReturn> {
     this.activeNavigation?.abort()
     const controller = new AbortController()
     this.activeNavigation = controller

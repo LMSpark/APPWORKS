@@ -92,7 +92,7 @@ packages/
 ```text
 SPARK_AppWorks/
 ├── src/                              # 应用入口、平台适配、服务与业务页
-├── packages/                         # 9 个正式 workspace 包
+├── packages/                         # 8 个正式 workspace 包
 ├── tests/                            # 应用、运行时、脚本、组件与治理回归
 │   └── support/fixtures/             # 长期测试夹具
 ├── config/

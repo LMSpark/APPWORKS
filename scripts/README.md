@@ -88,3 +88,18 @@ ClassModel 全量门禁 (verify:class-model:full)
 - 脚本以“可重复执行”和“命名可识别”为优先，避免出现语义不清的临时文件名。
 - 一次性试验脚本如果要长期保留，应转成可维护的验证脚本；否则应删除。
 - 本地调试、个人环境切换、恢复包、缓存、一次性视频/演示生成脚本不要提交到仓库。
+
+## 根 package.json 脚本分组
+
+| 前缀 | 用途 | 说明 |
+|---|---|---|
+| 无前缀 | `dev`、`build`、`typecheck`、`lint`、`preview`、`test`、`verify` | 日常入口；`verify` 含 typecheck、lint、`verify:rules`，不含全量测试 |
+| `build:*` | `build:fe`、`build:packages`、`build:check` | 前端生产构建、包构建、构建自检 |
+| `generate:*` / `ensure:*` | ClassModel 生成面、lowcode 合同账本 | 生成物只通过这些命令刷新，不手改 `generated/` |
+| `typecheck:*` / `lint:*` | 严格模式、各包范围、自动修复 | 阶段验收用根命令，包变更补 `:packages` |
+| `test:*` | `test:run` 根用例、`test:all` 含各包、`test:packages*`、`test:foundation:run` | 全量根测试约 16 分钟；日常用 `pnpm exec vitest run <路径>` 定向 |
+| `verify:*` | 架构、依赖、页面配置、AI 代码规则、文档、仓根结构、ClassModel、合同对齐等门禁 | `verify:rules` 串联全部结构门禁；`verify:dist` 在其前加包构建 |
+| `publish:*` | 包发布与演练 | 仅发布流程使用 |
+| `search:*` | 值噪声检索 | 排查辅助 |
+
+新增脚本先按此分组命名；新增顶层目录或文件须同步 [tools/verify-root-layout.mjs](../tools/verify-root-layout.mjs) 的登记。

@@ -10,7 +10,7 @@
 
 ## 2. 按系统体系定位任务
 
-先沿系统层级定位对象，不能从页面按钮、文件名或旧 URL 反推架构：
+先沿系统层级定位对象，不能从页面按钮、文件名或旧 URL 反推架构。层号只用于[五个代码层](docs/architecture/technical-architecture-guide.md)。下面的调用链和任务定位表用来找对象。
 
 ```text
 平台治理
@@ -26,7 +26,9 @@
                                       -> owner / receipt / readback
 ```
 
-| 体系层 | 唯一责任与真源 | 任务进入点 |
+平台治理、企业管理、`projectId` 与导航属于第 1 层；`ProjectBlueprint` 与页面工具属于第 2 层；`PageRuntime` 与标准组件属于第 3 层；`DataSet` 到 `DataView` 属于第 4 层；owner、回执与回读属于第 5 层。
+
+| 任务定位 | 唯一责任与真源 | 任务进入点 |
 |---|---|---|
 | 平台治理 | 平台应用管理委派、租户生命周期、跨企业应用使用授权；权限最终到当前登录人 | [治理实施事实](notes/data-space-retirement-ledger.md)、[架构审计](docs/architecture/project-architecture-audit.md) |
 | 企业管理 | 当前企业内部应用、配置、维度、共享；受托应用仍是独立执行域 | `config/navigation/vue-pages.json`、`src/platform-adapters/system-navigation.ts`、正式查询 DataView |
@@ -58,7 +60,7 @@ AppWorks 是**纯前端**。浏览器通过同源 `/api` 访问外部 SPARK；�
 
 - `spark-utils` 提供公共原语及共享字面量；`spark-json-document` 是 JSON 值与 Schema 的真源；`spark-data` 拥有数据空间、视图、owner adapter 及其编辑状态。`spark-project-model` 拥有蓝图、工具、场景配置与调用生命周期；`spark-ai` 拥有 Agent/Workflow；平台会话与特定服务归宿主 `src/platform-adapters/`，wire 合同归 `backend-api-contracts/`。
 - `spark-component` 拥有标准组件、能力树、渲染与绑定；`spark-app` 拥有应用壳、`RuntimeNavigation` 和动态路由；`spark-ai` 是通用 Agent/Workflow/ClassModel 内核，业务绑定留在宿主。`vite-plugin-spark-catalog` 是构建工具。依赖不得成环或向上；宿主不重写渲染器、模板编译器或沙箱。`spark-utils`、`spark-data`、`spark-project-model` 不导入 Vue、Router、Element Plus、VueUse 或 Pinia；组件运行时不依赖 `spark-ai`。
-- **蓝图不是菜单。** 动态业务导航是正式蓝图候选节点与当前用户后端授权节点按 ID 的交集；隐藏的设计节点仍属于蓝图。系统菜单由[页面登记](config/navigation/vue-pages.json)投影，不能授予权限。`/apps/{projectId}/{pagePath}` 由 `src/services/application-scope.ts` 解析；租户来自认证会话，不写入 URL。`/platform` 的 `homepage` 表示无应用的目录执行域，不是同名业务应用；不为目录请求补造 `X-AppId`。
+- **蓝图不是菜单。** 动态业务导航是正式蓝图候选节点与当前用户后端授权节点按 ID 的交集；隐藏的设计节点仍属于蓝图。系统菜单由[页面登记](config/navigation/vue-pages.json)投影，不能授予权限。`/apps/{projectId}/{pagePath}` 由 `src/platform-adapters/application-scope.ts` 解析；租户来自认证会话，不写入 URL。`/platform` 的 `homepage` 表示无应用的目录执行域，不是同名业务应用；不为目录请求补造 `X-AppId`。
 - **身份不能互换。** 登录人、租户、应用 `projectId/applicationId`、蓝图节点 `nodeId`、工具 `pageId`、场景 `scenarioId`、正式模型 `modelId/modelName`、场景内部 table key、`viewId`、调用 `instanceId`、原查询正式行键各有归属。URL 只寻址；标题、来源名、同名模型、`_pk` 或猜出的 `id/rowid` 不能充当正式身份。
 - 新绑定一律写 **`scenarioId@modelName@viewId`**。正式模型取 `modelBinding.modelName`，本地模型取自身 `tableName`；仅显式声明 `mainScenarioId` 时可用 `modelName@viewId`。旧 `#` 前缀只兼容读取。组件、脚本和动作解析本次调用的同一视图；缺失、重名、跨域或未声明即报错，不退回首个场景、首个视图或手传数组。
 
@@ -82,9 +84,9 @@ AppWorks 是**纯前端**。浏览器通过同源 `/api` 访问外部 SPARK；�
 - 迁移按**梳理完整语义 → 用本仓底座恢复 → 与原页逐项补齐细节**交付。保留蓝图 URL、导航 ID、`PageScope`、`dataSpaceId`、`identityHost`、隐藏伴随页和原入口文件。参考仓 `apps/appworks/src/ui/` 下的相对目录原样落在 `src/views/`；既有入驻、申请／审核、应用与功能管理、数据空间、维度及 `src/views/app/AppList.vue` 均不搬迁。不改后端 URL 迁就新目录，不用原路径空壳转发到另一套业务实现。
 - 资源专题按**原理 → 方案设计 → 数据维护**组织。设计页与业务数据页有独立入口和提交范围；设计器本身也消费元数据 DataView。数据空间设计器只接受目录宿主传入的一个目标空间 ID，不用它替换元数据场景身份；尚无业务视图的正式空间也须能设计。验收要证明新实例实际消费了保存后的设计，而非仅证明设计页可以保存。
 
-## 7. 五个治理观察面（目标要求，不是五级权限树）
+## 7. 治理关系（目标要求，不是五级权限树）
 
-不新增五类前端角色、统一权限表或新的 `PageScope`；现有页面作用域是 `public / platform / enterprise / app`。治理关系回答“管理或使用什么”，不替代“当前这个人能做什么”。
+不新增五类前端角色、统一权限表或新的 `PageScope`；现有页面作用域是 `public / platform / enterprise / app`。治理关系回答“管理或使用什么”，不替代“当前这个人能做什么”。层号以[五个代码层](docs/architecture/technical-architecture-guide.md)为准：委派、使用授权、企业内部与受托管理在第 1 层核验，应用设计是第 2 层，页面交付是第 3 层。一次操作的失败位置用六个运行检查点。源码落点见 [代码落点索引](docs/architecture/code-map/README.md)。治理关系不另占层号。
 
 1. **平台应用管理委派**：每个平台应用初始委派给**领码科技**，是该治理方案的**强制部署前置条件**。部署／服务责任方依据部署身份、完整的正式平台应用清单和领码稳定租户 ID，一次性建立委派并逐应用独立回读。重跑不重复、不覆盖、不复活；身份不唯一、已有不同委派、已解除或结果未知即停。前端不能在登录、开页、空查询时补写。后续建立、转移、解除只有一个正式维护入口；委派不转移所有权、发布者，不授予使用、模块、默认应用、数据共享或个人权限。
 2. **应用使用授权与跨企业申请**：管理委派与使用授权互不推出；使用、模块授权、初始化及撤销也分别核验。直授或申请／审批必须定位正式关系。跨企业用例由申请方与审核方以独立会话按同一正式请求键回读；审核须核当前状态、所属企业、请求类型、个人权限及服务端条件提交。拒绝后申请方重开应读到本笔决定与允许读取的原因；不能用“最新一条”配对。可使用的终态以租户目录、个人业务导航和正式数据查询共同证明。

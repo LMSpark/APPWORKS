@@ -2,7 +2,7 @@
 
 # 应用管理保留存量运行地址
 
-现行页面允许读取并打开已有的 HTTP(S) 运行地址。编辑应用名称等字段时，原保存前校验还会把未改的已有地址当成新站点路径检查。已有外部地址会导致有效编辑在派发前失败。修复归第 3–4 层的应用管理记录编辑。 [唯一实施台账](data-space-retirement-ledger.md#application-manager-web-url-edit-20261126)
+现行页面允许读取并打开已有的 HTTP(S) 运行地址。编辑应用名称等字段时，原保存前校验还会把未改的已有地址当成新站点路径检查。已有外部地址会导致有效编辑在派发前失败。修复归第 3–4 层的应用管理记录编辑。 [唯一实施台账](archive/ledger/ledger-history-part-10.md#application-manager-web-url-edit-20261126)
 
 - `src/views/features/application/application-manager/model/application-manager-model.ts` 从 `Base_AppSystemList@form` 同次查询的原行取 `WebUrl`，与当前编辑值比较。沿旧合同校验新建及确实改变的非空地址，保留显式清空。未变字段沿原 DataView 的变更集处理。
 - 在 `tests/runtime/application/application-manager/application-manager-page.test.ts` 挂载原管理页和标准表单。以已有外部地址的记录完成名称修改，断言只提交该正式行的实际修改，并保留原地址。无效新地址应在任何提交前拒绝。显式清空沿原行保存，另复验创建、负责人、默认门户和原回执恢复。
@@ -20,7 +20,7 @@ URL 唯一性另需确认有效范围与服务端并发约束。旧参考用按 
 
 实际保存确认后只刷新可分页目录。独立夹具对照发现原应用地址与目标不符、隐藏或读取失败时，回执与最终成功提示仍按一次结果结算。下一阶段从当前 `Base_AppSystemList@form` 派生原 owner 查询，只读原应用正式键及本次真正提交的运行地址。只消费当前执行域和原数据字段权限。精确回读的失败保留已确认回执，核验仅重新读取、不再提交原修改。
 
-分别验证本次应用保存、门户另笔保存和成功后的目录刷新。覆盖已确认后又变更、当前不可读、服务读失败、精确结果恢复、不重复保存和同次记录关闭。持久地址唯一性仍按服务条件另验。 [现行隔离证据](data-space-retirement-ledger.md#application-manager-web-url-edit-20261126)
+分别验证本次应用保存、门户另笔保存和成功后的目录刷新。覆盖已确认后又变更、当前不可读、服务读失败、精确结果恢复、不重复保存和同次记录关闭。持久地址唯一性仍按服务条件另验。 [现行隔离证据](archive/ledger/ledger-history-part-10.md#application-manager-web-url-edit-20261126)
 
 2026-11-26 按现行 DataView 合同接入主仓。实际标准表单四项改前失败，有效原保存回执后用本次应用正式键发起派生读取，仅投影 `rowid` 与 `WebUrl`。读取失败、不可读和当前值不一致时保留原保存确认及独立回读入口，门户继续等待。再次核验只查同键，恢复可读且一致后继续原门户提交。执行域在读取时变化会阻断后续核验。31 项页面隔离，主仓正式应用目录、门户及管理页合计 91 项和目标 ESLint 已通过。同步生成 ClassModel，根门禁和固定版全量验收继续进行。
 
@@ -37,7 +37,7 @@ URL 唯一性另需确认有效范围与服务端并发约束。旧参考用按 
 
 ## 待确认阶段 应用新增与依附记录的原批次回执
 
-隔离候选已覆盖新增主记录未提交、依附记录部分确认、原响应丢失、同实例被其他保存占用和独立重开。该段待确认后沿现行应用管理计划推进。 [原反例与验证结果](data-space-retirement-ledger.md#aw03-application-phased-original-receipts)
+隔离候选已覆盖新增主记录未提交、依附记录部分确认、原响应丢失、同实例被其他保存占用和独立重开。该段待确认后沿现行应用管理计划推进。 [原反例与验证结果](archive/ledger/ledger-history-part-01.md#aw03-application-phased-original-receipts)
 
 - `src/views/features/application/application-manager/model/application-manager-model.ts` 固定本次应用新增和依附记录的实际分项。主记录的原键回执确认后才允许默认数据库、负责人和导航根派发。依附记录部分确认时保留原回执，未生效的同键关联由用户重新选择并另行提交。未知结果只按原 DataSet 批次核验。业务输入仍保留在原 DataView。
 - `tests/runtime/application/application-manager/application-manager-page.test.ts` 沿正式场景和实际弹窗验证主记录零派发、三项依附记录各自确认、后续只补写未生效的原键、其他批次占用、丢回执只读及独立重开。保留地址与门户的正式读取和写入顺序。通过改前类型、改后目标 ESLint、页面及原目录消费者回归、根门禁与固定版全仓。实服原请求终态另按服务和测试写入授权验收。

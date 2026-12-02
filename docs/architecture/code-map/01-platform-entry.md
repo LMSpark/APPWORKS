@@ -8,7 +8,7 @@
 |---|---|
 | `src/main.ts` | 调用 `SparkApp.start`。注入场景装载、工具文件读取、导航回执、页面准备、导航加载和启动认证 |
 | `packages/spark-app/src/app/start.ts` | `createApp` 创建 Vue 应用。`main.ts` 里的 `createApp` 只用于启动失败时的错误页 |
-| `src/services/application-scope.ts` | `resolveExecutionProjectId`：`/apps/{projectId}/` 取路径中的项目；`/platform` 取目录项目 `homepage`；其余路径没有执行项目 |
+| `src/platform-adapters/application-scope.ts` | `resolveExecutionProjectId`：`/apps/{projectId}/` 取路径中的项目；`/platform` 取目录项目 `homepage`；其余路径没有执行项目 |
 | `src/services/project/navigation/project-navigation-guard.ts` | `ProjectNavigationGuard`。`beforeEach` 走 `resolve`，`beforeResolve` 走 `commit` |
 | `src/platform-adapters/lowcode-runtime.ts` | 传输、平台门面、导航读取、导航回执、工具文件读取、应用激活 |
 | `packages/spark-app/src/router/dynamic.ts` | 登记路由，并把发布回执、文件读取交给 `PageRuntimePool` |
@@ -60,6 +60,6 @@
 
 AjaxResult 的解包不只有 `LowcodeClient` 和 `flow-http.ts`。导航授权 wire 和蓝图文档导出直接调用 `requestAjaxResult`。设计文件 API 和上传客户端另外按 AjaxResult 形状手写判断。
 
-## 交给下一层
+## 交给第 2 层
 
-`projectId`、导航节点 `nodeId`、工具 `pageId`、当前 scope token，以及发布页的导航回执。下一层用这些身份打开蓝图和场景。
+`projectId`、导航节点 `nodeId`、工具 `pageId`、当前 scope token，以及发布页的导航回执。第 2 层「应用设计」用这些身份打开蓝图和场景。

@@ -53,7 +53,7 @@ AI 按底层通用能力建设，由业务模块接入，再由页面提供人�
 
 `model_script` 只允许沿当前 ClassModel 实例和正式动作 owner 执行；不得把任意传入脚本当成新的注册或数据入口。具体工具结果与前端实例绑定仍以实服证据为准。
 
-新包职责独立于协议访问及 UI。复用 SPARK_AppWorks 的[ClassModel 设计与正式生成链](<D:/SPARK_AppWorks/packages/spark-ai/docs/class-model-knowledge-system-zh-cn.md>)，接正式包出口；不以跨仓物理路径作为依赖，不复制另一个模型循环。
+新包职责独立于协议访问及 UI。复用 SPARK_AppWorks 的[ClassModel 设计与正式生成链](../../../packages/spark-ai/docs/class-model-knowledge-system-zh-cn.md)，接正式包出口；不以跨仓物理路径作为依赖，不复制另一个模型循环。
 
 **实现分层与依赖**
 
@@ -109,7 +109,7 @@ ClassModel 定义的真源是业务模块的 TypeScript／Vue 源声明、类型
 | 运行加载 | 通用定义模块按注册版本读薄索引，再按需读模型与指南；宿主提供根实例。 | 固定定义版、执行构建及实例绑定。签名未变也核实现摘要；缺对应停AI调用，不阻断已接通的人工函数。 |
 | 换版与恢复 | 原试次保留编译产物及绑定版本；新运行选择新版本，旧运行按影响复核。 | 签名、返回结构或绑定变化先回02，再核03；仅实参值或材料变化回03。仅判据变且原证齐全可回06，不覆盖旧记录。 |
 
-生成链复用 [SPARK_AppWorks 的编译与索引设计](<D:/SPARK_AppWorks/packages/spark-ai/docs/class-model-knowledge-system-zh-cn.md>)；先核正式生成器和宿主的发布出口，再确定包依赖。跨仓路径仅是设计依据。
+生成链复用 [SPARK_AppWorks 的编译与索引设计](../../../packages/spark-ai/docs/class-model-knowledge-system-zh-cn.md)；先核正式生成器和宿主的发布出口，再确定包依赖。跨仓路径仅是设计依据。
 
 通用包的待建编译能力须置于独立构建出口，浏览器根出口只交加载、查询与执行合同。构建可使用开发工具链，不部署 Node 业务服务；页面不装入编译器或启动编译进程。
 

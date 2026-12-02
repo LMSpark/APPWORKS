@@ -43,7 +43,7 @@ URL 形式：
 /apps/{projectId}/{pagePath}
 ```
 
-`src/services/application-scope.ts` 只负责解析和构造应用路径。应用身份与 lowcode 会话对账；前端不从 URL 解析或维护租户路由身份。
+`src/platform-adapters/application-scope.ts` 只负责解析和构造应用路径。应用身份与 lowcode 会话对账；前端不从 URL 解析或维护租户路由身份。
 
 ## 项目切换
 

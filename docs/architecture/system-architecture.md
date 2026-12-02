@@ -105,7 +105,7 @@ flowchart BT
    - 已登录：应用与会话不一致时切换到 URL 中的应用；非 `/apps/` 路径导向当前应用首页（`about` 这类公开工具页除外）。
    - 守卫之后还会校验当前作用域路径是否在导航树内，不在则替换到项目首页。
 
-路径语法是 `/apps/{projectId}/{pagePath}`，解析与构造只在 `src/services/application-scope.ts`。平台级导航由 `isPlatformNavigationEnabled` 控制，默认关闭。
+路径语法是 `/apps/{projectId}/{pagePath}`，解析与构造只在 `src/platform-adapters/application-scope.ts`。平台级导航由 `isPlatformNavigationEnabled` 控制，默认关闭。
 
 ## 运行导航装配
 

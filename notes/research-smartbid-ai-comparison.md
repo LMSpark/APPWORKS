@@ -1,3 +1,5 @@
+状态：research（研读记录；不是已批准计划，是否现行以当前源码为准）
+
 # SmartBid 与 AI 对照
 
 来源：`notes/research-data-pipeline-layered-review.md` 第 2 层收口的下一句。本次只对照两件事。不抽包，不搬业务 binding，不改 `packages/spark-ai`、`packages/spark-app` 或包清单。设计会话候选 `a9febf835e05f6d7cb270f55ae25beb691a0c3d8` 仍未推送。结论只依据这次重读。

@@ -23,15 +23,36 @@ PageRuntime -> PageTool + 多个独立场景 DataSet -> SparkPageRenderer
 6. [数据空间主合同](architecture/DATAFLOW_ARCHITECTURE.md)：领域与身份、数据库和 pagedata 真源、DataView 完整配置、元数据空间、查询保存、关系级联与当前差距。
 7. [DTS ClassModel](../packages/spark-ai/docs/class-model-knowledge-system-zh-cn.md)：知识生成与按需消费。
 
-## 目录边界
+## 文档角色与唯一真源
 
-- [architecture/](architecture/README.md)：产品架构事实与跨包合同。
-- [guides/](guides/README.md)：可执行操作指南。
-- [spark-ai 文档](../packages/spark-ai/docs)：AI 知识、传输、会话与工作流。
-- 包内 README/API：该包的公共入口与边界。
-- [AI 技能](../.cursor/skills)：工作方法，不替代产品事实。
-- [AGENTS.md](../AGENTS.md)：AI 编码工作流。
+一个主题只在一处写全，其余位置只链接。下表给出每类文档的角色；冲突时按“实现事实”回到源码核对。
+
+| 位置 | 角色 | 能否作为合同依据 |
+|---|---|---|
+| [AGENTS.md](../AGENTS.md) | 全仓代理规约、授权边界、修改工作流 | 是（规约） |
+| [architecture/](architecture/README.md) | 跨包产品合同：五个代码层、数据链、权限、导航、页面配置 | 是（合同） |
+| [architecture/code-map/](architecture/code-map/README.md) | 按当前源码核对的类、函数、调用点索引 | 辅助定位，与源码冲突以源码为准 |
+| [guides/](guides/README.md) | 可执行的操作指南 | 是（操作） |
+| [smart-bid/](smart-bid/README.md) | 智能投标平台建设依据 | 业务依据 |
+| [spark-ai 文档](../packages/spark-ai/docs) | AI 知识、传输、会话与工作流合同 | 是（AI 内核） |
+| 包内 README/API | 该包的公共入口与边界 | 是（包合同） |
+| [knowledge/](../knowledge/README.md) | 排查指引与可复用工程规则 | 否，排查参考 |
+| [AI 技能](../.cursor/skills) | 工作方法 | 否，不替代产品事实 |
+| [notes/](../notes/README.md) | 过程证据：实施台账、计划、研读、度量 | 否，不是产品真源 |
+
+## 主题到真源
+
+| 主题 | 唯一真源 |
+|---|---|
+| 五个代码层、治理关系、六个运行检查点 | [technical-architecture-guide.md](architecture/technical-architecture-guide.md) |
+| 数据空间、DataTable/DataView、查询保存 | [DATAFLOW_ARCHITECTURE.md](architecture/DATAFLOW_ARCHITECTURE.md) |
+| 权限消费 | [PERMISSION_SYSTEM.md](architecture/PERMISSION_SYSTEM.md) |
+| 平台、应用与路由 | [platform-application-routing.md](architecture/platform-application-routing.md) |
+| 蓝图、页面工具、场景与调用 | [SPARK_PAGE_CONFIG_ARCHITECTURE.md](architecture/SPARK_PAGE_CONFIG_ARCHITECTURE.md)、[模型层级](../packages/spark-project-model/src/MODEL-HIERARCHY.md) |
+| 系统分层与启动 | [system-architecture.md](architecture/system-architecture.md) |
+| ClassModel 与 Workflow | [spark-ai 文档](../packages/spark-ai/docs) |
+| 文档分类与命名 | [DOCUMENT-GOVERNANCE.dm](DOCUMENT-GOVERNANCE.dm) |
 
 正文中的类、路径与行为以当前源码为准。新增说明先判断能否合并到现有文档；计划、历史调研与目标草案不能被当作运行合同。仓库结构索引见根 [README.md](../README.md)。
 
-数据空间任务从[完整链路合同](architecture/DATAFLOW_ARCHITECTURE.md)和[唯一删除记录](../notes/data-space-retirement-ledger.md)接续。`notes/` 只保留该活动台账与 [AI 编码度量](../notes/ai-code-metrics.md)；一次性研究、计划和现场证据完成迁移后不得长期入库。
+数据空间任务从[完整链路合同](architecture/DATAFLOW_ARCHITECTURE.md)和[实施台账](../notes/data-space-retirement-ledger.md)接续。`notes/` 的收录规则见 [notes/README.md](../notes/README.md)。

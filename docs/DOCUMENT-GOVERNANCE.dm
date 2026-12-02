@@ -1,8 +1,8 @@
 dm DocumentGovernance {
   schema: 1
-  ver: "1.2.0"
+  ver: "1.3.0"
   st: active
-  dt: 2026-10-05
+  dt: 2026-12-02
   locale: zh-CN
   owner: "SPARK View"
 
@@ -292,7 +292,7 @@ section DirectoryRules {
 }
 
 section DirectoryRegistry {
-  reg_ver: "1.2.0"
+  reg_ver: "1.3.0"
   update_rule:
     "新增文档目录前，必须先在本节登记 owner、purpose、index、allowed_files，并同步 tools/verify-docs.mjs 的 registeredDocPrefixes。"
 
@@ -331,22 +331,13 @@ section DirectoryRegistry {
     allowed_files: ["README.md", "*.dm", "kebab-case.md", "legacy UPPER_SNAKE allowlist"]
   }
 
-  entry architecture {
-    path: "architecture/"
-    owner: "architecture"
-    purpose: "按当前主仓源码划分的五层调用说明；只描述源码已证明的事实，不是实施计划。"
-    index: "architecture/README.md"
-    allowed_files: ["README.md", "NN-kebab-case.md"]
-    new_file_rule: "新增层级说明需同步本节与 tools/verify-docs.mjs 的 registeredDocPrefixes；行号会失效，定位以符号名为准。"
-  }
-
   entry docs_architecture {
     path: "docs/architecture/"
     owner: "architecture"
-    purpose: "当前仍然成立的跨包架构事实和边界。"
+    purpose: "当前仍然成立的跨包架构事实和边界；其中 code-map/ 是按当前主仓源码划分的五层调用说明。"
     index: "docs/architecture/README.md"
-    allowed_files: ["README.md", "kebab-case.md", "legacy UPPER_SNAKE allowlist"]
-    new_file_rule: "新的结构化决策模型写 docs/<UPPER-KEBAB>.dm，不写 docs/architecture/DM-*.md。"
+    allowed_files: ["README.md", "kebab-case.md", "legacy UPPER_SNAKE allowlist", "code-map/README.md", "code-map/NN-kebab-case.md"]
+    new_file_rule: "新的结构化决策模型写 docs/<UPPER-KEBAB>.dm，不写 docs/architecture/DM-*.md。code-map/ 只描述源码已证明的事实，不是实施计划；行号会失效，定位以符号名为准。"
   }
 
   entry docs_guides {
@@ -379,10 +370,10 @@ section DirectoryRegistry {
   entry notes {
     path: "notes/"
     owner: "ai"
-    purpose: "AI 代码修改协议的持久层工作记录、方案和度量日志。"
-    index: null
-    allowed_files: ["kebab-case.md"]
-    new_file_rule: "文件名不带日期；日期写入正文或元数据。"
+    purpose: "AI 代码修改协议的持久层工作记录、方案和度量日志；过程证据，不是产品真源。"
+    index: "notes/README.md"
+    allowed_files: ["README.md", "kebab-case.md", "archive/**/kebab-case.md"]
+    new_file_rule: "文件名不带日期；日期写入正文或元数据。plan-/research- 文件首行必须有状态行；不再更新的历史证据放 notes/archive/，只读。"
   }
 
   entry packages {

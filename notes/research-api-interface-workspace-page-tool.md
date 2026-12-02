@@ -1,3 +1,5 @@
+状态：research（研读记录；不是已批准计划，是否现行以当前源码为准）
+
 # 接口列表工具的规则消费与实例边界
 
 接口列表从外部服务商目录按正式提供商行键打开。`api-interface-list-page.vue` 以该键装配自己的 `NativePageRuntimeSession`，查询接口及同一场景的子模型。已有 `interface-list/rule.json` 承载编辑、调用输出及输出内容的标准组件树。宿主仍通过 `#content` 按节点 ID 重组标准弹窗、侧栏、分区、页签及空态，并手动为接口编辑区按接口身份重置渲染实例。

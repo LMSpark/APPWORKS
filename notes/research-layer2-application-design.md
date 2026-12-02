@@ -1,3 +1,5 @@
+状态：research（研读记录；不是已批准计划，是否现行以当前源码为准）
+
 # 第 2 层应用设计：已核事实
 
 来源：[五层梳理](research-data-pipeline-layered-review.md) 第 2 层。用户已选定：三个大对象写成一份计划；租约代次、scope 指纹和 owner bundle 收进 `BlueprintWorkspaceDataView`，`useDevState` 只调用；临时索引候选提交，不动本地 `main`、不推送；重叠文件只改本计划的行。

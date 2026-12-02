@@ -2,17 +2,17 @@
 
 # SPARK Data 保存批次归属与原结果恢复
 
-第 02 包应用管理、第 06 包字典、第 15 包报表、第 19 包脱敏及第 20 包工具文件都使用公开保存入口。修订落在 `DataSet` 的批次编排与 `DataView` 的原派发边界。先完成公共批次和捕获身份，随后接回正式消费者。部署端权威结果、精确回读与原实例失效后的恢复条件继续按各资源核定。 [公共证据和现有对照](data-space-retirement-ledger.md#save-batch-selection-dispatch-20261125)
+第 02 包应用管理、第 06 包字典、第 15 包报表、第 19 包脱敏及第 20 包工具文件都使用公开保存入口。修订落在 `DataSet` 的批次编排与 `DataView` 的原派发边界。先完成公共批次和捕获身份，随后接回正式消费者。部署端权威结果、精确回读与原实例失效后的恢复条件继续按各资源核定。 [公共证据和现有对照](archive/ledger/ledger-history-part-02.md#save-batch-selection-dispatch-20261125)
 
 ## 当前证据
 
 | 场景 | 当前依据 |
 | --- | --- |
-| 多文件先失败后待派发 | 既有内存服务对照证明后一个文件零上传却被日志标为已应用，首个文件核验后整批被错误标完成。 [文件批次](data-space-retirement-ledger.md#project-tool-file-batch-journal-receipt-20261125) |
-| 原核验暂时失败 | 报表和脱敏规则实用入口的隔离对照证明第一次原键回读故障后，日志以首次错误对象匹配，之后实际发出零次回读。字典有独立读回路径，公共批次仍会保持旧状态。 [报表](data-space-retirement-ledger.md#report-save-journal-retry-20261125) [脱敏与字典](data-space-retirement-ledger.md#shared-save-recovery-capture-20261125) |
-| 结果跨批次 | 隔离对照证明普通并发保存复用当前日志，前批和后批的结果可以互相结算。覆盖整个公开调用的互斥另有对照，证明元数据确认后的合法 Plan 文件保存会被误拦。 [并发及后续动作](data-space-retirement-ledger.md#save-journal-concurrent-settlement-20261125) |
-| 选择器与实际派发不同 | 隔离对照中选两行、只改一行且丢回执。日志仍用两行选择范围匹配原捕获，原视图可按实际行识别待核，日志核验实际读取零次。 [选择器与派发](data-space-retirement-ledger.md#save-batch-selection-dispatch-20261125) |
-| 默认保存续办与后来编辑 | 默认 `saveChanges()` 可省略 `views`，续办却进入只接收显式视图的阶段入口。三阶段隔离对照已证明续办会再次提交已确认阶段的后来草稿。 [阶段续办](data-space-retirement-ledger.md#save-batch-selection-dispatch-20261125) |
+| 多文件先失败后待派发 | 既有内存服务对照证明后一个文件零上传却被日志标为已应用，首个文件核验后整批被错误标完成。 [文件批次](archive/ledger/ledger-history-part-02.md#project-tool-file-batch-journal-receipt-20261125) |
+| 原核验暂时失败 | 报表和脱敏规则实用入口的隔离对照证明第一次原键回读故障后，日志以首次错误对象匹配，之后实际发出零次回读。字典有独立读回路径，公共批次仍会保持旧状态。 [报表](archive/ledger/ledger-history-part-02.md#report-save-journal-retry-20261125) [脱敏与字典](archive/ledger/ledger-history-part-02.md#shared-save-recovery-capture-20261125) |
+| 结果跨批次 | 隔离对照证明普通并发保存复用当前日志，前批和后批的结果可以互相结算。覆盖整个公开调用的互斥另有对照，证明元数据确认后的合法 Plan 文件保存会被误拦。 [并发及后续动作](archive/ledger/ledger-history-part-02.md#save-journal-concurrent-settlement-20261125) |
+| 选择器与实际派发不同 | 隔离对照中选两行、只改一行且丢回执。日志仍用两行选择范围匹配原捕获，原视图可按实际行识别待核，日志核验实际读取零次。 [选择器与派发](archive/ledger/ledger-history-part-02.md#save-batch-selection-dispatch-20261125) |
+| 默认保存续办与后来编辑 | 默认 `saveChanges()` 可省略 `views`，续办却进入只接收显式视图的阶段入口。三阶段隔离对照已证明续办会再次提交已确认阶段的后来草稿。 [阶段续办](archive/ledger/ledger-history-part-02.md#save-batch-selection-dispatch-20261125) |
 
 ## 第一阶段 公共保存编排与核验
 
@@ -22,17 +22,17 @@
 
 按正式键核验原回执后，页面声明独立重读所需的命名 DataView。分别保留原批次结算与后置读取的结果。由 `DataView.requestRefresh()` 返回该次调用已读、延期、失败或失效的稳定状态，保留现有成功标记供已依赖的调用使用。覆盖正式查询失败、延期、晚到草稿和旧实例失效。读目标失效不阻断原回执核验，目录空结果不充当正式键核验，读回失败不触发重复提交。
 
-原键回读接纳后，目标行在 `packages/spark-data/src/query/formal-owner/query-context.ts` 消费该次正式行权限。回读只投影原提交字段，保留当前页及未提交字段的既有数据合并合同，标准组件和 DataView 读取按本次权限判定可读及可写状态。以 `tests/runtime/auth-nav/data-space/formal-owner/runtime-api.test.ts` 的 DataSet 原批次、DataView 权限及独立重开回归，验证核验完成、写入次数始终为一、同行权限收窄及其他行不受影响。原请求归属继续按正式服务合同核实。 [诊断断点](data-space-retirement-ledger.md#shared-save-consumer-boundary-20261127)
+原键回读接纳后，目标行在 `packages/spark-data/src/query/formal-owner/query-context.ts` 消费该次正式行权限。回读只投影原提交字段，保留当前页及未提交字段的既有数据合并合同，标准组件和 DataView 读取按本次权限判定可读及可写状态。以 `tests/runtime/auth-nav/data-space/formal-owner/runtime-api.test.ts` 的 DataSet 原批次、DataView 权限及独立重开回归，验证核验完成、写入次数始终为一、同行权限收窄及其他行不受影响。原请求归属继续按正式服务合同核实。 [诊断断点](archive/ledger/ledger-history-part-02.md#shared-save-consumer-boundary-20261127)
 
-公共链验证原批次和实际派发次数。报表以实际挂载入口回归原删除确认后目录读取失败，再以脱敏和维度实际消费者检查各自的业务范围、不同阶段和文案。消费者保留具体动作、目标与数据依赖，通用状态和读取判定在 SPARK Data 收敛。 [复现与进度](data-space-retirement-ledger.md#report-receipt-directory-readback-20261127)
+公共链验证原批次和实际派发次数。报表以实际挂载入口回归原删除确认后目录读取失败，再以脱敏和维度实际消费者检查各自的业务范围、不同阶段和文案。消费者保留具体动作、目标与数据依赖，通用状态和读取判定在 SPARK Data 收敛。 [复现与进度](archive/ledger/ledger-history-part-02.md#report-receipt-directory-readback-20261127)
 
-报表普通保存也需保留确认与后置读取两项事实。`report-save.ts` 复用 `DataView.requestRefresh()` 聚合各声明视图的读取提示。`report-management-page.vue` 和 `report-version-dialog.vue` 在正常回执后分别声明目录、版本的读取目标，统一使用同一后置读取处理。已派发但提交报错时仍按原 DataSet 日志决定恢复，并保留原提交错误和后续草稿。`tests/runtime/application/report/report-management-page.test.ts` 用实际挂载覆盖普通报表删除、版本删除、版本启动各一次派发且后置查询失败，断言可见的确认及读失败以及新实例重开。回归原回执、明确拒绝、部分成功、后到草稿及报表创建与模型绑定。此步复用既有 DataSet 和 DataView 公开合同。 [改前反例](data-space-retirement-ledger.md#appworks-root-issue-register)
+报表普通保存也需保留确认与后置读取两项事实。`report-save.ts` 复用 `DataView.requestRefresh()` 聚合各声明视图的读取提示。`report-management-page.vue` 和 `report-version-dialog.vue` 在正常回执后分别声明目录、版本的读取目标，统一使用同一后置读取处理。已派发但提交报错时仍按原 DataSet 日志决定恢复，并保留原提交错误和后续草稿。`tests/runtime/application/report/report-management-page.test.ts` 用实际挂载覆盖普通报表删除、版本删除、版本启动各一次派发且后置查询失败，断言可见的确认及读失败以及新实例重开。回归原回执、明确拒绝、部分成功、后到草稿及报表创建与模型绑定。此步复用既有 DataSet 和 DataView 公开合同。 [改前反例](archive/ledger/ledger-history-part-01.md#appworks-root-issue-register)
 
 #### 报表模型绑定后置读取（现有报表批次，已推送待实服）
 
 限 `report-model-dialog.vue`、`report-management-page.vue` 和既有 `report-management-page.test.ts`。绑定模型复用报表原 `commitReportChangesAndRead`，保留原报表头和原启用版本的正式行键、DataView 和 DataSet 回执。确认后经原两视图完成本次回读，关闭对话框时只传读取结论给原宿主，避免再次发查询。部分确认保留原弹窗及原分项提示，同时呈现后置读取失败。结果未知继续由原批次核验；原拒绝、取消、等值、后来草稿及其他对话框路径沿现有合同。
 
-验收覆盖正常读回、全部确认后读取失败、只确认版本后读取失败，用实际挂载、原正式键、原派发计数和独立新实例重开核对。接入前对照当前远端原始三文件及精确候选，通过报表消费者、类型、定向 ESLint、根门禁及固定版全量。实服写入依既定批准边界。 [隔离证据](data-space-retirement-ledger.md#aw03-report-model-binding-readback)
+验收覆盖正常读回、全部确认后读取失败、只确认版本后读取失败，用实际挂载、原正式键、原派发计数和独立新实例重开核对。接入前对照当前远端原始三文件及精确候选，通过报表消费者、类型、定向 ESLint、根门禁及固定版全量。实服写入依既定批准边界。 [隔离证据](archive/ledger/ledger-history-part-01.md#aw03-report-model-binding-readback)
 
 公共读取先落实到 `packages/spark-data/src/data-view.ts` 的加载编排与已有 `requestRefresh()`。将本次加载代次带回刷新调用，拒绝更新查询的结果；保持 `refresh()`、`requestData()` 的公开返回合同及既有延期行为。用 `packages/spark-data/src/tests/crud/query-source.test.ts` 验证输入切换和切回均使旧请求失败，新结果不受影响，再回归级联、草稿保护及报表原批次。延期的稳定结果与原批次结算的组合仍由后续公共阶段落实。
 
@@ -67,7 +67,7 @@
 
 报表多目标回执补齐删除、启动和绑定模型的准确范围。原已读字段与意图值相等且身份可复核时，在报表薄编排内明确略过并报告无需修改；有差异时冻结待删或待更新的正式键和原批次。由 DataSet 一次提交，逐声明视图核实际删除或更新的数量，空回执及部分确认保持原始事实。核验和撤销只作用于同一原批次，确认项继续保留。新增挂载反例覆盖全撤回、仅撤报表头、全部或部分等值，以及现有明确拒绝和未知重开。
 
-数据空间关系和级联的「核验文件提交」都过原 DataSet 的 `verifySaveJournalAndRead`。只在各自原视图仍有未确认提交时读取原批次，关系单独回读画布并保留已取得的回执。沿已有挂载回归验证核验阶段零普通保存、一次上传、后到草稿保留，后续明确保存后由新实例消费。和报表候选共用根门禁与全仓回归。 [原反例及推进记录](data-space-retirement-ledger.md#aw03-metadata-original-receipts)
+数据空间关系和级联的「核验文件提交」都过原 DataSet 的 `verifySaveJournalAndRead`。只在各自原视图仍有未确认提交时读取原批次，关系单独回读画布并保留已取得的回执。沿已有挂载回归验证核验阶段零普通保存、一次上传、后到草稿保留，后续明确保存后由新实例消费。和报表候选共用根门禁与全仓回归。 [原反例及推进记录](archive/ledger/ledger-history-part-01.md#aw03-metadata-original-receipts)
 
 关系普通保存同样需要保留已确认结果。`data-set-design-edge-panel.vue` 让普通保存和显式核验共用原设计会话的画布回读及结果呈现，保留各自的原 DataSet 提交、原批次核验和选择行为。`data-space-design-page.test.ts` 补齐普通回执与画布读取失败组合，核一次写入、后续草稿保留、确认与读取错误同显、独立新实例读回原关系及后续显式保存。此次为隔离验收。
 
@@ -75,15 +75,15 @@
 
 场景历史保存继续沿定义文档的原 DataSet。`data-set-design-page.vue` 保留已确认回执与原设计会话的后置读取错误，读取结算后复核原文档及草稿再释放。`useDevState.ts` 透传已确认结果上的 Plan 续办错误，由蓝图工作台的工具栏和共享 `ScenarioHistoryPanel.vue` 各自呈现。两路实际历史入口沿已有原生设计及蓝图挂载套件核保存次数、原定义、后续错误和原回执。补验文件回执或后置读取等待期间的新草稿，保持显式续办、会话失效隔离和原未知核验。
 
-同一数据空间设计会话的模型数据处理、文件模型、画布布局及命名视图核验共用原批次和原 DataView。当前四个按钮的核验仍复用普通保存。另有实际设计会话的挂载反例证明，直接核验原日志可确认元数据，但下游工作 Plan 没有写入也没有续办提示。阶段验收同时覆盖两个边界。核验不再派发元数据写入，并保留原文件删除等独立结果入口。只在获得原提交确认后由设计会话承接 Plan，成功时以新实例读工作 Plan 并查询原命名视图，未就绪时显式保留续办。画布布局的核验没有 Plan 写入。相关反例还保留明确失败、同批部分结果、切域和后来草稿。 [核验与下游反例](data-space-retirement-ledger.md#aw03-metadata-canonical-verification)
+同一数据空间设计会话的模型数据处理、文件模型、画布布局及命名视图核验共用原批次和原 DataView。当前四个按钮的核验仍复用普通保存。另有实际设计会话的挂载反例证明，直接核验原日志可确认元数据，但下游工作 Plan 没有写入也没有续办提示。阶段验收同时覆盖两个边界。核验不再派发元数据写入，并保留原文件删除等独立结果入口。只在获得原提交确认后由设计会话承接 Plan，成功时以新实例读工作 Plan 并查询原命名视图，未就绪时显式保留续办。画布布局的核验没有 Plan 写入。相关反例还保留明确失败、同批部分结果、切域和后来草稿。 [核验与下游反例](archive/ledger/ledger-history-part-01.md#aw03-metadata-canonical-verification)
 
-数据工作流定义、节点、布局、连线和连线条件成组切换到同一原批次规则。普通单记录走 `saveRecord`，独立布局与条件的原视图结算走 `saveView`，核验统一用 `verifySaveJournalAndRead`。核验只能消费本次工作流普通保存拥有的批次。回归同一视图同一行的外部命令、明确拒绝后人工重试、目录后置读取失败及保留后到草稿。已有领域多目标和启动参数按各自正式合同核对，暂不改动它们。 [唯一台账](data-space-retirement-ledger.md#aw03-workflow-save-original-batch)
+数据工作流定义、节点、布局、连线和连线条件成组切换到同一原批次规则。普通单记录走 `saveRecord`，独立布局与条件的原视图结算走 `saveView`，核验统一用 `verifySaveJournalAndRead`。核验只能消费本次工作流普通保存拥有的批次。回归同一视图同一行的外部命令、明确拒绝后人工重试、目录后置读取失败及保留后到草稿。已有领域多目标和启动参数按各自正式合同核对，暂不改动它们。 [唯一台账](archive/ledger/ledger-history-part-01.md#aw03-workflow-save-original-batch)
 
-蓝图导航宿主与桌面配置成组处理空提交、原批次、精确回读及同视图换节点。正常新增由正式已确认回执给出保存键。未知核验只沿原数据库捕获键，服务改键且丢回执的终态仍待正式合同。回读失败后只允许按同一受限视图重试，切回原节点恢复对应回执入口。 [实施记录](data-space-retirement-ledger.md#aw03-blueprint-record-readback)
+蓝图导航宿主与桌面配置成组处理空提交、原批次、精确回读及同视图换节点。正常新增由正式已确认回执给出保存键。未知核验只沿原数据库捕获键，服务改键且丢回执的终态仍待正式合同。回读失败后只允许按同一受限视图重试，切回原节点恢复对应回执入口。 [实施记录](archive/ledger/ledger-history-part-01.md#aw03-blueprint-record-readback)
 
 ### 独立查询实例的保存归属（实施中）
 
-同一运行 owner 可以把一个查询上下文发给两个独立 DataView。成功保存会消费两份视图共同引用的基线，未确认状态也能被另一份普通保存接管。正式报表场景已复现原批次仍未决、另一批次已成功。 [唯一台账证据](data-space-retirement-ledger.md#formal-query-save-ownership-20261125)
+同一运行 owner 可以把一个查询上下文发给两个独立 DataView。成功保存会消费两份视图共同引用的基线，未确认状态也能被另一份普通保存接管。正式报表场景已复现原批次仍未决、另一批次已成功。 [唯一台账证据](archive/ledger/ledger-history-part-02.md#formal-query-save-ownership-20261125)
 
 - `packages/spark-data/src/query/formal-owner/query-cache.ts` 与 `packages/spark-data/src/query/formal-owner/runtime-api.ts` 一起核定可复用的读取与可保存查询的边界。可保存视图须独立取得正式基线，原行凭据留在原查询 owner。共享读取只在正式合同明确为只读时使用其结果，不向独立编辑实例复制凭据。
 - 现有 `cacheType` 只选择完成结果的缓存范围。关闭结果缓存时，相同查询仍会复用在途上下文。当前 `DataView` 绑定路径未将实例身份写入该查询键，也未提供独立的只读证明。因此需要同时验证在途及完成缓存的录用边界，并以现有服务权限判定可写能力。 [当前查询入口](../packages/spark-data/src/query/formal-owner/runtime-api.ts#L140) [缓存键及在途复用](../packages/spark-data/src/query/formal-owner/query-cache.ts#L74)
@@ -101,7 +101,7 @@
 
 隔离候选先通过正式 owner、查询及报表入口三组 293 项，再扩大到正式查询入参、字典、脱敏、蓝图文件与 SmartBid，13 个文件、501 项通过。测试服务在内存内响应，覆盖独立两笔查询凭据、同一正式行未决期间的并发、报表原回执及独立重开。不同实例对可保存结果分别发起正式查询，即使两者请求参数相同或显式使用浏览器缓存。该修订已写入主仓，与已经单独复验的 AI 文件交付修订在同一固定版本做根门禁和全量回归。
 
-首次联合全量通过 12,413 项，DataTable 持久化提交配置有 2 项失败。两项均要求可保存实例合并查询。沿用原有结构只读复用规则来核等价配置，保留每实例原查询和提交配置的双向断言。 [全量结果和调整范围](data-space-retirement-ledger.md#formal-query-save-ownership-20261125)
+首次联合全量通过 12,413 项，DataTable 持久化提交配置有 2 项失败。两项均要求可保存实例合并查询。沿用原有结构只读复用规则来核等价配置，保留每实例原查询和提交配置的双向断言。 [全量结果和调整范围](archive/ledger/ledger-history-part-02.md#formal-query-save-ownership-20261125)
 
 ### 第一阶段验收
 
@@ -117,9 +117,9 @@
 
 入驻审核的初始化命令、工作区内应用及模块授权，继续使用当前原 DataSet。命令首次派发切换至现有 `submitDataSetCommand`，结果未知只核验原批次。授权 CRUD 必须获得单个已选视图的实际记录回执后才提示成功。业务行刷新与已经确认的提交分别反馈。实际入口新增前被未初始化的命令 DataView 拒绝，公共命令单测也复现。由 `data-set-command-view.ts` 在并发与生命周期守卫内初始化原绑定命令的本地结果，仅 Idle 时读取。同包 command submit 回归覆盖首条命令；此初始化不调用远端业务接口。本阶段涉及两个入驻弹窗及现有正式入口测试，先以失败和无实际确认结果覆盖错误成功提示。保留初始化业务 owner 的异步确认合同、按原企业回读、权限和现有业务操作。实服申请键和治理关系不从隔离结果推导。
 
-审核通过与拒绝复用当次企业行证明。应用授权和取消模块在确认前固定原目录行与原关系读取，在确认返回后复核原读取与现有权限。换成同业务键的另一正式关系后拒绝旧确认。明确拒绝的删除只还原本地草稿，随后在同一视图重新读取以供下一次明确确认。 [四个确认对照](data-space-retirement-ledger.md#aw08-admission-original-confirmation)
+审核通过与拒绝复用当次企业行证明。应用授权和取消模块在确认前固定原目录行与原关系读取，在确认返回后复核原读取与现有权限。换成同业务键的另一正式关系后拒绝旧确认。明确拒绝的删除只还原本地草稿，随后在同一视图重新读取以供下一次明确确认。 [四个确认对照](archive/ledger/ledger-history-part-01.md#aw08-admission-original-confirmation)
 
-入驻初始化先收口真实传输归属。`LowcodeClient` 透传已有 `onTransportAttempt`，`EnterpriseInitializationResource` 在传输前最后一次核对原视图和正式行，只有进入适配器才记录已派发。拦截拒绝保留明确未提交，实际派发却丢失响应只核原批次。服务受理后切域或回读失败保留待核验，保留明确服务拒绝分支和原企业键回读。`enterprise-initialization.test.ts` 增加三项隔离对照并回归实际入驻页面、客户端及包命令，按正式生成器对齐消费者台账的源码位置。原任务归属合同保持开放。 [三项反例](data-space-retirement-ledger.md#shared-save-consumer-boundary-20261127)
+入驻初始化先收口真实传输归属。`LowcodeClient` 透传已有 `onTransportAttempt`，`EnterpriseInitializationResource` 在传输前最后一次核对原视图和正式行，只有进入适配器才记录已派发。拦截拒绝保留明确未提交，实际派发却丢失响应只核原批次。服务受理后切域或回读失败保留待核验，保留明确服务拒绝分支和原企业键回读。`enterprise-initialization.test.ts` 增加三项隔离对照并回归实际入驻页面、客户端及包命令，按正式生成器对齐消费者台账的源码位置。原任务归属合同保持开放。 [三项反例](archive/ledger/ledger-history-part-02.md#shared-save-consumer-boundary-20261127)
 
 应用／模块授权统一调用 `DataSet.saveRecord` 候选。底座校验当前 DataView 实例、明确选择的一行、实际回执分项及新增／更新／删除计数。普通申请、审核模型已自行完成同类回执检查，核对其回归后复用公共方法。原授权结果未知时保留原视图、行键及批次身份，通过既有 `verifySaveJournalAndRead` 只核验原结果，列表读取故障保留原已确认结算。现有挂载对照先证实实际零写入仍误报成功，以及已发送一次后缺原核验操作。候选先在内存源码覆盖中验证，上一批固定工程输入测试结算后再正式落地主仓。
 
@@ -133,35 +133,35 @@
 
 第 14 包的 `RegisteredInterfaceCallResource` 复用入驻初始化已接通的 `LowcodeClient.onTransportAttempt`。在进入实际传输前复核原调用域和捕获的接口、参数读取，确认后才设置原命令已派发。明确未派发保留待提交输入。已派发后发生通信异常，保留原调用的未知结果。输入、Body 与 FormData 的正式服务合同、成功回执及明确拒绝的处理沿原 owner。定向覆盖请求拦截拒绝、派发前切域、正式输入和单次传输，回归实际接口管理入口。真实第三方执行结果仍按第 14 包验收。
 
-「调用输出」和「重新设置输出」共用接口工作区的命令回执接线。按本次创建的命令行调用 `DataSet.saveRecord`，空提交直接提示缺少回执。放弃未知结果时校验原日志只有当前 command 视图和唯一原行，先释放该命令 owner，再撤该行并释放原批次。回归零派发、确认后读结果、丢回执零重发、明确放弃后新调用及保留参数草稿。服务原请求权威终态继续在唯一台账的 AW-07 登记。 [挂载反例与固定版](data-space-retirement-ledger.md#registered-interface-exact-command-receipt-20261127)
+「调用输出」和「重新设置输出」共用接口工作区的命令回执接线。按本次创建的命令行调用 `DataSet.saveRecord`，空提交直接提示缺少回执。放弃未知结果时校验原日志只有当前 command 视图和唯一原行，先释放该命令 owner，再撤该行并释放原批次。回归零派发、确认后读结果、丢回执零重发、明确放弃后新调用及保留参数草稿。服务原请求权威终态继续在唯一台账的 AW-07 登记。 [挂载反例与固定版](archive/ledger/ledger-history-part-01.md#registered-interface-exact-command-receipt-20261127)
 
 公开注册的验证码按钮和工作流设计的测试面板同样消费单命令记录回执。各沿原命令 DataView 和当前正式键调用 `DataSet.saveRecord`。零派发明确显示缺少回执，验证码只有确认后进入倒计时，测试面板只有收到原命令结果后呈现执行结果。回归原草稿撤下、下一次人工操作、正常确认和既有未知保护。传输标记、正式命令请求及服务终态归各自 owner。
 
-第 10 包单节点和整流测试共用 `WorkflowExecutionResource` 提交。沿现有 `LowcodeClient.onTransportAttempt` 到实际传输前复核原实例、执行域及原输入证明。拦截拒绝无已派发记录，可在原输入仍有效时首次提交；传输后无权威结果继续保留未知，禁重跑。两种实际传输反例和原权限、图完整性、未知不重发的回归纳入同一资源。正式终态继续依台账 AW-07。 [隔离反例](data-space-retirement-ledger.md#workflow-dispatch-ownership-20261127)
+第 10 包单节点和整流测试共用 `WorkflowExecutionResource` 提交。沿现有 `LowcodeClient.onTransportAttempt` 到实际传输前复核原实例、执行域及原输入证明。拦截拒绝无已派发记录，可在原输入仍有效时首次提交；传输后无权威结果继续保留未知，禁重跑。两种实际传输反例和原权限、图完整性、未知不重发的回归纳入同一资源。正式终态继续依台账 AW-07。 [隔离反例](archive/ledger/ledger-history-part-01.md#workflow-dispatch-ownership-20261127)
 
 ### 共享表格保存结果与关联读取
 
-在 DataSet 增加单视图保存结果，由原保存入口执行，公共数据层按实际回执区分未提交、失败、部分确认、未知、确认和已确认后续失败。已存在的未知结果须经原批次核验。共享工具栏根据状态提示，接口配置与接口管理只在实际确认写入后读取原关联视图。关联读取显式要求立即执行，失败时保留已确认保存的事实。工作流节点授权继续使用同一工具栏。用正式接口入口的原视图与隔离传输覆盖零写、部分回执、未知不重发、已确认后续失败和关联读取，再回归共享消费者和公共包。 [隔离反例](data-space-retirement-ledger.md#shared-save-consumer-boundary-20261127)
+在 DataSet 增加单视图保存结果，由原保存入口执行，公共数据层按实际回执区分未提交、失败、部分确认、未知、确认和已确认后续失败。已存在的未知结果须经原批次核验。共享工具栏根据状态提示，接口配置与接口管理只在实际确认写入后读取原关联视图。关联读取显式要求立即执行，失败时保留已确认保存的事实。工作流节点授权继续使用同一工具栏。用正式接口入口的原视图与隔离传输覆盖零写、部分回执、未知不重发、已确认后续失败和关联读取，再回归共享消费者和公共包。 [隔离反例](archive/ledger/ledger-history-part-02.md#shared-save-consumer-boundary-20261127)
 
 ### 场景命令 owner 按资源身份装配
 
 场景装载预检和 DataTable 装配共用按 `resourceId` 定位的命令工厂规则。运行时的 11 组工厂由独立注册模块汇总，重复注册拒绝，缓存模型适配仍由缓存工厂提供。公开登录四条命令按同一资源键交给装配器，公开引导入口及五表身份检查继续生效。PDF 未声明的可选命令保持可选，Excel 仍仅在原允许的应用域启用。表键仍用于查找领域所需的原视图和命名兄弟视图，正式模型与执行域检查留在原工厂。
 
-改动范围为宿主的预检、装配器、注册模块、现有命令工厂的注册键以及装配与领域回归。保持正式服务路径、原捕获、草稿和回执处理。先验证正确资源、缺注册、错误回执资源、旧表键及独立实例，再回归公开登录、入驻、缓存、审批、工作流执行、Excel、PDF、接口调用和 Agent 工作流。阶段出口生成 ClassModel 和消费者合同，固定输入执行根门禁、全量及生产构建。各命令实服业务授权和结果仍按原包验收。 [命令资源隔离证据](data-space-retirement-ledger.md#shared-save-consumer-boundary-20261127)
+改动范围为宿主的预检、装配器、注册模块、现有命令工厂的注册键以及装配与领域回归。保持正式服务路径、原捕获、草稿和回执处理。先验证正确资源、缺注册、错误回执资源、旧表键及独立实例，再回归公开登录、入驻、缓存、审批、工作流执行、Excel、PDF、接口调用和 Agent 工作流。阶段出口生成 ClassModel 和消费者合同，固定输入执行根门禁、全量及生产构建。各命令实服业务授权和结果仍按原包验收。 [命令资源隔离证据](archive/ledger/ledger-history-part-02.md#shared-save-consumer-boundary-20261127)
 
 ### Excel 增强规则只做原回执核验
 
-原规则列表在结果未知时调用通用保存，即使已被替换为清晰的核验动作。工作区的存量编辑、删除和多行保存均由同一原 DataSet 留批次。将列表核验改接既有 `verifySaveJournalAndRead`，以原批次和当前规则视图限定范围，按公共结算状态提示，保留后来草稿。只改规则面板和实际四文件挂载测试，当前宿主命令和表格行为沿原合同。原值、已应用但响应中断、一笔写入、纯读取核验和后来草稿组成定向对照。同时回归实际规则编辑/删除、包级回执和根门禁。正式服务仍待目标与实服证据。 [唯一台账](data-space-retirement-ledger.md#shared-save-consumer-boundary-20261127)
+原规则列表在结果未知时调用通用保存，即使已被替换为清晰的核验动作。工作区的存量编辑、删除和多行保存均由同一原 DataSet 留批次。将列表核验改接既有 `verifySaveJournalAndRead`，以原批次和当前规则视图限定范围，按公共结算状态提示，保留后来草稿。只改规则面板和实际四文件挂载测试，当前宿主命令和表格行为沿原合同。原值、已应用但响应中断、一笔写入、纯读取核验和后来草稿组成定向对照。同时回归实际规则编辑/删除、包级回执和根门禁。正式服务仍待目标与实服证据。 [唯一台账](archive/ledger/ledger-history-part-02.md#shared-save-consumer-boundary-20261127)
 
 第一阶段根全量通过后进入主仓实施。先接回字典工作区并落原 DataSet 的限定核验，分别回归包级接口和实际字典消费者。
 
 公共编排先验证通过，再核报表、脱敏和字典的核验入口是否已随公共修复得到原结果。若还持有独立的失败对象或绕过 DataSet 日志，逐个核定范围。重点是 `packages/spark-component/src/components/containers/support/crud/useDataViewRecordEditing.ts`、`src/platform-adapters/api/platform/resources/structured-config/dictionary/workspace.ts`、`src/views/features/integration/report/ui/report-save.ts`。按真实消费者验证错误提示、核验动作、分项结果、原键重开和零重发。应用管理的新增／删除多阶段、维度、数据库目录及蓝图仍按原业务顺序检查，改公共调用方前先核计划文件范围。
 
-字典工作区现有原捕获和失败身份检查保留。核验由原 DataSet 接收这些已检查的具体 DataView，可选的实例选择归 `resolveUnconfirmedSaves()`，省略时保留全实例原行为。外来、释放或被替换的视图拒绝，范围外的原提交继续持有自己的未决状态。候选改 `dataset.ts`、字典工作区及其同组测试，公开声明按正式命令更新。测试覆盖失败后再读、旧批次结算、独立定义待核、零重写和新工作区重开，103 项隔离回归通过。 [字典消费对照](data-space-retirement-ledger.md#shared-save-recovery-capture-20261125)
+字典工作区现有原捕获和失败身份检查保留。核验由原 DataSet 接收这些已检查的具体 DataView，可选的实例选择归 `resolveUnconfirmedSaves()`，省略时保留全实例原行为。外来、释放或被替换的视图拒绝，范围外的原提交继续持有自己的未决状态。候选改 `dataset.ts`、字典工作区及其同组测试，公开声明按正式命令更新。测试覆盖失败后再读、旧批次结算、独立定义待核、零重写和新工作区重开，103 项隔离回归通过。 [字典消费对照](archive/ledger/ledger-history-part-02.md#shared-save-recovery-capture-20261125)
 
 补 `packages/spark-data/src/tests/crud/validation/query-save-validation.test.ts` 验证选择中混入另一实例的 DataView 时整组选定范围在原回读前拒绝，日志仍保持原未决捕获。重复选择同一原视图，只调用一次原核验并完成同一批次。旧实现忽略选择，隔离反例会错误核验原组。新候选专项通过。 [公共原回执回归](../packages/spark-data/src/tests/crud/validation/query-save-validation.test.ts)
 
-主仓已落入四个已计划文件，定向 ESLint、`spark-data` 包级类型及全量 62 文件 1,461 项通过。原字典工作区、目录与流程，以及正式运行 owner 和报表等 7 文件 386 项通过。正式生成 1,524 份 ClassModel 声明并核对原方法的可选视图选择。根 `pnpm run verify` 退出 0。第二阶段与依赖该公共核验的第三阶段统一做根全量，避免工作台覆盖跨阶段混淆。 [字典主仓证据](data-space-retirement-ledger.md#shared-save-recovery-capture-20261125)
+主仓已落入四个已计划文件，定向 ESLint、`spark-data` 包级类型及全量 62 文件 1,461 项通过。原字典工作区、目录与流程，以及正式运行 owner 和报表等 7 文件 386 项通过。正式生成 1,524 份 ClassModel 声明并核对原方法的可选视图选择。根 `pnpm run verify` 退出 0。第二阶段与依赖该公共核验的第三阶段统一做根全量，避免工作台覆盖跨阶段混淆。 [字典主仓证据](archive/ledger/ledger-history-part-02.md#shared-save-recovery-capture-20261125)
 
 ### 系统数据恢复和撤销的登记回执
 
@@ -184,7 +184,7 @@
 
 ### 场景定义的原准备批次与结算（补充范围，待审）
 
-本批待审范围覆盖原生设计历史和蓝图数据空间历史。两路在首次等待前捕获当前定义文档的视图、行键和编辑，经 SPARK Data 校验原批次，按实际分项结算，保留已确认部分与后置 Plan 错误。源码核对确认 `useDevState.saveAll` 目前只由测试调用。该聚合方法已留存后到草稿及零派发反例，等有正式入口时再单独确认聚合范围。 [已有反例和候选](data-space-retirement-ledger.md#aw03-scenario-history-partial-capture-20261129)
+本批待审范围覆盖原生设计历史和蓝图数据空间历史。两路在首次等待前捕获当前定义文档的视图、行键和编辑，经 SPARK Data 校验原批次，按实际分项结算，保留已确认部分与后置 Plan 错误。源码核对确认 `useDevState.saveAll` 目前只由测试调用。该聚合方法已留存后到草稿及零派发反例，等有正式入口时再单独确认聚合范围。 [已有反例和候选](archive/ledger/ledger-history-part-01.md#aw03-scenario-history-partial-capture-20261129)
 
 - `packages/spark-data/src/dataset.ts` 的候选 `savePreparedChanges` 限定同一 DataSet、单个未开始阶段、原批次键与正式选择。原批次被替换或已结算时，在普通保存创建新批次前停止；在途或结果未知只核验原批次。普通 `saveChanges` 继续承接用户明确的新保存。
 - `ProjectWorkspace.prepareDirtyScenarioDefinitions` 及关联页面设计操作门禁属于聚合入口候选，保留隔离证据。等正式聚合消费者、派发顺序和取消合同明确后再核定这部分公开面。
@@ -194,7 +194,7 @@
 
 ### 维度规则整组保存首派前完整性（补充范围，待审）
 
-维度规则主记录、条件及结果在同一编辑器捕获。已验证在正式首派前撤回主记录或结果时，另一项仍可写入。首派前应校验原组完整性。首派后按实际分项结算，已确认结果、明确未应用和原回执未知分别保留。严格校验由批次显式选择。现有普通保存、标准记录续办和应用地址加伴随项保留原结算语义。首次隔离扩展曾让所有分阶段调用进入严格检查，在这后两组原消费者各新增一项失败。 [复现与候选](data-space-retirement-ledger.md#aw03-dimension-rule-delete-original-receipt)
+维度规则主记录、条件及结果在同一编辑器捕获。已验证在正式首派前撤回主记录或结果时，另一项仍可写入。首派前应校验原组完整性。首派后按实际分项结算，已确认结果、明确未应用和原回执未知分别保留。严格校验由批次显式选择。现有普通保存、标准记录续办和应用地址加伴随项保留原结算语义。首次隔离扩展曾让所有分阶段调用进入严格检查，在这后两组原消费者各新增一项失败。 [复现与候选](archive/ledger/ledger-history-part-01.md#aw03-dimension-rule-delete-original-receipt)
 
 - `packages/spark-data/src/dataset.ts` 沿现有分阶段提交和原批次续办，在取得派发权时检查原视图与原草稿，在应用编辑态后、交正式查询 owner 前检查实际变更集合。保留原批次和已确认阶段，未知仍走原核验。普通 `saveChanges` 的目标筛选继续按现行合同。
 - `packages/spark-data/src/data-view.ts` 复用现有内部变更捕获的正式行键、操作和值。要求完整原组的路径也核捕获项数，以识别项目消失。DataView 的严格对照只增加内部参数。`packages/spark-data/src/types.ts` 在原 DataSet 保存选项增加可选 `requireCompletePhase`，建立原批次时与视图选择一起捕获并参与身份校验。省略时沿现行行为。后端提交合同保持原样。
@@ -203,7 +203,7 @@
 
 ### 失效视图的原回执与后来意图（补充范围，待审）
 
-原批次单独接住已经验证的来源回执。旧视图保持失效。对一次已确认新增之后产生的编辑或删除，SPARK Data 只保留本地意图。恢复原查询并取得该正式键的本次权限后才暂存，后续写入由独立显式动作发起。无权或没有原查询时可明确放弃本地意图，原保存批次不变。 [原型与实际入口证据](data-space-retirement-ledger.md#aw03-detached-intent-departure)
+原批次单独接住已经验证的来源回执。旧视图保持失效。对一次已确认新增之后产生的编辑或删除，SPARK Data 只保留本地意图。恢复原查询并取得该正式键的本次权限后才暂存，后续写入由独立显式动作发起。无权或没有原查询时可明确放弃本地意图，原保存批次不变。 [原型与实际入口证据](archive/ledger/ledger-history-part-01.md#aw03-detached-intent-departure)
 
 - `packages/spark-data/src/data-view.ts` 仍为原捕获、接纳、待恢复意图、按目标丢弃与释放的唯一责任层。区分正常草稿、原回执未知、新增权限待补和后来意图。只公开足以供现有交互消费的状态，内部正式键与旧输入归属不跨页。`dataset.ts` 的显式丢弃后回读以原视图状态识别待恢复意图，在读取前处理选定本地草稿；不重放已确认批次。
 - `packages/spark-project-model/src/page/runtime-page.ts` 将该状态纳入工具运行实例的离页判断。沿既有页签池与应用导航守卫验关闭、浏览器离页和应用切换。原生共享挂载由 `src/views/features/shared/runtime/use-feature-page-runtime.ts` 向 `packages/spark-app/src/router/system-page-identity/system-page-identity-pool.ts` 注册只读待处理状态，并在主动重载前保留原实例。`native-page-runtime-session.ts` 继续承担原实例释放；强制撤销后不继承旧意图。新增接口须明确哪些挂载必须具备系统页 owner，并回归共用的只读挂载及正式页入口。
@@ -212,14 +212,14 @@
 
 ## 第三阶段 元数据确认后的独立 Plan 恢复
 
-数据空间设计器同时陈述参数元数据与 Plan 两项结算。元数据确认而 Plan 未确认时，只处理尚未完成的文件阶段。明确未写的同一目标可续办，未知时只用原 FileResource 回读。复用 `src/platform-adapters/data-space/input-parameters/lowcode-data-space-input-parameter-session.ts`、`src/platform-adapters/data-space/view-design/lowcode-data-space-view-design.ts` 和 `src/platform-adapters/data-space/runtime-data-set-plan-file.ts` 对应职责。用真实 `saveInputParameters()` 及原核验入口跑数据库回执丢失、Plan 明确拒绝、Plan 已落盘响应丢失，终点是同一正式参数及新的运行 Plan 独立装配。既有坏 Plan 修复、跨实例权威恢复及传输续期分类另有合同和验收。 [参数与 Plan 对照](data-space-retirement-ledger.md#data-space-plan-follow-up-recovery-20261125)
+数据空间设计器同时陈述参数元数据与 Plan 两项结算。元数据确认而 Plan 未确认时，只处理尚未完成的文件阶段。明确未写的同一目标可续办，未知时只用原 FileResource 回读。复用 `src/platform-adapters/data-space/input-parameters/lowcode-data-space-input-parameter-session.ts`、`src/platform-adapters/data-space/view-design/lowcode-data-space-view-design.ts` 和 `src/platform-adapters/data-space/runtime-data-set-plan-file.ts` 对应职责。用真实 `saveInputParameters()` 及原核验入口跑数据库回执丢失、Plan 明确拒绝、Plan 已落盘响应丢失，终点是同一正式参数及新的运行 Plan 独立装配。既有坏 Plan 修复、跨实例权威恢复及传输续期分类另有合同和验收。 [参数与 Plan 对照](archive/ledger/ledger-history-part-02.md#data-space-plan-follow-up-recovery-20261125)
 
-完成回调还可能因同一工作区存在其他元数据草稿而延后 Plan，已有参数新值、旧 Plan 和独立字段草稿并存的隔离证据。此时明确显示 Plan 仍待派发，保留其他草稿。前置恢复后按当前正式元数据和同一空间文件目标推进，原参数数据库提交继续保持已经确认。 [Plan 延后对照](data-space-retirement-ledger.md#data-space-plan-follow-up-recovery-20261125)
+完成回调还可能因同一工作区存在其他元数据草稿而延后 Plan，已有参数新值、旧 Plan 和独立字段草稿并存的隔离证据。此时明确显示 Plan 仍待派发，保留其他草稿。前置恢复后按当前正式元数据和同一空间文件目标推进，原参数数据库提交继续保持已经确认。 [Plan 延后对照](archive/ledger/ledger-history-part-02.md#data-space-plan-follow-up-recovery-20261125)
 
 参数弹窗仍按原元数据流程判定编辑和关闭。Plan 待处理需留在同一设计会话，让使用者返回处理造成延后的草稿。Plan 未决时，应以原文件视图和保存批次提供核验入口。完成后按同一正式文件键精确回读，再用独立运行实例验参数实际进入新 Plan。 [参数弹窗与动作](../src/views/features/data-platform/data-set-management/design/ui/data-set-design-page.vue#L1561) [Plan 文件 owner](../src/platform-adapters/data-space/runtime-data-set-plan-file.ts#L98)
 
-隔离候选沿 `DataSet` 已确认后续动作标记应生成的 Plan，原捕获仍由已有 FileResource 保存。明确未应用且原草稿签名匹配时可丢弃生成的文件草稿，下次尝试重新读取正式来源。未知状态经第二阶段的原视图选择核验。仍有后来确认的元数据时，旧文件核验完成后保留后续发布状态。已用四组隔离对照验证，并通过独立运行实例确认 `region` 实参进入正式查询过滤。设计页通过实际动态路由和参数编辑入口验证回执后可关闭弹窗，Plan 待核验和待发布各有独立动作，解除状态后仅保留一次参数提交。该页面对照在会话接口模拟 Plan 状态迁移，实际文件 owner 由上述设计器链路对照覆盖。相关工作台回归与工程门禁待验。 [隔离结果](data-space-retirement-ledger.md#data-space-plan-follow-up-recovery-20261125)
+隔离候选沿 `DataSet` 已确认后续动作标记应生成的 Plan，原捕获仍由已有 FileResource 保存。明确未应用且原草稿签名匹配时可丢弃生成的文件草稿，下次尝试重新读取正式来源。未知状态经第二阶段的原视图选择核验。仍有后来确认的元数据时，旧文件核验完成后保留后续发布状态。已用四组隔离对照验证，并通过独立运行实例确认 `region` 实参进入正式查询过滤。设计页通过实际动态路由和参数编辑入口验证回执后可关闭弹窗，Plan 待核验和待发布各有独立动作，解除状态后仅保留一次参数提交。该页面对照在会话接口模拟 Plan 状态迁移，实际文件 owner 由上述设计器链路对照覆盖。相关工作台回归与工程门禁待验。 [隔离结果](archive/ledger/ledger-history-part-02.md#data-space-plan-follow-up-recovery-20261125)
 
-只看默认视图会漏掉 `Base_DataModel_Field@modelFields` 的草稿，隔离反例在字段编辑仍未提交时提前写了新 Plan。改为查看同一个正式元数据表的已装配命名视图，继续从完整默认读视图提供文件内容。修订后五项文件恢复和元数据延后对照通过，设计页专项通过。正式落地范围为 `runtime-data-set-plan-file.ts`、`lowcode-data-space-view-design.ts`、原生设计页面及设计链、设计页的原有测试套件。参数保存编排继续复用现有入口。 [证据与范围](data-space-retirement-ledger.md#data-space-plan-follow-up-recovery-20261125)
+只看默认视图会漏掉 `Base_DataModel_Field@modelFields` 的草稿，隔离反例在字段编辑仍未提交时提前写了新 Plan。改为查看同一个正式元数据表的已装配命名视图，继续从完整默认读视图提供文件内容。修订后五项文件恢复和元数据延后对照通过，设计页专项通过。正式落地范围为 `runtime-data-set-plan-file.ts`、`lowcode-data-space-view-design.ts`、原生设计页面及设计链、设计页的原有测试套件。参数保存编排继续复用现有入口。 [证据与范围](archive/ledger/ledger-history-part-02.md#data-space-plan-follow-up-recovery-20261125)
 
 联合根门禁提高进程堆上限后完成 Lint，`verify:page-thin` 检出设计会话维护了额外文件提交状态。按原范围修订，会话记录后续要发布的元数据代次，通过原 FileResource 读取真实未决状态并使用公共 DataSet 日志核验。补原 owner 已直接核验时的对照，后续会话动作只按原文件精确读取并完成消费。 [门禁源码](../tools/verify-page-thin.mjs#L9)

@@ -2,7 +2,9 @@
 
 状态：research（只读研读，未改产品代码、未运行测试、未操作实服；本文不是已批准计划）
 
-结构说明已按源码重写到 [architecture/README.md](../architecture/README.md)。本文保留研读过程，不替代那组说明。
+文中「第 N 层」就是现行五个代码层：第 1 层平台入口与执行域，第 2 层应用设计，第 3 层页面交付，第 4 层数据空间，第 5 层正式执行与回执。现行名称以 [技术指南](../docs/architecture/technical-architecture-guide.md) 为准。下文收口顺序与这五个代码层一致。
+
+结构说明已按源码重写到 [code-map/README.md](../docs/architecture/code-map/README.md)。本文保留研读过程，不替代那组说明。
 
 研读日期：2026-11-30。基线 `main`。行号来自当时源码，工作区另有他人未提交改动，实施前须重读。
 
@@ -31,7 +33,7 @@
 | 位置 | 规模 | 职责 |
 |---|---|---|
 | [src/main.ts](../src/main.ts) | 入口 | 创建 Vue 应用，向 `spark-app` 注入 `loadScenario: loadLowcodeRuntimeScenario` 和 `/apps/:projectId` |
-| [src/services/application-scope.ts](../src/services/application-scope.ts) | — | 从 `/apps/{projectId}/` 解析执行项目；非应用路径没有执行项目 |
+| [src/platform-adapters/application-scope.ts](../src/platform-adapters/application-scope.ts) | — | 从 `/apps/{projectId}/` 解析执行项目；非应用路径没有执行项目 |
 | [lowcode-runtime.ts](../src/platform-adapters/lowcode-runtime.ts) | 1,131 行 / 55 KB | `lowcodeHttp`、`lowcodeApi`、导航装配、发布解析、四文件读取、应用激活、项目网关 |
 | [dynamic.ts](../packages/spark-app/src/router/dynamic.ts) | 971 行 | 导航树登记成路由；无工具则 `InvalidSystemPage` |
 | [useNavigation.ts](../packages/spark-app/src/navigation/useNavigation.ts) | 28 KB | 导航上下文、跳转、区域与标签 |

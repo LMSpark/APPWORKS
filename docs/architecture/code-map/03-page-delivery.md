@@ -1,6 +1,6 @@
 # 第 3 层 页面交付
 
-一次调用一个 `PageRuntime`。它装载工具三文件和场景，把标准组件绑到本次 DataView，把声明式动作派回这次调用。实例释放后，脚本、样式、订阅和迟到结果都停在本实例。
+这一层覆盖检查点 3「发布与页面调用」和检查点 5「组件与业务交互」。一次调用一个 `PageRuntime`。它装载工具三文件和场景，把标准组件绑到本次 DataView，把声明式动作派回这次调用。实例释放后，脚本、样式、订阅和迟到结果都停在本实例。
 
 ## 代码落点
 
@@ -57,6 +57,6 @@ DataView 不是 Vue 响应式对象。容器用 `useDataViewEventBridge` 加版�
 
 容器绑定失败在取视图时直接抛错。生产容器不调用 `diagnoseDataViewKey`。
 
-## 交给下一层
+## 交给第 4 层
 
 本次调用的 `instanceId`、已解析的 `scenarioId@modelName@viewId`，以及发布配置页上的 `formalQueryGuard`。原生页没有这道守卫。组件不自己创建 DataSet，不自己发 HTTP。

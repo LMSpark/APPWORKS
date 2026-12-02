@@ -70,6 +70,6 @@ v1 与 v2 的装载在 `lowcode-data-space-runtime.ts` 分开。v1 走 `assemble
 
 保存前后仍会核查询身份。这些检查留在查询和保存入口，不是同一段代码复制。
 
-## 交给下一层
+## 交给第 5 层
 
-每个视图上的 `#queryExecutor`，以及发布配置页写上的 `formalQueryGuard`。本层决定查什么、改了哪些行。下一层决定请求如何发出、回执如何确认。
+每个视图上的 `#queryExecutor`，以及发布配置页写上的 `formalQueryGuard`。这里决定查什么、改了哪些行。第 5 层「正式执行与回执」决定请求如何发出、回执如何确认。

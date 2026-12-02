@@ -1,6 +1,8 @@
+状态：research（研读记录；不是已批准计划，是否现行以当前源码为准）
+
 # 配置页发布前场景校验研读
 
-D849 Page05 的发布文件和场景装配可以就绪，`PageRuntime.materialize()` 因 `ResourceVersion@versionHistory` 未找到而失败。当前设计入口的 `resolvePageToolCall()` 校验规则引用的场景集合，首个快照之前缺少对具体视图的装配校验。 [实际发布与装配证据](data-space-retirement-ledger.md#d849-publication-scenario-proof-20261125)
+D849 Page05 的发布文件和场景装配可以就绪，`PageRuntime.materialize()` 因 `ResourceVersion@versionHistory` 未找到而失败。当前设计入口的 `resolvePageToolCall()` 校验规则引用的场景集合，首个快照之前缺少对具体视图的装配校验。 [实际发布与装配证据](archive/ledger/ledger-history-part-02.md#d849-publication-scenario-proof-20261125)
 
 `PageRuntime.materialize()` 使用 SPARK Data 的组件绑定遍历，处理主绑定、选项绑定、边、附加节点和结构化工具栏等声明。由本次调用的主场景解析局部键，完整键按语义模型名称和命名视图解析。装配校验独立释放 DataSet，三文件和场景发布仍使用原捕获内容。
 

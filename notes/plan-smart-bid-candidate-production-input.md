@@ -13,4 +13,4 @@
 - 在 `tests/app/services/smart-bid/content/readers/content-candidate-reader.test.ts` 挂起首个候选查询和制作证据读取，分别改写候选键、项目头、请求键、工具和嵌套输出。改前两例分别收到旧根与新编号，以及错误的输入范围拒绝。候选通过同套件 57 项。主仓接入前核对两文件状态及类型基线。接入后回归候选读取、制件准备、登记与正式内容宿主，再跑根门禁与全量测试。
 - 2026-11-26 主仓实际候选读取、制件准备、标准正文渲染和发布宿主 6 文件、81 项通过，目标 ESLint、差异检查、联合根门禁与 12,547 项全量通过，提交 `6840b0ba9`。
 
-正式完成需取得 Page12 当前授权和同版发布证明，经原文件和制作命令 DataView 提交，逐笔回读原回执并用独立实例消费。改前失败与隔离边界记录在[唯一实施台账](data-space-retirement-ledger.md#smartbid-production-request-and-registration-20261125)。
+正式完成需取得 Page12 当前授权和同版发布证明，经原文件和制作命令 DataView 提交，逐笔回读原回执并用独立实例消费。改前失败与隔离边界记录在[唯一实施台账](archive/ledger/ledger-history-part-03.md#smartbid-production-request-and-registration-20261125)。

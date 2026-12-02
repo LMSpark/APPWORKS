@@ -1,3 +1,5 @@
+状态：research（研读记录；不是已批准计划，是否现行以当前源码为准）
+
 # 只读服务分页的总数标记
 
 数据恢复实际挂载夹具中，只读 `loadPage` 实收两条字段记录和服务总数三。SPARK Data 接纳了数值总数，`countReported` 为未声明。公共 `DataSetCommandPageLoader` 定义要求服务先查询和分页并返回总数，`DataViewLocalQuery.readonlyResult()` 只保存数值，丢失明确的来源标记。

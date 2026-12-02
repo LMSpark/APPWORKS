@@ -10,11 +10,11 @@
 |---|---|
 | `packages/spark-project-model/src/scenario/scenario-view-config.ts` | 校验并冻结 `pagedata.json` |
 | `packages/spark-project-model/src/project/project-workspace.ts` | `ProjectWorkspace` 加载并保存场景定义 DataSet 和场景文件；列出、预览、创建、核验场景版本。有未核验的场景快照时 `dispose` 拒绝释放 |
-| `src/services/project/page-tool-file-dataview.ts` | 把 `ProjectToolFile` 绑到文件资源适配器。不提供页面级保存入口 |
-| `src/services/project/page-tool-file-operations.ts` | 读文本、列文件名、创建、补偿、删除和保留共享的工具文件 |
-| `src/services/project/page-tool-publication.ts` | 生成并解析 v1 与 dataset 两套发布 manifest。`PageToolPublication` 把指针放在 `Storage`；指针仍是 `pending` 时不能当成已确认的发布 |
+| `src/platform-adapters/project/page-tool-file-dataview.ts` | 把 `ProjectToolFile` 绑到文件资源适配器。不提供页面级保存入口 |
+| `src/platform-adapters/page-tool-file-operations.ts` | 读文本、列文件名、创建、补偿、删除和保留共享的工具文件 |
+| `src/platform-adapters/page-tool-publication.ts` | 生成并解析 v1 与 dataset 两套发布 manifest。`PageToolPublication` 把指针放在 `Storage`；指针仍是 `pending` 时不能当成已确认的发布 |
 | `packages/spark-project-model/src/scenario/scenario-definition-resource.ts` | 场景 `pagedata` 的文件 owner：`executeQuery`、`save`、`hasUnconfirmedSave` |
-| `src/services/project/blueprint-workspace-dataview.ts` | `BlueprintWorkspaceDataView` 持有 `Base_NavigationInfo` 的 DataView |
+| `src/platform-adapters/project/blueprint-workspace-dataview.ts` | `BlueprintWorkspaceDataView` 持有 `Base_NavigationInfo` 的 DataView |
 | `src/views/features/application/application-function-management/ui/blueprint-state/useDevState.ts` | 持有目录场景的 `PageRuntime` 和 `DataSet`，组合蓝图、页面文件和两套 AI |
 | `src/platform-adapters/data-space/view-design/lowcode-data-space-view-design.ts` | `LowcodeDataSpaceDesignSession` |
 | `src/views/features/data-platform/data-set-management/design/ui/data-set-design-page.vue` | 设计页。页面脚本里有两处直接调用 `metadataDataSet.saveChanges`（约第 519、869 行），也调用会话的 `saveMetadata` 和 `saveInputParameters` |
@@ -67,6 +67,6 @@ SmartBid 在宿主 `src/services/smart-bid/` 和 `src/views/features/application
 
 `src/services/workflow-designs.ts` 只解析和派生设计 JSON，不上传、不调用 `saveChanges`。`src/views/app/WorkflowDesigns.vue` 把编辑写在 design.json 的投影 DataView 上，一次 `saveChanges` 合成一次 design.json 写入。发布时若 definition.json 已有对应行，只更新该行。没有行时走 `publishFirstDefinition`，由发布命令视图 `addRow` 并 `saveChanges` 完成首次发布；若该命令有未核验的保存，页面的 `publish` 先按原命令行核验，不另起一次提交。
 
-## 交给下一层
+## 交给第 3 层
 
-`pageId`、`scenarioId`、工具三文件的 proof、场景 `pagedata` 或已发布的 Dataset Plan。页面层只装载这些身份，不从设计草稿推导业务权限。
+`pageId`、`scenarioId`、工具三文件的 proof、场景 `pagedata` 或已发布的 Dataset Plan。第 3 层「页面交付」只装载这些身份，不从设计草稿推导业务权限。

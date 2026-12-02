@@ -2,7 +2,7 @@
 
 # SmartBid 固定本次 Agent 命令、实参与原回执
 
-Page18 的回读及其他 SmartBid 操作共用同一派发器。当前模型能把业务实参或提示换成另一值，同时保留原请求键。摘要等待期间的并发调用也可同时进入派发。此阶段承接前端本次实例的命令归属。 [台账对照](data-space-retirement-ledger.md#smartbid-page18-input-owner-evidence-20261125)
+Page18 的回读及其他 SmartBid 操作共用同一派发器。当前模型能把业务实参或提示换成另一值，同时保留原请求键。摘要等待期间的并发调用也可同时进入派发。此阶段承接前端本次实例的命令归属。 [台账对照](archive/ledger/ledger-history-part-03.md#smartbid-page18-input-owner-evidence-20261125)
 
 按本轮持续实施与隔离验证授权推进。派发套件四项改前失败，候选共六项通过。使用正式生成 ClassModel 的三项对照中，改前原样与键序变化通过，换内容错误到达一次 owner。候选三项均通过。
 
@@ -18,4 +18,4 @@ Page18 的回读及其他 SmartBid 操作共用同一派发器。当前模型能
 
 部署验收沿同一项目、试次和正式请求，核实际方法输入、原结果、回传和业务记录，由独立实例消费。当前隔离用例使用本地轮次及命令传输，核输入归属和派发次数。
 
-同一个 `PageRuntime` 共用原请求派发资格。进入命令 owner 后保留原资格，继续从原 DataView 回查；首次未进入 owner 可释放。本地保护随运行实例结束，独立重开的结果核验沿正式服务合同。 [隔离记录](data-space-retirement-ledger.md#smartbid-page18-original-request-continuity-20261125)
+同一个 `PageRuntime` 共用原请求派发资格。进入命令 owner 后保留原资格，继续从原 DataView 回查；首次未进入 owner 可释放。本地保护随运行实例结束，独立重开的结果核验沿正式服务合同。 [隔离记录](archive/ledger/ledger-history-part-03.md#smartbid-page18-original-request-continuity-20261125)

@@ -13,6 +13,8 @@
 - `verify-ai-model-schema.mjs`：AI 模型 JSON Schema 校验。
 - `verify-dependency-catalog.mjs`：pnpm catalog 版本与运行时归属校验。
 - `verify-docs.mjs`：文档命名与位置治理校验。
+- `verify-root-layout.mjs`：仓根条目白名单校验，阻止临时产物和未登记的顶层目录进入仓根。
+- `verify-file-size.mjs`：生产源文件行数棘轮（上限 1200，存量登记在 `file-size-baseline.json`，只减不增）。
 - `verify-pages-config.mjs`：pages-config 命名、必需文件与 manifest 白名单校验。
 
 ## 验证入口
@@ -23,6 +25,8 @@
 - `pnpm run verify:class-model`：DTS ClassModel bundle 存在性、spark-ai lint/typecheck 与关键单测门禁。
 - `pnpm run verify:deps`：基础依赖 catalog 与归属。
 - `pnpm run verify:docs`：文档命名与位置治理。
+- `pnpm run verify:root-layout`：仓根条目白名单。
+- `pnpm run verify:file-size`：源文件行数棘轮。
 - `pnpm run verify:pages-config`：动态页面配置 manifest 与 pageId 命名。
 - `pnpm run verify:rules`：架构边界、依赖 catalog、pages-config、AI 生成规则、文档治理与 `verify:class-model`；根 `verify` 已接入该入口。
 
@@ -32,3 +36,4 @@
 - `tools/` 偏向"被流程调用的辅助工具或校验器"。
 
 如果一个文件主要职责是驱动一段维护流程，放 `scripts/`；如果主要职责是被构建或验证流程复用，放 `tools/`。
+

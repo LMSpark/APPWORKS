@@ -307,7 +307,7 @@ flowchart TD
 | AI 会话接线 | 现有 `ai.turn` 所属 Agent 编排模型轮次；ClassModel 宿主执行工具，应用记录业务试次。 | 按[工具往返合同](resources-models.md#bid-classmodel-session)逐笔验收；不并行启动另一套模型循环，不把索引生成视为接入完成。 |
 | 事件与最终结果 | `runtime.ai.observeTask` 提供事件观察；运行负责人按原轮次查保存的 `ai.message` 和工具执行记录。 | 流式预览不作正式结果。缺原返回或工具调用对应时停在 05、06，由运行负责人查原记录。 |
 
-核对依据：[生成与索引](<D:/SPARK_AppWorks/packages/spark-ai/docs/class-model-knowledge-system-zh-cn.md>)、[宿主绑定](<D:/SPARK_AppWorks/packages/spark-ai/src/agent/business/class-model-agent-adapter.ts>)、[参数执行与返回封装](<D:/SPARK_AppWorks/packages/spark-ai/src/agent/native-runtime/native-script-context.ts>)、[本仓 AI 资源合同](E:/r/sparkproject/packages/data/spark-api/README.md)。
+核对依据：[生成与索引](../../../packages/spark-ai/docs/class-model-knowledge-system-zh-cn.md)、[宿主绑定](../../../packages/spark-ai/src/agent/business/class-model-agent-adapter.ts)、[参数执行与返回封装](../../../packages/spark-ai/src/agent/native-runtime/native-script-context.ts)、[本仓 AI 资源合同](E:/r/sparkproject/packages/data/spark-api/README.md)。
 
 本仓接入须复用正式包出口及既有 AI 能力责任层。跨项目物理路径仅用于研读依据，不能成为产品运行时依赖；本轮不修改或生成 AppWorks 代码。
 
@@ -351,7 +351,7 @@ flowchart TD
 | 参考运行时允许脚本编辑返回的数据副本，普通原返回可包装为工具成功。 | 方法原返回、脚本最终返回分别留证，输出校验不得只看工具 ok。 |
 | 本仓工具回传接字符串并返回 accepted。 | 编码前后须对证；平台受理不验证字段业务含义。 |
 
-源码定位：[参数归一化与数据副本](<D:/SPARK_AppWorks/packages/spark-ai/src/agent/native-runtime/native-script-context.ts>)、[工具结果封装](<D:/SPARK_AppWorks/packages/spark-ai/src/class-model/runtime/class-model-runtime.ts>)、[回传表示与限额](E:/r/sparkproject/packages/data/spark-api/src/application/application-ai-resources.ts)。
+源码定位：[参数归一化与数据副本](../../../packages/spark-ai/src/agent/native-runtime/native-script-context.ts)、[工具结果封装](../../../packages/spark-ai/src/class-model/runtime/class-model-runtime.ts)、[回传表示与限额](E:/r/sparkproject/packages/data/spark-api/src/application/application-ai-resources.ts)。
 
 <a id="bid-classmodel-session"></a>
 
@@ -391,7 +391,7 @@ flowchart TD
 
 本表是第三阶段工具路径的验收条件。首期人工保存与出件不等待它；调用与验证记录也不另建一份业务授权或采用事实。
 
-平台的 ClassModel 索引、指南与实例调用参照 SPARK_AppWorks。[ClassModel 知识体系](<D:/SPARK_AppWorks/packages/spark-ai/docs/class-model-knowledge-system-zh-cn.md>) · [原生运行时与工具调用](<D:/SPARK_AppWorks/packages/spark-ai/docs/native-runtime-and-agent-flow-zh-cn.md>)
+平台的 ClassModel 索引、指南与实例调用参照 SPARK_AppWorks。[ClassModel 知识体系](../../../packages/spark-ai/docs/class-model-knowledge-system-zh-cn.md) · [原生运行时与工具调用](../../../packages/spark-ai/docs/native-runtime-and-agent-flow-zh-cn.md)
 
 | 注册示例 | 运行与核验 |
 |---|---|

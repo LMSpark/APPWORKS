@@ -80,3 +80,6 @@ artifacts/
 
 # ClassModel 实验 runtime ref 树（默认不生成；勿入库）
 generated/dts-class-model/runtime/
+
+# Local test result dumps at repo root
+/*-test-results.json

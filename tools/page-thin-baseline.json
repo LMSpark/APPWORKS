@@ -31,17 +31,20 @@
     "command-status": 5,
     "static-copy": 1
   },
-  "src/platform-adapters/data-space/model-source/source/lowcode-data-space-model-source-edit-session.ts": {
+  "src/platform-adapters/data-space/model-source/source/lowcode-data-space-model-source-edit-session-types.ts": {
     "command-status": 5
   },
   "src/platform-adapters/data-space/model-source/source/lowcode-data-space-source-input-session.ts": {
     "command-status": 4
   },
-  "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design.ts": {
+  "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design-types.ts": {
     "command-status": 1
   },
   "src/platform-adapters/data-space/view-design/lowcode-data-space-view-metadata.ts": {
     "static-copy": 1
+  },
+  "src/platform-adapters/project/blueprint-workspace-dataview.ts": {
+    "command-status": 2
   },
   "src/views/features/data-platform/data-set-management/design/graph/data-space-layout-edit.ts": {
     "static-copy": 3
@@ -49,11 +52,11 @@
   "src/views/features/data-platform/data-set-management/design/model/source/data-space-source-controls.ts": {
     "static-copy": 1
   },
-  "src/views/features/data-platform/data-set-management/design/ui/cascades/binding/DataSpaceBindingEditor.vue": {
-    "static-copy": 2
-  },
   "src/views/features/data-platform/data-set-management/design/ui/cascades/DataSpaceCascadeEditor.vue": {
     "static-copy": 1
+  },
+  "src/views/features/data-platform/data-set-management/design/ui/cascades/binding/DataSpaceBindingEditor.vue": {
+    "static-copy": 2
   },
   "src/views/features/data-platform/data-set-management/design/ui/data-set-design-page.vue": {
     "static-copy": 1

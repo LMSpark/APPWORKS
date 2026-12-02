@@ -1,0 +1,4 @@
+{
+  "description": "platform-adapters 反向导入 services 的存量边，只允许减少。新增边会让 verify:arch 失败；已消除的边必须从这里删除。",
+  "adapterToServices": []
+}

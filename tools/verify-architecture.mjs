@@ -41,6 +41,8 @@ const allowedSparkAiSpecifiers = new Set([
 
 const allowedSparkAiExportKeys = new Set(['.', './agent', './class-model'])
 
+const HOST_LAYERING_BASELINE_PATH = 'tools/host-layering-baseline.json'
+
 export function scanArchitectureRules(options = {}) {
   const root = options.root ?? process.cwd()
   const exclude = createDefaultExcluder(root)
@@ -52,8 +54,66 @@ export function scanArchitectureRules(options = {}) {
   checkWorkspaceDependencyGraph(packages, violations)
   checkSparkAiPublicSurface(root, violations)
   checkSparkAiBusinessMaterial(root, exclude, violations)
+  checkHostLayering(root, exclude, violations)
 
   return { violations }
+}
+
+/**
+ * 宿主 src 的层向：views -> services -> platform-adapters。
+ * 硬规则：src 子目录里非 views 的文件不得导入 views；直接放在 src 下的组合根（main.ts、App.vue）除外。
+ * 棘轮：platform-adapters 反向导入 services 的存量边写在 tools/host-layering-baseline.json，
+ * 只允许减少；新增边或基线里已不存在的边都会失败。测试文件不参与。
+ */
+function checkHostLayering(root, exclude, violations) {
+  const baseline = readHostLayeringBaseline(root)
+  const found = new Map()
+  const files = collectSourceFiles({ root, includeRoots: ['src'], extensions: SCRIPT_EXTENSIONS, exclude })
+
+  for (const filePath of files) {
+    const rel = relativePath(root, filePath)
+    if (isTestSourcePath(rel)) continue
+    const segments = rel.split('/')
+    if (segments.length === 2) continue // src/main.ts、src/App.vue 等组合根可以装配 views
+    const layer = segments[1]
+    forEachParsedSource(filePath, root, ({ file, sourceFile, lineOffset }) => {
+      for (const ref of collectModuleReferences(sourceFile)) {
+        const target = resolveSrcModuleTarget(root, filePath, ref.specifier)
+        if (target === undefined) continue
+        const targetRel = relativePath(root, target)
+        const line = lineFor(sourceFile, ref.node, lineOffset)
+        if (layer !== 'views' && targetRel.startsWith('src/views/')) {
+          violations.push({ file, line, message: `src/${layer} must not import views: ${targetRel}` })
+        }
+        if (layer === 'platform-adapters' && targetRel.startsWith('src/services/')) {
+          found.set(`${rel} -> ${targetRel}`, { file, line })
+        }
+      }
+    })
+  }
+
+  for (const [edge, location] of found) {
+    if (baseline.adapterToServices.has(edge)) continue
+    violations.push({
+      ...location,
+      message: `platform-adapters must not import services (${edge}); move the shared module down into platform-adapters or inject it instead of adding a baseline entry`,
+    })
+  }
+  for (const edge of baseline.adapterToServices) {
+    if (found.has(edge)) continue
+    violations.push({
+      file: HOST_LAYERING_BASELINE_PATH,
+      line: 1,
+      message: `baseline edge no longer exists, remove it: ${edge}`,
+    })
+  }
+}
+
+function readHostLayeringBaseline(root) {
+  const baselinePath = path.resolve(root, HOST_LAYERING_BASELINE_PATH)
+  if (!fs.existsSync(baselinePath)) return { adapterToServices: new Set() }
+  const parsed = readJsonFile(baselinePath)
+  return { adapterToServices: new Set(parsed.adapterToServices ?? []) }
 }
 
 function checkSparkAiBusinessMaterial(root, exclude, violations) {

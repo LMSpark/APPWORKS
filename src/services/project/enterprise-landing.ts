@@ -9,8 +9,8 @@ import type {PageServiceCapability} from '@spark-appworks/spark-component'
 import type {DataRow, DataSet, DataView} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {getFormalModelView, loadLowcodeEnterpriseCatalog, readLowcodeApplications} from '@/platform-adapters/lowcode-application-catalog'
-import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath, buildApplicationRootPath} from '@/services/application-scope'
-import {isCommittedApplicationPage} from './project-shell'
+import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath, buildApplicationRootPath} from '@/platform-adapters/application-scope'
+import {isCommittedApplicationPage} from '../../platform-adapters/project/project-shell'
 
 const DEFAULT_APPLICATION = {field: 'ent_config', path: ['defaultApplicationId']} as const
 

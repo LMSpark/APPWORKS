@@ -1,0 +1,794 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save",
+    "sourcePath": "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save.ts",
+    "sourceFile": "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save.ts",
+    "packageName": "app",
+    "modulePath": "views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save",
+    "jsdoc": "app 的 views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save 模块。\n导出 DtsTypeDeclarationModel symbol: DevStateBlueprintLoadSaveOptions（共 1 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "DevStateBlueprintLoadSaveOptions"
+    ]
+  },
+  "$defs": {
+    "DevStateBlueprintLoadSaveOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DevStateBlueprintLoadSaveOptions",
+      "properties": {
+        "projectId": {
+          "type": "object",
+          "title": "ComputedRef<string>"
+        },
+        "project": {
+          "$ref": "../../../../../../../packages/spark-project-model/src/project/project-blueprint.ts.json#/$defs/ProjectBlueprint"
+        },
+        "selectedNode": {
+          "type": "object",
+          "title": "ComputedRef<ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null>"
+        },
+        "blueprintDirty": {
+          "type": "object",
+          "title": "ComputedRef<boolean>"
+        },
+        "hasAnyDirty": {
+          "type": "object",
+          "title": "ComputedRef<boolean>"
+        },
+        "blueprintLoading": {
+          "type": "object",
+          "title": "Ref<boolean, boolean>"
+        },
+        "blueprintSaving": {
+          "type": "object",
+          "title": "Ref<boolean, boolean>"
+        },
+        "blueprintLoadRevision": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "blueprintTreeUnavailableScope": {
+          "type": "object",
+          "title": "Ref<string, string>"
+        },
+        "loadedBlueprintScopeKeys": {
+          "type": "object",
+          "title": "Set<string>"
+        },
+        "blueprintTreeLoadFlights": {
+          "type": "object",
+          "title": "Map<string, Promise<void>>"
+        },
+        "allSaving": {
+          "type": "object",
+          "title": "Ref<boolean, boolean>"
+        },
+        "pageIoBusy": {
+          "type": "object",
+          "title": "Ref<boolean, boolean>"
+        },
+        "pendingPageBindingCreate": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "dev-state-shared.ts.json#/$defs/PendingPageBindingCreate"
+                },
+                {
+                  "$ref": "dev-state-shared.ts.json#/$defs/PendingChildPageCreate"
+                }
+              ]
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "blueprintWorkspaceDataView": {
+          "type": "object",
+          "title": "ShallowRef<BlueprintWorkspaceDataView | undefined>"
+        },
+        "externalDataViewSessions": {
+          "type": "object",
+          "title": "Set<Readonly<{ isDirty: () => boolean; hasUnconfirmedSave?: () => boolean; save: () => Promise<void>; prepareContextChange?: () => () => void; moveBlueprintNode?: (nodeId: string, parentId: string | null, index: number) => Promise<void>; moveBlueprintNodeRelative?: (command: Readonly<{ nodeId: string; targetNodeId: string; position: \"before\" | \"after\" | \"inner\"; }>) => Promise<void>; treeProjection?: () => ProjectBlueprintDomain.ProjectBlueprintTreeData; hasTreeProjection?: () => boolean; childCreateActionState?: (parentNodeId: string) => \"enabled\" | \"hidden\" | \"disabled\" | \"unknown\"; }>>"
+        },
+        "scenarioDefinitionRevision": {
+          "type": "object",
+          "title": "Ref<number, number>"
+        },
+        "currentEditor": {
+          "type": "object",
+          "title": "ShallowRef<ProjectBlueprintDomain.ProjectWorkspace>"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.addStatus.params": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "type": true
+          },
+          "additionalProperties": false
+        },
+        "method.addStatus.return": true,
+        "method.currentScopeKey.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.currentScopeKey.return": {
+          "type": "string"
+        },
+        "method.readBlueprintProjection.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.readBlueprintProjection.return": {
+          "type": "object",
+          "title": "Pick<ReturnType<ProjectBlueprintDomain.ProjectBlueprint['readBlueprintProjection']>, 'tree'>"
+        },
+        "method.refreshBlueprintDraftBindings.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.refreshBlueprintDraftBindings.return": true,
+        "method.refreshBlueprintTreeProjection.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.refreshBlueprintTreeProjection.return": true,
+        "method.notifyExternalDataViewChanged.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.notifyExternalDataViewChanged.return": true,
+        "method.syncRuntimeNavigationIfDefaultProject.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.syncRuntimeNavigationIfDefaultProject.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.loadBlueprintTreeFromDataView.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.loadBlueprintTreeFromDataView.return": {
+          "type": "object",
+          "title": "Promise<ProjectBlueprintDomain.ProjectBlueprintTreeData>"
+        },
+        "method.loadBlueprintWorkspaceDataView.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.loadBlueprintWorkspaceDataView.return": {
+          "type": "object",
+          "title": "Promise<BlueprintWorkspaceDataView>"
+        },
+        "method.savePageToolFile.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "type": "object",
+              "properties": {
+                "pageId": {
+                  "type": "string"
+                },
+                "fileName": {
+                  "$ref": "../../../../../../../packages/spark-project-model/src/page/page-file.ts.json#/$defs/PageToolFileName"
+                },
+                "requireActive": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "pageId",
+                "fileName"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.savePageToolFile.return": {
+          "type": "object",
+          "title": "Promise<PageToolSaveOutcome | undefined>"
+        },
+        "method.resumePendingPageBindingCreate.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.resumePendingPageBindingCreate.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.pageFileOperationScope.params": {
+          "type": "object",
+          "properties": {
+            "pageId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.pageFileOperationScope.return": {
+          "type": "object",
+          "title": "ReturnType<typeof blueprintPageFileOperationScope>"
+        },
+        "method.hasExternalDataViewChanges.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.hasExternalDataViewChanges.return": {
+          "type": "boolean"
+        },
+        "method.findNodeById.params": {
+          "type": "object",
+          "properties": {
+            "tree": {
+              "type": "array",
+              "items": {
+                "$ref": "../../../../../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/ProjectBlueprintTreeNodeData"
+              }
+            },
+            "nodeId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.findNodeById.return": {
+          "anyOf": [
+            {
+              "$ref": "../../../../../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/ProjectBlueprintTreeNodeData"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method.findPageNodeByPageId.params": {
+          "type": "object",
+          "properties": {
+            "tree": {
+              "type": "array",
+              "items": {
+                "$ref": "../../../../../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/ProjectBlueprintTreeNodeData"
+              }
+            },
+            "pageId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.findPageNodeByPageId.return": {
+          "anyOf": [
+            {
+              "$ref": "../../../../../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/ProjectBlueprintTreeNodeData"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method.resolvePageNodePageId.params": {
+          "type": "object",
+          "properties": {
+            "node": {
+              "$ref": "../../../../../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/ProjectBlueprintTreeNodeData"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.resolvePageNodePageId.return": {
+          "type": "string"
+        },
+        "method.setActivePageContext.params": {
+          "type": "object",
+          "properties": {
+            "pageId": {
+              "type": "string"
+            },
+            "forceReset": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setActivePageContext.return": {
+          "type": "boolean"
+        },
+        "method.clearActivePageContext.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.clearActivePageContext.return": true,
+        "method.selectNode.params": {
+          "type": "object",
+          "properties": {
+            "node": {
+              "$ref": "../../../../../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/ProjectBlueprintTreeNodeData"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.selectNode.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-02T15:21:20.616Z",
+  "models": {
+    "DevStateBlueprintLoadSaveOptions": {
+      "name": "DevStateBlueprintLoadSaveOptions",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    projectId: ComputedRef<string>;\n    project: ProjectBlueprintDomain.ProjectBlueprint;\n    selectedNode: ComputedRef<ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null>;\n    blueprintDirty: ComputedRef<boolean>;\n    hasAnyDirty: ComputedRef<boolean>;\n    blueprintLoading: Ref<boolean>;\n    blueprintSaving: Ref<boolean>;\n    blueprintLoadRevision: {\n        value: number;\n    };\n    blueprintTreeUnavailableScope: Ref<string>;\n    loadedBlueprintScopeKeys: Set<string>;\n    blueprintTreeLoadFlights: Map<string, Promise<void>>;\n    allSaving: Ref<boolean>;\n    pageIoBusy: Ref<boolean>;\n    pendingPageBindingCreate: {\n        value: PendingPageOperation | undefined;\n    };\n    blueprintWorkspaceDataView: ShallowRef<BlueprintWorkspaceDataView | undefined>;\n    externalDataViewSessions: Set<ExternalDataViewSession>;\n    scenarioDefinitionRevision: Ref<number>;\n    currentEditor: ShallowRef<ProjectBlueprintDomain.ProjectWorkspace>;\n    addStatus: (text: string, type?: StatusMessage['type']) => void;\n    currentScopeKey: () => string;\n    readBlueprintProjection: () => Pick<ReturnType<ProjectBlueprintDomain.ProjectBlueprint['readBlueprintProjection']>, 'tree'>;\n    refreshBlueprintDraftBindings: () => void;\n    refreshBlueprintTreeProjection: () => void;\n    notifyExternalDataViewChanged: () => void;\n    syncRuntimeNavigationIfDefaultProject: () => Promise<void>;\n    loadBlueprintTreeFromDataView: () => Promise<ProjectBlueprintDomain.ProjectBlueprintTreeData>;\n    loadBlueprintWorkspaceDataView: () => Promise<BlueprintWorkspaceDataView>;\n    savePageToolFile: (input: {\n        pageId: string;\n        fileName: ProjectBlueprintDomain.PageToolFileName;\n        requireActive?: boolean;\n    }) => Promise<PageToolSaveOutcome | undefined>;\n    resumePendingPageBindingCreate: () => Promise<void>;\n    pageFileOperationScope: (pageId: string) => ReturnType<typeof blueprintPageFileOperationScope>;\n    hasExternalDataViewChanges: () => boolean;\n    findNodeById: (tree: readonly ProjectBlueprintDomain.ProjectBlueprintTreeNodeData[], nodeId: string) => ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null;\n    findPageNodeByPageId: (tree: readonly ProjectBlueprintDomain.ProjectBlueprintTreeNodeData[], pageId: string) => ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null;\n    resolvePageNodePageId: (node: ProjectBlueprintDomain.ProjectBlueprintTreeNodeData) => string;\n    setActivePageContext: (pageId: string, forceReset?: boolean) => boolean;\n    clearActivePageContext: () => void;\n    selectNode: (node: ProjectBlueprintDomain.ProjectBlueprintTreeNodeData) => Promise<void>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    projectId: ComputedRef<string>;\n    project: ProjectBlueprintDomain.ProjectBlueprint;\n    selectedNode: ComputedRef<ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null>;\n    blueprintDirty: ComputedRef<boolean>;\n    hasAnyDirty: ComputedRef<boolean>;\n    blueprintLoading: Ref<boolean>;\n    blueprintSaving: Ref<boolean>;\n    blueprintLoadRevision: {\n        value: number;\n    };\n    blueprintTreeUnavailableScope: Ref<string>;\n    loadedBlueprintScopeKeys: Set<string>;\n    blueprintTreeLoadFlights: Map<string, Promise<void>>;\n    allSaving: Ref<boolean>;\n    pageIoBusy: Ref<boolean>;\n    pendingPageBindingCreate: {\n        value: PendingPageOperation | undefined;\n    };\n    blueprintWorkspaceDataView: ShallowRef<BlueprintWorkspaceDataView | undefined>;\n    externalDataViewSessions: Set<ExternalDataViewSession>;\n    scenarioDefinitionRevision: Ref<number>;\n    currentEditor: ShallowRef<ProjectBlueprintDomain.ProjectWorkspace>;\n    addStatus: (text: string, type?: StatusMessage['type']) => void;\n    currentScopeKey: () => string;\n    readBlueprintProjection: () => Pick<ReturnType<ProjectBlueprintDomain.ProjectBlueprint['readBlueprintProjection']>, 'tree'>;\n    refreshBlueprintDraftBindings: () => void;\n    refreshBlueprintTreeProjection: () => void;\n    notifyExternalDataViewChanged: () => void;\n    syncRuntimeNavigationIfDefaultProject: () => Promise<void>;\n    loadBlueprintTreeFromDataView: () => Promise<ProjectBlueprintDomain.ProjectBlueprintTreeData>;\n    loadBlueprintWorkspaceDataView: () => Promise<BlueprintWorkspaceDataView>;\n    savePageToolFile: (input: {\n        pageId: string;\n        fileName: ProjectBlueprintDomain.PageToolFileName;\n        requireActive?: boolean;\n    }) => Promise<PageToolSaveOutcome | undefined>;\n    resumePendingPageBindingCreate: () => Promise<void>;\n    pageFileOperationScope: (pageId: string) => ReturnType<typeof blueprintPageFileOperationScope>;\n    hasExternalDataViewChanges: () => boolean;\n    findNodeById: (tree: readonly ProjectBlueprintDomain.ProjectBlueprintTreeNodeData[], nodeId: string) => ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null;\n    findPageNodeByPageId: (tree: readonly ProjectBlueprintDomain.ProjectBlueprintTreeNodeData[], pageId: string) => ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null;\n    resolvePageNodePageId: (node: ProjectBlueprintDomain.ProjectBlueprintTreeNodeData) => string;\n    setActivePageContext: (pageId: string, forceReset?: boolean) => boolean;\n    clearActivePageContext: () => void;\n    selectNode: (node: ProjectBlueprintDomain.ProjectBlueprintTreeNodeData) => Promise<void>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "projectId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "project",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "selectedNode",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "blueprintDirty",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "hasAnyDirty",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "blueprintLoading",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "blueprintSaving",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "blueprintLoadRevision",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "blueprintTreeUnavailableScope",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "loadedBlueprintScopeKeys",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "blueprintTreeLoadFlights",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "allSaving",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "pageIoBusy",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "pendingPageBindingCreate",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "blueprintWorkspaceDataView",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "externalDataViewSessions",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "scenarioDefinitionRevision",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "currentEditor",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "addStatus",
+              "parameters": [
+                {
+                  "name": "text",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "type",
+                  "type": {
+                    "type": "unknown",
+                    "name": "StatusMessage['type']"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "currentScopeKey",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "string"
+              }
+            },
+            {
+              "name": "readBlueprintProjection",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Pick",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "ReturnType",
+                    "typeArguments": [
+                      {
+                        "type": "unknown",
+                        "name": "ProjectBlueprintDomain.ProjectBlueprint['readBlueprintProjection']"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "literal",
+                    "value": "tree"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "refreshBlueprintDraftBindings",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "refreshBlueprintTreeProjection",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "notifyExternalDataViewChanged",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "syncRuntimeNavigationIfDefaultProject",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "loadBlueprintTreeFromDataView",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "ProjectBlueprintDomain.ProjectBlueprintTreeData"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "loadBlueprintWorkspaceDataView",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "BlueprintWorkspaceDataView"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "savePageToolFile",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "unknown",
+                    "name": "{\n        pageId: string;\n        fileName: ProjectBlueprintDomain.PageToolFileName;\n        requireActive?: boolean;\n    }"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "PageToolSaveOutcome",
+                      "sourcePath": "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "resumePendingPageBindingCreate",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "pageFileOperationScope",
+              "parameters": [
+                {
+                  "name": "pageId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "ReturnType",
+                "typeArguments": [
+                  {
+                    "type": "unknown",
+                    "name": "typeof blueprintPageFileOperationScope"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "hasExternalDataViewChanges",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "findNodeById",
+              "parameters": [
+                {
+                  "name": "tree",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly ProjectBlueprintDomain.ProjectBlueprintTreeNodeData[]"
+                  }
+                },
+                {
+                  "name": "nodeId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "ProjectBlueprintDomain.ProjectBlueprintTreeNodeData"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "findPageNodeByPageId",
+              "parameters": [
+                {
+                  "name": "tree",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly ProjectBlueprintDomain.ProjectBlueprintTreeNodeData[]"
+                  }
+                },
+                {
+                  "name": "pageId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "ProjectBlueprintDomain.ProjectBlueprintTreeNodeData"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "resolvePageNodePageId",
+              "parameters": [
+                {
+                  "name": "node",
+                  "type": {
+                    "type": "reference",
+                    "name": "ProjectBlueprintDomain.ProjectBlueprintTreeNodeData"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "string"
+              }
+            },
+            {
+              "name": "setActivePageContext",
+              "parameters": [
+                {
+                  "name": "pageId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "forceReset",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "clearActivePageContext",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "selectNode",
+              "parameters": [
+                {
+                  "name": "node",
+                  "type": {
+                    "type": "reference",
+                    "name": "ProjectBlueprintDomain.ProjectBlueprintTreeNodeData"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

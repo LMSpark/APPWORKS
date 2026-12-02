@@ -60,31 +60,31 @@
         },
         "executeQuery": {
           "type": "object",
-          "title": "(view: DataView, params: QueryParams) => Promise<Readonly<{ undefinedChanges?: \"clear\"; countReported?: boolean; nextPageAvailable?: boolean | undefined; hasPendingSavedRowPermissions?: boolean; ... 20 more ...; viewActionState(rowKey: unknown, available?: boolean): DataViewActionState; }>>"
+          "title": "(view: DataView, params: QueryParams) => Promise<DataViewQueryResult>"
         },
         "save": {
           "type": "object",
-          "title": "(command: Readonly<{ changes: readonly Readonly<{ identity: Readonly<{ scenarioId: string; metaName: string; resource?: Readonly<{ resourceType: string; resourceId: string; }>; }>; tableConfig?: Pick<TableMetadata, \"api\" | \"crudConfig\">; context: Readonly<...>; changes: Readonly<...>; recovery?: Readonly<...>; }>[];..."
+          "title": "(command: DataViewQuerySaveCommand) => Promise<DataViewQuerySaveReceipt[]>"
         },
         "hasUnconfirmedSave": {
           "type": "object",
-          "title": "(context: Readonly<{ undefinedChanges?: \"clear\"; countReported?: boolean; nextPageAvailable?: boolean | undefined; hasPendingSavedRowPermissions?: boolean; pendingSavedRowIds?: readonly unknown[]; ... 19 more ...; viewActionState(rowKey: unknown, available?: boolean): DataViewActionState; }>) => boolean"
+          "title": "(context: DataViewQueryResult) => boolean"
         },
         "acknowledgeSave": {
           "type": "object",
-          "title": "(context: Readonly<{ undefinedChanges?: \"clear\"; countReported?: boolean; nextPageAvailable?: boolean | undefined; hasPendingSavedRowPermissions?: boolean; pendingSavedRowIds?: readonly unknown[]; ... 19 more ...; viewActionState(rowKey: unknown, available?: boolean): DataViewActionState; }>) => undefined"
+          "title": "(context: DataViewQueryResult) => undefined"
         },
         "refreshSavedRowPermissions": {
           "type": "object",
-          "title": "(context: Readonly<{ undefinedChanges?: \"clear\"; countReported?: boolean; nextPageAvailable?: boolean | undefined; hasPendingSavedRowPermissions?: boolean; pendingSavedRowIds?: readonly unknown[]; ... 19 more ...; viewActionState(rowKey: unknown, available?: boolean): DataViewActionState; }>) => Promise<Readonly<...>>"
+          "title": "(context: DataViewQueryResult) => Promise<DataViewQueryResult>"
         },
         "appendQueryResult": {
           "type": "object",
-          "title": "(base: Readonly<{ undefinedChanges?: \"clear\"; countReported?: boolean; nextPageAvailable?: boolean | undefined; hasPendingSavedRowPermissions?: boolean; pendingSavedRowIds?: readonly unknown[]; ... 19 more ...; viewActionState(rowKey: unknown, available?: boolean): DataViewActionState; }>, addition: Readonly<...>) =..."
+          "title": "(base: DataViewQueryResult, addition: DataViewQueryResult) => DataViewQueryResult"
         },
         "abandonUnconfirmedSave": {
           "type": "object",
-          "title": "(context: Readonly<{ undefinedChanges?: \"clear\"; countReported?: boolean; nextPageAvailable?: boolean | undefined; hasPendingSavedRowPermissions?: boolean; pendingSavedRowIds?: readonly unknown[]; ... 19 more ...; viewActionState(rowKey: unknown, available?: boolean): DataViewActionState; }>) => void"
+          "title": "(context: DataViewQueryResult) => void"
         },
         "source": {
           "$ref": "query/data-view-source.ts.json#/$defs/DataViewSourceAdapter"
@@ -136,12 +136,12 @@
               "type": "string"
             },
             {
-              "$ref": "types.ts.json#/$defs/CrudApi"
+              "$ref": "types/column-and-table.ts.json#/$defs/CrudApi"
             }
           ]
         },
         "crudConfig": {
-          "$ref": "types.ts.json#/$defs/CrudOperationConfig"
+          "$ref": "types/column-and-table.ts.json#/$defs/CrudOperationConfig"
         }
       },
       "additionalProperties": false
@@ -360,26 +360,26 @@
         "columns": {
           "type": "array",
           "items": {
-            "$ref": "types.ts.json#/$defs/DataColumn"
+            "$ref": "types/column-and-table.ts.json#/$defs/DataColumn"
           }
         },
         "resourceType": {
-          "$ref": "types.ts.json#/$defs/TableResourceType"
+          "$ref": "types/column-and-table.ts.json#/$defs/TableResourceType"
         },
         "resourceId": {
           "type": "string"
         },
         "modelBinding": {
-          "$ref": "types.ts.json#/$defs/TableModelBinding"
+          "$ref": "types/column-and-table.ts.json#/$defs/TableModelBinding"
         },
         "businessCategory": {
-          "$ref": "types.ts.json#/$defs/TableBusinessCategory"
+          "$ref": "types/column-and-table.ts.json#/$defs/TableBusinessCategory"
         },
         "api": {
-          "$ref": "types.ts.json#/$defs/CrudApi"
+          "$ref": "types/column-and-table.ts.json#/$defs/CrudApi"
         },
         "crudConfig": {
-          "$ref": "types.ts.json#/$defs/CrudOperationConfig"
+          "$ref": "types/column-and-table.ts.json#/$defs/CrudOperationConfig"
         },
         "crudService": {
           "$ref": "strategies/crud/crud-service.ts.json#/$defs/CrudService"
@@ -393,7 +393,7 @@
         "rows": {
           "type": "array",
           "items": {
-            "$ref": "types.ts.json#/$defs/DataRow"
+            "$ref": "types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "views": {
@@ -425,7 +425,7 @@
             "columns": {
               "type": "array",
               "items": {
-                "$ref": "types.ts.json#/$defs/DataColumn"
+                "$ref": "types/column-and-table.ts.json#/$defs/DataColumn"
               }
             }
           },
@@ -506,7 +506,7 @@
             "api": {
               "anyOf": [
                 {
-                  "$ref": "types.ts.json#/$defs/CrudApi"
+                  "$ref": "types/column-and-table.ts.json#/$defs/CrudApi"
                 },
                 {
                   "type": "string"
@@ -524,7 +524,7 @@
           "type": "object",
           "properties": {
             "config": {
-              "$ref": "types.ts.json#/$defs/CrudOperationConfig"
+              "$ref": "types/column-and-table.ts.json#/$defs/CrudOperationConfig"
             }
           },
           "additionalProperties": false
@@ -563,7 +563,7 @@
           "additionalProperties": false
         },
         "method.toJson.return": {
-          "$ref": "types.ts.json#/$defs/TableMetadata"
+          "$ref": "types/table-metadata.ts.json#/$defs/TableMetadata"
         },
         "method.addColumns.params": {
           "type": "object",
@@ -571,7 +571,7 @@
             "columns": {
               "type": "array",
               "items": {
-                "$ref": "types.ts.json#/$defs/DataColumn"
+                "$ref": "types/column-and-table.ts.json#/$defs/DataColumn"
               }
             }
           },
@@ -587,7 +587,7 @@
               "type": "string"
             },
             "updates": {
-              "$ref": "types.ts.json#/$defs/DataColumn"
+              "$ref": "types/column-and-table.ts.json#/$defs/DataColumn"
             }
           },
           "additionalProperties": false
@@ -614,7 +614,7 @@
             "rows": {
               "type": "array",
               "items": {
-                "$ref": "types.ts.json#/$defs/DataRow"
+                "$ref": "types/foundation.ts.json#/$defs/DataRow"
               }
             }
           },
@@ -657,7 +657,7 @@
             "data": {
               "anyOf": [
                 {
-                  "$ref": "types.ts.json#/$defs/TableMetadata"
+                  "$ref": "types/table-metadata.ts.json#/$defs/TableMetadata"
                 },
                 {
                   "type": "object",

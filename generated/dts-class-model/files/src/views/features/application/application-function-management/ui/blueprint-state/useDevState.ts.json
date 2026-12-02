@@ -10,192 +10,10 @@
     "jsdoc": "@module app:views/features/application/application-function-management/ui/blueprint-state/useDevState\n职责：项目蓝图页的工作区状态：蓝图 DataView owner、节点选择、工具文件 DataView、数据空间设计与页面设计 AI。\n边界：不作为运行中页面配置真源，也不绕过 ProjectWorkspace 保存链路；提交只由页面显式触发。\nAI用途：需要理解蓝图页如何编辑节点、工具文件和场景定义时，用本模块定位。",
     "jsdocSource": "source-file-jsdoc",
     "symbols": [
-      "StatusMessage",
-      "DevContextConfig",
-      "ExternalDataViewSession",
       "DevState"
     ]
   },
   "$defs": {
-    "StatusMessage": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "StatusMessage",
-      "properties": {
-        "text": {
-          "type": "string"
-        },
-        "type": {
-          "enum": [
-            "success",
-            "warning",
-            "error",
-            "info"
-          ]
-        },
-        "time": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "text",
-        "type",
-        "time"
-      ],
-      "additionalProperties": false
-    },
-    "DevContextConfig": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DevContextConfig",
-      "properties": {
-        "placeholder": {
-          "type": "string"
-        },
-        "defaultValue": {
-          "type": "string"
-        },
-        "paramName": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "placeholder",
-        "defaultValue",
-        "paramName"
-      ],
-      "additionalProperties": false
-    },
-    "ExternalDataViewSession": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "ExternalDataViewSession",
-      "$defs": {
-        "method.isDirty.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.isDirty.return": {
-          "type": "boolean"
-        },
-        "method.hasUnconfirmedSave.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.hasUnconfirmedSave.return": {
-          "type": "boolean"
-        },
-        "method.save.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.save.return": {
-          "type": "object",
-          "title": "Promise<void>"
-        },
-        "method.prepareContextChange.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.prepareContextChange.return": {
-          "type": "object",
-          "title": "() => void"
-        },
-        "method.moveBlueprintNode.params": {
-          "type": "object",
-          "properties": {
-            "nodeId": {
-              "type": "string"
-            },
-            "parentId": {
-              "type": [
-                "null",
-                "string"
-              ]
-            },
-            "index": {
-              "type": "number"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.moveBlueprintNode.return": {
-          "type": "object",
-          "title": "Promise<void>"
-        },
-        "method.moveBlueprintNodeRelative.params": {
-          "type": "object",
-          "properties": {
-            "command": {
-              "type": "object",
-              "properties": {
-                "nodeId": {
-                  "type": "string"
-                },
-                "targetNodeId": {
-                  "type": "string"
-                },
-                "position": {
-                  "enum": [
-                    "before",
-                    "after",
-                    "inner"
-                  ]
-                }
-              },
-              "required": [
-                "nodeId",
-                "targetNodeId",
-                "position"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.moveBlueprintNodeRelative.return": {
-          "type": "object",
-          "title": "Promise<void>"
-        },
-        "method.treeProjection.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.treeProjection.return": {
-          "$ref": "../../../../../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/ProjectBlueprintTreeData"
-        },
-        "method.hasTreeProjection.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.hasTreeProjection.return": {
-          "type": "boolean"
-        },
-        "method.childCreateActionState.params": {
-          "type": "object",
-          "properties": {
-            "parentNodeId": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.childCreateActionState.return": {
-          "enum": [
-            "enabled",
-            "hidden",
-            "disabled",
-            "unknown"
-          ]
-        }
-      }
-    },
     "DevState": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -243,21 +61,6 @@
         "blueprintDraft": {
           "type": "object",
           "properties": {
-            "source": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": true
-            },
-            "kind": {
-              "enum": [
-                "module",
-                "page",
-                "embedded",
-                "service",
-                "content",
-                "unknown"
-              ]
-            },
             "children": {
               "type": "array",
               "items": {
@@ -434,6 +237,21 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "source": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true
+            },
+            "kind": {
+              "enum": [
+                "module",
+                "page",
+                "embedded",
+                "service",
+                "content",
+                "unknown"
+              ]
             },
             "nodeId": {
               "type": "string"
@@ -662,7 +480,7 @@
         },
         "listScenarioVersions": {
           "type": "object",
-          "title": "() => ReturnType<DataView[\"listSourceVersions\"]>"
+          "title": "() => ReturnType<import(\"@spark-appworks/spark-data\").DataView[\"listSourceVersions\"]>"
         },
         "previewScenarioVersion": {
           "type": "object",
@@ -794,19 +612,19 @@
         },
         "savePageToolFile": {
           "type": "object",
-          "title": "(input: { pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName; submittedText?: string; requireActive?: boolean; reportUnconfirmed?: boolean; }) => Promise<(Readonly<{ state: \"idle\" | \"unknown\" | \"confirmed\" | \"not-applied\"; text: string | null; message: string | null; retryable?: true; }> | Readonly<{ ..."
+          "title": "(input: { pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName; submittedText?: string; requireActive?: boolean; reportUnconfirmed?: boolean; }) => Promise<import(\"./dev-state-workspace-runtime\").PageToolSaveOutcome | undefined>"
         },
         "getPageToolFileDataView": {
           "type": "object",
-          "title": "(pageId: string, fileName: ProjectBlueprintDomain.PageToolFileName) => DataView"
+          "title": "(pageId: string, fileName: ProjectBlueprintDomain.PageToolFileName) => import(\"@spark-appworks/spark-data\").DataView"
         },
         "getPagePublicationManifestDataView": {
           "type": "object",
-          "title": "(pageId: string) => DataView"
+          "title": "(pageId: string) => import(\"@spark-appworks/spark-data\").DataView"
         },
         "loadPageToolFileDataView": {
           "type": "object",
-          "title": "(input: { pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName; discardPending?: boolean; forceReload?: boolean; }) => Promise<DataView>"
+          "title": "(input: { pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName; discardPending?: boolean; forceReload?: boolean; }) => Promise<import(\"@spark-appworks/spark-data\").DataView>"
         },
         "readPageToolFileDataViewText": {
           "type": "object",
@@ -814,7 +632,7 @@
         },
         "pageToolFileDataViewState": {
           "type": "object",
-          "title": "(pageId: string, fileName: ProjectBlueprintDomain.PageToolFileName) => { view: DataView; row: import(\"@spark-appworks/spark-data\").DataRow; id: string | number; dirty: boolean; unconfirmed: boolean; }"
+          "title": "(pageId: string, fileName: ProjectBlueprintDomain.PageToolFileName) => { view: import(\"@spark-appworks/spark-data\").DataView; row: import(\"@spark-appworks/spark-data\").DataRow; id: string | number; dirty: boolean; unconfirmed: boolean; }"
         },
         "stagePageToolFileDataView": {
           "type": "object",
@@ -848,7 +666,7 @@
         },
         "loadBlueprint": {
           "type": "object",
-          "title": "(options?: { preserveSelectedNodeId?: string | null; preserveActivePageId?: string | null; }) => Promise<void>"
+          "title": "(loadOptions?: { preserveSelectedNodeId?: string | null; preserveActivePageId?: string | null; }) => Promise<void>"
         },
         "clearActivePageContext": {
           "type": "object",
@@ -880,7 +698,7 @@
         },
         "runPageDesignAi": {
           "type": "object",
-          "title": "(options: PageDesignAiRunOptions) => Promise<void>"
+          "title": "(runOptions: import(\"../../../../../../services/page-design/page-design-ai-runner\").PageDesignAiRunOptions) => Promise<void>"
         },
         "approveAiTool": {
           "type": "object",
@@ -924,7 +742,7 @@
         },
         "saveBlueprintModuleCandidate": {
           "type": "object",
-          "title": "(candidate: BlueprintModuleCreateCandidate) => Promise<string>"
+          "title": "(candidate: import(\"@/platform-adapters/project/blueprint-workspace-dataview\").BlueprintModuleCreateCandidate) => Promise<string>"
         },
         "listReferenceProjects": {
           "type": "object",
@@ -1082,257 +900,8 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-02T06:57:55.735Z",
+  "generatedAt": "2026-12-02T15:59:05.031Z",
   "models": {
-    "StatusMessage": {
-      "name": "StatusMessage",
-      "jsdoc": "Status Message 的语义模型。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "{\n    /** 展示文本。 */\n    text: string;\n    /** 类型标识。 */\n    type: 'success' | 'warning' | 'error' | 'info';\n    /** time 字段。 */\n    time: string;\n}",
-        "members": {
-          "attributes": [
-            {
-              "name": "text",
-              "jsdoc": "展示文本。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "type",
-              "jsdoc": "类型标识。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "time",
-              "jsdoc": "time 字段。",
-              "readable": true,
-              "writable": true
-            }
-          ]
-        }
-      }
-    },
-    "DevContextConfig": {
-      "name": "DevContextConfig",
-      "jsdoc": "Dev Context Config 的配置结构。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "{\n    /** 占位提示文本。 */\n    placeholder: string;\n    /** default Value 字段。 */\n    defaultValue: string;\n    /** param Name 名称。 */\n    paramName: string;\n}",
-        "members": {
-          "attributes": [
-            {
-              "name": "placeholder",
-              "jsdoc": "占位提示文本。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "defaultValue",
-              "jsdoc": "default Value 字段。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "paramName",
-              "jsdoc": "param Name 名称。",
-              "readable": true,
-              "writable": true
-            }
-          ]
-        }
-      }
-    },
-    "ExternalDataViewSession": {
-      "name": "ExternalDataViewSession",
-      "jsdoc": "DataView-backed page areas register the same dirty/save owner with the 蓝图 shell.",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    isDirty: () => boolean;\n    hasUnconfirmedSave?: () => boolean;\n    save: () => Promise<void>;\n    prepareContextChange?: () => () => void;\n    moveBlueprintNode?: (nodeId: string, parentId: string | null, index: number) => Promise<void>;\n    moveBlueprintNodeRelative?: (command: Readonly<{\n        nodeId: string;\n        targetNodeId: string;\n        position: 'before' | 'after' | 'inner';\n    }>) => Promise<void>;\n    treeProjection?: () => ProjectBlueprintDomain.ProjectBlueprintTreeData;\n    hasTreeProjection?: () => boolean;\n    childCreateActionState?: (parentNodeId: string) => 'enabled' | 'hidden' | 'disabled' | 'unknown';\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    isDirty: () => boolean;\n    hasUnconfirmedSave?: () => boolean;\n    save: () => Promise<void>;\n    prepareContextChange?: () => () => void;\n    moveBlueprintNode?: (nodeId: string, parentId: string | null, index: number) => Promise<void>;\n    moveBlueprintNodeRelative?: (command: Readonly<{\n        nodeId: string;\n        targetNodeId: string;\n        position: 'before' | 'after' | 'inner';\n    }>) => Promise<void>;\n    treeProjection?: () => ProjectBlueprintDomain.ProjectBlueprintTreeData;\n    hasTreeProjection?: () => boolean;\n    childCreateActionState?: (parentNodeId: string) => 'enabled' | 'hidden' | 'disabled' | 'unknown';\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "methods": [
-            {
-              "name": "isDirty",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "boolean"
-              }
-            },
-            {
-              "name": "hasUnconfirmedSave",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "boolean"
-              }
-            },
-            {
-              "name": "save",
-              "parameters": [],
-              "type": {
-                "type": "reference",
-                "name": "Promise",
-                "typeArguments": [
-                  {
-                    "type": "intrinsic",
-                    "name": "void"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "prepareContextChange",
-              "parameters": [],
-              "type": {
-                "type": "reflection",
-                "declaration": {
-                  "signatures": [
-                    {
-                      "parameters": [],
-                      "type": {
-                        "type": "intrinsic",
-                        "name": "void"
-                      }
-                    }
-                  ]
-                }
-              }
-            },
-            {
-              "name": "moveBlueprintNode",
-              "parameters": [
-                {
-                  "name": "nodeId",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "string"
-                  }
-                },
-                {
-                  "name": "parentId",
-                  "type": {
-                    "type": "union",
-                    "types": [
-                      {
-                        "type": "intrinsic",
-                        "name": "string"
-                      },
-                      {
-                        "type": "literal",
-                        "value": null
-                      }
-                    ]
-                  }
-                },
-                {
-                  "name": "index",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "number"
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "Promise",
-                "typeArguments": [
-                  {
-                    "type": "intrinsic",
-                    "name": "void"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "moveBlueprintNodeRelative",
-              "parameters": [
-                {
-                  "name": "command",
-                  "type": {
-                    "type": "reference",
-                    "name": "Readonly",
-                    "typeArguments": [
-                      {
-                        "type": "unknown",
-                        "name": "{\n        nodeId: string;\n        targetNodeId: string;\n        position: 'before' | 'after' | 'inner';\n    }"
-                      }
-                    ]
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "Promise",
-                "typeArguments": [
-                  {
-                    "type": "intrinsic",
-                    "name": "void"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "treeProjection",
-              "parameters": [],
-              "type": {
-                "type": "reference",
-                "name": "ProjectBlueprintDomain.ProjectBlueprintTreeData"
-              }
-            },
-            {
-              "name": "hasTreeProjection",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "boolean"
-              }
-            },
-            {
-              "name": "childCreateActionState",
-              "parameters": [
-                {
-                  "name": "parentNodeId",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "string"
-                  }
-                }
-              ],
-              "type": {
-                "type": "union",
-                "types": [
-                  {
-                    "type": "literal",
-                    "value": "enabled"
-                  },
-                  {
-                    "type": "literal",
-                    "value": "hidden"
-                  },
-                  {
-                    "type": "literal",
-                    "value": "disabled"
-                  },
-                  {
-                    "type": "literal",
-                    "value": "unknown"
-                  }
-                ]
-              }
-            }
-          ]
-        }
-      }
-    },
     "DevState": {
       "name": "DevState",
       "jsdoc": "Dev State 的运行状态。",

@@ -44,9 +44,6 @@
               "const": "object"
             },
             {
-              "const": "text"
-            },
-            {
               "const": "int"
             },
             {
@@ -63,6 +60,9 @@
             },
             {
               "const": "varchar"
+            },
+            {
+              "const": "text"
             },
             {
               "const": "bool"
@@ -407,10 +407,10 @@
           ]
         },
         "optionsView": {
-          "$ref": "../types.ts.json#/$defs/DataColumnOptionsView"
+          "$ref": "../types/column-and-table.ts.json#/$defs/DataColumnOptionsView"
         },
         "valueFunction": {
-          "$ref": "../types.ts.json#/$defs/DataColumnValueFunction"
+          "$ref": "../types/column-and-table.ts.json#/$defs/DataColumnValueFunction"
         },
         "computeExpression": {
           "type": "string"
@@ -518,7 +518,7 @@
         "columns": {
           "type": "array",
           "items": {
-            "$ref": "../types.ts.json#/$defs/DataColumn"
+            "$ref": "../types/column-and-table.ts.json#/$defs/DataColumn"
           }
         },
         "resultPrimaryKey": {
@@ -526,12 +526,12 @@
         },
         "childResult": {
           "type": "object",
-          "title": "(parent: Readonly<Record<string, unknown>> | null, modelName: string) => Readonly<{ undefinedChanges?: \"clear\"; countReported?: boolean; nextPageAvailable?: boolean | undefined; ... 21 more ...; viewActionState(rowKey: unknown, available?: boolean): DataViewActionState; }>"
+          "title": "(parent: DataViewQueryRow | null, modelName: string) => DataViewQueryResult"
         },
         "rows": {
           "type": "array",
           "items": {
-            "$ref": "../data-view.ts.json#/$defs/DataViewQueryRow"
+            "$ref": "../data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
           }
         },
         "total": {
@@ -539,23 +539,23 @@
         },
         "assertIdentity": {
           "type": "object",
-          "title": "(identity: Readonly<{ scenarioId: string; metaName: string; resource?: Readonly<{ resourceType: string; resourceId: string; }>; }>) => void"
+          "title": "(identity: DataViewQueryIdentity) => void"
         },
         "rowKey": {
           "type": "object",
-          "title": "(row: Readonly<Record<string, unknown>>) => unknown"
+          "title": "(row: DataViewQueryRow) => unknown"
         },
         "prepareNewRow": {
           "type": "object",
-          "title": "(row: Readonly<Record<string, unknown>>) => Record<string, unknown>"
+          "title": "(row: DataViewQueryRow) => Record<string, unknown>"
         },
         "newRowFieldAccess": {
           "type": "object",
-          "title": "(field: string) => Pick<Readonly<{ read: \"invisible\" | \"masked\" | \"visible\"; write: \"denied\" | \"allowed\"; component: \"hidden\" | \"readonly\" | \"editable\"; required: boolean; writeMode: \"required\" | \"editable\" | \"readonly\"; }>, \"read\" | \"write\" | \"required\">"
+          "title": "(field: string) => Pick<DataViewFieldAccess, \"read\" | \"write\" | \"required\">"
         },
         "prepareNewRowWithIdentity": {
           "type": "object",
-          "title": "(row: Readonly<Record<string, unknown>>, identity: DataViewNewRowIdentity) => Record<string, unknown>"
+          "title": "(row: DataViewQueryRow, identity: DataViewNewRowIdentity) => Record<string, unknown>"
         },
         "isFieldReadOnly": {
           "type": "object",
@@ -563,11 +563,11 @@
         },
         "fieldAccess": {
           "type": "object",
-          "title": "(rowKey: unknown, field: string) => Readonly<{ read: \"invisible\" | \"masked\" | \"visible\"; write: \"denied\" | \"allowed\"; component: \"hidden\" | \"readonly\" | \"editable\"; required: boolean; writeMode: \"required\" | \"editable\" | \"readonly\"; }>"
+          "title": "(rowKey: unknown, field: string) => DataViewFieldAccess"
         },
         "readFieldAccess": {
           "type": "object",
-          "title": "(row: Readonly<Record<string, unknown>>, field: string) => \"masked\" | \"invisible\" | \"visible\""
+          "title": "(row: DataViewQueryRow, field: string) => DataViewFieldAccess[\"read\"]"
         },
         "addActionState": {
           "type": "object",
@@ -666,7 +666,7 @@
               "$ref": "../data-view.ts.json#/$defs/DataView"
             },
             "params": {
-              "$ref": "../types.ts.json#/$defs/QueryParams"
+              "$ref": "../types/view-and-query.ts.json#/$defs/QueryParams"
             }
           },
           "additionalProperties": false
@@ -687,7 +687,7 @@
         "method.queryColumns.return": {
           "type": "array",
           "items": {
-            "$ref": "../types.ts.json#/$defs/DataColumn"
+            "$ref": "../types/column-and-table.ts.json#/$defs/DataColumn"
           }
         }
       }
@@ -797,7 +797,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../types.ts.json#/$defs/DataRow"
+              "$ref": "../types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -807,7 +807,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../types.ts.json#/$defs/DataRow"
+              "$ref": "../types/foundation.ts.json#/$defs/DataRow"
             },
             "proof": {
               "$ref": "#/$defs/DataSetCommandRequestProof"
@@ -823,7 +823,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../types.ts.json#/$defs/DataRow"
+              "$ref": "../types/foundation.ts.json#/$defs/DataRow"
             },
             "proof": {
               "$ref": "#/$defs/DataSetCommandRequestProof"

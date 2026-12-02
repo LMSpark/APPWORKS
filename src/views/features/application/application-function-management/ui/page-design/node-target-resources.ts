@@ -10,7 +10,7 @@ import {
   type DataView,
 } from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
-import type {BlueprintWorkspaceDataView} from '@/services/project/blueprint-workspace-dataview'
+import type {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace-dataview'
 import {computed, onScopeDispose, ref, shallowRef, watch} from 'vue'
 import type {DevState} from '../blueprint-state/useDevState'
 

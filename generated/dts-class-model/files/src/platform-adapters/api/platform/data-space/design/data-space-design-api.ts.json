@@ -52,7 +52,7 @@
       "title": "DataSpaceFormalTableResource",
       "properties": {
         "resourceType": {
-          "$ref": "../../../../../../packages/spark-data/src/types.ts.json#/$defs/TableResourceType"
+          "$ref": "../../../../../../packages/spark-data/src/types/column-and-table.ts.json#/$defs/TableResourceType"
         },
         "resourceId": {
           "type": "string"
@@ -397,7 +397,7 @@
         "method.createFieldProjection.return": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../packages/spark-data/src/types.ts.json#/$defs/DataViewFieldProjection"
+            "$ref": "../../../../../../packages/spark-data/src/types/view-and-query.ts.json#/$defs/DataViewFieldProjection"
           }
         },
         "method.projectModel.params": {

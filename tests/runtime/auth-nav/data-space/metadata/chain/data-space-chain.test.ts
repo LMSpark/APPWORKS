@@ -49,7 +49,7 @@ vi.mock('@/platform-adapters/lowcode-http', async () => {
       scenarioViews().writeText(fileId(input), input.text),
   }}
 })
-vi.mock('@/services/project/project-shell', () => ({getAppProjectBlueprintWorkspace: transport.workspace}))
+vi.mock('@/platform-adapters/project/project-shell', () => ({getAppProjectBlueprintWorkspace: transport.workspace}))
 import {openLowcodeDataSpaceDesignSession} from '@/platform-adapters/data-space/lowcode-data-space-design'
 import {assembleLowcodeRuntimeDataSetPlan, loadLowcodeRuntimeScenario, loadLowcodeScenarioDefinitions} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
 import {readRuntimeDataSetPlan} from '@/platform-adapters/data-space/runtime-data-set-plan-file'

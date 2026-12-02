@@ -32,7 +32,7 @@
         "method.getTreeData.return": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+            "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "method.getNativeTree.params": {
@@ -49,7 +49,7 @@
         "method.getCurrentNode.return": {
           "anyOf": [
             {
-              "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             },
             {
               "type": "null"
@@ -118,7 +118,7 @@
         "method.getCheckedNodes.return": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+            "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "method.getCheckedKeys.params": {
@@ -212,7 +212,7 @@
               ]
             },
             "nodeData": {
-              "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -232,7 +232,7 @@
               ]
             },
             "nodeData": {
-              "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -252,7 +252,7 @@
               ]
             },
             "nodeData": {
-              "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -272,7 +272,7 @@
               ]
             },
             "patch": {
-              "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false

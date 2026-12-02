@@ -36,7 +36,7 @@ import {buildDataViewKey, type DataRow, type DataView} from '@spark-appworks/spa
 import {PAGE_RUNTIME, RendererButton, useSparkComponent, type DataViewRecordEditingFinish, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {getPublicScenarioResource} from '@/registries/system-scenario-registry'
 import {loadLowcodePublicScenario} from '@/platform-adapters/data-space/lowcode-public-scenario'
-import {reloadAndSyncNavigation} from '@/services/project/project-shell'
+import {reloadAndSyncNavigation} from '@/platform-adapters/project/project-shell'
 import {enterEnterpriseLanding} from '@/services/project/enterprise-landing'
 import LoginForm from './login/login-form.vue'
 import UserRegistrationDrawer from './login/user-registration-drawer.vue'

@@ -29,7 +29,7 @@
           "type": "object",
           "properties": {
             "lingma_sys_params": {
-              "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataPermissionSets"
+              "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataPermissionSets"
             },
             "lingma_sys_key": {
               "type": "string"

@@ -55,7 +55,7 @@
           "type": "string"
         },
         "owner": {
-          "$ref": "../../../../../services/project/blueprint-workspace-dataview.ts.json#/$defs/BlueprintWorkspaceDataView"
+          "$ref": "../../../../../platform-adapters/project/blueprint-workspace-dataview.ts.json#/$defs/BlueprintWorkspaceDataView"
         },
         "runtime": {
           "$ref": "../../../../../../packages/spark-project-model/src/page/runtime-page.ts.json#/$defs/PageRuntime"
@@ -70,7 +70,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-02T06:57:55.740Z",
+  "generatedAt": "2026-12-02T13:28:49.490Z",
   "models": {
     "BlueprintTab": {
       "name": "BlueprintTab",

@@ -59,7 +59,7 @@
         "columns": {
           "type": "array",
           "items": {
-            "$ref": "../../../../packages/spark-data/src/types.ts.json#/$defs/DataColumn"
+            "$ref": "../../../../packages/spark-data/src/types/column-and-table.ts.json#/$defs/DataColumn"
           }
         },
         "resultPrimaryKey": {
@@ -67,12 +67,12 @@
         },
         "childResult": {
           "type": "object",
-          "title": "(parent: Readonly<Record<string, unknown>> | null, modelName: string) => Readonly<{ undefinedChanges?: \"clear\"; countReported?: boolean; nextPageAvailable?: boolean | undefined; ... 21 more ...; viewActionState(rowKey: unknown, available?: boolean): DataViewActionState; }>"
+          "title": "(parent: DataViewQueryRow | null, modelName: string) => DataViewQueryResult"
         },
         "rows": {
           "type": "array",
           "items": {
-            "$ref": "../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataViewQueryRow"
+            "$ref": "../../../../packages/spark-data/src/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
           }
         },
         "total": {
@@ -80,23 +80,23 @@
         },
         "assertIdentity": {
           "type": "object",
-          "title": "(identity: Readonly<{ scenarioId: string; metaName: string; resource?: Readonly<{ resourceType: string; resourceId: string; }>; }>) => void"
+          "title": "(identity: DataViewQueryIdentity) => void"
         },
         "rowKey": {
           "type": "object",
-          "title": "(row: Readonly<Record<string, unknown>>) => unknown"
+          "title": "(row: DataViewQueryRow) => unknown"
         },
         "prepareNewRow": {
           "type": "object",
-          "title": "(row: Readonly<Record<string, unknown>>) => Record<string, unknown>"
+          "title": "(row: DataViewQueryRow) => Record<string, unknown>"
         },
         "newRowFieldAccess": {
           "type": "object",
-          "title": "(field: string) => Pick<Readonly<{ read: \"invisible\" | \"masked\" | \"visible\"; write: \"denied\" | \"allowed\"; component: \"hidden\" | \"readonly\" | \"editable\"; required: boolean; writeMode: \"required\" | \"editable\" | \"readonly\"; }>, \"read\" | \"write\" | \"required\">"
+          "title": "(field: string) => Pick<DataViewFieldAccess, \"read\" | \"write\" | \"required\">"
         },
         "prepareNewRowWithIdentity": {
           "type": "object",
-          "title": "(row: Readonly<Record<string, unknown>>, identity: DataViewNewRowIdentity) => Record<string, unknown>"
+          "title": "(row: DataViewQueryRow, identity: DataViewNewRowIdentity) => Record<string, unknown>"
         },
         "isFieldReadOnly": {
           "type": "object",
@@ -104,11 +104,11 @@
         },
         "fieldAccess": {
           "type": "object",
-          "title": "(rowKey: unknown, field: string) => Readonly<{ read: \"invisible\" | \"masked\" | \"visible\"; write: \"denied\" | \"allowed\"; component: \"hidden\" | \"readonly\" | \"editable\"; required: boolean; writeMode: \"required\" | \"editable\" | \"readonly\"; }>"
+          "title": "(rowKey: unknown, field: string) => DataViewFieldAccess"
         },
         "readFieldAccess": {
           "type": "object",
-          "title": "(row: Readonly<Record<string, unknown>>, field: string) => \"masked\" | \"invisible\" | \"visible\""
+          "title": "(row: DataViewQueryRow, field: string) => DataViewFieldAccess[\"read\"]"
         },
         "addActionState": {
           "type": "object",
@@ -181,7 +181,7 @@
               "$ref": "../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
             },
             "params": {
-              "$ref": "../../../../packages/spark-data/src/types.ts.json#/$defs/QueryParams"
+              "$ref": "../../../../packages/spark-data/src/types/view-and-query.ts.json#/$defs/QueryParams"
             }
           },
           "additionalProperties": false

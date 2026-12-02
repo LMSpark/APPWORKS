@@ -387,7 +387,7 @@
               "children": {
                 "type": "array",
                 "items": {
-                  "$ref": "../types.ts.json#/$defs/DataViewQueryChild"
+                  "$ref": "../types/view-and-query.ts.json#/$defs/DataViewQueryChild"
                 }
               }
             },
@@ -412,7 +412,7 @@
         "columns": {
           "type": "array",
           "items": {
-            "$ref": "../types.ts.json#/$defs/DataColumn"
+            "$ref": "../types/column-and-table.ts.json#/$defs/DataColumn"
           }
         },
         "children": {
@@ -443,7 +443,7 @@
         "columns": {
           "type": "array",
           "items": {
-            "$ref": "../types.ts.json#/$defs/DataColumn"
+            "$ref": "../types/column-and-table.ts.json#/$defs/DataColumn"
           }
         },
         "nested": {

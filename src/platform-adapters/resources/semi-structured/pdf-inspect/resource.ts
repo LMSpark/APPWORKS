@@ -5,7 +5,7 @@ import type {DataSet} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '../../../lowcode-http'
 import {loadLowcodeRuntimeScenario} from '../../../data-space/lowcode-data-space-runtime'
 import {PDF_INSPECTION_SCENARIO_ID} from './runtime-bindings'
-import {APPLICATION_CATALOG_PROJECT_ID} from '@/services/application-scope'
+import {APPLICATION_CATALOG_PROJECT_ID} from '@/platform-adapters/application-scope'
 
 export class LowcodePdfInspect {
   static readonly navigationScenarioId = PDF_INSPECTION_SCENARIO_ID

@@ -282,7 +282,7 @@
             "resourceRelations": {
               "type": "array",
               "items": {
-                "$ref": "../../../packages/spark-data/src/types.ts.json#/$defs/DataResourceRelation"
+                "$ref": "../../../packages/spark-data/src/types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
               }
             },
             "diagnostics": {

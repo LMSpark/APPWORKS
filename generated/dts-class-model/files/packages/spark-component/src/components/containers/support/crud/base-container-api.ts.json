@@ -40,7 +40,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -63,7 +63,7 @@
               ]
             },
             "patch": {
-              "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -107,7 +107,7 @@
         "method.getCurrentRow.return": {
           "anyOf": [
             {
-              "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             },
             {
               "type": "null"
@@ -127,7 +127,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -147,7 +147,7 @@
               ]
             },
             "patch": {
-              "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -180,7 +180,7 @@
             "row": {
               "anyOf": [
                 {
-                  "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+                  "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
                 },
                 {
                   "type": "null"

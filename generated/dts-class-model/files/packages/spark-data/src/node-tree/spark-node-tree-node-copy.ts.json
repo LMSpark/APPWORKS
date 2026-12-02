@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:node-tree/spark-node-tree-node-copy",
+    "sourcePath": "packages/spark-data/src/node-tree/spark-node-tree-node-copy.ts",
+    "sourceFile": "packages/spark-data/src/node-tree/spark-node-tree-node-copy.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "node-tree/spark-node-tree-node-copy",
+    "jsdoc": "@module @spark-appworks/spark-data:node-tree/spark-node-tree-node-copy\n不可变 SparkNode 浅拷贝与 KEEP 哨兵。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "SparkNodeTreeKeepCopyValue",
+      "CopySparkNodeInput"
+    ]
+  },
+  "$defs": {
+    "CopySparkNodeInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "CopySparkNodeInput",
+      "properties": {
+        "node": {
+          "$ref": "spark-node.ts.json#/$defs/SparkNode"
+        },
+        "nextType": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "title": "SparkNodeTreeKeepCopyValue"
+            }
+          ]
+        },
+        "nextProps": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "title": "SparkNodeTreeKeepCopyValue"
+            }
+          ]
+        },
+        "nextChildren": {
+          "anyOf": [
+            {
+              "$ref": "spark-node.ts.json#/$defs/SparkNodeChildren"
+            },
+            {
+              "type": "object",
+              "title": "SparkNodeTreeKeepCopyValue"
+            }
+          ]
+        }
+      },
+      "required": [
+        "node"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-02T16:54:29.597Z",
+  "models": {
+    "SparkNodeTreeKeepCopyValue": {
+      "name": "SparkNodeTreeKeepCopyValue",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "typeof SPARK_NODE_TREE_KEEP_COPY",
+        "members": {}
+      }
+    },
+    "CopySparkNodeInput": {
+      "name": "CopySparkNodeInput",
+      "jsdoc": "基于旧节点复制出一个新节点，并允许对部分字段做定点替换。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    node: SparkNode;\n    nextType?: string | SparkNodeTreeKeepCopyValue | undefined;\n    nextProps?: Record<string, unknown> | undefined | SparkNodeTreeKeepCopyValue;\n    nextChildren?: SparkNodeChildren | undefined | SparkNodeTreeKeepCopyValue;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    node: SparkNode;\n    nextType?: string | SparkNodeTreeKeepCopyValue | undefined;\n    nextProps?: Record<string, unknown> | undefined | SparkNodeTreeKeepCopyValue;\n    nextChildren?: SparkNodeChildren | undefined | SparkNodeTreeKeepCopyValue;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "node",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "nextType",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "nextProps",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "nextChildren",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

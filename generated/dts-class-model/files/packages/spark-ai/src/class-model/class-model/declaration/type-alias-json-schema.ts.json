@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-ai:class-model/class-model/declaration/type-alias-json-schema",
+    "sourcePath": "packages/spark-ai/src/class-model/class-model/declaration/type-alias-json-schema.ts",
+    "sourceFile": "packages/spark-ai/src/class-model/class-model/declaration/type-alias-json-schema.ts",
+    "packageName": "@spark-appworks/spark-ai",
+    "modulePath": "class-model/class-model/declaration/type-alias-json-schema",
+    "jsdoc": "@module @spark-appworks/spark-ai:class-model/class-model/declaration/type-alias-json-schema\n职责：从类型别名 JSON Schema 体生成正式 Draft 2020 文档。\n边界：只组装 schema 文档，不注册 ClassModelDeclarationSchema 索引。\nAI用途：类型别名 jsonSchema 附着缺失或低信息过滤时，用本模块核对生成条件。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-02T16:02:44.435Z",
+  "models": {}
+}

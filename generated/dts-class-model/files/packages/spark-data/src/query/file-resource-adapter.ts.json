@@ -31,7 +31,7 @@
           "type": "object",
           "properties": {
             "lingma_sys_params": {
-              "$ref": "../types.ts.json#/$defs/DataPermissionSets"
+              "$ref": "../types/foundation.ts.json#/$defs/DataPermissionSets"
             },
             "lingma_sys_key": {
               "type": "string"
@@ -67,7 +67,7 @@
           "type": "object",
           "properties": {
             "lingma_sys_params": {
-              "$ref": "../types.ts.json#/$defs/DataPermissionSets"
+              "$ref": "../types/foundation.ts.json#/$defs/DataPermissionSets"
             },
             "lingma_sys_key": {
               "type": "string"
@@ -399,7 +399,7 @@
               "type": "string"
             },
             "fields": {
-              "$ref": "../types.ts.json#/$defs/DataRow"
+              "$ref": "../types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "required": [
@@ -418,7 +418,7 @@
                   "type": "string"
                 },
                 "fields": {
-                  "$ref": "../types.ts.json#/$defs/DataRow"
+                  "$ref": "../types/foundation.ts.json#/$defs/DataRow"
                 }
               },
               "required": [

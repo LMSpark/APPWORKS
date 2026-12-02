@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-ai:class-model/class-model/declaration/component-provenance",
+    "sourcePath": "packages/spark-ai/src/class-model/class-model/declaration/component-provenance.ts",
+    "sourceFile": "packages/spark-ai/src/class-model/class-model/declaration/component-provenance.ts",
+    "packageName": "@spark-appworks/spark-ai",
+    "modulePath": "class-model/class-model/declaration/component-provenance",
+    "jsdoc": "@module @spark-appworks/spark-ai:class-model/class-model/declaration/component-provenance\n职责：为 DTS 投影填充 spark-component 目录层级与组件类型溯源元数据。\n边界：只解析文件路径与类名启发式，不查询运行时或导航授权。\nAI用途：组件分层识别错误或 props 旁路命名时，用本模块核对 provenance 规则。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-02T16:02:33.613Z",
+  "models": {}
+}

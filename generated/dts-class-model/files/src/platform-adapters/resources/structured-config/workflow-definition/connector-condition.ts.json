@@ -75,7 +75,7 @@
         "method.columns.return": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataColumn"
+            "$ref": "../../../../../packages/spark-data/src/types/column-and-table.ts.json#/$defs/DataColumn"
           }
         },
         "method.presentation.params": {
@@ -104,12 +104,12 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             },
             "columns": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataColumn"
+                "$ref": "../../../../../packages/spark-data/src/types/column-and-table.ts.json#/$defs/DataColumn"
               }
             },
             "outputError": {

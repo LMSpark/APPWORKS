@@ -1,5 +1,5 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
-import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath} from '@/services/application-scope'
+import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath} from '@/platform-adapters/application-scope'
 import {EnterpriseDefaultApplication, enterEnterpriseLanding} from '@/services/project/enterprise-landing'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {defineComponent} from 'vue'

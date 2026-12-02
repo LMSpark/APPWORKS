@@ -384,7 +384,7 @@
       "title": "RuntimeDataSetPlanModelViewOptions",
       "properties": {
         "queryContext": {
-          "$ref": "../types.ts.json#/$defs/DataViewQueryContext"
+          "$ref": "../types/view-and-query.ts.json#/$defs/DataViewQueryContext"
         },
         "scopeFilter": {
           "anyOf": [
@@ -521,7 +521,7 @@
           ]
         },
         "sortExpression": {
-          "$ref": "../types.ts.json#/$defs/SortExpression"
+          "$ref": "../types/view-and-query.ts.json#/$defs/SortExpression"
         },
         "autoLoad": {
           "enum": [
@@ -937,7 +937,7 @@
         "fieldCascades": {
           "type": "array",
           "items": {
-            "$ref": "../types.ts.json#/$defs/DataViewFieldCascade"
+            "$ref": "../types/resource-relation-and-cascade.ts.json#/$defs/DataViewFieldCascade"
           }
         },
         "relations": {

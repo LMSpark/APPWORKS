@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:node-tree/spark-node-tree-mutations",
+    "sourcePath": "packages/spark-data/src/node-tree/spark-node-tree-mutations.ts",
+    "sourceFile": "packages/spark-data/src/node-tree/spark-node-tree-mutations.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "node-tree/spark-node-tree-mutations",
+    "jsdoc": "@module @spark-appworks/spark-data:node-tree/spark-node-tree-mutations\nSparkNode 树不可变写入（add/move/set/replace/remove）。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "NodeRewriteResult",
+      "RewriteNodeByIdRequest"
+    ]
+  },
+  "$defs": {
+    "NodeRewriteResult": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "NodeRewriteResult",
+      "properties": {
+        "next": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "spark-node.ts.json#/$defs/SparkNode"
+            }
+          ]
+        },
+        "changed": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "result": true
+      },
+      "required": [
+        "next",
+        "changed",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "RewriteNodeByIdRequest": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "RewriteNodeByIdRequest",
+      "properties": {
+        "current": {
+          "$ref": "spark-node.ts.json#/$defs/SparkNode"
+        },
+        "targetNodeId": {
+          "type": "string"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "spark-node.ts.json#/$defs/SparkNode"
+            }
+          ]
+        },
+        "index": {
+          "type": "number"
+        },
+        "depth": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "current",
+        "targetNodeId"
+      ],
+      "additionalProperties": false,
+      "$defs": {
+        "method.updater.params": {
+          "type": "object",
+          "properties": {
+            "location": {
+              "$ref": "spark-node-tree-types.ts.json#/$defs/SparkNodeLocation"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.updater.return": {
+          "type": "object",
+          "properties": {
+            "nextNode": {
+              "anyOf": [
+                {
+                  "$ref": "spark-node.ts.json#/$defs/SparkNode"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "result": true
+          },
+          "required": [
+            "nextNode",
+            "result"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-02T16:54:29.613Z",
+  "models": {
+    "NodeRewriteResult": {
+      "name": "NodeRewriteResult",
+      "jsdoc": "路径重写的内部返回结构。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    next: SparkNode | null;\n    changed: boolean;\n    result: TResult | null;\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "next",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "changed",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "result",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    },
+    "RewriteNodeByIdRequest": {
+      "name": "RewriteNodeByIdRequest",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    current: SparkNode;\n    targetNodeId: string;\n    updater: (location: SparkNodeLocation) => {\n        nextNode: SparkNode | null;\n        result: TResult;\n    };\n    parent?: SparkNode | null;\n    index?: number;\n    depth?: number;\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "current",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "targetNodeId",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "parent",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "index",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "depth",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "updater",
+              "parameters": [
+                {
+                  "name": "location",
+                  "type": {
+                    "type": "reference",
+                    "name": "SparkNodeLocation",
+                    "sourcePath": "packages/spark-data/src/node-tree/spark-node-tree-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "unknown",
+                "name": "{\n        nextNode: SparkNode | null;\n        result: TResult;\n    }"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

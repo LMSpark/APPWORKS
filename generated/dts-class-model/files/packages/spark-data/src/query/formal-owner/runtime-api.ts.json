@@ -152,12 +152,12 @@
                   "type": "string"
                 },
                 {
-                  "$ref": "../../types.ts.json#/$defs/CrudApi"
+                  "$ref": "../../types/column-and-table.ts.json#/$defs/CrudApi"
                 }
               ]
             },
             "crudConfig": {
-              "$ref": "../../types.ts.json#/$defs/CrudOperationConfig"
+              "$ref": "../../types/column-and-table.ts.json#/$defs/CrudOperationConfig"
             }
           },
           "additionalProperties": false
@@ -373,7 +373,7 @@
         "method.queryColumns.return": {
           "type": "array",
           "items": {
-            "$ref": "../../types.ts.json#/$defs/DataColumn"
+            "$ref": "../../types/column-and-table.ts.json#/$defs/DataColumn"
           }
         },
         "method.executeQuery.params": {
@@ -383,7 +383,7 @@
               "$ref": "../../data-view.ts.json#/$defs/DataView"
             },
             "params": {
-              "$ref": "../../types.ts.json#/$defs/QueryParams"
+              "$ref": "../../types/view-and-query.ts.json#/$defs/QueryParams"
             }
           },
           "additionalProperties": false

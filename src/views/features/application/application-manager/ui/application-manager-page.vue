@@ -28,7 +28,7 @@ import {buildDataViewKey, type DataRow, type DataView, type SparkNode} from '@sp
 import {RendererButton, RendererSection, RendererTable, useSparkComponent, type RFilterProps, type RToolbarProps, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 import {submitBlueprintDocument} from '@/platform-adapters/resources/application/project-blueprint-document'
-import {buildApplicationPath} from '@/services/application-scope'
+import {buildApplicationPath} from '@/platform-adapters/application-scope'
 import {PROJECT_MANAGEMENT_PATH, PROJECT_MANAGEMENT_NODE_ID} from '@/services/project/navigation/project-management-target'
 import {EnterpriseDefaultApplication} from '@/services/project/enterprise-landing'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'

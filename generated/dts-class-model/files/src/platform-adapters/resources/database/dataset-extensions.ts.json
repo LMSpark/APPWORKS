@@ -30,7 +30,7 @@
           "type": "string"
         },
         "type": {
-          "$ref": "../../../../packages/spark-data/src/types.ts.json#/$defs/ColumnType"
+          "$ref": "../../../../packages/spark-data/src/types/column-and-table.ts.json#/$defs/ColumnType"
         },
         "label": {
           "type": "string"
@@ -109,10 +109,10 @@
           ]
         },
         "optionsView": {
-          "$ref": "../../../../packages/spark-data/src/types.ts.json#/$defs/DataColumnOptionsView"
+          "$ref": "../../../../packages/spark-data/src/types/column-and-table.ts.json#/$defs/DataColumnOptionsView"
         },
         "valueFunction": {
-          "$ref": "../../../../packages/spark-data/src/types.ts.json#/$defs/DataColumnValueFunction"
+          "$ref": "../../../../packages/spark-data/src/types/column-and-table.ts.json#/$defs/DataColumnValueFunction"
         },
         "computeExpression": {
           "type": "string"
@@ -161,13 +161,13 @@
         "resourceRelations": {
           "type": "array",
           "items": {
-            "$ref": "../../../../packages/spark-data/src/types.ts.json#/$defs/DataResourceRelation"
+            "$ref": "../../../../packages/spark-data/src/types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
           }
         },
         "viewCascades": {
           "type": "array",
           "items": {
-            "$ref": "../../../../packages/spark-data/src/types.ts.json#/$defs/DataViewCascade"
+            "$ref": "../../../../packages/spark-data/src/types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascade"
           }
         },
         "schemaVersion": {
@@ -183,16 +183,16 @@
           "type": "string"
         },
         "saveChangesConfig": {
-          "$ref": "../../../../packages/spark-data/src/types.ts.json#/$defs/DataSetSaveChangesConfig"
+          "$ref": "../../../../packages/spark-data/src/types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesConfig"
         },
         "layout": {
-          "$ref": "../../../../packages/spark-data/src/types.ts.json#/$defs/DataSetLayoutMetadata"
+          "$ref": "../../../../packages/spark-data/src/types/request-state-and-dataset-meta.ts.json#/$defs/DataSetLayoutMetadata"
         },
         "_sharedHttpClient": {
           "$ref": "../../../../packages/spark-utils/src/http/HttpClientBase.ts.json#/$defs/HttpClientBase"
         },
         "_appServices": {
-          "$ref": "../../../../packages/spark-data/src/types.ts.json#/$defs/DataSetAppServices"
+          "$ref": "../../../../packages/spark-data/src/types/request-and-data-source.ts.json#/$defs/DataSetAppServices"
         },
         "_pageRoute": true,
         "_activeViewSubs": {
@@ -201,7 +201,7 @@
             "type": "object",
             "properties": {
               "handlers": {
-                "$ref": "../../../../packages/spark-data/src/types.ts.json#/$defs/ViewChangeHandlers"
+                "$ref": "../../../../packages/spark-data/src/types/request-and-data-source.ts.json#/$defs/ViewChangeHandlers"
               },
               "unsubs": {
                 "type": "object",
@@ -456,7 +456,7 @@
               "title": "Error"
             },
             "currentRecoverableAction": {
-              "$ref": "../../../../packages/spark-data/src/types.ts.json#/$defs/DataSetSaveRecoverableAction"
+              "$ref": "../../../../packages/spark-data/src/types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveRecoverableAction"
             },
             "retainedDraft": {
               "enum": [
@@ -467,13 +467,13 @@
             "phases": {
               "type": "array",
               "items": {
-                "$ref": "../../../../packages/spark-data/src/types.ts.json#/$defs/DataSetSaveJournalPhase"
+                "$ref": "../../../../packages/spark-data/src/types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournalPhase"
               }
             },
             "views": {
               "type": "array",
               "items": {
-                "$ref": "../../../../packages/spark-data/src/types.ts.json#/$defs/DataSetSaveJournalView"
+                "$ref": "../../../../packages/spark-data/src/types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournalView"
               }
             }
           },

@@ -4,7 +4,7 @@
  * 边界：页面只消费同一DataSet，文件传输及定位留在数据层。
  */
 import type {DataSet,DataView} from '@spark-appworks/spark-data'
-import {APPLICATION_CATALOG_PROJECT_ID} from '@/services/application-scope'
+import {APPLICATION_CATALOG_PROJECT_ID} from '@/platform-adapters/application-scope'
 import {lowcodeApi} from '../../../lowcode-http'
 import {loadLowcodeRuntimeScenario} from '../../../data-space/lowcode-data-space-runtime'
 import {openJsonDocumentView} from './document-resource'

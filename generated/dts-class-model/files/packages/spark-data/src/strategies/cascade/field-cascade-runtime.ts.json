@@ -28,7 +28,7 @@
             "definitions": {
               "type": "array",
               "items": {
-                "$ref": "../../types.ts.json#/$defs/DataViewFieldCascade"
+                "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewFieldCascade"
               }
             }
           },
@@ -38,13 +38,13 @@
           "type": "object",
           "properties": {
             "address": {
-              "$ref": "../../types.ts.json#/$defs/DataViewFieldCascadeAddress"
+              "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewFieldCascadeAddress"
             }
           },
           "additionalProperties": false
         },
         "method.getState.return": {
-          "$ref": "../../types.ts.json#/$defs/DataViewFieldCascadeState"
+          "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewFieldCascadeState"
         },
         "method.onChange.params": {
           "type": "object",
@@ -64,7 +64,7 @@
           "type": "object",
           "properties": {
             "address": {
-              "$ref": "../../types.ts.json#/$defs/DataViewFieldCascadeAddress"
+              "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewFieldCascadeAddress"
             }
           },
           "additionalProperties": false

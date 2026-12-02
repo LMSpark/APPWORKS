@@ -56,7 +56,7 @@
           "additionalProperties": false
         },
         "method.resolveScopedRow.return": {
-          "$ref": "../../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+          "$ref": "../../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
         },
         "method.resolveContext.params": {
           "type": "object",

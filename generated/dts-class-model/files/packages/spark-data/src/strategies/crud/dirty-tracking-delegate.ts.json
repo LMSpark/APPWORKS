@@ -137,7 +137,7 @@
         "pendingCreateRows": {
           "type": "array",
           "items": {
-            "$ref": "../../types.ts.json#/$defs/DataRow"
+            "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "pendingDeleteIds": {
@@ -179,7 +179,7 @@
               ]
             },
             "row": {
-              "$ref": "../../types.ts.json#/$defs/DataRow"
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -218,7 +218,7 @@
               ]
             },
             "original": {
-              "$ref": "../../types.ts.json#/$defs/DataRow"
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -255,7 +255,7 @@
               ]
             },
             "snapshot": {
-              "$ref": "../../types.ts.json#/$defs/DataRow"
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -377,7 +377,7 @@
           "additionalProperties": false
         },
         "method.getPendingDeleteSnapshot.return": {
-          "$ref": "../../types.ts.json#/$defs/DataRow"
+          "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
         },
         "method.getOriginal.params": {
           "type": "object",
@@ -396,7 +396,7 @@
           "additionalProperties": false
         },
         "method.getOriginal.return": {
-          "$ref": "../../types.ts.json#/$defs/DataRow"
+          "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
         },
         "method.getDiff.params": {
           "type": "object",
@@ -412,7 +412,7 @@
               ]
             },
             "current": {
-              "$ref": "../../types.ts.json#/$defs/DataRow"
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false

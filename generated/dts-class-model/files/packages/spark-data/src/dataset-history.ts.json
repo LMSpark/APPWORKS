@@ -126,7 +126,7 @@
           "type": "string"
         },
         "snapshot": {
-          "$ref": "types.ts.json#/$defs/DataSetMetadata"
+          "$ref": "types/request-state-and-dataset-meta.ts.json#/$defs/DataSetMetadata"
         },
         "sourceData": {
           "type": "object",

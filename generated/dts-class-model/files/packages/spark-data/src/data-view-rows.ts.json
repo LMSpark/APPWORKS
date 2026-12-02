@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:data-view-rows",
+    "sourcePath": "packages/spark-data/src/data-view-rows.ts",
+    "sourceFile": "packages/spark-data/src/data-view-rows.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "data-view-rows",
+    "jsdoc": "@spark-appworks/spark-data 的 data-view-rows 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+    "jsdocSource": "inferred",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-02T17:00:55.275Z",
+  "models": {}
+}

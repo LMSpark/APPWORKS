@@ -32,7 +32,7 @@
         "method.getRows.return": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+            "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "method.getItemCount.params": {

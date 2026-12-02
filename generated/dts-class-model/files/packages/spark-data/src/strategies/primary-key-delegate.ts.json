@@ -93,7 +93,7 @@
           "additionalProperties": false
         },
         "method.getPkColumnMeta.return": {
-          "$ref": "../types.ts.json#/$defs/DataColumn"
+          "$ref": "../types/column-and-table.ts.json#/$defs/DataColumn"
         },
         "method.resetPrimaryKey.params": {
           "type": "object",
@@ -105,7 +105,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../types.ts.json#/$defs/DataRow"
+              "$ref": "../types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -124,7 +124,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../types.ts.json#/$defs/DataRow"
+              "$ref": "../types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -137,10 +137,10 @@
           "type": "object",
           "properties": {
             "row1": {
-              "$ref": "../types.ts.json#/$defs/DataRow"
+              "$ref": "../types/foundation.ts.json#/$defs/DataRow"
             },
             "row2": {
-              "$ref": "../types.ts.json#/$defs/DataRow"
+              "$ref": "../types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -168,25 +168,25 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../types.ts.json#/$defs/DataRow"
+              "$ref": "../types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
         },
         "method.generatePrimaryKey.return": {
-          "$ref": "../types.ts.json#/$defs/DataRow"
+          "$ref": "../types/foundation.ts.json#/$defs/DataRow"
         },
         "method.ensurePrimaryKey.params": {
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../types.ts.json#/$defs/DataRow"
+              "$ref": "../types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
         },
         "method.ensurePrimaryKey.return": {
-          "$ref": "../types.ts.json#/$defs/DataRow"
+          "$ref": "../types/foundation.ts.json#/$defs/DataRow"
         },
         "method.getPrimaryKeyGeneratorConfig.params": {
           "type": "object",

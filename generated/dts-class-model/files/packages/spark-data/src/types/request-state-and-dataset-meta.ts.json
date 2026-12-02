@@ -1,0 +1,274 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:types/request-state-and-dataset-meta",
+    "sourcePath": "packages/spark-data/src/types/request-state-and-dataset-meta.ts",
+    "sourceFile": "packages/spark-data/src/types/request-state-and-dataset-meta.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "types/request-state-and-dataset-meta",
+    "jsdoc": "@spark-appworks/spark-data 的 types/request-state-and-dataset-meta 模块。\n导出 DtsTypeDeclarationModel symbol: DataSetLayoutMetadata, DataSetMetadata（共 2 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "DataSetLayoutMetadata",
+      "DataSetMetadata"
+    ]
+  },
+  "$defs": {
+    "DataSetLayoutMetadata": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetLayoutMetadata",
+      "properties": {
+        "tablePositions": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "modelPositions": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "unboundNodes": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "label",
+              "x",
+              "y"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "unboundEdges": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "target": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "source",
+              "target"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "DataSetMetadata": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetMetadata",
+      "properties": {
+        "schemaVersion": {
+          "type": "number"
+        },
+        "dataSetName": {
+          "type": "string"
+        },
+        "scenarioId": {
+          "type": "string"
+        },
+        "tables": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "$ref": "table-metadata.ts.json#/$defs/TableMetadata"
+          }
+        },
+        "resourceRelations": {
+          "type": "array",
+          "items": {
+            "$ref": "resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
+          }
+        },
+        "viewCascades": {
+          "type": "array",
+          "items": {
+            "$ref": "resource-relation-and-cascade.ts.json#/$defs/DataViewCascade"
+          }
+        },
+        "version": {
+          "type": "number"
+        },
+        "pageId": {
+          "type": "string"
+        },
+        "saveChanges": {
+          "$ref": "dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesConfig"
+        },
+        "layout": {
+          "$ref": "#/$defs/DataSetLayoutMetadata"
+        }
+      },
+      "required": [
+        "dataSetName",
+        "tables"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-02T16:53:48.971Z",
+  "models": {
+    "DataSetLayoutMetadata": {
+      "name": "DataSetLayoutMetadata",
+      "jsdoc": "DataSet 级布局元数据。\n该结构不参与运行时数据计算，仅用于设计器/编辑器恢复画布布局。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    /** 表名 -> 画布位置 */\n    tablePositions?: Record<string, {\n        x: number;\n        y: number;\n    }>;\n    /** 正式模型ID -> 设计画布位置；与表绑定及命名视图无关，不参与运行查询。 */\n    modelPositions?: Record<string, {\n        x: number;\n        y: number;\n    }>;\n    /** 未绑定模型的设计节点，键为局部唯一ID；仅保存标题和位置，不构成DataTable或查询/保存目标。 */\n    unboundNodes?: Record<string, {\n        label: string;\n        x: number;\n        y: number;\n    }>;\n    /** 尚未配置为模型关系的设计连线；端点是正式模型ID或unboundNodes局部ID。只承载布局意图，不参与查询、级联或数据提交。 */\n    unboundEdges?: Record<string, {\n        source: string;\n        target: string;\n    }>;\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "tablePositions",
+              "jsdoc": "表名 -> 画布位置",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "modelPositions",
+              "jsdoc": "正式模型ID -> 设计画布位置；与表绑定及命名视图无关，不参与运行查询。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "unboundNodes",
+              "jsdoc": "未绑定模型的设计节点，键为局部唯一ID；仅保存标题和位置，不构成DataTable或查询/保存目标。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "unboundEdges",
+              "jsdoc": "尚未配置为模型关系的设计连线；端点是正式模型ID或unboundNodes局部ID。只承载布局意图，不参与查询、级联或数据提交。",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataSetMetadata": {
+      "name": "DataSetMetadata",
+      "jsdoc": "数据集元数据（对应 DataSet.toJson() 输出）\n顶层只承载数据集自身字段；表的默认视图数据必须继续下沉到 `tables.*.views.default`。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    /**\n     * Schema 格式版本（用于未来迁移兼容）。\n     * 当前 canonical 结构为 2：`tables -> views -> default`。\n     */\n    schemaVersion?: number;\n    /** 数据集名称 */\n    dataSetName: string;\n    /** SPARK 场景身份（页面绑定的 formKey）；未绑定场景的本地数据集不声明 */\n    scenarioId?: string;\n    /** 表集合（表名 -> 表元数据） */\n    tables: Record<string, TableMetadata>;\n    /** 数据资源关系 — 以完整过滤表达式声明 DataTable 所对应资源间的稳定关系 */\n    resourceRelations?: DataResourceRelation[];\n    /** DataView 输入级联 — 显式声明运行时输入图；不从 resourceRelations 自动推导 */\n    viewCascades?: DataViewCascade[];\n    /** 数据集快照版本，与 schemaVersion 含义不同；本身不提供后端数据写入的乐观锁。 */\n    version?: number;\n    /** 页面 ID */\n    pageId?: string;\n    /** DataSet.saveChanges 的默认提交策略 */\n    saveChanges?: DataSetSaveChangesConfig;\n    /** 可选的设计器布局信息（如画布坐标） */\n    layout?: DataSetLayoutMetadata;\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "schemaVersion",
+              "jsdoc": "Schema 格式版本（用于未来迁移兼容）。\n当前 canonical 结构为 2：`tables -> views -> default`。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "dataSetName",
+              "jsdoc": "数据集名称",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "scenarioId",
+              "jsdoc": "SPARK 场景身份（页面绑定的 formKey）；未绑定场景的本地数据集不声明",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "tables",
+              "jsdoc": "表集合（表名 -> 表元数据）",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "resourceRelations",
+              "jsdoc": "数据资源关系 — 以完整过滤表达式声明 DataTable 所对应资源间的稳定关系",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "viewCascades",
+              "jsdoc": "DataView 输入级联 — 显式声明运行时输入图；不从 resourceRelations 自动推导",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "version",
+              "jsdoc": "数据集快照版本，与 schemaVersion 含义不同；本身不提供后端数据写入的乐观锁。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "pageId",
+              "jsdoc": "页面 ID",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "saveChanges",
+              "jsdoc": "DataSet.saveChanges 的默认提交策略",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "layout",
+              "jsdoc": "可选的设计器布局信息（如画布坐标）",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

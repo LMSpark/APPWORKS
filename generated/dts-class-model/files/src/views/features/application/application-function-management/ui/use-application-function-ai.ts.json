@@ -99,7 +99,7 @@
           "type": "object",
           "properties": {
             "candidate": {
-              "$ref": "../../../../../services/project/blueprint-module-candidate.ts.json#/$defs/BlueprintModuleCreateCandidate"
+              "$ref": "../../../../../platform-adapters/project/blueprint-module-candidate.ts.json#/$defs/BlueprintModuleCreateCandidate"
             }
           },
           "additionalProperties": false
@@ -149,7 +149,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-24T15:48:16.627Z",
+  "generatedAt": "2026-12-02T13:28:49.489Z",
   "models": {
     "ApplicationFunctionAiInput": {
       "name": "ApplicationFunctionAiInput",

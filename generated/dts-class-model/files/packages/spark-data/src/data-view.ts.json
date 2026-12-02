@@ -11,13 +11,6 @@
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "DataViewSaveNotAppliedError",
-      "DataViewSaveResolution",
-      "DataSetSaveResolution",
-      "DataViewRecomputeColumnsOptions",
-      "DataViewServerRowsPayload",
-      "DataViewNewRowIdentity",
-      "DataViewChildRowInput",
-      "DataViewSaveDispatchProof",
       "DataView"
     ]
   },
@@ -58,1374 +51,6 @@
         }
       }
     },
-    "DataViewSaveResolution": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewSaveResolution",
-      "properties": {
-        "tableName": {
-          "type": "string"
-        },
-        "viewId": {
-          "type": "string"
-        },
-        "state": {
-          "enum": [
-            "confirmed",
-            "not-applied",
-            "unknown"
-          ]
-        },
-        "error": {
-          "type": "object",
-          "title": "Error"
-        }
-      },
-      "required": [
-        "tableName",
-        "viewId",
-        "state"
-      ],
-      "additionalProperties": false
-    },
-    "DataSetSaveResolution": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataSetSaveResolution",
-      "properties": {
-        "state": {
-          "enum": [
-            "none",
-            "confirmed",
-            "not-applied",
-            "partial",
-            "unknown"
-          ]
-        },
-        "views": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/DataViewSaveResolution"
-          }
-        }
-      },
-      "required": [
-        "state",
-        "views"
-      ],
-      "additionalProperties": false
-    },
-    "DataViewEventMap": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewEventMap",
-      "properties": {
-        "disposing": {
-          "type": "array",
-          "items": false,
-          "prefixItems": []
-        },
-        "currentRowChanged": {
-          "type": "array",
-          "items": false,
-          "prefixItems": [
-            {
-              "anyOf": [
-                {
-                  "type": "null"
-                },
-                {
-                  "$ref": "types.ts.json#/$defs/DataRow"
-                }
-              ]
-            },
-            {
-              "type": "string"
-            }
-          ]
-        },
-        "selectedRowsChanged": {
-          "type": "array",
-          "items": false,
-          "prefixItems": [
-            {
-              "type": "array",
-              "items": {
-                "$ref": "types.ts.json#/$defs/DataRow"
-              }
-            },
-            {
-              "type": "string"
-            }
-          ]
-        },
-        "rowsChanged": {
-          "type": "array",
-          "items": false,
-          "prefixItems": []
-        },
-        "editingFieldChanged": {
-          "type": "array",
-          "items": false,
-          "prefixItems": [
-            {
-              "$ref": "types.ts.json#/$defs/DataViewEditingFieldChangeEvent"
-            }
-          ]
-        },
-        "editingChanged": {
-          "type": "array",
-          "items": false,
-          "prefixItems": []
-        },
-        "editingDiscarded": {
-          "type": "array",
-          "items": false,
-          "prefixItems": [
-            {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "number"
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        "cleared": {
-          "type": "array",
-          "items": false,
-          "prefixItems": []
-        },
-        "configChanged": {
-          "type": "array",
-          "items": false,
-          "prefixItems": []
-        },
-        "requestStateChanged": {
-          "type": "array",
-          "items": false,
-          "prefixItems": [
-            {
-              "enum": [
-                0,
-                1,
-                2,
-                3,
-                4
-              ]
-            }
-          ]
-        },
-        "requestCompleted": {
-          "type": "array",
-          "items": false,
-          "prefixItems": []
-        },
-        "mutatingChanged": {
-          "type": "array",
-          "items": false,
-          "prefixItems": [
-            {
-              "enum": [
-                false,
-                true
-              ]
-            }
-          ]
-        },
-        "summaryChanged": {
-          "type": "array",
-          "items": false,
-          "prefixItems": []
-        },
-        "selectionSummaryChanged": {
-          "type": "array",
-          "items": false,
-          "prefixItems": []
-        },
-        "crud:before": {
-          "type": "array",
-          "items": false,
-          "prefixItems": [
-            {
-              "$ref": "strategies/crud/types.ts.json#/$defs/CrudLifecycleEvent"
-            }
-          ]
-        },
-        "crud:after": {
-          "type": "array",
-          "items": false,
-          "prefixItems": [
-            {
-              "$ref": "strategies/crud/types.ts.json#/$defs/CrudLifecycleEvent"
-            }
-          ]
-        }
-      },
-      "required": [
-        "disposing",
-        "currentRowChanged",
-        "selectedRowsChanged",
-        "rowsChanged",
-        "editingFieldChanged",
-        "editingChanged",
-        "editingDiscarded",
-        "cleared",
-        "configChanged",
-        "requestStateChanged",
-        "requestCompleted",
-        "mutatingChanged",
-        "summaryChanged",
-        "selectionSummaryChanged",
-        "crud:before",
-        "crud:after"
-      ],
-      "additionalProperties": {
-        "type": "array",
-        "items": true
-      }
-    },
-    "DataViewRecomputeColumnsOptions": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewRecomputeColumnsOptions",
-      "properties": {
-        "emit": {
-          "enum": [
-            false,
-            true
-          ]
-        }
-      },
-      "additionalProperties": false
-    },
-    "DataViewServerRowsPayload": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewServerRowsPayload",
-      "properties": {
-        "rows": {
-          "type": "array",
-          "items": {
-            "$ref": "types.ts.json#/$defs/DataRow"
-          }
-        },
-        "total": {
-          "type": "number"
-        },
-        "page": {
-          "type": "number"
-        },
-        "pageSize": {
-          "type": "number"
-        }
-      },
-      "additionalProperties": false
-    },
-    "DataViewQueryIdentity": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewQueryIdentity",
-      "properties": {
-        "scenarioId": {
-          "type": "string"
-        },
-        "metaName": {
-          "type": "string"
-        },
-        "resource": {
-          "$ref": "#/$defs/DataViewResourceIdentity"
-        }
-      },
-      "required": [
-        "scenarioId",
-        "metaName"
-      ],
-      "additionalProperties": false
-    },
-    "DataViewResourceIdentity": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewResourceIdentity",
-      "properties": {
-        "resourceType": {
-          "type": "string"
-        },
-        "resourceId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "resourceType",
-        "resourceId"
-      ],
-      "additionalProperties": false
-    },
-    "DataViewQueryBindingOptions": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewQueryBindingOptions",
-      "properties": {
-        "resource": {
-          "$ref": "#/$defs/DataViewResourceIdentity"
-        },
-        "initialResult": {
-          "$ref": "#/$defs/DataViewQueryResult"
-        }
-      },
-      "required": [
-        "resource"
-      ],
-      "additionalProperties": false
-    },
-    "DataViewQueryRow": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewQueryRow",
-      "properties": {},
-      "additionalProperties": true
-    },
-    "DataViewNewRowIdentity": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewNewRowIdentity",
-      "properties": {
-        "field": {
-          "type": "string"
-        },
-        "value": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "number"
-            }
-          ]
-        }
-      },
-      "required": [
-        "field",
-        "value"
-      ],
-      "additionalProperties": false
-    },
-    "DataViewChildRowInput": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewChildRowInput",
-      "properties": {
-        "parentRow": {
-          "$ref": "types.ts.json#/$defs/DataRow"
-        },
-        "parentField": {
-          "type": "string"
-        },
-        "childForeignKey": {
-          "type": "string"
-        },
-        "identity": {
-          "$ref": "#/$defs/DataViewNewRowIdentity"
-        },
-        "data": {
-          "type": "object",
-          "properties": {
-            "lingma_sys_params": {
-              "$ref": "types.ts.json#/$defs/DataPermissionSets"
-            },
-            "lingma_sys_key": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": true
-        }
-      },
-      "required": [
-        "parentRow",
-        "parentField",
-        "childForeignKey",
-        "data"
-      ],
-      "additionalProperties": false
-    },
-    "DataViewActionState": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "title": "DataViewActionState",
-      "enum": [
-        "hidden",
-        "disabled",
-        "enabled"
-      ]
-    },
-    "DataViewFieldAccess": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewFieldAccess",
-      "properties": {
-        "read": {
-          "enum": [
-            "invisible",
-            "masked",
-            "visible"
-          ]
-        },
-        "write": {
-          "enum": [
-            "denied",
-            "allowed"
-          ]
-        },
-        "component": {
-          "enum": [
-            "hidden",
-            "readonly",
-            "editable"
-          ]
-        },
-        "required": {
-          "enum": [
-            false,
-            true
-          ]
-        },
-        "writeMode": {
-          "enum": [
-            "required",
-            "editable",
-            "readonly"
-          ]
-        }
-      },
-      "required": [
-        "read",
-        "write",
-        "component",
-        "required",
-        "writeMode"
-      ],
-      "additionalProperties": false
-    },
-    "DataViewQueryResult": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewQueryResult",
-      "properties": {
-        "undefinedChanges": {
-          "const": "clear"
-        },
-        "countReported": {
-          "enum": [
-            false,
-            true
-          ]
-        },
-        "nextPageAvailable": {
-          "enum": [
-            false,
-            true
-          ]
-        },
-        "hasPendingSavedRowPermissions": {
-          "enum": [
-            false,
-            true
-          ]
-        },
-        "pendingSavedRowIds": {
-          "type": "array",
-          "items": true
-        },
-        "resultKind": {
-          "enum": [
-            "entity",
-            "join",
-            "navigation",
-            "hierarchy",
-            "aggregate"
-          ]
-        },
-        "reportedPrimaryKey": {
-          "type": "string"
-        },
-        "columns": {
-          "type": "array",
-          "items": {
-            "$ref": "types.ts.json#/$defs/DataColumn"
-          }
-        },
-        "resultPrimaryKey": {
-          "type": "string"
-        },
-        "rows": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/DataViewQueryRow"
-          }
-        },
-        "total": {
-          "type": "number"
-        }
-      },
-      "additionalProperties": false,
-      "$defs": {
-        "method.childResult.params": {
-          "type": "object",
-          "properties": {
-            "parent": {
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/DataViewQueryRow"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "modelName": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.childResult.return": {
-          "$ref": "#/$defs/DataViewQueryResult"
-        },
-        "method.assertIdentity.params": {
-          "type": "object",
-          "properties": {
-            "identity": {
-              "$ref": "#/$defs/DataViewQueryIdentity"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.assertIdentity.return": true,
-        "method.rowKey.params": {
-          "type": "object",
-          "properties": {
-            "row": {
-              "$ref": "#/$defs/DataViewQueryRow"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.rowKey.return": true,
-        "method.prepareNewRow.params": {
-          "type": "object",
-          "properties": {
-            "row": {
-              "$ref": "#/$defs/DataViewQueryRow"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.prepareNewRow.return": {
-          "type": "object",
-          "title": "Record<string, unknown>"
-        },
-        "method.newRowFieldAccess.params": {
-          "type": "object",
-          "properties": {
-            "field": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.newRowFieldAccess.return": {
-          "type": "object",
-          "title": "Pick<DataViewFieldAccess, 'read' | 'write' | 'required'>"
-        },
-        "method.prepareNewRowWithIdentity.params": {
-          "type": "object",
-          "properties": {
-            "row": {
-              "$ref": "#/$defs/DataViewQueryRow"
-            },
-            "identity": {
-              "$ref": "#/$defs/DataViewNewRowIdentity"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.prepareNewRowWithIdentity.return": {
-          "type": "object",
-          "title": "Record<string, unknown>"
-        },
-        "method.isFieldReadOnly.params": {
-          "type": "object",
-          "properties": {
-            "field": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.isFieldReadOnly.return": {
-          "type": "boolean"
-        },
-        "method.fieldAccess.params": {
-          "type": "object",
-          "properties": {
-            "rowKey": true,
-            "field": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.fieldAccess.return": {
-          "$ref": "#/$defs/DataViewFieldAccess"
-        },
-        "method.readFieldAccess.params": {
-          "type": "object",
-          "properties": {
-            "row": {
-              "$ref": "#/$defs/DataViewQueryRow"
-            },
-            "field": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.readFieldAccess.return": true,
-        "method.addActionState.params": {
-          "type": "object",
-          "properties": {
-            "available": {
-              "type": "boolean"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.addActionState.return": {
-          "$ref": "#/$defs/DataViewActionState"
-        },
-        "method.editActionState.params": {
-          "type": "object",
-          "properties": {
-            "rowKey": true,
-            "available": {
-              "type": "boolean"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.editActionState.return": {
-          "$ref": "#/$defs/DataViewActionState"
-        },
-        "method.deleteActionState.params": {
-          "type": "object",
-          "properties": {
-            "rowKey": true,
-            "available": {
-              "type": "boolean"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.deleteActionState.return": {
-          "$ref": "#/$defs/DataViewActionState"
-        },
-        "method.createChildActionState.params": {
-          "type": "object",
-          "properties": {
-            "rowKey": true,
-            "available": {
-              "type": "boolean"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.createChildActionState.return": {
-          "$ref": "#/$defs/DataViewActionState"
-        },
-        "method.viewActionState.params": {
-          "type": "object",
-          "properties": {
-            "rowKey": true,
-            "available": {
-              "type": "boolean"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.viewActionState.return": {
-          "$ref": "#/$defs/DataViewActionState"
-        }
-      }
-    },
-    "DataViewQueryExecutor": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewQueryExecutor",
-      "properties": {
-        "derivedQueries": {
-          "const": "bound-view-only"
-        },
-        "parentResults": {
-          "enum": [
-            false,
-            true
-          ]
-        },
-        "localAggregates": {
-          "enum": [
-            false,
-            true
-          ]
-        },
-        "saveIndependently": {
-          "enum": [
-            false,
-            true
-          ]
-        },
-        "source": {
-          "$ref": "query/data-view-source.ts.json#/$defs/DataViewSourceAdapter"
-        }
-      },
-      "additionalProperties": false,
-      "$defs": {
-        "method.invalidateQueryCache.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.invalidateQueryCache.return": true,
-        "method.releaseQueryCache.params": {
-          "type": "object",
-          "properties": {
-            "page": {
-              "type": "object",
-              "additionalProperties": true
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.releaseQueryCache.return": true,
-        "method.queryColumns.params": {
-          "type": "object",
-          "properties": {
-            "view": {
-              "$ref": "#/$defs/DataView"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.queryColumns.return": {
-          "type": "array",
-          "items": {
-            "$ref": "types.ts.json#/$defs/DataColumn"
-          }
-        },
-        "method.executeQuery.params": {
-          "type": "object",
-          "properties": {
-            "view": {
-              "$ref": "#/$defs/DataView"
-            },
-            "params": {
-              "$ref": "types.ts.json#/$defs/QueryParams"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.executeQuery.return": {
-          "type": "object",
-          "title": "Promise<DataViewQueryResult>"
-        },
-        "method.save.params": {
-          "type": "object",
-          "properties": {
-            "command": {
-              "$ref": "#/$defs/DataViewQuerySaveCommand"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.save.return": {
-          "type": "object",
-          "title": "Promise<DataViewQuerySaveReceipt[]>"
-        },
-        "method.hasUnconfirmedSave.params": {
-          "type": "object",
-          "properties": {
-            "context": {
-              "$ref": "#/$defs/DataViewQueryResult"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.hasUnconfirmedSave.return": {
-          "type": "boolean"
-        },
-        "method.acknowledgeSave.params": {
-          "type": "object",
-          "properties": {
-            "context": {
-              "$ref": "#/$defs/DataViewQueryResult"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.acknowledgeSave.return": true,
-        "method.refreshSavedRowPermissions.params": {
-          "type": "object",
-          "properties": {
-            "context": {
-              "$ref": "#/$defs/DataViewQueryResult"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.refreshSavedRowPermissions.return": {
-          "type": "object",
-          "title": "Promise<DataViewQueryResult>"
-        },
-        "method.appendQueryResult.params": {
-          "type": "object",
-          "properties": {
-            "base": {
-              "$ref": "#/$defs/DataViewQueryResult"
-            },
-            "addition": {
-              "$ref": "#/$defs/DataViewQueryResult"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.appendQueryResult.return": {
-          "$ref": "#/$defs/DataViewQueryResult"
-        },
-        "method.abandonUnconfirmedSave.params": {
-          "type": "object",
-          "properties": {
-            "context": {
-              "$ref": "#/$defs/DataViewQueryResult"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.abandonUnconfirmedSave.return": true
-      }
-    },
-    "DataViewOptionQueryOptions": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewOptionQueryOptions",
-      "properties": {
-        "fields": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "context": {
-          "$ref": "types.ts.json#/$defs/DataViewQueryContext"
-        },
-        "filter": {
-          "anyOf": [
-            {
-              "type": "object",
-              "properties": {
-                "field": {
-                  "type": "string"
-                },
-                "operator": {
-                  "$ref": "query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterOperator"
-                },
-                "value": {
-                  "anyOf": [
-                    {
-                      "type": "boolean"
-                    },
-                    {
-                      "type": "null"
-                    },
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "array",
-                      "items": {
-                        "$ref": "query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterJsonValue"
-                      }
-                    },
-                    {
-                      "$ref": "query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterJsonObject"
-                    }
-                  ]
-                }
-              },
-              "required": [
-                "field",
-                "operator"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "logic": {
-                  "enum": [
-                    "and",
-                    "or"
-                  ]
-                },
-                "filters": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterTree"
-                  }
-                }
-              },
-              "required": [
-                "logic",
-                "filters"
-              ],
-              "additionalProperties": false
-            }
-          ]
-        }
-      },
-      "required": [
-        "fields"
-      ],
-      "additionalProperties": false
-    },
-    "DataViewQuerySaveChanges": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewQuerySaveChanges",
-      "properties": {
-        "added": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/DataViewQueryRow"
-          }
-        },
-        "changed": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/DataViewQueryRow"
-          }
-        },
-        "deleted": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/DataViewQueryRow"
-          }
-        }
-      },
-      "additionalProperties": false
-    },
-    "DataViewQuerySaveRecoveryIdentity": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewQuerySaveRecoveryIdentity",
-      "properties": {},
-      "additionalProperties": true
-    },
-    "DataViewQuerySaveRecoveryEntry": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewQuerySaveRecoveryEntry",
-      "properties": {
-        "action": {
-          "enum": [
-            "added",
-            "changed",
-            "deleted"
-          ]
-        },
-        "identity": {
-          "$ref": "#/$defs/DataViewQuerySaveRecoveryIdentity"
-        },
-        "changedFields": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "changeDigest": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "action",
-        "identity",
-        "changedFields",
-        "changeDigest"
-      ],
-      "additionalProperties": false
-    },
-    "DataViewQuerySaveRecovery": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewQuerySaveRecovery",
-      "properties": {
-        "primaryKey": {
-          "type": "string"
-        },
-        "primaryKeyFields": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "expectedIdentities": {
-          "type": "object",
-          "properties": {
-            "added": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/DataViewQuerySaveRecoveryIdentity"
-              }
-            },
-            "changed": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/DataViewQuerySaveRecoveryIdentity"
-              }
-            },
-            "deleted": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/DataViewQuerySaveRecoveryIdentity"
-              }
-            }
-          },
-          "required": [
-            "added",
-            "changed",
-            "deleted"
-          ],
-          "additionalProperties": false
-        },
-        "entries": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/DataViewQuerySaveRecoveryEntry"
-          }
-        },
-        "changeDigest": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "primaryKey",
-        "primaryKeyFields",
-        "expectedIdentities",
-        "entries",
-        "changeDigest"
-      ],
-      "additionalProperties": false
-    },
-    "DataViewQuerySaveChange": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewQuerySaveChange",
-      "properties": {
-        "identity": {
-          "$ref": "#/$defs/DataViewQueryIdentity"
-        },
-        "tableConfig": {
-          "type": "object",
-          "properties": {
-            "api": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "string"
-                },
-                {
-                  "$ref": "types.ts.json#/$defs/CrudApi"
-                }
-              ]
-            },
-            "crudConfig": {
-              "$ref": "types.ts.json#/$defs/CrudOperationConfig"
-            }
-          },
-          "additionalProperties": false
-        },
-        "context": {
-          "$ref": "#/$defs/DataViewQueryResult"
-        },
-        "changes": {
-          "$ref": "#/$defs/DataViewQuerySaveChanges"
-        },
-        "recovery": {
-          "$ref": "#/$defs/DataViewQuerySaveRecovery"
-        }
-      },
-      "required": [
-        "identity",
-        "context",
-        "changes"
-      ],
-      "additionalProperties": false
-    },
-    "DataViewQuerySaveCommand": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewQuerySaveCommand",
-      "properties": {
-        "changes": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/DataViewQuerySaveChange"
-          }
-        }
-      },
-      "required": [
-        "changes"
-      ],
-      "additionalProperties": false
-    },
-    "DataViewQuerySaveReceipt": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewQuerySaveReceipt",
-      "properties": {
-        "metaName": {
-          "type": "string"
-        },
-        "added": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/DataViewQueryRow"
-          }
-        },
-        "changed": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/DataViewQueryRow"
-          }
-        },
-        "deleted": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/DataViewQueryRow"
-          }
-        },
-        "changedFields": {
-          "type": "array",
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "deferredAddedFields": {
-          "type": "array",
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "deferredChangedFields": {
-          "type": "array",
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "context": {
-          "$ref": "#/$defs/DataViewQueryResult"
-        }
-      },
-      "additionalProperties": false,
-      "$defs": {
-        "method.assertAcceptance.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.assertAcceptance.return": true
-      }
-    },
-    "DataViewQuerySaveTarget": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewQuerySaveTarget",
-      "properties": {
-        "view": {
-          "$ref": "#/$defs/DataView"
-        },
-        "ids": {
-          "type": "array",
-          "items": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "number"
-              }
-            ]
-          }
-        }
-      },
-      "additionalProperties": false,
-      "$defs": {
-        "method.recordDispatch.params": {
-          "type": "object",
-          "properties": {
-            "proof": {
-              "$ref": "#/$defs/DataViewSaveDispatchProof"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.recordDispatch.return": true
-      }
-    },
-    "DataViewSaveDispatchState": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "title": "DataViewSaveDispatchState",
-      "enum": [
-        "applied",
-        "not-applied",
-        "unknown"
-      ]
-    },
-    "DataViewSaveDispatchProof": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewSaveDispatchProof",
-      "$defs": {
-        "method.matchesUnconfirmed.params": {
-          "type": "object",
-          "properties": {
-            "view": {
-              "$ref": "#/$defs/DataView"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.matchesUnconfirmed.return": {
-          "type": "boolean"
-        },
-        "method.outcome.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.outcome.return": {
-          "$ref": "#/$defs/DataViewSaveDispatchState"
-        },
-        "method.receipt.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.receipt.return": {
-          "$ref": "strategies/crud/dirty-tracking-delegate.ts.json#/$defs/SaveChangesData"
-        }
-      }
-    },
-    "DataViewQuerySaveValidationInput": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewQuerySaveValidationInput",
-      "properties": {
-        "ids": {
-          "type": "array",
-          "items": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "number"
-              }
-            ]
-          }
-        },
-        "includeEditingRows": {
-          "enum": [
-            false,
-            true
-          ]
-        }
-      },
-      "required": [
-        "includeEditingRows"
-      ],
-      "additionalProperties": false
-    },
-    "DataViewDomainPreflightInput": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewDomainPreflightInput",
-      "properties": {
-        "targets": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/DataViewQuerySaveTarget"
-          }
-        },
-        "includeEditingRows": {
-          "enum": [
-            false,
-            true
-          ]
-        }
-      },
-      "required": [
-        "targets",
-        "includeEditingRows"
-      ],
-      "additionalProperties": false
-    },
-    "DataViewDomainPreflight": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataViewDomainPreflight",
-      "$defs": {
-        "method.assertCurrent.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.assertCurrent.return": true,
-        "method.save.params": {
-          "type": "object",
-          "properties": {
-            "targets": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/DataViewQuerySaveTarget"
-              }
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.save.return": {
-          "type": "object",
-          "title": "Promise<Array<CrudResult<SaveChangesData>>>"
-        }
-      }
-    },
     "DataView": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -1453,11 +78,11 @@
         "fieldProjection": {
           "type": "array",
           "items": {
-            "$ref": "types.ts.json#/$defs/DataViewFieldProjection"
+            "$ref": "types/view-and-query.ts.json#/$defs/DataViewFieldProjection"
           }
         },
         "queryContext": {
-          "$ref": "types.ts.json#/$defs/DataViewQueryContext"
+          "$ref": "types/view-and-query.ts.json#/$defs/DataViewQueryContext"
         },
         "newRowFields": {
           "type": "array",
@@ -1472,7 +97,7 @@
         "rows": {
           "type": "array",
           "items": {
-            "$ref": "types.ts.json#/$defs/DataRow"
+            "$ref": "types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "validateQueryResult": {
@@ -1514,7 +139,7 @@
         "_keylessCurrentRow": {
           "anyOf": [
             {
-              "$ref": "types.ts.json#/$defs/DataRow"
+              "$ref": "types/foundation.ts.json#/$defs/DataRow"
             },
             {
               "type": "null"
@@ -1524,7 +149,7 @@
         "_keylessSelectedRows": {
           "type": "array",
           "items": {
-            "$ref": "types.ts.json#/$defs/DataRow"
+            "$ref": "types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "_selectedRowIds": {
@@ -1565,7 +190,7 @@
         "currentRow": {
           "anyOf": [
             {
-              "$ref": "types.ts.json#/$defs/DataRow"
+              "$ref": "types/foundation.ts.json#/$defs/DataRow"
             },
             {
               "type": "null"
@@ -1575,7 +200,7 @@
         "selectedRows": {
           "type": "array",
           "items": {
-            "$ref": "types.ts.json#/$defs/DataRow"
+            "$ref": "types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "value": {
@@ -1610,7 +235,7 @@
           "title": "Error"
         },
         "requestState": {
-          "$ref": "types.ts.json#/$defs/RequestState"
+          "$ref": "types/request-state.ts.json#/$defs/RequestState"
         },
         "mutating": {
           "type": "boolean"
@@ -1635,7 +260,7 @@
           "$ref": "query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterTree"
         },
         "sortExpression": {
-          "$ref": "types.ts.json#/$defs/SortExpression"
+          "$ref": "types/view-and-query.ts.json#/$defs/SortExpression"
         },
         "autoCurrentFirst": {
           "type": "boolean"
@@ -1644,7 +269,7 @@
           "type": "boolean"
         },
         "treeConfig": {
-          "$ref": "types.ts.json#/$defs/TreeConfig"
+          "$ref": "types/tree.ts.json#/$defs/TreeConfig"
         },
         "autoLoad": {
           "type": "boolean"
@@ -1653,7 +278,7 @@
           "type": "boolean"
         },
         "commitMode": {
-          "$ref": "types.ts.json#/$defs/CommitMode"
+          "$ref": "types/request-state.ts.json#/$defs/CommitMode"
         },
         "allowDelete": {
           "type": "boolean"
@@ -1692,13 +317,13 @@
         "columns": {
           "type": "array",
           "items": {
-            "$ref": "types.ts.json#/$defs/DataColumn"
+            "$ref": "types/column-and-table.ts.json#/$defs/DataColumn"
           }
         },
         "queryColumns": {
           "type": "array",
           "items": {
-            "$ref": "types.ts.json#/$defs/DataColumn"
+            "$ref": "types/column-and-table.ts.json#/$defs/DataColumn"
           }
         },
         "aggregateError": {
@@ -1709,10 +334,10 @@
           "title": "Error"
         },
         "aggregateResult": {
-          "$ref": "types.ts.json#/$defs/AggregateResultRow"
+          "$ref": "types/view-and-query.ts.json#/$defs/AggregateResultRow"
         },
         "selectionAggregateResult": {
-          "$ref": "types.ts.json#/$defs/AggregateResultRow"
+          "$ref": "types/view-and-query.ts.json#/$defs/AggregateResultRow"
         },
         "treeManager": {
           "$ref": "node-tree/tree-manager.ts.json#/$defs/TreeManager"
@@ -1736,11 +361,11 @@
         "editingRows": {
           "type": "array",
           "items": {
-            "$ref": "types.ts.json#/$defs/DataRow"
+            "$ref": "types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "events": {
-          "$ref": "types.ts.json#/$defs/SparkEventEmitter"
+          "$ref": "types/foundation.ts.json#/$defs/SparkEventEmitter"
         },
         "logger": {
           "$ref": "../../spark-utils/src/logger.ts.json#/$defs/LoggerApi"
@@ -1755,7 +380,7 @@
           "$ref": "strategies/crud/crud-service.ts.json#/$defs/CrudService"
         },
         "crudConfig": {
-          "$ref": "types.ts.json#/$defs/CrudOperationConfig"
+          "$ref": "types/column-and-table.ts.json#/$defs/CrudOperationConfig"
         },
         "validator": {
           "$ref": "validation/validation.ts.json#/$defs/DataValidator"
@@ -1775,7 +400,7 @@
         "dirtyRows": {
           "type": "array",
           "items": {
-            "$ref": "types.ts.json#/$defs/DataRow"
+            "$ref": "types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "hasUnconfirmedSave": {
@@ -1843,10 +468,10 @@
           "type": "object",
           "properties": {
             "executor": {
-              "$ref": "#/$defs/DataViewQueryExecutor"
+              "$ref": "data-view-query-save-types.ts.json#/$defs/DataViewQueryExecutor"
             },
             "options": {
-              "$ref": "#/$defs/DataViewQueryBindingOptions"
+              "$ref": "data-view-query-save-types.ts.json#/$defs/DataViewQueryBindingOptions"
             }
           },
           "additionalProperties": false
@@ -1856,10 +481,10 @@
           "type": "object",
           "properties": {
             "executor": {
-              "$ref": "#/$defs/DataViewQueryExecutor"
+              "$ref": "data-view-query-save-types.ts.json#/$defs/DataViewQueryExecutor"
             },
             "options": {
-              "$ref": "#/$defs/DataViewQueryBindingOptions"
+              "$ref": "data-view-query-save-types.ts.json#/$defs/DataViewQueryBindingOptions"
             }
           },
           "additionalProperties": false
@@ -2004,7 +629,7 @@
           "type": "object",
           "properties": {
             "options": {
-              "$ref": "#/$defs/DataViewOptionQueryOptions"
+              "$ref": "data-view-query-save-types.ts.json#/$defs/DataViewOptionQueryOptions"
             }
           },
           "additionalProperties": false
@@ -2023,7 +648,7 @@
           "additionalProperties": false
         },
         "method.newRowFieldAccess.return": {
-          "$ref": "#/$defs/DataViewFieldAccess"
+          "$ref": "data-view-field-access.ts.json#/$defs/DataViewFieldAccess"
         },
         "method.fieldAccess.params": {
           "type": "object",
@@ -2031,7 +656,7 @@
             "row": {
               "anyOf": [
                 {
-                  "$ref": "types.ts.json#/$defs/DataRow"
+                  "$ref": "types/foundation.ts.json#/$defs/DataRow"
                 },
                 {
                   "type": "null"
@@ -2045,13 +670,13 @@
           "additionalProperties": false
         },
         "method.fieldAccess.return": {
-          "$ref": "#/$defs/DataViewFieldAccess"
+          "$ref": "data-view-field-access.ts.json#/$defs/DataViewFieldAccess"
         },
         "method.computedInputIsVisible.params": {
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "types.ts.json#/$defs/DataRow"
+              "$ref": "types/foundation.ts.json#/$defs/DataRow"
             },
             "field": {
               "type": "string"
@@ -2081,7 +706,7 @@
           "additionalProperties": false
         },
         "method.addActionState.return": {
-          "$ref": "#/$defs/DataViewActionState"
+          "$ref": "data-view-field-access.ts.json#/$defs/DataViewActionState"
         },
         "method.editActionState.params": {
           "type": "object",
@@ -2089,7 +714,7 @@
             "row": {
               "anyOf": [
                 {
-                  "$ref": "types.ts.json#/$defs/DataRow"
+                  "$ref": "types/foundation.ts.json#/$defs/DataRow"
                 },
                 {
                   "type": "null"
@@ -2103,7 +728,7 @@
           "additionalProperties": false
         },
         "method.editActionState.return": {
-          "$ref": "#/$defs/DataViewActionState"
+          "$ref": "data-view-field-access.ts.json#/$defs/DataViewActionState"
         },
         "method.deleteActionState.params": {
           "type": "object",
@@ -2111,7 +736,7 @@
             "row": {
               "anyOf": [
                 {
-                  "$ref": "types.ts.json#/$defs/DataRow"
+                  "$ref": "types/foundation.ts.json#/$defs/DataRow"
                 },
                 {
                   "type": "null"
@@ -2125,7 +750,7 @@
           "additionalProperties": false
         },
         "method.deleteActionState.return": {
-          "$ref": "#/$defs/DataViewActionState"
+          "$ref": "data-view-field-access.ts.json#/$defs/DataViewActionState"
         },
         "method.createChildActionState.params": {
           "type": "object",
@@ -2133,7 +758,7 @@
             "row": {
               "anyOf": [
                 {
-                  "$ref": "types.ts.json#/$defs/DataRow"
+                  "$ref": "types/foundation.ts.json#/$defs/DataRow"
                 },
                 {
                   "type": "null"
@@ -2147,7 +772,7 @@
           "additionalProperties": false
         },
         "method.createChildActionState.return": {
-          "$ref": "#/$defs/DataViewActionState"
+          "$ref": "data-view-field-access.ts.json#/$defs/DataViewActionState"
         },
         "method.viewActionState.params": {
           "type": "object",
@@ -2155,7 +780,7 @@
             "row": {
               "anyOf": [
                 {
-                  "$ref": "types.ts.json#/$defs/DataRow"
+                  "$ref": "types/foundation.ts.json#/$defs/DataRow"
                 },
                 {
                   "type": "null"
@@ -2169,7 +794,7 @@
           "additionalProperties": false
         },
         "method.viewActionState.return": {
-          "$ref": "#/$defs/DataViewActionState"
+          "$ref": "data-view-field-access.ts.json#/$defs/DataViewActionState"
         },
         "method.readChildResult.params": {
           "type": "object",
@@ -2181,7 +806,7 @@
           "additionalProperties": false
         },
         "method.readChildResult.return": {
-          "$ref": "#/$defs/DataViewQueryResult"
+          "$ref": "data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
         },
         "method.captureChildResult.params": {
           "type": "object",
@@ -2196,12 +821,12 @@
           "type": "object",
           "properties": {
             "result": {
-              "$ref": "#/$defs/DataViewQueryResult"
+              "$ref": "data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
             },
             "parentRow": {
               "anyOf": [
                 {
-                  "$ref": "types.ts.json#/$defs/DataRow"
+                  "$ref": "types/foundation.ts.json#/$defs/DataRow"
                 },
                 {
                   "type": "null"
@@ -2237,7 +862,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "types.ts.json#/$defs/DataRow"
+              "$ref": "types/foundation.ts.json#/$defs/DataRow"
             },
             "fields": {
               "type": "array",
@@ -2269,7 +894,7 @@
             "rows": {
               "type": "array",
               "items": {
-                "$ref": "types.ts.json#/$defs/DataRow"
+                "$ref": "types/foundation.ts.json#/$defs/DataRow"
               }
             },
             "total": {
@@ -2330,7 +955,7 @@
             "row": {
               "anyOf": [
                 {
-                  "$ref": "types.ts.json#/$defs/DataRow"
+                  "$ref": "types/foundation.ts.json#/$defs/DataRow"
                 },
                 {
                   "type": "null"
@@ -2375,7 +1000,7 @@
             "rows": {
               "type": "array",
               "items": {
-                "$ref": "types.ts.json#/$defs/DataRow"
+                "$ref": "types/foundation.ts.json#/$defs/DataRow"
               }
             },
             "originatorId": {
@@ -2391,7 +1016,7 @@
             "rows": {
               "type": "array",
               "items": {
-                "$ref": "types.ts.json#/$defs/DataRow"
+                "$ref": "types/foundation.ts.json#/$defs/DataRow"
               }
             }
           },
@@ -2406,7 +1031,7 @@
             "rows": {
               "type": "array",
               "items": {
-                "$ref": "types.ts.json#/$defs/DataRow"
+                "$ref": "types/foundation.ts.json#/$defs/DataRow"
               }
             }
           },
@@ -2458,7 +1083,7 @@
           "type": "object",
           "properties": {
             "options": {
-              "$ref": "#/$defs/DataViewRecomputeColumnsOptions"
+              "$ref": "data-view-public-types.ts.json#/$defs/DataViewRecomputeColumnsOptions"
             }
           },
           "additionalProperties": false
@@ -2484,13 +1109,13 @@
           "type": "object",
           "properties": {
             "data": {
-              "$ref": "types.ts.json#/$defs/DataRow"
+              "$ref": "types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
         },
         "method.stripComputedColumns.return": {
-          "$ref": "types.ts.json#/$defs/DataRow"
+          "$ref": "types/foundation.ts.json#/$defs/DataRow"
         },
         "method.onDataSetStructureReady.params": {
           "type": "object",
@@ -2508,7 +1133,7 @@
           "additionalProperties": false
         },
         "method.getColumn.return": {
-          "$ref": "types.ts.json#/$defs/DataColumn"
+          "$ref": "types/column-and-table.ts.json#/$defs/DataColumn"
         },
         "method.getDataSet.params": {
           "type": "object",
@@ -2533,7 +1158,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "types.ts.json#/$defs/DataRow"
+              "$ref": "types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -2552,7 +1177,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "types.ts.json#/$defs/DataRow"
+              "$ref": "types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -2574,7 +1199,7 @@
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "types.ts.json#/$defs/QueryParams"
+              "$ref": "types/view-and-query.ts.json#/$defs/QueryParams"
             }
           },
           "additionalProperties": false
@@ -2591,7 +1216,7 @@
               "title": "Record<string, unknown>"
             },
             "options": {
-              "$ref": "types.ts.json#/$defs/RetrieveRecordOptions"
+              "$ref": "types/column-and-table.ts.json#/$defs/RetrieveRecordOptions"
             }
           },
           "additionalProperties": false
@@ -2614,7 +1239,7 @@
               ]
             },
             "options": {
-              "$ref": "types.ts.json#/$defs/RetrieveRecordOptions"
+              "$ref": "types/column-and-table.ts.json#/$defs/RetrieveRecordOptions"
             }
           },
           "additionalProperties": false
@@ -2704,12 +1329,12 @@
             "data": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/DataViewServerRowsPayload"
+                  "$ref": "data-view-public-types.ts.json#/$defs/DataViewServerRowsPayload"
                 },
                 {
                   "type": "array",
                   "items": {
-                    "$ref": "types.ts.json#/$defs/DataRow"
+                    "$ref": "types/foundation.ts.json#/$defs/DataRow"
                   }
                 }
               ]
@@ -2722,7 +1347,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "types.ts.json#/$defs/DataRow"
+              "$ref": "types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -2742,7 +1367,7 @@
               ]
             },
             "data": {
-              "$ref": "types.ts.json#/$defs/DataRow"
+              "$ref": "types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -2775,7 +1400,7 @@
             "rows": {
               "type": "array",
               "items": {
-                "$ref": "types.ts.json#/$defs/DataRow"
+                "$ref": "types/foundation.ts.json#/$defs/DataRow"
               }
             }
           },
@@ -2818,7 +1443,7 @@
           "additionalProperties": false
         },
         "method.getEditingPatch.return": {
-          "$ref": "types.ts.json#/$defs/DataRow"
+          "$ref": "types/foundation.ts.json#/$defs/DataRow"
         },
         "method.getEditingRow.params": {
           "type": "object",
@@ -2839,7 +1464,7 @@
         "method.getEditingRow.return": {
           "anyOf": [
             {
-              "$ref": "types.ts.json#/$defs/DataRow"
+              "$ref": "types/foundation.ts.json#/$defs/DataRow"
             },
             {
               "type": "null"
@@ -2893,13 +1518,13 @@
           "additionalProperties": false
         },
         "method.updateEditingValue.return": {
-          "$ref": "types.ts.json#/$defs/DataRow"
+          "$ref": "types/foundation.ts.json#/$defs/DataRow"
         },
         "method.readFieldMember.params": {
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "types.ts.json#/$defs/DataRow"
+              "$ref": "types/foundation.ts.json#/$defs/DataRow"
             },
             "member": {
               "$ref": "core/data-field-member.ts.json#/$defs/DataFieldMemberRef"
@@ -2928,7 +1553,7 @@
           "additionalProperties": false
         },
         "method.updateEditingMember.return": {
-          "$ref": "types.ts.json#/$defs/DataRow"
+          "$ref": "types/foundation.ts.json#/$defs/DataRow"
         },
         "method.discardEditingRows.params": {
           "type": "object",
@@ -3001,7 +1626,7 @@
           "type": "object",
           "properties": {
             "data": {
-              "$ref": "types.ts.json#/$defs/DataRow"
+              "$ref": "types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -3014,10 +1639,10 @@
           "type": "object",
           "properties": {
             "identity": {
-              "$ref": "#/$defs/DataViewNewRowIdentity"
+              "$ref": "data-view-public-types.ts.json#/$defs/DataViewNewRowIdentity"
             },
             "data": {
-              "$ref": "types.ts.json#/$defs/DataRow"
+              "$ref": "types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -3030,7 +1655,7 @@
           "type": "object",
           "properties": {
             "input": {
-              "$ref": "#/$defs/DataViewChildRowInput"
+              "$ref": "data-view-public-types.ts.json#/$defs/DataViewChildRowInput"
             }
           },
           "additionalProperties": false
@@ -3073,7 +1698,7 @@
               ]
             },
             "data": {
-              "$ref": "types.ts.json#/$defs/DataRow"
+              "$ref": "types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -3195,7 +1820,7 @@
             "targets": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/DataViewQuerySaveTarget"
+                "$ref": "data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveTarget"
               }
             }
           },
@@ -3229,7 +1854,7 @@
           "type": "object",
           "properties": {
             "input": {
-              "$ref": "#/$defs/DataViewDomainPreflightInput"
+              "$ref": "data-view-query-save-types.ts.json#/$defs/DataViewDomainPreflightInput"
             }
           },
           "additionalProperties": false
@@ -3242,7 +1867,7 @@
           "type": "object",
           "properties": {
             "input": {
-              "$ref": "#/$defs/DataViewQuerySaveValidationInput"
+              "$ref": "data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveValidationInput"
             }
           },
           "additionalProperties": false
@@ -3264,7 +1889,7 @@
           "type": "object",
           "properties": {
             "input": {
-              "$ref": "#/$defs/DataViewQuerySaveValidationInput"
+              "$ref": "data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveValidationInput"
             }
           },
           "additionalProperties": false
@@ -3279,7 +1904,7 @@
           "type": "object",
           "properties": {
             "input": {
-              "$ref": "#/$defs/DataViewQuerySaveValidationInput"
+              "$ref": "data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveValidationInput"
             }
           },
           "additionalProperties": false
@@ -3459,7 +2084,7 @@
           "type": "object",
           "properties": {
             "sort": {
-              "$ref": "types.ts.json#/$defs/SortExpression"
+              "$ref": "types/view-and-query.ts.json#/$defs/SortExpression"
             }
           },
           "additionalProperties": false
@@ -3515,7 +2140,7 @@
           "type": "object",
           "properties": {
             "vc": {
-              "$ref": "types.ts.json#/$defs/ViewMetadata"
+              "$ref": "types/view-and-query.ts.json#/$defs/ViewMetadata"
             }
           },
           "additionalProperties": false
@@ -3525,7 +2150,7 @@
           "type": "object",
           "properties": {
             "config": {
-              "$ref": "types.ts.json#/$defs/ViewMetadata"
+              "$ref": "types/view-and-query.ts.json#/$defs/ViewMetadata"
             }
           },
           "additionalProperties": false
@@ -3546,7 +2171,7 @@
           "type": "object",
           "properties": {
             "treeConfig": {
-              "$ref": "types.ts.json#/$defs/TreeConfig"
+              "$ref": "types/tree.ts.json#/$defs/TreeConfig"
             }
           },
           "additionalProperties": false
@@ -3564,7 +2189,7 @@
           "additionalProperties": false
         },
         "method.toJson.return": {
-          "$ref": "types.ts.json#/$defs/ViewMetadata"
+          "$ref": "types/view-and-query.ts.json#/$defs/ViewMetadata"
         },
         "method.fromJson.params": {
           "type": "object",
@@ -3572,7 +2197,7 @@
             "data": {
               "anyOf": [
                 {
-                  "$ref": "types.ts.json#/$defs/ViewMetadata"
+                  "$ref": "types/view-and-query.ts.json#/$defs/ViewMetadata"
                 },
                 {
                   "type": "object",
@@ -3598,7 +2223,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T06:57:55.649Z",
+  "generatedAt": "2026-12-02T17:00:56.572Z",
   "models": {
     "DataViewSaveNotAppliedError": {
       "name": "DataViewSaveNotAppliedError",
@@ -3649,1784 +2274,6 @@
               "type": {
                 "type": "intrinsic",
                 "name": "boolean"
-              }
-            }
-          ]
-        }
-      }
-    },
-    "DataViewSaveResolution": {
-      "name": "DataViewSaveResolution",
-      "jsdoc": "一个原视图提交的核验结果；unknown保留原捕获，error为本次或原核验失败。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 本DataSet内原视图所属表键，用于定位，不冒充正式模型名称。 */\n    tableName: string;\n    /** 原捕获所属视图身份。 */\n    viewId: string;\n    /** 仅表示原捕获的结果，不包含后来编辑；未生效必须有本次派发的来源证明。 */\n    state: 'confirmed' | 'not-applied' | 'unknown';\n    /** 本次核验失败或尚未核验的原错误，保留实际Error对象。 */\n    error?: Error;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    /** 本DataSet内原视图所属表键，用于定位，不冒充正式模型名称。 */\n    tableName: string;\n    /** 原捕获所属视图身份。 */\n    viewId: string;\n    /** 仅表示原捕获的结果，不包含后来编辑；未生效必须有本次派发的来源证明。 */\n    state: 'confirmed' | 'not-applied' | 'unknown';\n    /** 本次核验失败或尚未核验的原错误，保留实际Error对象。 */\n    error?: Error;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "tableName",
-              "jsdoc": "本DataSet内原视图所属表键，用于定位，不冒充正式模型名称。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "viewId",
-              "jsdoc": "原捕获所属视图身份。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "state",
-              "jsdoc": "仅表示原捕获的结果，不包含后来编辑；未生效必须有本次派发的来源证明。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "error",
-              "jsdoc": "本次核验失败或尚未核验的原错误，保留实际Error对象。",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "DataSetSaveResolution": {
-      "name": "DataSetSaveResolution",
-      "jsdoc": "仅汇总入口时已有的未确认提交；partial保留逐视图结果，不表示跨来源事务。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 所有原视图同结果时取该状态，混合取partial；none表示入口时没有未确认提交。 */\n    state: 'none' | 'confirmed' | 'not-applied' | 'partial' | 'unknown';\n    /** 仅包含入口已有未确认捕获，按入口视图次序报告，不包含新草稿。 */\n    views: readonly DataViewSaveResolution[];\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    /** 所有原视图同结果时取该状态，混合取partial；none表示入口时没有未确认提交。 */\n    state: 'none' | 'confirmed' | 'not-applied' | 'partial' | 'unknown';\n    /** 仅包含入口已有未确认捕获，按入口视图次序报告，不包含新草稿。 */\n    views: readonly DataViewSaveResolution[];\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "state",
-              "jsdoc": "所有原视图同结果时取该状态，混合取partial；none表示入口时没有未确认提交。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "views",
-              "jsdoc": "仅包含入口已有未确认捕获，按入口视图次序报告，不包含新草稿。",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "DataViewEventMap": {
-      "name": "DataViewEventMap",
-      "jsdoc": "DataView 事件映射",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Record<string, any[]> & {\n    /** 移除订阅前通知释放，此时视图已不可再查询。 */\n    disposing: [];\n    /** 当前行变化 */\n    currentRowChanged: [currentRow: DataRow | null, originatorId?: string];\n    /** 选中行变化 */\n    selectedRowsChanged: [selectedRows: DataRow[], originatorId?: string];\n    /** 行数据批量变化（防抖 16ms） */\n    rowsChanged: [];\n    /** 编辑态字段变化 */\n    editingFieldChanged: [event: DataViewEditingFieldChangeEvent];\n    /** 编辑态 patch 集合变化 */\n    editingChanged: [];\n    /** 显式取消编辑；undefined 表示全部行 */\n    editingDiscarded: [ids: ReadonlyArray<string | number> | undefined];\n    /** 数据已清空 */\n    cleared: [];\n    /** 视图配置变化（分页、排序、过滤、主键、树、聚合等） */\n    configChanged: [];\n    /** 请求状态变化（Idle→Loading→Loaded/Failed） */\n    requestStateChanged: [requestState: RequestState];\n    /** 查询结果已接纳并完成计算/自动指针；不包含初始灌入、普通编辑、失败或过期响应。 */\n    requestCompleted: [];\n    /** CRUD 变更状态变化 */\n    mutatingChanged: [mutating: boolean];\n    /** aggregateResult 已重算 */\n    summaryChanged: [];\n    /** selectionAggregateResult 已单独重算（仅选中行变更时触发，数据变更走 summaryChanged） */\n    selectionSummaryChanged: [];\n    /** CRUD 提交前事件——业务脚本可调用 event.cancel() 取消操作 */\n    'crud:before': [CrudLifecycleEvent];\n    /** CRUD 提交后事件——业务脚本可根据 result 执行联动 */\n    'crud:after': [CrudLifecycleEvent];\n}",
-        "declarationRelations": [
-          {
-            "kind": "intersection",
-            "typeText": "Record<string, any[]>",
-            "targetName": "Record"
-          },
-          {
-            "kind": "intersection",
-            "typeText": "{\n    /** 移除订阅前通知释放，此时视图已不可再查询。 */\n    disposing: [];\n    /** 当前行变化 */\n    currentRowChanged: [currentRow: DataRow | null, originatorId?: string];\n    /** 选中行变化 */\n    selectedRowsChanged: [selectedRows: DataRow[], originatorId?: string];\n    /** 行数据批量变化（防抖 16ms） */\n    rowsChanged: [];\n    /** 编辑态字段变化 */\n    editingFieldChanged: [event: DataViewEditingFieldChangeEvent];\n    /** 编辑态 patch 集合变化 */\n    editingChanged: [];\n    /** 显式取消编辑；undefined 表示全部行 */\n    editingDiscarded: [ids: ReadonlyArray<string | number> | undefined];\n    /** 数据已清空 */\n    cleared: [];\n    /** 视图配置变化（分页、排序、过滤、主键、树、聚合等） */\n    configChanged: [];\n    /** 请求状态变化（Idle→Loading→Loaded/Failed） */\n    requestStateChanged: [requestState: RequestState];\n    /** 查询结果已接纳并完成计算/自动指针；不包含初始灌入、普通编辑、失败或过期响应。 */\n    requestCompleted: [];\n    /** CRUD 变更状态变化 */\n    mutatingChanged: [mutating: boolean];\n    /** aggregateResult 已重算 */\n    summaryChanged: [];\n    /** selectionAggregateResult 已单独重算（仅选中行变更时触发，数据变更走 summaryChanged） */\n    selectionSummaryChanged: [];\n    /** CRUD 提交前事件——业务脚本可调用 event.cancel() 取消操作 */\n    'crud:before': [CrudLifecycleEvent];\n    /** CRUD 提交后事件——业务脚本可根据 result 执行联动 */\n    'crud:after': [CrudLifecycleEvent];\n}"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "disposing",
-              "jsdoc": "移除订阅前通知释放，此时视图已不可再查询。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "currentRowChanged",
-              "jsdoc": "当前行变化",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "selectedRowsChanged",
-              "jsdoc": "选中行变化",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "rowsChanged",
-              "jsdoc": "行数据批量变化（防抖 16ms）",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "editingFieldChanged",
-              "jsdoc": "编辑态字段变化",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "editingChanged",
-              "jsdoc": "编辑态 patch 集合变化",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "editingDiscarded",
-              "jsdoc": "显式取消编辑；undefined 表示全部行",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "cleared",
-              "jsdoc": "数据已清空",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "configChanged",
-              "jsdoc": "视图配置变化（分页、排序、过滤、主键、树、聚合等）",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "requestStateChanged",
-              "jsdoc": "请求状态变化（Idle→Loading→Loaded/Failed）",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "requestCompleted",
-              "jsdoc": "查询结果已接纳并完成计算/自动指针；不包含初始灌入、普通编辑、失败或过期响应。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "mutatingChanged",
-              "jsdoc": "CRUD 变更状态变化",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "summaryChanged",
-              "jsdoc": "aggregateResult 已重算",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "selectionSummaryChanged",
-              "jsdoc": "selectionAggregateResult 已单独重算（仅选中行变更时触发，数据变更走 summaryChanged）",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "crud:before",
-              "jsdoc": "CRUD 提交前事件——业务脚本可调用 event.cancel() 取消操作",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "crud:after",
-              "jsdoc": "CRUD 提交后事件——业务脚本可根据 result 执行联动",
-              "readable": true,
-              "writable": true
-            }
-          ]
-        }
-      }
-    },
-    "DataViewRecomputeColumnsOptions": {
-      "name": "DataViewRecomputeColumnsOptions",
-      "jsdoc": "手动重算计算列时的通知选项。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "{\n    /** 是否发出 rowsChanged 及聚合通知；false 表示仅更新内部派生值。 */\n    emit?: boolean;\n}",
-        "members": {
-          "attributes": [
-            {
-              "name": "emit",
-              "jsdoc": "是否发出 rowsChanged 及聚合通知；false 表示仅更新内部派生值。",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "DataViewServerRowsPayload": {
-      "name": "DataViewServerRowsPayload",
-      "jsdoc": "服务端行数据响应载荷。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "{\n    /** 服务端返回的行数据列表。 */\n    rows?: DataRow[];\n    /** 服务端返回的总行数。 */\n    total?: number;\n    /** 服务端返回或确认的当前页码。 */\n    page?: number;\n    /** 服务端返回或确认的每页行数。 */\n    pageSize?: number;\n}",
-        "members": {
-          "attributes": [
-            {
-              "name": "rows",
-              "jsdoc": "服务端返回的行数据列表。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "total",
-              "jsdoc": "服务端返回的总行数。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "page",
-              "jsdoc": "服务端返回或确认的当前页码。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "pageSize",
-              "jsdoc": "服务端返回或确认的每页行数。",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "DataViewQueryIdentity": {
-      "name": "DataViewQueryIdentity",
-      "jsdoc": "原查询绑定的场景、正式模型 Name 或显式资源；结果和保存上下文必须匹配此身份。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 本次运行所属数据空间。 */\n    scenarioId: string;\n    /** 正式模型名称；显式资源使用所属 DataTable 名称。 */\n    metaName: string;\n    /** 仅非后端模型资源提供；不替代正式模型身份。 */\n    resource?: DataViewResourceIdentity;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    /** 本次运行所属数据空间。 */\n    scenarioId: string;\n    /** 正式模型名称；显式资源使用所属 DataTable 名称。 */\n    metaName: string;\n    /** 仅非后端模型资源提供；不替代正式模型身份。 */\n    resource?: DataViewResourceIdentity;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "scenarioId",
-              "jsdoc": "本次运行所属数据空间。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "metaName",
-              "jsdoc": "正式模型名称；显式资源使用所属 DataTable 名称。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "resource",
-              "jsdoc": "仅非后端模型资源提供；不替代正式模型身份。",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "DataViewResourceIdentity": {
-      "name": "DataViewResourceIdentity",
-      "jsdoc": "非后端模型资源的显式身份；与所属 DataTable 声明一致，不能借此覆盖正式模型绑定。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 资源种类，必须与所属 DataTable.resourceType 完全一致。 */\n    resourceType: string;\n    /** 空间内的资源身份，必须与所属 DataTable.resourceId 完全一致。 */\n    resourceId: string;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    /** 资源种类，必须与所属 DataTable.resourceType 完全一致。 */\n    resourceType: string;\n    /** 空间内的资源身份，必须与所属 DataTable.resourceId 完全一致。 */\n    resourceId: string;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "resourceType",
-              "jsdoc": "资源种类，必须与所属 DataTable.resourceType 完全一致。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "resourceId",
-              "jsdoc": "空间内的资源身份，必须与所属 DataTable.resourceId 完全一致。",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "DataViewQueryBindingOptions": {
-      "name": "DataViewQueryBindingOptions",
-      "jsdoc": "已由资源 owner 读取的初始结果可直接接入同一查询/保存基线，不再查询一次。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 显式资源绑定；与 modelBinding 互斥，不能从元数据自行推导写权限。 */\n    resource: DataViewResourceIdentity;\n    /** 同一 owner 已读取的结果及访问合同；只允许在首次绑定且无变更时接纳。 */\n    initialResult?: DataViewQueryResult;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    /** 显式资源绑定；与 modelBinding 互斥，不能从元数据自行推导写权限。 */\n    resource: DataViewResourceIdentity;\n    /** 同一 owner 已读取的结果及访问合同；只允许在首次绑定且无变更时接纳。 */\n    initialResult?: DataViewQueryResult;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "resource",
-              "jsdoc": "显式资源绑定；与 modelBinding 互斥，不能从元数据自行推导写权限。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "initialResult",
-              "jsdoc": "同一 owner 已读取的结果及访问合同；只允许在首次绑定且无变更时接纳。",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "DataViewQueryRow": {
-      "name": "DataViewQueryRow",
-      "jsdoc": "查询 owner 提供的只读业务行；视图复制后编辑，原行保留为私有保存基线。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<Record<string, unknown>>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<Record<string, unknown>>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {}
-      }
-    },
-    "DataViewNewRowIdentity": {
-      "name": "DataViewNewRowIdentity",
-      "jsdoc": "显式新增时独立提交的正式行身份，不作为普通 DataView 字段写入。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    field: string;\n    value: string | number;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    field: string;\n    value: string | number;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "field",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "value",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "DataViewChildRowInput": {
-      "name": "DataViewChildRowInput",
-      "jsdoc": "Parent-linked child creation using the current query result and a formal parent-to-child FK mapping.",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** Candidate parent; its key is resolved back to the canonical current DataView row before use. */\n    parentRow: DataRow;\n    /** Formal parent field carrying the readable identity to map to the child foreign key. */\n    parentField: string;\n    /** Formal output child field that receives the parent identity. */\n    childForeignKey: string;\n    /** Optional formal child primary key; omitted to retain the query owner's generated identity. */\n    identity?: DataViewNewRowIdentity;\n    /** Ordinary child inputs, excluding the primary key and mapped foreign key. */\n    data: Partial<DataRow>;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    /** Candidate parent; its key is resolved back to the canonical current DataView row before use. */\n    parentRow: DataRow;\n    /** Formal parent field carrying the readable identity to map to the child foreign key. */\n    parentField: string;\n    /** Formal output child field that receives the parent identity. */\n    childForeignKey: string;\n    /** Optional formal child primary key; omitted to retain the query owner's generated identity. */\n    identity?: DataViewNewRowIdentity;\n    /** Ordinary child inputs, excluding the primary key and mapped foreign key. */\n    data: Partial<DataRow>;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "parentRow",
-              "jsdoc": "Candidate parent; its key is resolved back to the canonical current DataView row before use.",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "parentField",
-              "jsdoc": "Formal parent field carrying the readable identity to map to the child foreign key.",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "childForeignKey",
-              "jsdoc": "Formal output child field that receives the parent identity.",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "identity",
-              "jsdoc": "Optional formal child primary key; omitted to retain the query owner's generated identity.",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "data",
-              "jsdoc": "Ordinary child inputs, excluding the primary key and mapped foreign key.",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "DataViewActionState": {
-      "name": "DataViewActionState",
-      "jsdoc": "后端权限与当前可用状态共同决定的动作呈现，不等价于保存授权。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "'hidden' | 'disabled' | 'enabled'",
-        "declarationRelations": [
-          {
-            "kind": "union",
-            "typeText": "'hidden'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'disabled'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'enabled'"
-          }
-        ],
-        "members": {}
-      }
-    },
-    "DataViewFieldAccess": {
-      "name": "DataViewFieldAccess",
-      "jsdoc": "字段读取、写入和组件呈现的独立通道；必填事实与写白名单由查询 owner 提供。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    read: 'invisible' | 'masked' | 'visible';\n    write: 'denied' | 'allowed';\n    component: 'hidden' | 'readonly' | 'editable';\n    required: boolean;\n    writeMode: 'required' | 'editable' | 'readonly';\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    read: 'invisible' | 'masked' | 'visible';\n    write: 'denied' | 'allowed';\n    component: 'hidden' | 'readonly' | 'editable';\n    required: boolean;\n    writeMode: 'required' | 'editable' | 'readonly';\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "read",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "write",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "component",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "required",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "writeMode",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "DataViewQueryResult": {
-      "name": "DataViewQueryResult",
-      "jsdoc": "单次查询的私有结果能力；区分实体与只读投影，保留逐行读取语义，不公开签名快照。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 显式undefined修改的资源语义；缺省沿用忽略，clear表示删除原可选值，由原资源适配负责持久化。 */\n    undefinedChanges?: 'clear';\n    /** 来源是否明确返回总数；未提供不等于总数为零。 */\n    countReported?: boolean;\n    /** 来源已实际确认下一页存在与否；undefined表示尚未确认，不从当前行数推算。 */\n    nextPageAvailable?: boolean | undefined;\n    /** 保存已确认，但新增行尚待原查询返回正式行权限。 */\n    hasPendingSavedRowPermissions?: boolean;\n    pendingSavedRowIds?: readonly unknown[];\n    /** 结果语义由查询owner声明；连接及聚合不能作为实体编辑基线。 */\n    resultKind?: 'entity' | 'join' | 'navigation' | 'hierarchy' | 'aggregate';\n    /** 来源实际报告的键；与本结果可写实体键分开，不修改模型或持久配置。 */\n    reportedPrimaryKey?: string | undefined;\n    /** 本次正式结果列，只覆盖本视图显示目录；不替代查询候选目录或共享模型字段。 */\n    columns?: readonly DataColumn[] | undefined;\n    /** 本结果可用于实体操作的主键；空表示只读行集合，不表示后端未报告键。省略沿用视图配置。 */\n    resultPrimaryKey?: string;\n    /** 原层级owner按精确父行引用返回直接子结果。 */\n    childResult?(parent: DataViewQueryRow | null, modelName: string): DataViewQueryResult;\n    rows: readonly DataViewQueryRow[];\n    total: number;\n    assertIdentity(identity: DataViewQueryIdentity): void;\n    rowKey(row: DataViewQueryRow): unknown;\n    prepareNewRow?(row: DataViewQueryRow): Record<string, unknown>;\n    /** 原查询owner提供新增字段的读取/写入范围；DataView仍收窄失效、动作、主键与计算列限制。 */\n    newRowFieldAccess?(field: string): Pick<DataViewFieldAccess, 'read' | 'write' | 'required'>;\n    /** 仅正式查询owner可选支持的显式身份新增；身份与普通字段分开传递并须原样保留。 */\n    prepareNewRowWithIdentity?(row: DataViewQueryRow, identity: DataViewNewRowIdentity): Record<string, unknown>;\n    /** 查询owner的字段结构只读约束，供新增输入消费；缺省不增加约束，false不授予数据权限。 */\n    isFieldReadOnly?(field: string): boolean;\n    fieldAccess(rowKey: unknown, field: string): DataViewFieldAccess;\n    readFieldAccess(row: DataViewQueryRow, field: string): DataViewFieldAccess['read'];\n    addActionState(available?: boolean): DataViewActionState;\n    editActionState(rowKey: unknown, available?: boolean): DataViewActionState;\n    deleteActionState(rowKey: unknown, available?: boolean): DataViewActionState;\n    createChildActionState(rowKey: unknown, available?: boolean): DataViewActionState;\n    viewActionState(rowKey: unknown, available?: boolean): DataViewActionState;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    /** 显式undefined修改的资源语义；缺省沿用忽略，clear表示删除原可选值，由原资源适配负责持久化。 */\n    undefinedChanges?: 'clear';\n    /** 来源是否明确返回总数；未提供不等于总数为零。 */\n    countReported?: boolean;\n    /** 来源已实际确认下一页存在与否；undefined表示尚未确认，不从当前行数推算。 */\n    nextPageAvailable?: boolean | undefined;\n    /** 保存已确认，但新增行尚待原查询返回正式行权限。 */\n    hasPendingSavedRowPermissions?: boolean;\n    pendingSavedRowIds?: readonly unknown[];\n    /** 结果语义由查询owner声明；连接及聚合不能作为实体编辑基线。 */\n    resultKind?: 'entity' | 'join' | 'navigation' | 'hierarchy' | 'aggregate';\n    /** 来源实际报告的键；与本结果可写实体键分开，不修改模型或持久配置。 */\n    reportedPrimaryKey?: string | undefined;\n    /** 本次正式结果列，只覆盖本视图显示目录；不替代查询候选目录或共享模型字段。 */\n    columns?: readonly DataColumn[] | undefined;\n    /** 本结果可用于实体操作的主键；空表示只读行集合，不表示后端未报告键。省略沿用视图配置。 */\n    resultPrimaryKey?: string;\n    /** 原层级owner按精确父行引用返回直接子结果。 */\n    childResult?(parent: DataViewQueryRow | null, modelName: string): DataViewQueryResult;\n    rows: readonly DataViewQueryRow[];\n    total: number;\n    assertIdentity(identity: DataViewQueryIdentity): void;\n    rowKey(row: DataViewQueryRow): unknown;\n    prepareNewRow?(row: DataViewQueryRow): Record<string, unknown>;\n    /** 原查询owner提供新增字段的读取/写入范围；DataView仍收窄失效、动作、主键与计算列限制。 */\n    newRowFieldAccess?(field: string): Pick<DataViewFieldAccess, 'read' | 'write' | 'required'>;\n    /** 仅正式查询owner可选支持的显式身份新增；身份与普通字段分开传递并须原样保留。 */\n    prepareNewRowWithIdentity?(row: DataViewQueryRow, identity: DataViewNewRowIdentity): Record<string, unknown>;\n    /** 查询owner的字段结构只读约束，供新增输入消费；缺省不增加约束，false不授予数据权限。 */\n    isFieldReadOnly?(field: string): boolean;\n    fieldAccess(rowKey: unknown, field: string): DataViewFieldAccess;\n    readFieldAccess(row: DataViewQueryRow, field: string): DataViewFieldAccess['read'];\n    addActionState(available?: boolean): DataViewActionState;\n    editActionState(rowKey: unknown, available?: boolean): DataViewActionState;\n    deleteActionState(rowKey: unknown, available?: boolean): DataViewActionState;\n    createChildActionState(rowKey: unknown, available?: boolean): DataViewActionState;\n    viewActionState(rowKey: unknown, available?: boolean): DataViewActionState;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "undefinedChanges",
-              "jsdoc": "显式undefined修改的资源语义；缺省沿用忽略，clear表示删除原可选值，由原资源适配负责持久化。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "countReported",
-              "jsdoc": "来源是否明确返回总数；未提供不等于总数为零。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "nextPageAvailable",
-              "jsdoc": "来源已实际确认下一页存在与否；undefined表示尚未确认，不从当前行数推算。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "hasPendingSavedRowPermissions",
-              "jsdoc": "保存已确认，但新增行尚待原查询返回正式行权限。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "pendingSavedRowIds",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "resultKind",
-              "jsdoc": "结果语义由查询owner声明；连接及聚合不能作为实体编辑基线。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "reportedPrimaryKey",
-              "jsdoc": "来源实际报告的键；与本结果可写实体键分开，不修改模型或持久配置。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "columns",
-              "jsdoc": "本次正式结果列，只覆盖本视图显示目录；不替代查询候选目录或共享模型字段。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "resultPrimaryKey",
-              "jsdoc": "本结果可用于实体操作的主键；空表示只读行集合，不表示后端未报告键。省略沿用视图配置。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "rows",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "total",
-              "readable": true,
-              "writable": false
-            }
-          ],
-          "methods": [
-            {
-              "name": "childResult",
-              "jsdoc": "原层级owner按精确父行引用返回直接子结果。",
-              "parameters": [
-                {
-                  "name": "parent",
-                  "type": {
-                    "type": "union",
-                    "types": [
-                      {
-                        "type": "reference",
-                        "name": "DataViewQueryRow",
-                        "sourcePath": "packages/spark-data/src/data-view.ts"
-                      },
-                      {
-                        "type": "literal",
-                        "value": null
-                      }
-                    ]
-                  }
-                },
-                {
-                  "name": "modelName",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "string"
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "DataViewQueryResult",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
-              }
-            },
-            {
-              "name": "assertIdentity",
-              "parameters": [
-                {
-                  "name": "identity",
-                  "type": {
-                    "type": "reference",
-                    "name": "DataViewQueryIdentity",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  }
-                }
-              ],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "rowKey",
-              "parameters": [
-                {
-                  "name": "row",
-                  "type": {
-                    "type": "reference",
-                    "name": "DataViewQueryRow",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  }
-                }
-              ],
-              "type": {
-                "type": "intrinsic",
-                "name": "unknown"
-              }
-            },
-            {
-              "name": "prepareNewRow",
-              "parameters": [
-                {
-                  "name": "row",
-                  "type": {
-                    "type": "reference",
-                    "name": "DataViewQueryRow",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "Record",
-                "typeArguments": [
-                  {
-                    "type": "intrinsic",
-                    "name": "string"
-                  },
-                  {
-                    "type": "intrinsic",
-                    "name": "unknown"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "newRowFieldAccess",
-              "jsdoc": "原查询owner提供新增字段的读取/写入范围；DataView仍收窄失效、动作、主键与计算列限制。",
-              "parameters": [
-                {
-                  "name": "field",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "string"
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "Pick",
-                "typeArguments": [
-                  {
-                    "type": "reference",
-                    "name": "DataViewFieldAccess",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  },
-                  {
-                    "type": "union",
-                    "types": [
-                      {
-                        "type": "literal",
-                        "value": "read"
-                      },
-                      {
-                        "type": "literal",
-                        "value": "write"
-                      },
-                      {
-                        "type": "literal",
-                        "value": "required"
-                      }
-                    ]
-                  }
-                ]
-              }
-            },
-            {
-              "name": "prepareNewRowWithIdentity",
-              "jsdoc": "仅正式查询owner可选支持的显式身份新增；身份与普通字段分开传递并须原样保留。",
-              "parameters": [
-                {
-                  "name": "row",
-                  "type": {
-                    "type": "reference",
-                    "name": "DataViewQueryRow",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  }
-                },
-                {
-                  "name": "identity",
-                  "type": {
-                    "type": "reference",
-                    "name": "DataViewNewRowIdentity",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "Record",
-                "typeArguments": [
-                  {
-                    "type": "intrinsic",
-                    "name": "string"
-                  },
-                  {
-                    "type": "intrinsic",
-                    "name": "unknown"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "isFieldReadOnly",
-              "jsdoc": "查询owner的字段结构只读约束，供新增输入消费；缺省不增加约束，false不授予数据权限。",
-              "parameters": [
-                {
-                  "name": "field",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "string"
-                  }
-                }
-              ],
-              "type": {
-                "type": "intrinsic",
-                "name": "boolean"
-              }
-            },
-            {
-              "name": "fieldAccess",
-              "parameters": [
-                {
-                  "name": "rowKey",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "unknown"
-                  }
-                },
-                {
-                  "name": "field",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "string"
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "DataViewFieldAccess",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
-              }
-            },
-            {
-              "name": "readFieldAccess",
-              "parameters": [
-                {
-                  "name": "row",
-                  "type": {
-                    "type": "reference",
-                    "name": "DataViewQueryRow",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  }
-                },
-                {
-                  "name": "field",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "string"
-                  }
-                }
-              ],
-              "type": {
-                "type": "unknown",
-                "name": "DataViewFieldAccess['read']"
-              }
-            },
-            {
-              "name": "addActionState",
-              "parameters": [
-                {
-                  "name": "available",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "boolean"
-                  },
-                  "flags": {
-                    "isOptional": true
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "DataViewActionState",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
-              }
-            },
-            {
-              "name": "editActionState",
-              "parameters": [
-                {
-                  "name": "rowKey",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "unknown"
-                  }
-                },
-                {
-                  "name": "available",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "boolean"
-                  },
-                  "flags": {
-                    "isOptional": true
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "DataViewActionState",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
-              }
-            },
-            {
-              "name": "deleteActionState",
-              "parameters": [
-                {
-                  "name": "rowKey",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "unknown"
-                  }
-                },
-                {
-                  "name": "available",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "boolean"
-                  },
-                  "flags": {
-                    "isOptional": true
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "DataViewActionState",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
-              }
-            },
-            {
-              "name": "createChildActionState",
-              "parameters": [
-                {
-                  "name": "rowKey",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "unknown"
-                  }
-                },
-                {
-                  "name": "available",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "boolean"
-                  },
-                  "flags": {
-                    "isOptional": true
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "DataViewActionState",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
-              }
-            },
-            {
-              "name": "viewActionState",
-              "parameters": [
-                {
-                  "name": "rowKey",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "unknown"
-                  }
-                },
-                {
-                  "name": "available",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "boolean"
-                  },
-                  "flags": {
-                    "isOptional": true
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "DataViewActionState",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
-              }
-            }
-          ]
-        }
-      }
-    },
-    "DataViewQueryExecutor": {
-      "name": "DataViewQueryExecutor",
-      "jsdoc": "一次运行绑定的查询保存 owner；保存消费原查询上下文，数据层不依赖具体 API 包。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 仅原绑定视图可用的命令/显式探测禁止隐式命名查询与选项查询；省略表示来源支持派生读取。独立正式声明并绑定的实例不属于派生。 */\n    derivedQueries?: 'bound-view-only';\n    /** 是否承接parentResult来源；缺少能力时须在派发前拒绝。 */\n    parentResults?: boolean;\n    /** false表示本来源的业务汇总须由服务端执行；禁止旧aggregates及子表公式按当前页/选中缓存计算。省略保留纯本地来源行为。 */\n    localAggregates?: boolean;\n    /** 来源的每个DataView是独立确认边界时逐视图接纳回执，保留已确认来源并显式报告后续部分失败。 */\n    saveIndependently?: boolean;\n    /** 可选结果缓存协议；未实现时不能启用视图缓存。清除不改变编辑或原权限上下文。 */\n    invalidateQueryCache?(): void;\n    /** 释放本次页面缓存，不影响浏览器会话复用。 */\n    releaseQueryCache?(page: object): void;\n    /** 本来源实际可查询的字段；从原绑定定义派生，不是数据权限或当前视图的输出投影。 */\n    queryColumns?(view: DataView): readonly DataColumn[];\n    executeQuery(view: DataView, params: QueryParams): Promise<DataViewQueryResult>;\n    save?(command: DataViewQuerySaveCommand): Promise<DataViewQuerySaveReceipt[]>;\n    /** 原来源明确保留了待核验提交；只读判断，不把一般请求失败推断为未知。save再次接收原捕获时须先核验，不能重放写入。 */\n    hasUnconfirmedSave?(context: DataViewQueryResult): boolean;\n    /** 同步通知原来源完成接纳，必须返回undefined；通知异常仅记录诊断，不反转已确认结果。此前来源须保留原提交事实。 */\n    acknowledgeSave?(context: DataViewQueryResult): undefined;\n    /** 仅重读已确认新增行的权限，不重新提交保存。 */\n    refreshSavedRowPermissions?(context: DataViewQueryResult): Promise<DataViewQueryResult>;\n    /** 将同owner的完整增量查询并入原基线并返回新基线；原行凭据、待确认新增行权限沿用原基线，不提交数据。 */\n    appendQueryResult?(base: DataViewQueryResult, addition: DataViewQueryResult): DataViewQueryResult;\n    /** 调用方明确放弃核验并改用实际查询结果；不撤销服务端可能已生效的写入。 */\n    abandonUnconfirmedSave?(context: DataViewQueryResult): void;\n    /** 可选资源来源生命周期；普通查询无此能力，不自动推导为可采用或可写。 */\n    source?: DataViewSourceAdapter;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    /** 仅原绑定视图可用的命令/显式探测禁止隐式命名查询与选项查询；省略表示来源支持派生读取。独立正式声明并绑定的实例不属于派生。 */\n    derivedQueries?: 'bound-view-only';\n    /** 是否承接parentResult来源；缺少能力时须在派发前拒绝。 */\n    parentResults?: boolean;\n    /** false表示本来源的业务汇总须由服务端执行；禁止旧aggregates及子表公式按当前页/选中缓存计算。省略保留纯本地来源行为。 */\n    localAggregates?: boolean;\n    /** 来源的每个DataView是独立确认边界时逐视图接纳回执，保留已确认来源并显式报告后续部分失败。 */\n    saveIndependently?: boolean;\n    /** 可选结果缓存协议；未实现时不能启用视图缓存。清除不改变编辑或原权限上下文。 */\n    invalidateQueryCache?(): void;\n    /** 释放本次页面缓存，不影响浏览器会话复用。 */\n    releaseQueryCache?(page: object): void;\n    /** 本来源实际可查询的字段；从原绑定定义派生，不是数据权限或当前视图的输出投影。 */\n    queryColumns?(view: DataView): readonly DataColumn[];\n    executeQuery(view: DataView, params: QueryParams): Promise<DataViewQueryResult>;\n    save?(command: DataViewQuerySaveCommand): Promise<DataViewQuerySaveReceipt[]>;\n    /** 原来源明确保留了待核验提交；只读判断，不把一般请求失败推断为未知。save再次接收原捕获时须先核验，不能重放写入。 */\n    hasUnconfirmedSave?(context: DataViewQueryResult): boolean;\n    /** 同步通知原来源完成接纳，必须返回undefined；通知异常仅记录诊断，不反转已确认结果。此前来源须保留原提交事实。 */\n    acknowledgeSave?(context: DataViewQueryResult): undefined;\n    /** 仅重读已确认新增行的权限，不重新提交保存。 */\n    refreshSavedRowPermissions?(context: DataViewQueryResult): Promise<DataViewQueryResult>;\n    /** 将同owner的完整增量查询并入原基线并返回新基线；原行凭据、待确认新增行权限沿用原基线，不提交数据。 */\n    appendQueryResult?(base: DataViewQueryResult, addition: DataViewQueryResult): DataViewQueryResult;\n    /** 调用方明确放弃核验并改用实际查询结果；不撤销服务端可能已生效的写入。 */\n    abandonUnconfirmedSave?(context: DataViewQueryResult): void;\n    /** 可选资源来源生命周期；普通查询无此能力，不自动推导为可采用或可写。 */\n    source?: DataViewSourceAdapter;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "derivedQueries",
-              "jsdoc": "仅原绑定视图可用的命令/显式探测禁止隐式命名查询与选项查询；省略表示来源支持派生读取。独立正式声明并绑定的实例不属于派生。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "parentResults",
-              "jsdoc": "是否承接parentResult来源；缺少能力时须在派发前拒绝。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "localAggregates",
-              "jsdoc": "false表示本来源的业务汇总须由服务端执行；禁止旧aggregates及子表公式按当前页/选中缓存计算。省略保留纯本地来源行为。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "saveIndependently",
-              "jsdoc": "来源的每个DataView是独立确认边界时逐视图接纳回执，保留已确认来源并显式报告后续部分失败。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "source",
-              "jsdoc": "可选资源来源生命周期；普通查询无此能力，不自动推导为可采用或可写。",
-              "readable": true,
-              "writable": false
-            }
-          ],
-          "methods": [
-            {
-              "name": "invalidateQueryCache",
-              "jsdoc": "可选结果缓存协议；未实现时不能启用视图缓存。清除不改变编辑或原权限上下文。",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "releaseQueryCache",
-              "jsdoc": "释放本次页面缓存，不影响浏览器会话复用。",
-              "parameters": [
-                {
-                  "name": "page",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "object"
-                  }
-                }
-              ],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "queryColumns",
-              "jsdoc": "本来源实际可查询的字段；从原绑定定义派生，不是数据权限或当前视图的输出投影。",
-              "parameters": [
-                {
-                  "name": "view",
-                  "type": {
-                    "type": "reference",
-                    "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  }
-                }
-              ],
-              "type": {
-                "type": "unknown",
-                "name": "readonly DataColumn[]"
-              }
-            },
-            {
-              "name": "executeQuery",
-              "parameters": [
-                {
-                  "name": "view",
-                  "type": {
-                    "type": "reference",
-                    "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  }
-                },
-                {
-                  "name": "params",
-                  "type": {
-                    "type": "reference",
-                    "name": "QueryParams",
-                    "sourcePath": "packages/spark-data/src/types.ts"
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "Promise",
-                "typeArguments": [
-                  {
-                    "type": "reference",
-                    "name": "DataViewQueryResult",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "save",
-              "parameters": [
-                {
-                  "name": "command",
-                  "type": {
-                    "type": "reference",
-                    "name": "DataViewQuerySaveCommand",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "Promise",
-                "typeArguments": [
-                  {
-                    "type": "array",
-                    "elementType": {
-                      "type": "reference",
-                      "name": "DataViewQuerySaveReceipt",
-                      "sourcePath": "packages/spark-data/src/data-view.ts"
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "name": "hasUnconfirmedSave",
-              "jsdoc": "原来源明确保留了待核验提交；只读判断，不把一般请求失败推断为未知。save再次接收原捕获时须先核验，不能重放写入。",
-              "parameters": [
-                {
-                  "name": "context",
-                  "type": {
-                    "type": "reference",
-                    "name": "DataViewQueryResult",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  }
-                }
-              ],
-              "type": {
-                "type": "intrinsic",
-                "name": "boolean"
-              }
-            },
-            {
-              "name": "acknowledgeSave",
-              "jsdoc": "同步通知原来源完成接纳，必须返回undefined；通知异常仅记录诊断，不反转已确认结果。此前来源须保留原提交事实。",
-              "parameters": [
-                {
-                  "name": "context",
-                  "type": {
-                    "type": "reference",
-                    "name": "DataViewQueryResult",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  }
-                }
-              ],
-              "type": {
-                "type": "intrinsic",
-                "name": "undefined"
-              }
-            },
-            {
-              "name": "refreshSavedRowPermissions",
-              "jsdoc": "仅重读已确认新增行的权限，不重新提交保存。",
-              "parameters": [
-                {
-                  "name": "context",
-                  "type": {
-                    "type": "reference",
-                    "name": "DataViewQueryResult",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "Promise",
-                "typeArguments": [
-                  {
-                    "type": "reference",
-                    "name": "DataViewQueryResult",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "appendQueryResult",
-              "jsdoc": "将同owner的完整增量查询并入原基线并返回新基线；原行凭据、待确认新增行权限沿用原基线，不提交数据。",
-              "parameters": [
-                {
-                  "name": "base",
-                  "type": {
-                    "type": "reference",
-                    "name": "DataViewQueryResult",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  }
-                },
-                {
-                  "name": "addition",
-                  "type": {
-                    "type": "reference",
-                    "name": "DataViewQueryResult",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "DataViewQueryResult",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
-              }
-            },
-            {
-              "name": "abandonUnconfirmedSave",
-              "jsdoc": "调用方明确放弃核验并改用实际查询结果；不撤销服务端可能已生效的写入。",
-              "parameters": [
-                {
-                  "name": "context",
-                  "type": {
-                    "type": "reference",
-                    "name": "DataViewQueryResult",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  }
-                }
-              ],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            }
-          ]
-        }
-      }
-    },
-    "DataViewOptionQueryOptions": {
-      "name": "DataViewOptionQueryOptions",
-      "jsdoc": "完整辅助查询的输出与输入；不覆盖来源视图的状态或权限。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 必须返回且可读、未脱敏的标量字段。 */\n    fields: readonly string[];\n    /** 与来源调用参数合并的本次输入。 */\n    context?: DataViewQueryContext;\n    /** 与来源自身过滤以AND合并的附加约束，不覆盖来源范围。 */\n    filter?: DataViewFilterTree;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    /** 必须返回且可读、未脱敏的标量字段。 */\n    fields: readonly string[];\n    /** 与来源调用参数合并的本次输入。 */\n    context?: DataViewQueryContext;\n    /** 与来源自身过滤以AND合并的附加约束，不覆盖来源范围。 */\n    filter?: DataViewFilterTree;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "fields",
-              "jsdoc": "必须返回且可读、未脱敏的标量字段。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "context",
-              "jsdoc": "与来源调用参数合并的本次输入。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "filter",
-              "jsdoc": "与来源自身过滤以AND合并的附加约束，不覆盖来源范围。",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "DataViewQuerySaveChanges": {
-      "name": "DataViewQuerySaveChanges",
-      "jsdoc": "按新增、更新、删除分组的待保存业务行，捕获时已经剥离前端计算字段。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    added?: readonly DataViewQueryRow[];\n    changed?: readonly DataViewQueryRow[];\n    deleted?: readonly DataViewQueryRow[];\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    added?: readonly DataViewQueryRow[];\n    changed?: readonly DataViewQueryRow[];\n    deleted?: readonly DataViewQueryRow[];\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "added",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "changed",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "deleted",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "DataViewQuerySaveRecoveryIdentity": {
-      "name": "DataViewQuerySaveRecoveryIdentity",
-      "jsdoc": "",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<Record<string, unknown>>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<Record<string, unknown>>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {}
-      }
-    },
-    "DataViewQuerySaveRecoveryEntry": {
-      "name": "DataViewQuerySaveRecoveryEntry",
-      "jsdoc": "",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    action: 'added' | 'changed' | 'deleted';\n    identity: DataViewQuerySaveRecoveryIdentity;\n    changedFields: readonly string[];\n    changeDigest: string;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    action: 'added' | 'changed' | 'deleted';\n    identity: DataViewQuerySaveRecoveryIdentity;\n    changedFields: readonly string[];\n    changeDigest: string;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "action",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "identity",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "changedFields",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "changeDigest",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "DataViewQuerySaveRecovery": {
-      "name": "DataViewQuerySaveRecovery",
-      "jsdoc": "",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    primaryKey: string;\n    primaryKeyFields: readonly string[];\n    expectedIdentities: Readonly<{\n        added: readonly DataViewQuerySaveRecoveryIdentity[];\n        changed: readonly DataViewQuerySaveRecoveryIdentity[];\n        deleted: readonly DataViewQuerySaveRecoveryIdentity[];\n    }>;\n    entries: readonly DataViewQuerySaveRecoveryEntry[];\n    changeDigest: string;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    primaryKey: string;\n    primaryKeyFields: readonly string[];\n    expectedIdentities: Readonly<{\n        added: readonly DataViewQuerySaveRecoveryIdentity[];\n        changed: readonly DataViewQuerySaveRecoveryIdentity[];\n        deleted: readonly DataViewQuerySaveRecoveryIdentity[];\n    }>;\n    entries: readonly DataViewQuerySaveRecoveryEntry[];\n    changeDigest: string;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "primaryKey",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "primaryKeyFields",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "expectedIdentities",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "entries",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "changeDigest",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "DataViewQuerySaveChange": {
-      "name": "DataViewQuerySaveChange",
-      "jsdoc": "单模型保存输入，明确绑定原查询身份、私有上下文与当前变更。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    identity: DataViewQueryIdentity;\n    tableConfig?: Pick<TableMetadata, 'api' | 'crudConfig'>;\n    context: DataViewQueryResult;\n    changes: DataViewQuerySaveChanges;\n    recovery?: DataViewQuerySaveRecovery;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    identity: DataViewQueryIdentity;\n    tableConfig?: Pick<TableMetadata, 'api' | 'crudConfig'>;\n    context: DataViewQueryResult;\n    changes: DataViewQuerySaveChanges;\n    recovery?: DataViewQuerySaveRecovery;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "identity",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "tableConfig",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "context",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "changes",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "recovery",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "DataViewQuerySaveCommand": {
-      "name": "DataViewQuerySaveCommand",
-      "jsdoc": "同场景视图的一次保存命令；同模型各视图的记录须不重叠，保留独立查询基线，不承诺事务。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    changes: readonly DataViewQuerySaveChange[];\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    changes: readonly DataViewQuerySaveChange[];\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "changes",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "DataViewQuerySaveReceipt": {
-      "name": "DataViewQuerySaveReceipt",
-      "jsdoc": "模型保存回执；真实接受行、逐行更新字段和新上下文用于接纳结果并保留在途新编辑。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    metaName: string;\n    added: readonly DataViewQueryRow[];\n    changed: readonly DataViewQueryRow[];\n    deleted: readonly DataViewQueryRow[];\n    changedFields: ReadonlyArray<readonly string[]>;\n    /** 原回执已确认时，本次提交中须保留为后续编辑而不覆盖的新值字段。 */\n    deferredAddedFields?: ReadonlyArray<readonly string[]>;\n    /** 原回执已确认时，本次提交中须保留为后续编辑而不覆盖的新值字段。 */\n    deferredChangedFields?: ReadonlyArray<readonly string[]>;\n    context: DataViewQueryResult;\n    /** 回执接纳前复核来源自身的请求 generation；不改变接纳后长期 context 的 live binding。 */\n    assertAcceptance?(): void;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    metaName: string;\n    added: readonly DataViewQueryRow[];\n    changed: readonly DataViewQueryRow[];\n    deleted: readonly DataViewQueryRow[];\n    changedFields: ReadonlyArray<readonly string[]>;\n    /** 原回执已确认时，本次提交中须保留为后续编辑而不覆盖的新值字段。 */\n    deferredAddedFields?: ReadonlyArray<readonly string[]>;\n    /** 原回执已确认时，本次提交中须保留为后续编辑而不覆盖的新值字段。 */\n    deferredChangedFields?: ReadonlyArray<readonly string[]>;\n    context: DataViewQueryResult;\n    /** 回执接纳前复核来源自身的请求 generation；不改变接纳后长期 context 的 live binding。 */\n    assertAcceptance?(): void;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "metaName",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "added",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "changed",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "deleted",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "changedFields",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "deferredAddedFields",
-              "jsdoc": "原回执已确认时，本次提交中须保留为后续编辑而不覆盖的新值字段。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "deferredChangedFields",
-              "jsdoc": "原回执已确认时，本次提交中须保留为后续编辑而不覆盖的新值字段。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "context",
-              "readable": true,
-              "writable": false
-            }
-          ],
-          "methods": [
-            {
-              "name": "assertAcceptance",
-              "jsdoc": "回执接纳前复核来源自身的请求 generation；不改变接纳后长期 context 的 live binding。",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            }
-          ]
-        }
-      }
-    },
-    "DataViewQuerySaveTarget": {
-      "name": "DataViewQuerySaveTarget",
-      "jsdoc": "保存目标视图及可选本地行定位集合；省略 ids 时捕获全部待提交变更。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    view: DataView;\n    ids?: Array<string | number>;\n    recordDispatch?: (proof: DataViewSaveDispatchProof) => void;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    view: DataView;\n    ids?: Array<string | number>;\n    recordDispatch?: (proof: DataViewSaveDispatchProof) => void;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "view",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "ids",
-              "readable": true,
-              "writable": false
-            }
-          ],
-          "methods": [
-            {
-              "name": "recordDispatch",
-              "parameters": [
-                {
-                  "name": "proof",
-                  "type": {
-                    "type": "reference",
-                    "name": "DataViewSaveDispatchProof",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  }
-                }
-              ],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            }
-          ]
-        }
-      }
-    },
-    "DataViewSaveDispatchState": {
-      "name": "DataViewSaveDispatchState",
-      "jsdoc": "",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "'applied' | 'not-applied' | 'unknown'",
-        "declarationRelations": [
-          {
-            "kind": "union",
-            "typeText": "'applied'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'not-applied'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'unknown'"
-          }
-        ],
-        "members": {}
-      }
-    },
-    "DataViewSaveDispatchProof": {
-      "name": "DataViewSaveDispatchProof",
-      "jsdoc": "@internal 只读定位一次实际派发的原捕获，调用方不读取业务行或凭据。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    matchesUnconfirmed(view: DataView): boolean;\n    outcome(): DataViewSaveDispatchState;\n    /** 实际接纳的分项回执，在后续来源失败时仍属于原派发。 */\n    receipt(): SaveChangesData | undefined;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    matchesUnconfirmed(view: DataView): boolean;\n    outcome(): DataViewSaveDispatchState;\n    /** 实际接纳的分项回执，在后续来源失败时仍属于原派发。 */\n    receipt(): SaveChangesData | undefined;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "methods": [
-            {
-              "name": "matchesUnconfirmed",
-              "parameters": [
-                {
-                  "name": "view",
-                  "type": {
-                    "type": "reference",
-                    "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
-                  }
-                }
-              ],
-              "type": {
-                "type": "intrinsic",
-                "name": "boolean"
-              }
-            },
-            {
-              "name": "outcome",
-              "parameters": [],
-              "type": {
-                "type": "reference",
-                "name": "DataViewSaveDispatchState",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
-              }
-            },
-            {
-              "name": "receipt",
-              "jsdoc": "实际接纳的分项回执，在后续来源失败时仍属于原派发。",
-              "parameters": [],
-              "type": {
-                "type": "optional",
-                "elementType": {
-                  "type": "reference",
-                  "name": "SaveChangesData",
-                  "sourcePath": "packages/spark-data/src/strategies/crud/dirty-tracking-delegate.ts"
-                }
-              }
-            }
-          ]
-        }
-      }
-    },
-    "DataViewQuerySaveValidationInput": {
-      "name": "DataViewQuerySaveValidationInput",
-      "jsdoc": "",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    ids?: Array<string | number>;\n    includeEditingRows: boolean;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    ids?: Array<string | number>;\n    includeEditingRows: boolean;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "ids",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "includeEditingRows",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "DataViewDomainPreflightInput": {
-      "name": "DataViewDomainPreflightInput",
-      "jsdoc": "数据集首次保存引用预检的内部输入，原目标集合不向业务回调暴露。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 本次全部选中视图，包含尚无修改的目标。 */\n    targets: readonly DataViewQuerySaveTarget[];\n    /** 是否将原编辑覆盖纳入本次捕获。 */\n    includeEditingRows: boolean;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    /** 本次全部选中视图，包含尚无修改的目标。 */\n    targets: readonly DataViewQuerySaveTarget[];\n    /** 是否将原编辑覆盖纳入本次捕获。 */\n    includeEditingRows: boolean;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "targets",
-              "jsdoc": "本次全部选中视图，包含尚无修改的目标。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "includeEditingRows",
-              "jsdoc": "是否将原编辑覆盖纳入本次捕获。",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "DataViewDomainPreflight": {
-      "name": "DataViewDomainPreflight",
-      "jsdoc": "已验证批次仅在同一原生保存链中消费一次，不提供跳过校验开关。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 应用任何编辑覆盖前重核原查询、规则、权限及变化。 */\n    assertCurrent(): void;\n    /** 应用后核对实际捕获，再进入原查询owner保存管线。 */\n    save(targets: readonly DataViewQuerySaveTarget[]): Promise<Array<CrudResult<SaveChangesData>>>;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    /** 应用任何编辑覆盖前重核原查询、规则、权限及变化。 */\n    assertCurrent(): void;\n    /** 应用后核对实际捕获，再进入原查询owner保存管线。 */\n    save(targets: readonly DataViewQuerySaveTarget[]): Promise<Array<CrudResult<SaveChangesData>>>;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "methods": [
-            {
-              "name": "assertCurrent",
-              "jsdoc": "应用任何编辑覆盖前重核原查询、规则、权限及变化。",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "save",
-              "jsdoc": "应用后核对实际捕获，再进入原查询owner保存管线。",
-              "parameters": [
-                {
-                  "name": "targets",
-                  "type": {
-                    "type": "unknown",
-                    "name": "readonly DataViewQuerySaveTarget[]"
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "Promise",
-                "typeArguments": [
-                  {
-                    "type": "array",
-                    "elementType": {
-                      "type": "reference",
-                      "name": "CrudResult",
-                      "sourcePath": "packages/spark-data/src/types.ts",
-                      "typeArguments": [
-                        {
-                          "type": "reference",
-                          "name": "SaveChangesData",
-                          "sourcePath": "packages/spark-data/src/strategies/crud/dirty-tracking-delegate.ts"
-                        }
-                      ]
-                    }
-                  }
-                ]
               }
             }
           ]
@@ -5973,7 +2820,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQueryExecutor",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
                   }
                 },
                 {
@@ -5981,7 +2828,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQueryBindingOptions",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
                   },
                   "flags": {
                     "isOptional": true
@@ -6002,7 +2849,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQueryExecutor",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
                   }
                 },
                 {
@@ -6010,7 +2857,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQueryBindingOptions",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
                   },
                   "flags": {
                     "isOptional": true
@@ -6278,7 +3125,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewOptionQueryOptions",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
                   }
                 }
               ],
@@ -6312,7 +3159,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataViewFieldAccess",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
+                "sourcePath": "packages/spark-data/src/data-view-field-access.ts"
               }
             },
             {
@@ -6347,7 +3194,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataViewFieldAccess",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
+                "sourcePath": "packages/spark-data/src/data-view-field-access.ts"
               }
             },
             {
@@ -6405,7 +3252,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataViewActionState",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
+                "sourcePath": "packages/spark-data/src/data-view-field-access.ts"
               }
             },
             {
@@ -6443,7 +3290,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataViewActionState",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
+                "sourcePath": "packages/spark-data/src/data-view-field-access.ts"
               }
             },
             {
@@ -6481,7 +3328,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataViewActionState",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
+                "sourcePath": "packages/spark-data/src/data-view-field-access.ts"
               }
             },
             {
@@ -6519,7 +3366,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataViewActionState",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
+                "sourcePath": "packages/spark-data/src/data-view-field-access.ts"
               }
             },
             {
@@ -6557,7 +3404,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataViewActionState",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
+                "sourcePath": "packages/spark-data/src/data-view-field-access.ts"
               }
             },
             {
@@ -6575,7 +3422,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataViewQueryResult",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
+                "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
               }
             },
             {
@@ -6922,7 +3769,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewRecomputeColumnsOptions",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view-public-types.ts"
                   },
                   "flags": {
                     "isOptional": true
@@ -7453,7 +4300,7 @@
                       {
                         "type": "reference",
                         "name": "DataViewServerRowsPayload",
-                        "sourcePath": "packages/spark-data/src/data-view.ts"
+                        "sourcePath": "packages/spark-data/src/data-view-public-types.ts"
                       },
                       {
                         "type": "array",
@@ -7986,7 +4833,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewNewRowIdentity",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view-public-types.ts"
                   }
                 },
                 {
@@ -8042,7 +4889,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewChildRowInput",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view-public-types.ts"
                   }
                 }
               ],
@@ -8426,7 +5273,7 @@
                   {
                     "type": "reference",
                     "name": "DataSetSaveResolution",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view-save-resolution.ts"
                   }
                 ]
               }
@@ -8440,7 +5287,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewDomainPreflightInput",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
                   }
                 }
               ],
@@ -8453,7 +5300,7 @@
                     {
                       "type": "reference",
                       "name": "DataViewDomainPreflight",
-                      "sourcePath": "packages/spark-data/src/data-view.ts"
+                      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
                     }
                   ]
                 }
@@ -8468,7 +5315,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQuerySaveValidationInput",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
                   }
                 }
               ],
@@ -8520,7 +5367,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQuerySaveValidationInput",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
                   }
                 }
               ],
@@ -8538,7 +5385,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQuerySaveValidationInput",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
                   }
                 }
               ],

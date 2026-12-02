@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest'
 import {DataSet} from '@spark-appworks/spark-data'
 import scenario from '../../../../../config/pages/data-platform/data-space-design/pagedata.json'
-import {createPageFileDirectoryView} from '@/services/project/page-tool-file-dataview'
+import {createPageFileDirectoryView} from '@/platform-adapters/project/page-tool-file-dataview'
 
 const io = vi.hoisted(() => ({list: vi.fn(async (_appId: string, _pageId: string) => Array.from({length: 31}, (_, index) => `${index}.json`))}))
 vi.mock('@/platform-adapters/lowcode-page-files', () => ({createPageToolFilesIo: () => io}))

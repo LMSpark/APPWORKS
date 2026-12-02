@@ -42,7 +42,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
 vi.mock('@/platform-adapters/lowcode-page-files', () => ({
   createLowcodeProjectGateways: () => { throw new Error('Unexpected file owner') },
 }))
-vi.mock('@/services/application-scope', () => ({
+vi.mock('@/platform-adapters/application-scope', () => ({
   parseApplicationPathScope: () => ({projectId: state.projectId}),
   buildApplicationPath: () => '/target', APPLICATION_CATALOG_PROJECT_ID: 'homepage',
 }))

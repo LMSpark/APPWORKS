@@ -48,12 +48,12 @@
               "type": "string"
             },
             {
-              "$ref": "../../types.ts.json#/$defs/CrudApi"
+              "$ref": "../../types/column-and-table.ts.json#/$defs/CrudApi"
             }
           ]
         },
         "crudConfig": {
-          "$ref": "../../types.ts.json#/$defs/CrudOperationConfig"
+          "$ref": "../../types/column-and-table.ts.json#/$defs/CrudOperationConfig"
         }
       },
       "additionalProperties": false
@@ -81,7 +81,7 @@
       "title": "DataSpaceRequestConfig",
       "properties": {
         "endpoint": {
-          "$ref": "../../types.ts.json#/$defs/HttpEndpoint"
+          "$ref": "../../types/column-and-table.ts.json#/$defs/HttpEndpoint"
         },
         "timeout": {
           "type": "number"

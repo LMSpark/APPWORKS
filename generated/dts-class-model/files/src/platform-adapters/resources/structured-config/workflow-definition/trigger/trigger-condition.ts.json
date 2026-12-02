@@ -70,7 +70,7 @@
         "method.columns.return": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../packages/spark-data/src/types.ts.json#/$defs/DataColumn"
+            "$ref": "../../../../../../packages/spark-data/src/types/column-and-table.ts.json#/$defs/DataColumn"
           }
         },
         "method.functionContext.params": {

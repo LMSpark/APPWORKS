@@ -32,7 +32,7 @@
           "additionalProperties": false
         },
         "method.parse.return": {
-          "$ref": "../../types.ts.json#/$defs/DataViewFieldCascade"
+          "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewFieldCascade"
         },
         "method.validateAll.params": {
           "type": "object",
@@ -47,7 +47,7 @@
         "method.validateAll.return": {
           "type": "array",
           "items": {
-            "$ref": "../../types.ts.json#/$defs/DataViewFieldCascade"
+            "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewFieldCascade"
           }
         },
         "method.validateViews.params": {
@@ -56,7 +56,7 @@
             "definitions": {
               "type": "array",
               "items": {
-                "$ref": "../../types.ts.json#/$defs/DataViewFieldCascade"
+                "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewFieldCascade"
               }
             },
             "hasView": {
@@ -73,7 +73,7 @@
             "definitions": {
               "type": "array",
               "items": {
-                "$ref": "../../types.ts.json#/$defs/DataViewFieldCascade"
+                "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewFieldCascade"
               }
             },
             "dataSet": {

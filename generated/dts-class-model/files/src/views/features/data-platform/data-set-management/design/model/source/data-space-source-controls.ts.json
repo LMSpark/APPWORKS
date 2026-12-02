@@ -171,7 +171,7 @@
                   "type": "null"
                 },
                 {
-                  "$ref": "../../../../../../../platform-adapters/data-space/model-source/source/lowcode-data-space-model-source-edit-session.ts.json#/$defs/Preview"
+                  "$ref": "../../../../../../../platform-adapters/data-space/model-source/source/lowcode-data-space-model-source-edit-session-types.ts.json#/$defs/ModelSourceEditPreview"
                 }
               ]
             },

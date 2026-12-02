@@ -32,13 +32,13 @@
           "additionalProperties": false
         },
         "method.parse.return": {
-          "$ref": "../types.ts.json#/$defs/TreeFieldSelector"
+          "$ref": "../types/tree.ts.json#/$defs/TreeFieldSelector"
         },
         "method.source.params": {
           "type": "object",
           "properties": {
             "selector": {
-              "$ref": "../types.ts.json#/$defs/TreeFieldSelector"
+              "$ref": "../types/tree.ts.json#/$defs/TreeFieldSelector"
             }
           },
           "additionalProperties": false
@@ -50,10 +50,10 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../types.ts.json#/$defs/DataRow"
+              "$ref": "../types/foundation.ts.json#/$defs/DataRow"
             },
             "selector": {
-              "$ref": "../types.ts.json#/$defs/TreeFieldSelector"
+              "$ref": "../types/tree.ts.json#/$defs/TreeFieldSelector"
             }
           },
           "additionalProperties": false
@@ -63,10 +63,10 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../types.ts.json#/$defs/DataRow"
+              "$ref": "../types/foundation.ts.json#/$defs/DataRow"
             },
             "config": {
-              "$ref": "../types.ts.json#/$defs/TreeConfig"
+              "$ref": "../types/tree.ts.json#/$defs/TreeConfig"
             }
           },
           "additionalProperties": false
@@ -74,7 +74,7 @@
         "method.project.return": {
           "anyOf": [
             {
-              "$ref": "../types.ts.json#/$defs/FlatTreeNode"
+              "$ref": "../types/tree.ts.json#/$defs/FlatTreeNode"
             },
             {
               "type": "null"
@@ -89,7 +89,7 @@
               "items": true
             },
             "selector": {
-              "$ref": "../types.ts.json#/$defs/TreeFieldSelector"
+              "$ref": "../types/tree.ts.json#/$defs/TreeFieldSelector"
             }
           },
           "additionalProperties": false

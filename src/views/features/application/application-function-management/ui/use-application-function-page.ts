@@ -12,7 +12,7 @@ import { submitBlueprintDocument } from '@/platform-adapters/resources/applicati
 import { readDataSpaceDesignModels } from '@/platform-adapters/resources/data-space/design/read-formal-models'
 import { AiDataEntryHost } from '@/platform-adapters/resources/shared/ai-data-entry-host'
 import { hasDimensionLedgerRecords } from '@/platform-adapters/resources/structured-config/dimension-source/ledger-guard'
-import type { BlueprintWorkspaceDataView } from '@/services/project/blueprint-workspace-dataview'
+import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
 import { BLUEPRINT_APPLICATION_MEMBER_SCENARIO_ID, BLUEPRINT_DIMENSION_LEDGER_SCENARIO_ID, BLUEPRINT_NODE_STATUS_SCENARIO_ID, useDevState } from './blueprint-state/useDevState'
 import { blueprintEditingFields as editingFields } from './application-function-page-contract'
 import { useApplicationFunctionAi } from './use-application-function-ai'
@@ -24,8 +24,8 @@ import { useBlueprintDesktop } from './blueprint-navigation/use-blueprint-deskto
 import { useBlueprintNavHost } from './blueprint-navigation/use-blueprint-nav-host'
 import { BLUEPRINT_VERIFY_FIELDS, verifyBlueprintNodeTree, type BlueprintNodeVerifyResult } from './blueprint-navigation/blueprint-node-verify'
 import { getVuePageOptions } from '@/registries/vue-page-registry'
-import { readConfigPageScenarioCall } from '@/services/application-scope'
-import { reloadAndSyncNavigation } from '@/services/project/project-shell'
+import { readConfigPageScenarioCall } from '@/platform-adapters/application-scope'
+import { reloadAndSyncNavigation } from '@/platform-adapters/project/project-shell'
 
 type BlueprintTab = 'basic' | 'navAttr' | 'dataSpace' | 'prototype' | 'pageDesign'
 type NodeOption = Readonly<{label: string; value: string}>

@@ -84,7 +84,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../types.ts.json#/$defs/DataRow"
+              "$ref": "../types/foundation.ts.json#/$defs/DataRow"
             },
             "name": {
               "type": "string"
@@ -151,7 +151,7 @@
             "rows": {
               "type": "array",
               "items": {
-                "$ref": "../types.ts.json#/$defs/DataRow"
+                "$ref": "../types/foundation.ts.json#/$defs/DataRow"
               }
             }
           },
@@ -162,13 +162,13 @@
           "type": "object",
           "properties": {
             "data": {
-              "$ref": "../types.ts.json#/$defs/DataRow"
+              "$ref": "../types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
         },
         "method.strip.return": {
-          "$ref": "../types.ts.json#/$defs/DataRow"
+          "$ref": "../types/foundation.ts.json#/$defs/DataRow"
         },
         "method.destroy.params": {
           "type": "object",

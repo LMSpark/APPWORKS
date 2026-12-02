@@ -20,7 +20,7 @@
         "columns": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../spark-data/src/types.ts.json#/$defs/DataColumn"
+            "$ref": "../../../../../../../spark-data/src/types/column-and-table.ts.json#/$defs/DataColumn"
           }
         },
         "columnDataViewKey": {

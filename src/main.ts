@@ -17,10 +17,10 @@
  * - Element Plus + VXE Table
  * - SPARK 组件系统 + 动态路由系统
  *
- * 📦 架构层次（由 SparkApp.start 自动完成）：
- * - L1: @spark-appworks/spark-app - 应用基础设施层
- * - L2: @spark-appworks/spark-project-model - PageNode 编排层
- * - L4-L6: @spark-appworks/spark-component - 组件核心层
+ * 📦 由 SparkApp.start 组合：
+ * - @spark-appworks/spark-app
+ * - @spark-appworks/spark-project-model
+ * - @spark-appworks/spark-component
  *
  *
  * 💾 缓存分级过期策略：
@@ -66,7 +66,7 @@ import {
   PLATFORM_PATH_PREFIX,
   parseApplicationPathScope,
   stripApplicationPath,
-} from './services/application-scope'
+} from './platform-adapters/application-scope'
 import { ProjectNavigationGuard } from './services/project/navigation/project-navigation-guard'
 const {
   SparkApp,

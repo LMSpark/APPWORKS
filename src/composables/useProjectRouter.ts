@@ -1,5 +1,5 @@
 import { useRoute, useRouter } from 'vue-router'
-import { buildApplicationPath, parseApplicationPathScope } from '@/services/application-scope'
+import { buildApplicationPath, parseApplicationPathScope } from '@/platform-adapters/application-scope'
 
 /** Routes registered from the current application's navigation tree. */
 export function useProjectRouter() {

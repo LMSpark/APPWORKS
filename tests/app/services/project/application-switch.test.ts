@@ -74,8 +74,8 @@ vi.mock('@/platform-adapters/lowcode-application-catalog', () => ({
     fieldAccess: () => ({read: 'visible'}), requestRefresh: appListData.refresh}),
 }))
 
-vi.mock('@/services/project/project-shell', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/project/project-shell')>()),
+vi.mock('@/platform-adapters/project/project-shell', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/platform-adapters/project/project-shell')>()),
   resetAppProjectWorkspace: shellState.resetWorkspace,
   registerShellNavRootListener: () => () => undefined,
   reloadAndSyncNavigation: shellState.reload,

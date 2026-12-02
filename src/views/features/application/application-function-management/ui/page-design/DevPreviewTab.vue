@@ -54,7 +54,7 @@ import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import {PageTool, ScenarioDefinitionDocument, ScenarioViewConfig, type PageRuntime} from '@spark-appworks/spark-project-model'
 import type { PageRoute } from '@spark-appworks/spark-component/runtime'
 import { assembleLowcodeRuntimeScenario, readLowcodeExecutionProject } from '@/platform-adapters/data-space/lowcode-data-space-runtime'
-import { buildApplicationPath, buildConfigPageNavigationPath } from '@/services/application-scope'
+import { buildApplicationPath, buildConfigPageNavigationPath } from '@/platform-adapters/application-scope'
 import { resolvePageToolCall } from './use-page-design'
 import type { DevState } from '../blueprint-state/useDevState'
 

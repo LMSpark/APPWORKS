@@ -15,7 +15,7 @@ import {lowcodeApi} from '../../../../src/platform-adapters/lowcode-http'
 import {readLowcodePageFiles} from '../../../../src/platform-adapters/lowcode-page-files'
 import {assembleLowcodeRuntimeNavigation} from '../../../../src/platform-adapters/lowcode-navigation'
 import * as scenarioRuntime from '../../../../src/platform-adapters/data-space/lowcode-data-space-runtime'
-import {createPageToolFileResourceExecutor} from '../../../../src/services/project/page-tool-file-dataview'
+import {createPageToolFileResourceExecutor} from '../../../../src/platform-adapters/project/page-tool-file-dataview'
 import blueprintConfig from '../../../../config/pages/application/project-blueprint/pagedata.json'
 
 const calls: PageRuntime[] = []

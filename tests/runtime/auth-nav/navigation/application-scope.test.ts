@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildApplicationPath, buildApplicationRootPath, buildConfigPageNavigationPath, parseApplicationPathScope, stripApplicationPath } from '@/services/application-scope'
+import { buildApplicationPath, buildApplicationRootPath, buildConfigPageNavigationPath, parseApplicationPathScope, stripApplicationPath } from '@/platform-adapters/application-scope'
 
 describe('application path helpers', () => {
   const scope = { projectId: 'homepage' }

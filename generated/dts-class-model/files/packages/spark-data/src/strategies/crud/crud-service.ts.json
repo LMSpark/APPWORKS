@@ -23,7 +23,7 @@
           "type": "object",
           "properties": {
             "api": {
-              "$ref": "../../types.ts.json#/$defs/CrudApi"
+              "$ref": "../../types/column-and-table.ts.json#/$defs/CrudApi"
             },
             "httpConfigOrClient": {
               "anyOf": [
@@ -55,7 +55,7 @@
           "properties": {
             "data": true,
             "config": {
-              "$ref": "../../types.ts.json#/$defs/CrudOperationConfig"
+              "$ref": "../../types/column-and-table.ts.json#/$defs/CrudOperationConfig"
             }
           },
           "additionalProperties": false
@@ -72,7 +72,7 @@
               "title": "Record<string, unknown>"
             },
             "config": {
-              "$ref": "../../types.ts.json#/$defs/CrudOperationConfig"
+              "$ref": "../../types/column-and-table.ts.json#/$defs/CrudOperationConfig"
             }
           },
           "additionalProperties": false
@@ -90,7 +90,7 @@
             },
             "data": true,
             "config": {
-              "$ref": "../../types.ts.json#/$defs/CrudOperationConfig"
+              "$ref": "../../types/column-and-table.ts.json#/$defs/CrudOperationConfig"
             }
           },
           "additionalProperties": false
@@ -107,7 +107,7 @@
               "title": "Record<string, unknown>"
             },
             "config": {
-              "$ref": "../../types.ts.json#/$defs/CrudOperationConfig"
+              "$ref": "../../types/column-and-table.ts.json#/$defs/CrudOperationConfig"
             }
           },
           "additionalProperties": false
@@ -120,10 +120,10 @@
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "../../types.ts.json#/$defs/QueryParams"
+              "$ref": "../../types/view-and-query.ts.json#/$defs/QueryParams"
             },
             "config": {
-              "$ref": "../../types.ts.json#/$defs/CrudOperationConfig"
+              "$ref": "../../types/column-and-table.ts.json#/$defs/CrudOperationConfig"
             }
           },
           "additionalProperties": false
@@ -136,13 +136,13 @@
           "type": "object",
           "properties": {
             "request": {
-              "$ref": "../../types.ts.json#/$defs/DataSetTransactionRequest"
+              "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetTransactionRequest"
             },
             "endpoint": {
-              "$ref": "../../types.ts.json#/$defs/HttpEndpoint"
+              "$ref": "../../types/column-and-table.ts.json#/$defs/HttpEndpoint"
             },
             "config": {
-              "$ref": "../../types.ts.json#/$defs/CrudOperationConfig"
+              "$ref": "../../types/column-and-table.ts.json#/$defs/CrudOperationConfig"
             }
           },
           "additionalProperties": false
@@ -159,7 +159,7 @@
               "items": true
             },
             "config": {
-              "$ref": "../../types.ts.json#/$defs/CrudOperationConfig"
+              "$ref": "../../types/column-and-table.ts.json#/$defs/CrudOperationConfig"
             }
           },
           "additionalProperties": false
@@ -176,7 +176,7 @@
               "items": true
             },
             "config": {
-              "$ref": "../../types.ts.json#/$defs/CrudOperationConfig"
+              "$ref": "../../types/column-and-table.ts.json#/$defs/CrudOperationConfig"
             }
           },
           "additionalProperties": false
@@ -196,7 +196,7 @@
               }
             },
             "config": {
-              "$ref": "../../types.ts.json#/$defs/CrudOperationConfig"
+              "$ref": "../../types/column-and-table.ts.json#/$defs/CrudOperationConfig"
             }
           },
           "additionalProperties": false
@@ -226,10 +226,10 @@
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "../../types.ts.json#/$defs/QueryParams"
+              "$ref": "../../types/view-and-query.ts.json#/$defs/QueryParams"
             },
             "config": {
-              "$ref": "../../types.ts.json#/$defs/CrudOperationConfig"
+              "$ref": "../../types/column-and-table.ts.json#/$defs/CrudOperationConfig"
             }
           },
           "additionalProperties": false

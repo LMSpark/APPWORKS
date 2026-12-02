@@ -24,7 +24,7 @@
           "type": "object",
           "properties": {
             "lingma_sys_params": {
-              "$ref": "../../../../../../packages/spark-data/src/types.ts.json#/$defs/DataPermissionSets"
+              "$ref": "../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataPermissionSets"
             },
             "lingma_sys_key": {
               "type": "string"
@@ -38,7 +38,7 @@
             "type": "object",
             "properties": {
               "lingma_sys_params": {
-                "$ref": "../../../../../../packages/spark-data/src/types.ts.json#/$defs/DataPermissionSets"
+                "$ref": "../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataPermissionSets"
               },
               "lingma_sys_key": {
                 "type": "string"
@@ -89,7 +89,7 @@
           "type": "object",
           "properties": {
             "lingma_sys_params": {
-              "$ref": "../../../../../../packages/spark-data/src/types.ts.json#/$defs/DataPermissionSets"
+              "$ref": "../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataPermissionSets"
             },
             "lingma_sys_key": {
               "type": "string"
@@ -103,7 +103,7 @@
             "type": "object",
             "properties": {
               "lingma_sys_params": {
-                "$ref": "../../../../../../packages/spark-data/src/types.ts.json#/$defs/DataPermissionSets"
+                "$ref": "../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataPermissionSets"
               },
               "lingma_sys_key": {
                 "type": "string"

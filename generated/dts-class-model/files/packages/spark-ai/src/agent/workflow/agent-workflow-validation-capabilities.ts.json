@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-ai:agent/workflow/agent-workflow-validation-capabilities",
+    "sourcePath": "packages/spark-ai/src/agent/workflow/agent-workflow-validation-capabilities.ts",
+    "sourceFile": "packages/spark-ai/src/agent/workflow/agent-workflow-validation-capabilities.ts",
+    "packageName": "@spark-appworks/spark-ai",
+    "modulePath": "agent/workflow/agent-workflow-validation-capabilities",
+    "jsdoc": "@spark-appworks/spark-ai 的 agent/workflow/agent-workflow-validation-capabilities 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+    "jsdocSource": "inferred",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-02T16:02:22.142Z",
+  "models": {}
+}

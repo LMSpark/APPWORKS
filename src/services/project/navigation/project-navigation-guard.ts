@@ -9,7 +9,7 @@ import {
   parseApplicationPathScope,
   resolveExecutionProjectId,
   stripApplicationPath,
-} from '@/services/application-scope'
+} from '@/platform-adapters/application-scope'
 
 type NavigationRouter = Pick<Router, 'resolve' | 'options' | 'push' | 'replace'>
 

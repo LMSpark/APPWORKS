@@ -7,11 +7,11 @@ import { createDynamicRouter } from '../../../../packages/spark-app/src/router/d
 import { setDynamicRouter } from '../../../../packages/spark-app/src/navigation/nav-access'
 
 import { ProjectNavigationGuard } from '@/services/project/navigation/project-navigation-guard'
-import { APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath } from '@/services/application-scope'
+import { APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath } from '@/platform-adapters/application-scope'
 import { DataSet, type DataRow } from '@spark-appworks/spark-data'
 import { loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/lowcode-data-space-runtime'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY, LowcodeApiError } from '@/platform-adapters/api'
-import { BlueprintWorkspaceDataView } from '@/services/project/blueprint-workspace-dataview'
+import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
 import { PageRuntime, ProjectWorkspace, type ProjectBlueprintRecord } from '@spark-appworks/spark-project-model'
 import { createLowcodeProjectGateways, createPageToolFilesIo } from '@/platform-adapters/lowcode-page-files'
 import * as VuePageRegistry from '@/registries/vue-page-registry'

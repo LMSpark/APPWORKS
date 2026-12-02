@@ -22,15 +22,15 @@
       "title": "TreeManagerOptions",
       "properties": {
         "config": {
-          "$ref": "../types.ts.json#/$defs/TreeConfig"
+          "$ref": "../types/tree.ts.json#/$defs/TreeConfig"
         },
         "api": {
-          "$ref": "../types.ts.json#/$defs/TreeApi"
+          "$ref": "../types/column-and-table.ts.json#/$defs/TreeApi"
         },
         "initialNodes": {
           "type": "array",
           "items": {
-            "$ref": "../types.ts.json#/$defs/FlatTreeNode"
+            "$ref": "../types/tree.ts.json#/$defs/FlatTreeNode"
           }
         },
         "httpClient": {
@@ -106,7 +106,7 @@
           "additionalProperties": false
         },
         "method.getConfig.return": {
-          "$ref": "../types.ts.json#/$defs/TreeConfig"
+          "$ref": "../types/tree.ts.json#/$defs/TreeConfig"
         },
         "method.addNodesToCache.params": {
           "type": "object",
@@ -114,7 +114,7 @@
             "nodes": {
               "type": "array",
               "items": {
-                "$ref": "../types.ts.json#/$defs/FlatTreeNode"
+                "$ref": "../types/tree.ts.json#/$defs/FlatTreeNode"
               }
             }
           },
@@ -135,7 +135,7 @@
         "method.getAllNodes.return": {
           "type": "array",
           "items": {
-            "$ref": "../types.ts.json#/$defs/FlatTreeNode"
+            "$ref": "../types/tree.ts.json#/$defs/FlatTreeNode"
           }
         },
         "method.fromJson.params": {
@@ -146,7 +146,7 @@
                 {
                   "type": "array",
                   "items": {
-                    "$ref": "../types.ts.json#/$defs/FlatTreeNode"
+                    "$ref": "../types/tree.ts.json#/$defs/FlatTreeNode"
                   }
                 },
                 {
@@ -192,7 +192,7 @@
           "additionalProperties": false
         },
         "method.getNode.return": {
-          "$ref": "../types.ts.json#/$defs/FlatTreeNode"
+          "$ref": "../types/tree.ts.json#/$defs/FlatTreeNode"
         },
         "method.getChildren.params": {
           "type": "object",
@@ -216,7 +216,7 @@
         "method.getChildren.return": {
           "type": "array",
           "items": {
-            "$ref": "../types.ts.json#/$defs/FlatTreeNode"
+            "$ref": "../types/tree.ts.json#/$defs/FlatTreeNode"
           }
         },
         "method.getRoots.params": {
@@ -227,7 +227,7 @@
         "method.getRoots.return": {
           "type": "array",
           "items": {
-            "$ref": "../types.ts.json#/$defs/FlatTreeNode"
+            "$ref": "../types/tree.ts.json#/$defs/FlatTreeNode"
           }
         },
         "method.fetchChildren.params": {
@@ -377,7 +377,7 @@
         "method.searchNodes.return": {
           "type": "array",
           "items": {
-            "$ref": "../types.ts.json#/$defs/FlatTreeNode"
+            "$ref": "../types/tree.ts.json#/$defs/FlatTreeNode"
           }
         },
         "method.searchNested.params": {
@@ -399,7 +399,7 @@
         "method.searchNested.return": {
           "type": "array",
           "items": {
-            "$ref": "../types.ts.json#/$defs/NestedTreeSearchResult"
+            "$ref": "../types/tree.ts.json#/$defs/NestedTreeSearchResult"
           }
         },
         "method.getNodePath.params": {
@@ -419,7 +419,7 @@
           "additionalProperties": false
         },
         "method.getNodePath.return": {
-          "$ref": "../types.ts.json#/$defs/TreePath"
+          "$ref": "../types/tree.ts.json#/$defs/TreePath"
         },
         "method.buildNestedTree.params": {
           "type": "object",
@@ -443,7 +443,7 @@
         "method.buildNestedTree.return": {
           "type": "array",
           "items": {
-            "$ref": "../types.ts.json#/$defs/NestedTreeNode"
+            "$ref": "../types/tree.ts.json#/$defs/NestedTreeNode"
           }
         },
         "method.buildSubTree.params": {
@@ -465,7 +465,7 @@
         "method.buildSubTree.return": {
           "anyOf": [
             {
-              "$ref": "../types.ts.json#/$defs/NestedTreeNode"
+              "$ref": "../types/tree.ts.json#/$defs/NestedTreeNode"
             },
             {
               "type": "null"

@@ -5,7 +5,7 @@
  * AI用途：真实原生入口在打开原ContentAuthoringHost前核对绑定身份。
  */
 import {captureContentAuthoringSession, type ContentAuthoringTarget} from '../../model/content-authoring-host'
-import {resolveExecutionProjectId} from '@/services/application-scope'
+import {resolveExecutionProjectId} from '@/platform-adapters/application-scope'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {parseDataViewKey} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'

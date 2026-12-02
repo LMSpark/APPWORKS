@@ -6,7 +6,7 @@
  */
 import {blueprintConTypeToAiKind} from '../application-function-page-contract'
 import {parseConfigToolPageId} from '@spark-appworks/spark-project-model'
-import {buildConfigPageNavigationPath} from '@/services/application-scope'
+import {buildConfigPageNavigationPath} from '@/platform-adapters/application-scope'
 
 export type BlueprintNodeVerifyIssueCode =
   | 'NODE_MISSING'

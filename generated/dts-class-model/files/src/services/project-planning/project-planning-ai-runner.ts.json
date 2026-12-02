@@ -47,7 +47,7 @@
           ]
         },
         "blueprintDataView": {
-          "$ref": "../project/blueprint-workspace-dataview.ts.json#/$defs/BlueprintWorkspaceDataView"
+          "$ref": "../../platform-adapters/project/blueprint-workspace-dataview.ts.json#/$defs/BlueprintWorkspaceDataView"
         }
       },
       "additionalProperties": false
@@ -99,7 +99,7 @@
           ]
         },
         "blueprintDataView": {
-          "$ref": "../project/blueprint-workspace-dataview.ts.json#/$defs/BlueprintWorkspaceDataView"
+          "$ref": "../../platform-adapters/project/blueprint-workspace-dataview.ts.json#/$defs/BlueprintWorkspaceDataView"
         },
         "editor": {
           "$ref": "../../../packages/spark-project-model/src/project/project-workspace.ts.json#/$defs/ProjectWorkspace"
@@ -169,7 +169,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.869Z",
+  "generatedAt": "2026-12-02T13:28:49.451Z",
   "models": {
     "ProjectPlanningAiRunOptions": {
       "name": "ProjectPlanningAiRunOptions",

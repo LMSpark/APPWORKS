@@ -64,11 +64,11 @@
         "rows": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+            "$ref": "../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "treeConfig": {
-          "$ref": "../../../../../spark-data/src/types.ts.json#/$defs/TreeConfig"
+          "$ref": "../../../../../spark-data/src/types/tree.ts.json#/$defs/TreeConfig"
         },
         "primaryKey": {
           "type": "string"

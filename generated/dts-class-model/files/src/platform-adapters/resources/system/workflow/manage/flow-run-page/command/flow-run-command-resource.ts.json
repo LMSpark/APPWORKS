@@ -35,7 +35,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../../../../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -48,7 +48,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../../../../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -61,7 +61,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../../../../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -97,7 +97,7 @@
               "$ref": "../../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
             },
             "input": {
-              "$ref": "../../../../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false

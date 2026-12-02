@@ -79,7 +79,7 @@
           ]
         },
         "data": {
-          "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+          "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
         },
         "parent": {
           "anyOf": [
@@ -269,7 +269,7 @@
       "title": "NativeRendererTreeNodeLike",
       "properties": {
         "data": {
-          "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+          "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
         }
       },
       "additionalProperties": false,

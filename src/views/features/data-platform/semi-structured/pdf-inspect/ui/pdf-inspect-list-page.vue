@@ -21,7 +21,7 @@ import {PDF_INSPECTION_HISTORY_TABLE} from '@/platform-adapters/resources/semi-s
 import {readPdfExecutionRule} from '@/platform-adapters/resources/semi-structured/pdf-inspect/execution-rule'
 import {PDF_INSPECTION_UPLOAD_TABLE} from '@/platform-adapters/resources/semi-structured/pdf-inspect/upload-command'
 import {PDF_INSPECTION_INIT_TABLE, PDF_INSPECTION_RECOVERY_TABLE, PdfInspectionExecutionSession, PdfInspectionRecoveryProofError, pendingPdfInspectionRequests, recoverPdfInspectionTask} from '@/platform-adapters/resources/semi-structured/pdf-inspect/init-command'
-import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath, parseApplicationPathScope, resolveExecutionProjectId} from '@/services/application-scope'
+import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath, parseApplicationPathScope, resolveExecutionProjectId} from '@/platform-adapters/application-scope'
 import FeatureRecordDialog from '@/views/features/shared/record/feature-record-dialog.vue'
 import type {FeatureFieldSpec} from '@/views/features/shared/record/feature-field-spec'
 import {validatePdfRuleConfig} from '@/platform-adapters/resources/semi-structured/pdf-inspect/rule-config'

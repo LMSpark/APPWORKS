@@ -11,7 +11,7 @@ import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import {buildDataViewKey, RequestState, type DataView} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
-import {buildApplicationPath, resolveExecutionProjectId} from '@/services/application-scope'
+import {buildApplicationPath, resolveExecutionProjectId} from '@/platform-adapters/application-scope'
 
 /** 一个原生功能页的正式数据身份及组件上下文。 */
 type FeaturePageRuntimeOptions = Readonly<{

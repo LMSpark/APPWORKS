@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-ai:class-model/class-model/declaration/dts-type-meta-from-ast",
+    "sourcePath": "packages/spark-ai/src/class-model/class-model/declaration/dts-type-meta-from-ast.ts",
+    "sourceFile": "packages/spark-ai/src/class-model/class-model/declaration/dts-type-meta-from-ast.ts",
+    "packageName": "@spark-appworks/spark-ai",
+    "modulePath": "class-model/class-model/declaration/dts-type-meta-from-ast",
+    "jsdoc": "@module @spark-appworks/spark-ai:class-model/class-model/declaration/dts-type-meta-from-ast\n职责：将 DTS 参数与方法类型节点投影为 DtsTypeMeta 与 MethodParameterMeta。\n边界：只做语法层 type 树构造，不写 schema 文件或调用 checker 求值。\nAI用途：方法签名 reflection/optional/union 投影异常时，用本模块核对 AST 映射规则。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-02T16:02:43.717Z",
+  "models": {}
+}

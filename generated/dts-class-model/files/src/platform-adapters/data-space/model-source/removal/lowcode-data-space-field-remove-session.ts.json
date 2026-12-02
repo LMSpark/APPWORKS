@@ -47,7 +47,7 @@
               "type": "null"
             },
             {
-              "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           ]
         },
@@ -105,7 +105,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             },
             "views": {
               "type": "array",

@@ -104,12 +104,12 @@
           "$ref": "types.ts.json#/$defs/RuntimeDataSetPlanFile"
         },
         "metadata": {
-          "$ref": "../types.ts.json#/$defs/DataSetMetadata"
+          "$ref": "../types/request-state-and-dataset-meta.ts.json#/$defs/DataSetMetadata"
         },
         "viewCascades": {
           "type": "array",
           "items": {
-            "$ref": "../types.ts.json#/$defs/DataViewCascade"
+            "$ref": "../types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascade"
           }
         }
       },

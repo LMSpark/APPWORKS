@@ -6,7 +6,7 @@
  */
 import {computed, onScopeDispose, ref, shallowRef, watch, type Ref} from 'vue'
 import {buildDataViewKey, ensureDataSetStaticInputTable, type DataRow, type DataSet, type DataView, type SparkNode} from '@spark-appworks/spark-data'
-import type {BlueprintModuleCreateCandidate} from '@/services/project/blueprint-workspace-dataview'
+import type {BlueprintModuleCreateCandidate} from '@/platform-adapters/project/blueprint-workspace-dataview'
 import type {BlueprintTreeContext} from './use-application-function-page'
 import {
   BLUEPRINT_AI_FORM_LABELS, BLUEPRINT_AI_REJECTED, blueprintAiDraftFields, blueprintConTypeToAiKind, buildBlueprintFormAiPrompt,

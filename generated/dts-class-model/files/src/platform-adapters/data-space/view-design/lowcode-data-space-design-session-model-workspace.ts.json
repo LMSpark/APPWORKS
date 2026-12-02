@@ -1,0 +1,869 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/data-space/view-design/lowcode-data-space-design-session-model-workspace",
+    "sourcePath": "src/platform-adapters/data-space/view-design/lowcode-data-space-design-session-model-workspace.ts",
+    "sourceFile": "src/platform-adapters/data-space/view-design/lowcode-data-space-design-session-model-workspace.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/data-space/view-design/lowcode-data-space-design-session-model-workspace",
+    "jsdoc": "app 的 platform-adapters/data-space/view-design/lowcode-data-space-design-session-model-workspace 模块。\n导出 DtsTypeDeclarationModel symbol: DesignSessionModelWorkspaceHost（共 1 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "DesignSessionModelWorkspaceHost"
+    ]
+  },
+  "$defs": {
+    "DesignSessionModelWorkspaceHost": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DesignSessionModelWorkspaceHost",
+      "properties": {
+        "targetId": {
+          "type": "string"
+        },
+        "metadataDataSet": {
+          "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+        },
+        "options": {
+          "$ref": "lowcode-data-space-view-design-types.ts.json#/$defs/ViewDesignOptions"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.assertLive.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertLive.return": true,
+        "method.assertOwner.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertOwner.return": true,
+        "method.assertMetadataClean.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertMetadataClean.return": true,
+        "method.invalidate.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "type": "object",
+              "properties": {
+                "preserveModelInputs": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.invalidate.return": true,
+        "method.commandGate.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.commandGate.return": {
+          "$ref": "../model-source/data-space-definition-save.ts.json#/$defs/DesignSessionCommandGate"
+        },
+        "method.getModelEdits.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getModelEdits.return": {
+          "type": "object",
+          "title": "Map<string, ModelEditSession>"
+        },
+        "method.getArrayEdits.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getArrayEdits.return": {
+          "type": "object",
+          "title": "Map<string, ArrayEditHandle>"
+        },
+        "method.getModelRenames.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getModelRenames.return": {
+          "type": "object",
+          "title": "Map<string, ModelRenameHandle>"
+        },
+        "method.getModelRemovals.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getModelRemovals.return": {
+          "type": "object",
+          "title": "Map<string, ModelRemoveHandle>"
+        },
+        "method.getFieldEdits.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getFieldEdits.return": {
+          "type": "object",
+          "title": "Map<string, FieldEditSession>"
+        },
+        "method.getSourceInputs.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getSourceInputs.return": {
+          "type": "object",
+          "title": "Map<string, SourceInputHandle>"
+        },
+        "method.getModelSources.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getModelSources.return": {
+          "type": "object",
+          "title": "Map<string, ModelSourceEditHandle>"
+        },
+        "method.getModelCreate.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getModelCreate.return": {
+          "anyOf": [
+            {
+              "$ref": "../model-source/model/lowcode-data-space-model-create-session.ts.json#/$defs/ModelCreateHandle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method.setModelCreate.params": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "../model-source/model/lowcode-data-space-model-create-session.ts.json#/$defs/ModelCreateHandle"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setModelCreate.return": true,
+        "method.validateModelViewConfiguration.params": {
+          "type": "object",
+          "properties": {
+            "model": {
+              "$ref": "lowcode-data-space-view-design-types.ts.json#/$defs/DesignSessionFormalModel"
+            },
+            "configuration": {
+              "$ref": "../../../../packages/spark-project-model/src/scenario/scenario-view-config.ts.json#/$defs/ScenarioViewConfig"
+            },
+            "validateViews": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.validateModelViewConfiguration.return": {
+          "type": "object",
+          "title": "Promise<() => void>"
+        },
+        "method.validateArrayDefinition.params": {
+          "type": "object",
+          "properties": {
+            "change": {
+              "$ref": "../model-source/array/lowcode-data-space-array-session.ts.json#/$defs/ArrayDefinitionChange"
+            },
+            "views": {
+              "type": "array",
+              "items": {
+                "$ref": "../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.validateArrayDefinition.return": {
+          "type": "object",
+          "title": "Promise<() => void>"
+        },
+        "method.prepareModelConfigurationChange.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "lowcode-data-space-view-design-types.ts.json#/$defs/PrepareModelConfigurationChangeInput"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.prepareModelConfigurationChange.return": {
+          "type": "object",
+          "title": "Promise<ModelRenameFilePlan & Pick<SourceContractPlan, 'check' | 'viewChanges'>>"
+        },
+        "method.validateModelRemoval.params": {
+          "type": "object",
+          "properties": {
+            "modelId": {
+              "type": "string"
+            },
+            "views": {
+              "type": "array",
+              "items": {
+                "$ref": "../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.validateModelRemoval.return": {
+          "type": "object",
+          "title": "Promise<LowcodeDataSpaceModelRemovalFilePlan>"
+        },
+        "method.validateSourceConfiguration.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.validateSourceConfiguration.return": {
+          "type": "object",
+          "title": "Promise<() => void>"
+        },
+        "method.validateSourceTransition.params": {
+          "type": "object",
+          "properties": {
+            "modelId": {
+              "type": "string"
+            },
+            "model": {
+              "type": "object",
+              "title": "Pick<DesignSessionFormalModel, 'sourceType' | 'sourceName'>"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.validateSourceTransition.return": {
+          "type": "object",
+          "title": "Promise<() => void>"
+        },
+        "method.validateSourceRemovals.params": {
+          "type": "object",
+          "properties": {
+            "modelId": {
+              "type": "string"
+            },
+            "ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "contract": {
+              "$ref": "../model-source/source/lowcode-data-space-model-source-edit-session-types.ts.json#/$defs/SourceContractChange"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.validateSourceRemovals.return": {
+          "type": "object",
+          "title": "Promise<() => void>"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-02T16:25:28.676Z",
+  "models": {
+    "DesignSessionModelWorkspaceHost": {
+      "name": "DesignSessionModelWorkspaceHost",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    options: ViewDesignOptions;\n    assertLive(): void;\n    assertOwner(): void;\n    assertMetadataClean(): void;\n    invalidate(options?: {\n        preserveModelInputs?: boolean;\n    }): void;\n    commandGate(): DesignSessionCommandGate;\n    getModelEdits(): Map<string, ModelEditSession>;\n    getArrayEdits(): Map<string, ArrayEditHandle>;\n    getModelRenames(): Map<string, ModelRenameHandle>;\n    getModelRemovals(): Map<string, ModelRemoveHandle>;\n    getFieldEdits(): Map<string, FieldEditSession>;\n    getSourceInputs(): Map<string, SourceInputHandle>;\n    getModelSources(): Map<string, ModelSourceEditHandle>;\n    getModelCreate(): ModelCreateHandle | null;\n    setModelCreate(value: ModelCreateHandle | null): void;\n    validateModelViewConfiguration(model: DesignSessionFormalModel, configuration?: ScenarioViewConfig, validateViews?: boolean): Promise<() => void>;\n    validateArrayDefinition(change: ArrayDefinitionChange, views: readonly SparkData.DataView[]): Promise<() => void>;\n    prepareModelConfigurationChange(input: PrepareModelConfigurationChangeInput): Promise<ModelRenameFilePlan & Pick<SourceContractPlan, 'check' | 'viewChanges'>>;\n    validateModelRemoval(modelId: string, views: readonly SparkData.DataView[]): Promise<LowcodeDataSpaceModelRemovalFilePlan>;\n    validateSourceConfiguration(): Promise<() => void>;\n    validateSourceTransition(modelId: string, model: Pick<DesignSessionFormalModel, 'sourceType' | 'sourceName'>): Promise<() => void>;\n    validateSourceRemovals(modelId: string, ids: readonly string[], contract?: SourceContractChange): Promise<() => void>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    options: ViewDesignOptions;\n    assertLive(): void;\n    assertOwner(): void;\n    assertMetadataClean(): void;\n    invalidate(options?: {\n        preserveModelInputs?: boolean;\n    }): void;\n    commandGate(): DesignSessionCommandGate;\n    getModelEdits(): Map<string, ModelEditSession>;\n    getArrayEdits(): Map<string, ArrayEditHandle>;\n    getModelRenames(): Map<string, ModelRenameHandle>;\n    getModelRemovals(): Map<string, ModelRemoveHandle>;\n    getFieldEdits(): Map<string, FieldEditSession>;\n    getSourceInputs(): Map<string, SourceInputHandle>;\n    getModelSources(): Map<string, ModelSourceEditHandle>;\n    getModelCreate(): ModelCreateHandle | null;\n    setModelCreate(value: ModelCreateHandle | null): void;\n    validateModelViewConfiguration(model: DesignSessionFormalModel, configuration?: ScenarioViewConfig, validateViews?: boolean): Promise<() => void>;\n    validateArrayDefinition(change: ArrayDefinitionChange, views: readonly SparkData.DataView[]): Promise<() => void>;\n    prepareModelConfigurationChange(input: PrepareModelConfigurationChangeInput): Promise<ModelRenameFilePlan & Pick<SourceContractPlan, 'check' | 'viewChanges'>>;\n    validateModelRemoval(modelId: string, views: readonly SparkData.DataView[]): Promise<LowcodeDataSpaceModelRemovalFilePlan>;\n    validateSourceConfiguration(): Promise<() => void>;\n    validateSourceTransition(modelId: string, model: Pick<DesignSessionFormalModel, 'sourceType' | 'sourceName'>): Promise<() => void>;\n    validateSourceRemovals(modelId: string, ids: readonly string[], contract?: SourceContractChange): Promise<() => void>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "targetId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "metadataDataSet",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "options",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "assertLive",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertOwner",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertMetadataClean",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "invalidate",
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "unknown",
+                    "name": "{\n        preserveModelInputs?: boolean;\n    }"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "commandGate",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "DesignSessionCommandGate",
+                "sourcePath": "src/platform-adapters/data-space/model-source/data-space-definition-save.ts"
+              }
+            },
+            {
+              "name": "getModelEdits",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Map",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "reference",
+                    "name": "ModelEditSession",
+                    "sourcePath": "src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-edit-session.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getArrayEdits",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Map",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "reference",
+                    "name": "ArrayEditHandle",
+                    "sourcePath": "src/platform-adapters/data-space/model-source/array/lowcode-data-space-array-session.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getModelRenames",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Map",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "reference",
+                    "name": "ModelRenameHandle",
+                    "sourcePath": "src/platform-adapters/data-space/model-source/rename/lowcode-data-space-model-rename-session.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getModelRemovals",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Map",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "reference",
+                    "name": "ModelRemoveHandle",
+                    "sourcePath": "src/platform-adapters/data-space/model-source/removal/lowcode-data-space-model-remove-session.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getFieldEdits",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Map",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "reference",
+                    "name": "FieldEditSession",
+                    "sourcePath": "src/platform-adapters/data-space/model-source/field/lowcode-data-space-field-edit-session.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getSourceInputs",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Map",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "reference",
+                    "name": "SourceInputHandle",
+                    "sourcePath": "src/platform-adapters/data-space/model-source/source/lowcode-data-space-source-input-session.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getModelSources",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Map",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "reference",
+                    "name": "ModelSourceEditHandle",
+                    "sourcePath": "src/platform-adapters/data-space/model-source/source/lowcode-data-space-model-source-edit-session.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getModelCreate",
+              "parameters": [],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "ModelCreateHandle",
+                    "sourcePath": "src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-create-session.ts"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "setModelCreate",
+              "parameters": [
+                {
+                  "name": "value",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "reference",
+                        "name": "ModelCreateHandle",
+                        "sourcePath": "src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-create-session.ts"
+                      },
+                      {
+                        "type": "literal",
+                        "value": null
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "validateModelViewConfiguration",
+              "parameters": [
+                {
+                  "name": "model",
+                  "type": {
+                    "type": "reference",
+                    "name": "DesignSessionFormalModel",
+                    "sourcePath": "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design-types.ts"
+                  }
+                },
+                {
+                  "name": "configuration",
+                  "type": {
+                    "type": "reference",
+                    "name": "ScenarioViewConfig"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                },
+                {
+                  "name": "validateViews",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "validateArrayDefinition",
+              "parameters": [
+                {
+                  "name": "change",
+                  "type": {
+                    "type": "reference",
+                    "name": "ArrayDefinitionChange",
+                    "sourcePath": "src/platform-adapters/data-space/model-source/array/lowcode-data-space-array-session.ts"
+                  }
+                },
+                {
+                  "name": "views",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly SparkData.DataView[]"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "prepareModelConfigurationChange",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "PrepareModelConfigurationChangeInput",
+                    "sourcePath": "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intersection",
+                    "types": [
+                      {
+                        "type": "reference",
+                        "name": "ModelRenameFilePlan",
+                        "sourcePath": "src/platform-adapters/data-space/model-source/rename/lowcode-data-space-model-rename-session.ts"
+                      },
+                      {
+                        "type": "reference",
+                        "name": "Pick",
+                        "typeArguments": [
+                          {
+                            "type": "reference",
+                            "name": "SourceContractPlan",
+                            "sourcePath": "src/platform-adapters/data-space/model-source/source/lowcode-data-space-model-source-edit-session.ts"
+                          },
+                          {
+                            "type": "union",
+                            "types": [
+                              {
+                                "type": "literal",
+                                "value": "check"
+                              },
+                              {
+                                "type": "literal",
+                                "value": "viewChanges"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "name": "validateModelRemoval",
+              "parameters": [
+                {
+                  "name": "modelId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "views",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly SparkData.DataView[]"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "LowcodeDataSpaceModelRemovalFilePlan",
+                    "sourcePath": "src/platform-adapters/data-space/model-source/removal/lowcode-data-space-model-remove-session.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "validateSourceConfiguration",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "validateSourceTransition",
+              "parameters": [
+                {
+                  "name": "modelId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "model",
+                  "type": {
+                    "type": "reference",
+                    "name": "Pick",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "DesignSessionFormalModel",
+                        "sourcePath": "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design-types.ts"
+                      },
+                      {
+                        "type": "union",
+                        "types": [
+                          {
+                            "type": "literal",
+                            "value": "sourceType"
+                          },
+                          {
+                            "type": "literal",
+                            "value": "sourceName"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "validateSourceRemovals",
+              "parameters": [
+                {
+                  "name": "modelId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "ids",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly string[]"
+                  }
+                },
+                {
+                  "name": "contract",
+                  "type": {
+                    "type": "reference",
+                    "name": "SourceContractChange",
+                    "sourcePath": "src/platform-adapters/data-space/model-source/source/lowcode-data-space-model-source-edit-session.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

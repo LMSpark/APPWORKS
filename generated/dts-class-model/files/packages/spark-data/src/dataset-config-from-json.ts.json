@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:dataset-config-from-json",
+    "sourcePath": "packages/spark-data/src/dataset-config-from-json.ts",
+    "sourceFile": "packages/spark-data/src/dataset-config-from-json.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "dataset-config-from-json",
+    "jsdoc": "@module @spark-appworks/spark-data:dataset-config-from-json\n职责：从 JSON / 运行时计划归一化 DataSet 构造配置。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "DataSetConfig"
+    ]
+  },
+  "$defs": {
+    "DataSetConfig": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetConfig",
+      "properties": {
+        "dataSetName": {
+          "type": "string"
+        },
+        "scenarioId": {
+          "type": "string"
+        },
+        "tables": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "$ref": "types/table-metadata.ts.json#/$defs/TableMetadata"
+          }
+        },
+        "schemaVersion": {
+          "type": "number"
+        },
+        "resourceRelations": {
+          "type": "array",
+          "items": {
+            "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelationInput"
+          }
+        },
+        "viewCascades": {
+          "type": "array",
+          "items": {
+            "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascade"
+          }
+        },
+        "version": {
+          "type": "number"
+        },
+        "pageId": {
+          "type": "string"
+        },
+        "saveChanges": {
+          "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesConfig"
+        },
+        "layout": {
+          "$ref": "types/request-state-and-dataset-meta.ts.json#/$defs/DataSetLayoutMetadata"
+        }
+      },
+      "required": [
+        "dataSetName",
+        "tables"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-02T16:58:20.394Z",
+  "models": {
+    "DataSetConfig": {
+      "name": "DataSetConfig",
+      "jsdoc": "Data Set Config 的配置结构。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    /** data Set Name 名称。 */\n    dataSetName: string;\n    /** SPARK 场景身份。 */\n    scenarioId?: string | undefined;\n    /** tables 字段。 */\n    tables: Record<string, TableMetadata>;\n    /** schema Version 字段。 */\n    schemaVersion?: number | undefined;\n    /** table Relations 字段。 */\n    resourceRelations?: DataResourceRelationInput[] | undefined;\n    /** view Dependencies 字段。 */\n    viewCascades?: DataViewCascade[] | undefined;\n    /** version 字段。 */\n    version?: number | undefined;\n    /** page Id 标识。 */\n    pageId?: string | undefined;\n    /** save Changes 字段。 */\n    saveChanges?: DataSetSaveChangesConfig | undefined;\n    /** layout 字段。 */\n    layout?: DataSetMetadata['layout'] | undefined;\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "dataSetName",
+              "jsdoc": "data Set Name 名称。",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "scenarioId",
+              "jsdoc": "SPARK 场景身份。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "tables",
+              "jsdoc": "tables 字段。",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "schemaVersion",
+              "jsdoc": "schema Version 字段。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "resourceRelations",
+              "jsdoc": "table Relations 字段。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "viewCascades",
+              "jsdoc": "view Dependencies 字段。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "version",
+              "jsdoc": "version 字段。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "pageId",
+              "jsdoc": "page Id 标识。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "saveChanges",
+              "jsdoc": "save Changes 字段。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "layout",
+              "jsdoc": "layout 字段。",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -20,7 +20,7 @@
       "title": "DataViewFieldCascadeBinding",
       "properties": {
         "definition": {
-          "$ref": "../../types.ts.json#/$defs/DataViewFieldCascade"
+          "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewFieldCascade"
         }
       },
       "additionalProperties": false,
@@ -32,7 +32,7 @@
               "$ref": "../../dataset.ts.json#/$defs/DataSet"
             },
             "definition": {
-              "$ref": "../../types.ts.json#/$defs/DataViewFieldCascade"
+              "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewFieldCascade"
             }
           },
           "additionalProperties": false
@@ -62,7 +62,7 @@
               "type": "string"
             },
             "event": {
-              "$ref": "../../types.ts.json#/$defs/DataViewEditingFieldChangeEvent"
+              "$ref": "../../types/request-and-data-source.ts.json#/$defs/DataViewEditingFieldChangeEvent"
             }
           },
           "additionalProperties": false
@@ -163,7 +163,7 @@
             },
             "evaluate": {
               "type": "object",
-              "title": "(current: unknown, rows: readonly DataRow[]) => {\n            status: \"valid\" | \"empty\" | \"invalid\";\n            retained: unknown;\n            hasRetained: boolean;\n        }"
+              "title": "(current: unknown, rows: readonly DataRow[]) => {\n            status: \"empty\" | \"valid\" | \"invalid\";\n            retained: unknown;\n            hasRetained: boolean;\n        }"
             }
           },
           "required": [
@@ -345,7 +345,7 @@
               "parameters": [],
               "type": {
                 "type": "unknown",
-                "name": "{\n        view: DataView;\n        fields: string[];\n        isCurrent: () => boolean;\n        evaluate: (current: unknown, rows: readonly DataRow[]) => {\n            status: \"valid\" | \"empty\" | \"invalid\";\n            retained: unknown;\n            hasRetained: boolean;\n        };\n    }"
+                "name": "{\n        view: DataView;\n        fields: string[];\n        isCurrent: () => boolean;\n        evaluate: (current: unknown, rows: readonly DataRow[]) => {\n            status: \"empty\" | \"valid\" | \"invalid\";\n            retained: unknown;\n            hasRetained: boolean;\n        };\n    }"
               }
             }
           ]

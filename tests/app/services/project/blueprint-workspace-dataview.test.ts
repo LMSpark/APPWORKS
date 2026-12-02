@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest'
 import {DataSet, DataSpaceApiError, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
-import {BlueprintWorkspaceDataView} from '@/services/project/blueprint-workspace-dataview'
+import {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace-dataview'
 
 const PROJECT='APP-1'
 const FIELDS=['rowid','SysId','prowid','FunOrderValue','name','FunName','funCode','conid','conType','NavigationUrl',

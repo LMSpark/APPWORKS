@@ -43,7 +43,7 @@
               "type": "null"
             },
             {
-              "$ref": "../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           ]
         },
@@ -161,7 +161,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -174,7 +174,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -186,7 +186,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -254,7 +254,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -267,7 +267,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -279,7 +279,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false

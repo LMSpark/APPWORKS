@@ -50,13 +50,13 @@
           "additionalProperties": false
         },
         "method.getCrudConfig.return": {
-          "$ref": "../../types.ts.json#/$defs/CrudOperationConfig"
+          "$ref": "../../types/column-and-table.ts.json#/$defs/CrudOperationConfig"
         },
         "method.list.params": {
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "../../types.ts.json#/$defs/QueryParams"
+              "$ref": "../../types/view-and-query.ts.json#/$defs/QueryParams"
             }
           },
           "additionalProperties": false
@@ -83,7 +83,7 @@
           "type": "object",
           "properties": {
             "data": {
-              "$ref": "../../types.ts.json#/$defs/DataRow"
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -106,7 +106,7 @@
               ]
             },
             "data": {
-              "$ref": "../../types.ts.json#/$defs/DataRow"
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
             },
             "options": {
               "type": "object",
@@ -159,7 +159,7 @@
             "items": {
               "type": "array",
               "items": {
-                "$ref": "../../types.ts.json#/$defs/DataRow"
+                "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
               }
             }
           },
@@ -175,7 +175,7 @@
             "items": {
               "type": "array",
               "items": {
-                "$ref": "../../types.ts.json#/$defs/DataRow"
+                "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
               }
             }
           },
@@ -226,7 +226,7 @@
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "../../types.ts.json#/$defs/QueryParams"
+              "$ref": "../../types/view-and-query.ts.json#/$defs/QueryParams"
             }
           },
           "additionalProperties": false

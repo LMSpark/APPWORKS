@@ -1074,7 +1074,7 @@
           "type": "object",
           "properties": {
             "options": {
-              "$ref": "../view-design/lowcode-data-space-view-design.ts.json#/$defs/SessionLoadOptions"
+              "$ref": "../view-design/lowcode-data-space-view-design-types.ts.json#/$defs/SessionLoadOptions"
             }
           },
           "additionalProperties": false

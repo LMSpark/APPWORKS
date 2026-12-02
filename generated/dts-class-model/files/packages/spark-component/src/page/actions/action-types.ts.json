@@ -98,7 +98,7 @@
         "method.getCurrentRow.return": {
           "anyOf": [
             {
-              "$ref": "../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             },
             {
               "type": "null"
@@ -131,7 +131,7 @@
       "title": "ActionExecutionScope",
       "properties": {
         "row": {
-          "$ref": "../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+          "$ref": "../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
         },
         "index": {
           "type": "number"
@@ -2117,7 +2117,7 @@
         "views": {
           "type": "array",
           "items": {
-            "$ref": "../../../../spark-data/src/types.ts.json#/$defs/DataSetSaveChangesViewSelector"
+            "$ref": "../../../../spark-data/src/types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesViewSelector"
           }
         }
       },
@@ -2416,7 +2416,7 @@
         "method.getDataSet.return": {
           "anyOf": [
             {
-              "$ref": "../../../../spark-data/src/types.ts.json#/$defs/DataSetContract"
+              "$ref": "../../../../spark-data/src/types/request-and-data-source.ts.json#/$defs/DataSetContract"
             },
             {
               "type": "null"

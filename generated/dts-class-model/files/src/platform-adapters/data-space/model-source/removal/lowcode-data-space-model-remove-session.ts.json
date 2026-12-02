@@ -32,7 +32,7 @@
           "type": "string"
         },
         "row": {
-          "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+          "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
         },
         "snapshot": {
           "type": "string"

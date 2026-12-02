@@ -286,7 +286,7 @@
             "inherited": {
               "type": "array",
               "items": {
-                "$ref": "../../../spark-data/src/types.ts.json#/$defs/DataResourceRelation"
+                "$ref": "../../../spark-data/src/types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
               }
             }
           },
@@ -295,7 +295,7 @@
         "method.resolveResourceRelations.return": {
           "type": "array",
           "items": {
-            "$ref": "../../../spark-data/src/types.ts.json#/$defs/DataResourceRelation"
+            "$ref": "../../../spark-data/src/types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
           }
         },
         "method.resolveResourceRelationEndpoints.params": {

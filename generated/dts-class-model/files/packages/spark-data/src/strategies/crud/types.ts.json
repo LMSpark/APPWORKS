@@ -46,7 +46,7 @@
         },
         "data": true,
         "result": {
-          "$ref": "../../types.ts.json#/$defs/CrudResult"
+          "$ref": "../../types/view-and-query.ts.json#/$defs/CrudResult"
         },
         "cancelled": {
           "enum": [
@@ -84,7 +84,7 @@
         },
         "data": true,
         "result": {
-          "$ref": "../../types.ts.json#/$defs/CrudResult"
+          "$ref": "../../types/view-and-query.ts.json#/$defs/CrudResult"
         }
       },
       "required": [

@@ -3,7 +3,7 @@
  * 职责：按正式发布身份为审定、知识和配置业务页准备业务宿主。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
-import {resolveExecutionProjectId} from '@/services/application-scope'
+import {resolveExecutionProjectId} from '@/platform-adapters/application-scope'
 import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
 import {captureContentAuthoringSession} from '../../model/content-authoring-host'
 import type {ContentAuthoringRoute} from './content-authoring-target'

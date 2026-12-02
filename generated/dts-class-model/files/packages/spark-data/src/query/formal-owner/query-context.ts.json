@@ -417,7 +417,7 @@
         "columns": {
           "type": "array",
           "items": {
-            "$ref": "../../types.ts.json#/$defs/DataColumn"
+            "$ref": "../../types/column-and-table.ts.json#/$defs/DataColumn"
           }
         },
         "newRowFields": {
@@ -491,7 +491,7 @@
         "columns": {
           "type": "array",
           "items": {
-            "$ref": "../../types.ts.json#/$defs/DataColumn"
+            "$ref": "../../types/column-and-table.ts.json#/$defs/DataColumn"
           }
         },
         "resultPrimaryKey": {
@@ -638,7 +638,7 @@
               "$ref": "#/$defs/DataSpaceRow"
             },
             "identity": {
-              "$ref": "../../data-view.ts.json#/$defs/DataViewNewRowIdentity"
+              "$ref": "../../data-view-public-types.ts.json#/$defs/DataViewNewRowIdentity"
             }
           },
           "additionalProperties": false

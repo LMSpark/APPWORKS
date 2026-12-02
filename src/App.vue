@@ -139,12 +139,12 @@ import {
   lowcodeRequestHeaders,
   readLowcodePrincipal,
 } from '@/platform-adapters/lowcode-http'
-import { resetAppProjectWorkspace } from '@/services/project/project-shell'
+import { resetAppProjectWorkspace } from '@/platform-adapters/project/project-shell'
 import {
   registerShellNavRootListener,
   reloadAndSyncNavigation,
   syncCommittedNavigationFromRouter,
-} from '@/services/project/project-shell'
+} from '@/platform-adapters/project/project-shell'
 import AppLayout from '@/layout/AppLayout.vue'
 import AppHeader from '@/layout/AppHeader.vue'
 import AppBreadcrumb from '@/layout/AppBreadcrumb.vue'
@@ -156,7 +156,7 @@ import NavContextSelector from '@/layout/NavContextSelector.vue'
 import ThemeConfigurator from '@/layout/ThemeConfigurator.vue'
 import { onPageConfigChange, type FileChangeEvent } from '@/services/sse-events'
 import { loadProjectUiSettings, saveProjectUiSettings } from '@/services/project/project-settings'
-import { APPLICATION_CATALOG_PROJECT_ID, PLATFORM_PATH_PREFIX, buildApplicationPath, buildApplicationRootPath, parseApplicationPathScope, stripApplicationPath } from '@/services/application-scope'
+import { APPLICATION_CATALOG_PROJECT_ID, PLATFORM_PATH_PREFIX, buildApplicationPath, buildApplicationRootPath, parseApplicationPathScope, stripApplicationPath } from '@/platform-adapters/application-scope'
 import { lowcodePlatformNavigation } from '@/platform-adapters/system-navigation'
 import { getPublicPaths } from '@/registries/vue-page-registry'
 

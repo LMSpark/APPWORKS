@@ -119,7 +119,7 @@
                 "type": "object",
                 "properties": {
                   "original": {
-                    "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+                    "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
                   },
                   "patch": {
                     "type": "object",

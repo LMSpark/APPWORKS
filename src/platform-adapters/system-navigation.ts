@@ -5,7 +5,7 @@
  */
 import type {RuntimeNavigation, RuntimeNavigationItem} from '@spark-appworks/spark-app'
 import {getVuePageOptions, type PageScope, type VuePageOption} from '@/registries/vue-page-registry'
-import {APPLICATION_CATALOG_PROJECT_ID} from '@/services/application-scope'
+import {APPLICATION_CATALOG_PROJECT_ID} from '@/platform-adapters/application-scope'
 
 type MenuScope = Exclude<PageScope, 'public'>
 

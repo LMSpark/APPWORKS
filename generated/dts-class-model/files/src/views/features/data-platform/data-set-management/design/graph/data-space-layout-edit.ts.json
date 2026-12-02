@@ -112,7 +112,7 @@
           "type": "object",
           "properties": {
             "session": {
-              "$ref": "../../../../../../platform-adapters/data-space/view-design/lowcode-data-space-view-design.ts.json#/$defs/LowcodeDataSpaceDesignSession"
+              "$ref": "../../../../../../platform-adapters/data-space/view-design/lowcode-data-space-design-session.ts.json#/$defs/LowcodeDataSpaceDesignSession"
             }
           },
           "additionalProperties": false

@@ -1,0 +1,194 @@
+import type { ComputedRef, Ref, ShallowRef } from 'vue'
+import type { DataView } from '@spark-appworks/spark-data'
+import * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
+import { lowcodeApi } from '@/platform-adapters/lowcode-http'
+import type { StatusMessage } from './dev-state-shared'
+import {
+  definitionViews,
+  scenarioHistoryViews,
+  scenarioHistoryViewsFingerprint,
+  assertScenarioHistoryViewsCurrent,
+} from './dev-state-scenario-helpers'
+
+export type DevStateScenarioDocumentOptions = Readonly<{
+  scenarioDefinitionDocument: ShallowRef<ProjectBlueprintDomain.ScenarioDefinitionDocument | null>
+  scenarioDefinitionRevision: Ref<number>
+  pageDataError: Ref<string | null>
+  scenarioLoad: { value: number }
+  persistedDataSpaceId: ComputedRef<string>
+  sceneBindingPending: ComputedRef<boolean>
+  selectedNode: ComputedRef<ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null>
+  currentEditor: ShallowRef<ProjectBlueprintDomain.ProjectWorkspace>
+  addStatus: (text: string, type?: StatusMessage['type']) => void
+}>
+
+export function createDevStateScenarioDocumentApi(options: DevStateScenarioDocumentOptions) {
+  let releaseScenarioDocument = () => {}
+
+  function installScenarioDocument(document: ProjectBlueprintDomain.ScenarioDefinitionDocument | null): void {
+    releaseScenarioDocument()
+    options.scenarioDefinitionDocument.value?.dispose()
+    options.scenarioDefinitionDocument.value = document
+    const views = document ? scenarioHistoryViews(document) : []
+    const changed = () => { options.scenarioDefinitionRevision.value++ }
+    const events = ['editingChanged', 'editingDiscarded', 'rowsChanged', 'mutatingChanged'] as const
+    for (const view of views) for (const event of events) view.events.on(event, changed)
+    releaseScenarioDocument = () => { for (const view of views) for (const event of events) view.events.off(event, changed) }
+    changed()
+  }
+
+  function selectedScenarioMatches(id: string): boolean {
+    return options.persistedDataSpaceId.value === id && !options.sceneBindingPending.value
+  }
+
+  async function loadSelectedScenarioViews(forceReload = false): Promise<void> {
+    const scenarioId = options.persistedDataSpaceId.value
+    const generation = ++options.scenarioLoad.value
+    options.pageDataError.value = null
+    const previous = options.scenarioDefinitionDocument.value
+    if (previous?.scenarioId !== scenarioId && options.currentEditor.value.hasPendingScenarioVersionAttempt) {
+      throw new Error('SCENARIO_VIEW_VERSION_UNKNOWN: 原场景快照结果未核验，不能切换或释放其定义owner')
+    }
+    if (!scenarioId || options.sceneBindingPending.value) { installScenarioDocument(null); return }
+    const workspace = options.currentEditor.value
+    if (!forceReload && previous?.scenarioId === scenarioId && workspace.getScenarioDefinitions(scenarioId) === previous.dataSet) return
+    if (forceReload && previous?.isDirty) throw new Error('SCENARIO_VIEW_UNSAVED: 请先保存或撤销当前定义修改')
+    installScenarioDocument(null)
+    try {
+      const dataSet = await workspace.loadScenarioDefinitions({ scenarioId })
+      if (generation !== options.scenarioLoad.value || options.currentEditor.value !== workspace || !selectedScenarioMatches(scenarioId)) return
+      if (forceReload) {
+        const source = dataSet.getView('DataViewDefinition')
+        if (!source) throw new Error('SCENARIO_DOCUMENT_IDENTITY: 正式元数据缺少定义视图')
+        const snapshot = await source.previewSource()
+        if (snapshot.version !== null) await source.adoptSource(snapshot)
+        for (const name of Object.keys(ProjectBlueprintDomain.ScenarioDefinitionRecords.resources)) {
+          const view = dataSet.getView(name)
+          if (!view) throw new Error('SCENARIO_DOCUMENT_IDENTITY: 正式元数据缺少定义视图')
+          await view.refresh()
+        }
+      }
+      const document = await ProjectBlueprintDomain.ScenarioDefinitionDocument.open(dataSet, scenarioId)
+      if (generation !== options.scenarioLoad.value || options.currentEditor.value !== workspace || !selectedScenarioMatches(scenarioId)) { document.dispose(); return }
+      installScenarioDocument(document)
+    } catch (error) {
+      if (generation === options.scenarioLoad.value && options.currentEditor.value === workspace && selectedScenarioMatches(scenarioId)) {
+        options.pageDataError.value = `场景 ${scenarioId} 视图配置加载失败: ${String(error)}`
+      }
+      throw error
+    }
+  }
+
+  async function createSelectedScenarioViews(): Promise<void> {
+    const scenarioId = options.persistedDataSpaceId.value
+    const nodeId = options.selectedNode.value?.nodeId
+    if (options.sceneBindingPending.value) throw new Error('场景绑定尚未正式保存并回读，不能创建场景视图')
+    if (!scenarioId || !nodeId) throw new Error('请先绑定现有业务场景')
+    const document = options.scenarioDefinitionDocument.value
+    if (document?.scenarioId !== scenarioId || document.isPersisted || document.isDirty) throw new Error('请先加载尚无配置的正式场景')
+    const modelView = document.dataSet.getView('Base_DataModel')
+    if (!modelView) throw new Error('正式模型目录尚未加载')
+    const models = modelView.rows
+    if (models.length === 0) throw new Error('当前场景没有正式模型，不能创建视图草稿')
+    const tables: Record<string, unknown> = {}
+    for (const model of models) {
+      const id = model['rowid'], name = model['Name']
+      if (model['dataSetId'] !== scenarioId || modelView.fieldAccess(model, 'rowid').read !== 'visible' || modelView.fieldAccess(model, 'Name').read !== 'visible'
+        || typeof id !== 'string' || !id.trim() || typeof name !== 'string' || !name.trim() || Object.hasOwn(tables, name)) throw new Error('正式模型标识或 Name 不可读、无效或重复')
+      Object.defineProperty(tables, name, { enumerable: true, value: { modelBinding: { modelId: id, modelName: name }, views: { default: {} } } })
+    }
+    await document.setText(JSON.stringify({ ...JSON.parse(document.getText()), tables }))
+    options.scenarioDefinitionRevision.value++
+    options.pageDataError.value = null
+    options.addStatus('已按正式模型新建场景视图草稿，请检查并保存', 'info')
+  }
+
+  /** 版本请求绑定实际工作区、节点与共享文件，迟到结果不能落入新的选择。 */
+  function captureScenarioVersionTarget() {
+    const workspace = options.currentEditor.value
+    const file = options.scenarioDefinitionDocument.value
+    const nodeId = options.selectedNode.value?.nodeId
+    const token = lowcodeApi.readRequestScope().token
+    if (options.sceneBindingPending.value) throw new Error('场景绑定尚未正式保存并回读，不能操作场景设计器')
+    if (!file || !selectedScenarioMatches(file.scenarioId)) throw new Error('场景视图文件尚未加载或选择已切换')
+    const assertCurrent = (): void => {
+      if (options.currentEditor.value !== workspace || options.scenarioDefinitionDocument.value !== file || options.selectedNode.value?.nodeId !== nodeId
+        || !selectedScenarioMatches(file.scenarioId) || lowcodeApi.readRequestScope().token !== token) {
+        throw new Error('SCENARIO_VIEW_SCOPE_STALE: 场景版本目标已切换')
+      }
+    }
+    const source = definitionViews(file).find(view => view.tableName === 'DataViewDefinition')
+    if (!source) throw new Error('正式定义视图缺失')
+    return { document: file, source, scenarioId: file.scenarioId, assertCurrent }
+  }
+
+  async function writeScenarioViewText(text: string): Promise<void> {
+    const target = captureScenarioVersionTarget()
+    await target.document.setText(text)
+    target.assertCurrent(); options.scenarioDefinitionRevision.value++; options.pageDataError.value = null
+  }
+
+  async function saveScenarioViewText(): Promise<string | undefined> {
+    const target = captureScenarioVersionTarget()
+    const result = await target.document.dataSet.saveChanges({ views: target.document.viewSelectors })
+    target.assertCurrent()
+    if (!result.success) throw result.error ?? new Error(result.message ?? '场景定义保存失败')
+    const receipt = result.data
+    if (!receipt || receipt.createdCount + receipt.savedCount + receipt.deletedCount === 0) throw Error('缺少场景定义保存回执')
+    options.scenarioDefinitionRevision.value++
+    return receipt.followUpError?.message
+  }
+
+  async function listScenarioVersions(): ReturnType<DataView['listSourceVersions']> {
+    const target = captureScenarioVersionTarget()
+    const versions = await target.source.listSourceVersions()
+    target.assertCurrent()
+    return versions
+  }
+
+  async function previewScenarioVersion(version: string | number): Promise<string> {
+    const target = captureScenarioVersionTarget()
+    const text = await target.source.previewSourceVersion(version)
+    target.assertCurrent()
+    return text
+  }
+
+  async function createScenarioVersion(): Promise<void> {
+    const target = captureScenarioVersionTarget()
+    await target.source.createSourceVersion()
+    target.assertCurrent()
+  }
+
+  async function restoreScenarioVersion(version: string | number, previewText: string): Promise<void> {
+    const target = captureScenarioVersionTarget()
+    const views = scenarioHistoryViews(target.document)
+    const baseline = scenarioHistoryViewsFingerprint(views)
+    const hasChanges = () => target.document.isDirty || views.some(view =>
+      view.hasUnconfirmedSave || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())
+    if (hasChanges()) throw new Error('SCENARIO_VIEW_UNSAVED: 请先处理当前定义修改')
+    const current = target.document.getText()
+    const verified = await target.source.previewSourceVersion(version)
+    target.assertCurrent()
+    assertScenarioHistoryViewsCurrent(target.document, views, baseline)
+    if (verified !== previewText) throw new Error('SCENARIO_VIEW_PREVIEW_CHANGED: 快照与预览不一致')
+    if (hasChanges() || target.document.getText() !== current) throw new Error('SCENARIO_VIEW_UNSAVED: 预览期间定义已改变')
+    await target.document.setText(verified)
+    target.assertCurrent()
+    assertScenarioHistoryViewsCurrent(target.document, views)
+    options.scenarioDefinitionRevision.value++
+    options.pageDataError.value = null
+    options.addStatus('已将所选历史快照恢复到定义草稿，请检查并显式保存', 'info')
+  }
+
+  return {
+    installScenarioDocument,
+    loadSelectedScenarioViews,
+    createSelectedScenarioViews,
+    writeScenarioViewText,
+    saveScenarioViewText,
+    listScenarioVersions,
+    previewScenarioVersion,
+    createScenarioVersion,
+    restoreScenarioVersion,
+  }
+}

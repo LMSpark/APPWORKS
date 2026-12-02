@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/data-space/model-source/source/lowcode-data-space-model-source-edit-host-helpers",
+    "sourcePath": "src/platform-adapters/data-space/model-source/source/lowcode-data-space-model-source-edit-host-helpers.ts",
+    "sourceFile": "src/platform-adapters/data-space/model-source/source/lowcode-data-space-model-source-edit-host-helpers.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/data-space/model-source/source/lowcode-data-space-model-source-edit-host-helpers",
+    "jsdoc": "app 的 platform-adapters/data-space/model-source/source/lowcode-data-space-model-source-edit-host-helpers 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+    "jsdocSource": "inferred",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-02T14:12:28.882Z",
+  "models": {}
+}

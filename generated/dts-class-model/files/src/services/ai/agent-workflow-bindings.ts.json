@@ -48,7 +48,7 @@
           "title": "(context: { moduleInstanceId: string; }) => ProjectWorkspace"
         },
         "blueprintDataView": {
-          "$ref": "../project/blueprint-workspace-dataview.ts.json#/$defs/BlueprintWorkspaceDataView"
+          "$ref": "../../platform-adapters/project/blueprint-workspace-dataview.ts.json#/$defs/BlueprintWorkspaceDataView"
         },
         "getDataViewCompletionResult": {
           "type": "object",

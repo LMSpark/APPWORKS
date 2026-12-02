@@ -2,7 +2,7 @@
  * @module app:lowcode/resources/semi-structured/excel-import/resource
  */
 import type {DataSet} from '@spark-appworks/spark-data'
-import {APPLICATION_CATALOG_PROJECT_ID} from '@/services/application-scope'
+import {APPLICATION_CATALOG_PROJECT_ID} from '@/platform-adapters/application-scope'
 import {lowcodeApi} from '../../../lowcode-http'
 import {loadLowcodeRuntimeScenario} from '../../../data-space/lowcode-data-space-runtime'
 import {validateExcelTransformRule} from './transform/validation'

@@ -75,7 +75,7 @@
               "$ref": "../../dataset.ts.json#/$defs/DataSet"
             },
             "cascade": {
-              "$ref": "../../types.ts.json#/$defs/DataViewQueryCascade"
+              "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewQueryCascade"
             }
           },
           "additionalProperties": false
@@ -101,7 +101,7 @@
         "method.parse.return": {
           "type": "array",
           "items": {
-            "$ref": "../../types.ts.json#/$defs/DataViewCascadeInputBinding"
+            "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascadeInputBinding"
           }
         },
         "method.validateAll.params": {
@@ -122,7 +122,7 @@
               "$ref": "../../dataset.ts.json#/$defs/DataSet"
             },
             "cascade": {
-              "$ref": "../../types.ts.json#/$defs/DataViewQueryCascade"
+              "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewQueryCascade"
             }
           },
           "additionalProperties": false
@@ -146,7 +146,7 @@
               }
             },
             "contextDefaults": {
-              "$ref": "../../types.ts.json#/$defs/DataViewQueryContext"
+              "$ref": "../../types/view-and-query.ts.json#/$defs/DataViewQueryContext"
             }
           },
           "additionalProperties": false

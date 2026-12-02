@@ -47,7 +47,7 @@
               "$ref": "../data-view.ts.json#/$defs/DataView"
             },
             "params": {
-              "$ref": "../types.ts.json#/$defs/QueryParams"
+              "$ref": "../types/view-and-query.ts.json#/$defs/QueryParams"
             }
           },
           "additionalProperties": false
@@ -62,7 +62,7 @@
             "expected": {
               "type": "array",
               "items": {
-                "$ref": "../types.ts.json#/$defs/DataViewFieldProjection"
+                "$ref": "../types/view-and-query.ts.json#/$defs/DataViewFieldProjection"
               }
             }
           },

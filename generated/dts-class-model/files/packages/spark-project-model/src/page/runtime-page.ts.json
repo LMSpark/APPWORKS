@@ -24,7 +24,7 @@
       "title": "PageScenarioInputs",
       "properties": {},
       "additionalProperties": {
-        "$ref": "../../../spark-data/src/types.ts.json#/$defs/DataViewQueryContext"
+        "$ref": "../../../spark-data/src/types/view-and-query.ts.json#/$defs/DataViewQueryContext"
       }
     },
     "PageRuntimeMode": {

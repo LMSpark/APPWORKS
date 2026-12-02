@@ -264,7 +264,7 @@
           "additionalProperties": false
         },
         "method.normalize.return": {
-          "$ref": "../types.ts.json#/$defs/DataResourceRelation"
+          "$ref": "../types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
         }
       }
     }

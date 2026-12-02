@@ -66,7 +66,7 @@
         "columns": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataColumn"
+            "$ref": "../../../../../packages/spark-data/src/types/column-and-table.ts.json#/$defs/DataColumn"
           }
         },
         "views": {
@@ -137,31 +137,31 @@
         },
         "executeQuery": {
           "type": "object",
-          "title": "(view: DataView, params: QueryParams) => Promise<Readonly<{ undefinedChanges?: \"clear\"; countReported?: boolean; nextPageAvailable?: boolean | undefined; hasPendingSavedRowPermissions?: boolean; ... 20 more ...; viewActionState(rowKey: unknown, available?: boolean): DataViewActionState; }>>"
+          "title": "(view: DataView, params: QueryParams) => Promise<DataViewQueryResult>"
         },
         "save": {
           "type": "object",
-          "title": "(command: Readonly<{ changes: readonly Readonly<{ identity: Readonly<{ scenarioId: string; metaName: string; resource?: Readonly<{ resourceType: string; resourceId: string; }>; }>; tableConfig?: Pick<TableMetadata, \"api\" | \"crudConfig\">; context: Readonly<...>; changes: Readonly<...>; recovery?: Readonly<...>; }>[];..."
+          "title": "(command: DataViewQuerySaveCommand) => Promise<DataViewQuerySaveReceipt[]>"
         },
         "hasUnconfirmedSave": {
           "type": "object",
-          "title": "(context: Readonly<{ undefinedChanges?: \"clear\"; countReported?: boolean; nextPageAvailable?: boolean | undefined; hasPendingSavedRowPermissions?: boolean; pendingSavedRowIds?: readonly unknown[]; ... 19 more ...; viewActionState(rowKey: unknown, available?: boolean): DataViewActionState; }>) => boolean"
+          "title": "(context: DataViewQueryResult) => boolean"
         },
         "acknowledgeSave": {
           "type": "object",
-          "title": "(context: Readonly<{ undefinedChanges?: \"clear\"; countReported?: boolean; nextPageAvailable?: boolean | undefined; hasPendingSavedRowPermissions?: boolean; pendingSavedRowIds?: readonly unknown[]; ... 19 more ...; viewActionState(rowKey: unknown, available?: boolean): DataViewActionState; }>) => undefined"
+          "title": "(context: DataViewQueryResult) => undefined"
         },
         "refreshSavedRowPermissions": {
           "type": "object",
-          "title": "(context: Readonly<{ undefinedChanges?: \"clear\"; countReported?: boolean; nextPageAvailable?: boolean | undefined; hasPendingSavedRowPermissions?: boolean; pendingSavedRowIds?: readonly unknown[]; ... 19 more ...; viewActionState(rowKey: unknown, available?: boolean): DataViewActionState; }>) => Promise<Readonly<...>>"
+          "title": "(context: DataViewQueryResult) => Promise<DataViewQueryResult>"
         },
         "appendQueryResult": {
           "type": "object",
-          "title": "(base: Readonly<{ undefinedChanges?: \"clear\"; countReported?: boolean; nextPageAvailable?: boolean | undefined; hasPendingSavedRowPermissions?: boolean; pendingSavedRowIds?: readonly unknown[]; ... 19 more ...; viewActionState(rowKey: unknown, available?: boolean): DataViewActionState; }>, addition: Readonly<...>) =..."
+          "title": "(base: DataViewQueryResult, addition: DataViewQueryResult) => DataViewQueryResult"
         },
         "abandonUnconfirmedSave": {
           "type": "object",
-          "title": "(context: Readonly<{ undefinedChanges?: \"clear\"; countReported?: boolean; nextPageAvailable?: boolean | undefined; hasPendingSavedRowPermissions?: boolean; pendingSavedRowIds?: readonly unknown[]; ... 19 more ...; viewActionState(rowKey: unknown, available?: boolean): DataViewActionState; }>) => void"
+          "title": "(context: DataViewQueryResult) => void"
         },
         "source": {
           "$ref": "../../../../../packages/spark-data/src/query/data-view-source.ts.json#/$defs/DataViewSourceAdapter"
@@ -180,7 +180,7 @@
         "changes": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataViewQuerySaveChange"
+            "$ref": "../../../../../packages/spark-data/src/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveChange"
           }
         }
       },
@@ -200,19 +200,19 @@
         "added": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataViewQueryRow"
+            "$ref": "../../../../../packages/spark-data/src/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
           }
         },
         "changed": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataViewQueryRow"
+            "$ref": "../../../../../packages/spark-data/src/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
           }
         },
         "deleted": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataViewQueryRow"
+            "$ref": "../../../../../packages/spark-data/src/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
           }
         },
         "changedFields": {
@@ -243,7 +243,7 @@
           }
         },
         "context": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataViewQueryResult"
+          "$ref": "../../../../../packages/spark-data/src/data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
         },
         "assertAcceptance": {
           "type": "object",
@@ -305,7 +305,7 @@
         "columns": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataColumn"
+            "$ref": "../../../../../packages/spark-data/src/types/column-and-table.ts.json#/$defs/DataColumn"
           }
         },
         "resultPrimaryKey": {
@@ -313,12 +313,12 @@
         },
         "childResult": {
           "type": "object",
-          "title": "(parent: Readonly<Record<string, unknown>> | null, modelName: string) => Readonly<{ undefinedChanges?: \"clear\"; countReported?: boolean; nextPageAvailable?: boolean | undefined; ... 21 more ...; viewActionState(rowKey: unknown, available?: boolean): DataViewActionState; }>"
+          "title": "(parent: DataViewQueryRow | null, modelName: string) => DataViewQueryResult"
         },
         "rows": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataViewQueryRow"
+            "$ref": "../../../../../packages/spark-data/src/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
           }
         },
         "total": {
@@ -326,23 +326,23 @@
         },
         "assertIdentity": {
           "type": "object",
-          "title": "(identity: Readonly<{ scenarioId: string; metaName: string; resource?: Readonly<{ resourceType: string; resourceId: string; }>; }>) => void"
+          "title": "(identity: DataViewQueryIdentity) => void"
         },
         "rowKey": {
           "type": "object",
-          "title": "(row: Readonly<Record<string, unknown>>) => unknown"
+          "title": "(row: DataViewQueryRow) => unknown"
         },
         "prepareNewRow": {
           "type": "object",
-          "title": "(row: Readonly<Record<string, unknown>>) => Record<string, unknown>"
+          "title": "(row: DataViewQueryRow) => Record<string, unknown>"
         },
         "newRowFieldAccess": {
           "type": "object",
-          "title": "(field: string) => Pick<Readonly<{ read: \"invisible\" | \"masked\" | \"visible\"; write: \"denied\" | \"allowed\"; component: \"hidden\" | \"readonly\" | \"editable\"; required: boolean; writeMode: \"required\" | \"editable\" | \"readonly\"; }>, \"read\" | \"write\" | \"required\">"
+          "title": "(field: string) => Pick<DataViewFieldAccess, \"read\" | \"write\" | \"required\">"
         },
         "prepareNewRowWithIdentity": {
           "type": "object",
-          "title": "(row: Readonly<Record<string, unknown>>, identity: DataViewNewRowIdentity) => Record<string, unknown>"
+          "title": "(row: DataViewQueryRow, identity: DataViewNewRowIdentity) => Record<string, unknown>"
         },
         "isFieldReadOnly": {
           "type": "object",
@@ -350,11 +350,11 @@
         },
         "fieldAccess": {
           "type": "object",
-          "title": "(rowKey: unknown, field: string) => Readonly<{ read: \"invisible\" | \"masked\" | \"visible\"; write: \"denied\" | \"allowed\"; component: \"hidden\" | \"readonly\" | \"editable\"; required: boolean; writeMode: \"required\" | \"editable\" | \"readonly\"; }>"
+          "title": "(rowKey: unknown, field: string) => DataViewFieldAccess"
         },
         "readFieldAccess": {
           "type": "object",
-          "title": "(row: Readonly<Record<string, unknown>>, field: string) => \"masked\" | \"invisible\" | \"visible\""
+          "title": "(row: DataViewQueryRow, field: string) => DataViewFieldAccess[\"read\"]"
         },
         "addActionState": {
           "type": "object",

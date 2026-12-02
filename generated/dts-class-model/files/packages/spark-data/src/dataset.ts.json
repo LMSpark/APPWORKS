@@ -10,77 +10,10 @@
     "jsdoc": "@module @spark-appworks/spark-data:dataset\n职责：持有单场景或本地数据表、多视图、资源关系及输入级联，协调订阅和保存。\n边界：场景身份只读，场景保存使用既有查询 owner 且不保证事务，多空间由 PageRuntime 持有。\nAI用途：解析视图、组织级联或保存场景内多个模型时确认数据集的不变量。",
     "jsdocSource": "source-file-jsdoc",
     "symbols": [
-      "DataSetSavePreflightError",
       "DataSet"
     ]
   },
   "$defs": {
-    "DataSetSavePreflightError": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataSetSavePreflightError",
-      "$defs": {
-        "constructor.params": {
-          "type": "object",
-          "properties": {
-            "cause": true
-          },
-          "additionalProperties": false
-        }
-      }
-    },
-    "DataSetConfig": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataSetConfig",
-      "properties": {
-        "dataSetName": {
-          "type": "string"
-        },
-        "scenarioId": {
-          "type": "string"
-        },
-        "tables": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": {
-            "$ref": "types.ts.json#/$defs/TableMetadata"
-          }
-        },
-        "schemaVersion": {
-          "type": "number"
-        },
-        "resourceRelations": {
-          "type": "array",
-          "items": {
-            "$ref": "types.ts.json#/$defs/DataResourceRelationInput"
-          }
-        },
-        "viewCascades": {
-          "type": "array",
-          "items": {
-            "$ref": "types.ts.json#/$defs/DataViewCascade"
-          }
-        },
-        "version": {
-          "type": "number"
-        },
-        "pageId": {
-          "type": "string"
-        },
-        "saveChanges": {
-          "$ref": "types.ts.json#/$defs/DataSetSaveChangesConfig"
-        },
-        "layout": {
-          "$ref": "types.ts.json#/$defs/DataSetLayoutMetadata"
-        }
-      },
-      "required": [
-        "dataSetName",
-        "tables"
-      ],
-      "additionalProperties": false
-    },
     "DataSet": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -96,13 +29,13 @@
         "resourceRelations": {
           "type": "array",
           "items": {
-            "$ref": "types.ts.json#/$defs/DataResourceRelation"
+            "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
           }
         },
         "viewCascades": {
           "type": "array",
           "items": {
-            "$ref": "types.ts.json#/$defs/DataViewCascade"
+            "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascade"
           }
         },
         "schemaVersion": {
@@ -118,14 +51,14 @@
           "type": "string"
         },
         "saveChangesConfig": {
-          "$ref": "types.ts.json#/$defs/DataSetSaveChangesConfig"
+          "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesConfig"
         },
         "layout": true,
         "_sharedHttpClient": {
           "$ref": "../../spark-utils/src/http/HttpClientBase.ts.json#/$defs/HttpClientBase"
         },
         "_appServices": {
-          "$ref": "types.ts.json#/$defs/DataSetAppServices"
+          "$ref": "types/request-and-data-source.ts.json#/$defs/DataSetAppServices"
         },
         "_pageRoute": true,
         "_activeViewSubs": {
@@ -134,7 +67,7 @@
             "type": "object",
             "properties": {
               "handlers": {
-                "$ref": "types.ts.json#/$defs/ViewChangeHandlers"
+                "$ref": "types/request-and-data-source.ts.json#/$defs/ViewChangeHandlers"
               },
               "unsubs": {
                 "type": "object",
@@ -184,7 +117,7 @@
           "type": "boolean"
         },
         "saveJournal": {
-          "$ref": "types.ts.json#/$defs/DataSetSaveJournal"
+          "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
         }
       },
       "required": [
@@ -206,7 +139,7 @@
           "type": "object",
           "properties": {
             "config": {
-              "$ref": "#/$defs/DataSetConfig"
+              "$ref": "dataset-config-from-json.ts.json#/$defs/DataSetConfig"
             }
           },
           "additionalProperties": false
@@ -242,7 +175,7 @@
           "type": "object",
           "properties": {
             "appServices": {
-              "$ref": "types.ts.json#/$defs/DataSetAppServices"
+              "$ref": "types/request-and-data-source.ts.json#/$defs/DataSetAppServices"
             }
           },
           "additionalProperties": false
@@ -289,7 +222,7 @@
           "type": "object",
           "properties": {
             "handlers": {
-              "$ref": "types.ts.json#/$defs/ViewChangeHandlers"
+              "$ref": "types/request-and-data-source.ts.json#/$defs/ViewChangeHandlers"
             }
           },
           "additionalProperties": false
@@ -339,7 +272,7 @@
         "method.getChildCascades.return": {
           "type": "array",
           "items": {
-            "$ref": "types.ts.json#/$defs/DataViewQueryCascade"
+            "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataViewQueryCascade"
           }
         },
         "method.getParentCascades.params": {
@@ -357,14 +290,14 @@
         "method.getParentCascades.return": {
           "type": "array",
           "items": {
-            "$ref": "types.ts.json#/$defs/DataViewQueryCascade"
+            "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataViewQueryCascade"
           }
         },
         "method.resolveCascadeFilter.params": {
           "type": "object",
           "properties": {
             "rel": {
-              "$ref": "types.ts.json#/$defs/DataViewQueryCascade"
+              "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataViewQueryCascade"
             }
           },
           "additionalProperties": false
@@ -391,7 +324,7 @@
         "method.getResourceChildRelations.return": {
           "type": "array",
           "items": {
-            "$ref": "types.ts.json#/$defs/DataResourceRelation"
+            "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
           }
         },
         "method.getResourceParentRelations.params": {
@@ -406,7 +339,7 @@
         "method.getResourceParentRelations.return": {
           "type": "array",
           "items": {
-            "$ref": "types.ts.json#/$defs/DataResourceRelation"
+            "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
           }
         },
         "method.replaceFromJson.params": {
@@ -415,7 +348,7 @@
             "json": {
               "anyOf": [
                 {
-                  "$ref": "types.ts.json#/$defs/DataSetMetadata"
+                  "$ref": "types/request-state-and-dataset-meta.ts.json#/$defs/DataSetMetadata"
                 },
                 {
                   "type": "object",
@@ -510,7 +443,7 @@
             "columns": {
               "type": "array",
               "items": {
-                "$ref": "types.ts.json#/$defs/DataColumn"
+                "$ref": "types/column-and-table.ts.json#/$defs/DataColumn"
               }
             }
           },
@@ -525,7 +458,7 @@
             "metadata": {
               "anyOf": [
                 {
-                  "$ref": "types.ts.json#/$defs/TableMetadata"
+                  "$ref": "types/table-metadata.ts.json#/$defs/TableMetadata"
                 },
                 {
                   "type": "object",
@@ -563,25 +496,25 @@
           "type": "object",
           "properties": {
             "selector": {
-              "$ref": "types.ts.json#/$defs/DataViewCascadeSelector"
+              "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascadeSelector"
             }
           },
           "additionalProperties": false
         },
         "method.getCascade.return": {
-          "$ref": "types.ts.json#/$defs/DataViewCascade"
+          "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascade"
         },
         "method.addResourceRelation.params": {
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "types.ts.json#/$defs/DataResourceRelationInput"
+              "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelationInput"
             }
           },
           "additionalProperties": false
         },
         "method.addResourceRelation.return": {
-          "$ref": "types.ts.json#/$defs/DataResourceRelation"
+          "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
         },
         "method.updateResourceRelation.params": {
           "type": "object",
@@ -612,13 +545,13 @@
               "additionalProperties": false
             },
             "updates": {
-              "$ref": "types.ts.json#/$defs/DataResourceRelation"
+              "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
             }
           },
           "additionalProperties": false
         },
         "method.updateResourceRelation.return": {
-          "$ref": "types.ts.json#/$defs/DataResourceRelation"
+          "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
         },
         "method.removeResourceRelation.params": {
           "type": "object",
@@ -656,34 +589,34 @@
           "type": "object",
           "properties": {
             "cascade": {
-              "$ref": "types.ts.json#/$defs/DataViewCascade"
+              "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascade"
             }
           },
           "additionalProperties": false
         },
         "method.addCascade.return": {
-          "$ref": "types.ts.json#/$defs/DataViewCascade"
+          "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascade"
         },
         "method.updateCascade.params": {
           "type": "object",
           "properties": {
             "selector": {
-              "$ref": "types.ts.json#/$defs/DataViewCascadeSelector"
+              "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascadeSelector"
             },
             "updates": {
-              "$ref": "types.ts.json#/$defs/DataViewCascade"
+              "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascade"
             }
           },
           "additionalProperties": false
         },
         "method.updateCascade.return": {
-          "$ref": "types.ts.json#/$defs/DataViewCascade"
+          "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascade"
         },
         "method.removeCascade.params": {
           "type": "object",
           "properties": {
             "selector": {
-              "$ref": "types.ts.json#/$defs/DataViewCascadeSelector"
+              "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascadeSelector"
             }
           },
           "additionalProperties": false
@@ -693,19 +626,19 @@
           "type": "object",
           "properties": {
             "address": {
-              "$ref": "types.ts.json#/$defs/DataViewFieldCascadeAddress"
+              "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataViewFieldCascadeAddress"
             }
           },
           "additionalProperties": false
         },
         "method.getFieldCascadeState.return": {
-          "$ref": "types.ts.json#/$defs/DataViewFieldCascadeState"
+          "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataViewFieldCascadeState"
         },
         "method.refreshFieldCascade.params": {
           "type": "object",
           "properties": {
             "address": {
-              "$ref": "types.ts.json#/$defs/DataViewFieldCascadeAddress"
+              "$ref": "types/resource-relation-and-cascade.ts.json#/$defs/DataViewFieldCascadeAddress"
             }
           },
           "additionalProperties": false
@@ -806,13 +739,13 @@
           "type": "object",
           "properties": {
             "options": {
-              "$ref": "types.ts.json#/$defs/DataSetSaveChangesOptions"
+              "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
             }
           },
           "additionalProperties": false
         },
         "method.prepareSaveJournal.return": {
-          "$ref": "types.ts.json#/$defs/DataSetSaveJournal"
+          "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
         },
         "method.prepareSaveJournalPhases.params": {
           "type": "object",
@@ -820,20 +753,20 @@
             "phases": {
               "type": "array",
               "items": {
-                "$ref": "types.ts.json#/$defs/DataSetSaveChangesOptions"
+                "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
               }
             }
           },
           "additionalProperties": false
         },
         "method.prepareSaveJournalPhases.return": {
-          "$ref": "types.ts.json#/$defs/DataSetSaveJournal"
+          "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
         },
         "method.cancelPreparedSaveJournal.params": {
           "type": "object",
           "properties": {
             "options": {
-              "$ref": "types.ts.json#/$defs/DataSetSaveChangesOptions"
+              "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
             },
             "batchId": {
               "type": [
@@ -845,7 +778,7 @@
           "additionalProperties": false
         },
         "method.cancelPreparedSaveJournal.return": {
-          "$ref": "types.ts.json#/$defs/DataSetSaveJournal"
+          "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
         },
         "method.abandonPreparedSaveJournal.params": {
           "type": "object",
@@ -857,7 +790,7 @@
           "additionalProperties": false
         },
         "method.abandonPreparedSaveJournal.return": {
-          "$ref": "types.ts.json#/$defs/DataSetSaveJournal"
+          "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
         },
         "method.releaseSettledSaveJournal.params": {
           "type": "object",
@@ -869,7 +802,7 @@
           "additionalProperties": false
         },
         "method.releaseSettledSaveJournal.return": {
-          "$ref": "types.ts.json#/$defs/DataSetSaveJournal"
+          "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
         },
         "method.settleConfirmedDetachedSaves.params": {
           "type": "object",
@@ -877,7 +810,7 @@
           "additionalProperties": false
         },
         "method.settleConfirmedDetachedSaves.return": {
-          "$ref": "types.ts.json#/$defs/DataSetSaveJournal"
+          "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
         },
         "method.verifySaveJournal.params": {
           "type": "object",
@@ -892,7 +825,7 @@
           "type": "object",
           "properties": {
             "options": {
-              "$ref": "types.ts.json#/$defs/DataSetSaveJournalReadOptions"
+              "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournalReadOptions"
             }
           },
           "additionalProperties": false
@@ -916,7 +849,7 @@
           "additionalProperties": false
         },
         "method.retainSaveJournalDraft.return": {
-          "$ref": "types.ts.json#/$defs/DataSetSaveJournal"
+          "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
         },
         "method.discardSaveJournalNotApplied.params": {
           "type": "object",
@@ -924,7 +857,7 @@
           "additionalProperties": false
         },
         "method.discardSaveJournalNotApplied.return": {
-          "$ref": "types.ts.json#/$defs/DataSetSaveJournal"
+          "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
         },
         "method.saveRecord.params": {
           "type": "object",
@@ -966,7 +899,7 @@
           "type": "object",
           "properties": {
             "options": {
-              "$ref": "types.ts.json#/$defs/DataSetSaveChangesOptions"
+              "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
             }
           },
           "additionalProperties": false
@@ -999,7 +932,7 @@
             "phases": {
               "type": "array",
               "items": {
-                "$ref": "types.ts.json#/$defs/DataSetSaveChangesOptions"
+                "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
               }
             }
           },
@@ -1035,7 +968,7 @@
           "type": "object",
           "properties": {
             "options": {
-              "$ref": "types.ts.json#/$defs/DataSetDiscardAndReloadOptions"
+              "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetDiscardAndReloadOptions"
             }
           },
           "additionalProperties": false
@@ -1050,7 +983,7 @@
           "additionalProperties": false
         },
         "method.toJson.return": {
-          "$ref": "types.ts.json#/$defs/DataSetMetadata"
+          "$ref": "types/request-state-and-dataset-meta.ts.json#/$defs/DataSetMetadata"
         },
         "method.fromJson.params": {
           "type": "object",
@@ -1058,7 +991,7 @@
             "json": {
               "anyOf": [
                 {
-                  "$ref": "types.ts.json#/$defs/DataSetMetadata"
+                  "$ref": "types/request-state-and-dataset-meta.ts.json#/$defs/DataSetMetadata"
                 },
                 {
                   "type": "object",
@@ -1106,116 +1039,8 @@
       }
     }
   },
-  "generatedAt": "2026-11-29T10:10:40.353Z",
+  "generatedAt": "2026-12-02T16:58:21.322Z",
   "models": {
-    "DataSetSavePreflightError": {
-      "name": "DataSetSavePreflightError",
-      "jsdoc": "本次DataSet提交在派发任何保存前被原生预检拒绝；不表示其他提交或来源已回滚。",
-      "declarationKind": "class",
-      "classDecl": {
-        "constructorMeta": {
-          "signatureText": "constructor(cause: unknown)",
-          "parameters": [
-            {
-              "name": "cause",
-              "type": {
-                "type": "intrinsic",
-                "name": "unknown"
-              }
-            }
-          ]
-        },
-        "declarationRelations": [
-          {
-            "kind": "extends",
-            "typeText": "Error",
-            "targetName": "Error"
-          }
-        ],
-        "members": {}
-      }
-    },
-    "DataSetSaveRecoveryHandler": {
-      "name": "DataSetSaveRecoveryHandler",
-      "jsdoc": "原批次经核验或部分确认后的同步通知。仅登记后续工作，禁止在回调中派发。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "(result: DataSetSaveChangesResult) => undefined",
-        "members": {}
-      }
-    },
-    "DataSetConfig": {
-      "name": "DataSetConfig",
-      "jsdoc": "Data Set Config 的配置结构。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "{\n    /** data Set Name 名称。 */\n    dataSetName: string;\n    /** SPARK 场景身份。 */\n    scenarioId?: string | undefined;\n    /** tables 字段。 */\n    tables: Record<string, TableMetadata>;\n    /** schema Version 字段。 */\n    schemaVersion?: number | undefined;\n    /** table Relations 字段。 */\n    resourceRelations?: DataResourceRelationInput[] | undefined;\n    /** view Dependencies 字段。 */\n    viewCascades?: DataViewCascade[] | undefined;\n    /** version 字段。 */\n    version?: number | undefined;\n    /** page Id 标识。 */\n    pageId?: string | undefined;\n    /** save Changes 字段。 */\n    saveChanges?: DataSetSaveChangesConfig | undefined;\n    /** layout 字段。 */\n    layout?: DataSetMetadata['layout'] | undefined;\n}",
-        "members": {
-          "attributes": [
-            {
-              "name": "dataSetName",
-              "jsdoc": "data Set Name 名称。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "scenarioId",
-              "jsdoc": "SPARK 场景身份。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "tables",
-              "jsdoc": "tables 字段。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "schemaVersion",
-              "jsdoc": "schema Version 字段。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "resourceRelations",
-              "jsdoc": "table Relations 字段。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "viewCascades",
-              "jsdoc": "view Dependencies 字段。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "version",
-              "jsdoc": "version 字段。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "pageId",
-              "jsdoc": "page Id 标识。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "saveChanges",
-              "jsdoc": "save Changes 字段。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "layout",
-              "jsdoc": "layout 字段。",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
     "DataSet": {
       "name": "DataSet",
       "jsdoc": "Data Set 的语义模型。",
@@ -1230,7 +1055,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataSetConfig",
-                "sourcePath": "packages/spark-data/src/dataset.ts"
+                "sourcePath": "packages/spark-data/src/dataset-config-from-json.ts"
               }
             }
           ]
@@ -2714,7 +2539,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSetSaveRecoveryHandler",
-                    "sourcePath": "packages/spark-data/src/dataset.ts"
+                    "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
                   },
                   "flags": {
                     "isOptional": true

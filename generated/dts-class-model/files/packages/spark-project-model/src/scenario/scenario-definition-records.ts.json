@@ -29,7 +29,7 @@
         "rows": {
           "type": "array",
           "items": {
-            "$ref": "../../../spark-data/src/types.ts.json#/$defs/DataRow"
+            "$ref": "../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "legacyResolved": {
@@ -131,7 +131,7 @@
             "resolved": {
               "type": "array",
               "items": {
-                "$ref": "../../../spark-data/src/types.ts.json#/$defs/DataResourceRelation"
+                "$ref": "../../../spark-data/src/types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
               }
             }
           },
@@ -140,7 +140,7 @@
         "method.read.return": {
           "type": "array",
           "items": {
-            "$ref": "../../../spark-data/src/types.ts.json#/$defs/DataRow"
+            "$ref": "../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "method.readRows.params": {
@@ -152,7 +152,7 @@
             "resolved": {
               "type": "array",
               "items": {
-                "$ref": "../../../spark-data/src/types.ts.json#/$defs/DataResourceRelation"
+                "$ref": "../../../spark-data/src/types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
               }
             }
           },
@@ -161,7 +161,7 @@
         "method.readRows.return": {
           "type": "array",
           "items": {
-            "$ref": "../../../spark-data/src/types.ts.json#/$defs/DataRow"
+            "$ref": "../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "method.write.params": {
@@ -185,7 +185,7 @@
             "rows": {
               "type": "array",
               "items": {
-                "$ref": "../../../spark-data/src/types.ts.json#/$defs/DataRow"
+                "$ref": "../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
               }
             },
             "legacyResolved": {

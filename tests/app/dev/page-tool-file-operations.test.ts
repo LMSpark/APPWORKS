@@ -5,8 +5,8 @@ import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import {ProjectWorkspace, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import appConfig from '../../../config/pages/application/project-blueprint/pagedata.json'
 import {LowcodeDataSpaceAssembler} from '../../../src/platform-adapters/data-space/lowcode-data-space-assembler'
-import {createPageFileDirectoryEntryView,createPageFileResourceView,createPagePublicationManifestFileView,createPageToolFileResourceExecutor} from '../../../src/services/project/page-tool-file-dataview'
-import {beginPageToolFileCreation,compensatePageToolFiles,createPageToolFiles,deletePageToolFiles,findPendingPageToolFileHistory,listPageToolFileNames,preparePageToolFileDeletion,retainSharedPageToolFiles,type PageFileOperationScope} from '../../../src/services/project/page-tool-file-operations'
+import {createPageFileDirectoryEntryView,createPageFileResourceView,createPagePublicationManifestFileView,createPageToolFileResourceExecutor} from '../../../src/platform-adapters/project/page-tool-file-dataview'
+import {beginPageToolFileCreation,compensatePageToolFiles,createPageToolFiles,deletePageToolFiles,findPendingPageToolFileHistory,listPageToolFileNames,preparePageToolFileDeletion,retainSharedPageToolFiles,type PageFileOperationScope} from '../../../src/platform-adapters/page-tool-file-operations'
 import type {createPageToolFilesIo} from '../../../src/platform-adapters/lowcode-page-files'
 
 const storage=vi.hoisted(()=>({io:undefined as unknown}))

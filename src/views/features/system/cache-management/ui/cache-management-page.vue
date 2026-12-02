@@ -20,7 +20,7 @@ import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appwork
 import {buildDataViewKey,isDataRow,type DataSet,type DataRow} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME,RendererSection,SparkPageRenderer,RendererButton,useSparkComponent,type DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
-import {parseApplicationPathScope} from '@/services/application-scope'
+import {parseApplicationPathScope} from '@/platform-adapters/application-scope'
 import CacheDeleteConfirmation from './cache-delete-confirmation.vue'
 import rule from './tool/rule.json?raw'
 import script from './tool/script.js?raw'

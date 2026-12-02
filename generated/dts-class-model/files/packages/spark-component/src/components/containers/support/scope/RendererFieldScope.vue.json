@@ -29,7 +29,7 @@
           "type": "string"
         },
         "model": {
-          "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+          "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
         },
         "children": {
           "type": "array",

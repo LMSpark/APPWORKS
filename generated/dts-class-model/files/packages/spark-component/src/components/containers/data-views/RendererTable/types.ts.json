@@ -50,7 +50,7 @@
         "pathNodes": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+            "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
           }
         }
       },
@@ -93,7 +93,7 @@
         "method.getRows.return": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+            "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "method.getSelectedRows.params": {
@@ -104,7 +104,7 @@
         "method.getSelectedRows.return": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+            "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "method.query.params": {
@@ -269,7 +269,7 @@
             "rows": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+                "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
               }
             }
           },
@@ -314,7 +314,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             },
             "selected": {
               "type": "boolean"

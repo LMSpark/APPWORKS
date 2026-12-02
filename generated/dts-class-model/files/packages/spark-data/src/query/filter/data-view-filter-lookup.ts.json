@@ -37,7 +37,7 @@
         "method.parse.return": {
           "type": "array",
           "items": {
-            "$ref": "../../types.ts.json#/$defs/DataViewFilterLookupConfig"
+            "$ref": "../../types/view-and-query.ts.json#/$defs/DataViewFilterLookupConfig"
           }
         },
         "method.resolve.params": {

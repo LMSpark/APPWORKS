@@ -4,7 +4,7 @@ import {ProjectWorkspace,type PageToolFileName} from '@spark-appworks/spark-proj
 import type {AiRunAdapterState,AiRunSnapshot} from '@spark-appworks/spark-app'
 import type {AiAgentHost} from '@spark-appworks/spark-ai/agent'
 import {runPageDesignAiSession} from '@/services/page-design/page-design-ai-runner'
-import {createPageFileResourceView} from '@/services/project/page-tool-file-dataview'
+import {createPageFileResourceView} from '@/platform-adapters/project/page-tool-file-dataview'
 
 const storage=vi.hoisted(()=>({files:new Map<string,string>()}))
 vi.mock('@/platform-adapters/lowcode-page-files',()=>({

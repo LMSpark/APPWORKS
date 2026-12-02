@@ -8,7 +8,7 @@ import { lowcodeApi, lowcodeBlueprintRecords } from '@/platform-adapters/lowcode
 import { resolveLowcodePagePublication } from '@/platform-adapters/lowcode-page-files'
 import { resolveLowcodePageNavigationReceipt } from '@/platform-adapters/lowcode-navigation'
 import {lowcodeNavigationAuthorization} from '@/platform-adapters/resources/shared/navigation-authorization-resource'
-import {createPageToolPublicationManifest} from '@/services/project/page-tool-publication'
+import {createPageToolPublicationManifest} from '@/platform-adapters/page-tool-publication'
 
 function saveExecutionScope(applicationId: string): void {
   lowcodeApi.session.save({

@@ -137,7 +137,7 @@
             "row": {
               "anyOf": [
                 {
-                  "$ref": "../../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+                  "$ref": "../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
                 },
                 {
                   "type": "null"
@@ -156,7 +156,7 @@
             "row": {
               "anyOf": [
                 {
-                  "$ref": "../../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+                  "$ref": "../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
                 },
                 {
                   "type": "null"
@@ -175,7 +175,7 @@
             "row": {
               "anyOf": [
                 {
-                  "$ref": "../../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+                  "$ref": "../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
                 },
                 {
                   "type": "null"
@@ -194,7 +194,7 @@
             "row": {
               "anyOf": [
                 {
-                  "$ref": "../../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+                  "$ref": "../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
                 },
                 {
                   "type": "null"
@@ -232,7 +232,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -245,7 +245,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false

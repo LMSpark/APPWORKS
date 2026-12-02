@@ -72,7 +72,7 @@ vi.mock('@/platform-adapters/lowcode-application-entry', () => ({
   activateLowcodeApplication: vi.fn(),
   enterLowcodeApplicationCatalog: vi.fn(),
 }))
-vi.mock('@/services/project/project-shell', () => ({
+vi.mock('@/platform-adapters/project/project-shell', () => ({
   registerShellNavRootListener: () => () => undefined, reloadAndSyncNavigation: vi.fn(),
   syncCommittedNavigationFromRouter: vi.fn(), resetAppProjectWorkspace: vi.fn(),
 }))

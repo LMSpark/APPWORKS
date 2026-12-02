@@ -95,7 +95,7 @@
           "type": "object",
           "properties": {
             "sort": {
-              "$ref": "../types.ts.json#/$defs/SortExpression"
+              "$ref": "../types/view-and-query.ts.json#/$defs/SortExpression"
             }
           },
           "additionalProperties": false
@@ -121,7 +121,7 @@
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "../types.ts.json#/$defs/QueryParams"
+              "$ref": "../types/view-and-query.ts.json#/$defs/QueryParams"
             }
           },
           "additionalProperties": false

@@ -5,7 +5,7 @@
  */
 import {SYSTEM_PAGE_NAVIGATION_ID_QUERY} from '@spark-appworks/spark-app'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {buildApplicationPath, type ApplicationPathScope} from '@/services/application-scope'
+import {buildApplicationPath, type ApplicationPathScope} from '@/platform-adapters/application-scope'
 
 export const FLOW_MONITOR_SCENARIO_ID = 'E328FBBF518141973C575D612CD75151'
 

@@ -34,7 +34,7 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             },
             "selected": {
               "type": "boolean"
@@ -49,7 +49,7 @@
             "row": {
               "anyOf": [
                 {
-                  "$ref": "../../../../../../spark-data/src/types.ts.json#/$defs/DataRow"
+                  "$ref": "../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
                 },
                 {
                   "type": "null"

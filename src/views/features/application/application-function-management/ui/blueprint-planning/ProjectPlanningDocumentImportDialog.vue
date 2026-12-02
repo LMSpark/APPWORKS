@@ -90,7 +90,7 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
 import { computed, ref, shallowRef, watch } from 'vue'
 import {DisplayAlert,DisplayIcon,DisplayTag,RendererButton,RendererDialog} from '@spark-appworks/spark-component'
 import type { DevState } from '../blueprint-state/useDevState'
-import type { BlueprintWorkspaceDataView } from '@/services/project/blueprint-workspace-dataview'
+import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
 import type { PageRuntime } from '@spark-appworks/spark-project-model'
 
 const props = defineProps<{

@@ -33,7 +33,7 @@ vi.mock('@/registries/vue-page-registry', () => ({
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeApi: {application: {get: () => ({application: {name: 'Alpha'}})}},
 }))
-vi.mock('@/services/project/project-shell', () => ({reloadAndSyncNavigation: state.reload}))
+vi.mock('@/platform-adapters/project/project-shell', () => ({reloadAndSyncNavigation: state.reload}))
 
 /** 本地 DataView 装配为异步，多轮 flush 后表单与表格才挂载。 */
 async function settle(): Promise<void> {

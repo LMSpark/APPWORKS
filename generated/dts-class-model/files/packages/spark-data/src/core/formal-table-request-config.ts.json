@@ -30,16 +30,16 @@
       "title": "FormalTableRequestEndpoints",
       "properties": {
         "list": {
-          "$ref": "../types.ts.json#/$defs/HttpEndpoint"
+          "$ref": "../types/column-and-table.ts.json#/$defs/HttpEndpoint"
         },
         "create": {
-          "$ref": "../types.ts.json#/$defs/HttpEndpoint"
+          "$ref": "../types/column-and-table.ts.json#/$defs/HttpEndpoint"
         },
         "update": {
-          "$ref": "../types.ts.json#/$defs/HttpEndpoint"
+          "$ref": "../types/column-and-table.ts.json#/$defs/HttpEndpoint"
         },
         "delete": {
-          "$ref": "../types.ts.json#/$defs/HttpEndpoint"
+          "$ref": "../types/column-and-table.ts.json#/$defs/HttpEndpoint"
         }
       },
       "additionalProperties": false

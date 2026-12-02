@@ -20,7 +20,7 @@
       "title": "FilterColumnTypeMap",
       "properties": {},
       "additionalProperties": {
-        "$ref": "../../../../../../../spark-data/src/types.ts.json#/$defs/ColumnType"
+        "$ref": "../../../../../../../spark-data/src/types/column-and-table.ts.json#/$defs/ColumnType"
       }
     },
     "FilterFunctionTables": {
@@ -109,7 +109,7 @@
         "columns": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../spark-data/src/types.ts.json#/$defs/DataColumn"
+            "$ref": "../../../../../../../spark-data/src/types/column-and-table.ts.json#/$defs/DataColumn"
           }
         },
         "columnDataViewKey": {

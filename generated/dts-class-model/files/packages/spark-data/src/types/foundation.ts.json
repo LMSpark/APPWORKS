@@ -1,0 +1,409 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:types/foundation",
+    "sourcePath": "packages/spark-data/src/types/foundation.ts",
+    "sourceFile": "packages/spark-data/src/types/foundation.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "types/foundation",
+    "jsdoc": "@spark-appworks/spark-data 的 types/foundation 模块。\n导出 DtsTypeDeclarationModel symbol: SparkEventEmitter, DataRow, DataPermissionSets（共 3 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "SparkEventEmitter",
+      "DataRow",
+      "DataPermissionSets"
+    ]
+  },
+  "$defs": {
+    "SparkEventEmitter": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "SparkEventEmitter",
+      "$defs": {
+        "method.on.params": {
+          "type": "object",
+          "properties": {
+            "event": true,
+            "handler": {
+              "type": "object",
+              "title": "(...args: TEventMap[K]) => void"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.on.return": true,
+        "method.off.params": {
+          "type": "object",
+          "properties": {
+            "event": true,
+            "handler": {
+              "type": "object",
+              "title": "(...args: TEventMap[K]) => void"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.off.return": true,
+        "method.emit.params": {
+          "type": "object",
+          "properties": {
+            "event": true,
+            "args": true
+          },
+          "additionalProperties": false
+        },
+        "method.emit.return": true,
+        "method.removeAllListeners.params": {
+          "type": "object",
+          "properties": {
+            "event": true
+          },
+          "additionalProperties": false
+        },
+        "method.removeAllListeners.return": true,
+        "method.listenerCount.params": {
+          "type": "object",
+          "properties": {
+            "event": true
+          },
+          "additionalProperties": false
+        },
+        "method.listenerCount.return": {
+          "type": "number"
+        }
+      }
+    },
+    "DataRow": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataRow",
+      "properties": {
+        "lingma_sys_params": {
+          "$ref": "#/$defs/DataPermissionSets"
+        },
+        "lingma_sys_key": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "DataPermissionSets": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataPermissionSets",
+      "properties": {
+        "r": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "e": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "h": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "m": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "d": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "c": {
+          "enum": [
+            false,
+            true
+          ]
+        }
+      },
+      "required": [
+        "e",
+        "h",
+        "m",
+        "d"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-02T16:53:48.966Z",
+  "models": {
+    "SparkEventEmitter": {
+      "name": "SparkEventEmitter",
+      "jsdoc": "事件发射器：DataSet/DataView 内部使用的最小事件接口",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    /** 订阅指定事件；同一 handler 可重复注册，每次 emit 都会调用 */\n    on<K extends string & keyof TEventMap>(event: K, handler: (...args: TEventMap[K]) => void): void;\n    /** 取消订阅指定事件的指定 handler；必须与 on 传入的是同一函数引用 */\n    off<K extends string & keyof TEventMap>(event: K, handler: (...args: TEventMap[K]) => void): void;\n    /** 同步触发指定事件，按注册顺序调用所有 handler */\n    emit<K extends string & keyof TEventMap>(event: K, ...args: TEventMap[K]): void;\n    /** 移除指定事件的所有 handler；省略 event 时移除全部事件的所有 handler */\n    removeAllListeners<K extends string & keyof TEventMap>(event?: K): void;\n    /** 返回指定事件当前注册的 handler 数量；省略 event 时返回所有事件 handler 总数 */\n    listenerCount<K extends string & keyof TEventMap>(event?: K): number;\n}",
+        "members": {
+          "methods": [
+            {
+              "name": "on",
+              "jsdoc": "订阅指定事件；同一 handler 可重复注册，每次 emit 都会调用",
+              "parameters": [
+                {
+                  "name": "event",
+                  "type": {
+                    "type": "reference",
+                    "name": "K",
+                    "refersToTypeParameter": true
+                  }
+                },
+                {
+                  "name": "handler",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [
+                            {
+                              "name": "args",
+                              "type": {
+                                "type": "rest",
+                                "elementType": {
+                                  "type": "unknown",
+                                  "name": "TEventMap[K]"
+                                }
+                              }
+                            }
+                          ],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "off",
+              "jsdoc": "取消订阅指定事件的指定 handler；必须与 on 传入的是同一函数引用",
+              "parameters": [
+                {
+                  "name": "event",
+                  "type": {
+                    "type": "reference",
+                    "name": "K",
+                    "refersToTypeParameter": true
+                  }
+                },
+                {
+                  "name": "handler",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [
+                            {
+                              "name": "args",
+                              "type": {
+                                "type": "rest",
+                                "elementType": {
+                                  "type": "unknown",
+                                  "name": "TEventMap[K]"
+                                }
+                              }
+                            }
+                          ],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "emit",
+              "jsdoc": "同步触发指定事件，按注册顺序调用所有 handler",
+              "parameters": [
+                {
+                  "name": "event",
+                  "type": {
+                    "type": "reference",
+                    "name": "K",
+                    "refersToTypeParameter": true
+                  }
+                },
+                {
+                  "name": "args",
+                  "type": {
+                    "type": "rest",
+                    "elementType": {
+                      "type": "unknown",
+                      "name": "TEventMap[K]"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "removeAllListeners",
+              "jsdoc": "移除指定事件的所有 handler；省略 event 时移除全部事件的所有 handler",
+              "parameters": [
+                {
+                  "name": "event",
+                  "type": {
+                    "type": "reference",
+                    "name": "K",
+                    "refersToTypeParameter": true
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "listenerCount",
+              "jsdoc": "返回指定事件当前注册的 handler 数量；省略 event 时返回所有事件 handler 总数",
+              "parameters": [
+                {
+                  "name": "event",
+                  "type": {
+                    "type": "reference",
+                    "name": "K",
+                    "refersToTypeParameter": true
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "number"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "DataRow": {
+      "name": "DataRow",
+      "jsdoc": "数据行形状；原始响应可携带后端权限，DataView 公开行不暴露系统权限及签名，消费方经视图读取权限。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Record<string, unknown> & {\n    /** 后端当次查询的字段权限及行操作许可；由原查询上下文保存和消费。 */\n    lingma_sys_params?: DataPermissionSets;\n    /** lowcode 后端签发的当前行防篡改上下文。 */\n    lingma_sys_key?: string;\n}",
+        "declarationRelations": [
+          {
+            "kind": "intersection",
+            "typeText": "Record<string, unknown>",
+            "targetName": "Record"
+          },
+          {
+            "kind": "intersection",
+            "typeText": "{\n    /** 后端当次查询的字段权限及行操作许可；由原查询上下文保存和消费。 */\n    lingma_sys_params?: DataPermissionSets;\n    /** lowcode 后端签发的当前行防篡改上下文。 */\n    lingma_sys_key?: string;\n}"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "lingma_sys_params",
+              "jsdoc": "后端当次查询的字段权限及行操作许可；由原查询上下文保存和消费。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "lingma_sys_key",
+              "jsdoc": "lowcode 后端签发的当前行防篡改上下文。",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataPermissionSets": {
+      "name": "DataPermissionSets",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    /** 必填字段；后端同时并入 e，默认可编辑分支可省略，省略不表示全部必填。 */\n    r?: readonly string[];\n    /** 可写字段名单；不由 h/m 撤销。 */\n    e: readonly string[];\n    /** 原值不可见的字段名单。 */\n    h: readonly string[];\n    /** 由后端脱敏的字段名单。 */\n    m: readonly string[];\n    /** 当前行删除许可，与字段可写独立。 */\n    d: boolean;\n    /** 当前行作为父行新增子项的许可；仅自引用模型返回，只有明确 true 才允许。 */\n    c?: boolean;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    /** 必填字段；后端同时并入 e，默认可编辑分支可省略，省略不表示全部必填。 */\n    r?: readonly string[];\n    /** 可写字段名单；不由 h/m 撤销。 */\n    e: readonly string[];\n    /** 原值不可见的字段名单。 */\n    h: readonly string[];\n    /** 由后端脱敏的字段名单。 */\n    m: readonly string[];\n    /** 当前行删除许可，与字段可写独立。 */\n    d: boolean;\n    /** 当前行作为父行新增子项的许可；仅自引用模型返回，只有明确 true 才允许。 */\n    c?: boolean;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "r",
+              "jsdoc": "必填字段；后端同时并入 e，默认可编辑分支可省略，省略不表示全部必填。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "e",
+              "jsdoc": "可写字段名单；不由 h/m 撤销。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "h",
+              "jsdoc": "原值不可见的字段名单。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "m",
+              "jsdoc": "由后端脱敏的字段名单。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "d",
+              "jsdoc": "当前行删除许可，与字段可写独立。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "c",
+              "jsdoc": "当前行作为父行新增子项的许可；仅自引用模型返回，只有明确 true 才允许。",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

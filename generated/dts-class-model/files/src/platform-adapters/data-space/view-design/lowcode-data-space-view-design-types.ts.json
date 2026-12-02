@@ -1,0 +1,1871 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/data-space/view-design/lowcode-data-space-view-design-types",
+    "sourcePath": "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design-types.ts",
+    "sourceFile": "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design-types.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/data-space/view-design/lowcode-data-space-view-design-types",
+    "jsdoc": "app 的 platform-adapters/data-space/view-design/lowcode-data-space-view-design-types 模块。\n导出 DtsTypeDeclarationModel symbol: RuntimeDataSetPlanStatus, DesignSessionFormalModel, PageDataSpaceViewState, PageDataSpaceViewModelInput, PageDataSpaceViewSelection, ViewDesignAssembleInput, ViewDesignOptions, SessionSelection 等（共 16 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "RuntimeDataSetPlanStatus",
+      "DesignSessionFormalModel",
+      "PageDataSpaceViewState",
+      "PageDataSpaceViewModelInput",
+      "PageDataSpaceViewSelection",
+      "ViewDesignAssembleInput",
+      "ViewDesignOptions",
+      "SessionSelection",
+      "NativeViewSelection",
+      "SessionAdopt",
+      "SessionLoadOptions",
+      "DefinitionReadOptions",
+      "SessionBindingRemoval",
+      "DesignSessionConstruction",
+      "PrepareModelConfigurationChangeInput",
+      "LowcodeDataSpaceViewDesignHost"
+    ]
+  },
+  "$defs": {
+    "RuntimeDataSetPlanStatus": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "RuntimeDataSetPlanStatus",
+      "enum": [
+        "unknown",
+        "idle",
+        "pending",
+        "deferred",
+        "retry"
+      ]
+    },
+    "DesignSessionFormalModel": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DesignSessionFormalModel",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "metaName": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "sourceName": {
+          "type": "string"
+        },
+        "sourceId": {
+          "type": "string"
+        },
+        "sourceType": {
+          "type": "string"
+        },
+        "primaryKey": {
+          "type": "string"
+        },
+        "businessMain": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/FormalModelField"
+          }
+        },
+        "raw": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        },
+        "sourceInputBindings": {
+          "type": "array",
+          "items": {
+            "$ref": "../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/DataSpaceSourceInputBinding"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "metaName",
+        "name",
+        "sourceName",
+        "sourceId",
+        "sourceType",
+        "primaryKey",
+        "businessMain",
+        "fields",
+        "raw"
+      ],
+      "additionalProperties": false
+    },
+    "PageDataSpaceViewState": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "PageDataSpaceViewState",
+      "properties": {
+        "scenarioId": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "config": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        },
+        "persisted": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "dirty": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "revision": {
+          "type": "number"
+        },
+        "saveStatus": {
+          "enum": [
+            "idle",
+            "pending",
+            "unknown"
+          ]
+        },
+        "submittedText": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "scenarioId",
+        "text",
+        "config",
+        "persisted",
+        "dirty",
+        "revision",
+        "saveStatus",
+        "submittedText"
+      ],
+      "additionalProperties": false
+    },
+    "PageDataSpaceViewModelInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "PageDataSpaceViewModelInput",
+      "properties": {
+        "scenarioId": {
+          "type": "string"
+        },
+        "modelId": {
+          "type": "string"
+        },
+        "modelName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "scenarioId",
+        "modelId",
+        "modelName"
+      ],
+      "additionalProperties": false
+    },
+    "PageDataSpaceViewSelection": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "PageDataSpaceViewSelection",
+      "properties": {
+        "scenarioId": {
+          "type": "string"
+        },
+        "tableName": {
+          "type": "string"
+        },
+        "modelId": {
+          "type": "string"
+        },
+        "modelName": {
+          "type": "string"
+        },
+        "viewId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "scenarioId",
+        "tableName",
+        "modelId",
+        "modelName",
+        "viewId"
+      ],
+      "additionalProperties": false
+    },
+    "ViewDesignAssembleInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "ViewDesignAssembleInput",
+      "properties": {
+        "scenarioId": {
+          "type": "string"
+        },
+        "config": {
+          "$ref": "../../../../packages/spark-project-model/src/scenario/scenario-view-config.ts.json#/$defs/ScenarioViewConfig"
+        },
+        "metadataDataSet": {
+          "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+        },
+        "fileExecutors": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "derivedQueries": {
+                "const": "bound-view-only"
+              },
+              "parentResults": {
+                "enum": [
+                  false,
+                  true
+                ]
+              },
+              "localAggregates": {
+                "enum": [
+                  false,
+                  true
+                ]
+              },
+              "saveIndependently": {
+                "enum": [
+                  false,
+                  true
+                ]
+              },
+              "invalidateQueryCache": {
+                "type": "object",
+                "title": "() => void"
+              },
+              "releaseQueryCache": {
+                "type": "object",
+                "title": "(page: object) => void"
+              },
+              "queryColumns": {
+                "type": "object",
+                "title": "(view: SparkData.DataView) => readonly SparkData.DataColumn[]"
+              },
+              "executeQuery": {
+                "type": "object",
+                "title": "(view: SparkData.DataView, params: SparkData.QueryParams) => Promise<DataViewQueryResult>"
+              },
+              "save": {
+                "type": "object",
+                "title": "(command: DataViewQuerySaveCommand) => Promise<DataViewQuerySaveReceipt[]>"
+              },
+              "hasUnconfirmedSave": {
+                "type": "object",
+                "title": "(context: DataViewQueryResult) => boolean"
+              },
+              "acknowledgeSave": {
+                "type": "object",
+                "title": "(context: DataViewQueryResult) => undefined"
+              },
+              "refreshSavedRowPermissions": {
+                "type": "object",
+                "title": "(context: DataViewQueryResult) => Promise<DataViewQueryResult>"
+              },
+              "appendQueryResult": {
+                "type": "object",
+                "title": "(base: DataViewQueryResult, addition: DataViewQueryResult) => DataViewQueryResult"
+              },
+              "abandonUnconfirmedSave": {
+                "type": "object",
+                "title": "(context: DataViewQueryResult) => void"
+              },
+              "source": {
+                "$ref": "../../../../packages/spark-data/src/query/data-view-source.ts.json#/$defs/DataViewSourceAdapter"
+              }
+            },
+            "required": [
+              "executeQuery"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "projectionBindings": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "object",
+            "title": "(view: SparkData.DataView) => SparkData.BindReadonlyCommandQueryOptions"
+          }
+        },
+        "modelScope": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "scenarioId",
+        "config"
+      ],
+      "additionalProperties": false
+    },
+    "ViewDesignOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "ViewDesignOptions",
+      "properties": {
+        "workspace": {
+          "$ref": "../../../../packages/spark-project-model/src/project/project-workspace.ts.json#/$defs/ProjectWorkspace"
+        },
+        "fileResourceExecutors": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "derivedQueries": {
+                "const": "bound-view-only"
+              },
+              "parentResults": {
+                "enum": [
+                  false,
+                  true
+                ]
+              },
+              "localAggregates": {
+                "enum": [
+                  false,
+                  true
+                ]
+              },
+              "saveIndependently": {
+                "enum": [
+                  false,
+                  true
+                ]
+              },
+              "invalidateQueryCache": {
+                "type": "object",
+                "title": "() => void"
+              },
+              "releaseQueryCache": {
+                "type": "object",
+                "title": "(page: object) => void"
+              },
+              "queryColumns": {
+                "type": "object",
+                "title": "(view: SparkData.DataView) => readonly SparkData.DataColumn[]"
+              },
+              "executeQuery": {
+                "type": "object",
+                "title": "(view: SparkData.DataView, params: SparkData.QueryParams) => Promise<DataViewQueryResult>"
+              },
+              "save": {
+                "type": "object",
+                "title": "(command: DataViewQuerySaveCommand) => Promise<DataViewQuerySaveReceipt[]>"
+              },
+              "hasUnconfirmedSave": {
+                "type": "object",
+                "title": "(context: DataViewQueryResult) => boolean"
+              },
+              "acknowledgeSave": {
+                "type": "object",
+                "title": "(context: DataViewQueryResult) => undefined"
+              },
+              "refreshSavedRowPermissions": {
+                "type": "object",
+                "title": "(context: DataViewQueryResult) => Promise<DataViewQueryResult>"
+              },
+              "appendQueryResult": {
+                "type": "object",
+                "title": "(base: DataViewQueryResult, addition: DataViewQueryResult) => DataViewQueryResult"
+              },
+              "abandonUnconfirmedSave": {
+                "type": "object",
+                "title": "(context: DataViewQueryResult) => void"
+              },
+              "source": {
+                "$ref": "../../../../packages/spark-data/src/query/data-view-source.ts.json#/$defs/DataViewSourceAdapter"
+              }
+            },
+            "required": [
+              "executeQuery"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "modelSources": {
+          "type": "object",
+          "title": "ModelCreateSources"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.readModel.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/PageDataSpaceViewModelInput"
+            },
+            "metadata": {
+              "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.readModel.return": {
+          "type": "object",
+          "title": "Promise<DesignSessionFormalModel>"
+        },
+        "method.assemble.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/ViewDesignAssembleInput"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.assemble.return": {
+          "type": "object",
+          "title": "Promise<LowcodeDataSpaceAssembly>"
+        },
+        "method.loadMetadata.params": {
+          "type": "object",
+          "properties": {
+            "targetId": {
+              "type": "string"
+            },
+            "bindings": {
+              "type": "object",
+              "title": "Pick<ViewDesignAssembleInput, 'fileExecutors' | 'projectionBindings'>"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.loadMetadata.return": {
+          "type": "object",
+          "title": "Promise<SparkData.DataSet>"
+        },
+        "method.readLegacyLayout.params": {
+          "type": "object",
+          "properties": {
+            "targetId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.readLegacyLayout.return": {
+          "type": "object",
+          "title": "Promise<string | null>"
+        },
+        "method.publishRuntimeDataSetPlan.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "../runtime-data-set-plan-file.ts.json#/$defs/PublishRuntimeDataSetPlanInput"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.publishRuntimeDataSetPlan.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.assertScope.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertScope.return": true
+      }
+    },
+    "SessionSelection": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "SessionSelection",
+      "properties": {
+        "tableName": {
+          "type": "string"
+        },
+        "modelId": {
+          "type": "string"
+        },
+        "modelName": {
+          "type": "string"
+        },
+        "viewId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tableName",
+        "modelId",
+        "modelName",
+        "viewId"
+      ],
+      "additionalProperties": false
+    },
+    "NativeViewSelection": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "NativeViewSelection",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SessionSelection"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tableName": {
+              "type": "string"
+            },
+            "viewId": {
+              "type": "string"
+            },
+            "fileResourceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "tableName",
+            "viewId",
+            "fileResourceId"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "SessionAdopt": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "SessionAdopt",
+      "properties": {
+        "expectedRevision": {
+          "type": "number"
+        },
+        "previewText": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "discardViews": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "tableName": {
+                "type": "string"
+              },
+              "viewId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tableName",
+              "viewId"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "expectedRevision",
+        "previewText"
+      ],
+      "additionalProperties": false
+    },
+    "SessionLoadOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "SessionLoadOptions",
+      "properties": {
+        "deferDefinition": {
+          "enum": [
+            false,
+            true
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.blueprintTreeProjection.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.blueprintTreeProjection.return": {
+          "anyOf": [
+            {
+              "$ref": "../../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/ProjectBlueprintTreeData"
+            },
+            {
+              "type": "object",
+              "title": "Promise<ProjectBlueprintTreeData>"
+            }
+          ]
+        }
+      }
+    },
+    "DefinitionReadOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DefinitionReadOptions",
+      "properties": {
+        "allowMissingDefinition": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "previewModelId": {
+          "type": "string"
+        },
+        "newViewDraft": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "signature": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "signature"
+          ],
+          "additionalProperties": false
+        },
+        "previewIdentity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SessionSelection"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "tableName": {
+                  "type": "string"
+                },
+                "viewId": {
+                  "type": "string"
+                },
+                "fileResourceId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tableName",
+                "viewId",
+                "fileResourceId"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "metadataNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.fieldPreviewGuard.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.fieldPreviewGuard.return": true
+      }
+    },
+    "SessionBindingRemoval": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "SessionBindingRemoval",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "tableName": {
+              "type": "string"
+            },
+            "expectedText": {
+              "type": "string"
+            },
+            "modelId": {
+              "type": "string"
+            },
+            "modelName": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "tableName",
+            "expectedText",
+            "modelId",
+            "modelName"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tableName": {
+              "type": "string"
+            },
+            "expectedText": {
+              "type": "string"
+            },
+            "resourceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "tableName",
+            "expectedText",
+            "resourceId"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "DesignSessionConstruction": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DesignSessionConstruction",
+      "properties": {
+        "targetId": {
+          "type": "string"
+        },
+        "metadataDataSet": {
+          "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+        },
+        "design": {
+          "$ref": "#/$defs/LowcodeDataSpaceViewDesignHost"
+        },
+        "options": {
+          "$ref": "#/$defs/ViewDesignOptions"
+        },
+        "definitionResource": {
+          "$ref": "../../../../packages/spark-project-model/src/scenario/scenario-definition-resource.ts.json#/$defs/ScenarioDefinitionResource"
+        },
+        "blueprintTreeProjection": {
+          "type": "object",
+          "title": "() => ProjectBlueprintTreeData | Promise<ProjectBlueprintTreeData>"
+        }
+      },
+      "required": [
+        "targetId",
+        "metadataDataSet",
+        "design",
+        "options",
+        "definitionResource"
+      ],
+      "additionalProperties": false
+    },
+    "PrepareModelConfigurationChangeInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "PrepareModelConfigurationChangeInput",
+      "properties": {
+        "modelId": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string"
+        },
+        "after": {
+          "type": "string"
+        },
+        "arrayChange": {
+          "$ref": "../model-source/array/lowcode-data-space-array-session.ts.json#/$defs/ArrayDefinitionChange"
+        },
+        "sourceChange": {
+          "$ref": "../model-source/source/lowcode-data-space-model-source-edit-session-types.ts.json#/$defs/SourceContractChange"
+        }
+      },
+      "required": [
+        "modelId",
+        "before",
+        "after"
+      ],
+      "additionalProperties": false
+    },
+    "LowcodeDataSpaceViewDesignHost": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "LowcodeDataSpaceViewDesignHost",
+      "$defs": {
+        "method.openPreview.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/NativeViewSelection"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "scenarioId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "scenarioId"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "options": {
+              "type": "object",
+              "properties": {
+                "assertCurrent": {
+                  "type": "object",
+                  "title": "() => void"
+                },
+                "configOverride": {
+                  "$ref": "../../../../packages/spark-project-model/src/scenario/scenario-view-config.ts.json#/$defs/ScenarioViewConfig"
+                },
+                "subscribe": {
+                  "type": "object",
+                  "title": "(listener: () => void) => () => void"
+                },
+                "blueprintTreeProjection": true
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.openPreview.return": {
+          "type": "object",
+          "title": "Promise<LowcodeDataSpaceQueryPreview>"
+        },
+        "method.openModelPreview.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "#/$defs/PageDataSpaceViewModelInput"
+            },
+            "assertCurrent": {
+              "type": "object",
+              "title": "() => void"
+            },
+            "subscribe": {
+              "type": "object",
+              "title": "(listener: () => void) => () => void"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.openModelPreview.return": {
+          "type": "object",
+          "title": "Promise<LowcodeDataSpaceQueryPreview>"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-02T16:25:28.668Z",
+  "models": {
+    "RuntimeDataSetPlanStatus": {
+      "name": "RuntimeDataSetPlanStatus",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Exclude<SparkData.DataViewSourceWriteAttemptStatus['state'], 'confirmed' | 'not-applied'> | 'pending' | 'deferred' | 'retry'",
+        "declarationRelations": [
+          {
+            "kind": "union",
+            "typeText": "Exclude<SparkData.DataViewSourceWriteAttemptStatus['state'], 'confirmed' | 'not-applied'>",
+            "targetName": "Exclude"
+          },
+          {
+            "kind": "union",
+            "typeText": "'pending'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'deferred'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'retry'"
+          }
+        ],
+        "members": {}
+      }
+    },
+    "DesignSessionFormalModel": {
+      "name": "DesignSessionFormalModel",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Awaited<ReturnType<DataSpaceDesignApi['readModel']>>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Awaited<ReturnType<DataSpaceDesignApi['readModel']>>",
+            "targetName": "Awaited"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "id",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "metaName",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "name",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "sourceName",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "sourceId",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "sourceType",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "primaryKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "businessMain",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "fields",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "raw",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "sourceInputBindings",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "PageDataSpaceViewState": {
+      "name": "PageDataSpaceViewState",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    scenarioId: string;\n    text: string;\n    config: Readonly<Record<string, unknown>>;\n    persisted: boolean;\n    dirty: boolean;\n    revision: number;\n    saveStatus: 'idle' | 'pending' | 'unknown';\n    submittedText: string | null;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    scenarioId: string;\n    text: string;\n    config: Readonly<Record<string, unknown>>;\n    persisted: boolean;\n    dirty: boolean;\n    revision: number;\n    saveStatus: 'idle' | 'pending' | 'unknown';\n    submittedText: string | null;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "scenarioId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "text",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "config",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "persisted",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "dirty",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "revision",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "saveStatus",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "submittedText",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "PageDataSpaceViewModelInput": {
+      "name": "PageDataSpaceViewModelInput",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    scenarioId: string;\n    modelId: string;\n    modelName: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    scenarioId: string;\n    modelId: string;\n    modelName: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "scenarioId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "modelId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "modelName",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "PageDataSpaceViewSelection": {
+      "name": "PageDataSpaceViewSelection",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    scenarioId: string;\n    tableName: string;\n    modelId: string;\n    modelName: string;\n    viewId: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    scenarioId: string;\n    tableName: string;\n    modelId: string;\n    modelName: string;\n    viewId: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "scenarioId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "tableName",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "modelId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "modelName",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "viewId",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "ViewDesignAssembleInput": {
+      "name": "ViewDesignAssembleInput",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    scenarioId: string;\n    config: ScenarioViewConfig;\n    /** 当前设计会话的正式元数据DataSet；仅设计预览/装配读取复用此查询owner。 */\n    metadataDataSet?: SparkData.DataSet;\n    fileExecutors?: Readonly<Record<string, Parameters<SparkData.DataView['bindQueryExecutor']>[0]>>;\n    projectionBindings?: Readonly<Record<string, (view: SparkData.DataView) => SparkData.BindReadonlyCommandQueryOptions>>;\n    modelScope?: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    scenarioId: string;\n    config: ScenarioViewConfig;\n    /** 当前设计会话的正式元数据DataSet；仅设计预览/装配读取复用此查询owner。 */\n    metadataDataSet?: SparkData.DataSet;\n    fileExecutors?: Readonly<Record<string, Parameters<SparkData.DataView['bindQueryExecutor']>[0]>>;\n    projectionBindings?: Readonly<Record<string, (view: SparkData.DataView) => SparkData.BindReadonlyCommandQueryOptions>>;\n    modelScope?: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "scenarioId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "config",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "metadataDataSet",
+              "jsdoc": "当前设计会话的正式元数据DataSet；仅设计预览/装配读取复用此查询owner。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "fileExecutors",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "projectionBindings",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "modelScope",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "ViewDesignOptions": {
+      "name": "ViewDesignOptions",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    workspace: ProjectWorkspace;\n    /** 已注册并提供 executor 的 file resource；新绑定校验/预览与正式运行共用同一适配器。 */\n    fileResourceExecutors?: Readonly<Record<string, Parameters<SparkData.DataView['bindQueryExecutor']>[0]>>;\n    readModel(input: PageDataSpaceViewModelInput, metadata: SparkData.DataSet): Promise<DesignSessionFormalModel>;\n    /**\n     * 装配不可变运行配置；文件身份、版本与保存仍由设计owner核定。\n     * scenarioId 必须与 config 一致；fileExecutors 与 projectionBindings 分别承接文件及只读投影；modelScope 可选表键。\n     * @returns 独立SparkData.DataSet与转换诊断；调用者负责拒绝不完整预览并释放实例。\n     */\n    assemble(input: ViewDesignAssembleInput): Promise<LowcodeDataSpaceAssembly>;\n    loadMetadata?(targetId: string, bindings?: Pick<ViewDesignAssembleInput, 'fileExecutors' | 'projectionBindings'>): Promise<SparkData.DataSet>;\n    readLegacyLayout?(targetId: string): Promise<string | null>;\n    /** 正式保存确认后生成并回读独立 Runtime Dataset Plan。 */\n    publishRuntimeDataSetPlan?(input: PublishRuntimeDataSetPlanInput): Promise<void>;\n    /** 当前应用绑定的正式来源查询及精确预览能力，供原生新增模型使用。 */\n    modelSources?: ModelCreateSources;\n    assertScope(): void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    workspace: ProjectWorkspace;\n    /** 已注册并提供 executor 的 file resource；新绑定校验/预览与正式运行共用同一适配器。 */\n    fileResourceExecutors?: Readonly<Record<string, Parameters<SparkData.DataView['bindQueryExecutor']>[0]>>;\n    readModel(input: PageDataSpaceViewModelInput, metadata: SparkData.DataSet): Promise<DesignSessionFormalModel>;\n    /**\n     * 装配不可变运行配置；文件身份、版本与保存仍由设计owner核定。\n     * scenarioId 必须与 config 一致；fileExecutors 与 projectionBindings 分别承接文件及只读投影；modelScope 可选表键。\n     * @returns 独立SparkData.DataSet与转换诊断；调用者负责拒绝不完整预览并释放实例。\n     */\n    assemble(input: ViewDesignAssembleInput): Promise<LowcodeDataSpaceAssembly>;\n    loadMetadata?(targetId: string, bindings?: Pick<ViewDesignAssembleInput, 'fileExecutors' | 'projectionBindings'>): Promise<SparkData.DataSet>;\n    readLegacyLayout?(targetId: string): Promise<string | null>;\n    /** 正式保存确认后生成并回读独立 Runtime Dataset Plan。 */\n    publishRuntimeDataSetPlan?(input: PublishRuntimeDataSetPlanInput): Promise<void>;\n    /** 当前应用绑定的正式来源查询及精确预览能力，供原生新增模型使用。 */\n    modelSources?: ModelCreateSources;\n    assertScope(): void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "workspace",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "fileResourceExecutors",
+              "jsdoc": "已注册并提供 executor 的 file resource；新绑定校验/预览与正式运行共用同一适配器。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "modelSources",
+              "jsdoc": "当前应用绑定的正式来源查询及精确预览能力，供原生新增模型使用。",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "readModel",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "PageDataSpaceViewModelInput",
+                    "sourcePath": "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design-types.ts"
+                  }
+                },
+                {
+                  "name": "metadata",
+                  "type": {
+                    "type": "reference",
+                    "name": "SparkData.DataSet"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "DesignSessionFormalModel",
+                    "sourcePath": "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design-types.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "assemble",
+              "jsdoc": "装配不可变运行配置；文件身份、版本与保存仍由设计owner核定。\nscenarioId 必须与 config 一致；fileExecutors 与 projectionBindings 分别承接文件及只读投影；modelScope 可选表键。\n@returns 独立SparkData.DataSet与转换诊断；调用者负责拒绝不完整预览并释放实例。",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "ViewDesignAssembleInput",
+                    "sourcePath": "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "LowcodeDataSpaceAssembly",
+                    "sourcePath": "src/platform-adapters/data-space/lowcode-data-space-assembler.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "loadMetadata",
+              "parameters": [
+                {
+                  "name": "targetId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "bindings",
+                  "type": {
+                    "type": "reference",
+                    "name": "Pick",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "ViewDesignAssembleInput",
+                        "sourcePath": "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design-types.ts"
+                      },
+                      {
+                        "type": "union",
+                        "types": [
+                          {
+                            "type": "literal",
+                            "value": "fileExecutors"
+                          },
+                          {
+                            "type": "literal",
+                            "value": "projectionBindings"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "SparkData.DataSet"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "readLegacyLayout",
+              "parameters": [
+                {
+                  "name": "targetId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "literal",
+                        "value": null
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "name": "publishRuntimeDataSetPlan",
+              "jsdoc": "正式保存确认后生成并回读独立 Runtime Dataset Plan。",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "PublishRuntimeDataSetPlanInput",
+                    "sourcePath": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "assertScope",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "SessionSelection": {
+      "name": "SessionSelection",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Omit<PageDataSpaceViewSelection, 'scenarioId'>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Omit<PageDataSpaceViewSelection, 'scenarioId'>",
+            "targetName": "Omit"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "tableName",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "modelId",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "modelName",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "viewId",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    },
+    "NativeViewSelection": {
+      "name": "NativeViewSelection",
+      "jsdoc": "选定模型下的命名视图；数据库使用正式模型身份，文件使用原生表键与资源身份，二者不可混用。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "SessionSelection | Readonly<{\n    tableName: string;\n    viewId: string;\n    fileResourceId: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "union",
+            "typeText": "SessionSelection",
+            "targetName": "SessionSelection"
+          },
+          {
+            "kind": "union",
+            "typeText": "Readonly<{\n    tableName: string;\n    viewId: string;\n    fileResourceId: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {}
+      }
+    },
+    "SessionAdopt": {
+      "name": "SessionAdopt",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    expectedRevision: number;\n    previewText: string | null;\n    /** 仅在远端核对成功后允许取消的文件定义视图；未列出的脏视图保持并阻止接纳。 */\n    discardViews?: ReadonlyArray<Pick<SparkData.DataView, 'tableName' | 'viewId'>>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    expectedRevision: number;\n    previewText: string | null;\n    /** 仅在远端核对成功后允许取消的文件定义视图；未列出的脏视图保持并阻止接纳。 */\n    discardViews?: ReadonlyArray<Pick<SparkData.DataView, 'tableName' | 'viewId'>>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "expectedRevision",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "previewText",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "discardViews",
+              "jsdoc": "仅在远端核对成功后允许取消的文件定义视图；未列出的脏视图保持并阻止接纳。",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "SessionLoadOptions": {
+      "name": "SessionLoadOptions",
+      "jsdoc": "当前会话的加载阶段；省略时完成目标定义装配后交付。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    /** 先交付元数据概览，目标定义由同一会话的loadDefinition按需装配。 */\n    deferDefinition?: boolean;\n    /** 由页面唯一 PageRuntime 持有的正式导航 DataView 投影；工具目录查询时惰性调用。 */\n    blueprintTreeProjection?: () => ProjectBlueprintTreeData | Promise<ProjectBlueprintTreeData>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    /** 先交付元数据概览，目标定义由同一会话的loadDefinition按需装配。 */\n    deferDefinition?: boolean;\n    /** 由页面唯一 PageRuntime 持有的正式导航 DataView 投影；工具目录查询时惰性调用。 */\n    blueprintTreeProjection?: () => ProjectBlueprintTreeData | Promise<ProjectBlueprintTreeData>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "deferDefinition",
+              "jsdoc": "先交付元数据概览，目标定义由同一会话的loadDefinition按需装配。",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "blueprintTreeProjection",
+              "jsdoc": "由页面唯一 PageRuntime 持有的正式导航 DataView 投影；工具目录查询时惰性调用。",
+              "parameters": [],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "ProjectBlueprintTreeData"
+                  },
+                  {
+                    "type": "reference",
+                    "name": "Promise",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "ProjectBlueprintTreeData"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "DefinitionReadOptions": {
+      "name": "DefinitionReadOptions",
+      "jsdoc": "当前定义操作实际依赖的读取范围和预览快照。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    /** 布局或模型预览允许目标空间尚无运行投影。 */\n    allowMissingDefinition?: boolean;\n    /** 读取已保存初值的正式模型预览ID。 */\n    previewModelId?: string;\n    /** 由字段工作区提供的本次快照校验。 */\n    fieldPreviewGuard?: () => void;\n    /** The sole pending create consumed by a named-view draft preview. */\n    newViewDraft?: Readonly<{\n        id: string;\n        signature: string;\n    }>;\n    /** The preview's selected resource identity, checked against the complete owner/model query results. */\n    previewIdentity?: NativeViewSelection;\n    /** 命令需要完整读取的元表；不为布局保存扩大到字段/关系。 */\n    metadataNames?: readonly string[];\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    /** 布局或模型预览允许目标空间尚无运行投影。 */\n    allowMissingDefinition?: boolean;\n    /** 读取已保存初值的正式模型预览ID。 */\n    previewModelId?: string;\n    /** 由字段工作区提供的本次快照校验。 */\n    fieldPreviewGuard?: () => void;\n    /** The sole pending create consumed by a named-view draft preview. */\n    newViewDraft?: Readonly<{\n        id: string;\n        signature: string;\n    }>;\n    /** The preview's selected resource identity, checked against the complete owner/model query results. */\n    previewIdentity?: NativeViewSelection;\n    /** 命令需要完整读取的元表；不为布局保存扩大到字段/关系。 */\n    metadataNames?: readonly string[];\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "allowMissingDefinition",
+              "jsdoc": "布局或模型预览允许目标空间尚无运行投影。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "previewModelId",
+              "jsdoc": "读取已保存初值的正式模型预览ID。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "newViewDraft",
+              "jsdoc": "The sole pending create consumed by a named-view draft preview.",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "previewIdentity",
+              "jsdoc": "The preview's selected resource identity, checked against the complete owner/model query results.",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "metadataNames",
+              "jsdoc": "命令需要完整读取的元表；不为布局保存扩大到字段/关系。",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "fieldPreviewGuard",
+              "jsdoc": "由字段工作区提供的本次快照校验。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "SessionBindingRemoval": {
+      "name": "SessionBindingRemoval",
+      "jsdoc": "精确解除当前场景文件中的数据库或文件模型绑定；不删除来源资源的内容。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<Pick<SessionSelection, 'tableName'> & (Pick<SessionSelection, 'modelId' | 'modelName'> | {\n    /** 文件资源的正式标识；与数据库modelId/modelName互斥，由当前查询配置核定。 */\n    resourceId: string;\n}) & {\n    /** 预览确认时的完整文件原文；与当前草稿不同则拒绝解除。 */\n    expectedText: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<Pick<SessionSelection, 'tableName'> & (Pick<SessionSelection, 'modelId' | 'modelName'> | {\n    /** 文件资源的正式标识；与数据库modelId/modelName互斥，由当前查询配置核定。 */\n    resourceId: string;\n}) & {\n    /** 预览确认时的完整文件原文；与当前草稿不同则拒绝解除。 */\n    expectedText: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "expectedText",
+              "jsdoc": "预览确认时的完整文件原文；与当前草稿不同则拒绝解除。",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DesignSessionConstruction": {
+      "name": "DesignSessionConstruction",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    design: LowcodeDataSpaceViewDesignHost;\n    options: ViewDesignOptions;\n    definitionResource: ScenarioDefinitionResource;\n    blueprintTreeProjection?: SessionLoadOptions['blueprintTreeProjection'];\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    design: LowcodeDataSpaceViewDesignHost;\n    options: ViewDesignOptions;\n    definitionResource: ScenarioDefinitionResource;\n    blueprintTreeProjection?: SessionLoadOptions['blueprintTreeProjection'];\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "targetId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "metadataDataSet",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "design",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "options",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "definitionResource",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "blueprintTreeProjection",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "PrepareModelConfigurationChangeInput": {
+      "name": "PrepareModelConfigurationChangeInput",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    modelId: string;\n    before: string;\n    after: string;\n    arrayChange?: ArrayDefinitionChange;\n    sourceChange?: SourceContractChange;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    modelId: string;\n    before: string;\n    after: string;\n    arrayChange?: ArrayDefinitionChange;\n    sourceChange?: SourceContractChange;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "modelId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "before",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "after",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "arrayChange",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "sourceChange",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "LowcodeDataSpaceViewDesignHost": {
+      "name": "LowcodeDataSpaceViewDesignHost",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    openPreview(input: NativeViewSelection & {\n        scenarioId: string;\n    }, options?: Readonly<{\n        assertCurrent?: () => void;\n        configOverride?: ScenarioViewConfig;\n        subscribe?: (listener: () => void) => () => void;\n        blueprintTreeProjection?: SessionLoadOptions['blueprintTreeProjection'];\n    }>): Promise<LowcodeDataSpaceQueryPreview>;\n    openModelPreview(input: PageDataSpaceViewModelInput, assertCurrent?: () => void, subscribe?: (listener: () => void) => () => void): Promise<LowcodeDataSpaceQueryPreview>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    openPreview(input: NativeViewSelection & {\n        scenarioId: string;\n    }, options?: Readonly<{\n        assertCurrent?: () => void;\n        configOverride?: ScenarioViewConfig;\n        subscribe?: (listener: () => void) => () => void;\n        blueprintTreeProjection?: SessionLoadOptions['blueprintTreeProjection'];\n    }>): Promise<LowcodeDataSpaceQueryPreview>;\n    openModelPreview(input: PageDataSpaceViewModelInput, assertCurrent?: () => void, subscribe?: (listener: () => void) => () => void): Promise<LowcodeDataSpaceQueryPreview>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "methods": [
+            {
+              "name": "openPreview",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "intersection",
+                    "types": [
+                      {
+                        "type": "reference",
+                        "name": "NativeViewSelection",
+                        "sourcePath": "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design-types.ts"
+                      },
+                      {
+                        "type": "unknown",
+                        "name": "{\n        scenarioId: string;\n    }"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "Readonly",
+                    "typeArguments": [
+                      {
+                        "type": "unknown",
+                        "name": "{\n        assertCurrent?: () => void;\n        configOverride?: ScenarioViewConfig;\n        subscribe?: (listener: () => void) => () => void;\n        blueprintTreeProjection?: SessionLoadOptions['blueprintTreeProjection'];\n    }"
+                      }
+                    ]
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "LowcodeDataSpaceQueryPreview",
+                    "sourcePath": "src/platform-adapters/data-space/view-design/preview/lowcode-data-space-query-preview.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "openModelPreview",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "PageDataSpaceViewModelInput",
+                    "sourcePath": "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design-types.ts"
+                  }
+                },
+                {
+                  "name": "assertCurrent",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                },
+                {
+                  "name": "subscribe",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [
+                            {
+                              "name": "listener",
+                              "type": {
+                                "type": "reflection",
+                                "declaration": {
+                                  "signatures": [
+                                    {
+                                      "parameters": [],
+                                      "type": {
+                                        "type": "intrinsic",
+                                        "name": "void"
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ],
+                          "type": {
+                            "type": "reflection",
+                            "declaration": {
+                              "signatures": [
+                                {
+                                  "parameters": [],
+                                  "type": {
+                                    "type": "intrinsic",
+                                    "name": "void"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "LowcodeDataSpaceQueryPreview",
+                    "sourcePath": "src/platform-adapters/data-space/view-design/preview/lowcode-data-space-query-preview.ts"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

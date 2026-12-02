@@ -89,7 +89,7 @@
           "$ref": "#/$defs/FormalModel"
         },
         "original": {
-          "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+          "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
         },
         "patch": {
           "type": "object",
@@ -120,7 +120,7 @@
             "type": "object",
             "properties": {
               "original": {
-                "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+                "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
               },
               "patch": {
                 "type": "object",
@@ -171,7 +171,7 @@
           "$ref": "#/$defs/FormalModel"
         },
         "original": {
-          "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+          "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
         },
         "patch": {
           "type": "object",
@@ -248,7 +248,7 @@
                     "type": "object",
                     "properties": {
                       "original": {
-                        "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+                        "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
                       },
                       "patch": {
                         "type": "object",

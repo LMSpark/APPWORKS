@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RuntimeNavigation } from '@spark-appworks/spark-app'
 import type { LowcodeApplicationSelectionReceipt } from '@/platform-adapters/api'
-import { resetAppProjectWorkspace } from '@/services/project/project-shell'
+import { resetAppProjectWorkspace } from '@/platform-adapters/project/project-shell'
 
 type NavigationSyncState = {
   tree: RuntimeNavigation | null
@@ -29,9 +29,9 @@ import {
   reloadAndSyncNavigation,
   syncCommittedNavigation,
   syncCommittedNavigationFromRouter,
-} from '@/services/project/project-shell'
-import { getAppProjectWorkspace } from '@/services/project/project-shell'
-import { getAppProjectBlueprintWorkspace } from '@/services/project/project-shell'
+} from '@/platform-adapters/project/project-shell'
+import { getAppProjectWorkspace } from '@/platform-adapters/project/project-shell'
+import { getAppProjectBlueprintWorkspace } from '@/platform-adapters/project/project-shell'
 import { installAuthenticatedLowcodeTestSession, restoreLowcodeTestSession } from '../../support/helpers/authenticated-lowcode-session'
 
 const sampleNav: RuntimeNavigation = {

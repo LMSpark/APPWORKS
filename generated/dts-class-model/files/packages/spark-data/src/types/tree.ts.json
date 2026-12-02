@@ -1,0 +1,550 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:types/tree",
+    "sourcePath": "packages/spark-data/src/types/tree.ts",
+    "sourceFile": "packages/spark-data/src/types/tree.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "types/tree",
+    "jsdoc": "@spark-appworks/spark-data 的 types/tree 模块。\n导出 DtsTypeDeclarationModel symbol: TreeFieldSelector, TreeConfig, FlatTreeNode, NestedTreeNode, TreePath, NestedTreeSearchResult（共 6 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "TreeFieldSelector",
+      "TreeConfig",
+      "FlatTreeNode",
+      "NestedTreeNode",
+      "TreePath",
+      "NestedTreeSearchResult"
+    ]
+  },
+  "$defs": {
+    "TreeFieldSelector": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "TreeFieldSelector",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "../core/data-field-member.ts.json#/$defs/DataFieldMemberRef"
+        }
+      ]
+    },
+    "TreeConfig": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "TreeConfig",
+      "properties": {
+        "idField": {
+          "type": "string"
+        },
+        "parentIdField": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "path": {
+                  "$ref": "../core/data-field-member.ts.json#/$defs/DataFieldMemberPath"
+                },
+                "format": {
+                  "enum": [
+                    "text",
+                    "native"
+                  ]
+                }
+              },
+              "required": [
+                "field",
+                "path"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "orderField": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "path": {
+                  "$ref": "../core/data-field-member.ts.json#/$defs/DataFieldMemberPath"
+                },
+                "format": {
+                  "enum": [
+                    "text",
+                    "native"
+                  ]
+                }
+              },
+              "required": [
+                "field",
+                "path"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "rootParentValue": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "rootParentValues": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          }
+        },
+        "textField": {
+          "type": "string"
+        },
+        "depthLimit": {
+          "type": "number"
+        },
+        "lazy": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "treeMode": {
+          "enum": [
+            "flat",
+            "nested"
+          ]
+        },
+        "serverPaginationMode": {
+          "enum": [
+            "root",
+            "flat"
+          ]
+        },
+        "filterMode": {
+          "enum": [
+            "include-ancestors",
+            "node-only"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "FlatTreeNode": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "FlatTreeNode",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "level": {
+          "type": "number"
+        },
+        "hasChildren": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "isLoaded": {
+          "enum": [
+            false,
+            true
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": true
+    },
+    "NestedTreeNode": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "NestedTreeNode",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "level": {
+          "type": "number"
+        },
+        "hasChildren": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "isLoaded": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NestedTreeNode"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "children"
+      ],
+      "additionalProperties": true
+    },
+    "TreePath": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "TreePath",
+      "properties": {
+        "pathIds": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          }
+        },
+        "pathNodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FlatTreeNode"
+          }
+        }
+      },
+      "required": [
+        "pathIds"
+      ],
+      "additionalProperties": false
+    },
+    "NestedTreeSearchResult": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "NestedTreeSearchResult",
+      "properties": {
+        "node": {
+          "$ref": "#/$defs/FlatTreeNode"
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FlatTreeNode"
+          }
+        }
+      },
+      "required": [
+        "node",
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-02T16:53:48.970Z",
+  "models": {
+    "TreeFieldSelector": {
+      "name": "TreeFieldSelector",
+      "jsdoc": "平面字段名保持字面含义；JSON成员须显式声明源字段和路径。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "string | DataFieldMemberRef",
+        "declarationRelations": [
+          {
+            "kind": "union",
+            "typeText": "string"
+          },
+          {
+            "kind": "union",
+            "typeText": "DataFieldMemberRef",
+            "targetName": "DataFieldMemberRef"
+          }
+        ],
+        "members": {}
+      }
+    },
+    "TreeConfig": {
+      "name": "TreeConfig",
+      "jsdoc": "树结构字段配置（属于视图层，固化在 DataView）。\n树操作 HTTP 接口族配置在 `CrudApi`；模型层始终存储平铺数据，树形态由视图层组织。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    /** 节点 ID 字段名 */\n    idField?: string;\n    /** 父节点 ID 字段名 */\n    parentIdField?: TreeFieldSelector;\n    /** 本地同父节点数值升序；必须为有限number，相等保持来源顺序，不发送服务端。 */\n    orderField?: TreeFieldSelector;\n    /** 根节点的父字段值；省略按null/undefined根处理。保留0和空字符串，不把其他孤立节点当根。只影响本地树组织，不改写记录或服务端查询参数。 */\n    rootParentValue?: string | number;\n    /** 精确匹配的多个本地根父字段值；null 同时包含 null 与 undefined。不可与 rootParentValue 同时声明，也不发送到服务端。 */\n    rootParentValues?: ReadonlyArray<string | number | null>;\n    /** 节点文本显示字段名 */\n    textField?: string;\n    /** 最大展开深度 */\n    depthLimit?: number;\n    /** 是否懒加载子节点 */\n    lazy?: boolean;\n    /**\n     * 树视图模式（默认 'flat'）：模型层始终存储平铺数据，视图层选择返回 flat 还是 nested 组织方式\n     */\n    treeMode?: 'flat' | 'nested';\n    /**\n     * 服务端分页策略：root 按根节点分页并返回 descendants；flat 按扁平行集合分页。\n     */\n    serverPaginationMode?: 'root' | 'flat';\n    /** 服务端过滤树时是否保留祖先链，默认 include-ancestors */\n    filterMode?: 'include-ancestors' | 'node-only';\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "idField",
+              "jsdoc": "节点 ID 字段名",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "parentIdField",
+              "jsdoc": "父节点 ID 字段名",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "orderField",
+              "jsdoc": "本地同父节点数值升序；必须为有限number，相等保持来源顺序，不发送服务端。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "rootParentValue",
+              "jsdoc": "根节点的父字段值；省略按null/undefined根处理。保留0和空字符串，不把其他孤立节点当根。只影响本地树组织，不改写记录或服务端查询参数。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "rootParentValues",
+              "jsdoc": "精确匹配的多个本地根父字段值；null 同时包含 null 与 undefined。不可与 rootParentValue 同时声明，也不发送到服务端。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "textField",
+              "jsdoc": "节点文本显示字段名",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "depthLimit",
+              "jsdoc": "最大展开深度",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "lazy",
+              "jsdoc": "是否懒加载子节点",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "treeMode",
+              "jsdoc": "树视图模式（默认 'flat'）：模型层始终存储平铺数据，视图层选择返回 flat 还是 nested 组织方式",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "serverPaginationMode",
+              "jsdoc": "服务端分页策略：root 按根节点分页并返回 descendants；flat 按扁平行集合分页。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "filterMode",
+              "jsdoc": "服务端过滤树时是否保留祖先链，默认 include-ancestors",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "FlatTreeNode": {
+      "name": "FlatTreeNode",
+      "jsdoc": "平面树节点——服务端 flat 模式返回的基本行形状",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    /** 节点 ID */\n    id: string | number;\n    /** 父节点 ID */\n    parentId?: string | number | null;\n    /** 节点名称 */\n    name: string;\n    /** 节点深度（根节点为 0） */\n    level?: number;\n    /** 是否有子节点 */\n    hasChildren?: boolean;\n    /** 子节点是否已加载 */\n    isLoaded?: boolean;\n    /** 扩展字段 */\n    [key: string]: unknown;\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "id",
+              "jsdoc": "节点 ID",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "parentId",
+              "jsdoc": "父节点 ID",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "name",
+              "jsdoc": "节点名称",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "level",
+              "jsdoc": "节点深度（根节点为 0）",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "hasChildren",
+              "jsdoc": "是否有子节点",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "isLoaded",
+              "jsdoc": "子节点是否已加载",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "NestedTreeNode": {
+      "name": "NestedTreeNode",
+      "jsdoc": "嵌套树节点——在 FlatTreeNode 基础上增加 children 数组",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "FlatTreeNode & {\n    /** 子节点列表 */\n    children: NestedTreeNode[];\n}",
+        "declarationRelations": [
+          {
+            "kind": "intersection",
+            "typeText": "FlatTreeNode",
+            "targetName": "FlatTreeNode"
+          },
+          {
+            "kind": "intersection",
+            "typeText": "{\n    /** 子节点列表 */\n    children: NestedTreeNode[];\n}"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "children",
+              "jsdoc": "子节点列表",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    },
+    "TreePath": {
+      "name": "TreePath",
+      "jsdoc": "树路径——祖先链 ID 列表和可选的节点详情",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    /** 从根到当前节点的 ID 路径 */\n    pathIds: Array<string | number>;\n    /** 从根到当前节点的节点详情（可选） */\n    pathNodes?: FlatTreeNode[];\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "pathIds",
+              "jsdoc": "从根到当前节点的 ID 路径",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "pathNodes",
+              "jsdoc": "从根到当前节点的节点详情（可选）",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "NestedTreeSearchResult": {
+      "name": "NestedTreeSearchResult",
+      "jsdoc": "嵌套树搜索结果——对应 /tree/nested/search 接口返回格式。\n匹配节点 + 从根到该节点的祖先链（含自身），前端可直接展开定位。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    /** 匹配的节点 */\n    node: FlatTreeNode;\n    /** 从根到该节点的祖先链（含自身，顺序为根→叶） */\n    path: FlatTreeNode[];\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "node",
+              "jsdoc": "匹配的节点",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "path",
+              "jsdoc": "从根到该节点的祖先链（含自身，顺序为根→叶）",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}

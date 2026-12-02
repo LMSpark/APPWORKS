@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:data-view-field-access",
+    "sourcePath": "packages/spark-data/src/data-view-field-access.ts",
+    "sourceFile": "packages/spark-data/src/data-view-field-access.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "data-view-field-access",
+    "jsdoc": "后端权限与当前可用状态共同决定的动作呈现，不等价于保存授权。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": [
+      "DataViewActionState",
+      "DataViewFieldAccess"
+    ]
+  },
+  "$defs": {
+    "DataViewActionState": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "DataViewActionState",
+      "enum": [
+        "hidden",
+        "disabled",
+        "enabled"
+      ]
+    },
+    "DataViewFieldAccess": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataViewFieldAccess",
+      "properties": {
+        "read": {
+          "enum": [
+            "invisible",
+            "masked",
+            "visible"
+          ]
+        },
+        "write": {
+          "enum": [
+            "denied",
+            "allowed"
+          ]
+        },
+        "component": {
+          "enum": [
+            "hidden",
+            "readonly",
+            "editable"
+          ]
+        },
+        "required": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "writeMode": {
+          "enum": [
+            "required",
+            "editable",
+            "readonly"
+          ]
+        }
+      },
+      "required": [
+        "read",
+        "write",
+        "component",
+        "required",
+        "writeMode"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-02T16:57:17.723Z",
+  "models": {
+    "DataViewActionState": {
+      "name": "DataViewActionState",
+      "jsdoc": "后端权限与当前可用状态共同决定的动作呈现，不等价于保存授权。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "'hidden' | 'disabled' | 'enabled'",
+        "declarationRelations": [
+          {
+            "kind": "union",
+            "typeText": "'hidden'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'disabled'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'enabled'"
+          }
+        ],
+        "members": {}
+      }
+    },
+    "DataViewFieldAccess": {
+      "name": "DataViewFieldAccess",
+      "jsdoc": "字段读取、写入和组件呈现的独立通道；必填事实与写白名单由查询 owner 提供。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    read: 'invisible' | 'masked' | 'visible';\n    write: 'denied' | 'allowed';\n    component: 'hidden' | 'readonly' | 'editable';\n    required: boolean;\n    writeMode: 'required' | 'editable' | 'readonly';\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    read: 'invisible' | 'masked' | 'visible';\n    write: 'denied' | 'allowed';\n    component: 'hidden' | 'readonly' | 'editable';\n    required: boolean;\n    writeMode: 'required' | 'editable' | 'readonly';\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "read",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "write",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "component",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "required",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "writeMode",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

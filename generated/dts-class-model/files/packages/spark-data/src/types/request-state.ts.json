@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:types/request-state",
+    "sourcePath": "packages/spark-data/src/types/request-state.ts",
+    "sourceFile": "packages/spark-data/src/types/request-state.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "types/request-state",
+    "jsdoc": "@spark-appworks/spark-data 的 types/request-state 模块。\n导出 DtsTypeDeclarationModel symbol: RequestState, CommitMode（共 2 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "RequestState",
+      "CommitMode"
+    ]
+  },
+  "$defs": {
+    "RequestState": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "RequestState",
+      "enum": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    "CommitMode": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "CommitMode",
+      "enum": [
+        "immediate",
+        "staged"
+      ]
+    }
+  },
+  "generatedAt": "2026-12-02T16:53:48.974Z",
+  "models": {
+    "RequestState": {
+      "name": "RequestState",
+      "jsdoc": "DataView 请求状态机。\n```\nIdle ──requestData()──▶ Preparing ──loadFromServer()──▶ Loading\n│\n┌──────────────┴──────────────┐\nLoaded                        Failed\n```",
+      "declarationKind": "enum",
+      "enumDecl": {
+        "members": [
+          {
+            "name": "Idle",
+            "jsdoc": "未请求（初始态 / 被外部重置后）",
+            "readable": true,
+            "writable": false
+          },
+          {
+            "name": "Preparing",
+            "jsdoc": "准备中：逐个检查父依赖、组装查询参数（条件具备前）",
+            "readable": true,
+            "writable": false
+          },
+          {
+            "name": "Loading",
+            "jsdoc": "loadFromServer 网络请求中（从服务器请求中）",
+            "readable": true,
+            "writable": false
+          },
+          {
+            "name": "Loaded",
+            "jsdoc": "已完成",
+            "readable": true,
+            "writable": false
+          },
+          {
+            "name": "Failed",
+            "jsdoc": "失败（父依赖不满足 / 网络错误）",
+            "readable": true,
+            "writable": false
+          }
+        ]
+      }
+    },
+    "CommitMode": {
+      "name": "CommitMode",
+      "jsdoc": "增删改提交模式。\n- `'immediate'`（默认）：`addRow` / `editRowById` / `removeRow` 立即调用对应网络 CRUD（如已配置 API）\n- `'staged'`：仅修改内存并标记脏状态，需调用 `saveChanges()` 批量提交",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "'immediate' | 'staged'",
+        "declarationRelations": [
+          {
+            "kind": "union",
+            "typeText": "'immediate'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'staged'"
+          }
+        ],
+        "members": {}
+      }
+    }
+  }
+}

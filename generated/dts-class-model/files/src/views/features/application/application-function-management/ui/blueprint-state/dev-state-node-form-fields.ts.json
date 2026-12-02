@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/application/application-function-management/ui/blueprint-state/dev-state-node-form-fields",
+    "sourcePath": "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-node-form-fields.ts",
+    "sourceFile": "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-node-form-fields.ts",
+    "packageName": "app",
+    "modulePath": "views/features/application/application-function-management/ui/blueprint-state/dev-state-node-form-fields",
+    "jsdoc": "app 的 views/features/application/application-function-management/ui/blueprint-state/dev-state-node-form-fields 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+    "jsdocSource": "inferred",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-02T14:13:12.430Z",
+  "models": {}
+}

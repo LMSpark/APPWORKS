@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-ai:class-model/class-model/declaration/dts-reference-resolution",
+    "sourcePath": "packages/spark-ai/src/class-model/class-model/declaration/dts-reference-resolution.ts",
+    "sourceFile": "packages/spark-ai/src/class-model/class-model/declaration/dts-reference-resolution.ts",
+    "packageName": "@spark-appworks/spark-ai",
+    "modulePath": "class-model/class-model/declaration/dts-reference-resolution",
+    "jsdoc": "@module @spark-appworks/spark-ai:class-model/class-model/declaration/dts-reference-resolution\n职责：在 .d.ts 源文件中解析类型引用的 targetName 与 sourcePath。\n边界：只读 import 与顶层声明，不调用 TypeScript checker。\nAI用途：reference 类型断链或跨包路径错误时，用本模块核对 import 解析规则。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-02T16:02:36.081Z",
+  "models": {}
+}

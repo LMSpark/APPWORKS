@@ -72,7 +72,7 @@
             "columns": {
               "type": "array",
               "items": {
-                "$ref": "../../types.ts.json#/$defs/DataColumn"
+                "$ref": "../../types/column-and-table.ts.json#/$defs/DataColumn"
               }
             }
           },

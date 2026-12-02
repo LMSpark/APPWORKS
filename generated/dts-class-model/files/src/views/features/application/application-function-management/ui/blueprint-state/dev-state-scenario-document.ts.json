@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/application/application-function-management/ui/blueprint-state/dev-state-scenario-document",
+    "sourcePath": "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-scenario-document.ts",
+    "sourceFile": "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-scenario-document.ts",
+    "packageName": "app",
+    "modulePath": "views/features/application/application-function-management/ui/blueprint-state/dev-state-scenario-document",
+    "jsdoc": "app 的 views/features/application/application-function-management/ui/blueprint-state/dev-state-scenario-document 模块。\n导出 DtsTypeDeclarationModel symbol: DevStateScenarioDocumentOptions（共 1 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "DevStateScenarioDocumentOptions"
+    ]
+  },
+  "$defs": {
+    "DevStateScenarioDocumentOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DevStateScenarioDocumentOptions",
+      "properties": {
+        "scenarioDefinitionDocument": {
+          "type": "object",
+          "title": "ShallowRef<ProjectBlueprintDomain.ScenarioDefinitionDocument | null>"
+        },
+        "scenarioDefinitionRevision": {
+          "type": "object",
+          "title": "Ref<number, number>"
+        },
+        "pageDataError": {
+          "type": "object",
+          "title": "Ref<string | null, string | null>"
+        },
+        "scenarioLoad": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "persistedDataSpaceId": {
+          "type": "object",
+          "title": "ComputedRef<string>"
+        },
+        "sceneBindingPending": {
+          "type": "object",
+          "title": "ComputedRef<boolean>"
+        },
+        "selectedNode": {
+          "type": "object",
+          "title": "ComputedRef<ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null>"
+        },
+        "currentEditor": {
+          "type": "object",
+          "title": "ShallowRef<ProjectBlueprintDomain.ProjectWorkspace>"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.addStatus.params": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "type": true
+          },
+          "additionalProperties": false
+        },
+        "method.addStatus.return": true
+      }
+    }
+  },
+  "generatedAt": "2026-12-02T14:25:52.102Z",
+  "models": {
+    "DevStateScenarioDocumentOptions": {
+      "name": "DevStateScenarioDocumentOptions",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    scenarioDefinitionDocument: ShallowRef<ProjectBlueprintDomain.ScenarioDefinitionDocument | null>;\n    scenarioDefinitionRevision: Ref<number>;\n    pageDataError: Ref<string | null>;\n    scenarioLoad: {\n        value: number;\n    };\n    persistedDataSpaceId: ComputedRef<string>;\n    sceneBindingPending: ComputedRef<boolean>;\n    selectedNode: ComputedRef<ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null>;\n    currentEditor: ShallowRef<ProjectBlueprintDomain.ProjectWorkspace>;\n    addStatus: (text: string, type?: StatusMessage['type']) => void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    scenarioDefinitionDocument: ShallowRef<ProjectBlueprintDomain.ScenarioDefinitionDocument | null>;\n    scenarioDefinitionRevision: Ref<number>;\n    pageDataError: Ref<string | null>;\n    scenarioLoad: {\n        value: number;\n    };\n    persistedDataSpaceId: ComputedRef<string>;\n    sceneBindingPending: ComputedRef<boolean>;\n    selectedNode: ComputedRef<ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null>;\n    currentEditor: ShallowRef<ProjectBlueprintDomain.ProjectWorkspace>;\n    addStatus: (text: string, type?: StatusMessage['type']) => void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "scenarioDefinitionDocument",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "scenarioDefinitionRevision",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "pageDataError",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "scenarioLoad",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "persistedDataSpaceId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "sceneBindingPending",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "selectedNode",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "currentEditor",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "addStatus",
+              "parameters": [
+                {
+                  "name": "text",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "type",
+                  "type": {
+                    "type": "unknown",
+                    "name": "StatusMessage['type']"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

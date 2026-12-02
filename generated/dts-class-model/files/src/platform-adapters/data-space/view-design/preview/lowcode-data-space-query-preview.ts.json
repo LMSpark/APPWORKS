@@ -20,7 +20,7 @@
       "title": "DataSpacePreviewQuery",
       "properties": {
         "context": {
-          "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataViewQueryContext"
+          "$ref": "../../../../../packages/spark-data/src/types/view-and-query.ts.json#/$defs/DataViewQueryContext"
         },
         "pageSize": {
           "type": "number"
@@ -60,7 +60,7 @@
             "children": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataViewQueryChild"
+                "$ref": "../../../../../packages/spark-data/src/types/view-and-query.ts.json#/$defs/DataViewQueryChild"
               }
             },
             "fields": {
@@ -131,7 +131,7 @@
             "filterLookups": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataViewFilterLookupConfig"
+                "$ref": "../../../../../packages/spark-data/src/types/view-and-query.ts.json#/$defs/DataViewFilterLookupConfig"
               }
             }
           },
@@ -214,7 +214,7 @@
             "bindings": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataViewCascadeInputBinding"
+                "$ref": "../../../../../packages/spark-data/src/types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascadeInputBinding"
               }
             }
           },
@@ -266,7 +266,7 @@
             "rows": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+                "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
               }
             }
           },

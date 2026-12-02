@@ -36,31 +36,31 @@
         "AgentWorkflowDesign": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+            "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "AgentWorkflowNodes": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+            "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "AgentWorkflowLines": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+            "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "AgentWorkflowVariables": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+            "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "AgentWorkflowCapabilities": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+            "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
           }
         }
       },
@@ -81,19 +81,19 @@
         "added": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+            "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "changed": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+            "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
           }
         },
         "deleted": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+            "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
           }
         }
       },

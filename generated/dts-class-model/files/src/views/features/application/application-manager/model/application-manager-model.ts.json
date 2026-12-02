@@ -86,7 +86,7 @@
           "type": "boolean"
         },
         "defaultDatabase": {
-          "$ref": "../../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+          "$ref": "../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
         },
         "databaseSummary": {
           "type": "string"
@@ -135,7 +135,7 @@
           "type": "object",
           "properties": {
             "database": {
-              "$ref": "../../../../../../packages/spark-data/src/types.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -162,7 +162,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T06:57:55.741Z",
+  "generatedAt": "2026-12-02T08:03:15.571Z",
   "models": {
     "ApplicationManagerSaveOutcome": {
       "name": "ApplicationManagerSaveOutcome",

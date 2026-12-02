@@ -1,0 +1,1 @@
+export class DataViewUnsavedChangesError extends Error {}

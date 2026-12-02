@@ -11,7 +11,7 @@ import type { DataViewFilterTree } from './query/filter/data-view-filter-contrac
 import type {
   DataSetContract, DataSetMetadata, TableMetadata, DataResourceRelation, DataResourceRelationInput, DataViewCascade,
   DataViewQueryCascade, DataViewCascadeSelector, DataViewFieldCascadeAddress, DataViewFieldCascadeState, DataRow, DataColumn,
-  ColumnType, ViewChangeHandlers, CrudResult,
+  ViewChangeHandlers, CrudResult,
   DataSetSaveChangesOptions, DataSetSaveChangesResult, DataSetSaveChangesViewResult, DataSetPhasedSaveResult, DataSetDiscardAndReloadOptions,
   DataSetSaveChangesConfig, DataSetTransactionOperation, DataSetTransactionRequest,
   DataSetTransactionResponse, HttpEndpoint,
@@ -26,16 +26,41 @@ import { captureDataViewPendingDraft, captureDataViewReadbackScope, captureDataV
 import type { SaveChangesData } from './strategies/crud/dirty-tracking-delegate'
 import type { HttpClientBase } from '@spark-appworks/spark-utils'
 import { deepClone, Logger, isRecord, SparkAIModel, toError } from '@spark-appworks/spark-utils'
-
-const dsLogger = Logger('DataSet')
-
-/** 本次DataSet提交在派发任何保存前被原生预检拒绝；不表示其他提交或来源已回滚。 */
-export class DataSetSavePreflightError extends Error {
-  constructor(cause: unknown) {
-    super(cause instanceof Error ? cause.message : String(cause), {cause})
-    this.name = 'DataSetSavePreflightError'
-  }
-}
+import { DataSetSavePreflightError } from './dataset-save-journal-types'
+export { DataSetSavePreflightError }
+import type {
+  DataSetSaveChangesTarget,
+  DataSetScenarioSavePlan,
+  DataSetTransactionOperationPlan,
+  DataSetTransactionViewPlan,
+  DataSetSaveJournalViewRecord,
+  DataSetSaveJournalPhaseRecord,
+  DataSetSaveJournalRecord,
+  DataSetSaveRecoveryHandler,
+  DataSetSaveCompletionRegistration,
+  DataSetSaveVerification,
+  DataSetSaveExecution,
+} from './dataset-save-journal-types'
+import {
+  emptyDataSetSaveChangesResult,
+  hasEditingChanges,
+  hasPendingChanges,
+  toUploadRecord,
+  dataRowFromRecord,
+  dataRowFromValue,
+  toFilterScalar,
+  mergeViewResult,
+  buildDataSetHistoryScope,
+} from './dataset-save-journal-support'
+import {
+  buildCanonicalDataSetConfig,
+  dataSetAsRecord,
+  dataSetPickFirstString,
+  inferColumnType,
+  inferColumnsFromRecord,
+  resolveRouteTemplateParams,
+  type DataSetConfig,
+} from './dataset-config-from-json'
 import {
   commitDataSetSnapshot,
   getDataSetSnapshot,
@@ -45,7 +70,6 @@ import type {
   DataSetCommitSnapshotOptions,
   DataSetHistorySnapshot,
   DataSetHistoryListOptions,
-  DataSetHistoryScope,
   DataSetSnapshotSelector,
 } from './dataset-history'
 import { DataTable } from './data-table'
@@ -62,395 +86,7 @@ import { DataViewOptionFillRuntime } from './strategies/cascade/option-fill-runt
 import { compileRuntimeDataSetPlan, type CompileRuntimeDataSetPlanOptions } from './runtime-data-set-plan/compiler'
 import { parseRuntimeDataSetPlanFile } from './runtime-data-set-plan/parser'
 
-/** @internal 从未知值推断列类型 */
-function inferColumnType(v: unknown): ColumnType {
-  if (typeof v === 'number') return 'number'
-  if (typeof v === 'boolean') return 'boolean'
-  if (v === null) return 'string'
-  if (typeof v === 'object') return 'object'
-  return 'string'
-}
-
-/** @internal 从对象的键推断列配置（fromJson 内部复用，避免两处重复 Object.keys.map） */
-function inferColumnsFromRecord(obj: Record<string, unknown>): DataColumn[] {
-  return Object.keys(obj).map(n => ({ name: n, type: inferColumnType(obj[n]), label: n }))
-}
-
-function normalizePageDataTableMetadata(
-  tableName: string,
-  table: Omit<TableMetadata, 'tableName'> & { tableName?: string },
-): TableMetadata {
-  return {
-    ...table,
-    tableName: typeof table.tableName === 'string' && table.tableName.trim() !== ''
-      ? table.tableName
-      : tableName,
-  }
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return isRecord(value) ? value : null
-}
-
-function pickFirstString(value: unknown): string | undefined {
-  if (typeof value === 'string') {
-    const trimmed = value.trim()
-    return trimmed.length > 0 ? trimmed : undefined
-  }
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      if (typeof item === 'string') {
-        const trimmed = item.trim()
-        if (trimmed.length > 0) return trimmed
-      }
-    }
-  }
-  return undefined
-}
-
-function resolveRouteTemplateParams(routeLike: unknown): {
-  tenantId?: string
-  projectId?: string
-} {
-  const routeRecord = asRecord(routeLike)
-  const paramsRecord = asRecord(routeRecord?.['params'])
-  const queryRecord = asRecord(routeRecord?.['query'])
-
-  const tenantId =
-    pickFirstString(paramsRecord?.['tenantId'])
-    ?? pickFirstString(paramsRecord?.['tenant'])
-    ?? pickFirstString(queryRecord?.['tenantId'])
-    ?? pickFirstString(queryRecord?.['tenant'])
-  const projectId =
-    pickFirstString(paramsRecord?.['projectId'])
-    ?? pickFirstString(paramsRecord?.['project'])
-    ?? pickFirstString(queryRecord?.['projectId'])
-    ?? pickFirstString(queryRecord?.['project'])
-
-  const result: { tenantId?: string; projectId?: string } = {}
-  if (tenantId !== undefined) result.tenantId = tenantId
-  if (projectId !== undefined) result.projectId = projectId
-  return result
-}
-
-type DataSetSaveChangesTarget = {
-  view: DataView
-  ids?: Array<string | number>}
-
-type DataSetScenarioSavePlan = {
-  target: DataSetSaveChangesTarget
-  viewResult: DataSetSaveChangesViewResult
-}
-
-type DataSetTransactionOperationPlan = {
-  operation: DataSetTransactionOperation
-  view: DataView
-  id: string | number
-  kind: DataSetTransactionOperation['op']}
-
-type DataSetTransactionViewPlan = {
-  viewResult: DataSetSaveChangesViewResult
-  operations: DataSetTransactionOperationPlan[]}
-
-type DataSetSaveJournalViewRecord = {
-  readonly view: DataView
-  tableName: string
-  viewId: string
-  ids: Array<string | number>
-  resourceType: TableMetadata['resourceType'] | undefined
-  owner: DataSetSaveJournalView['owner']
-  state: DataSetSaveJournalView['state']
-  originalError: Error | undefined
-  dispatch?: DataViewSaveDispatchProof
-  matchesPendingDraft: (allowWithdrawn?: boolean) => boolean
-  matchesStagedDraft?: (allowWithdrawn?: boolean) => boolean
-  draftDiscarded: boolean
-}
-
-type DataSetSaveJournalPhaseRecord = {
-  readonly options: DataSetSaveChangesOptions
-  readonly views: DataSetSaveJournalViewRecord[]
-  preflight?: symbol
-}
-
-type DataSetSaveJournalRecord = {
-  readonly batchId: string
-  readonly phases: readonly DataSetSaveJournalPhaseRecord[]
-  prepared: boolean
-  completedPhases: number
-  completed: boolean
-  retainedDraft: boolean
-}
-
-/** 原批次经核验或部分确认后的同步通知。仅登记后续工作，禁止在回调中派发。 */
-type DataSetSaveRecoveryHandler = (result: DataSetSaveChangesResult) => undefined
-type DataSetSaveCompletionRegistration = Readonly<{
-  handler: DataSetSaveCompletionHandler
-  onRecovered: DataSetSaveRecoveryHandler | undefined
-}>
-
-type DataSetSaveVerification = Readonly<{journal: DataSetSaveJournal; error?: Error}>
-
-/** 同一次执行的局部派发证据，与公开日志当前指针独立。 */
-type DataSetSaveExecution = Readonly<{
-  options: DataSetSaveChangesOptions
-  records: readonly DataSetSaveJournalViewRecord[]
-  dispatchDraftMatches: ReadonlyMap<DataView, () => boolean>
-  dispatched: Map<DataView, DataViewSaveDispatchProof | true>
-  claimDispatch(): void
-}>
-
-/** Data Set Config 的配置结构。 */
-type DataSetConfig = {
-    /** data Set Name 名称。 */
-dataSetName: string
-    /** SPARK 场景身份。 */
-scenarioId?: string | undefined
-    /** tables 字段。 */
-tables: Record<string, TableMetadata>
-    /** schema Version 字段。 */
-schemaVersion?: number | undefined
-    /** table Relations 字段。 */
-resourceRelations?: DataResourceRelationInput[] | undefined
-    /** view Dependencies 字段。 */
-viewCascades?: DataViewCascade[] | undefined
-    /** version 字段。 */
-version?: number | undefined
-    /** page Id 标识。 */
-pageId?: string | undefined
-    /** save Changes 字段。 */
-saveChanges?: DataSetSaveChangesConfig | undefined
-    /** layout 字段。 */
-layout?: DataSetMetadata['layout'] | undefined}
-
-function emptyDataSetSaveChangesResult(viewCount: number): DataSetSaveChangesResult {
-  return {
-    viewCount,
-    appliedEditingRows: 0,
-    failedEditingRows: 0,
-    createdCount: 0,
-    savedCount: 0,
-    deletedCount: 0,
-    failedCount: 0,
-    failedViews: [],
-    viewResults: [],
-  }
-}
-
-function hasEditingChanges(view: DataView, ids?: Array<string | number>): boolean {
-  return ids === undefined
-    ? view.hasEditingChanges()
-    : ids.some(id => view.hasEditingChanges(id))
-}
-
-function hasPendingChanges(view: DataView, ids?: Array<string | number>): boolean {
-  if (ids === undefined) return view.dirtyTracking.hasPendingChanges()
-  return ids.some(id =>
-    view.dirtyTracking.isDirty(id)
-    || view.dirtyTracking.isPendingCreate(id)
-    || view.dirtyTracking.isPendingDelete(id)
-  )
-}
-
-function toUploadRecord(data: Partial<DataRow>): Record<string, unknown> {
-  return { ...data }
-}
-
-function dataRowFromRecord(record: Record<string, unknown>): DataRow {
-  return { ...record }
-}
-
-function dataRowFromValue(value: unknown): DataRow {
-  return { value }
-}
-
-function toFilterScalar(value: unknown, fieldName: string): string | number | boolean | null {
-  if (value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-    return value
-  }
-  throw new Error(`远端关系过滤字段 "${fieldName}" 只支持 string/number/boolean/null 值`)
-}
-
-function isTableMetadataInput(value: unknown): value is Omit<TableMetadata, 'tableName'> & { tableName?: string } {
-  const record = asRecord(value)
-  return record !== null
-    && Array.isArray(record['columns'])
-    && isRecord(record['views'])
-    && isRecord(record['views']['default'])
-}
-
-function normalizeTableMap(rawTables: unknown): Record<string, TableMetadata> {
-  if (!isRecord(rawTables)) {
-    throw new Error('DataSet.fromJson: tables 必须是对象')
-  }
-
-  const normalizedTables: Record<string, TableMetadata> = {}
-  for (const [tableName, table] of Object.entries(rawTables)) {
-    if (!isTableMetadataInput(table)) {
-      throw new Error(`DataSet.fromJson: 表 "${tableName}" 缺少 columns 或 views.default`)
-    }
-    normalizedTables[tableName] = normalizePageDataTableMetadata(tableName, table)
-  }
-  return normalizedTables
-}
-
-function isDataResourceRelation(value: unknown): value is DataResourceRelationInput {
-  const record = asRecord(value)
-  return record !== null
-    && typeof record['parentTable'] === 'string'
-    && typeof record['childTable'] === 'string'
-}
-
-function readResourceRelations(value: unknown): DataResourceRelationInput[] | undefined {
-  if (value === undefined) return undefined
-  if (!Array.isArray(value) || !value.every(isDataResourceRelation)) {
-    throw new Error('DataSet.fromJson: resourceRelations 必须是 DataResourceRelation 数组')
-  }
-  return value
-}
-
-function isDataViewQueryCascade(value: unknown): value is DataViewQueryCascade {
-  const record = asRecord(value)
-  return record !== null
-    && (record['kind'] === undefined || record['kind'] === 'query')
-    && !Object.hasOwn(record, 'dependencyType')
-    && typeof record['parentTable'] === 'string'
-    && typeof record['parentViewId'] === 'string'
-    && typeof record['childTable'] === 'string'
-    && typeof record['childViewId'] === 'string'
-    && Array.isArray(record['filterBindings'])
-    && (record['filterBindings'].length > 0 || Array.isArray(record['inputBindings']))
-    && record['filterBindings'].every((binding) => {
-      const bindingRecord = asRecord(binding)
-      return bindingRecord !== null
-        && (bindingRecord['sourceField'] === undefined || (typeof bindingRecord['sourceField'] === 'string'
-          && bindingRecord['sourceField'].trim() !== ''))
-        && typeof bindingRecord['targetField'] === 'string'
-        && bindingRecord['targetField'].trim() !== ''
-    })
-}
-
-function readViewCascades(value: unknown): DataViewCascade[] | undefined {
-  if (value === undefined) return undefined
-  if (!Array.isArray(value)) {
-    throw new Error('DataSet.fromJson: viewCascades 必须是 DataViewCascade 数组')
-  }
-  const cascades = value.map((item: unknown): DataViewCascade => {
-    if (isRecord(item) && item['kind'] === 'field') return DataViewFieldCascadeDefinition.parse(item)
-    if (isDataViewQueryCascade(item)) return item
-    throw new Error('DataSet.fromJson: viewCascades 必须是 DataViewCascade 数组')
-  })
-  DataViewFieldCascadeDefinition.validateAll(cascades)
-  DataViewQueryCascadeInputs.validateAll(cascades)
-  return cascades
-}
-
-function isSaveChangesConfig(value: unknown): value is DataSetSaveChangesConfig {
-  const record = asRecord(value)
-  if (record === null) return false
-  const mode = record['mode']
-  if (mode !== undefined && mode !== 'perView' && mode !== 'transaction') return false
-  const transaction = record['transaction']
-  if (transaction === undefined) return true
-  const transactionRecord = asRecord(transaction)
-  const endpoint = asRecord(transactionRecord?.['endpoint'])
-  return endpoint !== null && typeof endpoint['url'] === 'string'
-}
-
-function readSaveChangesConfig(value: unknown): DataSetSaveChangesConfig | undefined {
-  if (value === undefined) return undefined
-  if (!isSaveChangesConfig(value)) {
-    throw new Error('DataSet.fromJson: saveChanges 配置无效')
-  }
-  return value
-}
-
-function isDataSetLayout(value: unknown): value is DataSetMetadata['layout'] {
-  const record = asRecord(value)
-  if (record === null) return false
-  const edges = record['unboundEdges']
-  if (edges !== undefined && (!isRecord(edges) || !Object.entries(edges).every(([id, edge]) => id.trim() === id && !!id
-    && isRecord(edge) && Object.keys(edge).every(key => ['source', 'target'].includes(key))
-    && ['source', 'target'].every(key => typeof edge[key] === 'string' && !!edge[key] && edge[key].trim() === edge[key])))) return false
-  return ['tablePositions', 'modelPositions', 'unboundNodes'].every(key => {
-    const positions = record[key]
-    if (positions === undefined) return true
-    if (!isRecord(positions)) return false
-    return Object.entries(positions).every(([id, item]) => {
-      const position = asRecord(item)
-      return position !== null && typeof position['x'] === 'number' && typeof position['y'] === 'number'
-        && (key === 'tablePositions' || id.trim() === id && !!id && Number.isFinite(position['x']) && Number.isFinite(position['y']))
-        && (key !== 'unboundNodes' || typeof position['label'] === 'string' && !!position['label'].trim()
-          && Object.keys(position).every(field => ['label', 'x', 'y'].includes(field)))
-    })
-  })
-}
-
-function readDataSetLayout(value: unknown): DataSetMetadata['layout'] | undefined {
-  if (value === undefined) return undefined
-  if (!isDataSetLayout(value)) {
-    throw new Error('DataSet.fromJson: layout 配置无效')
-  }
-  return value
-}
-
-function buildCanonicalDataSetConfig(rawJson: Record<string, unknown>): DataSetConfig {
-  const dataSetName = typeof rawJson['dataSetName'] === 'string' && rawJson['dataSetName'].trim() !== ''
-    ? rawJson['dataSetName']
-    : 'PageDataSet'
-
-  const config: DataSetConfig = {
-    dataSetName,
-    tables: normalizeTableMap(rawJson['tables']),
-  }
-
-  const scenarioId = normalizeScenarioId(rawJson['scenarioId'])
-  if (scenarioId !== undefined) config.scenarioId = scenarioId
-
-  const resourceRelations = readResourceRelations(rawJson['resourceRelations'])
-  if (resourceRelations !== undefined) config.resourceRelations = resourceRelations.map(relation =>
-    ResourceRelationDefinition.normalize(relation, config.tables))
-
-  const viewCascades = readViewCascades(rawJson['viewCascades'])
-  if (viewCascades !== undefined) config.viewCascades = viewCascades
-
-  if (typeof rawJson['schemaVersion'] === 'number') config.schemaVersion = rawJson['schemaVersion']
-  if (typeof rawJson['version'] === 'number') config.version = rawJson['version']
-  if (typeof rawJson['pageId'] === 'string') config.pageId = rawJson['pageId']
-
-  const saveChanges = readSaveChangesConfig(rawJson['saveChanges'])
-  if (saveChanges !== undefined) config.saveChanges = saveChanges
-
-  const layout = readDataSetLayout(rawJson['layout'])
-  if (layout !== undefined) config.layout = layout
-
-  return config
-}
-
-function mergeViewResult(target: DataSetSaveChangesResult, viewResult: DataSetSaveChangesViewResult): void {
-  target.appliedEditingRows += viewResult.appliedEditingRows
-  target.failedEditingRows += viewResult.failedEditingRows
-  target.createdCount += viewResult.createdCount
-  target.savedCount += viewResult.savedCount
-  target.deletedCount += viewResult.deletedCount
-  target.failedCount += viewResult.failedCount
-  if (viewResult.failedCount > 0 || viewResult.failedEditingRows > 0) {
-    target.failedViews.push({ tableName: viewResult.tableName, viewId: viewResult.viewId })
-  }
-  target.viewResults.push(viewResult)
-}
-
-function buildDataSetHistoryScope(
-  dataSet: Pick<DataSet, 'dataSetName' | 'pageId'>,
-  options?: Pick<DataSetHistoryListOptions, 'scopeId' | 'namespace'>,
-): DataSetHistoryScope {
-  return {
-    dataSetName: dataSet.dataSetName,
-    ...(dataSet.pageId !== undefined ? { pageId: dataSet.pageId } : {}),
-    ...(options?.scopeId !== undefined ? { scopeId: options.scopeId } : {}),
-    ...(options?.namespace !== undefined ? { namespace: options.namespace } : {}),
-  }
-}
+const dsLogger = Logger('DataSet')
 
 /** Data Set 的语义模型。 */
 export class DataSet extends SparkAIModel implements DataSetContract {
@@ -626,7 +262,7 @@ setPageRoute(route: unknown): void {
 getRequestTemplateParams(): Record<string, unknown> {
     const result: Record<string, unknown> = {}
     const appServices = this._appServices
-    const tenantFromService = pickFirstString(appServices?.tenant?.tenantId)
+    const tenantFromService = dataSetPickFirstString(appServices?.tenant?.tenantId)
     if (tenantFromService !== undefined) result['tenantId'] = tenantFromService
 
     const routeFromServices = resolveRouteTemplateParams(appServices?.router?.currentRoute)
@@ -2784,7 +2420,7 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     for (const plan of plans) {
       const operationId = plan.operation.operationId
       const rawResult = operationId ? resultByOperationId.get(operationId) : undefined
-      const serverRow = asRecord(rawResult)
+      const serverRow = dataSetAsRecord(rawResult)
       if (plan.kind === 'create') {
         plan.view.dirtyTracking.cancelCreate(plan.id)
         if (serverRow) this.syncTransactionCreatedRow(plan.view, plan.id, dataRowFromRecord(serverRow))
@@ -2938,7 +2574,7 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
 
     const rawJson: Record<string, unknown> = { ...json }
 
-    const wrappedDataSetCandidate = asRecord(rawJson['dataset'])
+    const wrappedDataSetCandidate = dataSetAsRecord(rawJson['dataset'])
     if (
       !('tables' in rawJson)
       && wrappedDataSetCandidate
@@ -2986,7 +2622,7 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
       }
 
       // 对象 → 单行表
-      const obj = asRecord(val)
+      const obj = dataSetAsRecord(val)
       if (obj !== null) {
         const columns = inferColumnsFromRecord(obj)
         const row = dataRowFromRecord(obj)

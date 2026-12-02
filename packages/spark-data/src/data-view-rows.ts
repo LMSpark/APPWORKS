@@ -1,0 +1,49 @@
+import { isRecord } from '@spark-appworks/spark-utils'
+
+import type { DataRow } from './types'
+
+import type { DataViewServerRowsPayload } from './data-view-public-types'
+
+export function dataViewRowFromRecord(record: Record<string, unknown>): DataRow {
+  return { ...record }
+}
+
+export function dataRowFromPartial(record: Partial<DataRow>): DataRow {
+  return { ...record }
+}
+
+/** 行权限线协议字段属于单次查询的运行态，不得进入配置序列化。 */
+export function withoutPermissionWireFields(record: Partial<DataRow>): Partial<DataRow> {
+  const { lingma_sys_params: _permissionSets, lingma_sys_key: _permissionToken, ...rest } = record
+  return rest
+}
+
+export function dataRowsFromUnknown(value: unknown, context: string): DataRow[] {
+  if (!Array.isArray(value)) {
+    throw new Error(`${context}: rows 必须是数组`)
+  }
+  return value.map((item, index) => {
+    if (!isRecord(item)) {
+      throw new Error(`${context}: rows[${index}] 必须是对象`)
+    }
+    return dataViewRowFromRecord(item)
+  })
+}
+
+export function normalizeServerRowsData(
+  data: unknown,
+  context: string,
+): DataViewServerRowsPayload | DataRow[] {
+  if (Array.isArray(data)) return dataRowsFromUnknown(data, context)
+  const record = isRecord(data) ? data : null
+  if (record === null) {
+    throw new Error(`${context}: 服务端响应必须是数组或对象`)
+  }
+
+  const normalized: DataViewServerRowsPayload = {}
+  if (record['rows'] !== undefined) normalized.rows = dataRowsFromUnknown(record['rows'], context)
+  if (typeof record['total'] === 'number') normalized.total = record['total']
+  if (typeof record['page'] === 'number') normalized.page = record['page']
+  if (typeof record['pageSize'] === 'number') normalized.pageSize = record['pageSize']
+  return normalized
+}

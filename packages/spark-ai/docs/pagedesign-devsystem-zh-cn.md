@@ -53,6 +53,6 @@ The UI approval bridge is `createAiToolApprovalBridge()`. Approval controls whet
 | `src/services/page-design/page-design-inline-delivery.ts` | Reports the inline runner's file/scenario delivery result |
 | `src/services/page-design/page-design-operation-guard.ts` | Enforces operation domains and the captured run guard |
 | `src/services/page-design/page-design-gates.ts` | Holds request-scoped page/run context and operation policy |
-| `src/services/project/page-tool-file-dataview.ts` | Binds ProjectToolFile to the FileResource adapter |
+| `src/platform-adapters/project/page-tool-file-dataview.ts` | Binds ProjectToolFile to the FileResource adapter |
 | `src/views/features/application/application-function-management/ui/blueprint-state/useDevState.ts` | Loads views, captures scope, and coordinates 核验待定提交 |
 | `packages/spark-app/src/ai/tool-approval-bridge.ts` | UI approval Promise bridge |

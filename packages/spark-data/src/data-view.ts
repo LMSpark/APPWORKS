@@ -17,7 +17,7 @@ import {DataTreeField} from './core/tree-field'
 import type {
   DataRow, ViewMetadata, SortExpression,
   QueryParams, DataColumn, DataViewQueryCascade,
-  CrudResult, CrudOperationConfig, DataViewRefreshResult, TableMetadata,
+  CrudResult, CrudOperationConfig, DataViewRefreshResult,
   DataSource,
   AggregateResultRow,
   FlatTreeNode, TreePath, NestedTreeSearchResult, NestedTreeNode,
@@ -32,7 +32,7 @@ import { SaveRuleValidator } from './validation/save-rule-validator'
 import { DataViewFilter } from './query/filter/data-view-filter'
 import {DataViewParentResult} from './query/data-view-parent-result'
 import { DataViewQuery } from './query/data-view-query'
-import {DataViewSource, type DataViewSourceAdapter, type DataViewSourceSnapshot, type DataViewSourceAdoptOptions,
+import {DataViewSource, type DataViewSourceSnapshot, type DataViewSourceAdoptOptions,
   type DataViewSourceVersion, type DataViewSourceHistoryStatus, type DataViewSourceWriteAttemptStatus} from './query/data-view-source'
 import {DataViewFilterLookup} from './query/filter/data-view-filter-lookup'
 import { DataViewQueryCascadeInputs } from './strategies/cascade/query-cascade-inputs'
@@ -40,7 +40,7 @@ import { DataViewFilterLocal } from './query/filter/data-view-filter-local'
 import type { DataViewFilterTree } from './query/filter/data-view-filter-contract'
 import { RequestState } from './types'
 import { TreeManager } from './node-tree/tree-manager'
-import type { DataTable, DataTableQuerySaveRuleGroup, DataTableQueryReferenceChange } from './data-table'
+import type { DataTable, DataTableQuerySaveRuleGroup } from './data-table'
 import type { DataSet } from './dataset'
 import type { CrudService } from './strategies/crud/crud-service'
 import type { DataValidator } from './validation/validation'
@@ -54,13 +54,40 @@ import { CrudDelegate } from './strategies/crud/crud-delegate'
 import { CascadeDelegate } from './strategies/cascade/cascade-delegate'
 import { SelectionDelegate } from './strategies/selection/selection-delegate'
 import { LocalMutationDelegate } from './strategies/crud/local-mutation-delegate'
-import type { CrudLifecycleEvent } from './strategies/crud/types'
-
 import { PrimaryKeyDelegate } from './strategies/primary-key-delegate'
 import { ComputedColumnDelegate } from './strategies/computed-column-delegate'
 import { DirtyTrackingDelegate } from './strategies/crud/dirty-tracking-delegate'
 import { AggregateDelegate } from './strategies/aggregate-delegate'
 import type { RowDiff, SaveChangesData } from './strategies/crud/dirty-tracking-delegate'
+
+import { DENIED_FIELD_ACCESS } from './data-view-field-access'
+import type { DataViewActionState, DataViewFieldAccess } from './data-view-field-access'
+import type { DataViewEventMap } from './data-view-events'
+import type {
+  DataViewChildCreateProof, DataViewDomainDispatchCheck, DataViewDomainPreflight, DataViewDomainPreflightInput,
+  DataViewDomainReferenceGroup, DataViewIdentityCreateOptions, DataViewOptionQueryOptions, DataViewQueryBindingOptions,
+  DataViewQueryExecutor, DataViewQueryIdentity, DataViewQueryResult, DataViewQueryRow, DataViewQuerySaveAcceptance,
+  DataViewQuerySaveCapture, DataViewQuerySaveChange, DataViewQuerySavePreview,
+  DataViewQuerySaveRecovery, DataViewQuerySaveRecoveryEntry, DataViewQuerySaveRecoveryIdentity,
+  DataViewQuerySaveRow, DataViewQuerySaveTarget,
+  DataViewQuerySaveValidationInput, DataViewRefreshRequest, DataViewResourceIdentity, DataViewSaveDispatchState,
+} from './data-view-query-save-types'
+import { sameQueryReplacementValue } from './data-view-query-replacement'
+import {
+  dataRowFromPartial, dataViewRowFromRecord, normalizeServerRowsData, withoutPermissionWireFields,
+} from './data-view-rows'
+import { REQUEST_SUPERSEDED_MESSAGE } from './data-view-runtime-messages'
+import { DataViewUnsavedChangesError } from './data-view-unsaved-changes-error'
+import type { DataSetSaveResolution, DataViewSaveResolution } from './data-view-save-resolution'
+import type {
+  DataViewChildRowInput, DataViewNewRowIdentity, DataViewRecomputeColumnsOptions, DataViewServerRowsPayload,
+} from './data-view-public-types'
+
+export type { DataViewSaveResolution, DataSetSaveResolution } from './data-view-save-resolution'
+export type {
+  DataViewRecomputeColumnsOptions, DataViewServerRowsPayload, DataViewNewRowIdentity, DataViewChildRowInput,
+} from './data-view-public-types'
+export type { DataViewSaveDispatchProof } from './data-view-query-save-types'
 
 /** 来源已核验本次派发全部未生效；证明只绑定收到的change对象，不暴露内容或跨意图复用。 */
 export class DataViewSaveNotAppliedError extends Error {
@@ -73,406 +100,6 @@ export class DataViewSaveNotAppliedError extends Error {
   }
   /** @internal 仅供原保存链核对来源证明，不按异常文案或pending状态推断。 */
   appliesTo(change: object): boolean {return this.#changes.has(change)}
-}
-
-/** 一个原视图提交的核验结果；unknown保留原捕获，error为本次或原核验失败。 */
-export type DataViewSaveResolution = Readonly<{
-  /** 本DataSet内原视图所属表键，用于定位，不冒充正式模型名称。 */
-  tableName: string
-  /** 原捕获所属视图身份。 */
-  viewId: string
-  /** 仅表示原捕获的结果，不包含后来编辑；未生效必须有本次派发的来源证明。 */
-  state: 'confirmed' | 'not-applied' | 'unknown'
-  /** 本次核验失败或尚未核验的原错误，保留实际Error对象。 */
-  error?: Error
-}>
-/** 仅汇总入口时已有的未确认提交；partial保留逐视图结果，不表示跨来源事务。 */
-export type DataSetSaveResolution = Readonly<{
-  /** 所有原视图同结果时取该状态，混合取partial；none表示入口时没有未确认提交。 */
-  state: 'none' | 'confirmed' | 'not-applied' | 'partial' | 'unknown'
-  /** 仅包含入口已有未确认捕获，按入口视图次序报告，不包含新草稿。 */
-  views: readonly DataViewSaveResolution[]
-}>
-
-/** Compare private structured-clone proofs without losing undefined, dates or nested input. */
-function sameQueryReplacementValue(current:unknown,original:unknown,seen=new WeakMap<object,object>()):boolean{
-  if(Object.is(current,original))return true
-  if(current===null||original===null||typeof current!=='object'||typeof original!=='object')return false
-  if(Object.prototype.toString.call(current)!==Object.prototype.toString.call(original))return false
-  if(seen.has(current))return seen.get(current)===original
-  seen.set(current,original)
-  if(current instanceof Date&&original instanceof Date)return Object.is(current.getTime(),original.getTime())
-  if(current instanceof RegExp&&original instanceof RegExp)return current.source===original.source&&current.flags===original.flags
-  if(current instanceof Map&&original instanceof Map)return sameQueryReplacementValue([...current],[...original],seen)
-  if(current instanceof Set&&original instanceof Set)return sameQueryReplacementValue([...current],[...original],seen)
-  if(current instanceof ArrayBuffer&&original instanceof ArrayBuffer)return sameQueryReplacementValue(new Uint8Array(current),new Uint8Array(original),seen)
-  if(ArrayBuffer.isView(current)&&ArrayBuffer.isView(original)){
-    if(current.byteLength!==original.byteLength)return false
-    const left=new Uint8Array(current.buffer,current.byteOffset,current.byteLength),right=new Uint8Array(original.buffer,original.byteOffset,original.byteLength)
-    return left.every((value,index)=>value===right[index])
-  }
-  if(Array.isArray(current)&&Array.isArray(original)&&current.length!==original.length)return false
-  const keys=Object.keys(current)
-  return keys.length===Object.keys(original).length&&keys.every(key=>Object.hasOwn(original,key)&&sameQueryReplacementValue(
-    Object.getOwnPropertyDescriptor(current,key)?.value,Object.getOwnPropertyDescriptor(original,key)?.value,seen))
-}
-
-
-// ─────────────────────────────────────────────
-// 事件类型映射
-// ─────────────────────────────────────────────
-
-/** DataView 事件映射 */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type DataViewEventMap = Record<string, any[]> & {
-  /** 移除订阅前通知释放，此时视图已不可再查询。 */
-  disposing: []
-  /** 当前行变化 */
-    currentRowChanged: [currentRow: DataRow | null, originatorId?: string]
-    /** 选中行变化 */
-    selectedRowsChanged: [selectedRows: DataRow[], originatorId?: string]
-    /** 行数据批量变化（防抖 16ms） */
-    rowsChanged: []
-    /** 编辑态字段变化 */
-    editingFieldChanged: [event: DataViewEditingFieldChangeEvent]
-    /** 编辑态 patch 集合变化 */
-    editingChanged: []
-    /** 显式取消编辑；undefined 表示全部行 */
-    editingDiscarded: [ids: ReadonlyArray<string | number> | undefined]
-    /** 数据已清空 */
-    cleared: []
-    /** 视图配置变化（分页、排序、过滤、主键、树、聚合等） */
-    configChanged: []
-    /** 请求状态变化（Idle→Loading→Loaded/Failed） */
-    requestStateChanged: [requestState: RequestState]
-    /** 查询结果已接纳并完成计算/自动指针；不包含初始灌入、普通编辑、失败或过期响应。 */
-    requestCompleted: []
-    /** CRUD 变更状态变化 */
-    mutatingChanged: [mutating: boolean]
-    /** aggregateResult 已重算 */
-    summaryChanged: []
-    /** selectionAggregateResult 已单独重算（仅选中行变更时触发，数据变更走 summaryChanged） */
-    selectionSummaryChanged: []
-    /** CRUD 提交前事件——业务脚本可调用 event.cancel() 取消操作 */
-    'crud:before': [CrudLifecycleEvent]
-    /** CRUD 提交后事件——业务脚本可根据 result 执行联动 */
-    'crud:after': [CrudLifecycleEvent]}
-
-/** 手动重算计算列时的通知选项。 */
-export type DataViewRecomputeColumnsOptions = {
-  /** 是否发出 rowsChanged 及聚合通知；false 表示仅更新内部派生值。 */
-  emit?: boolean
-}
-
-/** 服务端行数据响应载荷。 */
-export type DataViewServerRowsPayload = {
-  /** 服务端返回的行数据列表。 */
-  rows?: DataRow[]
-  /** 服务端返回的总行数。 */
-  total?: number
-  /** 服务端返回或确认的当前页码。 */
-  page?: number
-  /** 服务端返回或确认的每页行数。 */
-  pageSize?: number
-}
-
-/** 原查询绑定的场景、正式模型 Name 或显式资源；结果和保存上下文必须匹配此身份。 */
-type DataViewQueryIdentity = Readonly<{
-  /** 本次运行所属数据空间。 */
-  scenarioId: string
-  /** 正式模型名称；显式资源使用所属 DataTable 名称。 */
-  metaName: string
-  /** 仅非后端模型资源提供；不替代正式模型身份。 */
-  resource?: DataViewResourceIdentity
-}>
-/** Internal explicit-identity staging mode; child permissions are supplied by the canonical parent's current query result. */
-type DataViewIdentityCreateOptions = Readonly<{mode: 'root'}> | Readonly<{
-  mode: 'child'; parentKey: string | number; parentField: string
-  expectedField: Readonly<{field: string; value: unknown}>
-}>
-/** 原生子行创建的父身份及外键映射证明；不复制行数据或权限凭据。 */
-type DataViewChildCreateProof = Readonly<{
-  context: DataViewQueryResult; parentKey: string | number; parentField: string; foreignKey: string
-}>
-/** 非后端模型资源的显式身份；与所属 DataTable 声明一致，不能借此覆盖正式模型绑定。 */
-type DataViewResourceIdentity = Readonly<{
-  /** 资源种类，必须与所属 DataTable.resourceType 完全一致。 */
-  resourceType: string
-  /** 空间内的资源身份，必须与所属 DataTable.resourceId 完全一致。 */
-  resourceId: string
-}>
-/** 已由资源 owner 读取的初始结果可直接接入同一查询/保存基线，不再查询一次。 */
-type DataViewQueryBindingOptions = Readonly<{
-  /** 显式资源绑定；与 modelBinding 互斥，不能从元数据自行推导写权限。 */
-  resource: DataViewResourceIdentity
-  /** 同一 owner 已读取的结果及访问合同；只允许在首次绑定且无变更时接纳。 */
-  initialResult?: DataViewQueryResult
-}>
-/** 查询 owner 提供的只读业务行；视图复制后编辑，原行保留为私有保存基线。 */
-type DataViewQueryRow = Readonly<Record<string, unknown>>
-/** 显式新增时独立提交的正式行身份，不作为普通 DataView 字段写入。 */
-export type DataViewNewRowIdentity = Readonly<{field: string; value: string | number}>
-/** Parent-linked child creation using the current query result and a formal parent-to-child FK mapping. */
-export type DataViewChildRowInput = Readonly<{
-  /** Candidate parent; its key is resolved back to the canonical current DataView row before use. */
-  parentRow: DataRow
-  /** Formal parent field carrying the readable identity to map to the child foreign key. */
-  parentField: string
-  /** Formal output child field that receives the parent identity. */
-  childForeignKey: string
-  /** Optional formal child primary key; omitted to retain the query owner's generated identity. */
-  identity?: DataViewNewRowIdentity
-  /** Ordinary child inputs, excluding the primary key and mapped foreign key. */
-  data: Partial<DataRow>
-}>
-/** 后端权限与当前可用状态共同决定的动作呈现，不等价于保存授权。 */
-type DataViewActionState = 'hidden' | 'disabled' | 'enabled'
-/** 字段读取、写入和组件呈现的独立通道；必填事实与写白名单由查询 owner 提供。 */
-type DataViewFieldAccess = Readonly<{
-  read: 'invisible' | 'masked' | 'visible'
-  write: 'denied' | 'allowed'
-  component: 'hidden' | 'readonly' | 'editable'
-  required: boolean
-  writeMode: 'required' | 'editable' | 'readonly'
-}>
-/** 单次查询的私有结果能力；区分实体与只读投影，保留逐行读取语义，不公开签名快照。 */
-type DataViewQueryResult = Readonly<{
-  /** 显式undefined修改的资源语义；缺省沿用忽略，clear表示删除原可选值，由原资源适配负责持久化。 */
-  undefinedChanges?: 'clear'
-  /** 来源是否明确返回总数；未提供不等于总数为零。 */
-  countReported?: boolean
-  /** 来源已实际确认下一页存在与否；undefined表示尚未确认，不从当前行数推算。 */
-  nextPageAvailable?: boolean | undefined
-  /** 保存已确认，但新增行尚待原查询返回正式行权限。 */
-  hasPendingSavedRowPermissions?: boolean
-  pendingSavedRowIds?: readonly unknown[]
-  /** 结果语义由查询owner声明；连接及聚合不能作为实体编辑基线。 */
-  resultKind?: 'entity' | 'join' | 'navigation' | 'hierarchy' | 'aggregate'
-  /** 来源实际报告的键；与本结果可写实体键分开，不修改模型或持久配置。 */
-  reportedPrimaryKey?: string | undefined
-  /** 本次正式结果列，只覆盖本视图显示目录；不替代查询候选目录或共享模型字段。 */
-  columns?: readonly DataColumn[] | undefined
-  /** 本结果可用于实体操作的主键；空表示只读行集合，不表示后端未报告键。省略沿用视图配置。 */
-  resultPrimaryKey?: string
-  /** 原层级owner按精确父行引用返回直接子结果。 */
-  childResult?(parent: DataViewQueryRow | null, modelName: string): DataViewQueryResult
-  rows: readonly DataViewQueryRow[]
-  total: number
-  assertIdentity(identity: DataViewQueryIdentity): void
-  rowKey(row: DataViewQueryRow): unknown
-  prepareNewRow?(row: DataViewQueryRow): Record<string, unknown>
-  /** 原查询owner提供新增字段的读取/写入范围；DataView仍收窄失效、动作、主键与计算列限制。 */
-  newRowFieldAccess?(field: string): Pick<DataViewFieldAccess, 'read' | 'write' | 'required'>
-  /** 仅正式查询owner可选支持的显式身份新增；身份与普通字段分开传递并须原样保留。 */
-  prepareNewRowWithIdentity?(row: DataViewQueryRow, identity: DataViewNewRowIdentity): Record<string, unknown>
-  /** 查询owner的字段结构只读约束，供新增输入消费；缺省不增加约束，false不授予数据权限。 */
-  isFieldReadOnly?(field: string): boolean
-  fieldAccess(rowKey: unknown, field: string): DataViewFieldAccess
-  readFieldAccess(row: DataViewQueryRow, field: string): DataViewFieldAccess['read']
-  addActionState(available?: boolean): DataViewActionState
-  editActionState(rowKey: unknown, available?: boolean): DataViewActionState
-  deleteActionState(rowKey: unknown, available?: boolean): DataViewActionState
-  createChildActionState(rowKey: unknown, available?: boolean): DataViewActionState
-  viewActionState(rowKey: unknown, available?: boolean): DataViewActionState
-}>
-/** 一次运行绑定的查询保存 owner；保存消费原查询上下文，数据层不依赖具体 API 包。 */
-type DataViewQueryExecutor = Readonly<{
-  /** 仅原绑定视图可用的命令/显式探测禁止隐式命名查询与选项查询；省略表示来源支持派生读取。独立正式声明并绑定的实例不属于派生。 */
-  derivedQueries?: 'bound-view-only'
-  /** 是否承接parentResult来源；缺少能力时须在派发前拒绝。 */
-  parentResults?: boolean
-  /** false表示本来源的业务汇总须由服务端执行；禁止旧aggregates及子表公式按当前页/选中缓存计算。省略保留纯本地来源行为。 */
-  localAggregates?: boolean
-  /** 来源的每个DataView是独立确认边界时逐视图接纳回执，保留已确认来源并显式报告后续部分失败。 */
-  saveIndependently?: boolean
-  /** 可选结果缓存协议；未实现时不能启用视图缓存。清除不改变编辑或原权限上下文。 */
-  invalidateQueryCache?(): void
-  /** 释放本次页面缓存，不影响浏览器会话复用。 */
-  releaseQueryCache?(page: object): void
-  /** 本来源实际可查询的字段；从原绑定定义派生，不是数据权限或当前视图的输出投影。 */
-  queryColumns?(view: DataView): readonly DataColumn[]
-  executeQuery(view: DataView, params: QueryParams): Promise<DataViewQueryResult>
-  save?(command: DataViewQuerySaveCommand): Promise<DataViewQuerySaveReceipt[]>
-  /** 原来源明确保留了待核验提交；只读判断，不把一般请求失败推断为未知。save再次接收原捕获时须先核验，不能重放写入。 */
-  hasUnconfirmedSave?(context: DataViewQueryResult): boolean
-  /** 同步通知原来源完成接纳，必须返回undefined；通知异常仅记录诊断，不反转已确认结果。此前来源须保留原提交事实。 */
-  acknowledgeSave?(context: DataViewQueryResult): undefined
-  /** 仅重读已确认新增行的权限，不重新提交保存。 */
-  refreshSavedRowPermissions?(context: DataViewQueryResult): Promise<DataViewQueryResult>
-  /** 将同owner的完整增量查询并入原基线并返回新基线；原行凭据、待确认新增行权限沿用原基线，不提交数据。 */
-  appendQueryResult?(base: DataViewQueryResult, addition: DataViewQueryResult): DataViewQueryResult
-  /** 调用方明确放弃核验并改用实际查询结果；不撤销服务端可能已生效的写入。 */
-  abandonUnconfirmedSave?(context: DataViewQueryResult): void
-  /** 可选资源来源生命周期；普通查询无此能力，不自动推导为可采用或可写。 */
-  source?: DataViewSourceAdapter
-}>
-/** 完整辅助查询的输出与输入；不覆盖来源视图的状态或权限。 */
-type DataViewOptionQueryOptions = Readonly<{
-  /** 必须返回且可读、未脱敏的标量字段。 */
-  fields: readonly string[]
-  /** 与来源调用参数合并的本次输入。 */
-  context?: DataViewQueryContext
-  /** 与来源自身过滤以AND合并的附加约束，不覆盖来源范围。 */
-  filter?: DataViewFilterTree
-}>
-/** 按新增、更新、删除分组的待保存业务行，捕获时已经剥离前端计算字段。 */
-type DataViewQuerySaveChanges = Readonly<{
-  added?: readonly DataViewQueryRow[]
-  changed?: readonly DataViewQueryRow[]
-  deleted?: readonly DataViewQueryRow[]
-}>
-type DataViewQuerySaveRecoveryIdentity = Readonly<Record<string, unknown>>
-type DataViewQuerySaveRecoveryEntry = Readonly<{
-  action: 'added' | 'changed' | 'deleted'
-  identity: DataViewQuerySaveRecoveryIdentity
-  changedFields: readonly string[]
-  changeDigest: string
-}>
-type DataViewQuerySaveRecovery = Readonly<{
-  primaryKey: string
-  primaryKeyFields: readonly string[]
-  expectedIdentities: Readonly<{
-    added: readonly DataViewQuerySaveRecoveryIdentity[]
-    changed: readonly DataViewQuerySaveRecoveryIdentity[]
-    deleted: readonly DataViewQuerySaveRecoveryIdentity[]
-  }>
-  entries: readonly DataViewQuerySaveRecoveryEntry[]
-  changeDigest: string
-}>
-/** 单模型保存输入，明确绑定原查询身份、私有上下文与当前变更。 */
-type DataViewQuerySaveChange = Readonly<{
-  identity: DataViewQueryIdentity
-  tableConfig?: Pick<TableMetadata, 'api' | 'crudConfig'>
-  context: DataViewQueryResult
-  changes: DataViewQuerySaveChanges
-  recovery?: DataViewQuerySaveRecovery
-}>
-/** 同场景视图的一次保存命令；同模型各视图的记录须不重叠，保留独立查询基线，不承诺事务。 */
-type DataViewQuerySaveCommand = Readonly<{
-  changes: readonly DataViewQuerySaveChange[]
-}>
-/** 模型保存回执；真实接受行、逐行更新字段和新上下文用于接纳结果并保留在途新编辑。 */
-type DataViewQuerySaveReceipt = Readonly<{
-  metaName: string
-  added: readonly DataViewQueryRow[]
-  changed: readonly DataViewQueryRow[]
-  deleted: readonly DataViewQueryRow[]
-  changedFields: ReadonlyArray<readonly string[]>
-  /** 原回执已确认时，本次提交中须保留为后续编辑而不覆盖的新值字段。 */
-  deferredAddedFields?: ReadonlyArray<readonly string[]>
-  /** 原回执已确认时，本次提交中须保留为后续编辑而不覆盖的新值字段。 */
-  deferredChangedFields?: ReadonlyArray<readonly string[]>
-  context: DataViewQueryResult
-  /** 回执接纳前复核来源自身的请求 generation；不改变接纳后长期 context 的 live binding。 */
-  assertAcceptance?(): void
-}>
-type DataViewQuerySaveRow = Readonly<{ id: string | number; row: DataRow }>
-/** 保存目标视图及可选本地行定位集合；省略 ids 时捕获全部待提交变更。 */
-type DataViewQuerySaveTarget = Readonly<{
-  view: DataView
-  ids?: Array<string | number>
-  recordDispatch?: (proof: DataViewSaveDispatchProof) => void
-}>
-
-type DataViewSaveDispatchState = 'applied' | 'not-applied' | 'unknown'
-
-/** @internal 只读定位一次实际派发的原捕获，调用方不读取业务行或凭据。 */
-export type DataViewSaveDispatchProof = Readonly<{
-  matchesUnconfirmed(view: DataView): boolean
-  outcome(): DataViewSaveDispatchState
-  /** 实际接纳的分项回执，在后续来源失败时仍属于原派发。 */
-  receipt(): SaveChangesData | undefined
-}>
-type DataViewQuerySaveValidationInput = Readonly<{ ids?: Array<string | number>; includeEditingRows: boolean }>
-type DataViewQuerySaveCapture = Readonly<{
-  executor: DataViewQueryExecutor
-  identity: DataViewQueryIdentity
-  tableConfig?: DataViewQuerySaveChange['tableConfig']
-  context: DataViewQueryResult
-  added: readonly DataViewQuerySaveRow[]
-  changed: readonly DataViewQuerySaveRow[]
-  deleted: readonly DataViewQuerySaveRow[]
-}>
-type DataViewQuerySavePreview = Pick<DataViewQuerySaveCapture, 'context' | 'added' | 'changed' | 'deleted'>
-
-/** 数据集首次保存引用预检的内部输入，原目标集合不向业务回调暴露。 */
-type DataViewDomainPreflightInput = Readonly<{
-  /** 本次全部选中视图，包含尚无修改的目标。 */
-  targets: readonly DataViewQuerySaveTarget[]
-  /** 是否将原编辑覆盖纳入本次捕获。 */
-  includeEditingRows: boolean
-}>
-/** 已验证批次仅在同一原生保存链中消费一次，不提供跳过校验开关。 */
-type DataViewDomainPreflight = Readonly<{
-  /** 应用任何编辑覆盖前重核原查询、规则、权限及变化。 */
-  assertCurrent(): void
-  /** 应用后核对实际捕获，再进入原查询owner保存管线。 */
-  save(targets: readonly DataViewQuerySaveTarget[]): Promise<Array<CrudResult<SaveChangesData>>>
-}>
-/** 原保存捕获的私有派发前守卫。 */
-type DataViewDomainDispatchCheck = (captures: ReadonlyArray<Readonly<{view: DataView; capture: DataViewQuerySaveCapture}>>) => void
-/** 同一实际派发来源中、同一模型的只读检查输入。 */
-type DataViewDomainReferenceGroup = {
-  /** 本次不可替换的模型规则。 */
-  rule: DataTableQuerySaveRuleGroup
-  /** 已隔离投影的本批变化。 */
-  changes: DataTableQueryReferenceChange[]
-}
-type DataViewQuerySaveAcceptance = DataViewQuerySaveCapture & Readonly<{
-  receipt: DataViewQuerySaveReceipt
-  recovered: boolean
-}>
-type DataViewRefreshRequest = Readonly<{identity: string; table: DataTable | null}>
-class DataViewUnsavedChangesError extends Error {}
-
-const DENIED_FIELD_ACCESS: DataViewFieldAccess = Object.freeze({ read: 'invisible', write: 'denied',
-  component: 'hidden', required: false, writeMode: 'readonly' })
-
-/** rowsChanged 事件按微任务合并，保证同一同步批次只通知一次，同时让 Vue nextTick 可观测。 */
-const REQUEST_SUPERSEDED_MESSAGE = 'Request superseded'
-
-function dataRowFromRecord(record: Record<string, unknown>): DataRow {
-  return { ...record }
-}
-
-function dataRowFromPartial(record: Partial<DataRow>): DataRow {
-  return { ...record }
-}
-
-/** 行权限线协议字段属于单次查询的运行态，不得进入配置序列化。 */
-function withoutPermissionWireFields(record: Partial<DataRow>): Partial<DataRow> {
-  const { lingma_sys_params: _permissionSets, lingma_sys_key: _permissionToken, ...rest } = record
-  return rest
-}
-
-function dataRowsFromUnknown(value: unknown, context: string): DataRow[] {
-  if (!Array.isArray(value)) {
-    throw new Error(`${context}: rows 必须是数组`)
-  }
-  return value.map((item, index) => {
-    if (!isRecord(item)) {
-      throw new Error(`${context}: rows[${index}] 必须是对象`)
-    }
-    return dataRowFromRecord(item)
-  })
-}
-
-function normalizeServerRowsData(
-  data: unknown,
-  context: string,
-): DataViewServerRowsPayload | DataRow[] {
-  if (Array.isArray(data)) return dataRowsFromUnknown(data, context)
-  const record = isRecord(data) ? data : null
-  if (record === null) {
-    throw new Error(`${context}: 服务端响应必须是数组或对象`)
-  }
-
-  const normalized: DataViewServerRowsPayload = {}
-  if (record['rows'] !== undefined) normalized.rows = dataRowsFromUnknown(record['rows'], context)
-  if (typeof record['total'] === 'number') normalized.total = record['total']
-  if (typeof record['page'] === 'number') normalized.page = record['page']
-  if (typeof record['pageSize'] === 'number') normalized.pageSize = record['pageSize']
-  return normalized
 }
 
 // ─────────────────────────────────────────────
@@ -1980,7 +1607,7 @@ treeManager?: TreeManager | undefined
 
   private syncRowsFromTreeManager(): void {
     if (!this.treeManager) return
-    this.replaceRows(this.treeManager.getAllNodes().map(dataRowFromRecord))
+    this.replaceRows(this.treeManager.getAllNodes().map(dataViewRowFromRecord))
   }
 
   // ─────────────────────────────────────────────
@@ -2603,7 +2230,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
         return this._createRequestSupersededResult()
       }
 
-      this.updateFromServer(rows.map(dataRowFromRecord))
+      this.updateFromServer(rows.map(dataViewRowFromRecord))
       // 确保树形数据的所有子节点计算列已求值，再触发 autoFirst（会级联到子视图）
       this._applyComputedColumns(this.rows)
       this.selectionDelegate.applyAutoFirst()
@@ -3139,7 +2766,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
     const baselineByOwnerKey = new Map<unknown, DataViewQueryRow[]>()
     const baselineRows = context.rows.map(row => {
       const ownerKey = context.rowKey(row)
-      const dataRow = dataRowFromRecord(structuredClone(row))
+      const dataRow = dataViewRowFromRecord(structuredClone(row))
       this._applyComputedColumns([dataRow])
       const id = this.getPkKey(dataRow)
       if (ownerKey === undefined || ownerKey === null || id === undefined) {
@@ -3691,7 +3318,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
         if (!pending.has(key)) continue
         const accepted = refreshed.rows.find(row => Object.is(refreshed.rowKey(row), key))
         if (!accepted) throw new Error('DATA_VIEW_SAVED_ROW_PERMISSIONS_ROW: 缺少正式新增行')
-        const id = this.getPkKey(dataRowFromRecord(structuredClone(baseline)))
+        const id = this.getPkKey(dataViewRowFromRecord(structuredClone(baseline)))
         if (id === undefined) throw new Error('DATA_VIEW_SAVED_ROW_PERMISSIONS_ROW: 缺少本地身份')
         const current = this.getRowById(id)
         if (!current) continue
@@ -3793,7 +3420,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
       }
       const appended: DataRow[] = []
       for (const row of merged.rows.slice(base.rows.length)) {
-        const clone = dataRowFromRecord(structuredClone(row))
+        const clone = dataViewRowFromRecord(structuredClone(row))
         const id = this.getPkKey(clone)
         if (id === undefined || existing.has(String(id))) throw new Error('DATA_VIEW_APPEND_IDENTITY: 增量行与当前视图行身份冲突')
         existing.add(String(id))
@@ -4592,7 +4219,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
     const deletedKeys = new Set(deleted.map(item => this.querySaveKey(context, item.row)))
     const retainedKeys = new Set(context.rows.map(row => this.querySaveKey(context, row)).filter(key => !deletedKeys.has(key)))
     for (const [index, accepted] of receipt.added.entries()) {
-      const row = dataRowFromRecord(structuredClone(accepted))
+      const row = dataViewRowFromRecord(structuredClone(accepted))
       this._applyComputedColumns([row])
       const acceptedId = this.getPkKey(row)
       if (acceptedId === undefined) throw new Error('DATA_VIEW_SAVE_RECEIPT: 新增回执缺少本地可定位的正式主键')
@@ -4644,7 +4271,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
       }
       this.updateRowById(submitted.id, structuredClone(patch))
       this.rebaseQuerySaveDirty(submitted.id, accepted)
-      if(deferred.length)this._editingOriginalRows.set(submitted.id,dataRowFromRecord(structuredClone(accepted)))
+      if(deferred.length)this._editingOriginalRows.set(submitted.id,dataViewRowFromRecord(structuredClone(accepted)))
       for(const item of deferred)this.updateEditingValue(submitted.id,item.field,item.value)
     })
     receipt.deleted.forEach(accepted => {
@@ -4663,7 +4290,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
       const effective=current===null?submitted.row:this.getEditingRow(submitted.id)??current
       const deferred=deferredFields.flatMap(field=>!this.sameQuerySaveValue(effective[field],accepted[field])
         ?[{field,value:structuredClone(effective[field])}]:[])
-      const row = dataRowFromRecord(structuredClone(accepted))
+      const row = dataViewRowFromRecord(structuredClone(accepted))
       this._applyComputedColumns([row])
       const nextId = this.getPkKey(row)
       if (nextId === undefined) throw new Error('DATA_VIEW_SAVE_RECEIPT: 新增回执缺少本地可定位的正式主键')
@@ -4695,7 +4322,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
         this._editingOriginalRows.set(nextId, structuredClone(accepted))
       }
       this.rebaseQuerySaveDirty(nextId, accepted)
-      if(deferred.length)this._editingOriginalRows.set(nextId,dataRowFromRecord(structuredClone(accepted)))
+      if(deferred.length)this._editingOriginalRows.set(nextId,dataViewRowFromRecord(structuredClone(accepted)))
       for(const item of deferred)this.updateEditingValue(nextId,item.field,item.value)
     })
     this.total = receipt.context.total

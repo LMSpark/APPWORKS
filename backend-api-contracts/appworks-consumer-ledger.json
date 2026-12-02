@@ -600,8 +600,8 @@
     },
     {
       "expression": "/api/users",
-      "sourceFile": "packages/spark-data/src/types.ts",
-      "sourceLine": 535,
+      "sourceFile": "packages/spark-data/src/types/table-metadata.ts",
+      "sourceLine": 20,
       "scope": "tooling"
     },
     {

@@ -27,7 +27,7 @@ function isAuthoringSession(value:unknown):value is ContentAuthoringScriptSessio
 
 const auth = vi.hoisted(() => ({token:'session-1', userId:'U', appId:'APP'}))
 const load = vi.hoisted(() => vi.fn())
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({lowcodeApi:{
+vi.mock('@/platform-adapters/lowcode-http', () => ({lowcodeApi:{
  session:{get:()=>auth.userId ? {identity:{userId:auth.userId}} : null},
  readRequestScope:()=>({token:auth.token,headers:{'X-AppId':auth.appId}}),
 }}))

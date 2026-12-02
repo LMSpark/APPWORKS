@@ -13,7 +13,7 @@ import { loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/lowco
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY, LowcodeApiError } from '@/platform-adapters/api'
 import { BlueprintWorkspaceDataView } from '@/services/project/blueprint-workspace-dataview'
 import { PageRuntime, ProjectWorkspace, type ProjectBlueprintRecord } from '@spark-appworks/spark-project-model'
-import { createLowcodeProjectGateways, createPageToolFilesIo } from '@/platform-adapters/lowcode-runtime'
+import { createLowcodeProjectGateways, createPageToolFilesIo } from '@/platform-adapters/lowcode-page-files'
 import * as VuePageRegistry from '@/registries/vue-page-registry'
 import { applicationDesignItems, lowcodeEnterpriseNavigation, lowcodePlatformNavigation, withApplicationDesign } from '@/platform-adapters/system-navigation'
 
@@ -27,17 +27,10 @@ vi.mock('@/platform-adapters/lowcode-application-catalog', () => ({
   readLowcodeNavigationRootId: navigationRootReader.read,
 }))
 
-import {
-  assembleLowcodeRuntimeNavigation,
-  activateLowcodeApplication,
-  enterLowcodeApplicationCatalog,
-  lowcodeEnterpriseDisplayName,
-  lowcodeApi,
-  lowcodeBlueprintRecords,
-  lowcodeNavigationAuthorization,
-  readLowcodeRuntimeNavigation,
-  verifyLowcodeNativeApplicationPlan,
-} from '@/platform-adapters/lowcode-runtime'
+import { lowcodeEnterpriseDisplayName, lowcodeApi, lowcodeBlueprintRecords } from '@/platform-adapters/lowcode-http'
+import { assembleLowcodeRuntimeNavigation, readLowcodeRuntimeNavigation, verifyLowcodeNativeApplicationPlan } from '@/platform-adapters/lowcode-navigation'
+import { activateLowcodeApplication, enterLowcodeApplicationCatalog } from '@/platform-adapters/lowcode-application-entry'
+import {lowcodeNavigationAuthorization} from '@/platform-adapters/resources/shared/navigation-authorization-resource'
 
 function saveExecutionScope(applicationId: string, navigationRootId = `ROOT-${applicationId}`): void {
   lowcodeApi.session.save({
@@ -247,7 +240,7 @@ function record(input: BlueprintFixtureInput): ProjectBlueprintRecord {
 
 describe('lowcode project navigation projection', () => {
   it('hosts startup navigation through the shared native session', () => {
-    const source = readFileSync('src/platform-adapters/lowcode-runtime.ts', 'utf8')
+    const source = readFileSync('src/platform-adapters/lowcode-navigation.ts', 'utf8')
     expect(source).toContain('new NativePageRuntimeSession')
     expect(source).not.toContain('new ProjectModel.PageRuntime')
   })

@@ -35,7 +35,11 @@ function resolveActionView(source:RuntimeOwner){
 }
 
 /** 开轮前固定唯一可提交的原命令视图。取消只阻止尚未进入保存的命令，已开始的保存沿原 owner 结算。 */
-export function prepareSmartBidRuntimeAction(source:RuntimeOwner,signal?:AbortSignal){
+export function prepareSmartBidRuntimeAction(
+ source:RuntimeOwner,
+ signal?:AbortSignal,
+ onOwnerAdmitted?:()=>void,
+){
  const {dataSet,view}=resolveActionView(source)
  const assertCurrent=()=>{
   if(view.destroyed||view.dataSet!==dataSet||resolveActionView(source).view!==view)
@@ -44,7 +48,11 @@ export function prepareSmartBidRuntimeAction(source:RuntimeOwner,signal?:AbortSi
  const execute:SmartBidActionExecutor=async input=>{
   const submitted=structuredClone(input)
   try{
-   const receipt=await submitDataSetCommand(view,{...submitted},{assertCurrent,...(signal===undefined?{}:{signal})})
+   const receipt=await submitDataSetCommand(view,{...submitted},{
+    assertCurrent,
+    ...(signal===undefined?{}:{signal}),
+    ...(onOwnerAdmitted===undefined?{}:{onOwnerAdmitted}),
+   })
    source.assertCurrent()
    const mismatch=commandFields.find(field=>Object.hasOwn(receipt,field)
     &&canonicalSnapshotValue(receipt[field])!==canonicalSnapshotValue(submitted[field]))

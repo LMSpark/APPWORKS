@@ -94,32 +94,67 @@ watch(runtime, (current, _old, onCleanup) => {
     return
   }
   let revision = 0
+  let assertCurrentList: (() => void) | undefined
+  const validateCreatorOwnerResult = creators.validateQueryResult
   const reloadCreators = (state: RequestState): void => {
     const request = ++revision
     const isCurrent = () => request === revision && session.isCurrent(current)
     if (!isCurrent()) return
     creatorError.value = ''
+    assertCurrentList = undefined
+    creators.validateQueryResult = validateCreatorOwnerResult
     creators.resetState()
     if (state !== RequestState.Loaded) return
-    const ids = [...new Set(list.rows.flatMap(row =>
-      list.fieldAccess(row, 'CrtUserID').read === 'visible' ? [textValue(row, 'CrtUserID')] : [],
-    ).filter(Boolean))]
+    let assertOriginalList: () => void
+    try {
+      assertOriginalList = list.captureReadResult()
+      assertCurrentList = assertOriginalList
+    } catch (cause) {
+      creatorError.value = cause instanceof Error ? cause.message : '当前流程列表已失效'
+      return
+    }
+    const ids = [...new Set(list.rows.flatMap(row => {
+      if (list.fieldAccess(row, 'CrtUserID').read !== 'visible') return []
+      const id = row['CrtUserID']
+      // 空白检查只用于排除空键，查询保留正式字段的原值和类型。
+      if ((typeof id === 'string' && id.trim() !== '') || (typeof id === 'number' && Number.isFinite(id))) return [id]
+      return []
+    }))]
     if (ids.length === 0) return
+    creators.validateQueryResult = async result => {
+      await validateCreatorOwnerResult?.(result)
+      assertOriginalList()
+      if (result.countReported !== true || result.total !== result.rows.length || result.nextPageAvailable === true) {
+        throw new Error('创建人查询未返回完整结果')
+      }
+      for (const row of result.rows) {
+        const key = result.rowKey(row)
+        if (result.readFieldAccess(row, 'rowid') !== 'visible' || row['rowid'] !== key || !ids.some(id => id === key)) {
+          throw new Error('创建人查询返回了无法确认的人员键')
+        }
+      }
+    }
     creators.filterExpression = DataViewFilter.condition({field: 'rowid', operator: 'in', value: ids}).toJSON()
-    void creators.refresh().then(() => {
+    void creators.requestRefresh({defer: false}).then(result => {
       if (!isCurrent()) return
-      if (creators.loadingError) throw creators.loadingError
-      if (creators.total !== creators.rows.length) throw new Error('创建人查询未返回完整结果')
+      if (result.refreshStatus !== 'read') throw creators.loadingError ?? new Error('创建人查询未取得当前结果')
     }).catch(cause => {
       if (isCurrent()) creatorError.value = cause instanceof Error ? cause.message : String(cause)
     })
   }
+  const onListConfigured = (): void => {
+    try {assertCurrentList?.()}
+    catch {reloadCreators(RequestState.Idle)}
+  }
   retryCreatorLookup = () => reloadCreators(list.requestState)
   list.events.on('requestStateChanged', reloadCreators)
+  list.events.on('configChanged', onListConfigured)
   onCleanup(() => {
     revision++
     retryCreatorLookup = undefined
     list.events.off('requestStateChanged', reloadCreators)
+    list.events.off('configChanged', onListConfigured)
+    if (!creators.destroyed) creators.validateQueryResult = validateCreatorOwnerResult
   })
   reloadCreators(list.requestState)
 })

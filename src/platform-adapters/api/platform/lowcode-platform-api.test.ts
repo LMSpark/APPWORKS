@@ -144,6 +144,33 @@ function loginResult(account: string) {
 }
 
 describe('LowcodePlatformApi', () => {
+  it('does not send the previous credential pair when authentication changes during request preparation', async () => {
+    const prepared = deferred<void>()
+    const release = deferred<void>()
+    const http = new FixtureHttpClient(refreshResult('late'))
+    http.interceptors.request.use({ onRequest: async config => {
+      if (config.url.endsWith('/refresh')) {
+        prepared.resolve()
+        await release.promise
+      }
+      return config
+    } })
+    const api = authenticatedFileApi(http)
+
+    const renewal = api.platform.refreshSession()
+    const settlement = expect(renewal).rejects.toThrow('刷新操作已失效')
+    await prepared.promise
+    const previous = api.session.get()
+    if (!previous) throw new Error('session fixture missing')
+    const current = { ...previous, accessToken: 'current-access', refreshToken: 'current-refresh' }
+    api.session.save(current)
+    release.resolve()
+
+    await settlement
+    expect(http.requestConfigs).toHaveLength(0)
+    expect(api.session.get()).toBe(current)
+  })
+
   it('does not restore a signed-out session from a late refresh', async () => {
     const oldResponse = deferred<unknown>()
     const http = new FixtureHttpClient([oldResponse.promise, { Code: 200, Result: null }])

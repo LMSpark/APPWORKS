@@ -4,13 +4,10 @@ import * as runtimeSpace from '@/platform-adapters/data-space/lowcode-data-space
 import blueprintFileConfig from '../../../../config/pages/application/project-blueprint/pagedata.json'
 import { LowcodeApiError } from '@/platform-adapters/api'
 import type {ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
-import {
-  lowcodeApi,
-  lowcodeBlueprintRecords,
-  lowcodeNavigationAuthorization,
-  resolveLowcodePagePublication,
-  resolveLowcodePageNavigationReceipt,
-} from '@/platform-adapters/lowcode-runtime'
+import { lowcodeApi, lowcodeBlueprintRecords } from '@/platform-adapters/lowcode-http'
+import { resolveLowcodePagePublication } from '@/platform-adapters/lowcode-page-files'
+import { resolveLowcodePageNavigationReceipt } from '@/platform-adapters/lowcode-navigation'
+import {lowcodeNavigationAuthorization} from '@/platform-adapters/resources/shared/navigation-authorization-resource'
 import {createPageToolPublicationManifest} from '@/services/project/page-tool-publication'
 
 function saveExecutionScope(applicationId: string): void {

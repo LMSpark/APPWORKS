@@ -285,9 +285,180 @@
         },
         "method.dispose.return": true
       }
+    },
+    "SessionSelection": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "SessionSelection",
+      "properties": {
+        "tableName": {
+          "type": "string"
+        },
+        "viewId": {
+          "type": "string"
+        },
+        "modelId": {
+          "type": "string"
+        },
+        "modelName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tableName",
+        "viewId",
+        "modelId",
+        "modelName"
+      ],
+      "additionalProperties": false
+    },
+    "DesignNativeViewSelection": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "DesignNativeViewSelection",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "tableName": {
+              "type": "string"
+            },
+            "viewId": {
+              "type": "string"
+            },
+            "modelId": {
+              "type": "string"
+            },
+            "modelName": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "tableName",
+            "viewId",
+            "modelId",
+            "modelName"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tableName": {
+              "type": "string"
+            },
+            "viewId": {
+              "type": "string"
+            },
+            "fileResourceId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "tableName",
+            "viewId",
+            "fileResourceId"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "DesignDefinitionReadOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DesignDefinitionReadOptions",
+      "properties": {
+        "allowMissingDefinition": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "previewModelId": {
+          "type": "string"
+        },
+        "newViewDraft": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "signature": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "signature"
+          ],
+          "additionalProperties": false
+        },
+        "previewIdentity": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "tableName": {
+                  "type": "string"
+                },
+                "viewId": {
+                  "type": "string"
+                },
+                "modelId": {
+                  "type": "string"
+                },
+                "modelName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tableName",
+                "viewId",
+                "modelId",
+                "modelName"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "tableName": {
+                  "type": "string"
+                },
+                "viewId": {
+                  "type": "string"
+                },
+                "fileResourceId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tableName",
+                "viewId",
+                "fileResourceId"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "metadataNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.fieldPreviewGuard.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.fieldPreviewGuard.return": true
+      }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.625Z",
+  "generatedAt": "2026-12-02T06:57:55.688Z",
   "models": {
     "DataSpacePreviewQuery": {
       "name": "DataSpacePreviewQuery",
@@ -522,6 +693,133 @@
             {
               "name": "dispose",
               "jsdoc": "释放预览及其运行数据；取消不改动元数据和场景文件。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "SessionSelection": {
+      "name": "SessionSelection",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    tableName: string;\n    viewId: string;\n    modelId: string;\n    modelName: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    tableName: string;\n    viewId: string;\n    modelId: string;\n    modelName: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "tableName",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "viewId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "modelId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "modelName",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DesignNativeViewSelection": {
+      "name": "DesignNativeViewSelection",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    tableName: string;\n    viewId: string;\n    modelId: string;\n    modelName: string;\n}> | Readonly<{\n    tableName: string;\n    viewId: string;\n    fileResourceId: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "union",
+            "typeText": "Readonly<{\n    tableName: string;\n    viewId: string;\n    modelId: string;\n    modelName: string;\n}>",
+            "targetName": "Readonly"
+          },
+          {
+            "kind": "union",
+            "typeText": "Readonly<{\n    tableName: string;\n    viewId: string;\n    fileResourceId: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "tableName",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "viewId",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DesignDefinitionReadOptions": {
+      "name": "DesignDefinitionReadOptions",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    allowMissingDefinition?: boolean;\n    previewModelId?: string;\n    fieldPreviewGuard?: () => void;\n    newViewDraft?: Readonly<{\n        id: string;\n        signature: string;\n    }>;\n    previewIdentity?: DesignNativeViewSelection;\n    metadataNames?: readonly string[];\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    allowMissingDefinition?: boolean;\n    previewModelId?: string;\n    fieldPreviewGuard?: () => void;\n    newViewDraft?: Readonly<{\n        id: string;\n        signature: string;\n    }>;\n    previewIdentity?: DesignNativeViewSelection;\n    metadataNames?: readonly string[];\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "allowMissingDefinition",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "previewModelId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "newViewDraft",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "previewIdentity",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "metadataNames",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "fieldPreviewGuard",
               "parameters": [],
               "type": {
                 "type": "intrinsic",

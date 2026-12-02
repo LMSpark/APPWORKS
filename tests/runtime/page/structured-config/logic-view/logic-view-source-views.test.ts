@@ -9,8 +9,16 @@ import {LogicViewSourceViews} from '@/platform-adapters/resources/structured-con
 import {buildFormalModels} from '../catalog/structured-config-catalog.fixture'
 const state=vi.hoisted(()=>({readModel:vi.fn(),readRequestScope:vi.fn(),readSpaceDefinition:vi.fn(),readModelBatch:vi.fn(),readRelations:vi.fn(),createGateways:vi.fn()}))
 let http:LogicViewHttp,owner:DataSpaceRuntimeApi
-vi.mock('@/platform-adapters/lowcode-runtime',()=>({createLowcodeProjectGateways:(...args:unknown[])=>state.createGateways(...args),lowcodeDesignFileUpload:undefined,createPageToolFilesIo:()=>({}),get lowcodeHttp(){return http},lowcodeApi:{design:{},readRequestScope:state.readRequestScope,
-  dataSpace:{design:state,get runtime(){return owner}}}}))
+vi.mock('@/platform-adapters/lowcode-http', () => ({
+  lowcodeDesignFileUpload:undefined,
+  get lowcodeHttp(){return http},
+  lowcodeApi:{design:{},readRequestScope:state.readRequestScope,
+  dataSpace:{design:state,get runtime(){return owner}}},
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+  createLowcodeProjectGateways:(...args:unknown[])=>state.createGateways(...args),
+  createPageToolFilesIo:()=>({}),
+}))
 const sets:DataSet[]=[],pages:PageRuntime[]=[]
 beforeEach(()=>{state.readModel.mockReset();state.readRequestScope.mockReset();http=new LogicViewHttp();owner=new DataSpaceRuntimeApi({http,readScope:state.readRequestScope})
   state.readRequestScope.mockReturnValue({token:'scope',headers:{'X-AppId':'APP'}})

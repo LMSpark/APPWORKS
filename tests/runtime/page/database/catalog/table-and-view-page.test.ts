@@ -35,7 +35,7 @@ import {LowcodeDatabaseTableView} from '@/platform-adapters/resources/database/c
 
 const service = vi.hoisted(() => ({readSpaceDefinition: vi.fn(), readModel: vi.fn(), readRequestScope: vi.fn()}))
 let http: DatabaseTableViewHttp, runtime: DataSpaceRuntimeApi
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return http},
   lowcodeApi: {readRequestScope: service.readRequestScope, application: {get: () => ({application: {id: 'APP'}})}, dataSpace: {design: service, get runtime() {return runtime}}},
 }))

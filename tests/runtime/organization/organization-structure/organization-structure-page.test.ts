@@ -8,7 +8,7 @@ import {RendererFilter, RendererTable, Spark, registerAllRenderers} from '@spark
 import {getSystemScenarioResource, resolveSystemScenarioResource} from '@/registries/system-scenario-registry'
 import {api, ORGANIZATION_PATH, ORGANIZATION_SCENARIO, resetOrganizationFixture} from './organization.fixture'
 
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return api.state.http},
   lowcodeApi: {
     readRequestScope: (...args: unknown[]) => api.service.readRequestScope(...args),
@@ -18,6 +18,8 @@ vi.mock('@/platform-adapters/lowcode-runtime', () => ({
     uploadWorkingText: async () => {throw new Error('机构页不写场景文件')},
     uploadTextVersion: async () => {throw new Error('机构页不写场景版本')},
   },
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {
     readScope: () => 'scope',
     readText: async (id: string) => id === ORGANIZATION_SCENARIO

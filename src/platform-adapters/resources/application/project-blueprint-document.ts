@@ -10,7 +10,7 @@ import type {
   ProjectBlueprintDocumentTask,
 } from '@spark-appworks/spark-project-model'
 import {requestAjaxResult, type HttpClientBase} from '@spark-appworks/spark-utils'
-import {lowcodeHttp} from '@/platform-adapters/lowcode-runtime'
+import {lowcodeHttp} from '@/platform-adapters/lowcode-http'
 
 export function submitBlueprintDocument(
   projectId: string, kind: ProjectBlueprintDocumentKind, options: ProjectBlueprintDocumentSubmitOptions = {},

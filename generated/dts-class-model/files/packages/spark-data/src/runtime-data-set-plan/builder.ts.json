@@ -21,11 +21,31 @@
       "properties": {},
       "additionalProperties": true
     },
+    "RuntimePlanResourceSelection": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "RuntimePlanResourceSelection",
+      "properties": {
+        "resourceTableNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "BuildRuntimeDataSetPlanInput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "title": "BuildRuntimeDataSetPlanInput",
       "properties": {
+        "resourceTableNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "scenarioId": {
           "type": "string"
         },
@@ -66,9 +86,33 @@
         "scenarioConfig"
       ],
       "additionalProperties": false
+    },
+    "RuntimePlanResourceInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "RuntimePlanResourceInput",
+      "properties": {
+        "scenarioId": {
+          "type": "string"
+        },
+        "scenarioConfig": {
+          "$ref": "#/$defs/RuntimePlanRecord"
+        },
+        "resourceTableNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "scenarioId",
+        "scenarioConfig"
+      ],
+      "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-26T20:08:06.914Z",
+  "generatedAt": "2026-12-02T06:57:01.661Z",
   "models": {
     "RuntimePlanRecord": {
       "name": "RuntimePlanRecord",
@@ -86,15 +130,45 @@
         "members": {}
       }
     },
+    "RuntimePlanResourceSelection": {
+      "name": "RuntimePlanResourceSelection",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    /** 由宿主选择本阶段已承接的正式资源表。 */\n    resourceTableNames?: readonly string[];\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    /** 由宿主选择本阶段已承接的正式资源表。 */\n    resourceTableNames?: readonly string[];\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "resourceTableNames",
+              "jsdoc": "由宿主选择本阶段已承接的正式资源表。",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
     "BuildRuntimeDataSetPlanInput": {
       "name": "BuildRuntimeDataSetPlanInput",
       "jsdoc": "构建独立 Plan 所需的正式元数据与已保存文件配置。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    scenarioId: string;\n    space: RuntimePlanRecord;\n    models: readonly RuntimePlanRecord[];\n    fields: readonly RuntimePlanRecord[];\n    relations: readonly RuntimePlanRecord[];\n    scenarioConfig: RuntimePlanRecord;\n    savedAt?: string;\n}>",
+        "declarationTypeText": "RuntimePlanResourceSelection & Readonly<{\n    scenarioId: string;\n    space: RuntimePlanRecord;\n    models: readonly RuntimePlanRecord[];\n    fields: readonly RuntimePlanRecord[];\n    relations: readonly RuntimePlanRecord[];\n    scenarioConfig: RuntimePlanRecord;\n    savedAt?: string;\n}>",
         "declarationRelations": [
           {
-            "kind": "alias",
+            "kind": "intersection",
+            "typeText": "RuntimePlanResourceSelection",
+            "targetName": "RuntimePlanResourceSelection"
+          },
+          {
+            "kind": "intersection",
             "typeText": "Readonly<{\n    scenarioId: string;\n    space: RuntimePlanRecord;\n    models: readonly RuntimePlanRecord[];\n    fields: readonly RuntimePlanRecord[];\n    relations: readonly RuntimePlanRecord[];\n    scenarioConfig: RuntimePlanRecord;\n    savedAt?: string;\n}>",
             "targetName": "Readonly"
           }
@@ -133,6 +207,40 @@
             },
             {
               "name": "savedAt",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "RuntimePlanResourceInput": {
+      "name": "RuntimePlanResourceInput",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Pick<BuildRuntimeDataSetPlanInput, 'scenarioId' | 'scenarioConfig' | 'resourceTableNames'>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Pick<BuildRuntimeDataSetPlanInput, 'scenarioId' | 'scenarioConfig' | 'resourceTableNames'>",
+            "targetName": "Pick"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "scenarioId",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "scenarioConfig",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "resourceTableNames",
               "readable": true,
               "writable": false
             }

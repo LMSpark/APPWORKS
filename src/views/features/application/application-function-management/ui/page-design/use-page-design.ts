@@ -23,7 +23,7 @@ import {
   type PageToolPublicationFileSource,
   type PageToolPublicationScenarioSource,
 } from '@/services/project/page-tool-publication'
-import { lowcodeApi } from '@/platform-adapters/lowcode-runtime'
+import { lowcodeApi } from '@/platform-adapters/lowcode-http'
 import { assembleLowcodeRuntimeDataSetPlan, assembleLowcodeRuntimeScenario } from '@/platform-adapters/data-space/lowcode-data-space-runtime'
 import {readRuntimeDataSetPlan,runtimePlanResourceTableNames} from '@/platform-adapters/data-space/runtime-data-set-plan-file'
 import type { DevState } from '../blueprint-state/useDevState'

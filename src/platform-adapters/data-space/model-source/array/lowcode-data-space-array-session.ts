@@ -4,9 +4,12 @@
  * 边界：原DataView持有正式数据与权限；局部表头只承载未确认输入，不重置已有字段属性。
  */
 import {RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import * as SparkData from '@spark-appworks/spark-data'
+import {LowcodeDataSpaceArrayConfiguration} from './lowcode-data-space-array-configuration'
+import {LowcodeDataSpaceFieldOutput} from '../field/lowcode-data-space-field-output'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import {LowcodeDataSpaceArrayDraft, type ArrayDefinition} from './lowcode-data-space-array-draft'
-import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyAndDiscardDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch, type DataSpaceDefinitionRecoveryOptions} from '../data-space-definition-save'
+import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyAndDiscardDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch, type DataSpaceDefinitionRecoveryOptions, type DesignSessionCommandGate} from '../data-space-definition-save'
 import {LowcodeDataSpaceModelRenameReferences, type ModelNameChange} from '../rename/lowcode-data-space-model-rename-references'
 import type {ModelRenameFilePlan} from '../rename/lowcode-data-space-model-rename-session'
 import {LowcodeDataSpaceFieldRemoveReferences, type FieldRename} from '../removal/lowcode-data-space-field-remove-references'
@@ -633,4 +636,49 @@ export function createArrayHandle(host: ArraySessionHost): ArrayEditHandle {
     acceptCurrent: () => arrayAcceptCurrent(host),
     release: () => arrayRelease(host),
   }
+}
+
+export async function validateDesignArrayDefinition(gate: DesignSessionCommandGate, change: ArrayDefinitionChange, views: readonly SparkData.DataView[]) {
+    gate.assertLive(); gate.assertMetadataClean()
+    // 保留字段名称的新增/主键切换只依赖本模型及配置；标题/顺序连文件也不需要读取。
+    if (change.original.name === change.candidate.name
+      && !change.removals.length && !change.references.length
+      && change.original.fields.every(field => change.candidate.fields.some(candidate => candidate.id === field.id))
+      && change.changes.every(entry => Object.keys(entry.patch).every(key => key === 'description' || key === 'Order' || key === 'IsPKey' || key === 'IsOutput' && entry.patch[key] === 1))) {
+      if (change.original.fields.length !== change.candidate.fields.length || change.original.primaryKey !== change.candidate.primaryKey
+        || change.changes.some(entry => Object.hasOwn(entry.patch, 'IsPKey') || Object.hasOwn(entry.patch, 'IsOutput'))) {
+        const config = gate.file ? LowcodeDataSpaceArrayConfiguration.rewrite(gate.file.value, change) : undefined
+        return gate.validateModelViewConfiguration(change.candidate, config)
+      }
+      return () => {gate.assertLive(); gate.assertMetadataClean()}
+    }
+    const file = gate.file, text = file?.getText() ?? null, revision = file?.revision
+    const snapshot = () => JSON.stringify(views.map(view => {
+      const name = view.tableName
+      if (view.requestState !== SparkData.RequestState.Loaded || view.total !== view.rows.length - view.dirtyTracking.pendingCreateIds.size + view.dirtyTracking.pendingDeleteIds.size || view.mutating
+        || view.queryContext['dataSpaceId'] !== gate.targetId) throw new Error('数组依赖元数据未完整读取')
+      return view.rows.filter(row => !(name === 'Base_DataModel' && row['rowid'] === change.original.id)
+        && !(name === 'Base_DataModel_Field' && row['dataModelId'] === change.original.id && row['type'] === 'dataModel'))
+        .map(row => Object.fromEntries(Object.entries(row).filter(([key]) => !change.references.some(reference => reference.table === name && reference.id === row['rowid'] && reference.property === key))))
+    }))
+    const before = snapshot()
+    const check = () => {
+      gate.assertLive(); gate.assertMetadataClean()
+      if (gate.file !== file || file?.isDirty || file?.saveStatus !== undefined && file.saveStatus !== 'idle'
+        || file?.revision !== revision || (file?.getText() ?? null) !== text || snapshot() !== before) throw new Error('数组依赖定义或场景配置已变化')
+    }
+    check()
+    const candidateConfig = file ? LowcodeDataSpaceArrayConfiguration.rewrite(file.value, change) : undefined
+    const primaryCheck = await gate.validateModelViewConfiguration({...change.candidate, name: change.original.name, metaName: change.original.metaName}, candidateConfig)
+    check()
+    for (const entry of change.changes) {
+      LowcodeDataSpaceFieldOutput.validateReferences({model: change.original, original: entry.original, patch: entry.patch,
+        config: Object.hasOwn(entry.patch, 'Name') ? null : file?.value ?? null, metadata: gate.metadataDataSet, targetId: gate.targetId,definitionChanges:change.references,definitionViews:views})
+    }
+    for (const row of change.removals) {
+      LowcodeDataSpaceFieldRemoveReferences.validate(views, row, {operation: 'remove', primaryKeyReplacement: String(change.candidate.raw['PrimaryKeyFields'] ?? '')})
+      LowcodeDataSpaceFieldOutput.validateReferences({model: change.original, original: row, patch: {}, operation: 'remove',
+        config: file?.value ?? null, metadata: gate.metadataDataSet, targetId: gate.targetId,definitionViews:views})
+    }
+    return () => {check(); primaryCheck()}
 }

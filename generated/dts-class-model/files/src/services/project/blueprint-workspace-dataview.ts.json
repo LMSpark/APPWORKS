@@ -7,17 +7,9 @@
     "sourceFile": "src/services/project/blueprint-workspace-dataview.ts",
     "packageName": "app",
     "modulePath": "services/project/blueprint-workspace-dataview",
-    "jsdoc": "@module app:services/project/blueprint-workspace-dataview\n职责：通过当前项目的蓝图 DataView 统一查询、编辑覆盖、取消和 DataSet 保存，并提供同源树投影。\n边界：项目蓝图绑定正式 Base_NavigationInfo；不复制业务草稿。\n字段读写只依据当前 DataView 查询结果，不将仓内只读资源解释为数据库权限。",
+    "jsdoc": "@module app:services/project/blueprint-workspace-dataview\n职责：通过当前项目的蓝图 DataView 统一查询、编辑覆盖、取消和 DataSet 保存，并提供同源树投影。\n蓝图 DataView owner 租约只由本类签发。\n边界：项目蓝图绑定正式 Base_NavigationInfo；不复制业务草稿。页面运行时不进入本类主体。\n字段读写只依据当前 DataView 查询结果，不将仓内只读资源解释为数据库权限。",
     "jsdocSource": "source-file-jsdoc",
     "symbols": [
-      "BlueprintNodeFormData",
-      "BlueprintChildNodeCreate",
-      "BlueprintChildNodeCreateAtParent",
-      "BlueprintModuleCreateCandidate",
-      "BlueprintDataSpaceImpact",
-      "BlueprintNodeDataBatchItem",
-      "BlueprintLeafMoveBatchCommand",
-      "BlueprintLeafMoveBatchOptions",
       "BlueprintWorkspaceDataView"
     ]
   },
@@ -45,280 +37,6 @@
           "additionalProperties": false
         },
         "method.rejected.return": true
-      }
-    },
-    "OptionalFormFields": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "OptionalFormFields",
-      "properties": {},
-      "additionalProperties": false
-    },
-    "BlueprintNodeFormData": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "BlueprintNodeFormData",
-      "properties": {
-        "nodeId": {
-          "type": "string"
-        },
-        "parentNodeId": {
-          "type": "string"
-        },
-        "projectId": {
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "module",
-            "page",
-            "embedded",
-            "service",
-            "content",
-            "unknown"
-          ]
-        },
-        "source": {
-          "$ref": "../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/BlueprintSource"
-        },
-        "children": {
-          "type": "array",
-          "items": {
-            "$ref": "../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/ProjectBlueprintTreeNodeData"
-          }
-        },
-        "capability": {
-          "$ref": "#/$defs/OptionalFormFields"
-        },
-        "navigation": {
-          "$ref": "#/$defs/OptionalFormFields"
-        },
-        "dataSpace": {
-          "$ref": "#/$defs/OptionalFormFields"
-        },
-        "prototype": {
-          "$ref": "#/$defs/OptionalFormFields"
-        }
-      },
-      "required": [
-        "nodeId",
-        "parentNodeId",
-        "projectId",
-        "kind",
-        "source",
-        "capability"
-      ],
-      "additionalProperties": false
-    },
-    "BlueprintChildNodeCreate": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "BlueprintChildNodeCreate",
-      "properties": {
-        "nodeId": {
-          "type": "string"
-        },
-        "fields": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": true
-        }
-      },
-      "required": [
-        "nodeId",
-        "fields"
-      ],
-      "additionalProperties": false
-    },
-    "BlueprintChildNodeCreateAtParent": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "BlueprintChildNodeCreateAtParent",
-      "properties": {
-        "nodeId": {
-          "type": "string"
-        },
-        "fields": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": true
-        },
-        "parentNodeId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "nodeId",
-        "fields",
-        "parentNodeId"
-      ],
-      "additionalProperties": false
-    },
-    "BlueprintModuleCreateCandidate": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "BlueprintModuleCreateCandidate",
-      "properties": {
-        "candidateId": {
-          "type": "string"
-        },
-        "parentNodeId": {
-          "type": [
-            "null",
-            "string"
-          ]
-        },
-        "fields": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": {
-            "type": "string"
-          }
-        }
-      },
-      "required": [
-        "candidateId",
-        "parentNodeId",
-        "fields"
-      ],
-      "additionalProperties": false
-    },
-    "BlueprintDataSpaceImpact": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "BlueprintDataSpaceImpact",
-      "properties": {
-        "nodeId": {
-          "type": "string"
-        },
-        "path": {
-          "type": "string"
-        },
-        "navigationTarget": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "nodeId",
-        "path",
-        "navigationTarget"
-      ],
-      "additionalProperties": false
-    },
-    "BlueprintNodeDataBatchItem": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "BlueprintNodeDataBatchItem",
-      "properties": {
-        "nodeId": {
-          "type": "string"
-        },
-        "key": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "number"
-            }
-          ]
-        },
-        "patch": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": true
-        },
-        "node": {
-          "$ref": "#/$defs/BlueprintNodeFormData"
-        }
-      },
-      "required": [
-        "nodeId",
-        "key",
-        "patch",
-        "node"
-      ],
-      "additionalProperties": false
-    },
-    "BlueprintLeafMoveBatchCommand": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "BlueprintLeafMoveBatchCommand",
-      "properties": {
-        "kind": {
-          "enum": [
-            "move",
-            "reorder"
-          ]
-        },
-        "nodeId": {
-          "type": "string"
-        },
-        "parentNodeId": {
-          "type": "string"
-        },
-        "previousParentNodeId": {
-          "type": "string"
-        },
-        "depth": {
-          "type": "number"
-        },
-        "siblingIndex": {
-          "type": "number"
-        },
-        "fields": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "number"
-              }
-            ]
-          }
-        }
-      },
-      "required": [
-        "kind",
-        "nodeId",
-        "parentNodeId",
-        "depth",
-        "siblingIndex",
-        "fields"
-      ],
-      "additionalProperties": false
-    },
-    "BlueprintLeafMoveBatchOptions": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "BlueprintLeafMoveBatchOptions",
-      "properties": {
-        "beforeTree": {
-          "$ref": "../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/ProjectBlueprintTreeData"
-        },
-        "commands": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/BlueprintLeafMoveBatchCommand"
-          }
-        },
-        "expectedTree": {
-          "$ref": "../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/ProjectBlueprintTreeData"
-        }
-      },
-      "additionalProperties": false,
-      "$defs": {
-        "method.beforeStage.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.beforeStage.return": {
-          "type": "boolean"
-        }
       }
     },
     "BlueprintLeafDeleteCommand": {
@@ -416,6 +134,104 @@
               "title": "() => void"
             }
           },
+          "additionalProperties": false
+        },
+        "method.findOwnerLease.params": {
+          "type": "object",
+          "properties": {
+            "workspace": {
+              "$ref": "../../../packages/spark-project-model/src/project/project-workspace.ts.json#/$defs/ProjectWorkspace"
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.findOwnerLease.return": {
+          "$ref": "blueprint-owner-lease.ts.json#/$defs/BlueprintOwnerLease"
+        },
+        "method.acquire.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "blueprint-owner-lease.ts.json#/$defs/AcquireBlueprintOwnerLeaseInput"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.acquire.return": {
+          "$ref": "blueprint-owner-lease.ts.json#/$defs/BlueprintOwnerLease"
+        },
+        "method.resume.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "blueprint-owner-lease.ts.json#/$defs/ResumeBlueprintOwnerLeaseInput"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.resume.return": {
+          "type": "number"
+        },
+        "method.release.params": {
+          "type": "object",
+          "properties": {
+            "lease": {
+              "$ref": "blueprint-owner-lease.ts.json#/$defs/BlueprintOwnerLease"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.release.return": true,
+        "method.assertHeld.params": {
+          "type": "object",
+          "properties": {
+            "lease": {
+              "$ref": "blueprint-owner-lease.ts.json#/$defs/BlueprintOwnerLease"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.assertHeld.return": true,
+        "method.captureOwnerLeaseOperation.params": {
+          "type": "object",
+          "properties": {
+            "lease": {
+              "$ref": "blueprint-owner-lease.ts.json#/$defs/BlueprintOwnerLease"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.captureOwnerLeaseOperation.return": {
+          "type": "object",
+          "title": "() => void"
+        },
+        "method.ownerLeasePageFileScope.params": {
+          "type": "object",
+          "properties": {
+            "lease": {
+              "$ref": "blueprint-owner-lease.ts.json#/$defs/BlueprintOwnerLease"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.ownerLeasePageFileScope.return": {
+          "type": "object",
+          "properties": {
+            "assertCurrent": {
+              "type": "object",
+              "title": "() => void"
+            },
+            "captureOperationScope": {
+              "type": "object",
+              "title": "() => () => void"
+            }
+          },
+          "required": [
+            "assertCurrent"
+          ],
           "additionalProperties": false
         },
         "method.rebindScope.params": {
@@ -593,7 +409,7 @@
           "type": "object",
           "properties": {
             "options": {
-              "$ref": "#/$defs/BlueprintLeafMoveBatchOptions"
+              "$ref": "blueprint-leaf-move.ts.json#/$defs/BlueprintLeafMoveBatchOptions"
             }
           },
           "additionalProperties": false
@@ -643,7 +459,7 @@
           "type": "object",
           "properties": {
             "proof": {
-              "$ref": "#/$defs/BlueprintModuleCreateCandidate"
+              "$ref": "blueprint-module-candidate.ts.json#/$defs/BlueprintModuleCreateCandidate"
             }
           },
           "additionalProperties": false
@@ -661,7 +477,7 @@
             "children": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/BlueprintChildNodeCreate"
+                "$ref": "blueprint-child-node.ts.json#/$defs/BlueprintChildNodeCreate"
               }
             }
           },
@@ -677,7 +493,7 @@
             "children": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/BlueprintChildNodeCreateAtParent"
+                "$ref": "blueprint-child-node.ts.json#/$defs/BlueprintChildNodeCreateAtParent"
               }
             }
           },
@@ -693,13 +509,13 @@
             "children": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/BlueprintChildNodeCreateAtParent"
+                "$ref": "blueprint-child-node.ts.json#/$defs/BlueprintChildNodeCreateAtParent"
               }
             },
             "updates": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/BlueprintNodeFormData"
+                "$ref": "blueprint-node-form.ts.json#/$defs/BlueprintNodeFormData"
               }
             },
             "beforeStage": {
@@ -786,13 +602,13 @@
           "additionalProperties": false
         },
         "method.nodeData.return": {
-          "$ref": "#/$defs/BlueprintNodeFormData"
+          "$ref": "blueprint-node-form.ts.json#/$defs/BlueprintNodeFormData"
         },
         "method.preflightNodeData.params": {
           "type": "object",
           "properties": {
             "next": {
-              "$ref": "#/$defs/BlueprintNodeFormData"
+              "$ref": "blueprint-node-form.ts.json#/$defs/BlueprintNodeFormData"
             }
           },
           "additionalProperties": false
@@ -805,7 +621,7 @@
           "type": "object",
           "properties": {
             "next": {
-              "$ref": "#/$defs/BlueprintNodeFormData"
+              "$ref": "blueprint-node-form.ts.json#/$defs/BlueprintNodeFormData"
             }
           },
           "additionalProperties": false
@@ -817,7 +633,7 @@
             "nodes": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/BlueprintNodeFormData"
+                "$ref": "blueprint-node-form.ts.json#/$defs/BlueprintNodeFormData"
               }
             }
           },
@@ -833,7 +649,7 @@
             "prepared": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/BlueprintNodeDataBatchItem"
+                "$ref": "blueprint-node-form.ts.json#/$defs/BlueprintNodeDataBatchItem"
               }
             }
           },
@@ -1007,7 +823,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T23:47:42.000Z",
+  "generatedAt": "2026-12-02T06:57:55.718Z",
   "models": {
     "SelectedNodeSaveProgress": {
       "name": "SelectedNodeSaveProgress",
@@ -1046,336 +862,6 @@
               "type": {
                 "type": "intrinsic",
                 "name": "void"
-              }
-            }
-          ]
-        }
-      }
-    },
-    "OptionalFormFields": {
-      "name": "OptionalFormFields",
-      "jsdoc": "Permission-filtered form projection; unreadable wire members are absent.",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "{\n    [Key in keyof T]?: T[Key] | undefined;\n}",
-        "members": {}
-      }
-    },
-    "BlueprintNodeFormData": {
-      "name": "BlueprintNodeFormData",
-      "jsdoc": "",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Omit<ProjectBlueprintTreeNodeData, 'capability' | 'navigation' | 'dataSpace' | 'prototype'> & {\n    capability: OptionalFormFields<ProjectBlueprintTreeNodeData['capability']>;\n    navigation?: OptionalFormFields<NonNullable<ProjectBlueprintTreeNodeData['navigation']>> | undefined;\n    dataSpace?: OptionalFormFields<NonNullable<ProjectBlueprintTreeNodeData['dataSpace']>> | undefined;\n    prototype?: OptionalFormFields<NonNullable<ProjectBlueprintTreeNodeData['prototype']>> | undefined;\n}",
-        "declarationRelations": [
-          {
-            "kind": "intersection",
-            "typeText": "Omit<ProjectBlueprintTreeNodeData, 'capability' | 'navigation' | 'dataSpace' | 'prototype'>",
-            "targetName": "Omit"
-          },
-          {
-            "kind": "intersection",
-            "typeText": "{\n    capability: OptionalFormFields<ProjectBlueprintTreeNodeData['capability']>;\n    navigation?: OptionalFormFields<NonNullable<ProjectBlueprintTreeNodeData['navigation']>> | undefined;\n    dataSpace?: OptionalFormFields<NonNullable<ProjectBlueprintTreeNodeData['dataSpace']>> | undefined;\n    prototype?: OptionalFormFields<NonNullable<ProjectBlueprintTreeNodeData['prototype']>> | undefined;\n}"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "capability",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "navigation",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "dataSpace",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "prototype",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "BlueprintChildNodeCreate": {
-      "name": "BlueprintChildNodeCreate",
-      "jsdoc": "Stable row identity and wire fields for one preflighted leaf.",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** Stable explicit row identity, unique within the current project and this command. */\n    nodeId: string;\n    /** Candidate formal wire fields; the current DataView validates every field before staging. */\n    fields: Readonly<Record<string, unknown>>;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    /** Stable explicit row identity, unique within the current project and this command. */\n    nodeId: string;\n    /** Candidate formal wire fields; the current DataView validates every field before staging. */\n    fields: Readonly<Record<string, unknown>>;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "nodeId",
-              "jsdoc": "Stable explicit row identity, unique within the current project and this command.",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "fields",
-              "jsdoc": "Candidate formal wire fields; the current DataView validates every field before staging.",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "BlueprintChildNodeCreateAtParent": {
-      "name": "BlueprintChildNodeCreateAtParent",
-      "jsdoc": "A preflighted leaf row whose parent is an existing row in the current DataView.",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "BlueprintChildNodeCreate & Readonly<{\n    parentNodeId: string;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "intersection",
-            "typeText": "BlueprintChildNodeCreate",
-            "targetName": "BlueprintChildNodeCreate"
-          },
-          {
-            "kind": "intersection",
-            "typeText": "Readonly<{\n    parentNodeId: string;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "parentNodeId",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "BlueprintModuleCreateCandidate": {
-      "name": "BlueprintModuleCreateCandidate",
-      "jsdoc": "Stable module identity and wire payload read from one exact candidate DataView row at dispatch.",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    candidateId: string;\n    parentNodeId: string | null;\n    fields: Readonly<Record<string, string>>;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    candidateId: string;\n    parentNodeId: string | null;\n    fields: Readonly<Record<string, string>>;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "candidateId",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "parentNodeId",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "fields",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "BlueprintDataSpaceImpact": {
-      "name": "BlueprintDataSpaceImpact",
-      "jsdoc": "One blueprint node bound to a data space, with its full title path from the root.",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** Stable blueprint node identity (Base_NavigationInfo.rowid). */\n    nodeId: string;\n    /** Root-to-node titles (navigation title, else capability name, else node id) joined by \" / \". */\n    path: string;\n    /** Visible NavigationUrl of the node; empty when unset or unreadable. */\n    navigationTarget: string;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    /** Stable blueprint node identity (Base_NavigationInfo.rowid). */\n    nodeId: string;\n    /** Root-to-node titles (navigation title, else capability name, else node id) joined by \" / \". */\n    path: string;\n    /** Visible NavigationUrl of the node; empty when unset or unreadable. */\n    navigationTarget: string;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "nodeId",
-              "jsdoc": "Stable blueprint node identity (Base_NavigationInfo.rowid).",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "path",
-              "jsdoc": "Root-to-node titles (navigation title, else capability name, else node id) joined by \" / \".",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "navigationTarget",
-              "jsdoc": "Visible NavigationUrl of the node; empty when unset or unreadable.",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "BlueprintNodeDataBatchItem": {
-      "name": "BlueprintNodeDataBatchItem",
-      "jsdoc": "Fully preflighted target identity and patch, ready for synchronous overlay staging.",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    nodeId: string;\n    key: string | number;\n    patch: Readonly<Record<string, unknown>>;\n    node: BlueprintNodeFormData;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    nodeId: string;\n    key: string | number;\n    patch: Readonly<Record<string, unknown>>;\n    node: BlueprintNodeFormData;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "nodeId",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "key",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "patch",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "node",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "BlueprintLeafMoveBatchCommand": {
-      "name": "BlueprintLeafMoveBatchCommand",
-      "jsdoc": "Explicit pure move/reorder command emitted by the project-planning diff.",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** `move` reparents an existing leaf; `reorder` changes only an existing sibling's formal order. */\n    kind: 'move' | 'reorder';\n    /** Existing rowid from the complete original project tree. */\n    nodeId: string;\n    /** Parent identity in the target tree; must also exist in the original same-project tree. */\n    parentNodeId: string;\n    /** Original parent identity captured by the replacement plan. */\n    previousParentNodeId?: string;\n    /** Target depth and sibling position from the explicit replacement plan. */\n    depth: number;\n    siblingIndex: number;\n    /** Exact formal wire fields for this command; only `prowid` and `FunOrderValue` are accepted. */\n    fields: Readonly<Record<string, string | number>>;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    /** `move` reparents an existing leaf; `reorder` changes only an existing sibling's formal order. */\n    kind: 'move' | 'reorder';\n    /** Existing rowid from the complete original project tree. */\n    nodeId: string;\n    /** Parent identity in the target tree; must also exist in the original same-project tree. */\n    parentNodeId: string;\n    /** Original parent identity captured by the replacement plan. */\n    previousParentNodeId?: string;\n    /** Target depth and sibling position from the explicit replacement plan. */\n    depth: number;\n    siblingIndex: number;\n    /** Exact formal wire fields for this command; only `prowid` and `FunOrderValue` are accepted. */\n    fields: Readonly<Record<string, string | number>>;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "kind",
-              "jsdoc": "`move` reparents an existing leaf; `reorder` changes only an existing sibling's formal order.",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "nodeId",
-              "jsdoc": "Existing rowid from the complete original project tree.",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "parentNodeId",
-              "jsdoc": "Parent identity in the target tree; must also exist in the original same-project tree.",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "previousParentNodeId",
-              "jsdoc": "Original parent identity captured by the replacement plan.",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "depth",
-              "jsdoc": "Target depth and sibling position from the explicit replacement plan.",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "siblingIndex",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "fields",
-              "jsdoc": "Exact formal wire fields for this command; only `prowid` and `FunOrderValue` are accepted.",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "BlueprintLeafMoveBatchOptions": {
-      "name": "BlueprintLeafMoveBatchOptions",
-      "jsdoc": "Named inputs for one preflighted AI move/reorder batch.",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** Complete original tree used by the planner. */\n    beforeTree: ProjectBlueprintTreeData;\n    /** Explicit wire move/reorder commands from the plan. */\n    commands: readonly BlueprintLeafMoveBatchCommand[];\n    /** Complete target tree represented by those commands. */\n    expectedTree: ProjectBlueprintTreeData;\n    /** Called after owner preflight and immediately before staging. */\n    beforeStage?: () => boolean;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    /** Complete original tree used by the planner. */\n    beforeTree: ProjectBlueprintTreeData;\n    /** Explicit wire move/reorder commands from the plan. */\n    commands: readonly BlueprintLeafMoveBatchCommand[];\n    /** Complete target tree represented by those commands. */\n    expectedTree: ProjectBlueprintTreeData;\n    /** Called after owner preflight and immediately before staging. */\n    beforeStage?: () => boolean;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "beforeTree",
-              "jsdoc": "Complete original tree used by the planner.",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "commands",
-              "jsdoc": "Explicit wire move/reorder commands from the plan.",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "expectedTree",
-              "jsdoc": "Complete target tree represented by those commands.",
-              "readable": true,
-              "writable": false
-            }
-          ],
-          "methods": [
-            {
-              "name": "beforeStage",
-              "jsdoc": "Called after owner preflight and immediately before staging.",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "boolean"
               }
             }
           ]
@@ -1544,6 +1030,151 @@
             }
           ],
           "methods": [
+            {
+              "name": "findOwnerLease",
+              "jsdoc": "同一工作区与 scope key 上已停放、尚未被接管的租约。",
+              "parameters": [
+                {
+                  "name": "workspace",
+                  "type": {
+                    "type": "reference",
+                    "name": "ProjectWorkspace"
+                  }
+                },
+                {
+                  "name": "key",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "BlueprintOwnerLease"
+                }
+              }
+            },
+            {
+              "name": "acquire",
+              "jsdoc": "新建租约并登记。key 已被占用时失败，不覆盖另一工作区持有的 owner。",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "AcquireBlueprintOwnerLeaseInput"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "BlueprintOwnerLease"
+              }
+            },
+            {
+              "name": "resume",
+              "jsdoc": "续接已停放的同项目租约。另一认证上下文或已被接管时失败。",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "ResumeBlueprintOwnerLeaseInput"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "number"
+              }
+            },
+            {
+              "name": "release",
+              "jsdoc": "解除登记。调用方负责在此之前处置 DataView 与页面运行时会话。",
+              "parameters": [
+                {
+                  "name": "lease",
+                  "type": {
+                    "type": "reference",
+                    "name": "BlueprintOwnerLease"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertHeld",
+              "jsdoc": "当前租约仍由同项目工作区持有。",
+              "parameters": [
+                {
+                  "name": "lease",
+                  "type": {
+                    "type": "reference",
+                    "name": "BlueprintOwnerLease"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "captureOwnerLeaseOperation",
+              "jsdoc": "捕获一次文件操作的代次。代次变化后原操作失败。",
+              "parameters": [
+                {
+                  "name": "lease",
+                  "type": {
+                    "type": "reference",
+                    "name": "BlueprintOwnerLease"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reflection",
+                "declaration": {
+                  "signatures": [
+                    {
+                      "parameters": [],
+                      "type": {
+                        "type": "intrinsic",
+                        "name": "void"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "ownerLeasePageFileScope",
+              "jsdoc": "页面文件绑定使用的当前性核验，跟随租约持有者而不是绑定时的工作区实例。",
+              "parameters": [
+                {
+                  "name": "lease",
+                  "type": {
+                    "type": "reference",
+                    "name": "BlueprintOwnerLease"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Readonly",
+                "typeArguments": [
+                  {
+                    "type": "unknown",
+                    "name": "{\n        assertCurrent: () => void;\n        captureOperationScope?: () => () => void;\n    }"
+                  }
+                ]
+              }
+            },
             {
               "name": "rebindScope",
               "jsdoc": "Rebind the parked owner to a newly acquired same-project 蓝图 scope.",
@@ -1834,8 +1465,7 @@
                   "name": "options",
                   "type": {
                     "type": "reference",
-                    "name": "BlueprintLeafMoveBatchOptions",
-                    "sourcePath": "src/services/project/blueprint-workspace-dataview.ts"
+                    "name": "BlueprintLeafMoveBatchOptions"
                   }
                 }
               ],
@@ -1944,8 +1574,7 @@
                   "name": "proof",
                   "type": {
                     "type": "reference",
-                    "name": "BlueprintModuleCreateCandidate",
-                    "sourcePath": "src/services/project/blueprint-workspace-dataview.ts"
+                    "name": "BlueprintModuleCreateCandidate"
                   }
                 }
               ],
@@ -2290,8 +1919,7 @@
               "parameters": [],
               "type": {
                 "type": "reference",
-                "name": "BlueprintNodeFormData",
-                "sourcePath": "src/services/project/blueprint-workspace-dataview.ts"
+                "name": "BlueprintNodeFormData"
               }
             },
             {
@@ -2302,8 +1930,7 @@
                   "name": "next",
                   "type": {
                     "type": "reference",
-                    "name": "BlueprintNodeFormData",
-                    "sourcePath": "src/services/project/blueprint-workspace-dataview.ts"
+                    "name": "BlueprintNodeFormData"
                   }
                 }
               ],
@@ -2330,8 +1957,7 @@
                   "name": "next",
                   "type": {
                     "type": "reference",
-                    "name": "BlueprintNodeFormData",
-                    "sourcePath": "src/services/project/blueprint-workspace-dataview.ts"
+                    "name": "BlueprintNodeFormData"
                   }
                 }
               ],

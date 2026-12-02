@@ -28,10 +28,14 @@ const models = buildFormalModels({
 })
 const parameterBase = buildFormalModels({_Base_ParamList: ['parid', 'pid', 'parname', 'pardesc', 'testvalue']})[0]!
 models.push({...parameterBase, primaryKey: 'parid', fields: parameterBase.fields.map(field => ({...field, primaryKey: field.name === 'parid'}))})
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return http},
-  createLowcodeProjectGateways:(...args:unknown[])=>service.createGateways(...args),lowcodeDesignFileUpload:undefined,createPageToolFilesIo:()=>({readText:()=>{throw Error('Unexpected tool file read')},writeText:()=>{throw Error('Unexpected tool file write')}}),
+  lowcodeDesignFileUpload:undefined,
   lowcodeApi: {design:{},readRequestScope: service.readRequestScope, dataSpace: {design: service, get runtime() {return runtime}}},
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+  createLowcodeProjectGateways:(...args:unknown[])=>service.createGateways(...args),
+  createPageToolFilesIo:()=>({readText:()=>{throw Error('Unexpected tool file read')},writeText:()=>{throw Error('Unexpected tool file write')}}),
 }))
 const originalStubs = {...config.global.stubs}
 const mounted: Array<ReturnType<typeof mount>> = []
@@ -141,11 +145,11 @@ describe('logic-view design page', () => {
     expect(http.posts.filter(post=>post.url.includes('SaveView'))).toHaveLength(1)
   })
   it('retains an unknown file save and verifies only that original capture before a separate explicit output save',async()=>{
-    const {wrapper,router}=await publishingPage(),post=http.post.bind(http)
+    const {wrapper,router}=await publishingPage(),request=http.request.bind(http)
     http.records['Base_DataViewList']!.push({rowid:'V2',sysid:'APP',name:'Other View'})
-    vi.spyOn(http,'post').mockImplementation(async(...args)=>{
-      const result=await post(...args)
-      if(args[0].includes('ViewData/SaveView'))http.missingDesigns.add('V1')
+    vi.spyOn(http,'request').mockImplementation(async config=>{
+      const result=await request(config)
+      if(String(config.url).includes('ViewData/SaveView'))http.missingDesigns.add('V1')
       return result
     })
     await wrapper.findAll('button').find(button=>button.text()==='保存设计')!.trigger('click');await flushPromises()
@@ -162,11 +166,11 @@ describe('logic-view design page', () => {
     expect(wrapper.text()).toContain('设计和输出已确认保存')
   })
   it('retains a partial publication on the original target and explicitly cancels only its unsubmitted outputs',async()=>{
-    const {wrapper,router,design}=await publishingPage(),post=http.post.bind(http)
+    const {wrapper,router,design}=await publishingPage(),request=http.request.bind(http)
     http.records['Base_DataViewList']!.push({rowid:'V2',sysid:'APP',name:'Other View'})
-    vi.spyOn(http,'post').mockImplementation(async(...args)=>{
-      const result=await post(...args)
-      if(args[0].includes('ViewData/SaveView'))http.records['Base_DataModel']=[{rowid:'LATE',dataSetId:'OTHER',Type:'视图',DbId:'V1',MetaName:'drifted'}]
+    vi.spyOn(http,'request').mockImplementation(async config=>{
+      const result=await request(config)
+      if(String(config.url).includes('ViewData/SaveView'))http.records['Base_DataModel']=[{rowid:'LATE',dataSetId:'OTHER',Type:'视图',DbId:'V1',MetaName:'drifted'}]
       return result
     })
     await wrapper.findAll('button').find(button=>button.text()==='保存设计')!.trigger('click');await flushPromises()

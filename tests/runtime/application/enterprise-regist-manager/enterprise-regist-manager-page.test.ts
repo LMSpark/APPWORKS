@@ -14,7 +14,7 @@ const api = createApiService()
 const catalogScope = () => ({token: 'catalog', headers: {}})
 const scenarioId = scenario.scenarioId
 
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return api.state.http},
   get lowcodeCatalogRuntimeDataSpace() {return {design: api.service, runtime: api.state.runtime}},
   readLowcodeCatalogRuntimeRequestScope: catalogScope,

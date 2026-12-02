@@ -35,9 +35,12 @@ vi.mock('@/platform-adapters/lowcode-application-catalog', () => ({
   loadLowcodeApplicationCatalog: state.applicationCatalogLoad,
   getFormalModelView: (dataSet: {getView: () => unknown}) => dataSet.getView(),
 }))
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeApi: {application: {get: () => ({application: {id: 'APP'}})}},
   readLowcodePrincipal: () => ({enterpriseName: 'acme'}),
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+  createLowcodeProjectGateways: () => { throw new Error('Unexpected file owner') },
 }))
 vi.mock('@/services/application-scope', () => ({
   parseApplicationPathScope: () => ({projectId: state.projectId}),

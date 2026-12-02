@@ -9,7 +9,7 @@ import { ProjectWorkspace } from '@spark-appworks/spark-project-model'
 
 const transport = { request: vi.fn() }
 const originalTransport = Object.getOwnPropertyDescriptor(Request.prototype, 'executeRequest')
-let runtime: typeof import('../../../../src/platform-adapters/lowcode-runtime')
+let runtime: typeof import('../../../../src/platform-adapters/lowcode-http') & typeof import('../../../../src/platform-adapters/lowcode-page-files')
 
 import { ScenarioViewConfig } from '../../../../packages/spark-project-model/src/scenario/scenario-view-config'
 import { LowcodeDataSpaceAssembler, type LowcodeDataSpaceAssemblerInput } from '../../../../src/platform-adapters/data-space/lowcode-data-space-assembler'
@@ -91,7 +91,7 @@ describe('host scenario file request wiring', () => {
         return response
       },
     })
-    runtime = await import('../../../../src/platform-adapters/lowcode-runtime')
+    runtime = {...await import('../../../../src/platform-adapters/lowcode-http'), ...await import('../../../../src/platform-adapters/lowcode-page-files')}
   })
 
   it('reads tool snapshot text with fatal UTF-8 decoding while preserving a BOM', async () => {

@@ -11,13 +11,25 @@ import {configureLogicFixture,LogicViewHttp} from '../logic-view.fixture'
 import {buildFormalModels} from '../../catalog/structured-config-catalog.fixture'
 const service=vi.hoisted(()=>({readSpaceDefinition:vi.fn(),readModel:vi.fn(),readModelBatch:vi.fn(),readRelations:vi.fn(),readRequestScope:vi.fn(),createGateways:vi.fn()}))
 let http:PublicationHttp,owner:DataSpaceRuntimeApi
-vi.mock('@/platform-adapters/lowcode-runtime',()=>({get lowcodeHttp(){return http},createLowcodeProjectGateways:(...args:unknown[])=>service.createGateways(...args),lowcodeDesignFileUpload:undefined,createPageToolFilesIo:()=>({}),lowcodeApi:{design:{},readRequestScope:service.readRequestScope,dataSpace:{design:service,get runtime(){return owner}}}}))
+vi.mock('@/platform-adapters/lowcode-http', () => ({
+  get lowcodeHttp(){return http},
+  lowcodeDesignFileUpload:undefined,
+  lowcodeApi:{design:{},readRequestScope:service.readRequestScope,dataSpace:{design:service,get runtime(){return owner}}},
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+  createLowcodeProjectGateways:(...args:unknown[])=>service.createGateways(...args),
+  createPageToolFilesIo:()=>({}),
+}))
 class PublicationHttp extends LogicViewHttp{
  fileUnconfirmed=false
  onFile?:()=>void
- override async post<T>(url:string,data?:unknown,config?:Partial<RequestConfig>):Promise<T>{
-  if(url.includes('ViewData/SaveView')&&this.fileUnconfirmed){this.posts.push({url,data});return {Code:200,Result:'保存成功'} as T}
-  const result=await super.post<T>(url,data,config)
+ protected override async executeRequest(config:RequestConfig):Promise<import('@spark-appworks/spark-utils').HttpResponse<unknown>>{
+  const url=config.url??''
+  if(url.includes('ViewData/SaveView')&&this.fileUnconfirmed){
+   this.posts.push({url,data:config.data})
+   return {data:{Code:200,Result:'保存成功'},status:200,statusText:'OK',headers:{}}
+  }
+  const result=await super.executeRequest(config)
   if(url.includes('ViewData/SaveView'))this.onFile?.()
   return result
  }

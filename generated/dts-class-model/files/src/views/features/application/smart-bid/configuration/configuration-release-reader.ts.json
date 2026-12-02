@@ -17,6 +17,24 @@
       "type": "object",
       "title": "Request",
       "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "scopeId": {
+          "type": "string"
+        },
+        "requestKey": {
+          "type": "string"
+        },
+        "action": {
+          "enum": [
+            "ENABLE",
+            "DISABLE"
+          ]
+        },
         "version": {
           "anyOf": [
             {
@@ -53,28 +71,10 @@
             }
           ]
         },
-        "scopeId": {
-          "type": "string"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "key": {
-          "type": "string"
-        },
-        "requestKey": {
-          "type": "string"
-        },
         "expectedPointerVersion": {
           "type": [
             "null",
             "string"
-          ]
-        },
-        "action": {
-          "enum": [
-            "ENABLE",
-            "DISABLE"
           ]
         },
         "requestDigest": {
@@ -82,13 +82,13 @@
         }
       },
       "required": [
-        "version",
-        "scopeId",
         "kind",
         "key",
+        "scopeId",
         "requestKey",
-        "expectedPointerVersion",
         "action",
+        "version",
+        "expectedPointerVersion",
         "requestDigest"
       ],
       "additionalProperties": false
@@ -105,16 +105,6 @@
         "members": {
           "attributes": [
             {
-              "name": "version",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "scopeId",
-              "readable": true,
-              "writable": true
-            },
-            {
               "name": "kind",
               "readable": true,
               "writable": true
@@ -125,17 +115,27 @@
               "writable": true
             },
             {
+              "name": "scopeId",
+              "readable": true,
+              "writable": true
+            },
+            {
               "name": "requestKey",
               "readable": true,
               "writable": true
             },
             {
-              "name": "expectedPointerVersion",
+              "name": "action",
               "readable": true,
               "writable": true
             },
             {
-              "name": "action",
+              "name": "version",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "expectedPointerVersion",
               "readable": true,
               "writable": true
             },

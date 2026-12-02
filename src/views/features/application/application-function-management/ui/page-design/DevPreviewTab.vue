@@ -125,16 +125,15 @@ function currentTarget(): PreviewTarget | undefined {
   return scope?{...scope,externalRevision:props.state.externalDataViewRevision.value}:undefined
 }
 
-function sameTarget(left:PreviewTarget,right:PreviewTarget):boolean {
+function sameTarget(left:PreviewInputScope,right:PreviewInputScope):boolean {
   return left.projectId===right.projectId&&left.workspace===right.workspace&&left.owner===right.owner
     &&left.ownerRuntime===right.ownerRuntime&&left.ownerRuntime.instanceId===right.ownerRuntime.instanceId
     &&left.pageId===right.pageId&&left.nodeId===right.nodeId&&left.mainScenarioId===right.mainScenarioId
     &&left.navigationTarget===right.navigationTarget
-    &&left.externalRevision===right.externalRevision
 }
 
-function assertTargetCurrent(target:PreviewTarget,expectedGeneration:number):void {
-  const current=currentTarget()
+function assertTargetCurrent(target:PreviewInputScope,expectedGeneration:number):void {
+  const current=currentInputScope()
   if(expectedGeneration!==generation||!current||!sameTarget(target,current)
     ||props.state.blueprintWorkspaceDataView.value!==target.owner
     ||props.state.blueprintPageRuntime.value!==target.ownerRuntime
@@ -393,6 +392,7 @@ watch(previewIdentitySources,()=>{
 },{flush:'sync'})
 
 watch(previewConfigurationSources,()=>{
+  // 原预览的查询及编辑通知更新全局脏态，只有外部配置变化才使本次调用失效。
   if(notifyingPreviewChange)return
   invalidatePendingPreview()
   const current=previewRuntime.value

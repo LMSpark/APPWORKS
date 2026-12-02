@@ -20,7 +20,7 @@ vi.mock('@/views/features/application/enterprise-app-auth-application/ui/request
   const {readFileSync} = await import('node:fs')
   return {default: readFileSync('src/views/features/application/enterprise-app-auth-application/ui/request-tool/style.css', 'utf8')}
 })
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return api.state.http},
   lowcodeApi: {
     readRequestScope: (...args: unknown[]) => api.service.readRequestScope(...args),
@@ -31,12 +31,14 @@ vi.mock('@/platform-adapters/lowcode-runtime', () => ({
     uploadWorkingText: async () => {throw new Error('企业应用授权页不写场景文件')},
     uploadTextVersion: async () => {throw new Error('企业应用授权页不写场景版本')},
   },
+  readLowcodePrincipal: () => ({applicationId: 'APP'}),
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {
     readScope: () => 'scope',
     readText: async (id: string) => pagedataText[id] ?? null,
     writeText: async () => {throw new Error('企业应用授权页不写场景文件')},
   }}),
-  readLowcodePrincipal: () => ({applicationId: 'APP'}),
 }))
 
 const {default: MyPage} = await import('@/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue')

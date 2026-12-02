@@ -228,7 +228,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.335Z",
+  "generatedAt": "2026-11-25T10:25:32.419Z",
   "models": {
     "DictionaryWorkspaceInput": {
       "name": "DictionaryWorkspaceInput",

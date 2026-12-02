@@ -94,7 +94,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.312Z",
+  "generatedAt": "2026-11-26T23:12:18.507Z",
   "models": {
     "EnterpriseInitializationOptions": {
       "name": "EnterpriseInitializationOptions",

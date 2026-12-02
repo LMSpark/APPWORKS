@@ -18,13 +18,15 @@ import DataCodeEditor from '@/views/features/data-platform/structured-config/dat
 import {codeService, designText} from './data-code.fixture'
 
 const state = vi.hoisted(() => ({current: undefined as unknown as ReturnType<typeof codeService>}))
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return state.current.http},
   lowcodeApi: {readRequestScope: () => state.current.readRequestScope(), dataSpace: {
     get design() {return state.current}, get runtime() {return state.current.runtime},
   }},
-  createLowcodeProjectGateways: () => ({scenarioViews: {readText: async (id: string) => id === '868E62F90DB8118C74CDC9F6BCA61157' ? designText : null}}),
   lowcodeDesignFileUpload: async () => {throw new Error('unexpected file upload')},
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+  createLowcodeProjectGateways: () => ({scenarioViews: {readText: async (id: string) => id === '868E62F90DB8118C74CDC9F6BCA61157' ? designText : null}}),
 }))
 const wrappers: VueWrapper[] = []
 const originalStubs = {...config.global.stubs}

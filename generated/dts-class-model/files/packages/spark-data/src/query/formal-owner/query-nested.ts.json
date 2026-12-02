@@ -8,7 +8,7 @@
     "packageName": "@spark-appworks/spark-data",
     "modulePath": "query/formal-owner/query-nested",
     "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-nested\n职责：沿正式模型路径将原层级响应拆成各自只读查询上下文。\n边界：不推导关联、不重新查询、不公开原嵌套凭据，不生成可提交实体身份。\nAI用途：由原查询owner承接Navigation及可唯一判定的HierarchyData子集合。",
-    "jsdocSource": "leading-jsdoc",
+    "jsdocSource": "source-file-jsdoc",
     "symbols": [
       "DataSpaceQueryNested"
     ]
@@ -129,7 +129,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.636Z",
+  "generatedAt": "2026-12-02T06:57:31.417Z",
   "models": {
     "NestedInput": {
       "name": "NestedInput",

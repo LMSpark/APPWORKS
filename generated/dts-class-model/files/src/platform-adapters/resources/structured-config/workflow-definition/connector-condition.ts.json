@@ -249,7 +249,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T12:29:41.000Z",
+  "generatedAt": "2026-11-27T12:28:46.000Z",
   "models": {
     "WorkflowConnectorCondition": {
       "name": "WorkflowConnectorCondition",

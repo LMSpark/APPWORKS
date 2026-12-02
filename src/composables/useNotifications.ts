@@ -6,7 +6,7 @@
  */
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import type { LowcodeNotificationMessage } from '@spark-appworks/spark-ai/agent'
-import { lowcodeRealtime } from '@/platform-adapters/lowcode-runtime'
+import { lowcodeRealtime } from '@/platform-adapters/lowcode-http'
 import { onNotificationEvent, onPageConfigChange } from '@/services/sse-events'
 import type { FileChangeEvent } from '@/services/sse-events'
 

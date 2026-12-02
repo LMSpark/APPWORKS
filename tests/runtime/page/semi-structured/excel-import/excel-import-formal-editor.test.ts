@@ -38,9 +38,9 @@ vi.mock('@spark-appworks/spark-app', async () => {
   const {NativePageRuntimeSession} = await import('../../../../../packages/spark-app/src/router/native-page-runtime-session')
   return {NativePageRuntimeSession, useSystemPageDirtySource: (source: {isDirty: boolean}) => state.dirtySources.push(source)}
 })
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
-  get lowcodeHttp() {return state.http}, lowcodeDesignFileUpload: async () => {throw new Error('unexpected upload')},
-  createLowcodeProjectGateways: () => ({scenarioViews: {readText: async (id: string) => id === EXCEL_DESIGN ? designText : id === SOURCE_SCENE ? sourceText : id===EXCEL_DICTIONARY?dictionaryText:topicTexts[id] ?? null}}),
+vi.mock('@/platform-adapters/lowcode-http', () => ({
+  get lowcodeHttp() {return state.http},
+  lowcodeDesignFileUpload: async () => {throw new Error('unexpected upload')},
   lowcodeApi: {readRequestScope: () => ({token: 'scope', headers: {'X-AppId': 'D99A1DCE9894698799101EFD70F8FC76','tenant-id':'tenant'}}), dataSpace: {
     get runtime() {return state.runtime}, design: {
       readSpaceDefinition: async ({dataSpaceId}: {dataSpaceId: string}) => ({dataSpaceId, name: 'Excel'}),
@@ -48,6 +48,9 @@ vi.mock('@/platform-adapters/lowcode-runtime', () => ({
       readRelations: async () => [],
     },
   }},
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+  createLowcodeProjectGateways: () => ({scenarioViews: {readText: async (id: string) => id === EXCEL_DESIGN ? designText : id === SOURCE_SCENE ? sourceText : id===EXCEL_DICTIONARY?dictionaryText:topicTexts[id] ?? null}}),
 }))
 const wrappers: VueWrapper[] = [], original = {...config.global.stubs}
 beforeEach(() => {

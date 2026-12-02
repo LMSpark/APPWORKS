@@ -59,7 +59,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.645Z",
+  "generatedAt": "2026-11-29T19:10:23.032Z",
   "models": {
     "DatabaseCatalogRegisterTableItem": {
       "name": "DatabaseCatalogRegisterTableItem",

@@ -22,7 +22,7 @@ import {
 import type { ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData, ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import type { RuntimeNavigation } from '@spark-appworks/spark-app'
 import { refreshRoutes } from '@spark-appworks/spark-app'
-import { lowcodeHttp as http } from '@/platform-adapters/lowcode-runtime'
+import { lowcodeHttp as http } from '@/platform-adapters/lowcode-http'
 import { getAppProjectBlueprintWorkspace } from '@/services/project/project-shell'
 import { BlueprintWorkspaceDataView } from '@/services/project/blueprint-workspace-dataview'
 import {createPageFileResourceView,createPagePublicationManifestFileView} from '@/services/project/page-tool-file-dataview'
@@ -124,13 +124,15 @@ vi.mock('@spark-appworks/spark-app', async () => {
   }
 })
 
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeHttp: httpFns,
   lowcodeRequestHeaders: () => ({}),
   readLowcodePrincipal: () => null,
   lowcodeApi: {
     readRequestScope: () => ({token:httpFns.scopeToken,headers:{'X-AppId':httpFns.executionProjectId}}),
   },
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
   createLowcodeProjectGateways: (projectId: string) => {
     const blueprintKey = `project-blueprint:${projectId}`
     const pageFileKey = `designfile:${projectId}`
@@ -1882,7 +1884,7 @@ describe('DevState 页面文件闭环', () => {
     try {
       await expect(second.openEditingProject({projectId:'APP-A'},{force:true})).resolves.toBe(true)
       httpFns.scopeToken='different-auth-context'
-      expect((await import('@/platform-adapters/lowcode-runtime')).lowcodeApi.readRequestScope().token).toBe('different-auth-context')
+      expect((await import('@/platform-adapters/lowcode-http')).lowcodeApi.readRequestScope().token).toBe('different-auth-context')
       await expect(second.loadBlueprintWorkspaceDataView()).rejects.toThrow('认证请求作用域已变化')
       httpFns.scopeToken='fixture-token'
       const recoveredOwner=await second.loadBlueprintWorkspaceDataView()
@@ -2662,7 +2664,10 @@ describe('DevState 页面文件闭环', () => {
     {mode:'later draft',error:'PAGE_TOOL_RESTORE_LOCAL_PENDING',visible:'later draft'},
     {mode:'zero upload',error:'原记录没有已确认的保存回执',visible:'baseline'},
     {mode:'same content',error:undefined,visible:'baseline'},
-  ])('keeps the working file intact when restoring with $mode', async ({mode,error,visible}) => {
+    {mode:'working file reloaded during listing',error:'DATA_VIEW_READ_RESULT',visible:'baseline'},
+    {mode:'working file reloaded during preview',error:'DATA_VIEW_READ_RESULT',visible:'baseline'},
+    {mode:'another file reloaded',error:undefined,visible:'snapshot'},
+  ])('checks the working-file baseline when restoring with $mode', async ({mode,error,visible}) => {
     const root=blueprintRoot([node('demo-node','Demo','cfg:demo','APP-A')],'APP-A')
     const fixture=createBlueprintRuntimeDataSet('APP-A',root)
     mockBlueprintScenarioFixture(fixture.dataSet)
@@ -2679,12 +2684,40 @@ describe('DevState 页面文件闭环', () => {
       const view=await state.loadPageToolFileDataView({pageId:'demo',fileName:'script.js'})
       const row=view.currentRow,id=row&&view.getPkKey(row),dataSet=view.dataSet
       if(id===null||id===undefined||!dataSet)throw new Error('missing original working file')
+      const readVersion = view.previewSourceVersion.bind(view)
+      const preview = vi.spyOn(view, 'previewSourceVersion')
       if(mode==='later draft'){
-        const preview=view.previewSourceVersion.bind(view)
-        vi.spyOn(view,'previewSourceVersion').mockImplementationOnce(async version=>{
-          const text=await preview(version)
+        preview.mockImplementationOnce(async version=>{
+          const text=await readVersion(version)
           await view.editRowById(id,{text:'later draft'})
           state.stagePageToolFileDataView({pageId:'demo',fileName:'script.js',text:'later draft'})
+          return text
+        })
+      }
+      const refreshSameRow = async (target: typeof view): Promise<void> => {
+        const original = target.currentRow
+        expect(original).toBeDefined()
+        const baseline = {...original}
+        expect(await target.requestRefresh({defer: false})).toMatchObject({success:true,refreshStatus:'read'})
+        expect(target.currentRow).not.toBe(original)
+        expect(target.currentRow).toEqual(baseline)
+      }
+      const listingChanged = mode === 'working file reloaded during listing'
+      const previewChanged = mode === 'working file reloaded during preview'
+      const anotherFile = mode === 'another file reloaded'
+      if(listingChanged) {
+        const list = view.listSourceVersions.bind(view)
+        vi.spyOn(view, 'listSourceVersions').mockImplementationOnce(async () => {
+          const versions = await list()
+          await refreshSameRow(view)
+          return versions
+        })
+      }
+      if(previewChanged || anotherFile) {
+        const target = anotherFile ? await state.loadPageToolFileDataView({pageId:'demo',fileName:'style.css'}) : view
+        preview.mockImplementationOnce(async version => {
+          const text = await readVersion(version)
+          await refreshSameRow(target)
           return text
         })
       }
@@ -2695,12 +2728,24 @@ describe('DevState 页面文件闭环', () => {
           return save(options)
         })
       }
-      const result=state.restorePageToolVersion({projectId:'APP-A',pageId:'demo',customPath:'APP-A/demo',fileName:'script.js',version:4,assertCurrent:()=>{}})
-      if(error) await expect(result).rejects.toThrow(error)
-      else await expect(result).resolves.toBeUndefined()
-      expect(pageFiles.upload).not.toHaveBeenCalled()
-      expect(pageFiles.files.get('demo/script.js')).toBe('baseline')
+      const restore = () => state.restorePageToolVersion({
+        projectId:'APP-A',pageId:'demo',customPath:'APP-A/demo',fileName:'script.js',version:4,assertCurrent:()=>{},
+      })
+      if(error) await expect(restore()).rejects.toThrow(error)
+      else await expect(restore()).resolves.toBe(anotherFile ? 'snapshot' : undefined)
+      expect(pageFiles.upload).toHaveBeenCalledTimes(anotherFile ? 1 : 0)
+      expect(pageFiles.files.get('demo/script.js')).toBe(anotherFile ? 'snapshot' : 'baseline')
       expect(state.readPageToolFileDataViewText('demo','script.js')).toBe(visible)
+
+      if(listingChanged) expect(preview).not.toHaveBeenCalled()
+      if(listingChanged || previewChanged) {
+        expect(view.hasEditingChanges()).toBe(false)
+        expect(view.dirtyTracking.hasPendingChanges()).toBe(false)
+        expect(view.hasUnconfirmedSave).toBe(false)
+        await expect(restore()).resolves.toBe('snapshot')
+        expect(pageFiles.upload).toHaveBeenCalledTimes(1)
+        expect(pageFiles.files.get('demo/script.js')).toBe('snapshot')
+      }
     } finally {scope.stop()}
   })
 

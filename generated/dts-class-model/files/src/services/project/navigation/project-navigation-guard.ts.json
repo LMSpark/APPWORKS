@@ -14,28 +14,43 @@
     ]
   },
   "$defs": {
+    "NavigationRouter": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "NavigationRouter",
+      "properties": {
+        "resolve": {
+          "type": "object",
+          "title": "{ <Name extends keyof RouteMap = string | symbol>(to: RouteLocationAsRelativeTyped<RouteMap, Name>, currentLocation?: RouteLocationNormalizedLoaded): RouteLocationResolved<Name>; (to: RouteLocationAsString | RouteLocationAsRelative | RouteLocationAsPath, currentLocation?: RouteLocationNormalizedLoaded): RouteLocatio..."
+        },
+        "options": {
+          "type": "object",
+          "title": "RouterOptions"
+        },
+        "push": {
+          "type": "object",
+          "title": "(to: RouteLocationRaw) => Promise<NavigationFailure | void | undefined>"
+        },
+        "replace": {
+          "type": "object",
+          "title": "(to: RouteLocationRaw) => Promise<NavigationFailure | void | undefined>"
+        }
+      },
+      "required": [
+        "resolve",
+        "options",
+        "push",
+        "replace"
+      ],
+      "additionalProperties": false
+    },
     "ProjectNavigationGuardOptions": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "title": "ProjectNavigationGuardOptions",
       "properties": {
         "router": {
-          "type": "object",
-          "properties": {
-            "resolve": {
-              "type": "object",
-              "title": "{ <Name extends keyof RouteMap = string | symbol>(to: RouteLocationAsRelativeTyped<RouteMap, Name>, currentLocation?: RouteLocationNormalizedLoaded): RouteLocationResolved<Name>; (to: RouteLocationAsString | RouteLocationAsRelative | RouteLocationAsPath, currentLocation?: RouteLocationNormalizedLoaded): RouteLocatio..."
-            },
-            "options": {
-              "type": "object",
-              "title": "RouterOptions"
-            }
-          },
-          "required": [
-            "resolve",
-            "options"
-          ],
-          "additionalProperties": false
+          "$ref": "#/$defs/NavigationRouter"
         },
         "publicPaths": {
           "type": "object",
@@ -88,6 +103,12 @@
           },
           "additionalProperties": false
         },
+        "method.installRouteSubmission.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.installRouteSubmission.return": true,
         "method.commit.params": {
           "type": "object",
           "properties": {
@@ -123,14 +144,53 @@
       }
     }
   },
-  "generatedAt": "2026-11-29T07:47:53.000Z",
+  "generatedAt": "2026-12-02T06:57:55.720Z",
   "models": {
+    "NavigationRouter": {
+      "name": "NavigationRouter",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Pick<Router, 'resolve' | 'options' | 'push' | 'replace'>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Pick<Router, 'resolve' | 'options' | 'push' | 'replace'>",
+            "targetName": "Pick"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "resolve",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "options",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "push",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "replace",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    },
     "ProjectNavigationGuardOptions": {
       "name": "ProjectNavigationGuardOptions",
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "{\n    /** 在当前路由注册表解析恢复目标，确认其仍有实际匹配记录。 */\n    router: Pick<Router, 'resolve' | 'options'>;\n    publicPaths: ReadonlySet<string>;\n    publicHomePath: string;\n    isPlatformWorkspacePath: (path: string) => boolean;\n    /** 由仍有效的切换报告原始失败，供界面展示恢复原因。 */\n    reportRecovery: (cause: unknown) => void;\n}",
+        "declarationTypeText": "{\n    /** 在当前路由注册表解析恢复目标，确认其仍有实际匹配记录。 */\n    router: NavigationRouter;\n    publicPaths: ReadonlySet<string>;\n    publicHomePath: string;\n    isPlatformWorkspacePath: (path: string) => boolean;\n    /** 由仍有效的切换报告原始失败，供界面展示恢复原因。 */\n    reportRecovery: (cause: unknown) => void;\n}",
         "members": {
           "attributes": [
             {
@@ -208,6 +268,15 @@
         },
         "members": {
           "methods": [
+            {
+              "name": "installRouteSubmission",
+              "jsdoc": "在途切换再次提交当前历史条目时，于 Vue Router 的重复判定前用 replace 重入守卫。\n空闲的同址提交仍返回原来的重复结果。浏览器前进后退不经过这里。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
             {
               "name": "commit",
               "jsdoc": "Runs only after Vue Router has checked that earlier navigation steps were not superseded.",

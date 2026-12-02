@@ -7,7 +7,7 @@
 import {isNavigationFailure, NavigationFailureType, type Router} from 'vue-router'
 import type {PageServiceCapability} from '@spark-appworks/spark-component'
 import type {DataRow, DataSet, DataView} from '@spark-appworks/spark-data'
-import {lowcodeApi} from '@/platform-adapters/lowcode-runtime'
+import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {getFormalModelView, loadLowcodeEnterpriseCatalog, readLowcodeApplications} from '@/platform-adapters/lowcode-application-catalog'
 import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath, buildApplicationRootPath} from '@/services/application-scope'
 import {isCommittedApplicationPage} from './project-shell'

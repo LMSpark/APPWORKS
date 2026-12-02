@@ -16,7 +16,7 @@ const runtimeState = vi.hoisted(() => ({
   turnStatus: 'RUNNING',
 }))
 
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeApi: {readRequestScope: () => runtimeState.scope},
   lowcodeHttp: {
     request: async (config: {method?: string; url?: string; data?: unknown}) => {

@@ -1399,6 +1399,8 @@ loadingError: Error | null = null
 
   private appliedFilter: DataViewFilter | undefined
   private appliedScopeFilter: DataViewFilter | undefined
+  /** 过滤可独立修改，切回原表达式仍会使在途读取失效。 */
+  private filterRevision = 0
 
   /** 视图常驻范围，只经视图配置设定；查询及本地过滤与当前过滤 AND 合并，setFilter 不能替换或放宽。 */
   get scopeFilter(): DataViewFilterTree | undefined { return this.appliedScopeFilter?.toJSON() }
@@ -1413,6 +1415,7 @@ loadingError: Error | null = null
     const localRows = this._shouldApplySynchronousLocalFilter() ? this._filteredLocalRows(next) : undefined
     if (next !== undefined && localRows === undefined) this._validateRemoteFilterFields(next.toJSON())
     this.appliedFilter = next
+    this.filterRevision++
     this.page = 1
     if (localRows !== undefined) this._replaceLocalFilterRows(localRows)
     this.emitConfigChanged()
@@ -2229,8 +2232,9 @@ protected logger = Logger('DataView')
     }
 
     const run = async (): Promise<number> => {
+      let isScopeCurrent = this.captureQueryScope()
       this.setRequestState(RequestState.Preparing)
-      if (this.isDestroyed() || requestId !== this.currentLoadRequestId) return requestId
+      if (!this.ownsLoadRequest(requestId, isScopeCurrent)) return requestId
 
       // 逐个父视图检查依赖是否满足
       const ds = this.dataSet
@@ -2240,7 +2244,7 @@ protected logger = Logger('DataView')
       try {
         for (const rel of parents) {
           await this.requestCascadeSource(rel)
-          if (this.isDestroyed() || requestId !== this.currentLoadRequestId) return requestId
+          if (!this.ownsLoadRequest(requestId, isScopeCurrent)) return requestId
         }
         for (const rel of parents) {
           const cascadeFilter = ds?.resolveCascadeFilter(rel)
@@ -2259,10 +2263,11 @@ protected logger = Logger('DataView')
         if (this.isDestroyed() || this._pendingRequestData !== pendingBeforeCascade
           || (this.requestState !== RequestState.Idle && this.requestState !== RequestState.Preparing)) return requestId
         requestId = this.currentLoadRequestId
+        isScopeCurrent = this.captureQueryScope()
         this.setRequestState(RequestState.Preparing)
-        if (this.isDestroyed() || requestId !== this.currentLoadRequestId) return requestId
+        if (!this.ownsLoadRequest(requestId, isScopeCurrent)) return requestId
       } catch (error) {
-        if (requestId !== this.currentLoadRequestId) return requestId
+        if (!this.ownsLoadRequest(requestId, isScopeCurrent)) return requestId
         this.rejectCascade(error)
         return requestId
       }
@@ -2279,10 +2284,10 @@ protected logger = Logger('DataView')
       if (this._shouldApplyStaticLocalFilter() && !this.queryConfig.parentResult) {
         try {
           const filter = await DataViewFilterLookup.resolve(this, mergedFilter)
-          if (this.isDestroyed() || requestId !== this.currentLoadRequestId) return requestId
+          if (!this.ownsLoadRequest(requestId, isScopeCurrent)) return requestId
           this.loadingError = null
           this.applyInMemoryCascade(filter)
-        } catch (error) {if (requestId === this.currentLoadRequestId) this.rejectCascade(error)}
+        } catch (error) {if (this.ownsLoadRequest(requestId, isScopeCurrent)) this.rejectCascade(error)}
         return requestId
       }
 
@@ -2344,6 +2349,16 @@ protected logger = Logger('DataView')
     }
   }
 
+  /** 只允许原代次失效自身。筛选等配置变更可以仅通知消费者，未必开启一笔查询。 */
+  private ownsLoadRequest(requestId: number, isScopeCurrent: () => boolean): boolean {
+    if (this.isDestroyed() || requestId !== this.currentLoadRequestId) return false
+    if (isScopeCurrent()) return true
+    this.currentLoadRequestId++
+    this._resultStale = true
+    this.setRequestState(RequestState.Idle)
+    return false
+  }
+
   /**
    * 从服务器拉取列表（带防重入 + 请求 ID 竞态保护）。
    * 等待查询及异步结果校验期间，原展示的行身份、非派生字段和值必须保持不变；变化时保留原展示并拒绝覆盖。
@@ -2358,15 +2373,17 @@ protected logger = Logger('DataView')
 
     const requestId = ++this.currentLoadRequestId
     this.loadingError = null
-    this.setRequestState(RequestState.Loading)
-    if (this.isDestroyed() || requestId !== this.currentLoadRequestId) return this._createRequestSupersededResult()
+    let isScopeCurrent = () => true
 
     try {
+      const resultRefreshIdentity = this.refreshIdentity()
+      isScopeCurrent = this.captureQueryScope(resultRefreshIdentity)
+      this.setRequestState(RequestState.Loading)
+      if (!this.ownsLoadRequest(requestId, isScopeCurrent)) return this._createRequestSupersededResult()
       const loadParams = this.buildTreeModeParams({...DataViewQuery.capture(this.queryConfig), ...params})
       Object.assign(loadParams, DataViewQuery.capture(loadParams))
       this.withViewQueryDefaults(loadParams)
       this.withScopeFilter(loadParams)
-      const resultRefreshIdentity = this.refreshIdentity()
       if (this.queryConfig.cacheType && this.queryConfig.cacheType !== 'none' && !this.#queryExecutor?.invalidateQueryCache) {
         throw new Error('DATA_VIEW_QUERY_CACHE_UNSUPPORTED: 当前数据资源未接入结果缓存')
       }
@@ -2389,11 +2406,13 @@ protected logger = Logger('DataView')
         const filter = await DataViewFilterLookup.resolve(this, loadParams.filter ?? this.filterExpression)
         if (filter === undefined) delete loadParams.filter
         else loadParams.filter = filter
-        if (this.isDestroyed() || requestId !== this.currentLoadRequestId) return this._createRequestSupersededResult()
+        if (!this.ownsLoadRequest(requestId, isScopeCurrent)) return this._createRequestSupersededResult()
       }
       if (this.#queryExecutor !== undefined) {
         this.dataSet?.formalQueryGuard?.()
+        if (!this.ownsLoadRequest(requestId, isScopeCurrent)) return this._createRequestSupersededResult()
         queryResult = await this.#queryExecutor.executeQuery(this, loadParams)
+        if (!this.ownsLoadRequest(requestId, isScopeCurrent)) return this._createRequestSupersededResult()
         if (loadParams.parentResult) {
           const parent = DataViewParentResult.resolve(this)
           if (!parent) throw new Error('DATA_VIEW_PARENT_SOURCE: 父来源不存在')
@@ -2403,11 +2422,7 @@ protected logger = Logger('DataView')
         result = { success: true, data: { rows: queryResult.rows, total: queryResult.total } }
       } else {
         result = await this.crudDelegate.list(loadParams)
-      }
-
-      if (requestId !== this.currentLoadRequestId) {
-        this.logger.debug(`loadFromServer 请求 ${requestId} 被更新的请求 ${this.currentLoadRequestId} 替代，忽略响应`)
-        return this._createRequestSupersededResult()
+        if (!this.ownsLoadRequest(requestId, isScopeCurrent)) return this._createRequestSupersededResult()
       }
 
       if (result.success && result.data !== undefined) {
@@ -2417,8 +2432,9 @@ protected logger = Logger('DataView')
           assertParentInputs?.()
           assertOriginalResult()
           if (this.validateQueryResult) await this.validateQueryResult(queryResult)
-          if (requestId !== this.currentLoadRequestId) return this._createRequestSupersededResult()
+          if (!this.ownsLoadRequest(requestId, isScopeCurrent)) return this._createRequestSupersededResult()
           this.dataSet?.formalQueryGuard?.()
+          if (!this.ownsLoadRequest(requestId, isScopeCurrent)) return this._createRequestSupersededResult()
           parentCapture?.assertCurrent()
           assertParentInputs?.()
           assertOriginalResult()
@@ -2441,7 +2457,7 @@ protected logger = Logger('DataView')
       }
       return result
     } catch (error) {
-      if (requestId !== this.currentLoadRequestId) {
+      if (!this.ownsLoadRequest(requestId, isScopeCurrent)) {
         this.logger.debug(`loadFromServer 请求 ${requestId} 异常被忽略（已被新请求替代）`)
         return this._createRequestSupersededResult()
       }
@@ -2653,16 +2669,19 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
       return {success: true, refreshStatus: 'deferred', message: '刷新已登记，等待当前修改或操作结束'}
     }
     this.clearRefreshRequest()
+    const filterRevision = this.filterRevision
+    const isScopeCurrent = this.captureQueryScope(identity)
     const preparedId = this.prepareQueryReload(true)
     const preparedState = this.requestState
-    if (this.isDestroyed() || preparedId !== this.currentLoadRequestId || preparedState !== RequestState.Idle) {
+    if (!this.ownsLoadRequest(preparedId, isScopeCurrent) || preparedState !== RequestState.Idle) {
       return {...this._createRequestSupersededResult(), refreshStatus: 'invalidated'}
     }
     const requestId = await this.runRequestData()
     if (this.isDestroyed() || table !== this._dataTable) {
       return {success: false, refreshStatus: 'invalidated', message: '刷新视图已失效'}
     }
-    if (requestId !== this.currentLoadRequestId) {
+    // 加载完成的通知也可以修改筛选。级联已在加载中核对自己的输入。
+    if (!this.ownsLoadRequest(requestId, () => filterRevision === this.filterRevision)) {
       return {...this._createRequestSupersededResult(), refreshStatus: 'invalidated'}
     }
     // 请求发出后也可能产生编辑；接纳守卫会保留草稿，此时继续等待而不是丢掉刷新意图。
@@ -2683,13 +2702,19 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
   [captureDataViewReadbackScope](): () => boolean {
     const revision = this.readbackScopeRevision
     try {
-      const identity = this.refreshIdentity()
-      return () => {
-        if (this.destroyed || revision !== this.readbackScopeRevision) return false
-        try {return this.refreshIdentity() === identity}
-        catch {return false}
-      }
-    } catch {return () => false}
+      const isScopeCurrent = this.captureQueryScope()
+      return () => revision === this.readbackScopeRevision && isScopeCurrent()
+    }
+    catch {return () => false}
+  }
+
+  private captureQueryScope(identity = this.refreshIdentity()): () => boolean {
+    const revision = this.filterRevision
+    return () => {
+      if (this.destroyed || revision !== this.filterRevision) return false
+      try {return this.refreshIdentity() === identity}
+      catch {return false}
+    }
   }
 
   private refreshIdentity(): string {

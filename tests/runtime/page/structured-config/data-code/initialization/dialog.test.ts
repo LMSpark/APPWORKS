@@ -7,7 +7,7 @@ import {LowcodeDataCode} from '@/platform-adapters/resources/structured-config/d
 import CodeInitDialog from '@/views/features/data-platform/structured-config/data-code/ui/code-init-dialog.vue'
 import {workspaceFixture} from './workspace-fixture'
 import {DESIGN} from '../data-code.fixture'
-vi.mock('@/platform-adapters/lowcode-runtime',()=>({lowcodeApi:{},lowcodeHttp:{}}))
+vi.mock('@/platform-adapters/lowcode-http',()=>({lowcodeApi:{},lowcodeHttp:{}}))
 const original={...config.global.stubs},wrappers:VueWrapper[]=[]
 beforeEach(()=>{
   registerAllRenderers();const stubs={...original}

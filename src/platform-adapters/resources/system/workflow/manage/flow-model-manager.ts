@@ -5,7 +5,7 @@
  */
 import {DataViewFilter, type DataView, type DataRow, RequestState} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {readLowcodePrincipal} from '@/platform-adapters/lowcode-runtime'
+import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 
 export type FlowModelListResult = Readonly<{
   unresolvedCreateUserIds: readonly string[]

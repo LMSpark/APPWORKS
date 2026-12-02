@@ -8,7 +8,8 @@ import appConfig from '../../../../config/pages/application/project-blueprint/pa
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import { loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/lowcode-data-space-runtime'
 import { createPageFileResourceView } from '../../../../src/services/project/page-tool-file-dataview'
-import * as runtime from '../../../../src/platform-adapters/lowcode-runtime'
+import { enterLowcodeApplicationCatalog } from '../../../../src/platform-adapters/lowcode-application-entry'
+import * as runtime from '../../../../src/platform-adapters/lowcode-http'
 import { formalModels, MY } from '../../application/enterprise-app-auth/enterprise-app-auth.fixture'
 import { installRepositoryScenarioTestFetch } from '../../../support/helpers/authenticated-lowcode-session'
 
@@ -69,7 +70,7 @@ describe('lowcode session guard', () => {
 
   it('keeps role fields out of app and shell user contracts', () => {
     const root = resolve(__dirname, '../../../..')
-    for (const file of ['src/platform-adapters/lowcode-runtime.ts', 'src/main.ts', 'packages/spark-app/src/types.ts',
+    for (const file of ['src/platform-adapters/lowcode-http.ts', 'src/platform-adapters/lowcode-page-files.ts', 'src/platform-adapters/lowcode-navigation.ts', 'src/platform-adapters/lowcode-application-entry.ts', 'src/main.ts', 'packages/spark-app/src/types.ts',
       'packages/spark-app/src/app/bootstrap.ts']) {
       const source = readFileSync(resolve(root, file), 'utf8')
       expect(source, file).not.toMatch(/\broles\b|SUPER_ADMIN/)
@@ -166,7 +167,7 @@ describe('authenticated catalog runtime application generation', () => {
     selectApplicationFixture('APP-A')
     await expect(loadLowcodeRuntimeScenario(command)).rejects.toThrow('SPARK_EXECUTION_SCOPE_STALE')
     expect(await previous.requestRefresh()).toMatchObject({ success: false })
-    runtime.enterLowcodeApplicationCatalog()
+    enterLowcodeApplicationCatalog()
     expect(await previous.requestRefresh()).toMatchObject({ success: false })
     expect(transport).toHaveBeenCalledTimes(0)
 
@@ -188,7 +189,7 @@ describe('authenticated catalog runtime application generation', () => {
     const reading = view.requestRefresh()
     await dispatched.promise
     selectApplicationFixture('APP-A')
-    runtime.enterLowcodeApplicationCatalog()
+    enterLowcodeApplicationCatalog()
     response.resolve(queryResponse('迟到结果'))
 
     expect(await reading).toMatchObject({ success: false })
@@ -207,7 +208,7 @@ describe('authenticated catalog runtime application generation', () => {
     const settled = assembly.then(() => ({accepted: true}), (reason: unknown) => ({accepted: false, reason}))
     await started.promise
     selectApplicationFixture('APP-A')
-    runtime.enterLowcodeApplicationCatalog()
+    enterLowcodeApplicationCatalog()
     metadata.resolve(formalModels(MY))
 
     expect(await settled).toMatchObject({
@@ -244,7 +245,7 @@ describe('authenticated catalog runtime application generation', () => {
     const reading = view.requestRefresh()
     expect(await wire.started).toMatchObject({url: '/api/LoginAuthority/refresh'})
     selectApplicationFixture('APP-A')
-    runtime.enterLowcodeApplicationCatalog()
+    enterLowcodeApplicationCatalog()
     wire.refreshed()
 
     expect(await reading).toMatchObject({success: false})
@@ -270,7 +271,7 @@ describe('authenticated catalog runtime application generation', () => {
     const save = {views: [{tableName: 'enterprise_app_auth', viewId: 'default', ids: ['REQ1']}]}
     const leaveAndReturn = () => {
       selectApplicationFixture('APP-A')
-      runtime.enterLowcodeApplicationCatalog()
+      enterLowcodeApplicationCatalog()
     }
 
     if (stage === 'before-save') {
@@ -339,6 +340,33 @@ describe('actual host request ownership', () => {
     transport.mockRejectedValue(new Error('unexpected offline transport request'))
     lowcodeApi.session.clear()
     lowcodeApi.application.clear()
+  })
+
+  it.each(['login', 'logout', 'refresh'] as const)('does not dispatch superseded %s before a newer login', async operation => {
+    lowcodeApi.session.save(sessionFixture())
+    selectApplicationFixture('APP-A')
+    transport.mockResolvedValue({
+      status: 200, statusText: 'OK', headers: {}, data: { Code: 200, Result: {
+        token: 'next-access', refreshToken: 'next-refresh',
+        expire: Date.now() + 60_000, refreshExpire: Date.now() + 120_000,
+        userinfo: { ROWID: 'U2', LoginName: 'next', EntId: 'E2', EntShortName: 'NEXT' },
+        entinfo: { rowid: 'E2', ShortName: 'NEXT' },
+      } },
+    })
+    const credentials = {enterpriseName: 'NEXT', account: 'next', password: 'fixture-password'}
+    const previous = operation === 'login'
+      ? lowcodeApi.platform.login({ ...credentials, account: 'previous' })
+      : operation === 'logout' ? lowcodeApi.platform.logout() : lowcodeApi.platform.refreshSession()
+    const previousSettlement = previous.then(() => 'resolved', () => 'rejected')
+    const next = await lowcodeApi.platform.login(credentials)
+
+    expect(transport.mock.calls.map(([config]) => ({ url: config.url, data: config.data }))).toEqual([
+      { url: '/api/LoginAuthority/UserLoginByEnt', data: { strUser: 'next', strPwd: 'fixture-password', entName: 'NEXT' } },
+    ])
+    expect(await previousSettlement).toBe('rejected')
+    expect(lowcodeApi.session.get()).toBe(next)
+    expect(next.identity.userId).toBe('U2')
+    expect(lowcodeApi.application.get()).toBeNull()
   })
 
   it.each(['current', 'new-login', 'renewed', 'new-app', 'public', 'logout', 'current-logout', 'refresh', 'current-refresh'] as const)('settles unauthorized response for %s',async mode=>{
@@ -482,7 +510,7 @@ it('rejects an old application request when another renewal consumer enters the 
   const readState = reading.then(value => ({ ok: true, value }), (error: unknown) => ({ ok: false, error }))
   expect(await wire.started).toMatchObject({ url: '/api/LoginAuthority/refresh' })
   const followingRenewal = lowcodeApi.platform.refreshSession().then(() => {
-    runtime.enterLowcodeApplicationCatalog()
+    enterLowcodeApplicationCatalog()
   })
   wire.refreshed()
   await followingRenewal

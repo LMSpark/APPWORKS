@@ -10,13 +10,15 @@ import DataCodeEditor from '@/views/features/data-platform/structured-config/dat
 import {LowcodeDataCode} from '@/platform-adapters/resources/structured-config/data-code/resource'
 import {codeService, designText} from './data-code.fixture'
 const state = vi.hoisted(() => ({current: undefined as unknown as ReturnType<typeof codeService>}))
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return state.current.http},
   lowcodeApi: {readRequestScope: () => state.current.readRequestScope(), dataSpace: {
     get design() {return state.current}, get runtime() {return state.current.runtime},
   }},
-  createLowcodeProjectGateways: () => ({scenarioViews: {readText: async () => designText}}),
   lowcodeDesignFileUpload: async () => {throw new Error('unexpected upload')},
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+  createLowcodeProjectGateways: () => ({scenarioViews: {readText: async () => designText}}),
 }))
 beforeEach(() => {state.current = codeService(); registerAllRenderers()})
 afterEach(() => vi.restoreAllMocks())

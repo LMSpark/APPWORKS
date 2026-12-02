@@ -31,7 +31,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-24T15:48:16.617Z",
+  "generatedAt": "2026-11-29T00:49:59.928Z",
   "models": {
     "CopyBeginInput": {
       "name": "CopyBeginInput",

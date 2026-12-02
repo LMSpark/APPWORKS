@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/lowcode-page-files",
+    "sourcePath": "src/platform-adapters/lowcode-page-files.ts",
+    "sourceFile": "src/platform-adapters/lowcode-page-files.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/lowcode-page-files",
+    "jsdoc": "@module app:lowcode/lowcode-page-files\n职责：工具文件、发布清单与项目工作区网关。\n边界：文件确认不等于发布；运行时仍核对当前请求 scope。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": [
+      "LowcodeProjectGateways"
+    ]
+  },
+  "$defs": {
+    "LowcodeProjectGateways": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "LowcodeProjectGateways",
+      "properties": {
+        "blueprint": {
+          "$ref": "../../packages/spark-project-model/src/io/project-blueprint-client.ts.json#/$defs/ProjectBlueprintGateway"
+        },
+        "projectReferences": {
+          "$ref": "../../packages/spark-project-model/src/io/project-reference-client.ts.json#/$defs/ProjectReferenceGateway"
+        },
+        "scenarioViews": {
+          "type": "object",
+          "properties": {
+            "submissionJournal": {
+              "$ref": "../../packages/spark-project-model/src/scenario/scenario-submission-journal.ts.json#/$defs/ScenarioSubmissionJournal"
+            },
+            "readScope": {
+              "type": "object",
+              "title": "() => string"
+            },
+            "readText": {
+              "type": "object",
+              "title": "(scenarioId: string) => Promise<string | null>"
+            },
+            "writeText": {
+              "type": "object",
+              "title": "(scenarioId: string, text: string, expectedText?: string | null) => Promise<void>"
+            },
+            "listVersions": {
+              "type": "object",
+              "title": "(scenarioId: string) => Promise<PageToolFileVersionSummary[]>"
+            },
+            "readVersion": {
+              "type": "object",
+              "title": "(scenarioId: string, version: number) => Promise<string>"
+            },
+            "createVersion": {
+              "type": "object",
+              "title": "(command: ScenarioViewVersionCreateCommand) => Promise<PageToolFileVersionSummary>"
+            }
+          },
+          "required": [
+            "readScope",
+            "readText"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "blueprint",
+        "projectReferences",
+        "scenarioViews"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-02T06:57:55.691Z",
+  "models": {
+    "LowcodeProjectGateways": {
+      "name": "LowcodeProjectGateways",
+      "jsdoc": "固定应用工作区的工具、场景、蓝图与引用 IO；运行时仍核对当前请求 scope。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    blueprint: ProjectModel.ProjectBlueprintGateway;\n    projectReferences: ProjectModel.ProjectReferenceGateway;\n    scenarioViews: NonNullable<ProjectModel.ProjectWorkspaceOptions['scenarioViews']>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    blueprint: ProjectModel.ProjectBlueprintGateway;\n    projectReferences: ProjectModel.ProjectReferenceGateway;\n    scenarioViews: NonNullable<ProjectModel.ProjectWorkspaceOptions['scenarioViews']>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "blueprint",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "projectReferences",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "scenarioViews",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

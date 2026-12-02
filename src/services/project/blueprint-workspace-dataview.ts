@@ -1,14 +1,26 @@
 /**
  * @module app:services/project/blueprint-workspace-dataview
  * 职责：通过当前项目的蓝图 DataView 统一查询、编辑覆盖、取消和 DataSet 保存，并提供同源树投影。
- * 边界：项目蓝图绑定正式 Base_NavigationInfo；不复制业务草稿。
+ * 蓝图 DataView owner 租约只由本类签发。
+ * 边界：项目蓝图绑定正式 Base_NavigationInfo；不复制业务草稿。页面运行时不进入本类主体。
  * 字段读写只依据当前 DataView 查询结果，不将仓内只读资源解释为数据库权限。
  */
 import * as SparkData from '@spark-appworks/spark-data'
 import {buildDataViewKey, DataViewFilter, RequestState, type DataRow, type DataSet, type DataView, type DataViewFilterTree} from '@spark-appworks/spark-data'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY, LowcodeApiError } from '@/platform-adapters/api'
-import {decodeProjectBlueprintRows, encodeProjectBlueprintFields, validateProjectBlueprintRecords, type ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
-import type {PageRuntime, ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData} from '@spark-appworks/spark-project-model'
+import {decodeProjectBlueprintRows, validateProjectBlueprintRecords, type ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
+import type {PageRuntime, ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData, ProjectWorkspace} from '@spark-appworks/spark-project-model'
+import {BlueprintOwnerLeaseIssuer, type AcquireBlueprintOwnerLeaseInput, type BlueprintOwnerLease, type ResumeBlueprintOwnerLeaseInput} from '@/services/project/blueprint-owner-lease'
+import {ancestorNodePath, boundImpactNodeIds, freezeImpactRecords, type BlueprintDataSpaceImpact} from '@/services/project/blueprint-data-space-impact'
+import {diffBlueprintNodeForm, readBlueprintNodeForm, type BlueprintNodeDataBatchItem, type BlueprintNodeFormData} from '@/services/project/blueprint-node-form'
+import {childCreateFields, moduleChildFields, nextSiblingOrder, type BlueprintChildNodeCreate, type BlueprintChildNodeCreateAtParent} from '@/services/project/blueprint-child-node'
+import {assertExplicitCandidateId, captureModuleCandidate as freezeModuleCandidate, rootModuleFields, sameModuleCandidate, unsupportedModuleOverride, type BlueprintModuleCreateCandidate} from '@/services/project/blueprint-module-candidate'
+import {assertLeafMoveReadback, planMoveWrites, prepareLeafMoveBatch, resolveRelativeMove, type BlueprintLeafMoveBatchOptions} from '@/services/project/blueprint-leaf-move'
+export type {BlueprintDataSpaceImpact} from '@/services/project/blueprint-data-space-impact'
+export type {BlueprintNodeDataBatchItem, BlueprintNodeFormData} from '@/services/project/blueprint-node-form'
+export type {BlueprintChildNodeCreate, BlueprintChildNodeCreateAtParent} from '@/services/project/blueprint-child-node'
+export type {BlueprintModuleCreateCandidate} from '@/services/project/blueprint-module-candidate'
+export type {BlueprintLeafMoveBatchCommand, BlueprintLeafMoveBatchOptions} from '@/services/project/blueprint-leaf-move'
 export const BLUEPRINT_WORKSPACE_FIELD_NAMES = Object.freeze([
   'rowid', 'SysId', 'prowid', 'FunOrderValue', 'name', 'funCode', 'FunName', 'memo', 'htmlDesc', 'conid', 'conType', 'NavigationUrl', 'VersionId',
   'DifficultyFactor', 'Manhour', 'Number', 'Sum', 'Total', 'personCharge', 'status', 'IsShowAtNav', 'NavigationType',
@@ -23,83 +35,10 @@ const MAX_BLUEPRINT_DEPTH = 64
 const LAZY_PARENT_BATCH = 100
 /** 单节点交付进度。accepted 只在一条更新的回执已核对后通知，随后仍需正式回读。 */
 type SelectedNodeSaveProgress = Readonly<{beforeSubmit(): void; accepted(): void; rejected(): void}>
-/** addModuleNode 可由调用方覆盖的内容字段。 */
-const BLUEPRINT_MODULE_OVERRIDE_FIELDS: ReadonlySet<string> = new Set(['name', 'FunName', 'memo', 'status', 'conType'])
 
 function isBlueprintRootParent(value: string): boolean {
   return value === '' || value === '000000' || value === '0'
 }
-
-/** Permission-filtered form projection; unreadable wire members are absent. */
-type OptionalFormFields<T>={ [Key in keyof T]?: T[Key]|undefined }
-export type BlueprintNodeFormData=Omit<ProjectBlueprintTreeNodeData,'capability'|'navigation'|'dataSpace'|'prototype'> & {
-  capability:OptionalFormFields<ProjectBlueprintTreeNodeData['capability']>
-  navigation?:OptionalFormFields<NonNullable<ProjectBlueprintTreeNodeData['navigation']>>|undefined
-  dataSpace?:OptionalFormFields<NonNullable<ProjectBlueprintTreeNodeData['dataSpace']>>|undefined
-  prototype?:OptionalFormFields<NonNullable<ProjectBlueprintTreeNodeData['prototype']>>|undefined
-}
-
-/** Stable row identity and wire fields for one preflighted leaf. */
-export type BlueprintChildNodeCreate=Readonly<{
-  /** Stable explicit row identity, unique within the current project and this command. */
-  nodeId:string
-  /** Candidate formal wire fields; the current DataView validates every field before staging. */
-  fields:Readonly<Record<string,unknown>>
-}>
-
-/** A preflighted leaf row whose parent is an existing row in the current DataView. */
-export type BlueprintChildNodeCreateAtParent=BlueprintChildNodeCreate&Readonly<{
-  parentNodeId:string
-}>
-
-/** Stable module identity and wire payload read from one exact candidate DataView row at dispatch. */
-export type BlueprintModuleCreateCandidate=Readonly<{
-  candidateId:string
-  parentNodeId:string|null
-  fields:Readonly<Record<string,string>>
-}>
-
-/** One blueprint node bound to a data space, with its full title path from the root. */
-export type BlueprintDataSpaceImpact=Readonly<{
-  /** Stable blueprint node identity (Base_NavigationInfo.rowid). */
-  nodeId:string
-  /** Root-to-node titles (navigation title, else capability name, else node id) joined by " / ". */
-  path:string
-  /** Visible NavigationUrl of the node; empty when unset or unreadable. */
-  navigationTarget:string
-}>
-
-/** Fully preflighted target identity and patch, ready for synchronous overlay staging. */
-export type BlueprintNodeDataBatchItem=Readonly<{nodeId:string;key:string|number;patch:Readonly<Record<string,unknown>>;node:BlueprintNodeFormData}>
-
-/** Explicit pure move/reorder command emitted by the project-planning diff. */
-export type BlueprintLeafMoveBatchCommand=Readonly<{
-  /** `move` reparents an existing leaf; `reorder` changes only an existing sibling's formal order. */
-  kind:'move'|'reorder'
-  /** Existing rowid from the complete original project tree. */
-  nodeId:string
-  /** Parent identity in the target tree; must also exist in the original same-project tree. */
-  parentNodeId:string
-  /** Original parent identity captured by the replacement plan. */
-  previousParentNodeId?:string
-  /** Target depth and sibling position from the explicit replacement plan. */
-  depth:number
-  siblingIndex:number
-  /** Exact formal wire fields for this command; only `prowid` and `FunOrderValue` are accepted. */
-  fields:Readonly<Record<string,string|number>>
-}>
-
-/** Named inputs for one preflighted AI move/reorder batch. */
-export type BlueprintLeafMoveBatchOptions=Readonly<{
-  /** Complete original tree used by the planner. */
-  beforeTree:ProjectBlueprintTreeData
-  /** Explicit wire move/reorder commands from the plan. */
-  commands:readonly BlueprintLeafMoveBatchCommand[]
-  /** Complete target tree represented by those commands. */
-  expectedTree:ProjectBlueprintTreeData
-  /** Called after owner preflight and immediately before staging. */
-  beforeStage?:()=>boolean
-}>
 
 /** Exact tree target and a final upstream precondition before a fresh local deletion is staged. */
 type BlueprintLeafDeleteCommand=Readonly<{
@@ -137,14 +76,37 @@ function sameWireValue(left:unknown,right:unknown):boolean{
   return String(left??'')===String(right??'')
 }
 
-function sameModuleCandidate(left:BlueprintModuleCreateCandidate,right:BlueprintModuleCreateCandidate):boolean{
-  return left.candidateId===right.candidateId&&left.parentNodeId===right.parentNodeId
-    &&Object.keys(left.fields).length===Object.keys(right.fields).length
-    &&Object.entries(left.fields).every(([field,value])=>right.fields[field]===value)
-}
-
 /** 一个已查询目标的 DataView 编辑入口；正式元数据和查询权限均由原 DataSpace owner 提供。 */
 export class BlueprintWorkspaceDataView {
+  static readonly #ownerLeases = new BlueprintOwnerLeaseIssuer()
+  /** 同一工作区与 scope key 上已停放、尚未被接管的租约。 */
+  static findOwnerLease(workspace: ProjectWorkspace, key: string): BlueprintOwnerLease | undefined {
+    return BlueprintWorkspaceDataView.#ownerLeases.find(workspace, key)
+  }
+  /** 新建租约并登记。key 已被占用时失败，不覆盖另一工作区持有的 owner。 */
+  static acquire(input: AcquireBlueprintOwnerLeaseInput): BlueprintOwnerLease {
+    return BlueprintWorkspaceDataView.#ownerLeases.acquire(input)
+  }
+  /** 续接已停放的同项目租约。另一认证上下文或已被接管时失败。 */
+  static resume(input: ResumeBlueprintOwnerLeaseInput): number {
+    return BlueprintWorkspaceDataView.#ownerLeases.resume(input)
+  }
+  /** 解除登记。调用方负责在此之前处置 DataView 与页面运行时会话。 */
+  static release(lease: BlueprintOwnerLease): void {
+    BlueprintWorkspaceDataView.#ownerLeases.release(lease)
+  }
+  /** 当前租约仍由同项目工作区持有。 */
+  static assertHeld(lease: BlueprintOwnerLease): void {
+    BlueprintWorkspaceDataView.#ownerLeases.assertHeld(lease)
+  }
+  /** 捕获一次文件操作的代次。代次变化后原操作失败。 */
+  static captureOwnerLeaseOperation(lease: BlueprintOwnerLease): () => void {
+    return BlueprintWorkspaceDataView.#ownerLeases.captureOperation(lease)
+  }
+  /** 页面文件绑定使用的当前性核验，跟随租约持有者而不是绑定时的工作区实例。 */
+  static ownerLeasePageFileScope(lease: BlueprintOwnerLease) {
+    return BlueprintWorkspaceDataView.#ownerLeases.pageFileScope(lease)
+  }
   readonly view: DataView
   #projectId: string
   #tableName = MODEL_NAME
@@ -352,7 +314,10 @@ export class BlueprintWorkspaceDataView {
       return [targetId]
     }
     return this.runLazy(async()=>{
-      const path=await this.resolveAncestorPath(targetId,lazy)
+      const path=await ancestorNodePath({
+        targetId,maxDepth:MAX_BLUEPRINT_DEPTH,isRootParent:isBlueprintRootParent,findRow:id=>this.findProjectRow(id),
+        loadMissingRow:async id=>{await this.appendLazyRows(DataViewFilter.condition({field:'rowid',operator:'eq',value:id}).toJSON(),lazy)},
+      })
       for(const ancestor of path.slice(0,-1))await this.loadChildrenNow(ancestor,lazy)
       return path
     })
@@ -372,46 +337,19 @@ export class BlueprintWorkspaceDataView {
     const lazy=this.#lazyParents
     const collect=async():Promise<readonly BlueprintDataSpaceImpact[]>=>{
       if(lazy!==undefined)await this.appendLazyRows(DataViewFilter.condition({field:'conid',operator:'eq',value:targetId}).toJSON(),lazy)
-      const bound:string[]=[]
-      for(const row of this.view.rows){
-        if(row['SysId']!==this.#projectId)continue
-        if(this.view.fieldAccess(row,'conid').read!=='visible')throw new Error('数据空间影响范围不完整：存在 conid 不可读或已脱敏的蓝图节点')
-        if(String(row['conid']??'').trim()===targetId)bound.push(String(row['rowid']))
-      }
+      const bound=boundImpactNodeIds({rows:this.view.rows,projectId:this.#projectId,targetId,conidReadable:row=>this.view.fieldAccess(row,'conid').read==='visible'})
       const paths=new Map<string,readonly string[]>()
-      for(const nodeId of bound)paths.set(nodeId,await this.resolveAncestorPath(nodeId,lazy))
+      for(const nodeId of bound)paths.set(nodeId,await ancestorNodePath({
+        targetId:nodeId,maxDepth:MAX_BLUEPRINT_DEPTH,isRootParent:isBlueprintRootParent,findRow:id=>this.findProjectRow(id),
+        ...(lazy===undefined?{}:{loadMissingRow:async id=>{await this.appendLazyRows(DataViewFilter.condition({field:'rowid',operator:'eq',value:id}).toJSON(),lazy)}}),
+      }))
       if(lazy!==undefined){
         const ancestors=new Set([...paths.values()].flatMap(path=>path.slice(0,-1)))
         for(const ancestor of ancestors)await this.loadChildrenNow(ancestor,lazy)
       }
-      return [...paths].map(([nodeId,path])=>Object.freeze({
-        nodeId,
-        path:path.map(id=>this.impactTitle(id)).join(' / '),
-        navigationTarget:this.visibleText(nodeId,'NavigationUrl'),
-      })).sort((left,right)=>left.path.localeCompare(right.path,'zh-CN')||left.nodeId.localeCompare(right.nodeId))
+      return freezeImpactRecords({paths,title:id=>this.impactTitle(id),navigationTarget:id=>this.visibleText(id,'NavigationUrl')})
     }
     return lazy===undefined?collect():this.runLazy(collect)
-  }
-
-  /** 自根到目标的节点身份链；懒加载模式按 rowid 逐级补读缺失祖先，完整树模式缺失即失败。 */
-  private async resolveAncestorPath(targetId:string,lazy:Set<string>|undefined):Promise<string[]>{
-    const path:string[]=[]
-    const seen=new Set<string>()
-    let cursor=targetId
-    while(!isBlueprintRootParent(cursor)){
-      if(seen.has(cursor))throw new Error(`蓝图节点父级链存在循环：${cursor}`)
-      if(seen.size>=MAX_BLUEPRINT_DEPTH)throw new Error('蓝图节点父级链超过允许深度')
-      seen.add(cursor)
-      let row=this.findProjectRow(cursor)
-      if(!row&&lazy!==undefined){
-        await this.appendLazyRows(DataViewFilter.condition({field:'rowid',operator:'eq',value:cursor}).toJSON(),lazy)
-        row=this.findProjectRow(cursor)
-      }
-      if(!row)throw new Error(cursor===targetId?`当前应用蓝图中未找到 nodeId=${targetId}`:`未读取到蓝图父节点：${cursor}`)
-      path.unshift(cursor)
-      cursor=String(row['prowid']??'').trim()
-    }
-    return path
   }
 
   /** 影响范围路径段：导航标题优先，其次能力名称，均不可读时用节点身份。 */
@@ -629,74 +567,31 @@ export class BlueprintWorkspaceDataView {
     this.#treeQueryLoaded=true
     this.synchronizeCurrentRow()
     try{this.treeProjection()}catch(error){this.#treeQueryLoaded=false;throw error}
-    const byId=new Map(rows.map(row=>[String(row['rowid']),row]))
-    const moving=byId.get(nodeKey),target=byId.get(targetKey)
-    if(!moving||!target)throw new Error('蓝图 DataView 未返回相对移动目标的正式行')
-    const normalizedParent=(row:DataRow)=>String(row['prowid']??'000000').trim()||'000000'
-    const targetParent=command.position==='inner'?targetKey:normalizedParent(target)
-    const siblings=(parent:string)=>rows.filter(row=>normalizedParent(row)===parent&&row!==moving)
-      .sort((a,b)=>Number(a['FunOrderValue']??0)-Number(b['FunOrderValue']??0)||String(a['rowid']).localeCompare(String(b['rowid'])))
-    const destination=siblings(targetParent)
-    let index=destination.length
-    if(command.position!=='inner'){
-      const targetIndex=destination.findIndex(row=>String(row['rowid'])===targetKey)
-      if(targetIndex<0)throw new Error('蓝图 DataView 相对排序目标不是当前目标父级的正式子节点')
-      index=targetIndex+(command.position==='after'?1:0)
-    }
-    this.stageMoveFromRows({nodeKey,parentId:targetParent,index,rows,projectId})
+    const relative=resolveRelativeMove({rows,nodeId:nodeKey,targetNodeId:targetKey,position:command.position})
+    this.stageMoveFromRows({nodeKey,parentId:relative.parentId,index:relative.index,rows,projectId})
   }
 
   private stageMoveFromRows(command:StageMoveFromRowsCommand):void{
-    const {nodeKey,parentId,index,rows,projectId}=command
-    const byId=new Map(rows.map(row=>[String(row['rowid']),row]))
-    const moving=byId.get(nodeKey);if(!moving)throw new Error(`蓝图 DataView 未返回待移动节点 ${nodeKey}`)
-    const targetParentInput=parentId?.trim()??'000000'
-    const targetParent=targetParentInput===`project-blueprint:${projectId}`?'000000':targetParentInput
-    if(targetParent!=='000000'&&!byId.has(targetParent))throw new Error('蓝图 DataView 未返回目标父节点')
-    if(targetParent===nodeKey)throw new Error('蓝图节点不能移动到自身下')
-    let ancestor=targetParent;const visited=new Set<string>()
-    while(ancestor!=='000000'){
-      if(ancestor===nodeKey)throw new Error('蓝图节点不能移动到自身后代下')
-      if(visited.has(ancestor))throw new Error('蓝图 DataView 父子关系存在循环')
-      visited.add(ancestor);const parentRow=byId.get(ancestor);if(!parentRow)throw new Error('蓝图 DataView 父子关系不完整')
-      ancestor=String(parentRow['prowid']??'000000').trim()||'000000'
-    }
-    const siblings=(siblingParent:string)=>rows.filter(row=>(String(row['prowid']??'000000').trim()||'000000')===siblingParent)
-      .sort((a,b)=>Number(a['FunOrderValue']??0)-Number(b['FunOrderValue']??0)||String(a['rowid']).localeCompare(String(b['rowid'])))
-    const sourceParent=String(moving['prowid']??'000000').trim()||'000000'
-    const source=siblings(sourceParent).filter(row=>row!==moving)
-    const destination=sourceParent===targetParent?source:siblings(targetParent).filter(row=>row!==moving)
-    if(index>destination.length)throw new Error('蓝图节点位置超出目标范围')
-    if (sourceParent !== targetParent && index === destination.length) {
-      // 追加到另一父节点时，仅移动目标行，保留原组和目标组已发布的排序。
-      const last = destination.at(-1)
-      const order = last ? Number(last['FunOrderValue'] ?? 0) + 1 : 0
-      const id = this.view.getPkKey(moving)
-      if (!Number.isSafeInteger(order) || id === undefined || this.view.editActionState(moving) !== 'enabled'
-        || this.view.fieldAccess(moving,'prowid').write !== 'allowed' || this.view.fieldAccess(moving,'FunOrderValue').write !== 'allowed') {
-        throw new Error(`蓝图 DataView 权限或排序合同拒绝移动行 ${nodeKey}`)
+    const plan=planMoveWrites(command)
+    if(plan.mode==='append'){
+      const moving=command.rows.find(row=>String(row['rowid'])===plan.rowid)
+      const id=moving&&this.view.getPkKey(moving)
+      if(!moving||!Number.isSafeInteger(plan.order)||id===undefined||this.view.editActionState(moving)!=='enabled'
+        ||this.view.fieldAccess(moving,'prowid').write!=='allowed'||this.view.fieldAccess(moving,'FunOrderValue').write!=='allowed'){
+        throw new Error(`蓝图 DataView 权限或排序合同拒绝移动行 ${command.nodeKey}`)
       }
-      this.view.updateEditingValue(id,'prowid',targetParent)
-      this.view.updateEditingValue(id,'FunOrderValue',this.orderValue(order))
+      this.view.updateEditingValue(id,'prowid',plan.parent)
+      this.view.updateEditingValue(id,'FunOrderValue',this.orderValue(plan.order))
       this.synchronizeCurrentRow()
       return
     }
-    destination.splice(index,0,moving)
-    const patches=new Map<DataRow,Record<string,unknown>>()
-    const groups=sourceParent===targetParent?[[targetParent,destination] as const]:[[sourceParent,source] as const,[targetParent,destination] as const]
-    for(const [groupParent,items] of groups)items.forEach((row,order)=>{
-      const patch:Record<string,unknown>={}
-      const parentValue=groupParent
-      if((String(row['prowid']??'000000').trim()||'000000')!==parentValue)patch['prowid']=parentValue
-      if(Number(row['FunOrderValue']??0)!==order)patch['FunOrderValue']=order
-      if(Object.keys(patch).length)patches.set(row,{...patches.get(row),...patch})
+    const writes=plan.writes.map(write=>{
+      const row=command.rows.find(candidate=>String(candidate['rowid'])===write.rowid)
+      const id=row&&this.view.getPkKey(row)
+      if(!row||id===undefined||this.view.editActionState(row)!=='enabled'||Object.keys(write.fields).some(field=>this.view.fieldAccess(row,field).write!=='allowed'))throw new Error(`蓝图 DataView 权限拒绝移动行 ${write.rowid}`)
+      return {id,fields:write.fields}
     })
-    for(const [row,patch] of patches){
-      const id=this.view.getPkKey(row)
-      if(id===undefined||this.view.editActionState(row)!=='enabled'||Object.keys(patch).some(field=>this.view.fieldAccess(row,field).write!=='allowed'))throw new Error(`蓝图 DataView 权限拒绝移动行 ${String(row['rowid'])}`)
-    }
-    for(const [row,patch] of patches){const id=this.view.getPkKey(row);if(id===undefined)throw new Error('蓝图 DataView 行缺少正式主键');for(const [field,value] of Object.entries(patch))this.view.updateEditingValue(id,field,value)}
-    // Moving a non-selected tree row must never retarget the detail editor.
+    for(const write of writes)for(const [field,value] of Object.entries(write.fields))this.view.updateEditingValue(write.id,field,value)
     this.synchronizeCurrentRow()
   }
 
@@ -712,74 +607,17 @@ export class BlueprintWorkspaceDataView {
     const rows=await this.queryProjectRows(revision,selectedNodeId)
     this.#treeQueryLoaded=true
     this.synchronizeCurrentRow()
-    const current=this.treeProjection()
-    const flatten=(root:ProjectBlueprintTreeNodeData):ProjectBlueprintTreeNodeData[]=>[root,...(root.children??[]).flatMap(flatten)]
-    const beforeNodes=flatten(beforeTree),currentNodes=flatten(current),targetNodes=flatten(expectedTree)
-    const index=(nodes:readonly ProjectBlueprintTreeNodeData[])=>new Map(nodes.map(node=>[node.nodeId,node]))
-    const wireFields=(node:ProjectBlueprintTreeNodeData):Record<string,string|number>=>{
-      const record=decodeProjectBlueprintRows([node.source])[0]
-      if(!record)throw new Error(`蓝图 DataView 移动节点缺少正式 wire 投影：${node.nodeId}`)
-      return encodeProjectBlueprintFields({...record,parentNodeId:node.parentNodeId,...(node.navigation===undefined?{}:{navigation:node.navigation})})
-    }
-    const stableValue=(value:unknown):string=>{
-      if(Array.isArray(value))return `[${value.map(stableValue).join(',')}]`
-      if(value!==null&&typeof value==='object')return `{${Object.entries(value).filter(([,entry])=>entry!==undefined).sort(([left],[right])=>left.localeCompare(right)
-        ).map(([key,entry])=>`${JSON.stringify(key)}:${stableValue(entry)}`).join(',')}}`
-      return String(JSON.stringify(value))
-    }
-    const beforeById=index(beforeNodes),currentById=index(currentNodes),targetById=index(targetNodes)
-    if(beforeTree.projectId!==this.#projectId||expectedTree.projectId!==this.#projectId||beforeTree.nodeId!==current.nodeId||expectedTree.nodeId!==current.nodeId
-      ||beforeById.size!==currentById.size||currentById.size!==targetById.size
-      ||[...currentById.keys()].some(id=>!beforeById.has(id)||!targetById.has(id)))throw new Error('蓝图 DataView 移动批次项目或原树身份不匹配')
-    const nodeFields=(node:ProjectBlueprintTreeNodeData)=>({nodeId:node.nodeId,projectId:node.projectId,kind:node.kind,capability:node.capability,
-      navigation:node.navigation?{...node.navigation,order:0}:undefined,dataSpace:node.dataSpace,prototype:node.prototype,
-      source:{...node.source,prowid:'',FunOrderValue:''}})
-    for(const [id,currentNode] of currentById){const before=beforeById.get(id);if(before?.projectId!==this.#projectId||before.parentNodeId!==currentNode.parentNodeId
-      ||String(wireFields(before)['FunOrderValue'])!==String(wireFields(currentNode)['FunOrderValue'])||stableValue(nodeFields(before))!==stableValue(nodeFields(currentNode))
-      ||String(before.source['rowid'])!==id||String(before.source['SysId'])!==this.#projectId)throw new Error(`蓝图 DataView 移动批次原树已变化或身份无效：${id}`)}
-    const commandById=new Map<string,BlueprintLeafMoveBatchCommand>()
-    for(const command of commands){
-      if(!command.nodeId||commandById.has(command.nodeId))throw new Error(`蓝图 DataView 移动批次目标重复或无效：${command.nodeId}`)
-      commandById.set(command.nodeId,command)
-    }
-    const movingIds=new Set(commands.filter(command=>command.kind==='move').map(command=>command.nodeId))
-    if(commands.some(command=>command.kind==='move'&&movingIds.has(command.parentNodeId)))throw new Error('蓝图 DataView 移动批次禁止目标父节点与移动叶节点同批')
-    const changedIds=new Set<string>()
-    for(const [id,before] of beforeById){
-      const target=targetById.get(id);if(!target)throw new Error(`蓝图 DataView 移动批次目标树缺少原节点 ${id}`)
-      if(before.parentNodeId!==target.parentNodeId||String(wireFields(before)['FunOrderValue'])!==String(wireFields(target)['FunOrderValue']))changedIds.add(id)
-      const beforeRest=nodeFields(before),targetRest=nodeFields(target)
-      if(stableValue(beforeRest)!==stableValue(targetRest))throw new Error(`蓝图 DataView 纯移动批次包含非位置字段修改：${id}`)
-    }
-    if(changedIds.size!==commandById.size||[...changedIds].some(id=>!commandById.has(id)))throw new Error('蓝图 DataView move/reorder 命令未精确覆盖目标父关系与排序变化')
-    const patches:Array<{id:string;key:string|number;row:DataRow;patch:Record<string,unknown>}>=[]
-    for(const [id,command] of commandById){
-      const original=beforeById.get(id),target=targetById.get(id),row=rows.find(candidate=>candidate['rowid']===id&&candidate['SysId']===this.#projectId)
-      if(!original||!target||!row||String(this.view.getPkKey(row))!==id||this.view.fieldAccess(row,'rowid').read!=='visible'||this.view.fieldAccess(row,'SysId').read!=='visible')throw new Error(`蓝图 DataView 移动目标身份无效：${id}`)
-      const patch={...command.fields}
-      const keys=Object.keys(patch)
-      if(command.kind==='move'){
-        if((original.children?.length??0)>0||command.previousParentNodeId!==original.parentNodeId||command.parentNodeId!==target.parentNodeId||command.parentNodeId===id
-          ||!beforeById.has(command.parentNodeId)||!Object.hasOwn(patch,'prowid')||String(patch['prowid'])!==target.parentNodeId||keys.some(field=>field!=='prowid'&&field!=='FunOrderValue'))throw new Error(`蓝图 DataView 仅允许重挂原树叶节点到原树父节点：${id}`)
-      }else if(command.previousParentNodeId!==original.parentNodeId||command.parentNodeId!==original.parentNodeId||target.parentNodeId!==original.parentNodeId
-        ||keys.length!==1||keys[0]!=='FunOrderValue')throw new Error(`蓝图 DataView reorder 仅允许同父显式排序字段：${id}`)
-      const depth=(nodeId:string):number|undefined=>{let cursor=targetById.get(nodeId),value=0;const visited=new Set<string>();while(cursor){if(visited.has(cursor.nodeId))return undefined;visited.add(cursor.nodeId);if(cursor.nodeId===expectedTree.nodeId)return value;value++;cursor=targetById.get(cursor.parentNodeId)}return undefined}
-      const targetDepth=depth(id)
-      const targetSiblings=targetNodes.filter(node=>node.parentNodeId===target.parentNodeId)
-        .sort((a,b)=>Number(wireFields(a)['FunOrderValue']??0)-Number(wireFields(b)['FunOrderValue']??0)||a.nodeId.localeCompare(b.nodeId))
-      if(command.depth!==targetDepth||command.siblingIndex!==targetSiblings.findIndex(node=>node.nodeId===id)||command.parentNodeId!==target.parentNodeId)throw new Error(`蓝图 DataView move/reorder 计划位置与正式目标树不一致：${id}`)
-      const expectedFields:Record<string,unknown>={}
-      if(original.parentNodeId!==target.parentNodeId)expectedFields['prowid']=target.parentNodeId
-      if(String(wireFields(original)['FunOrderValue'])!==String(wireFields(target)['FunOrderValue']))expectedFields['FunOrderValue']=wireFields(target)['FunOrderValue']
-      if(keys.length!==Object.keys(expectedFields).length||keys.some(field=>!Object.hasOwn(expectedFields,field)||!Object.is(patch[field],expectedFields[field])))throw new Error(`蓝图 DataView 命令字段与正式目标位置不一致：${id}`)
-      const key=this.view.getPkKey(row)
-      if((typeof key!=='string'&&typeof key!=='number')||String(key)!==id||this.view.editActionState(row)!=='enabled'||keys.some(field=>!this.hasOutput(field)||this.view.fieldAccess(row,field).read!=='visible'||this.view.fieldAccess(row,field).write!=='allowed'))throw new Error(`蓝图 DataView 权限拒绝移动行 ${id}`)
-      const validation=this.view.validator?.validateColumns({...row,...patch},new Set(keys))
-      if(validation&&!validation.valid)throw new Error(validation.errors[0]?.message??`蓝图 DataView 移动字段校验失败：${id}`)
-      patches.push({id,key,row,patch})
-    }
-    // Verify that moves target only same-project original rows and the planned full tree is acyclic.
-    for(const [id,node] of targetById){if(id===expectedTree.nodeId)continue;let cursor=node.parentNodeId;const visited=new Set([id]);while(cursor!==expectedTree.nodeId){if(visited.has(cursor))throw new Error(`蓝图 DataView 移动目标存在循环：${id}`);visited.add(cursor);const parent=targetById.get(cursor);if(parent?.projectId!==this.#projectId)throw new Error(`蓝图 DataView 移动目标父闭包无效：${id}`);cursor=parent.parentNodeId}}
+    const patches=prepareLeafMoveBatch({
+      projectId:this.#projectId,beforeTree,current:this.treeProjection(),expectedTree,commands,rows,
+      identifyRow:(row,id)=>{if(String(this.view.getPkKey(row))!==id||this.view.fieldAccess(row,'rowid').read!=='visible'||this.view.fieldAccess(row,'SysId').read!=='visible')throw new Error(`蓝图 DataView 移动目标身份无效：${id}`)},
+      acceptRow:(row,id,patch)=>{
+        const key=this.view.getPkKey(row),keys=Object.keys(patch)
+        if((typeof key!=='string'&&typeof key!=='number')||String(key)!==id||this.view.editActionState(row)!=='enabled'||keys.some(field=>!this.hasOutput(field)||this.view.fieldAccess(row,field).read!=='visible'||this.view.fieldAccess(row,field).write!=='allowed'))throw new Error(`蓝图 DataView 权限拒绝移动行 ${id}`)
+        const validation=this.view.validator?.validateColumns({...row,...patch},new Set(keys))
+        if(validation&&!validation.valid)throw new Error(validation.errors[0]?.message??`蓝图 DataView 移动字段校验失败：${id}`)
+        return key
+      },
+    })
     if(beforeStage&&!beforeStage())throw new Error('one DataView command per AI run is allowed; the additional blueprint plan change was rejected before staging')
     const ids=patches.map(item=>item.key)
     try{for(const item of patches)for(const [field,value] of Object.entries(item.patch))this.view.updateEditingValue(item.key,field,value)}catch(error){
@@ -788,10 +626,7 @@ export class BlueprintWorkspaceDataView {
       throw error
     }
     await this.saveIds(ids,ids.length)
-    const confirmed=this.treeProjection()
-    const confirmedById=index(flatten(confirmed))
-    for(const [id,node] of targetById){const actual=confirmedById.get(id);if(actual?.parentNodeId!==node.parentNodeId
-      ||String(wireFields(actual)['FunOrderValue'])!==String(wireFields(node)['FunOrderValue']))throw new Error(`蓝图 DataView 移动批次正式树回读不一致：${id}`)}
+    assertLeafMoveReadback(this.treeProjection(),expectedTree)
   }
 
   /** Create an unmounted root module through the current formal Base_NavigationInfo query owner; returns its formal row id. */
@@ -799,8 +634,8 @@ export class BlueprintWorkspaceDataView {
     this.assertWritable()
     if(explicitNodeId!==undefined)this.validateExplicitCandidateId(explicitNodeId)
     const overrides = Object.entries(fields ?? {})
-    const unsupported = overrides.find(([field]) => !BLUEPRINT_MODULE_OVERRIDE_FIELDS.has(field))
-    if (unsupported) throw new Error(`蓝图新增模块不允许覆盖字段 ${unsupported[0]}`)
+    const unsupported = unsupportedModuleOverride(fields)
+    if (unsupported) throw new Error(`蓝图新增模块不允许覆盖字段 ${unsupported}`)
     await this.lazyIdle()
     if (this.isBusy) throw new Error('蓝图 DataView 正在查询或保存')
     if (this.hasUnconfirmedSave) {
@@ -829,13 +664,10 @@ export class BlueprintWorkspaceDataView {
     if (!this.#treeQueryLoaded) throw new Error('蓝图 DataView 尚未加载项目树，不能新增根模块')
     if (this.view.addActionState() !== 'enabled') throw new Error('蓝图 DataView 当前查询不允许新增根模块')
 
-    const input: Record<string, unknown> = {
-      SysId: this.#projectId, prowid: '000000', name: '新模块', memo: '', funCode: '', personCharge: '', status: '',
-      conType: 'Model', FunName: '新模块', FunOrderValue: this.orderValue(0), NavigationImageWxz: 'FolderOpened', NavigationUrl: '', MobileUrl: '',
-      ChildItemLocation: 'Left', HorizontalAlignment: '',
-      IsShowAtNav: this.orderValue(1,'IsShowAtNav'), IsShowChildItem: this.orderValue(1,'IsShowChildItem'), ...(this.hasOutput('BeginGroup') ? {BeginGroup: this.orderValue(0,'BeginGroup')} : {}), conid: '', htmlDesc: '',
-      ...Object.fromEntries(overrides),
-    }
+    const input = rootModuleFields({
+      projectId: this.#projectId, overrides: Object.fromEntries(overrides), includeBeginGroup: this.hasOutput('BeginGroup'),
+      orderValue: (order, field) => this.orderValue(order, field),
+    })
     for (const field of Object.keys(input)) {
       if (!this.hasOutput(field)) throw new Error(`蓝图 DataView 未正式输出根模块新增字段 ${field}`)
       const access = this.view.newRowFieldAccess(field)
@@ -1248,7 +1080,7 @@ export class BlueprintWorkspaceDataView {
     this.assertCanAddChild(parentNodeId)
     if(!this.view.supportsExplicitIdentityCreate||this.view.primaryKey!=='rowid')throw new Error('蓝图 DataView 当前查询不支持显式正式身份新增')
     const parent=this.requireCurrentParent(parentNodeId)
-    const expected={...input,SysId:this.#projectId,prowid:parentNodeId}
+    const expected=childCreateFields({fields:input,projectId:this.#projectId,parentNodeId})
     for(const field of Object.keys(expected)){
       if(!this.hasOutput(field))throw new Error(`蓝图 DataView 未正式输出子节点新增字段 ${field}`)
       const access=this.view.fieldAccess(parent,field)
@@ -1346,37 +1178,23 @@ export class BlueprintWorkspaceDataView {
     const parentId=parentNodeId.trim()
     if(!parentId||isBlueprintRootParent(parentId))throw new Error('蓝图 DataView 新增模块父节点身份无效')
     if(explicitNodeId!==undefined)this.validateExplicitCandidateId(explicitNodeId)
-    const overrides=Object.entries(fields??{})
-    const unsupported=overrides.find(([field])=>!BLUEPRINT_MODULE_OVERRIDE_FIELDS.has(field))
-    if(unsupported)throw new Error(`蓝图新增模块不允许覆盖字段 ${unsupported[0]}`)
+    const unsupported=unsupportedModuleOverride(fields)
+    if(unsupported)throw new Error(`蓝图新增模块不允许覆盖字段 ${unsupported}`)
     if(this.hasPendingChildCreate)return this.addChildNode(parentId,{},explicitNodeId)
     await this.loadChildren(parentId)
-    const orders=this.view.rows.filter(row=>String(row['prowid']??'').trim()===parentId).map(row=>Number(row['FunOrderValue']??0)).filter(Number.isFinite)
-    const order=orders.length?Math.max(...orders)+1:0
-    return this.addChildNode(parentId,{
-      name:'新模块',FunName:'新模块',memo:'',funCode:'',personCharge:'',status:'',conType:'Model',FunOrderValue:this.orderValue(order),
-      NavigationImageWxz:'FolderOpened',NavigationUrl:'',MobileUrl:'',ChildItemLocation:'Left',
-      HorizontalAlignment:'',IsShowAtNav:this.orderValue(0,'IsShowAtNav'),IsShowChildItem:this.orderValue(1,'IsShowChildItem'),...(this.hasOutput('BeginGroup')?{BeginGroup:this.orderValue(0,'BeginGroup')}:{}),conid:'',htmlDesc:'',
-      ...Object.fromEntries(overrides),
-    },explicitNodeId)
+    const orders=this.view.rows.filter(row=>String(row['prowid']??'').trim()===parentId).map(row=>Number(row['FunOrderValue']??0))
+    const order=nextSiblingOrder(orders)
+    return this.addChildNode(parentId,moduleChildFields({
+      order,overrides:fields??{},includeBeginGroup:this.hasOutput('BeginGroup'),orderValue:(value,field)=>this.orderValue(value,field),
+    }),explicitNodeId)
   }
 
   private validateExplicitCandidateId(candidateId:string):void{
-    if(!candidateId.trim()||candidateId!==candidateId.trim())throw new Error('蓝图 AI 候选身份无效')
+    assertExplicitCandidateId(candidateId)
   }
 
   private captureModuleCandidate(proof:BlueprintModuleCreateCandidate):BlueprintModuleCreateCandidate{
-    const candidateId=proof.candidateId
-    this.validateExplicitCandidateId(candidateId)
-    const parent=proof.parentNodeId
-    if(parent!==null&&(!parent.trim()||parent!==parent.trim()||isBlueprintRootParent(parent)))throw new Error('蓝图 AI 候选父节点身份无效')
-    const fields=proof.fields
-    const keys=Object.keys(fields).sort()
-    const expected=[...BLUEPRINT_MODULE_OVERRIDE_FIELDS].sort()
-    if(keys.length!==expected.length||keys.some((field,index)=>field!==expected[index]||typeof fields[field]!=='string')){
-      throw new Error('蓝图 AI 候选字段与页面 DataView 行合同不一致')
-    }
-    return Object.freeze({candidateId,parentNodeId:parent,fields:Object.freeze({...fields})})
+    return freezeModuleCandidate(proof,isBlueprintRootParent)
   }
 
   private nextModuleCandidateId():string{
@@ -1392,45 +1210,7 @@ export class BlueprintWorkspaceDataView {
     const row=this.currentRow(),key=this.requireRowKey(row),overlay=this.view.getEditingRow(key)??row
     const visible:Record<string,unknown>={}
     for(const field of BLUEPRINT_WORKSPACE_FIELD_NAMES)if(this.hasOutput(field)&&this.view.fieldAccess(row,field).read==='visible'&&Object.hasOwn(overlay,field))visible[field]=overlay[field]
-    const record=decodeProjectBlueprintRows([visible])[0]
-    if(!record)throw new Error('蓝图 DataView 当前行无法映射正式节点')
-    const readable=(field:string):boolean=>Object.hasOwn(visible,field)
-    const text=(field:string):string|undefined=>readable(field)?String(visible[field]??''):undefined
-    const number=(field:string):number|undefined=>readable(field)?Number(visible[field]??0):undefined
-    const flag=(field:string):boolean|undefined=>readable(field)?Number(visible[field]??0)!==0:undefined
-    const navigationFields=['FunName','FunOrderValue','NavigationImageWxz','NavigationUrl','MobileUrl','NavigationType','ChildItemLocation',
-      'NavigationShowType','HorizontalAlignment','IsShowAtNav','IsShowChildItem','BeginGroup']
-    const hasNavigation=navigationFields.some(field=>readable(field)&&String(visible[field]??'').trim()!=='')
-      ||(['IsShowAtNav','IsShowChildItem','BeginGroup'] as const).some(field=>readable(field)&&flag(field)===true)
-    const navigation=hasNavigation?{
-      ...(text('FunName')===undefined?{}:{title:text('FunName')}),
-      ...(number('FunOrderValue')===undefined?{}:{order:number('FunOrderValue')}),
-      ...(text('NavigationImageWxz')===undefined?{}:{icon:text('NavigationImageWxz')}),
-      ...(text('NavigationUrl')===undefined?{}:{target:text('NavigationUrl')}),
-      ...(text('MobileUrl')===undefined?{}:{mobileTarget:text('MobileUrl')}),
-      ...(text('NavigationType')===undefined?{}:{openMode:record.navigation?.openMode}),
-      ...(text('ChildItemLocation')===undefined?{}:{placement:record.navigation?.placement}),
-      ...(text('NavigationShowType')===undefined?{}:{displayMode:text('NavigationShowType')}),
-      ...(text('HorizontalAlignment')===undefined?{}:{horizontalAlignment:text('HorizontalAlignment')}),
-      ...(flag('IsShowAtNav')===undefined?{}:{publishInMenu:flag('IsShowAtNav')}),
-      ...(flag('IsShowChildItem')===undefined?{}:{showChildren:flag('IsShowChildItem')}),
-      ...(flag('BeginGroup')===undefined?{}:{beginGroup:flag('BeginGroup')}),
-    }:undefined
-    const capability={
-      ...(text('name')===undefined?{}:{name:text('name')}),
-      ...(text('memo')===undefined?{}:{description:text('memo')}),
-      ...(text('funCode')===undefined?{}:{code:text('funCode')}),
-      ...(text('personCharge')===undefined?{}:{ownerId:text('personCharge')}),
-      ...(text('status')===undefined?{}:{deliveryStatus:text('status')}),
-    }
-    return {
-      nodeId:record.nodeId,parentNodeId:readable('prowid')?record.parentNodeId:'',projectId:record.projectId,
-      kind:readable('conType')?record.kind:'unknown',
-      capability,
-      ...(navigation===undefined?{}:{navigation}),
-      ...(record.dataSpace===undefined?{}:{dataSpace:{...record.dataSpace,models:record.dataSpace.models.map(model=>({...model}))}}),
-      ...(record.prototype===undefined?{}:{prototype:{...record.prototype}}),source:{...record.source},
-    }
+    return readBlueprintNodeForm(visible)
   }
 
   /** Validate a domain projection without writing, so multi-owner commands can preflight before creating files. */
@@ -1439,34 +1219,8 @@ export class BlueprintWorkspaceDataView {
     const row=this.currentRow(),before=this.nodeData()
     if(next.nodeId!==this.#nodeId||next.projectId!==this.#projectId||next.parentNodeId!==before.parentNodeId)throw new Error('蓝图节点编辑不得改变节点身份或父节点')
     if(next.kind!==before.kind&&!this.canWrite('conType'))throw new Error('蓝图 DataView 不允许写入正式字段 conType')
-    const toRecord=(node:BlueprintNodeFormData):ProjectBlueprintRecord=>{
-      const base=decodeProjectBlueprintRows([node.source])[0]
-      if(!base)throw new Error('蓝图 DataView 当前行缺少正式 wire 投影')
-      const capability={name:node.capability.name??base.capability.name,...(node.capability.description===undefined?{}:{description:node.capability.description}),
-        ...(node.capability.code===undefined?{}:{code:node.capability.code}),...(node.capability.ownerId===undefined?{}:{ownerId:node.capability.ownerId}),
-        ...(node.capability.deliveryStatus===undefined?{}:{deliveryStatus:node.capability.deliveryStatus})}
-      const navigation=node.navigation===undefined?undefined:{title:node.navigation.title??base.navigation?.title??'',order:node.navigation.order??base.navigation?.order??0,
-        ...(node.navigation.icon===undefined?{}:{icon:node.navigation.icon}),...(node.navigation.placement===undefined?{}:{placement:node.navigation.placement}),
-        ...(node.navigation.target===undefined?{}:{target:node.navigation.target}),...(node.navigation.mobileTarget===undefined?{}:{mobileTarget:node.navigation.mobileTarget}),
-        ...(node.navigation.openMode===undefined?{}:{openMode:node.navigation.openMode}),...(node.navigation.displayMode===undefined?{}:{displayMode:node.navigation.displayMode}),
-        ...(node.navigation.horizontalAlignment===undefined?{}:{horizontalAlignment:node.navigation.horizontalAlignment}),
-        publishInMenu:node.navigation.publishInMenu??base.navigation?.publishInMenu??false,
-        showChildren:node.navigation.showChildren??base.navigation?.showChildren??false,beginGroup:node.navigation.beginGroup??base.navigation?.beginGroup??false}
-      const dataSpace=node.dataSpace===undefined?undefined:{scenarioId:node.dataSpace.scenarioId??base.dataSpace?.scenarioId??'',
-        models:node.dataSpace.models??base.dataSpace?.models??[]}
-      const prototype=node.prototype===undefined?undefined:{...(node.prototype.htmlDescription===undefined?{}:{htmlDescription:node.prototype.htmlDescription})}
-      return {...base,kind:node.kind,capability,...(navigation===undefined?{}:{navigation}),...(dataSpace===undefined?{}:{dataSpace}),...(prototype===undefined?{}:{prototype})}
-    }
-    const beforeRecord=toRecord(before)
-    const nextRecord=toRecord(next)
     const wireFields=BLUEPRINT_WORKSPACE_FIELD_NAMES.filter(field=>field!=='conType'||before.kind!=='unknown'||next.kind!=='unknown')
-    const currentWire:Record<string,string|number|null>=encodeProjectBlueprintFields(beforeRecord,wireFields)
-    const nextWire:Record<string,string|number|null>=encodeProjectBlueprintFields(nextRecord,wireFields)
-    if(before.navigation?.openMode===undefined)currentWire['NavigationType']=null
-    if(next.navigation?.openMode===undefined)nextWire['NavigationType']=null
-    if(!before.navigation?.displayMode?.trim())currentWire['NavigationShowType']=null
-    if(!next.navigation?.displayMode?.trim())nextWire['NavigationShowType']=null
-    const changed=Object.entries(nextWire).filter(([field,value])=>!sameWireValue(currentWire[field],value))
+    const changed=diffBlueprintNodeForm({before,next,fields:wireFields})
     for(const [field] of changed){
       if(!this.hasOutput(field)||!Object.hasOwn(row,field)||this.view.fieldAccess(row,field).read!=='visible'||!this.canWrite(field))throw new Error(`蓝图 DataView 不允许读写正式字段 ${field}`)
     }

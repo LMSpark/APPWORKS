@@ -94,6 +94,78 @@ describe('query column ownership', () => {
 
 describe('requested refresh lifecycle', () => {
 
+  it.each([
+    [RequestState.Idle, false], [RequestState.Idle, true],
+    [RequestState.Preparing, false], [RequestState.Preparing, true],
+    [RequestState.Loading, false], [RequestState.Loading, true],
+  ] as const)('rejects an original refresh before dispatch after a filter edit in %s (restored: %s)', async (stage, restored) => {
+    const f = fixture()
+    const switchFilter = (state: RequestState) => {
+      if (state !== stage) return
+      f.view.events.off('requestStateChanged', switchFilter)
+      const previous = f.view.filterExpression
+      f.view.filterExpression = {field: 'id', operator: 'eq', value: 'second'}
+      if (restored) f.view.filterExpression = previous
+    }
+    try {
+      await f.view.refresh()
+      f.stored('later read')
+      f.view.events.on('requestStateChanged', switchFilter)
+      await expect(f.view.requestRefresh({defer: false})).resolves.toMatchObject({success: false, refreshStatus: 'invalidated'})
+      expect(f.executor.executeQuery).toHaveBeenCalledOnce()
+      expect(f.view.rows[0]?.['text']).toBe('before')
+      expect(f.view.refreshPending).toBe(false)
+
+      await expect(f.view.requestRefresh({defer: false})).resolves.toMatchObject({success: true, refreshStatus: 'read'})
+      expect(f.executor.executeQuery).toHaveBeenCalledTimes(2)
+      expect(f.view.rows[0]?.['text']).toBe('later read')
+    } finally {f.ds.destroy()}
+  })
+
+  it.each([false, true])('does not accept a held query after its filter changes (restored: %s)', async restored => {
+    const f = fixture()
+    let release: () => void = () => undefined
+    const gate = new Promise<void>(resolve => {release = () => resolve()})
+    try {
+      await f.view.refresh()
+      f.stored('obsolete result')
+      f.holdQuery(gate)
+      const original = f.view.requestRefresh({defer: false})
+      expect(f.executor.executeQuery).toHaveBeenCalledTimes(2)
+      const previous = f.view.filterExpression
+      f.view.filterExpression = {field: 'id', operator: 'eq', value: 'second'}
+      if (restored) f.view.filterExpression = previous
+      release()
+
+      await expect(original).resolves.toMatchObject({success: false, refreshStatus: 'invalidated'})
+      expect(f.view.rows[0]?.['text']).toBe('before')
+      f.stored('later read')
+      await expect(f.view.requestRefresh({defer: false})).resolves.toMatchObject({success: true, refreshStatus: 'read'})
+      expect(f.executor.executeQuery).toHaveBeenCalledTimes(3)
+      expect(f.view.rows[0]?.['text']).toBe('later read')
+    } finally {release(); f.ds.destroy()}
+  })
+
+  it.each([false, true])('does not confirm a refresh when its Loaded notification changes the filter (restored: %s)', async restored => {
+    const f = fixture()
+    const switchFilter = (state: RequestState) => {
+      if (state !== RequestState.Loaded) return
+      f.view.events.off('requestStateChanged', switchFilter)
+      const previous = f.view.filterExpression
+      f.view.filterExpression = {field: 'id', operator: 'eq', value: 'second'}
+      if (restored) f.view.filterExpression = previous
+    }
+    try {
+      await f.view.refresh()
+      f.view.events.on('requestStateChanged', switchFilter)
+      await expect(f.view.requestRefresh({defer: false})).resolves.toMatchObject({success: false, refreshStatus: 'invalidated'})
+      expect(f.executor.executeQuery).toHaveBeenCalledTimes(2)
+      expect(() => f.view.readSnapshot()).toThrow('DATA_VIEW_READ_RESULT')
+      await expect(f.view.requestRefresh({defer: false})).resolves.toMatchObject({success: true, refreshStatus: 'read'})
+      expect(f.executor.executeQuery).toHaveBeenCalledTimes(3)
+    } finally {f.ds.destroy()}
+  })
+
   it.each([RequestState.Idle, RequestState.Preparing, RequestState.Loading] as const)(
     'keeps a same-key refresh started by the synchronous %s notification separate', async stage => {
       const f = fixture()

@@ -7,8 +7,8 @@
     "sourceFile": "src/platform-adapters/api/platform/resources/shared/http-record-guards.ts",
     "packageName": "app",
     "modulePath": "platform-adapters/api/platform/resources/shared/http-record-guards",
-    "jsdoc": "@module @/platform-adapters/api:platform/resources/shared/http-record-guards\n设计资源 HTTP 响应解包与对象校验（无 type assertion）。",
-    "jsdocSource": "leading-jsdoc",
+    "jsdoc": "app 的 platform-adapters/api/platform/resources/shared/http-record-guards 模块。\n导出 DtsTypeDeclarationModel symbol: DesignResourceRejection（共 1 个 symbol）。",
+    "jsdocSource": "inferred",
     "symbols": [
       "DesignResourceRejection"
     ]
@@ -27,7 +27,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.308Z",
+  "generatedAt": "2026-12-02T06:57:55.661Z",
   "models": {
     "DesignResourceRejection": {
       "name": "DesignResourceRejection",

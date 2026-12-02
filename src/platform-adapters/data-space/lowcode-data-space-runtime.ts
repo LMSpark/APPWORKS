@@ -3,8 +3,15 @@
  * 职责：读取场景绑定的正式模型与关系后装配独立运行空间。边界：应用身份由既有请求 scope 提供，异步返回检查调用代次；AI 可用此入口实现 PageRuntime 的 loadScenario。
  */
 import { DATA_SPACE_DESIGN_FORM_KEY, type DataSpaceApi } from '@/platform-adapters/api'
-import { createLowcodeProjectGateways, lowcodeApi, lowcodeCatalogRuntimeDataSpace, lowcodeDesignFileUpload, lowcodeHttp,
- readLowcodeCatalogRuntimeRequestScope, verifyLowcodeNativeApplicationPlan } from '../lowcode-runtime'
+import {
+  lowcodeApi,
+  lowcodeCatalogRuntimeDataSpace,
+  lowcodeDesignFileUpload,
+  lowcodeHttp,
+  readLowcodeCatalogRuntimeRequestScope,
+} from '../lowcode-http'
+import { createLowcodeProjectGateways } from '../lowcode-page-files'
+import { verifyLowcodeNativeApplicationPlan } from '../lowcode-navigation'
 import { APPLICATION_CATALOG_PROJECT_ID } from '@/services/application-scope'
 import { readRepositoryScenarioText } from '../resources/repository/scenarios/resource'
 import { LowcodeDataSpaceAssembler, resolveLowcodeCommandBinding, type LowcodeDataSpaceAssemblerInput, type LowcodeDataSpaceAssembly } from './lowcode-data-space-assembler'

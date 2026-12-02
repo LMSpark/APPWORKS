@@ -29,10 +29,12 @@ vi.mock('@spark-appworks/spark-app', async () => {
   return {NativePageRuntimeSession, useSystemPageDirtySource: () => {}}
 })
 const state = vi.hoisted(() => ({http: undefined as unknown as ApiBackend, runtime: undefined as unknown as DataSpaceRuntimeApi,appId:'D99A1DCE9894698799101EFD70F8FC76'}))
-vi.mock('@/platform-adapters/lowcode-runtime', () => {
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+  createLowcodeProjectGateways: () => ({scenarioViews: {readText: async (id: string) => topicTexts[id] ?? null}}),
+}))
+vi.mock('@/platform-adapters/lowcode-http', () => {
  const module = {
   lowcodeDesignFileUpload: async () => {throw new Error('unexpected upload')},
-  createLowcodeProjectGateways: () => ({scenarioViews: {readText: async (id: string) => topicTexts[id] ?? null}}),
   lowcodeApi: {application:{get:()=>null},readAuthenticatedRequestScope:()=>({token:'catalog',headers:{'tenant-id':'tenant'}}),readRequestScope: () => ({token: `scope:${state.appId}`, headers: {'X-AppId': state.appId,'tenant-id':'tenant'}}), dataSpace: {
     get runtime() {return state.runtime}, design: {
       readSpaceDefinition: async ({dataSpaceId}: {dataSpaceId: string}) => ({dataSpaceId, name: 'formal topic'}),

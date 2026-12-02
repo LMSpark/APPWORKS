@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 const transport = { request: vi.fn() }
 const originalTransport = Object.getOwnPropertyDescriptor(Request.prototype, 'executeRequest')
-let runtime: typeof import('../../../../../src/platform-adapters/lowcode-runtime')
+let runtime: typeof import('../../../../../src/platform-adapters/lowcode-http')
 let design: typeof import('../../../../../src/platform-adapters/data-space/lowcode-data-space-design').openLowcodeDataSpaceDesignSession
 
 function selectApplication(applicationId = 'APP-1'): void {
@@ -25,7 +25,7 @@ describe('native data space design session factory', () => {
       ...originalTransport,
       value: async (config: RequestConfig) => transport.request(config),
     })
-    runtime = await import('../../../../../src/platform-adapters/lowcode-runtime')
+    runtime = await import('../../../../../src/platform-adapters/lowcode-http')
     ;({ openLowcodeDataSpaceDesignSession: design } = await import('../../../../../src/platform-adapters/data-space/lowcode-data-space-design'))
   }, 60000)
   afterAll(() => { if (originalTransport) Object.defineProperty(Request.prototype, 'executeRequest', originalTransport) })

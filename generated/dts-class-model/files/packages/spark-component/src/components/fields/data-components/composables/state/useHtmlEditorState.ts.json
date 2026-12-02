@@ -104,7 +104,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:31.855Z",
+  "generatedAt": "2026-11-29T00:49:59.783Z",
   "models": {
     "UseHtmlEditorStateOptions": {
       "name": "UseHtmlEditorStateOptions",

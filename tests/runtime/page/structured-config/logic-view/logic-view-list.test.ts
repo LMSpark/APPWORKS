@@ -29,10 +29,14 @@ const models = buildFormalModels({
   Base_UserInfo: ['ID', 'rowid', 'UserName'],
   Base_AppSystemList: ['rowid', 'AppDesc', 'AppName'],
 })
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return http},
-  createLowcodeProjectGateways:(...args:unknown[])=>service.createGateways(...args),lowcodeDesignFileUpload:undefined,createPageToolFilesIo:()=>({readText:()=>{throw Error('Unexpected tool file read')},writeText:()=>{throw Error('Unexpected tool file write')}}),
+  lowcodeDesignFileUpload:undefined,
   lowcodeApi: {design:{},readRequestScope: service.readRequestScope, dataSpace: {design: service, get runtime() {return runtime}}},
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+  createLowcodeProjectGateways:(...args:unknown[])=>service.createGateways(...args),
+  createPageToolFilesIo:()=>({readText:()=>{throw Error('Unexpected tool file read')},writeText:()=>{throw Error('Unexpected tool file write')}}),
 }))
 const originalStubs = {...config.global.stubs}
 beforeEach(() => {

@@ -5,7 +5,7 @@
  */
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { DATA_SPACE_DESIGN_FORM_KEY, type DataSpaceApi } from '@/platform-adapters/api'
-import {lowcodeApi, lowcodeCatalogDataSpace, lowcodeHttp} from '../../../lowcode-runtime'
+import {lowcodeApi, lowcodeCatalogDataSpace, lowcodeHttp} from '../../../lowcode-http'
 
 /** 元数据、模型运行与命令均属于同一次目录身份；应用切换后须重新装配。 */
 type DatabaseCatalogScope = Readonly<{

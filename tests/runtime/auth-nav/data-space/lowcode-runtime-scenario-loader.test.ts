@@ -28,7 +28,19 @@ const mocks = vi.hoisted(() => ({
   prepareRequest: vi.fn(),
 }))
 
-vi.mock('@/platform-adapters/lowcode-runtime', async () => {
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+  createPageToolFilesIo: () => ({list: async () => [], read: async () => null,
+    upload: async () => {throw new Error('unexpected ProjectToolFile upload')},
+    remove: async () => {throw new Error('unexpected ProjectToolFile remove')},
+    restoreWorkingFile: async () => {throw new Error('unexpected ProjectToolFile restore')},
+    listVersions: async () => [], uploadVersion: async () => {throw new Error('unexpected ProjectToolFile version upload')},
+    readVersion: async () => null}),
+  createLowcodeProjectGateways: () => ({ scenarioViews: { readText: mocks.readText } }),
+}))
+vi.mock('@/platform-adapters/lowcode-navigation', () => ({
+  verifyLowcodeNativeApplicationPlan: mocks.verifyNativeApplicationPlan,
+}))
+vi.mock('@/platform-adapters/lowcode-http', async () => {
   const {DataSpaceRuntimeApi} = await import('@spark-appworks/spark-data')
   const {HttpClientBase} = await import('@spark-appworks/spark-utils')
   class NoRequest extends HttpClientBase {
@@ -41,12 +53,6 @@ vi.mock('@/platform-adapters/lowcode-runtime', async () => {
   const http = new NoRequest()
   http.interceptors.request.use({async onRequest(config) {await mocks.prepareRequest(); return config}})
   return {
-  createPageToolFilesIo: () => ({list: async () => [], read: async () => null,
-    upload: async () => {throw new Error('unexpected ProjectToolFile upload')},
-    remove: async () => {throw new Error('unexpected ProjectToolFile remove')},
-    restoreWorkingFile: async () => {throw new Error('unexpected ProjectToolFile restore')},
-    listVersions: async () => [], uploadVersion: async () => {throw new Error('unexpected ProjectToolFile version upload')},
-    readVersion: async () => null}),
   lowcodeApi: {
     readRequestScope: mocks.readRequestScope,
     dataSpace: { design: { readSpaceDefinition: mocks.readSpaceDefinition,
@@ -54,12 +60,9 @@ vi.mock('@/platform-adapters/lowcode-runtime', async () => {
       runtime: new DataSpaceRuntimeApi({http, readScope: mocks.readRequestScope}) },
     design: {listFiles: mocks.listFiles, readTextFile: mocks.readTextFile},
   },
-  verifyLowcodeNativeApplicationPlan: mocks.verifyNativeApplicationPlan,
   lowcodeHttp: http,
   readLowcodeCatalogRuntimeRequestScope: mocks.readCatalogScope,
   lowcodeDesignFileUpload: vi.fn(),
-  createLowcodeProjectGateways: () => ({ scenarioViews: { readText: mocks.readText } }),
-  readLowcodeRuntimeDatasetPlan: async () => {throw Error('published Plan must not use the legacy file reader')},
   }
 })
 

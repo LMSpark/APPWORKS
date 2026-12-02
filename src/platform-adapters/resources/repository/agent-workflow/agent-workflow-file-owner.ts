@@ -9,7 +9,7 @@ import {RequestState, type DataRow, type DataSet, type DataView} from '@spark-ap
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
-import {lowcodeApi} from '@/platform-adapters/lowcode-runtime'
+import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {LowcodeApiError} from '@/platform-adapters/api'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
 import {

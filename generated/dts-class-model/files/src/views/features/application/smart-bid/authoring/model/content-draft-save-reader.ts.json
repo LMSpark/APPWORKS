@@ -23,17 +23,17 @@
         "draftId": {
           "type": "string"
         },
-        "expectedDraftVersion": {
-          "type": [
-            "null",
-            "string"
-          ]
-        },
         "requestKey": {
           "type": "string"
         },
         "requestDigest": {
           "type": "string"
+        },
+        "expectedDraftVersion": {
+          "type": [
+            "null",
+            "string"
+          ]
         },
         "contentDigest": {
           "type": "string"
@@ -45,16 +45,16 @@
       "required": [
         "projectId",
         "draftId",
-        "expectedDraftVersion",
         "requestKey",
         "requestDigest",
+        "expectedDraftVersion",
         "contentDigest",
         "authorId"
       ],
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.073Z",
+  "generatedAt": "2026-11-27T10:35:16.217Z",
   "models": {
     "Request": {
       "name": "Request",
@@ -75,17 +75,17 @@
               "writable": true
             },
             {
-              "name": "expectedDraftVersion",
-              "readable": true,
-              "writable": true
-            },
-            {
               "name": "requestKey",
               "readable": true,
               "writable": true
             },
             {
               "name": "requestDigest",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "expectedDraftVersion",
               "readable": true,
               "writable": true
             },

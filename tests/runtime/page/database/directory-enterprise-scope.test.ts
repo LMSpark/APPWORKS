@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   applicationRevision: 0,
 }))
 let http: DatabaseTableViewHttp, runtime: DataSpaceRuntimeApi, appRuntime: DataSpaceRuntimeApi
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return http},
   lowcodeApi: {readRequestScope: mocks.selectedScope, readAuthenticatedRequestScope: mocks.readAuthenticatedRequestScope,
     application: {get: mocks.application, get revision() {return mocks.applicationRevision}}, dataSpace: {design: mocks, get runtime() {return appRuntime}}},

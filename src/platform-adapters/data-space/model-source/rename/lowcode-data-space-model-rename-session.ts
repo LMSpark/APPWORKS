@@ -4,7 +4,15 @@
  * 边界：原DataView承担权限与批量保存；未知回执只回读，不重放数据库写入。
  */
 import {RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
-import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch} from '../data-space-definition-save'
+import * as SparkData from '@spark-appworks/spark-data'
+import {ScenarioDefinitionRecords, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
+import {isRecord} from '@spark-appworks/spark-utils'
+import {LowcodeDataSpaceArrayConfiguration} from '../array/lowcode-data-space-array-configuration'
+import {LowcodeDataSpaceViewFields} from '../../view-design/lowcode-data-space-view-fields'
+import {LowcodeDataSpaceModelRenameTools} from './lowcode-data-space-model-rename-tools'
+import type {SourceContractChange, SourceContractPlan} from '../source/lowcode-data-space-model-source-edit-session'
+import type {ArrayDefinitionChange} from '../array/lowcode-data-space-array-session'
+import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch, type DesignSessionCommandGate} from '../data-space-definition-save'
 import {LowcodeDataSpaceModelRenameReferences, type ModelNameChange} from './lowcode-data-space-model-rename-references'
 import {LowcodeDataSpaceModelDependencies} from '../model/lowcode-data-space-model-dependencies'
 
@@ -412,4 +420,200 @@ export function createModelRenameHandle(host: ModelRenameHost): ModelRenameHandl
     abandonNotApplied: () => modelRenameAbandonNotApplied(host),
     release: () => modelRenameRelease(host),
   }
+}
+
+export async function prepareDesignModelConfigurationChange(gate: DesignSessionCommandGate, input: Readonly<{modelId: string; before: string; after: string; arrayChange?: ArrayDefinitionChange; sourceChange?: SourceContractChange}>) {
+    const {modelId, before, after, arrayChange, sourceChange} = input
+    gate.assertOwner(); gate.assertMetadataClean()
+    const file = gate.file, text = file?.getText() ?? null, revision = file?.revision
+    const check = () => {
+      gate.assertOwner(); gate.assertMetadataClean()
+      for (const name of Object.keys(ScenarioDefinitionRecords.resources)) {
+        if (gate.metadataDataSet.getTable(name)?.viewList.some(view => view.mutating || view.requestState === SparkData.RequestState.Loading
+          || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())) throw new Error('请先处理定义视图草稿或查询')
+      }
+      const space = gate.metadataDataSet.getView('Base_DataSet')
+      if (space?.hasEditingChanges() || space?.dirtyTracking.hasPendingChanges() || gate.hasPendingModelCreate() || gate.hasPendingModelRemovals()
+        || [...gate.modelSources].some(([id, owner]) => (!sourceChange || id !== modelId) && owner.getState().pending)
+        || [...gate.modelEdits.values(), ...gate.fieldEdits.values(), ...gate.sourceInputs.values()].some(owner => owner.getState().status !== 'idle')) throw new Error('请先处理其他定义操作')
+      if (gate.file !== file || file?.isDirty || file?.revision !== revision || (file?.getText() ?? null) !== text
+        || file && file.saveStatus !== 'idle') throw new Error('场景配置已变化或尚未确认，请先处理配置')
+    }
+    check()
+    const config = file ? structuredClone((arrayChange ? LowcodeDataSpaceArrayConfiguration.rewrite(file.value, arrayChange) : file.value).toJSON()) : null, tables: string[] = []
+    const viewChanges: SourceContractPlan['viewChanges'] = []
+    if (config && isRecord(config['tables'])) for (const [name, value] of Object.entries(config['tables'])) {
+      if (!isRecord(value) || !isRecord(value['modelBinding'])) continue
+      const binding = value['modelBinding']
+      if (binding['modelId'] === modelId) {
+        if (binding['modelName'] !== before) throw new Error('场景模型身份与正式注册名不一致')
+        binding['modelName'] = after; tables.push(name)
+        if (sourceChange && isRecord(value['views'])) for (const [viewId, view] of Object.entries(value['views'])) {
+          if (!isRecord(view) || !Array.isArray(view['fieldProjection'])) continue
+          const original = sourceChange.previous()
+          if (!original) throw new Error(`${name}@${viewId} 原模型尚无数据字段，不能沿用已有固定投影`)
+          LowcodeDataSpaceViewFields.validateProjection(view, original, `${name}@${viewId}`)
+          for (const column of view['fieldProjection']) {
+            if (!isRecord(column)) continue
+            const field = sourceChange.after.fields.find(candidateField => candidateField.id === column['fieldId'])
+            if (!field || field.canonicalName !== column['resourceField'] || !field.output) throw new Error(`${name}@${viewId} 字段身份或输出发生变化，不能套用类型/主键迁移`)
+            const type = field.type || 'string'
+            if (column['type'] === type && column['primaryKey'] === field.primaryKey) continue
+            viewChanges.push({tableName: name, viewId, fieldId: field.id,
+              before: `类型 ${String(column['type'])}；主键 ${String(column['primaryKey'])}`,
+              after: `类型 ${type}；主键 ${String(field.primaryKey)}`})
+            column['type'] = type; column['primaryKey'] = field.primaryKey
+          }
+        }
+      } else if (binding['modelName'] === before || binding['modelName'] === after) throw new Error('场景存在其他同名模型绑定，请先处理')
+    }
+    const candidate = config && tables.length && JSON.stringify(config) !== JSON.stringify(file?.value.toJSON()) ? JSON.stringify(config) : text
+    if (candidate !== null) new ScenarioViewConfig(gate.targetId, candidate)
+    if (sourceChange) await gate.validateModelViewConfiguration(sourceChange.after, candidate === null ? undefined : new ScenarioViewConfig(gate.targetId, candidate), true)
+    if (await gate.previewRemoteViews() !== text) throw new Error('远端场景配置已变化，请重新打开')
+    const fieldNames = arrayChange ? LowcodeDataSpaceArrayConfiguration.names(arrayChange) : undefined
+    const tools = before !== after || fieldNames?.size
+      ? await LowcodeDataSpaceModelRenameTools.prepare({
+        dataSet: gate.metadataDataSet,
+        targetId: gate.targetId,
+        before,
+        after,
+        assertLive: () => gate.assertLive(),
+        ...(fieldNames !== undefined ? { fieldNames } : {}),
+      })
+      : undefined
+    check()
+    let owned = text
+    const commandViews = new Map<string, SparkData.DataView>(), signatures = new Map<SparkData.DataView, string>()
+    const signature = (view: SparkData.DataView) => JSON.stringify([view.queryContext, view.filterExpression, view.rows.map(row => {
+      const id = view.getPkKey(row)
+      if (id === undefined) throw new Error('定义查询行缺少主键')
+      return Object.entries(view.getEditingRow(id) ?? row).filter(([key]) => key !== '_pk' && key !== 'dataModelName').sort(([a], [b]) => a.localeCompare(b))
+    })])
+    const selectors = () => [...commandViews.values()].map(view => ({tableName: view.tableName, viewId: view.viewId}))
+    const assertCompletion = () => {
+      gate.assertOwner(); gate.assertMetadataClean()
+      for (const name of Object.keys(ScenarioDefinitionRecords.resources)) {
+        if (gate.metadataDataSet.getTable(name)?.viewList.some(view => ![...commandViews.values()].includes(view)
+          && (view.mutating || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()))) throw new Error('改名期间其他定义视图出现草稿，不能覆盖')
+      }
+      for (const [view, expected] of signatures) {
+        if (view.destroyed || view.mutating || view.requestState !== SparkData.RequestState.Loaded
+          || gate.metadataDataSet.getView(view.tableName, view.viewId) !== view || signature(view) !== expected) throw new Error('改名期间定义命令视图出现外来修改，不能覆盖')
+      }
+      if (gate.file !== file || (file?.getText() ?? null) !== owned) throw new Error('改名期间场景配置被其他编辑改变，不能覆盖')
+      const models = gate.metadataDataSet.getView('Base_DataModel'), row = models?.rows.find(item => item['rowid'] === modelId)
+      if (!models || !row || models.requestState !== SparkData.RequestState.Loaded || models.rows.length !== models.total || row['Name'] !== after
+        || models.fieldAccess(row, 'Name').read !== 'visible' || models.hasEditingChanges() || models.dirtyTracking.hasPendingChanges()) throw new Error('正式注册名未确认，不能保存场景绑定')
+    }
+    const stageDefinitions = async (nextText: string): Promise<void> => {
+      if (!file) return
+      const next = new ScenarioViewConfig(gate.targetId, nextText)
+      for (const [name, resource] of Object.entries(ScenarioDefinitionRecords.resources)) {
+        const previous = ScenarioDefinitionRecords.read(file.value, resource), candidateRows = ScenarioDefinitionRecords.read(next, resource)
+        const source = gate.metadataDataSet.getView(name, 'default')
+        if (!source || source.dataTable?.resourceId !== resource) throw new Error('正式定义资源缺失或已改变')
+        // 配置投影尚未进入SparkData.DataView，不含其计算主键；先按正式主键字段匹配，再从查询行取得实际主键。
+        const identity = (row: SparkData.DataRow) => JSON.stringify(source.pk.effectivePkFields.map(field => row[field]))
+        const candidates = new Map(candidateRows.map(row => [identity(row), row]))
+        if (previous.length !== candidates.size || previous.some(row => !candidates.has(identity(row)))) throw new Error('定义改名不能隐式增删模型或视图')
+        const updates = previous.flatMap(row => {
+          const rowIdentity = identity(row), candidateRow = candidates.get(rowIdentity)
+          if (!candidateRow) throw new Error('定义改名缺少原记录对应项')
+          const patch = Object.fromEntries([...new Set([...Object.keys(row), ...Object.keys(candidateRow)])]
+            .filter(key => key !== '_pk' && key !== 'dataModelName' && JSON.stringify(row[key]) !== JSON.stringify(candidateRow[key]))
+            .map(key => [key, candidateRow[key]]))
+          return Object.keys(patch).length ? [{rowIdentity, patch}] : []
+        })
+        if (!updates.length) continue
+        let view = commandViews.get(name)
+        if (view?.requestState !== SparkData.RequestState.Loaded) {
+          if (!view) {view = source.createQueryView(`modelDefinition:${modelId}`); commandViews.set(name, view)}
+          if (view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) throw new Error('定义查询已失效，未提交修改继续保留')
+          const result = await view.loadFromServer({allPages: true, maxRows: 50000})
+          if (!result.success || view.loadingError || view.queryContext['dataSpaceId'] !== gate.targetId) throw new Error('定义命令查询未完成')
+          signatures.set(view, signature(view))
+          assertCompletion()
+        }
+        for (const {rowIdentity, patch} of updates) {
+          const row = view.rows.find(value => identity(value) === rowIdentity), id = row && view.getPkKey(row)
+          if (id === undefined || row?.['dataSetId'] !== gate.targetId) throw new Error('修改定义不在本次查询结果内')
+          for (const [key, value] of Object.entries(patch)) view.updateEditingValue(id, key, value)
+        }
+        signatures.set(view, signature(view))
+      }
+    }
+    const submitDefinitions = async (): Promise<void> => {
+      assertCompletion()
+      try {
+        const result = await gate.metadataDataSet.saveChanges({views: selectors()})
+        if (!result.success) throw new Error(result.message ?? '模型已修改，定义提交尚未确认')
+        if (file && !file.isDirty && file.saveStatus === 'idle') owned = file.getText()
+      } finally {
+        if (file?.saveStatus === 'unknown' && file.getText() === file.submittedText) owned = file.getText()
+      }
+      assertCompletion()
+      if ([...commandViews.values()].some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())) throw new Error('定义还有未确认修改')
+    }
+    const adoptDefinitions = async (remote: string): Promise<void> => {
+      if (!file) return
+      await gate.adoptDefinitionViews({expectedRevision: file.revision, previewText: remote, discardViews: selectors()}, false)
+      owned = remote
+      for (const view of commandViews.values()) signatures.set(view, signature(view))
+      assertCompletion()
+    }
+    return {tables, tools: tools?.pageIds ?? [], references: tools?.changes ?? [], viewChanges, check,
+      assertCurrent: async () => {
+        check(); await tools?.assertCurrent()
+        if (sourceChange && await gate.previewRemoteViews() !== text) throw new Error('远端视图配置已变化，请重新预览来源合同')
+        check()
+      }, complete: async (reconcile: boolean) => {
+      assertCompletion()
+      if (file && candidate !== text && candidate !== null) {
+        let nextText = candidate
+        if (file.saveStatus === 'pending') throw new Error('场景文件仍在提交')
+        if (file.saveStatus === 'unknown') {
+          try {await submitDefinitions(); assertCompletion()}
+          catch (cause) {if (!reconcile || !(cause instanceof Error) || !cause.message.startsWith('SCENARIO_VIEW_CONFLICT:')) throw cause}
+        }
+        if (reconcile && (arrayChange || sourceChange)) {
+          const remote = await gate.previewRemoteViews()
+          assertCompletion()
+          if (remote === null || remote !== text && remote !== candidate) throw new Error('定义迁移期间远端配置已改变，请先核查冲突；不会重复替换字段')
+          if (remote !== file.savedText || file.saveStatus !== 'idle') {
+            await adoptDefinitions(remote)
+          }
+        } else if (reconcile) {
+          const remote = await gate.previewRemoteViews()
+          assertCompletion()
+          if (remote === null) throw new Error('远端场景配置已删除，请先处理该冲突')
+          const current = structuredClone(new ScenarioViewConfig(gate.targetId, remote).toJSON()), currentTables = current['tables']
+          if (!isRecord(currentTables)) throw new Error('远端场景模型配置无效')
+          for (const value of Object.values(currentTables)) {
+            if (!isRecord(value) || !isRecord(value['modelBinding'])) continue
+            const binding = value['modelBinding']
+            if (binding['modelId'] === modelId) {
+              if (binding['modelName'] !== before && binding['modelName'] !== after) throw new Error('远端模型绑定已指向其他注册名，不能覆盖')
+              binding['modelName'] = after
+            } else if (binding['modelName'] === before || binding['modelName'] === after) throw new Error('远端存在同名模型绑定，不能覆盖')
+          }
+          nextText = JSON.stringify(current)
+          if (remote !== file.savedText || file.saveStatus !== 'idle') {
+            await adoptDefinitions(remote)
+          }
+        }
+        if (file.getText() !== nextText) {
+          if (!reconcile && await gate.previewRemoteViews() !== text) throw new Error('远端场景配置已变化，保留原文供处理')
+          assertCompletion(); await stageDefinitions(nextText)
+        }
+        assertCompletion()
+        if ([...commandViews.values()].some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())) await submitDefinitions()
+        if (file.saveStatus !== 'idle' || file.isDirty) throw new Error('场景绑定保存尚未确认')
+      }
+      await tools?.complete(reconcile)
+      assertCompletion()
+      for (const view of commandViews.values()) view.dataTable?.destroyView(view.viewId)
+      commandViews.clear(); signatures.clear()
+      if (!sourceChange) await gate.refresh({deferDefinition: true})
+    }}
 }

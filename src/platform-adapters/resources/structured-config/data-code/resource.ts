@@ -3,7 +3,7 @@
  */
 import type {DataSet} from '@spark-appworks/spark-data'
 import { CodeInitializationClient, CodeExampleClient } from '@/platform-adapters/api'
-import {lowcodeApi,lowcodeHttp} from '../../../lowcode-runtime'
+import {lowcodeApi, lowcodeHttp} from '../../../lowcode-http'
 import {loadLowcodeRuntimeScenario} from '../../../data-space/lowcode-data-space-runtime'
 import {CodeInitializationWorkspace} from './initialization-workspace'
 import {CodeExampleWorkspace} from './example-workspace'

@@ -5,8 +5,9 @@
  * AI用途：视频号页面读取专用账号时复用本资源，表格消费命名视图和它自身的读取状态。
  */
 import type {DataRow, DataSet, DataSpaceRequestScope} from '@spark-appworks/spark-data'
-import type {HttpClientBase} from '@spark-appworks/spark-utils'
-import {requireRecord, unwrapAjaxResult} from '@/platform-adapters/api/platform/resources/shared/http-record-guards'
+import {requestAjaxResult, type HttpClientBase} from '@spark-appworks/spark-utils'
+import {LowcodeApiError} from '@/platform-adapters/api'
+import {requireRecord} from '@/platform-adapters/api/platform/resources/shared/http-record-guards'
 
 export const CHANNELS_ACCOUNTS_TABLE = 'WechatChannelsAccounts'
 const resource = {resourceType:'wechat-channels-account-read',resourceId:'mp-open.channels:accounts'}
@@ -58,9 +59,10 @@ export function bindWechatChannelsAccounts(input: ChannelAccountWorkspace): void
   view.bindQueryExecutor({localAggregates:false,async executeQuery() {
     assertCurrent()
     const headers = {...readScope().headers,'X-FormKey':scenarioId}
-    const response = await http.get<unknown>(path,undefined,{headers,retry:0,cache:false,meta:{rawEnvelope:true}})
+    const payload = await requestAjaxResult(http,{url:path,method:'GET',headers,retry:0,cache:false,meta:{rawEnvelope:true}},
+      {errorType:LowcodeApiError})
     assertCurrent()
-    const selected = projectAccounts(unwrapAjaxResult(response))
+    const selected = projectAccounts(payload)
     const rows = [...selected.values()]
     const canRead = (key:unknown, field:string):boolean => typeof key==='string'
       && Object.hasOwn(selected.get(key) ?? {},field)

@@ -2,7 +2,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {SparkData, type DataSet} from '@spark-appworks/spark-data'
 const state = vi.hoisted(() => ({load: vi.fn(), scope: vi.fn()}))
 vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime', () => ({loadLowcodeRuntimeScenario: state.load}))
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({lowcodeApi: {readRequestScope: state.scope}, lowcodeHttp: {}}))
+vi.mock('@/platform-adapters/lowcode-http', () => ({lowcodeApi: {readRequestScope: state.scope}, lowcodeHttp: {}}))
 import {LowcodeWorkflowDefinition} from '@/platform-adapters/resources/structured-config/workflow-definition/resource'
 import {LowcodeExcelImport} from '@/platform-adapters/resources/semi-structured/excel-import/resource'
 import {LowcodePdfInspect} from '@/platform-adapters/resources/semi-structured/pdf-inspect/resource'

@@ -53,24 +53,26 @@ export function configureLogicFixture(service:Readonly<{readSpaceDefinition:Mock
 /** 正式CRUD仍由ApiBackend确认存储；设计文件单独维护数组和回读，不能用发出请求代替保存成功。 */
 export class LogicViewHttp extends ApiBackend {
   beforeRead?: (request:RequestConfig)=>Promise<void>
-  protected override async executeRequest(request:RequestConfig):Promise<HttpResponse<unknown>>{
-    if(request.url==='/api/DataOperation/GetData')await this.beforeRead?.(request)
-    return super.executeRequest(request)
-  }
   posts: Array<{url: string; data: unknown}> = []
   logicDesigns: Record<string, unknown[]> = {}
   missingDesigns = new Set<string>()
-  override post<T>(url: string, data?: unknown, config?: Partial<RequestConfig>): Promise<T> {
-    this.posts.push({url, data})
-    if (url.includes('ViewData/GetView')) {
-      if (this.missingDesigns.has(String(config?.params?.['viewId'] ?? ''))) return Promise.resolve({Code: 1003, Message: '数据不存在', Result: null} as T)
-      return Promise.resolve({Code: 200, Result: structuredClone(this.logicDesigns[String(config?.params?.['viewId'] ?? '')] ?? [])} as T)
+  protected override async executeRequest(request:RequestConfig):Promise<HttpResponse<unknown>>{
+    if(request.url==='/api/DataOperation/GetData')await this.beforeRead?.(request)
+    const url = request.url ?? ''
+    if (url.includes('ViewData/')) {
+      this.posts.push({url, data: request.data})
+      if (url.includes('ViewData/GetView')) {
+        const viewId = String(request.params?.['viewId'] ?? '')
+        const missing = this.missingDesigns.has(viewId)
+        return {data: missing ? {Code: 1003, Message: '数据不存在', Result: null}
+          : {Code: 200, Result: structuredClone(this.logicDesigns[viewId] ?? [])}, status: 200, statusText: 'OK', headers: {}}
+      }
+      if (url.includes('ViewData/SaveView')) {
+        const payload = request.data as {viewId: string; data: unknown[]}
+        this.logicDesigns[payload.viewId] = structuredClone(payload.data)
+        return {data: {Code: 200, Result: '保存成功'}, status: 200, statusText: 'OK', headers: {}}
+      }
     }
-    if (url.includes('ViewData/SaveView')) {
-      const payload = data as {viewId: string; data: unknown[]}
-      this.logicDesigns[payload.viewId] = structuredClone(payload.data)
-      return Promise.resolve({Code: 200, Result: '保存成功'} as T)
-    }
-    return super.post<T>(url, data, config)
+    return super.executeRequest(request)
   }
 }

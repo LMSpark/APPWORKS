@@ -5,7 +5,7 @@
 import type {DataSet} from '@spark-appworks/spark-data'
 import { DATA_SPACE_DESIGN_FORM_KEY } from '@/platform-adapters/api'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
-import {lowcodeHttp} from '../../../lowcode-runtime'
+import {lowcodeHttp} from '../../../lowcode-http'
 import {LowcodeDataSpaceAssembler} from '../../../data-space/lowcode-data-space-assembler'
 import {attachServerConnectionTestViews, attachServerRegisterView} from '../dataset-extensions'
 import {applyDatabaseServerCatalogMetadata, DATABASE_SERVER_REGISTER_COLUMNS} from './catalog-metadata'

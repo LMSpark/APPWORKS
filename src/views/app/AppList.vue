@@ -41,7 +41,7 @@ AI用途：需要理解应用入口、平台视图或业务服务接线时，用
  */
 import { ref, shallowRef, onMounted, computed, onBeforeUnmount } from 'vue'
 import { isNavigationFailure, NavigationFailureType, useRouter } from 'vue-router'
-import { lowcodeApi, readLowcodePrincipal } from '@/platform-adapters/lowcode-runtime'
+import { lowcodeApi, readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
 import { buildApplicationRootPath, APPLICATION_CATALOG_PROJECT_ID } from '@/services/application-scope'
 import { isCommittedApplicationPage } from '@/services/project/project-shell'
 import { NativePageRuntimeSession } from '@spark-appworks/spark-app'

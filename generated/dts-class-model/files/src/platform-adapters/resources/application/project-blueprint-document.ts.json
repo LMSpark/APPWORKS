@@ -34,7 +34,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-23T08:03:43.931Z",
+  "generatedAt": "2026-12-02T06:57:55.692Z",
   "models": {
     "BlueprintDocumentCommand": {
       "name": "BlueprintDocumentCommand",

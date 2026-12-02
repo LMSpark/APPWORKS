@@ -5,7 +5,7 @@ import { PlatformAuthResource } from '@/platform-adapters/api'
 import {getPublicScenarioResource, resolveSystemScenarioResource} from '@/registries/system-scenario-registry'
 import {loadLowcodePublicScenario} from '@/platform-adapters/data-space/lowcode-public-scenario'
 import {createPlatformAuthBindings} from '@/platform-adapters/resources/system/platform-auth/runtime-bindings'
-import {lowcodeApi} from '@/platform-adapters/lowcode-runtime'
+import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 
 const resource = getPublicScenarioResource('platformLogin')
 const text = readFileSync(resource.path, 'utf8')

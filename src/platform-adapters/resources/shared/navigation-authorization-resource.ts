@@ -1,7 +1,21 @@
 import {DataSet, DataViewLocalQuery, type DataView, type QueryParams} from '@spark-appworks/spark-data'
-import {lowcodeApi, lowcodeNavigationAuthorization} from '@/platform-adapters/lowcode-runtime'
-import type {LowcodeNavigationAuthorizationContext, LowcodeNavigationAuthorizationEvidence,
-  LowcodeNavigationAuthorizationItem} from './navigation-authorization-wire'
+import {lowcodeApi, lowcodeHttp} from '@/platform-adapters/lowcode-http'
+import {createNavigationAuthorizationReader, type LowcodeNavigationAuthorizationContext,
+  type LowcodeNavigationAuthorizationEvidence, type LowcodeNavigationAuthorizationItem} from './navigation-authorization-wire'
+
+type NavigationAuthorizationReader = ReturnType<typeof createNavigationAuthorizationReader>
+
+let navigationAuthorizationReader: NavigationAuthorizationReader | undefined
+
+function readNavigationAuthorization(
+  ...args: Parameters<NavigationAuthorizationReader['readNavigationAuthorization']>
+): ReturnType<NavigationAuthorizationReader['readNavigationAuthorization']> {
+  navigationAuthorizationReader ??= createNavigationAuthorizationReader(lowcodeHttp)
+  return navigationAuthorizationReader.readNavigationAuthorization(...args)
+}
+
+/** 正式菜单授权的唯一 wire 读取器；首次读取时才绑定当前 HTTP，避免模块加载碰到尚未就绪的测试替身。 */
+export const lowcodeNavigationAuthorization = {readNavigationAuthorization}
 
 const TABLE_NAME = 'NavigationAuthorization'
 const COLUMNS = ['id', 'payload']

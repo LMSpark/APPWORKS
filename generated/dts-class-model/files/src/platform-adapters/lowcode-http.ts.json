@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/lowcode-http",
+    "sourcePath": "src/platform-adapters/lowcode-http.ts",
+    "sourceFile": "src/platform-adapters/lowcode-http.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/lowcode-http",
+    "jsdoc": "@module app:lowcode/lowcode-http\n职责：真实请求身份、会话与目录数据空间入口。\n边界：应用目录读取器由应用入口模块登记；本模块不导入目录或导航。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "LowcodePrincipal"
+    ]
+  },
+  "$defs": {
+    "LowcodePrincipal": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "LowcodePrincipal",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "username": {
+          "type": "string"
+        },
+        "displayName": {
+          "type": "string"
+        },
+        "enterpriseName": {
+          "type": "string"
+        },
+        "applicationId": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "userId",
+        "username",
+        "displayName",
+        "enterpriseName",
+        "applicationId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-02T06:57:55.690Z",
+  "models": {
+    "LowcodePrincipal": {
+      "name": "LowcodePrincipal",
+      "jsdoc": "当前真实登录身份与选中应用；未选中应用时 applicationId 为 null。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    userId: string;\n    username: string;\n    displayName: string;\n    enterpriseName: string;\n    applicationId: string | null;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    userId: string;\n    username: string;\n    displayName: string;\n    enterpriseName: string;\n    applicationId: string | null;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "userId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "username",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "displayName",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "enterpriseName",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "applicationId",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

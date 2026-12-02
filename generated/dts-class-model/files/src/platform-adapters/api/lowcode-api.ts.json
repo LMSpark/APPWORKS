@@ -84,6 +84,14 @@
           },
           "additionalProperties": false
         },
+        "method.registerCatalogReaders.params": {
+          "type": "object",
+          "properties": {
+            "readers": true
+          },
+          "additionalProperties": false
+        },
+        "method.registerCatalogReaders.return": true,
         "method.expireUnauthorizedRequest.params": {
           "type": "object",
           "properties": {
@@ -115,7 +123,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T20:52:02.635Z",
+  "generatedAt": "2026-12-02T06:57:55.657Z",
   "models": {
     "LowcodeApiOptions": {
       "name": "LowcodeApiOptions",
@@ -225,6 +233,23 @@
             }
           ],
           "methods": [
+            {
+              "name": "registerCatalogReaders",
+              "jsdoc": "把正式应用目录和导航根 DataView 读取器接到已创建的平台门面。",
+              "parameters": [
+                {
+                  "name": "readers",
+                  "type": {
+                    "type": "unknown",
+                    "name": "Parameters<LowcodePlatformApi['registerCatalogReaders']>[0]"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
             {
               "name": "expireUnauthorizedRequest",
               "jsdoc": "仅当返回 401 的派发请求仍归当前认证和应用时，使该会话失效。",

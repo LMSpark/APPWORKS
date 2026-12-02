@@ -1,12 +1,7 @@
 import { getDynamicRouter, getNavHomePath } from '@spark-appworks/spark-app'
 import { START_LOCATION, type RouteLocationNormalized, type NavigationGuardReturn, type RouteLocationPathRaw, type RouteLocationRaw, type Router } from 'vue-router'
-import {
-  activateLowcodeApplication,
-  enterLowcodeApplicationCatalog,
-  hasLowcodeSession,
-  lowcodeApi,
-  readLowcodePrincipal,
-} from '@/platform-adapters/lowcode-runtime'
+import { hasLowcodeSession, lowcodeApi, readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
+import { activateLowcodeApplication, enterLowcodeApplicationCatalog } from '@/platform-adapters/lowcode-application-entry'
 import {
   APPLICATION_CATALOG_PROJECT_ID,
   buildApplicationPath,

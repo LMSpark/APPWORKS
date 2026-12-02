@@ -168,7 +168,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T20:34:11.110Z",
+  "generatedAt": "2026-11-27T20:30:49.111Z",
   "models": {
     "ResultCacheRequest": {
       "name": "ResultCacheRequest",

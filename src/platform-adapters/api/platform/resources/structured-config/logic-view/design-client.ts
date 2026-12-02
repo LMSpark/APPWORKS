@@ -3,7 +3,7 @@
  * 职责：逻辑视图对象数组的 read/write（ViewData 合同），保存须有正式成功回执。
  */
 import {isRecord, type HttpClientBase} from '@spark-appworks/spark-utils'
-import {DesignResourceRejection, unwrapAjaxResult} from '../../shared/http-record-guards.js'
+import {DesignResourceRejection, requestDesignResult} from '../../shared/http-record-guards.js'
 import type {DataSpaceRequestScope} from '@spark-appworks/spark-data'
 
 export type LogicViewDesignPayload = Readonly<{viewId: string; data: unknown}>
@@ -45,7 +45,7 @@ export class LogicViewDesignClient {
     const scope = this.captureScope()
     let result: unknown
     try {
-      result = unwrapAjaxResult(await this.http.post<unknown>('/api/ViewData/GetView', undefined, {params: {viewId: id}, headers: scope.headers}))
+      result = await requestDesignResult(this.http, {url: '/api/ViewData/GetView', method: 'POST', params: {viewId: id}, headers: scope.headers})
       this.assertCurrent(scope)
     } catch (error) {
       this.assertCurrent(scope)
@@ -64,7 +64,7 @@ export class LogicViewDesignClient {
     if (!id) throw new Error('逻辑视图 viewId 不能为空')
     const data = parseLogicViewDesign(payload.data)
     const scope = this.captureScope()
-    const result = unwrapAjaxResult(await this.http.post<unknown>('/api/ViewData/SaveView', {viewId: id, data}, {headers: scope.headers}))
+    const result = await requestDesignResult(this.http, {url: '/api/ViewData/SaveView', method: 'POST', data: {viewId: id, data}, headers: scope.headers})
     this.assertCurrent(scope)
     if (result !== '保存成功') throw new Error('逻辑视图保存回执无效，须通过原保存入口核验结果')
   }

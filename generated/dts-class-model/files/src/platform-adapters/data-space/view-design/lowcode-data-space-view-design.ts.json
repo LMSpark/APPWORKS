@@ -7,9 +7,10 @@
     "sourceFile": "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design.ts",
     "packageName": "app",
     "modulePath": "platform-adapters/data-space/view-design/lowcode-data-space-view-design",
-    "jsdoc": "app 的 platform-adapters/data-space/view-design/lowcode-data-space-view-design 模块。\n导出 DtsTypeDeclarationModel symbol: ViewDesignAssembleInput, SessionLoadOptions, LowcodeDataSpaceDesignSession, LowcodeDataSpaceViewDesign（共 4 个 symbol）。",
+    "jsdoc": "app 的 platform-adapters/data-space/view-design/lowcode-data-space-view-design 模块。\n导出 DtsTypeDeclarationModel symbol: PageDataSpaceViewState, ViewDesignAssembleInput, SessionLoadOptions, LowcodeDataSpaceDesignSession, LowcodeDataSpaceViewDesign（共 5 个 symbol）。",
     "jsdocSource": "inferred",
     "symbols": [
+      "PageDataSpaceViewState",
       "ViewDesignAssembleInput",
       "SessionLoadOptions",
       "LowcodeDataSpaceDesignSession",
@@ -1659,7 +1660,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T23:47:42.000Z",
+  "generatedAt": "2026-12-02T06:57:55.687Z",
   "models": {
     "RuntimeDataSetPlanStatus": {
       "name": "RuntimeDataSetPlanStatus",
@@ -2447,7 +2448,6 @@
           "methods": [
             {
               "name": "saveMetadata",
-              "jsdoc": "提交本操作选定的元数据视图，并保留实际新派发批次的身份。",
               "parameters": [
                 {
                   "name": "intent",

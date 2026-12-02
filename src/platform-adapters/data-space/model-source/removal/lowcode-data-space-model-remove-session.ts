@@ -4,7 +4,10 @@
  * 边界：数据和权限仍归原DataView；不跨入独立功能标签体系改删配置。
  */
 import {RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
-import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch, type DataSpaceDefinitionSavePart} from '../data-space-definition-save'
+import * as SparkData from '@spark-appworks/spark-data'
+import {ScenarioDefinitionRecords, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
+import {isRecord} from '@spark-appworks/spark-utils'
+import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch, type DataSpaceDefinitionSavePart, type DesignSessionCommandGate} from '../data-space-definition-save'
 import {LowcodeDataSpaceModelRemoveReferences} from './lowcode-data-space-model-remove-references'
 import {LowcodeDataSpaceModelDependencies} from '../model/lowcode-data-space-model-dependencies'
 
@@ -455,4 +458,148 @@ export function createModelRemoveHandle(host: ModelRemoveHost): ModelRemoveHandl
     verify: () => modelRemoveVerify(host),
     discardNotApplied: () => modelRemoveDiscardNotApplied(host),
   }
+}
+
+export async function validateDesignModelRemoval(gate: DesignSessionCommandGate, modelId: string, views: readonly SparkData.DataView[]) {
+    gate.assertOwner(); gate.assertMetadataClean()
+    const file = gate.file, text = file?.getText() ?? null, revision = file?.revision
+    const layoutView = gate.metadataDataSet.getView('DataSpaceLayoutDefinition', 'default')
+    if (!layoutView || layoutView.dataTable?.resourceId !== ScenarioDefinitionRecords.resources.DataSpaceLayoutDefinition) throw new Error('布局定义视图缺失')
+    const assertLayoutClean = () => {
+      if (layoutView.dataTable?.viewList.some(view => view.mutating || view.requestState === SparkData.RequestState.Loading
+        || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())) throw new Error('请先处理布局草稿或查询，再删除模型')
+    }
+    const assertCurrent = () => {
+      gate.assertOwner(); gate.assertMetadataClean()
+      assertLayoutClean()
+      const space = gate.metadataDataSet.getView('Base_DataSet', 'default')
+      // 本操作暂存的删除也会被编辑owner看作pending；草稿由删除owner检查，这里只拦其他未决提交。
+      if (space?.hasEditingChanges() || space?.dirtyTracking.hasPendingChanges()
+        || [...gate.modelEdits.values(), ...gate.fieldEdits.values(), ...gate.sourceInputs.values()].some(owner => owner.getState().status !== 'idle')
+        || gate.hasPendingModelCreate() || gate.hasPendingModelSourceEdits()) throw new Error('请先处理其他定义操作，再删除模型')
+      if (gate.file !== file || file?.isDirty || file?.revision !== revision || (file?.getText() ?? null) !== text
+        || gate.viewState && gate.viewState.saveStatus !== 'idle') throw new Error('视图配置已变化或尚未确认，请先处理配置')
+    }
+    assertCurrent()
+    const config = file?.value.toJSON(), tables = config?.['tables']
+    const models = gate.metadataDataSet.getView('Base_DataModel', 'default')
+    const modelName = models?.rows.find(row => row['rowid'] === modelId)?.['Name']
+    if (isRecord(tables)) for (const [name, table] of Object.entries(tables)) {
+      if (isRecord(table) && isRecord(table['modelBinding']) && (table['modelBinding']['modelId'] === modelId
+        || typeof modelName === 'string' && table['modelBinding']['modelName'] === modelName)) throw new Error(`模型仍有视图绑定：${name}，请先解除并保存`)
+    }
+    const removedRelations = new Set(views.find(view => view.tableName === 'Base_DataModel_Relation')?.rows
+      .filter(row => row['parentModId'] === modelId || row['childModId'] === modelId).map(row => row['rowid']))
+    if (!file?.value.usesNativeResourceRelations && Array.isArray(config?.['resourceRelations']) && config['resourceRelations'].some(relation => isRecord(relation)
+      && removedRelations.has(relation['sourceRelationId']))) throw new Error('文件仍有来源关系扩展，请先解除并保存')
+    const remote = await gate.previewRemoteViews()
+    assertCurrent()
+    if (remote !== text) throw new Error('远端视图配置已变化，请重新打开后预览删除')
+    const layout = config?.['layout']
+    const hasLayout = isRecord(layout) && (isRecord(layout['modelPositions']) && Object.hasOwn(layout['modelPositions'], modelId)
+      || isRecord(layout['unboundEdges']) && Object.values(layout['unboundEdges']).some(edge => isRecord(edge) && (edge['source'] === modelId || edge['target'] === modelId)))
+    if (hasLayout) {
+      await layoutView.refresh()
+      if (layoutView.loadingError) throw layoutView.loadingError
+      assertCurrent()
+    }
+    const layoutRow = () => {
+      if (layoutView.destroyed || gate.metadataDataSet.getView(layoutView.tableName, layoutView.viewId) !== layoutView
+        || layoutView.queryContext['dataSpaceId'] !== gate.targetId || layoutView.requestState !== SparkData.RequestState.Loaded
+        || layoutView.rows.length !== 1 || layoutView.total !== 1 || layoutView.rows[0]?.['dataSetId'] !== gate.targetId) throw new Error('布局查询身份已变化')
+      const id = layoutView.getPkKey(layoutView.rows[0])
+      if (id === undefined) throw new Error('布局定义记录缺少主键')
+      const row = layoutView.getEditingRow(id)
+      if (!row) throw new Error('布局定义记录缺失')
+      return {id, row}
+    }
+    const layoutSignature = () => JSON.stringify(Object.entries(layoutRow().row).sort(([a], [b]) => a.localeCompare(b)))
+    let ownedLayout = hasLayout ? layoutSignature() : null
+    let ownedText = text
+    const assertCompletion = (): void => {
+      gate.assertLive(); gate.assertMetadataClean()
+      if (hasLayout && (layoutSignature() !== ownedLayout || layoutView.mutating
+        || layoutView.dataTable?.viewList.some(view => view !== layoutView && (view.mutating || view.requestState === SparkData.RequestState.Loading
+          || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())))) throw new Error('布局清理期间出现外来草稿或查询，不能覆盖')
+      if (gate.file !== file || gate.options.workspace.getScenarioViews(gate.targetId) !== file
+        || (file?.getText() ?? null) !== ownedText) throw new Error('布局清理期间文件或外来草稿已变化，不能覆盖')
+      for (const tableName of ['Base_DataModel', 'Base_DataModel_Field', 'Base_DataModel_Relation']) {
+        const view = views.find(item => item.tableName === tableName)
+        if (view?.requestState !== SparkData.RequestState.Loaded || gate.metadataDataSet.getView(tableName, view.viewId) !== view || view.mutating || view.rows.length !== view.total
+          || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) throw new Error('布局清理所需元数据已变化或仍有草稿')
+        if (view.rows.some(row => tableName === 'Base_DataModel' ? row['rowid'] === modelId
+          : tableName === 'Base_DataModel_Field' ? row['dataModelId'] === modelId : row['parentModId'] === modelId || row['childModId'] === modelId)) {
+          throw new Error('模型或从属定义仍存在，不能清理布局')
+        }
+      }
+    }
+    const refreshProjection = async (): Promise<void> => {
+      await gate.refresh({deferDefinition: true})
+    }
+    const submitLayout = async (): Promise<void> => {
+      assertCompletion()
+      try {
+        const result = await gate.metadataDataSet.saveChanges({views: [{tableName: layoutView.tableName, viewId: layoutView.viewId}]})
+        if (!result.success) throw new Error(result.message ?? '模型已删除，布局清理尚未确认')
+        if (file && !file.isDirty && file.saveStatus === 'idle') ownedText = file.getText()
+      } finally {
+        if (file?.saveStatus === 'unknown' && file.getText() === file.submittedText) ownedText = file.getText()
+      }
+      assertCompletion()
+      if (layoutView.hasEditingChanges() || layoutView.dirtyTracking.hasPendingChanges()) throw new Error('布局还有未确认修改')
+    }
+    const assertRemovedReferences = (value: ScenarioViewConfig): void => {
+      const candidate = value.toJSON(), candidateTables = candidate['tables']
+      if (isRecord(candidateTables) && Object.values(candidateTables).some(table => isRecord(table) && isRecord(table['modelBinding'])
+        && (table['modelBinding']['modelId'] === modelId || table['modelBinding']['modelName'] === modelName))) {
+        throw new Error('当前文件仍绑定已删除模型，请先修复配置后继续')
+      }
+      if (!value.usesNativeResourceRelations && Array.isArray(candidate['resourceRelations']) && candidate['resourceRelations'].some(relation => isRecord(relation)
+        && removedRelations.has(relation['sourceRelationId']))) throw new Error('当前文件仍引用已删除模型关系，请先修复配置后继续')
+    }
+    return {baseline: text, layout: hasLayout, assertCurrent, complete: async (reconcile: boolean) => {
+      assertCompletion()
+      if (!file || !hasLayout) return
+      if (file.saveStatus === 'pending') throw new Error('布局文件仍在提交，请等待完成')
+      if (file.saveStatus === 'unknown') {
+        try {
+          await submitLayout()
+          await refreshProjection(); return
+        } catch (error) {
+          if (!reconcile || !(error instanceof Error) || !error.message.startsWith('SCENARIO_VIEW_CONFLICT:')) throw error
+        }
+      }
+      if (reconcile) {
+        const currentRemote = await gate.previewRemoteViews()
+        assertCompletion()
+        if (currentRemote !== null) assertRemovedReferences(new ScenarioViewConfig(gate.targetId, currentRemote))
+        if (currentRemote !== file.savedText || file.saveStatus !== 'idle') {
+          await gate.adoptViews({expectedRevision: file.revision, previewText: currentRemote,
+            discardViews: [{tableName: layoutView.tableName, viewId: layoutView.viewId}]})
+          gate.assertLive()
+          if (currentRemote === null) {await refreshProjection(); return}
+          ownedText = currentRemote
+          ownedLayout = layoutSignature()
+          assertCompletion()
+        }
+      }
+      assertRemovedReferences(file.value)
+      const {id, row} = layoutRow()
+      if (isRecord(row['unboundEdges'])) {
+        const edges = Object.fromEntries(Object.entries(row['unboundEdges'])
+          .filter(([, edge]) => !isRecord(edge) || edge['source'] !== modelId && edge['target'] !== modelId))
+        if (Object.keys(edges).length !== Object.keys(row['unboundEdges']).length) layoutView.updateEditingValue(id, 'unboundEdges', edges)
+      }
+      if (isRecord(row['modelPositions']) && Object.hasOwn(row['modelPositions'], modelId)) {
+        const positions = {...row['modelPositions']}
+        Reflect.deleteProperty(positions, modelId)
+        layoutView.updateEditingValue(id, 'modelPositions', positions)
+      }
+      ownedLayout = layoutSignature()
+      assertCompletion()
+      if (layoutView.hasEditingChanges() || layoutView.dirtyTracking.hasPendingChanges()) await submitLayout()
+      assertCompletion()
+      if (file.isDirty || file.saveStatus !== 'idle') throw new Error('模型已删除，布局清理尚未确认')
+      await refreshProjection()
+    }}
 }

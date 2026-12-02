@@ -7,7 +7,7 @@
     "sourceFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
     "packageName": "app",
     "modulePath": "platform-adapters/data-space/runtime-data-set-plan-file",
-    "jsdoc": "@module app:lowcode/data-space/runtime-data-set-plan-file\n职责：通过 SPARK data FileResource DataView 发布数据空间独立 Runtime Dataset Plan。\n边界：只保存正式读取后的结构文件；不创建版本、不维护页面草稿、不承接业务 rows。\nAI用途：设计器 metadata 保存确认后，将同一空间 Plan 精确写入 DataSet 目录并回读。",
+    "jsdoc": "@module app:lowcode/data-space/runtime-data-set-plan-file\n职责：通过 SPARK data FileResource DataView 发布数据空间独立 Runtime Dataset Plan。设计会话的 Plan 状态、续办和落盘也在这里。\n边界：只保存正式读取后的结构文件；不创建版本、不维护页面草稿、不承接业务 rows。\nAI用途：设计器 metadata 保存确认后，将同一空间 Plan 精确写入 DataSet 目录并回读。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "PublishRuntimeDataSetPlanInput"
@@ -70,7 +70,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-26T13:09:04.572Z",
+  "generatedAt": "2026-12-02T06:57:55.685Z",
   "models": {
     "PublishRuntimeDataSetPlanInput": {
       "name": "PublishRuntimeDataSetPlanInput",

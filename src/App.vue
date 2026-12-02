@@ -138,7 +138,7 @@ import {
   lowcodeApi,
   lowcodeRequestHeaders,
   readLowcodePrincipal,
-} from '@/platform-adapters/lowcode-runtime'
+} from '@/platform-adapters/lowcode-http'
 import { resetAppProjectWorkspace } from '@/services/project/project-shell'
 import {
   registerShellNavRootListener,

@@ -9,10 +9,17 @@ import {ApiBackend} from '../../api-provider/api-provider.fixture'
 
 const service = vi.hoisted(() => ({readSpaceDefinition: vi.fn(), readModel: vi.fn(), readRequestScope: vi.fn(),readModelBatch:vi.fn(),readRelations:vi.fn(),createGateways:vi.fn()}))
 let http: ApiBackend, runtime: DataSpaceRuntimeApi
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({get lowcodeHttp() {return http},
-  createLowcodeProjectGateways:(...args:unknown[])=>service.createGateways(...args),lowcodeDesignFileUpload:undefined,createPageToolFilesIo:()=>({readText:()=>{throw Error('Unexpected tool file read')},writeText:()=>{throw Error('Unexpected tool file write')}}), lowcodeApi: {
+vi.mock('@/platform-adapters/lowcode-http', () => ({
+  get lowcodeHttp() {return http},
+  lowcodeDesignFileUpload:undefined,
+  lowcodeApi: {
   design:{},readRequestScope: service.readRequestScope, dataSpace: {design: service, get runtime() {return runtime}},
-}}))
+},
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+  createLowcodeProjectGateways:(...args:unknown[])=>service.createGateways(...args),
+  createPageToolFilesIo:()=>({readText:()=>{throw Error('Unexpected tool file read')},writeText:()=>{throw Error('Unexpected tool file write')}}),
+}))
 beforeEach(() => {
   vi.clearAllMocks()
   http = new ApiBackend(); http.primaryKeys['_Base_ParamList'] = 'parid'

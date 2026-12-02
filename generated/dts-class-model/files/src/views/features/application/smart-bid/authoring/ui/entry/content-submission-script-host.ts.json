@@ -173,35 +173,35 @@
                 "projectId": {
                   "type": "string"
                 },
-                "assertCurrent": {
-                  "type": "object",
-                  "title": "(() => void) & (() => void)"
-                },
-                "links": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "../../model/review/deadline/content-deadline-package-reconciliation.ts.json#/$defs/PackageLink"
-                  }
-                },
                 "requiredFields": {
                   "type": "array",
                   "items": {
                     "$ref": "../../model/review/deadline/content-deadline-field-reconciliation.ts.json#/$defs/Field"
                   }
                 },
+                "assertCurrent": {
+                  "type": "object",
+                  "title": "(() => void) & (() => void)"
+                },
                 "requiredMembers": {
                   "type": "array",
                   "items": {
                     "$ref": "../../model/review/deadline/content-deadline-package-reconciliation.ts.json#/$defs/RequiredMember"
                   }
+                },
+                "links": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "../../model/review/deadline/content-deadline-package-reconciliation.ts.json#/$defs/PackageLink"
+                  }
                 }
               },
               "required": [
                 "projectId",
-                "assertCurrent",
-                "links",
                 "requiredFields",
-                "requiredMembers"
+                "assertCurrent",
+                "requiredMembers",
+                "links"
               ],
               "additionalProperties": false
             },
@@ -1693,7 +1693,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-26T19:28:54.499Z",
+  "generatedAt": "2026-11-29T00:50:00.038Z",
   "models": {
     "Read": {
       "name": "Read",

@@ -15,7 +15,7 @@ const logicClient = (transport = http) => new LogicViewDesignClient(transport, {
 beforeEach(() => {http = new StructuredCatalogHttp({})})
 
 it('rejects a legacy Ajax business failure for every design write', async () => {
-  vi.spyOn(http, 'post').mockResolvedValue({Code: 500, Message: '明确拒绝保存', Result: null})
+  vi.spyOn(http, 'request').mockResolvedValue({Code: 500, Message: '明确拒绝保存', Result: null})
   const writes = [
     () => logicClient().write({viewId: 'V1', data: []}),
   ]
@@ -26,7 +26,7 @@ describe('LogicViewDesignClient', () => {
   it.each(['read', 'write'] as const)('rejects a late %s response after the application changes', async operation => {
     let scope = readScope()
     const target = new LogicViewDesignClient(http, {scenarioId: 'SPACE', readScope: () => scope})
-    http.post = async <T>(): Promise<T> => {
+    http.request = async <T>(): Promise<T> => {
       scope = {token: 'next', headers: {'X-AppId': 'OTHER'}}
       return {Code: 200, Result: operation === 'read' ? [] : '保存成功'} as T
     }
@@ -34,28 +34,28 @@ describe('LogicViewDesignClient', () => {
   })
   it('carries the current application and scenario on both read and write', async () => {
     const calls: Array<Partial<RequestConfig> | undefined> = []
-    http.post = async <T>(url: string, _data?: unknown, options?: Partial<RequestConfig>): Promise<T> => {
-      calls.push(options)
-      return {Code: 200, Result: url.endsWith('GetView') ? [] : '保存成功'} as T
+    http.request = async <T>(config: RequestConfig): Promise<T> => {
+      calls.push(config)
+      return {Code: 200, Result: String(config.url).endsWith('GetView') ? [] : '保存成功'} as T
     }
     await logicClient().read('V1'); await logicClient().write({viewId: 'V1', data: []})
     expect(calls).toHaveLength(2)
     for (const options of calls) expect(options?.headers).toMatchObject({'X-AppId': 'APP', 'X-FormKey': 'SPACE'})
   })
   it.each([{}, null, [null], [1]])('rejects a non-design-array write before sending: %j', async data => {
-    const post = vi.spyOn(http, 'post')
+    const request = vi.spyOn(http, 'request')
     await expect(client().write({viewId: 'V1', data})).rejects.toThrow('对象数组')
-    expect(post).not.toHaveBeenCalled()
+    expect(request).not.toHaveBeenCalled()
   })
   it('rejects an acknowledgement that does not prove SaveView completed', async () => {
-    vi.spyOn(http, 'post').mockResolvedValue({Code: 200, Result: false})
+    vi.spyOn(http, 'request').mockResolvedValue({Code: 200, Result: false})
     await expect(client().write({viewId: 'V1', data: []})).rejects.toThrow('回执')
   })
   const client = () => logicClient()
   it('read sends viewId as a query parameter', async () => {
     const calls: Array<{url: string; data: unknown; params: unknown}> = []
-    http.post = async (url: string, data?: unknown, config?: Partial<RequestConfig>) => {
-      calls.push({url, data, params: config?.params})
+    http.request = async (config: RequestConfig) => {
+      calls.push({url: String(config.url), data: config.data, params: config.params})
       return {Code: 200, Result: {data: [{Name: 'Orders', Fields: []}]}} as never
     }
     const payload = await client().read('V1')
@@ -64,30 +64,30 @@ describe('LogicViewDesignClient', () => {
     expect(calls).toEqual([{url: '/api/ViewData/GetView', data: undefined, params: {viewId: 'V1'}}])
   })
   it('rejects an empty viewId before requesting', async () => {
-    const post = vi.spyOn(http, 'post')
+    const request = vi.spyOn(http, 'request')
     await expect(client().read('  ')).rejects.toThrow('逻辑视图 viewId 不能为空')
-    expect(post).not.toHaveBeenCalled()
+    expect(request).not.toHaveBeenCalled()
   })
   it('write posts SaveView', async () => {
-    vi.spyOn(http, 'post').mockImplementation(async (url, data) => {http.posts.push({url, data}); return {Code: 200, Result: '保存成功'}})
+    vi.spyOn(http, 'request').mockImplementation(async config => {http.posts.push({url: String(config.url), data: config.data}); return {Code: 200, Result: '保存成功'}})
     await client().write({viewId: 'V1', data: []})
     const saved = http.posts.find(post => post.url.includes('SaveView'))
     expect(saved?.data).toEqual({viewId: 'V1', data: []})
   })
   it('rejects invalid read payload', async () => {
     const broken = new StructuredCatalogHttp({})
-    broken.post = async () => 0 as never
-    await expect(logicClient(broken).read('V1')).rejects.toThrow(/无效/)
+    broken.request = async () => 0 as never
+    await expect(logicClient(broken).read('V1')).rejects.toThrow('不是 AjaxResult')
   })
   it('treats a missing design file as a blank new design', async () => {
     const broken = new StructuredCatalogHttp({})
-    broken.post = async () => ({Code: 500, Message: '[500] [404] 文件不存在', Result: null}) as never
+    broken.request = async () => ({Code: 500, Message: '[500] [404] 文件不存在', Result: null}) as never
     const payload = await logicClient(broken).read('V1')
     expect(payload).toEqual({viewId: 'V1', data: []})
   })
   it('still rejects other business failures from GetView', async () => {
     const broken = new StructuredCatalogHttp({})
-    broken.post = async () => ({Code: 500, Message: '[500] 数据库连接失败', Result: null}) as never
+    broken.request = async () => ({Code: 500, Message: '[500] 数据库连接失败', Result: null}) as never
     await expect(logicClient(broken).read('V1')).rejects.toThrow('数据库连接失败')
   })
 })
@@ -115,10 +115,11 @@ it('edits, cancels and saves a real design array through the existing DataSet ow
   vi.spyOn(dataSet.getView('Base_DataViewList','editorTarget')!,'editActionState').mockReturnValue('enabled')
   let stored = [{Name: 'Orders', Fields: [{Name: 'id', IsOutput: 0}], ChildTables: [{Name: 'Lines', Fields: []}], custom: {keep: false}}]
   const writes: unknown[] = []
-  http.post = async <T>(url: string, data?: unknown): Promise<T> => {
+  http.request = async <T>(config: RequestConfig): Promise<T> => {
+    const url = String(config.url)
     if (url.endsWith('GetView')) return {Code: 200, Result: structuredClone(stored)} as T
-    writes.push(data)
-    stored = structuredClone((data as {data: typeof stored}).data)
+    writes.push(config.data)
+    stored = structuredClone((config.data as {data: typeof stored}).data)
     return {Code: 200, Result: '保存成功'} as T
   }
   const view = bindLogicDesign(dataSet)
@@ -140,7 +141,7 @@ it('edits, cancels and saves a real design array through the existing DataSet ow
 it('does not grant design editing or dispatch a file write without the original directory permission',async()=>{
   const dataSet=DataSet.fromJson({scenarioId:'SPACE',tables:{[LOGIC_VIEW_DESIGN_VIEW]:declaredLogicDesign()}});sets.push(dataSet)
   const writes:unknown[]=[]
-  http.post=async<T>(url:string,data?:unknown):Promise<T>=>{if(url.endsWith('GetView'))return {Code:200,Result:[]} as T;writes.push(data);return {Code:200,Result:'保存成功'} as T}
+  http.request=async<T>(config:RequestConfig):Promise<T>=>{const url=String(config.url);if(url.endsWith('GetView'))return {Code:200,Result:[]} as T;writes.push(config.data);return {Code:200,Result:'保存成功'} as T}
   const view=bindLogicDesign(dataSet);await view.refresh()
   expect(view.fieldAccess(view.rows[0]!,'designJson').write).toBe('denied')
   view.updateEditingValue('V1','designJson','[{"Name":"blocked"}]')

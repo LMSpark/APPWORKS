@@ -612,7 +612,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T23:47:42.000Z",
+  "generatedAt": "2026-11-23T07:04:03.680Z",
   "models": {
     "LowcodeRealtimeEvent": {
       "name": "LowcodeRealtimeEvent",

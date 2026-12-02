@@ -80,7 +80,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:31.684Z",
+  "generatedAt": "2026-11-27T15:10:59.991Z",
   "models": {
     "UnifiedValueBridgeOptions": {
       "name": "UnifiedValueBridgeOptions",

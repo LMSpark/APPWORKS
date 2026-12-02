@@ -254,7 +254,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T09:05:59.507Z",
+  "generatedAt": "2026-12-02T06:57:55.668Z",
   "models": {
     "LoadScenarioDataSetInput": {
       "name": "LoadScenarioDataSetInput",

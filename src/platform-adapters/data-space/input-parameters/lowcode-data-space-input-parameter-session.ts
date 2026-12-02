@@ -5,6 +5,7 @@
  */
 import {RequestState, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
+import type {DesignSessionCommandGate} from '../model-source/data-space-definition-save'
 
 export type ParameterEditStatus = 'idle' | 'pending' | 'unsubmitted' | 'unknown' | 'readback'
 /** baseline 是最近一次由正式读取或回读确认的 inputParams 原文；省略 expectedValue 的命令以它为乐观并发基线。 */
@@ -268,4 +269,21 @@ export async function inputParameterReload(host: InputParameterEditHost,
     if (readbackStarted) flow.verificationRequired = true
     throw error
   }
+}
+
+export function designInputParameterHost(gate: DesignSessionCommandGate) {
+    gate.assertInputParameterContext()
+    if (!gate.inputParameterHost) {
+      const view = gate.metadataDataSet.getView('Base_DataSet', 'default')
+      if (!view) throw new Error('DATA_SPACE_INPUT_PARAMETERS_CONTEXT: 缺少正式空间元数据视图')
+      gate.inputParameterHost = createInputParameterEditHost({view, targetId: gate.targetId,
+        assertCurrent: () => gate.assertInputParameterContext(), baseline: gate.inputParameterBaseline})
+    }
+    return gate.inputParameterHost
+}
+
+export function designInputParameterPendingFromView(gate: DesignSessionCommandGate) {
+    const view = gate.metadataDataSet.getView('Base_DataSet', 'default')
+    if (!view || gate.metadataDataSet.destroyed) return false
+    return view.dirtyTracking.hasPendingChanges(gate.targetId) || view.hasEditingChanges(gate.targetId)
 }

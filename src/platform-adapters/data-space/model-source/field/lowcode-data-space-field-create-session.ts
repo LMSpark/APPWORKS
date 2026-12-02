@@ -4,10 +4,12 @@
  * 边界：局部输入视图不授权或持久化；新增经原元数据 DataView 和 DataSet 提交。
  */
 import {buildDataViewKey, RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import type * as SparkData from '@spark-appworks/spark-data'
+import {isRecord} from '@spark-appworks/spark-utils'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {LowcodeDataSpaceFieldValue} from './lowcode-data-space-field-value'
 import {buildComputedFieldDefinition} from './computed-field-definition'
-import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyDataSpaceDefinitionCapture, verifyAndDiscardDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch} from '../data-space-definition-save'
+import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyDataSpaceDefinitionCapture, verifyAndDiscardDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch, type DesignSessionCommandGate} from '../data-space-definition-save'
 
 export type FieldCreateStatus = 'idle' | 'editing' | 'saving' | 'unknown' | 'readback' | 'different'
 
@@ -385,4 +387,49 @@ export function createFieldCreateHandle(host: FieldCreateHost): FieldCreateHandl
     abandonNotApplied: () => fieldCreateAbandonNotApplied(host),
     discardLocalChangesAndVerify: () => fieldCreateDiscardLocalChangesAndVerify(host),
   }
+}
+
+export async function validateDesignFieldCreation(gate: DesignSessionCommandGate, modelId: string, values: SparkData.DataRow) {
+    gate.assertOwner(); gate.assertMetadataClean()
+    const file = gate.file, text = file?.getText() ?? null, revision = file?.revision
+    const models = gate.metadataDataSet.getView('Base_DataModel', 'default'), fields = gate.metadataDataSet.getView('Base_DataModel_Field', 'default')
+    const row = models?.rows.find(item => item['rowid'] === modelId)
+    if (!models || !fields || !row || typeof row['Name'] !== 'string') throw new Error('新增字段所属模型不可确认')
+    const snapshot = () => JSON.stringify([models.rows, fields.rows.filter(item => !fields.dirtyTracking.isPendingCreate(fields.getPkKey(item) ?? ''))])
+    const baseline = snapshot()
+    const assertCurrent = () => {
+      gate.assertOwner(); gate.assertMetadataClean()
+      if (gate.file !== file || file?.isDirty || file?.revision !== revision || (file?.getText() ?? null) !== text
+        || file && file.saveStatus !== 'idle' || snapshot() !== baseline
+        || [...gate.fieldEdits.values()].some(owner => owner.getState().status !== 'idle')
+        || gate.hasPendingModelEdits() || gate.hasPendingModelRemovals() || gate.hasPendingModelCreate() || gate.hasPendingModelSourceEdits()
+        || [...gate.fieldCreates].some(([id, owner]) => id !== `default@${modelId}` && owner.getState().pending)) throw new Error('新增字段依赖配置或其他操作已变化')
+      for (const field of fields.rows) {
+        if (fields.dirtyTracking.isPendingCreate(fields.getPkKey(field) ?? '')) continue
+        if (['dataSetId', 'dataModelId', 'type'].some(key => fields.fieldAccess(field, key).read !== 'visible') || field['dataSetId'] !== gate.targetId) throw new Error('字段归属不可核验')
+      }
+    }
+    assertCurrent()
+    const formal = await gate.readModel({scenarioId: gate.targetId, modelId, modelName: row['Name']})
+    assertCurrent()
+    if (formal.id !== modelId || formal.metaName !== row['Name'] || formal.sourceName !== row['MetaName']) throw new Error('正式模型身份或来源已变化')
+    const originals = fields.rows.filter(field => field['dataModelId'] === modelId && field['type'] === 'dataModel')
+    if (formal.fields.length !== originals.length || originals.some(field => {
+      const matches = formal.fields.filter(item => item.id === field['rowid']), match = matches[0]
+      const alias = field['AsName'], canonicalName = typeof alias === 'string' && alias.length > 0 ? alias : field['Name']
+      return ['Name', 'AsName', 'IsOutput'].some(key => fields.fieldAccess(field, key).read !== 'visible') || matches.length !== 1 || !match
+        || match.name !== field['Name'] || match.canonicalName !== canonicalName || match.output !== (Number(field['IsOutput']) === 1)
+    })) throw new Error('正式字段定义已变化，请重新打开')
+    if (formal.fields.some(field => field.name === values['Name'])) throw new Error('字段名称已存在')
+    const outputName = typeof values['AsName'] === 'string' && values['AsName'].length > 0 ? values['AsName'] : values['Name']
+    if (formal.fields.some(field => field.canonicalName === outputName)) throw new Error('模型列名称与已有字段冲突')
+    const tables = file?.value.toJSON()['tables']
+    if (isRecord(tables)) for (const table of Object.values(tables)) {
+      if (isRecord(table) && isRecord(table['modelBinding']) && table['modelBinding']['modelId'] === modelId && Array.isArray(table['columns'])
+        && table['columns'].some(column => isRecord(column) && column['name'] === outputName && Object.hasOwn(column, 'computeExpression'))) throw new Error('模型列名称与本地计算字段冲突')
+    }
+    const remote = await gate.previewRemoteViews()
+    assertCurrent()
+    if (remote !== text) throw new Error('远端视图配置已变化，请重新打开')
+    return assertCurrent
 }

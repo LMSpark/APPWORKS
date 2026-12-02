@@ -340,7 +340,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-24T06:19:11.656Z",
+  "generatedAt": "2026-12-02T06:57:55.699Z",
   "models": {
     "RequestScope": {
       "name": "RequestScope",

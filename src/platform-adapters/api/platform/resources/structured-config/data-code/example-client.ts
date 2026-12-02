@@ -5,7 +5,7 @@
  */
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
 import type {DataSpaceRequestScope} from '@spark-appworks/spark-data'
-import {unwrapAjaxResult} from '../../shared/http-record-guards.js'
+import {requestDesignResult} from '../../shared/http-record-guards.js'
 
 export type CodeExampleNode=Readonly<{NodeNo:number;NodeType:number;CodeNodeDesignJson:string}>
 export type CodeExampleInput=Readonly<{busTableId:string;nodes:readonly CodeExampleNode[]}>
@@ -17,8 +17,8 @@ export class CodeExampleClient {
     const id=input.busTableId.trim(),scope=this.options.readScope(),token=scope.token,originalHeaders={...scope.headers}
     const scenario=this.options.scenarioId.trim()
     if(!id||!input.nodes.length||!scenario||!token.trim()||!originalHeaders['X-AppId']?.trim())throw new Error('编码示例缺少输入或执行身份')
-    const value=unwrapAjaxResult(await this.http.post<unknown>(`/api/Codeing/TestGetCodeString/${encodeURIComponent(id)}`,
-      {codeNodesList:input.nodes},{headers:{...originalHeaders,'X-FormKey':scenario}}))
+    const value=await requestDesignResult(this.http,{url:`/api/Codeing/TestGetCodeString/${encodeURIComponent(id)}`,method:'POST',
+      data:{codeNodesList:input.nodes},headers:{...originalHeaders,'X-FormKey':scenario}})
     const current=this.options.readScope()
     if(current.token!==token||JSON.stringify(current.headers)!==JSON.stringify(originalHeaders))throw new Error('SPARK_EXECUTION_SCOPE_STALE: 编码示例执行域已改变')
     if(typeof value!=='string')throw new Error('编码示例结果必须是字符串')

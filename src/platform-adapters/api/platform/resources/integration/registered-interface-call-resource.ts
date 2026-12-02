@@ -132,7 +132,7 @@ export class RegisteredInterfaceCallResource{
     let value:unknown
     try{
      value=await this.#client.requestResult({path:intent.request.path,method:'POST',params:intent.request.params,data:intent.request.data,
-      headers:readScope().headers,retry:0,onTransportAttempt:started=>{
+      headers:readScope().headers,retry:0,preserveHttpError:true,onTransportAttempt:started=>{
        if(!started)return
        guard()
        intent.assertRead()
@@ -140,7 +140,11 @@ export class RegisteredInterfaceCallResource{
       }})
     }catch(cause){
      if(!intent.attempt.isDispatched())throw cause
-     if(cause instanceof LowcodeApiError){intent.attempt.fail();throw cause}
+     // Code 0 表示本地无法确认服务回执。保留原派发，只有正式业务拒绝才结束为失败。
+     if(cause instanceof LowcodeApiError&&cause.code!==0){
+      intent.attempt.fail()
+      throw cause
+     }
      intent.attempt.unknown()
      throw new RegisteredInterfaceCallUnknown(`接口调用结果未知，不重新发送：${cause instanceof Error?cause.message:String(cause)}`,{cause})
     }

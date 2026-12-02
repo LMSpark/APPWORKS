@@ -17,12 +17,12 @@
       "type": "object",
       "title": "Scope",
       "properties": {
+        "scenarioId": {
+          "type": "string"
+        },
         "assertCurrent": {
           "type": "object",
           "title": "() => void"
-        },
-        "scenarioId": {
-          "type": "string"
         },
         "scopeRef": {
           "type": "string"
@@ -38,8 +38,8 @@
         }
       },
       "required": [
-        "assertCurrent",
         "scenarioId",
+        "assertCurrent",
         "scopeRef",
         "purposeRef",
         "rateOnly"

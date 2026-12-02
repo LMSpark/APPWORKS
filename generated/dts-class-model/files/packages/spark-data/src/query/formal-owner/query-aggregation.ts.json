@@ -8,7 +8,7 @@
     "packageName": "@spark-appworks/spark-data",
     "modulePath": "query/formal-owner/query-aggregation",
     "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-aggregation\n职责：校验既有ValueFun在GetData请求字段中的聚合适用范围。\n边界：复用单值函数解析；仅规范安全请求覆盖，不执行值函数、不改模型定义。",
-    "jsdocSource": "leading-jsdoc",
+    "jsdocSource": "source-file-jsdoc",
     "symbols": [
       "DataSpaceQueryAggregation"
     ]
@@ -80,7 +80,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.616Z",
+  "generatedAt": "2026-12-02T06:57:31.415Z",
   "models": {
     "DataSpaceAggregateField": {
       "name": "DataSpaceAggregateField",

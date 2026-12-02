@@ -56,13 +56,11 @@ import { preparePublishedContentAuthoringCall } from './views/features/applicati
 import {preparePublishedSmartBidPageCall} from './views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call'
 import { addLogTransport, isRecord } from '@spark-appworks/spark-utils'
 
-import {
-  hasLowcodeSession,
-  lowcodeApi,
-  readLowcodePageFiles,
-  resolveLowcodePageNavigationReceipt,
-  readLowcodeRuntimeNavigation,
-} from './platform-adapters/lowcode-runtime'
+import { hasLowcodeSession, lowcodeApi } from './platform-adapters/lowcode-http'
+// 模块加载即登记正式目录读取器；应用选择发生在路由守卫，不能等到导航守卫首次被调用。
+import './platform-adapters/lowcode-application-entry'
+import { readLowcodePageFiles } from './platform-adapters/lowcode-page-files'
+import { resolveLowcodePageNavigationReceipt, readLowcodeRuntimeNavigation } from './platform-adapters/lowcode-navigation'
 import { lowcodePlatformNavigation } from './platform-adapters/system-navigation'
 import {
   PLATFORM_PATH_PREFIX,

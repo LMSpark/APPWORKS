@@ -317,3 +317,6 @@ export type RuntimeDataSetPlanFile = Readonly<{
     }>>
   }>
 }>
+
+/** 运行数据集计划持久化的当前状态；由 spark-data 统一定义，页面与设计会话只引用。 */
+export type RuntimeDataSetPlanPersistStatus = 'idle' | 'unknown' | 'pending' | 'deferred' | 'retry'

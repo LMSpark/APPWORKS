@@ -373,6 +373,7 @@ export class PageToolPublication {
       if (snapshot.state === 'pending') {
         if (status.state === 'unknown' && status.fileName === versionName) {
           const verified = await fileView.verifySourceHistoryAttempt()
+          assertTarget()
           if (verified.state !== 'confirmed') throw new Error(`${versionName} 原文件回执仍待核验`)
         }
         snapshot = {version: snapshot.version, state: 'confirmed'}
@@ -385,6 +386,7 @@ export class PageToolPublication {
     } else {
       let capturedVersion: number | undefined
       const history=await fileView.createSourceVersion(attempt=>{
+        assertTarget()
         if (typeof attempt.version !== 'number' || !Number.isSafeInteger(attempt.version) || attempt.version < 1
           || attempt.fileName !== formatFileSnapshotName(attempt.version, fileName)) throw new Error('原快照版本身份无效')
         capturedVersion = attempt.version
@@ -464,6 +466,7 @@ export class PageToolPublication {
       const shaValue = await sha256(text)
       let capturedVersion: number | undefined
       const history = await fileView.createSourceVersion(attempt => {
+        assertTarget()
         if (typeof attempt.version !== 'number' || !Number.isSafeInteger(attempt.version) || attempt.version < 0
           || attempt.fileName !== formatFileSnapshotName(attempt.version, 'pagedata.json')) throw new Error('场景原快照版本身份无效')
         capturedVersion = attempt.version

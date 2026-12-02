@@ -69,9 +69,30 @@
         "targets"
       ],
       "additionalProperties": false
+    },
+    "ReportReadback": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "ReportReadback",
+      "properties": {
+        "views": {
+          "type": "array",
+          "items": {
+            "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          }
+        },
+        "scope": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "views",
+        "scope"
+      ],
+      "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-27T11:49:31.584Z",
+  "generatedAt": "2026-11-29T02:53:22.366Z",
   "models": {
     "ReportSaveTarget": {
       "name": "ReportSaveTarget",
@@ -129,6 +150,35 @@
             },
             {
               "name": "targets",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "ReportReadback": {
+      "name": "ReportReadback",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    views: readonly DataView[];\n    scope: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    views: readonly DataView[];\n    scope: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "views",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "scope",
               "readable": true,
               "writable": false
             }

@@ -241,8 +241,8 @@ function parseEnterprise(
  */
 export class LowcodePlatformApi {
   private readonly client: LowcodeClient
-  private readonly readApplicationById: LowcodePlatformApiOptions['readApplicationById']
-  private readonly readNavigationRootId: LowcodePlatformApiOptions['readNavigationRootId']
+  private readApplicationById: LowcodePlatformApiOptions['readApplicationById']
+  private readNavigationRootId: LowcodePlatformApiOptions['readNavigationRootId']
   private authenticationIntent = 0
   private authenticationTransitionPending = false
   private refreshRequest: SessionRefreshRequest | null = null
@@ -257,12 +257,27 @@ export class LowcodePlatformApi {
     this.readNavigationRootId = options.readNavigationRootId
   }
 
+  /** 宿主在目录模块完成初始化后登记正式 DataView 读取器；重复登记即失败，避免两套目录并存。 */
+  public registerCatalogReaders(readers: Readonly<{
+    readApplicationById: NonNullable<LowcodePlatformApiOptions['readApplicationById']>
+    readNavigationRootId: NonNullable<LowcodePlatformApiOptions['readNavigationRootId']>
+  }>): void {
+    if (this.readApplicationById !== undefined || this.readNavigationRootId !== undefined) {
+      throw new Error('LOWCODE_CATALOG_READERS_REGISTERED: 正式目录读取器已登记')
+    }
+    this.readApplicationById = readers.readApplicationById
+    this.readNavigationRootId = readers.readNavigationRootId
+  }
+
   public readonly session: LowcodeSessionStore
   public readonly application: LowcodeApplicationStore
 
   /** 企业域登录；响应须含 userinfo、entinfo、token、refreshToken、expire、refreshExpire，成功后清空应用上下文。 */
   public async login(credentials: LowcodeLoginCredentials): Promise<LowcodeSession> {
     const fence = this.beginAuthenticationTransition()
+    const assertCurrent = (): void => {
+      if (!this.isAuthenticationCurrent(fence)) throw new LowcodeApiError(409, '登录操作已失效')
+    }
     try {
       const result = await this.client.requestResult({
         path: '/api/LoginAuthority/UserLoginByEnt',
@@ -273,10 +288,9 @@ export class LowcodePlatformApi {
           entName: credentials.enterpriseName,
         },
         authenticated: false,
+        onTransportAttempt: started => { if (started) assertCurrent() },
       })
-      if (!this.isAuthenticationCurrent(fence)) {
-        throw new LowcodeApiError(409, '登录操作已失效')
-      }
+      assertCurrent()
       if (!isRecord(result)) throw new LowcodeApiError(0, '登录 Result 不是对象')
 
       const userInfo = readRequiredRecord(result, 'userinfo', '登录响应')
@@ -393,6 +407,11 @@ export class LowcodePlatformApi {
   }
 
   private async performRefresh(fence: AuthenticationFence, session: LowcodeSession): Promise<LowcodeSession> {
+    const assertCurrent = (): void => {
+      if (!this.isAuthenticationCurrent(fence) || this.session.get() !== session) {
+        throw new LowcodeApiError(409, '刷新操作已失效')
+      }
+    }
     const result = await this.client.requestResult({
       path: '/api/LoginAuthority/refresh',
       method: 'POST',
@@ -401,10 +420,9 @@ export class LowcodePlatformApi {
         Authorization: bearer(session.accessToken),
         'X-Authorization': bearer(session.refreshToken),
       },
+      onTransportAttempt: started => { if (started) assertCurrent() },
     })
-    if (!this.isAuthenticationCurrent(fence) || this.session.get() !== session) {
-      throw new LowcodeApiError(409, '刷新操作已失效')
-    }
+    assertCurrent()
     if (!isRecord(result)) throw new LowcodeApiError(0, '刷新 Result 不是对象')
 
     const refreshed: LowcodeSession = {
@@ -429,6 +447,9 @@ export class LowcodePlatformApi {
           method: 'GET',
           headers: { Authorization: bearer(session.accessToken) },
           authenticated: false,
+          onTransportAttempt: started => {
+            if (started && !this.isAuthenticationCurrent(fence)) throw new LowcodeApiError(409, '退出操作已失效')
+          },
         })
       }
     } finally {

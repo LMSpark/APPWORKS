@@ -39,7 +39,7 @@ vi.mock('@/services/project/enterprise-landing', () => ({EnterpriseDefaultApplic
 vi.mock('@/platform-adapters/resources/application/project-blueprint-document', () => ({
   submitBlueprintDocument: (...args: unknown[]) => pageMocks.submitDocument(...args),
 }))
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return api.state.http},
   lowcodeApi: {
     readRequestScope: (...args: unknown[]) => api.service.readRequestScope(...args),
@@ -50,12 +50,14 @@ vi.mock('@/platform-adapters/lowcode-runtime', () => ({
     uploadWorkingText: async () => {throw new Error('应用管理页不写场景文件')},
     uploadTextVersion: async () => {throw new Error('应用管理页不写场景版本')},
   },
+  readLowcodePrincipal: () => ({applicationId: 'APP'}),
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {
     readScope: () => 'scope',
     readText: async (id: string) => pagedata[id] ?? null,
     writeText: async () => {throw new Error('应用管理页不写场景文件')},
   }}),
-  readLowcodePrincipal: () => ({applicationId: 'APP'}),
 }))
 
 const {default: ApplicationManagerPage} = await import('@/views/features/application/application-manager/ui/application-manager-page.vue')
@@ -335,7 +337,7 @@ describe('application manager restored with standard components and formal DataV
   })
 
 
-  it.each(['normal','current-value-changed','current-value-unreadable','query-rejected','scope-replaced'] as const)
+  it.each(['normal','current-value-changed','current-value-unreadable','query-rejected','scope-replaced','hidden-key','masked-key'] as const)
   ('verifies the original app URL once and does not post again for %s',async mode=>{
     const {wrapper,view}=await open()
     rowButtonFor(wrapper,'needle description','编辑').click()
@@ -355,6 +357,8 @@ describe('application manager restored with standard components and formal DataV
         row['WebUrl']='/changed-after-write'
       }
       if(mode==='current-value-unreadable')http.hiddenFieldsById={[table]:{'APP-1':['WebUrl']}}
+      if(mode==='hidden-key')http.hiddenFieldsById={[table]:{'APP-1':['rowid']}}
+      if(mode==='masked-key')http.maskedFields={[table]:['rowid']}
       if(mode==='query-rejected')http.failNextTable=table
       if(mode==='scope-replaced')api.service.readRequestScope.mockReturnValue({token:'replacement',headers:{'X-AppId':'APP'}})
     }
@@ -386,6 +390,7 @@ describe('application manager restored with standard components and formal DataV
       return
     }
     http.hiddenFieldsById={}
+    http.maskedFields={}
     const row=http.records['Base_AppSystemList']?.find(row=>row['rowid']==='APP-1')
     if(!row)throw Error('Expected original app for current readback')
     row['WebUrl']='/new-runtime-route'
@@ -396,7 +401,8 @@ describe('application manager restored with standard components and formal DataV
     expect(bodyText()).not.toContain('编辑应用系统')
   })
 
-  it('defers the portal after recovering a lost URL receipt until the independent readback succeeds', async () => {
+  it.each(['changed-value','hidden-key','masked-key'] as const)
+  ('defers the portal after recovering a lost URL receipt with %s until the independent readback succeeds', async mode => {
     const {wrapper,view,dataSet}=await open()
     rowButtonFor(wrapper,'needle description','编辑').click()
     await settle()
@@ -415,7 +421,9 @@ describe('application manager restored with standard components and formal DataV
     const reconcile=vi.spyOn(dataset,'verifySaveJournalAndRead').mockImplementationOnce(async options=>{
       const result=await verify(options)
       expect(result.journal.views).toContainEqual(expect.objectContaining({viewId:'form',ids:['APP-1'],state:'applied'}))
-      row['WebUrl']='/changed-after-original-verification'
+      if(mode==='changed-value')row['WebUrl']='/changed-after-original-verification'
+      if(mode==='hidden-key')http.hiddenFieldsById={'Base_AppSystemList':{'APP-1':['rowid']}}
+      if(mode==='masked-key')http.maskedFields={'Base_AppSystemList':['rowid']}
       return result
     })
     await click('核验原提交')
@@ -425,6 +433,8 @@ describe('application manager restored with standard components and formal DataV
     expect(defaultApp.save).not.toHaveBeenCalled()
     expect(bodyText()).toContain('站点运行地址回读未确认')
     row['WebUrl']='/new-runtime-route'
+    http.hiddenFieldsById={}
+    http.maskedFields={}
     await click('核验运行地址')
     expect(http.saves).toHaveLength(1)
     expect(defaultApp.save).toHaveBeenCalledExactlyOnceWith('APP-1')

@@ -124,12 +124,12 @@
         },
         "method.save.return": {
           "type": "object",
-          "title": "Promise<import(\"@spark-appworks/spark-data\").CrudResult<import(\"@spark-appworks/spark-data\").DataSetSaveChangesResult>>"
+          "title": "Promise<CrudResult<DataSetSaveChangesResult>>"
         }
       }
     }
   },
-  "generatedAt": "2026-11-23T09:15:58.253Z",
+  "generatedAt": "2026-11-29T00:49:59.976Z",
   "models": {
     "Options": {
       "name": "Options",
@@ -274,8 +274,14 @@
                 "name": "Promise",
                 "typeArguments": [
                   {
-                    "type": "unknown",
-                    "name": "import(\"@spark-appworks/spark-data\").CrudResult<import(\"@spark-appworks/spark-data\").DataSetSaveChangesResult>"
+                    "type": "reference",
+                    "name": "CrudResult",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "DataSetSaveChangesResult"
+                      }
+                    ]
                   }
                 ]
               }

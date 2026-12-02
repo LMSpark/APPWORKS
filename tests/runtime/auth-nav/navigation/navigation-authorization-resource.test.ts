@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {DataSet, RequestState} from '@spark-appworks/spark-data'
-import {lowcodeApi, lowcodeNavigationAuthorization} from '@/platform-adapters/lowcode-runtime'
-import {readNavigationAuthorizationDataView} from '@/platform-adapters/resources/shared/navigation-authorization-resource'
+import {lowcodeApi} from '@/platform-adapters/lowcode-http'
+import {lowcodeNavigationAuthorization, readNavigationAuthorizationDataView} from '@/platform-adapters/resources/shared/navigation-authorization-resource'
 
 const executionAppId = 'EXEC-APP'
 const executionRootId = 'EXEC-ROOT'

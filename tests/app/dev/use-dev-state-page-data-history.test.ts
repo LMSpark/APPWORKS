@@ -23,7 +23,7 @@ vi.mock('@/services/sse-events', async importOriginal => ({
 }))
 
 const { httpGet, httpPost, httpPut, httpRequestFull, httpClearCache, httpInterceptors, readModels, previewLoad, previewCalls, savedVersions,
-  scenarioVersions, scenarioCreateCalls, loseScenarioReceipt, designVersions, designWorking, readPlan, assemblePlan } = vi.hoisted(() => ({
+  scenarioVersions, scenarioCreateCalls, loseScenarioReceipt, designVersions, designWorking, readPlan, assemblePlan, beforePublicationSnapshot, beforePublicationVersionRead } = vi.hoisted(() => ({
   httpGet: vi.fn(),
   readModels: vi.fn(),
   previewLoad: vi.fn(),
@@ -36,6 +36,8 @@ const { httpGet, httpPost, httpPut, httpRequestFull, httpClearCache, httpInterce
   loseScenarioReceipt: new Set<string>(),
   designVersions: new Map<string,string>(),
   designWorking: new Map<string,string>(),
+  beforePublicationSnapshot:vi.fn<(fileName:string)=>Promise<void>>(),
+  beforePublicationVersionRead:vi.fn<(fileName:string)=>Promise<void>>(),
   httpPost: vi.fn(),
   httpPut: vi.fn(),
   httpRequestFull: vi.fn(),
@@ -150,7 +152,7 @@ vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime', async impor
   },
 }))
 
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeHttp: {
     get: httpGet,
     post: httpPost,
@@ -168,6 +170,8 @@ vi.mock('@/platform-adapters/lowcode-runtime', () => ({
     design:{readTextFile: ({fileName}: {fileName: string}) => readPlan(fileName)},
     platform: {},
   },
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
   createLowcodeProjectGateways: () => ({
     pageFiles: {
       saveFileContent: async (pageId: string, fileName: string, content: string) => {await httpPut(`designfile:homepage/${pageId}/${fileName}`, {content})},
@@ -191,6 +195,7 @@ vi.mock('@/platform-adapters/lowcode-runtime', () => ({
       },
       createVersion:async(command: {scenarioId:string;version:number;text:string;
         onAttempt(attempt: {scenarioId:string;scope:string;version:number;fileName:string;text:string;resourceId:string}):void})=>{
+        await beforePublicationSnapshot('pagedata.json')
         command.onAttempt({scenarioId:command.scenarioId,scope:'scope',version:command.version,
           fileName:`${command.version}__pagedata.json`,text:command.text,resourceId:`scenario:${command.scenarioId}`})
         const versions=scenarioVersions.get(command.scenarioId)??new Map<number,string>()
@@ -225,15 +230,18 @@ vi.mock('@/platform-adapters/lowcode-runtime', () => ({
     },
     restoreWorkingFile:async(command:{appId:string;pageId:string;fileName:string;text:string})=>
       httpPut(`designfile:${command.appId}/${command.pageId}/${command.fileName}`,{content:command.text}),
-    listVersions:async({appId,pageId,customPath,fileName}:{appId:string;pageId?:string;customPath:string;fileName:string})=>
-      [...designVersions.entries()].filter(([key])=>key.startsWith(`${appId}/${pageId??customPath}/versions/${fileName}/`)).map(([key])=>({
+    listVersions:async({appId,pageId,customPath,fileName}:{appId:string;pageId?:string;customPath:string;fileName:string})=>{
+      await beforePublicationSnapshot(fileName)
+      return [...designVersions.entries()].filter(([key])=>key.startsWith(`${appId}/${pageId??customPath}/versions/${fileName}/`)).map(([key])=>({
         version:Number(key.split('/').at(-1)),fileName:`${key.split('/').at(-1)}__${fileName}`,lastModified:null,
-      })),
+      }))},
     uploadVersion:async({appId,customPath,fileName,version,text}:{appId:string;customPath:string;fileName:string;version:number;text:string})=>{
       designVersions.set(`${appId}/${customPath}/versions/${fileName}/${version}`,text)
     },
-    readVersion:async({appId,customPath,fileName,version}:{appId:string;customPath:string;fileName:string;version:number})=>
-      designVersions.get(`${appId}/${customPath}/versions/${fileName}/${version}`)??null,
+    readVersion:async({appId,customPath,fileName,version}:{appId:string;customPath:string;fileName:string;version:number})=>{
+      await beforePublicationVersionRead(fileName)
+      return designVersions.get(`${appId}/${customPath}/versions/${fileName}/${version}`)??null
+    },
     remove:async()=>{},
   }),
 }))
@@ -1493,6 +1501,95 @@ describe('tool and shared scenario editing owners',()=>{
      first.wrapper.unmount()
     }
    })
+
+  it.each(['rule.json','script.js','style.css','pagedata.json','publication-manifest.json'] as const)(
+   'stops a %s publication snapshot when its panel closes during allocation', async fileName=>{
+    configurePagedataAssembly()
+    const {page,state,save,wrapper}=await openPublication('[]')
+    let entered:()=>void=()=>{}
+    let release:()=>void=()=>{}
+    const allocated=new Promise<void>(resolve=>{entered=resolve})
+    const allowDispatch=new Promise<void>(resolve=>{release=resolve})
+    beforePublicationSnapshot.mockImplementation(async (candidate:string)=>{
+     if(candidate!==fileName)return
+     entered()
+     await allowDispatch
+    })
+    let closed=false
+    try {
+     page.actions.value.saveDelivery()
+     await allocated
+     const versionsBefore=new Map(designVersions)
+     const scenariosBefore=scenarioCreateCalls.length
+     expect(state.blueprintPageRuntime.value?.isLoaded).toBe(true)
+     wrapper.unmount()
+     closed=true
+     release()
+     await vi.waitFor(()=>expect(state.statusMessages.value.map(message=>message.text).join('\n')).toContain('交付目标已切换'))
+     expect(state.blueprintPageRuntime.value?.isLoaded).toBe(true)
+     expect(designVersions).toEqual(versionsBefore)
+     expect(scenarioCreateCalls).toHaveLength(scenariosBefore)
+     expect(save).not.toHaveBeenCalled()
+     expect(savedVersions.get('orders-page-node')).toBeUndefined()
+    }finally{
+     release()
+     if(!closed)wrapper.unmount()
+     beforePublicationSnapshot.mockReset()
+    }
+   },
+  )
+
+  it('retains an original snapshot in the publication journal if the panel closes during readback', async()=>{
+   configurePagedataAssembly()
+   const {page,state,save,wrapper}=await openPublication('[]')
+   const ruleView=await state.loadPageToolFileDataView({pageId:'orders-page',fileName:'rule.json'})
+   const messages=()=>state.statusMessages.value.map(message=>message.text).join('\n')
+   let entered:()=>void=()=>{}
+   let release:()=>void=()=>{}
+   const reading=new Promise<void>(resolve=>{entered=resolve})
+   const allowReadback=new Promise<void>(resolve=>{release=resolve})
+   let unmount=()=>wrapper.unmount()
+   try {
+    beforePublicationVersionRead.mockRejectedValueOnce(new Error('fixture lost original rule readback'))
+    page.actions.value.saveDelivery()
+    await vi.waitFor(()=>expect(messages()).toContain('fixture lost original rule readback'))
+    expect(ruleView.getSourceHistoryStatus()).toMatchObject({state:'unknown',version:1})
+    expect([...designVersions.values()]).toEqual(['[]'])
+    const key=sessionStorage.key(0)
+    if(!key)throw Error('Missing original publication journal')
+    const retained=sessionStorage.getItem(key)
+    expect(retained).toContain('"rule.json":{"version":1,"state":"pending"}')
+    let ruleReads=0
+    beforePublicationVersionRead.mockImplementation(async fileName=>{
+     if(fileName!=='rule.json'||++ruleReads!==2)return
+     entered()
+     await allowReadback
+    })
+    page.actions.value.saveDelivery()
+    await reading
+    unmount()
+    unmount=()=>{}
+    release()
+    await vi.waitFor(()=>expect(messages()).toContain('交付目标已切换'))
+    expect(ruleView.getSourceHistoryStatus()).toMatchObject({state:'confirmed',version:1})
+    expect(sessionStorage.getItem(key)).toBe(retained)
+    expect([...designVersions.values()]).toEqual(['[]'])
+    expect(save).not.toHaveBeenCalled()
+    let reopenedPage!: ReturnType<typeof usePageDesign>
+    const reopened=mount(defineComponent({setup(){reopenedPage=usePageDesign(state);return ()=>h('div')}}))
+    unmount=()=>reopened.unmount()
+    reopenedPage.actions.value.saveDelivery()
+    await vi.waitFor(()=>expect(messages()).toContain('发布指针已一次切换并读回'))
+    expect([...designVersions.keys()].filter(path=>path.includes('/versions/rule.json/'))).toEqual([
+     'homepage/homepage/orders-page/versions/rule.json/1',
+    ])
+    expect(save).toHaveBeenCalledOnce()
+   }finally{
+    release()
+    unmount()
+    beforePublicationVersionRead.mockReset()
+   }
+  })
 
   it('stops before writing when the captured tool changes during assembly', async () => {
    const {page, state, save, wrapper} = await openPublication('[]')

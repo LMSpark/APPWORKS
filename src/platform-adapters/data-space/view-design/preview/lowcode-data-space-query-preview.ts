@@ -6,7 +6,9 @@
  */
 import * as SparkData from '@spark-appworks/spark-data'
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
-import {PageRuntime} from '@spark-appworks/spark-project-model'
+import {PageRuntime, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
+import {isRecord} from '@spark-appworks/spark-utils'
+import type {DesignSessionCommandGate} from '../../model-source/data-space-definition-save'
 
 /** 一次预览调用的参数值；不修改参数声明或场景文件。 */
 type DataSpacePreviewQuery = Readonly<{
@@ -175,4 +177,269 @@ export class LowcodeDataSpaceQueryPreview {
     this.#disposeListeners.clear()
     for (const listener of listeners) listener()
   }
+}
+
+function record(value: unknown, label: string): Record<string, unknown> {
+  if (!isRecord(value)) throw new Error(`${label} 配置无效`)
+  return value
+}
+
+function treeRelationMode(value: unknown): 'child' | 'parent' {
+  if (value === 'child' || value === 'parent') return value
+  throw new Error('树关系方向无效')
+}
+
+type SessionSelection = Readonly<{tableName: string; viewId: string; modelId: string; modelName: string}>
+type DesignNativeViewSelection = Readonly<{tableName: string; viewId: string; modelId: string; modelName: string}> | Readonly<{tableName: string; viewId: string; fileResourceId: string}>
+type DesignDefinitionReadOptions = Readonly<{
+  allowMissingDefinition?: boolean
+  previewModelId?: string
+  fieldPreviewGuard?: () => void
+  newViewDraft?: Readonly<{id: string; signature: string}>
+  previewIdentity?: DesignNativeViewSelection
+  metadataNames?: readonly string[]
+}>
+
+export async function ensureDesignDefaultFieldCatalog(gate: DesignSessionCommandGate) {
+    gate.assertLive()
+    const directory = gate.metadataDataSet.getView('Base_DataModel_Field', 'default')
+    if (!directory || directory.hasEditingChanges() || directory.dirtyTracking.hasPendingChanges() || directory.mutating) return
+    if (directory.dirtyTracking.dirtyRowIds.size) directory.discardEditingRows()
+    if (directory.requestState === SparkData.RequestState.Loaded && directory.rows.length === directory.total) return
+    const result = await directory.loadFromServer({allPages: true})
+    gate.assertLive()
+    if (!result.success || directory.rows.length !== directory.total) throw new Error('字段候选尚未完整读取或有未保存修改')
+}
+
+export function captureDesignModelFieldPreview(gate: DesignSessionCommandGate, modelId: string) {
+    const scoped = gate.metadataDataSet.getView('Base_DataModel_Field', 'modelFields')
+    const viewId = scoped?.requestState === SparkData.RequestState.Loaded && scoped.queryContext['modelId'] === modelId
+      && scoped.queryContext['dataSpaceId'] === gate.targetId ? 'modelFields' : 'default'
+    const view = gate.metadataDataSet.getView('Base_DataModel_Field', viewId)
+    if (view?.requestState !== SparkData.RequestState.Loaded || view.rows.length !== view.total
+      || viewId === 'default' && (view.hasEditingChanges()
+        || !view.rows.some(row => row['dataModelId'] === modelId && row['type'] === 'dataModel'))) return undefined
+    if (!view.rows.length && !view.hasEditingChanges() && !view.dirtyTracking.hasPendingChanges()) return undefined
+    const read = () => {
+      gate.assertLive()
+      if (view !== gate.metadataDataSet.getView('Base_DataModel_Field', viewId) || view.requestState !== SparkData.RequestState.Loaded
+        || view.rows.length !== view.total || viewId === 'modelFields' && view.queryContext['modelId'] !== modelId
+        || view.queryContext['dataSpaceId'] !== gate.targetId || view.dirtyTracking.hasPendingChanges()
+        || [...gate.fieldCreates.values(), ...gate.fieldRemovals.values()].some(owner => owner.getState().pending)
+        || [...gate.fieldEdits.values()].some(owner => owner.getState().status !== 'idle')) throw new Error('字段预览工作区或提交状态已变化')
+      for (const other of Object.values(gate.metadataDataSet.getTable('Base_DataModel_Field')?.views ?? {})) {
+        if (other !== view && (other.hasEditingChanges() || other.dirtyTracking.hasPendingChanges())) throw new Error('其他字段视图仍有草稿，不能预览')
+      }
+      const fields = view.rows.filter(row => viewId === 'modelFields' || row['dataModelId'] === modelId && row['type'] === 'dataModel').map(row => {
+        const id = view.getPkKey(row)
+        if (typeof id !== 'string' || row['dataModelId'] !== modelId) throw new Error('字段预览身份或所属模型不一致')
+        return gate.getFieldEdit(id, viewId).readPreview()
+      })
+      if (!fields.length || new Set(fields.map(field => field.name)).size !== fields.length) throw new Error('字段预览为空或名称不唯一')
+      return fields
+    }
+    const strictFieldGuard = viewId === 'modelFields'
+    const applyProjection = (fields: ReturnType<typeof read>, target: SparkData.DataView): void => {
+      const projection = target.fieldProjection.length ? target.fieldProjection : target.columns.filter(column => column.name !== '_pk').map(column => {
+        const field = fields.find(candidate => candidate.name === column.name && candidate.formalOutput)
+        if (!field) throw new Error('正式查询字段与预览工作区不一致，请重新读取')
+        return {fieldId: field.id, source: 'resource' as const, resourceFieldId: field.id, resourceField: column.name,
+          viewField: column.name, type: column.type, label: column.label ?? column.name, output: true,
+          sortOrder: 0, sortDirection: null, group: 0, distinct: false, primaryKey: column.isPrimaryKey === true,
+          value: '', valueFunction: '', expression: ''}
+      })
+      if (!projection.length || fields.some(field => field.formalOutput && !projection.some(item => item.viewField === field.name))) {
+        throw new Error('正式查询字段与预览工作区不一致，请重新读取')
+      }
+      target.configure({fieldProjection: projection.map(item => {
+        const field = fields.find(candidate => candidate.name === item.viewField)
+        if (field?.id !== item.resourceFieldId || item.output !== field.formalOutput) throw new Error('正式字段身份或输出已变化，不能套用旧草稿')
+        return {...item, output: field.output, label: field.label || field.name, sortOrder: 0, sortDirection: null}
+      }), sortExpression: [...fields].sort((a, b) => b.order - a.order)
+        .flatMap(field => field.output && field.order > 0 && field.direction !== undefined ? [{field: field.name, direction: field.direction}] : [])})
+    }
+    if (strictFieldGuard) {
+      const fields = read(), snapshot = JSON.stringify(fields)
+      const assertCurrent = () => {if (JSON.stringify(read()) !== snapshot) throw new Error('字段查询设置已变化，请重新打开预览')}
+      return {assertCurrent, apply: (target: SparkData.DataView) => {assertCurrent(); applyProjection(fields, target)}}
+    }
+    return {assertCurrent: () => {}, apply: (target: SparkData.DataView) => applyProjection(read(), target)}
+}
+
+export function designDefinitionReadGuard(gate: DesignSessionCommandGate, options: DesignDefinitionReadOptions = {}) {
+    const {allowMissingDefinition = false, previewModelId, fieldPreviewGuard, newViewDraft, previewIdentity,
+      metadataNames = ['Base_DataSet', 'Base_DataModel', 'Base_DataModel_Field', 'Base_DataModel_Relation']} = options
+    const generation = gate.generation
+    const previewGuard = previewModelId === undefined ? undefined : gate.getModelEdit(previewModelId).capturePreview()
+    const assertCurrent = (): void => {
+      gate.assertOwner()
+      if (newViewDraft) gate.viewMetadata.assertCleanExceptNewViewDraft(newViewDraft.id, gate.targetId)
+      else gate.assertMetadataClean()
+      if (newViewDraft) {
+        const definitions = gate.metadataDataSet.getView('DataViewDefinition', 'default')
+        const row = definitions?.rows.find(item => definitions.getPkKey(item) === newViewDraft.id)
+        const draft = definitions?.getEditingRow(newViewDraft.id)
+        if (!definitions || !row || !draft || !definitions.dirtyTracking.isPendingCreate(newViewDraft.id)
+          || JSON.stringify(draft) !== newViewDraft.signature) throw new Error('SCENARIO_VIEW_DRAFT_STALE: 新视图草稿已变化')
+      }
+      previewGuard?.(); fieldPreviewGuard?.()
+      if (!allowMissingDefinition || gate.definition) gate.assertProjectionClean()
+      if (generation !== gate.generation || gate.file && gate.file.saveStatus !== 'idle') throw new Error('DATA_SPACE_DESIGN_SESSION_STALE: 定义已变化或保存待核验')
+      const fieldDrafts = !fieldPreviewGuard && (gate.hasPendingFieldEdits() || ['default', 'modelFields']
+        .some(id => gate.metadataDataSet.getView('Base_DataModel_Field', id)?.hasEditingChanges()))
+      if (previewGuard && fieldDrafts) throw new Error('字段定义尚未保存，当前查询接口不支持字段结构草稿预览；请先保存或取消字段修改')
+      const modelDrafts = previewGuard ? [...gate.arrayEdits.values(), ...gate.modelRenames.values()].some(owner => owner.getState().pending)
+        || [...gate.modelEdits].some(([id, owner]) => id !== previewModelId && (owner.getState().pending || owner.getState().status !== 'idle'))
+        : gate.hasPendingModelEdits()
+      if (modelDrafts || fieldDrafts || gate.hasPendingSourceInputs()
+        || gate.metadataDataSet.getTable('DataTableBindingDefinition')?.viewList.some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges() || view.mutating)
+        || gate.hasPendingModelCreate() || gate.hasPendingModelSourceEdits() || gate.hasPendingModelRemovals()) throw new Error('请先处理元数据修改，再继续操作')
+      for (const name of metadataNames) {
+        const view = gate.metadataDataSet.getView(name, 'default')
+        if (view?.requestState !== SparkData.RequestState.Loaded || view.mutating || view.rows.length !== view.total
+          || view.queryContext['dataSpaceId'] !== gate.targetId || view.hasEditingChanges() && !(previewGuard && name === 'Base_DataModel')
+          && !(newViewDraft && name === 'DataViewDefinition') || view.dirtyTracking.hasPendingChanges()
+          && !(newViewDraft && name === 'DataViewDefinition' && view.dirtyTracking.pendingCreateIds.size === 1 && view.dirtyTracking.isPendingCreate(newViewDraft.id))) {
+          throw new Error('所需元数据未完整读取或存在其他定义草稿，请先处理未保存修改')
+        }
+      }
+      if (previewIdentity) gate.assertPreviewMetadataIdentity(previewIdentity)
+    }
+    assertCurrent()
+    return assertCurrent
+}
+
+export function assertDesignPreviewMetadataIdentity(gate: DesignSessionCommandGate, input: DesignNativeViewSelection) {
+    const space = gate.metadataDataSet.getView('Base_DataSet', 'default')
+    if (!space) throw new Error('DATA_SPACE_PREVIEW_OWNER: Base_DataSet元数据视图缺失')
+    const spaceRows = space.rows.filter(row => space.getPkKey(row) === gate.targetId)
+    if (space.requestState !== SparkData.RequestState.Loaded || space.rows.length !== space.total || space.total !== 1
+      || space.queryContext['dataSpaceId'] !== gate.targetId || spaceRows.length !== 1) {
+      throw new Error('DATA_SPACE_PREVIEW_OWNER: Base_DataSet未唯一确认当前目标空间')
+    }
+    const spaceRow = spaceRows[0]
+    if (spaceRow === undefined) throw new Error('DATA_SPACE_PREVIEW_OWNER: Base_DataSet未唯一确认当前目标空间')
+    if (spaceRow['rowid'] !== gate.targetId || space.fieldAccess(spaceRow, 'rowid').read !== 'visible') {
+      throw new Error('DATA_SPACE_PREVIEW_OWNER: Base_DataSet未唯一确认当前目标空间')
+    }
+    if ('fileResourceId' in input) return
+    const models = gate.metadataDataSet.getView('Base_DataModel', 'default')
+    if (!models) throw new Error('DATA_SPACE_PREVIEW_MODEL: Base_DataModel元数据视图缺失')
+    const matches = models.rows.filter(row => models.getPkKey(row) === input.modelId)
+    if (models.requestState !== SparkData.RequestState.Loaded || models.rows.length !== models.total
+      || models.queryContext['dataSpaceId'] !== gate.targetId || matches.length !== 1) {
+      throw new Error('DATA_SPACE_PREVIEW_MODEL: Base_DataModel未确认所选正式模型身份')
+    }
+    const model = matches[0]
+    if (model === undefined) throw new Error('DATA_SPACE_PREVIEW_MODEL: Base_DataModel未确认所选正式模型身份')
+    if (model['rowid'] !== input.modelId || model['dataSetId'] !== gate.targetId || model['Name'] !== input.modelName
+      || ['rowid', 'dataSetId', 'Name'].some(field => models.fieldAccess(model, field).read !== 'visible')) {
+      throw new Error('DATA_SPACE_PREVIEW_MODEL: Base_DataModel未确认所选正式模型身份')
+    }
+}
+
+export function captureDesignNewViewPreviewDraft(gate: DesignSessionCommandGate, input: DesignNativeViewSelection) {
+    const definitionView = gate.metadataDataSet.getView('DataViewDefinition', 'default')
+    const draftRows = definitionView?.rows.filter(row => row['tableName'] === input.tableName && row['viewId'] === input.viewId
+      && definitionView.dirtyTracking.isPendingCreate(definitionView.getPkKey(row) ?? '')) ?? []
+    if (!draftRows.length) return undefined
+    const row = draftRows[0]
+    if (draftRows.length !== 1 || !definitionView || !row) throw new Error('SCENARIO_VIEW_DRAFT_IDENTITY: 新视图草稿身份无效')
+    const id = definitionView.getPkKey(row), idKey = id === undefined ? undefined : String(id), draft = idKey === undefined ? undefined : definitionView.getEditingRow(idKey)
+    if (idKey === undefined || !draft) throw new Error('SCENARIO_VIEW_DRAFT_IDENTITY: 新视图草稿身份无效')
+    if (draft['dataSetId'] !== gate.targetId || draft['tableName'] !== input.tableName
+      || draft['viewId'] !== input.viewId || ('fileResourceId' in input
+        ? draft['dataModelId'] !== undefined || draft['dataModelName'] !== undefined
+        : draft['dataModelId'] !== input.modelId || draft['dataModelName'] !== input.modelName)
+      || ['dataSetId', 'tableName', 'viewId', ...('fileResourceId' in input ? [] : ['dataModelId', 'dataModelName']),
+        ...Object.keys(draft).filter(key => ScenarioViewConfig.isViewProperty(key))].some(field => definitionView.fieldAccess(row, field).read !== 'visible')) {
+      throw new Error('SCENARIO_VIEW_DRAFT_IDENTITY: 新视图草稿身份或读取权限无效')
+    }
+    const file = gate.file
+    if (!file) throw new Error('SCENARIO_VIEW_FILE_MISSING: 新视图预览需要已加载的模型配置')
+    const config = structuredClone(file.value.toJSON()), tables = record(config['tables'], 'tables')
+    const table = tables[input.tableName]
+    if (table === undefined) throw new Error('SCENARIO_VIEW_PREVIEW_VIEW: 新视图所属模型未配置')
+    const views = record(record(table, 'table')['views'], 'views')
+    if (Object.hasOwn(views, input.viewId)) throw new Error('SCENARIO_VIEW_DRAFT_IDENTITY: 新增视图与已保存视图冲突')
+    views[input.viewId] = Object.fromEntries(Object.entries(draft).filter(([key, value]) => ScenarioViewConfig.isViewProperty(key) && value !== undefined))
+    return {id: idKey, signature: JSON.stringify(draft), config: new ScenarioViewConfig(gate.targetId, JSON.stringify(config))}
+}
+
+export async function prepareDesignPreviewEligibility(gate: DesignSessionCommandGate, input: DesignNativeViewSelection) {
+    try {
+      const draft = gate.captureNewViewPreviewDraft(input)
+      if (!draft) return false
+      const newViewDraft = {id: draft.id, signature: draft.signature}
+      gate.definitionReadGuard({allowMissingDefinition: true, metadataNames: [], newViewDraft})
+      await gate.metadata.load(['Base_DataSet', 'Base_DataModel'])
+      const assertCurrent = gate.definitionReadGuard({allowMissingDefinition: true,
+        metadataNames: ['Base_DataSet', 'Base_DataModel'], newViewDraft, previewIdentity: input})
+      assertCurrent()
+      return true
+    } catch {return false}
+}
+
+export async function openDesignSessionPreview(gate: DesignSessionCommandGate, input: DesignNativeViewSelection) {
+    const draft = gate.captureNewViewPreviewDraft(input)
+    const newViewDraft = draft ? {id: draft.id, signature: draft.signature} : undefined
+    const assertCurrent = gate.definitionReadGuard({allowMissingDefinition: true, metadataNames: ['Base_DataSet', 'Base_DataModel'],
+      previewIdentity: input, ...(newViewDraft ? {newViewDraft} : {})})
+    return gate.design.openPreview({...input, scenarioId: gate.targetId}, {
+      assertCurrent, ...(draft ? {configOverride: draft.config} : {}),
+      subscribe: (listener: () => void) => gate.subscribePreviewGuard(assertCurrent, listener), blueprintTreeProjection: gate.blueprintTreeProjection,
+    })
+}
+
+export function subscribeDesignPreviewGuard(gate: DesignSessionCommandGate, assertCurrent: () => void, listener: () => void) {
+    const changed = () => {try {assertCurrent()} catch {listener()}}
+    const stop = gate.metadataDataSet.onAnyViewChange({editingChanged: changed, rowsChanged: changed,
+      configChanged: changed, requestStateChanged: changed, mutatingChanged: changed, cleared: changed})
+    gate.previewInvalidationListeners.add(listener)
+    return () => {stop(); gate.previewInvalidationListeners.delete(listener)}
+}
+
+export async function openDesignModelPreview(gate: DesignSessionCommandGate, input: Pick<SessionSelection, 'modelId' | 'modelName'>) {
+    await gate.ensureDefaultFieldCatalogForPreview()
+    const fields = gate.captureModelFieldPreview(input.modelId)
+    const guard = gate.definitionReadGuard({allowMissingDefinition: true, previewModelId: input.modelId,
+      metadataNames: ['Base_DataSet', 'Base_DataModel'],
+      ...(fields ? {fieldPreviewGuard: fields.assertCurrent} : {})})
+    const assertCurrent = (): void => {
+      guard()
+      const models = gate.metadataDataSet.getView('Base_DataModel', 'default')
+      const matches = models?.rows.filter(row => models.getPkKey(row) === input.modelId) ?? []
+      const row = matches[0]
+      if (!models || !row || matches.length !== 1 || row['rowid'] !== input.modelId || row['dataSetId'] !== gate.targetId
+        || row['Name'] !== input.modelName || ['rowid', 'dataSetId', 'Name'].some(field => models.fieldAccess(row, field).read !== 'visible')) {
+        throw new Error('SCENARIO_VIEW_MODEL_IDENTITY: 模型预览身份或读取权限已变化')
+      }
+    }
+    assertCurrent()
+    const preview = await gate.design.openModelPreview({...input, scenarioId: gate.targetId}, assertCurrent,
+      listener => gate.subscribePreviewGuard(assertCurrent, listener))
+    try {
+      const view = preview.view
+      const initial = gate.getModelEdit(input.modelId).readPreview(view)
+      fields?.apply(view)
+      view.filterExpression = initial.filterExpression
+      view.queryConfig = {
+        ...view.queryConfig,
+        outputType: initial.outputType,
+        ...(initial.outputType === 'SelfRefData' && initial.nodeId ? {
+          tree: {
+            keyField: initial.keyField,
+            parentField: initial.parentField,
+            ...(initial.hasChildrenField ? {hasChildrenField: initial.hasChildrenField} : {}),
+            mode: treeRelationMode(initial.treeMode),
+            nodeId: initial.nodeId,
+          },
+        } : {}),
+      }
+      assertCurrent()
+      return preview
+    } catch (cause) {
+      preview.dispose()
+      throw cause
+    }
 }

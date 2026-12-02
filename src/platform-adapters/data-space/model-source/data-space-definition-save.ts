@@ -1,10 +1,31 @@
 /**
  * @module app:lowcode/data-space/model-source/data-space-definition-save
- * 职责：组合模型和字段的原有保存阶段，统一通过DataSet提交。
+ * 职责：组合模型和字段的原有保存阶段，统一通过DataSet提交。设计会话的元数据保存与回执判断也在这里。
  * 边界：不持有业务数据、权限或请求实现；各定义owner负责领域校验，原数据层负责提交回执。
  * AI用途：模型工作区统一保存，所有阶段预检通过后才应用并派发一个批次。
  */
 import {RequestState,DataSetSavePreflightError,type DataSet,type DataView} from '@spark-appworks/spark-data'
+import type {PageDataSpaceViewState} from '../view-design/lowcode-data-space-view-design'
+import type {DataSpaceDesignApi} from '@/platform-adapters/api'
+import type {DataColumn} from '@spark-appworks/spark-data'
+import type {ProjectBlueprintTreeData, ProjectWorkspace, ScenarioDefinitionResource, ScenarioViewConfig, ScenarioViewFile} from '@spark-appworks/spark-project-model'
+import type {LowcodeDataSpaceMetadata} from '../lowcode-data-space-metadata'
+import type {LowcodeDataSpaceViewMetadata} from '../view-design/lowcode-data-space-view-metadata'
+import type {LowcodeDataSpaceRelationMetadata} from '../view-design/lowcode-data-space-relation-metadata'
+import type {LowcodeDataSpaceCascadeMetadata} from '../view-design/lowcode-data-space-cascade-metadata'
+import type {InputParameterEditHost} from '../input-parameters/lowcode-data-space-input-parameter-session'
+import type {SourceInputHandle} from './source/lowcode-data-space-source-input-session'
+import type {ModelEditSession} from './model/lowcode-data-space-model-edit-session'
+import type {ArrayEditHandle} from './array/lowcode-data-space-array-session'
+import type {ModelRenameHandle} from './rename/lowcode-data-space-model-rename-session'
+import type {FieldEditSession} from './field/lowcode-data-space-field-edit-session'
+import type {FieldCreateHandle} from './field/lowcode-data-space-field-create-session'
+import type {FieldRemoveHandle} from './removal/lowcode-data-space-field-remove-session'
+import type {ModelSourceEditHandle} from './source/lowcode-data-space-model-source-edit-session'
+import type {LowcodeDataSpaceModelDependencies} from './model/lowcode-data-space-model-dependencies'
+import type {PublishRuntimeDataSetPlanInput} from '../runtime-data-set-plan-file'
+import type {LowcodeDataSpaceQueryPreview} from '../view-design/preview/lowcode-data-space-query-preview'
+import type {SessionLoadOptions} from '../view-design/lowcode-data-space-view-design'
 
 export type DataSpaceDefinitionCapture = Readonly<{
   tableName: string
@@ -253,4 +274,158 @@ export async function verifyAndDiscardDataSpaceDefinitionCapture(dataSet: DataSe
     batch.discarded = true
   }
   return outcome
+}
+
+export type DesignFormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
+type DesignModelInput = Readonly<{scenarioId: string; modelId: string; modelName: string}>
+type DesignNativeSelection = Readonly<{tableName: string; viewId: string; modelId: string; modelName: string}> | Readonly<{tableName: string; viewId: string; fileResourceId: string}>
+type DesignReadOptions = Readonly<{
+  allowMissingDefinition?: boolean
+  previewModelId?: string
+  fieldPreviewGuard?: () => void
+  newViewDraft?: Readonly<{id: string; signature: string}>
+  previewIdentity?: DesignNativeSelection
+  metadataNames?: readonly string[]
+}>
+type DesignAdopt = Readonly<{
+  expectedRevision: number
+  previewText: string | null
+  discardViews?: ReadonlyArray<{tableName: string; viewId: string}>
+}>
+
+/** 设计会话交给已有文件的命令入口。只暴露本次准备和校验要读写的状态，不把会话类引进这些文件。 */
+export type DesignSessionCommandGate = {
+  readonly metadataDataSet: DataSet
+  readonly targetId: string
+  readonly disposed: boolean
+  readonly file: ScenarioViewFile | null
+  readonly generation: number
+  readonly definition: DataSet | null
+  definitionError: Error | null
+  diagnostics: readonly string[]
+  relationDefinitionKey: string | null
+  relationDefinitionReadVersion: number
+  readonly metadata: LowcodeDataSpaceMetadata
+  readonly viewMetadata: LowcodeDataSpaceViewMetadata
+  readonly relationMetadata: LowcodeDataSpaceRelationMetadata
+  readonly cascadeMetadata: LowcodeDataSpaceCascadeMetadata
+  readonly inputParameterBaseline: unknown
+  inputParameterHost: InputParameterEditHost | null
+  readonly sourceInputs: Map<string, SourceInputHandle>
+  readonly modelEdits: Map<string, ModelEditSession>
+  readonly arrayEdits: Map<string, ArrayEditHandle>
+  readonly modelRenames: Map<string, ModelRenameHandle>
+  readonly fieldEdits: Map<string, FieldEditSession>
+  readonly fieldCreates: Map<string, FieldCreateHandle>
+  readonly fieldRemovals: Map<string, FieldRemoveHandle>
+  readonly modelSources: Map<string, ModelSourceEditHandle>
+  readonly sourceRemovalDependencies: Map<string, LowcodeDataSpaceModelDependencies>
+  readonly fieldOutputDependencies: Map<string, LowcodeDataSpaceModelDependencies>
+  readonly modelFieldReads: Map<string, {key: string; model?: DesignFormalModel; columns?: readonly DataColumn[]; task: Promise<readonly DataColumn[]>}>
+  readonly previewInvalidationListeners: Set<() => void>
+  readonly blueprintTreeProjection: (() => ProjectBlueprintTreeData | Promise<ProjectBlueprintTreeData>) | undefined
+  readonly runtimePlanRequested: number
+  runtimePlanConfirmed: number
+  runtimePlanPending: boolean
+  runtimePlanError: string | undefined
+  runtimePlanFileRevision: number | undefined
+  metadataSave: Readonly<{intent: symbol; batchId: string}> | undefined
+  readonly options: {
+    workspace: ProjectWorkspace
+    publishRuntimeDataSetPlan?(input: PublishRuntimeDataSetPlanInput): Promise<void>
+  }
+  readonly definitionResource: ScenarioDefinitionResource
+  readonly design: {
+    openPreview(input: object, options?: {
+      assertCurrent?: () => void
+      configOverride?: ScenarioViewConfig
+      subscribe?: (listener: () => void) => () => void
+      blueprintTreeProjection?: (() => ProjectBlueprintTreeData | Promise<ProjectBlueprintTreeData>) | undefined
+    }): Promise<LowcodeDataSpaceQueryPreview>
+    openModelPreview(input: object, assertCurrent?: () => void, subscribe?: (listener: () => void) => () => void): Promise<LowcodeDataSpaceQueryPreview>
+  }
+  readonly viewState: Pick<PageDataSpaceViewState, 'saveStatus'> | null
+  assertOwner(): void
+  assertLive(): void
+  assertInputParameterContext(): void
+  assertMetadataClean(): void
+  assertProjectionClean(): void
+  assertModelFieldDrafts(modelId: string, viewId: string): void
+  assertPreviewMetadataIdentity(input: DesignNativeSelection): void
+  readModel(input: DesignModelInput): Promise<DesignFormalModel>
+  readModelColumns(tableName: string): Promise<readonly DataColumn[]>
+  readFunctionDefinition(): DataSet | ScenarioViewConfig | null
+  previewRemoteViews(): Promise<string | null>
+  hasMetadataSaveToVerify(intent: symbol): boolean
+  hasPendingRuntimePlanMetadata(): boolean
+  hasPendingSourceInputs(): boolean
+  hasPendingFieldEdits(): boolean
+  hasPendingModelEdits(): boolean
+  hasPendingModelRemovals(): boolean
+  hasPendingModelCreate(): boolean
+  hasPendingModelSourceEdits(): boolean
+  advanceRuntimeDataSetPlan(): Promise<void>
+  persistRuntimeDataSetPlan(revision: number): Promise<boolean>
+  relationDefinitionSnapshot(): string
+  getFieldEdit(fieldId: string, viewId?: 'default' | 'modelFields'): FieldEditSession
+  getModelEdit(modelId: string): ModelEditSession
+  getModelSourceInputs(modelId: string): SourceInputHandle[]
+  validateModelViewConfiguration(model: DesignFormalModel, configuration?: ScenarioViewConfig, validateViews?: boolean): Promise<() => void>
+  validateSourceConfiguration(): Promise<() => void>
+  refresh(options?: SessionLoadOptions): Promise<void>
+  adoptViews(input: DesignAdopt): Promise<unknown>
+  adoptDefinitionViews(input: DesignAdopt, refreshGraph: boolean): Promise<unknown>
+  captureModelFieldPreview(modelId: string): {assertCurrent(): void; apply(view: DataView): void} | undefined
+  captureNewViewPreviewDraft(input: DesignNativeSelection): {id: string; signature: string; config: ScenarioViewConfig} | undefined
+  definitionReadGuard(options?: DesignReadOptions): () => void
+  subscribePreviewGuard(assertCurrent: () => void, listener: () => void): () => void
+  ensureDefaultFieldCatalogForPreview(): Promise<void>
+}
+
+
+export async function commitDesignMetadataSave(gate: DesignSessionCommandGate, intent: symbol, views: readonly DataView[]) {
+    gate.assertOwner()
+    const dataSet = gate.metadataDataSet
+    if (views.length === 0 || views.some(view => view.destroyed || dataSet.getView(view.tableName, view.viewId) !== view)) {
+      throw new Error('保存目标不属于当前元数据设计实例')
+    }
+    if (views.some(view => view.hasUnconfirmedSave)) throw new Error('请先核验原元数据提交')
+    const previous = dataSet.saveJournal.batchId
+    const result = dataSet.saveChanges({views: views.map(({tableName, viewId}) => ({tableName, viewId}))})
+    const {batchId} = dataSet.saveJournal
+    try {
+      return await result
+    } catch (cause) {
+      const journal = dataSet.saveJournal
+      if (batchId && batchId !== previous && journal.batchId === batchId && journal.views.some(view => view.state === 'unknown')) {
+        gate.metadataSave = {intent, batchId}
+      }
+      throw cause
+    }
+}
+
+export function designMetadataSaveIsPending(gate: DesignSessionCommandGate, intent: symbol) {
+    const original = gate.metadataSave
+    const journal = gate.metadataDataSet.saveJournal
+    return original?.intent === intent && original.batchId === journal.batchId && journal.currentRecoverableAction === 'verify-original-receipt'
+}
+
+export async function verifyDesignMetadataSave(gate: DesignSessionCommandGate, intent: symbol, views: readonly DataView[]) {
+    gate.assertOwner()
+    const dataSet = gate.metadataDataSet
+    const original = gate.metadataSave
+    if (!original || !gate.hasMetadataSaveToVerify(intent)) throw new Error('没有本操作待核验的元数据提交')
+    const {batchId} = original
+    const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: views, readbackViews: []})
+    gate.assertOwner()
+    if (result.settlement === 'not-applied' || result.settlement === 'partial') {
+      dataSet.releaseSettledSaveJournal(batchId)
+      gate.metadataSave = undefined
+      throw new Error(result.settlement === 'partial' ? '原元数据提交部分已确认，未生效的草稿已保留'
+        : '原元数据提交明确未生效，已保留草稿，请显式重试')
+    }
+    if (result.settlement !== 'confirmed') {
+      throw result.verificationError ?? result.journal.originalError ?? new Error('原元数据提交仍未确认')
+    }
+    gate.metadataSave = undefined
 }

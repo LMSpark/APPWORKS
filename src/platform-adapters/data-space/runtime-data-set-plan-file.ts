@@ -1,6 +1,6 @@
 /**
  * @module app:lowcode/data-space/runtime-data-set-plan-file
- * 职责：通过 SPARK data FileResource DataView 发布数据空间独立 Runtime Dataset Plan。
+ * 职责：通过 SPARK data FileResource DataView 发布数据空间独立 Runtime Dataset Plan。设计会话的 Plan 状态、续办和落盘也在这里。
  * 边界：只保存正式读取后的结构文件；不创建版本、不维护页面草稿、不承接业务 rows。
  * AI用途：设计器 metadata 保存确认后，将同一空间 Plan 精确写入 DataSet 目录并回读。
  */
@@ -14,11 +14,15 @@ import {
   type DataSet,
   type FileResourceTransport,
 } from '@spark-appworks/spark-data'
+import * as SparkData from '@spark-appworks/spark-data'
+import {LowcodeDataSpaceMetadata} from './lowcode-data-space-metadata'
 import { LowcodeApiError } from '@/platform-adapters/api'
-import {lowcodeApi, lowcodeDesignFileUpload} from '@/platform-adapters/lowcode-runtime'
+import {lowcodeApi, lowcodeDesignFileUpload} from '@/platform-adapters/lowcode-http'
 import {isFileMutationUnconfirmed, markFileMutationMayHaveApplied} from '@/platform-adapters/api/design/file-mutation-state'
 import {resolveSystemScenarioResource} from '@/registries/system-scenario-registry'
 import {WORKFLOW_LAYOUT_TABLE} from '../resources/structured-config/workflow-definition/layout/layout-resource'
+import type {DesignSessionCommandGate} from './model-source/data-space-definition-save'
+import type {ScenarioViewFile} from '@spark-appworks/spark-project-model'
 
 export const RUNTIME_DATA_SET_PLAN_FILE_TABLE = 'RuntimeDataSetPlanFile'
 const RESOURCE_ID = 'spark.runtimeDataSetPlan.file'
@@ -231,4 +235,106 @@ export async function publishRuntimeDataSetPlan(input: PublishRuntimeDataSetPlan
     }
     throw new Error(`RUNTIME_DATA_SET_PLAN_WRITE: ${error instanceof Error ? error.message : String(error)}`, {cause: error})
   }
+}
+
+function scenarioFileState(file: ScenarioViewFile) {
+  return {dirty: file.isDirty, saveStatus: file.saveStatus, persisted: file.isPersisted}
+}
+
+export function designRuntimePlanStatus(gate: DesignSessionCommandGate): Readonly<{status: SparkData.RuntimeDataSetPlanPersistStatus; message?: string}> {
+    if (gate.disposed || gate.metadataDataSet.destroyed) return {status: 'idle'}
+    if (gate.runtimePlanPending) return {status: 'pending'}
+    if (runtimeDataSetPlanUnconfirmed({dataSet: gate.metadataDataSet, scenarioId: gate.targetId})) {
+      return {status: 'unknown', ...(gate.runtimePlanError === undefined ? {} : {message: gate.runtimePlanError})}
+    }
+    if (gate.runtimePlanRequested === gate.runtimePlanConfirmed) return {status: 'idle'}
+    return gate.runtimePlanError === undefined ? {status: 'deferred'} : {status: 'retry', message: gate.runtimePlanError}
+}
+
+export async function resumeDesignRuntimePlan(gate: DesignSessionCommandGate) {
+    gate.assertOwner()
+    if (gate.runtimePlanPending) throw new Error('RUNTIME_DATA_SET_PLAN_PENDING: 当前 Plan 操作正在执行')
+    await gate.advanceRuntimeDataSetPlan()
+}
+
+export async function advanceDesignRuntimePlan(gate: DesignSessionCommandGate) {
+    gate.assertOwner()
+    const requested = gate.runtimePlanRequested
+    if (requested === gate.runtimePlanConfirmed || !gate.options.publishRuntimeDataSetPlan) return
+    const file = {scenarioId: gate.targetId, dataSet: gate.metadataDataSet, assertCurrent: () => gate.assertOwner()}
+    gate.runtimePlanPending = true
+    try {
+      if (runtimeDataSetPlanUnconfirmed(file)) {
+        const original = gate.runtimePlanFileRevision
+        if (original === undefined) throw new Error('RUNTIME_DATA_SET_PLAN_WRITE: 原文件提交与元数据代次无法关联')
+        await verifyRuntimeDataSetPlan(file)
+        gate.runtimePlanConfirmed = original
+      } else {
+        if (!(await gate.persistRuntimeDataSetPlan(requested))) return
+        gate.runtimePlanConfirmed = requested
+      }
+      gate.runtimePlanError = undefined
+    } catch (error) {
+      gate.runtimePlanError = error instanceof Error ? error.message : String(error)
+      throw error
+    } finally {
+      gate.runtimePlanPending = false
+    }
+}
+
+export function designRuntimePlanMetadataPending(gate: DesignSessionCommandGate) {
+    return LowcodeDataSpaceMetadata.tables.some(name => {
+      const table = gate.metadataDataSet.getTable(name)
+      return table !== undefined && Object.values(table.views).some(view =>
+        view.dirtyTracking.hasPendingChanges() || view.hasEditingChanges() || view.hasUnconfirmedSave)
+    })
+}
+
+export async function persistDesignRuntimePlan(gate: DesignSessionCommandGate, revision: number) {
+    gate.assertLive()
+    const publish = gate.options.publishRuntimeDataSetPlan
+    if (!publish) return false
+    gate.assertOwner()
+    if (gate.hasPendingRuntimePlanMetadata()) return false
+    const file = gate.file
+    if (!file || !file.isPersisted || file.isDirty || file.saveStatus !== 'idle') {
+      throw new Error('RUNTIME_DATA_SET_PLAN_SOURCE: 场景定义文件尚未确认保存')
+    }
+    const deferred = LowcodeDataSpaceMetadata.tables.flatMap(name => {
+      const view = gate.metadataDataSet.getView(name, 'default')
+      return view?.requestState === SparkData.RequestState.Idle ? [view] : []
+    })
+    try {
+      await gate.metadata.load([...LowcodeDataSpaceMetadata.tables])
+      for (const name of LowcodeDataSpaceMetadata.tables) {
+        const view = gate.metadataDataSet.getView(name, 'default')
+        if (!view) throw new Error(`RUNTIME_DATA_SET_PLAN_SOURCE: 缺少正式 ${name} 视图`)
+        const refreshed = await view.requestRefresh()
+        if (!refreshed.success) throw refreshed.error ?? new Error(`RUNTIME_DATA_SET_PLAN_SOURCE: ${name} 回读失败`)
+        if (view.refreshPending || gate.hasPendingRuntimePlanMetadata()) return false
+      }
+      gate.assertOwner()
+      if (file !== gate.file || scenarioFileState(file).dirty || scenarioFileState(file).saveStatus !== 'idle') {
+        throw new Error('RUNTIME_DATA_SET_PLAN_SOURCE_STALE: 定义文件保存期间已变化')
+      }
+      const sourceRevision = file.revision
+      gate.runtimePlanFileRevision = revision
+      await publish({
+        scenarioId: gate.targetId,
+        metadataDataSet: gate.metadataDataSet,
+        scenarioConfig: file.value.toJSON(),
+        assertCurrent: () => gate.assertOwner(),
+        assertSourceCurrent: () => {
+          if (file !== gate.file || file.revision !== sourceRevision || file.isDirty || file.saveStatus !== 'idle'
+            || revision !== gate.runtimePlanRequested || gate.hasPendingRuntimePlanMetadata()) {
+            throw new Error('RUNTIME_DATA_SET_PLAN_SOURCE_STALE: 派发前场景定义或正式元数据已变化')
+          }
+        },
+      })
+      return true
+    } finally {
+      for (const view of deferred) {
+        if (!view.hasEditingChanges() && !view.dirtyTracking.hasPendingChanges() && !view.hasUnconfirmedSave) view.resetState()
+      }
+    }
 }

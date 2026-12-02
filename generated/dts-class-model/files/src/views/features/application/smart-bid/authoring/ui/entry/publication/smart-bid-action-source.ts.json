@@ -40,7 +40,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-27T13:46:41.000Z",
+  "generatedAt": "2026-11-27T13:42:11.158Z",
   "models": {
     "SmartBidPageAction": {
       "name": "SmartBidPageAction",

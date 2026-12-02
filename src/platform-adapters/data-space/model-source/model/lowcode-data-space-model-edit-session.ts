@@ -4,13 +4,16 @@
  * 边界：主键联动正式字段标记，不改注册名或来源；不复制真源，未知提交只核验。
  */
 import {RequestState, type DataColumn, type DataRow, type DataSet, type DataView, type DataViewFilterTree} from '@spark-appworks/spark-data'
+import {isRecord} from '@spark-appworks/spark-utils'
+import {LowcodeDataSpaceViewFields} from '../../view-design/lowcode-data-space-view-fields'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {LowcodeDataSpacePrimaryKey} from '../field/lowcode-data-space-primary-key'
 import type {FieldRemoveHandle} from '../removal/lowcode-data-space-field-remove-session'
 import {fieldEditPrepareSave, fieldEditStagePrimaryKey, type FieldEditSession} from '../field/lowcode-data-space-field-edit-session'
 import {sourceInputPrepareSave, type SourceInputHandle} from '../source/lowcode-data-space-source-input-session'
-import {DataSpaceDefinitionSave, verifyDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch, type DataSpaceDefinitionSavePart} from '../data-space-definition-save'
+import {DataSpaceDefinitionSave, verifyDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch, type DataSpaceDefinitionSavePart, type DesignSessionCommandGate} from '../data-space-definition-save'
+import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 
 type ModelEditStatus = 'idle' | 'pending' | 'unsubmitted' | 'unknown' | 'readback'
 
@@ -521,4 +524,48 @@ export function createModelEditHost(input: ModelEditSessionInput): ModelEditSess
 /** 页面与测试沿用的句柄；委托同一 host，不单独持有命令类 FSM。 */
 export function createModelEditHandle(host: ModelEditSession): ModelEditSession {
   return host
+}
+
+export async function validateDesignModelViewConfiguration(gate: DesignSessionCommandGate, command: {
+  model: Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
+  configuration?: ScenarioViewConfig
+  validateViews?: boolean
+}) {
+  const {model, configuration, validateViews = false} = command
+    gate.assertOwner(); gate.assertMetadataClean()
+    DataSpaceDesignApi.resolveFields(model)
+    const file = gate.file, text = file?.getText() ?? null, revision = file?.revision
+    const check = () => {
+      gate.assertOwner(); gate.assertMetadataClean()
+      if (gate.file !== file || file?.isDirty || file?.saveStatus !== undefined && file.saveStatus !== 'idle'
+        || file?.revision !== revision || (file?.getText() ?? null) !== text) throw new Error('模型关联的场景配置已变化，请先处理配置')
+    }
+    check()
+    const tables = (configuration ?? file?.value)?.toJSON()['tables']
+    if (isRecord(tables)) for (const [tableName, table] of Object.entries(tables)) {
+      if (!isRecord(table) || !isRecord(table['modelBinding']) || table['modelBinding']['modelId'] !== model.id) continue
+      if (table['modelBinding']['modelName'] !== model.name) throw new Error('场景配置关联模型身份不一致')
+      if (Array.isArray(table['columns']) && table['columns'].some(column => isRecord(column) && column['name'] === model.primaryKey && Object.hasOwn(column, 'computeExpression'))) throw new Error(`tables.${tableName}.columns 主键与本地计算列重名`)
+      if (Array.isArray(table['columns']) && table['columns'].some(column => isRecord(column) && Object.hasOwn(column, 'computeExpression')
+        && model.fields.some(field => field.canonicalName === column['name']))) throw new Error(`tables.${tableName}.columns 正式字段与本地计算列重名`)
+      if (validateViews && isRecord(table['views'])) for (const [viewId, view] of Object.entries(table['views'])) {
+        if (!isRecord(view)) continue
+        const projected = LowcodeDataSpaceViewFields.project({model, tableName, configured: table['columns'], viewId, definition: view})
+        const outputs = new Set(model.fields.filter(field => field.output).map(field => field.canonicalName))
+        LowcodeDataSpaceViewFields.validateReferences(view, outputs, new Set(projected.columns.filter(column => !outputs.has(column.name)).map(column => column.name)))
+        LowcodeDataSpaceViewFields.validateSelection(view, new Set(projected.selectionColumns.map(column => column.name)))
+      }
+      if (isRecord(table['views'])) for (const [viewId, view] of Object.entries(table['views'])) {
+        if (!isRecord(view) || !Array.isArray(view['fieldProjection'])) continue
+        view['fieldProjection'].forEach((field, index) => {
+          if (!isRecord(field)) return
+          const formal = model.fields.find(item => item.id === field['fieldId'])
+          if (!formal || formal.primaryKey !== field['primaryKey']) throw new Error(`tables.${tableName}.views.${viewId}.fieldProjection[${index}].primaryKey 仍固定旧主键，请先处理配置`)
+        })
+      }
+    }
+    const remote = await gate.previewRemoteViews()
+    check()
+    if (remote !== text) throw new Error('远端视图配置已变化，请重新核验模型字段')
+    return check
 }

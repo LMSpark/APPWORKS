@@ -1849,7 +1849,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-27T23:47:42.000Z",
+  "generatedAt": "2026-11-23T08:03:43.047Z",
   "models": {
     "WireJsonObject": {
       "name": "WireJsonObject",

@@ -3,7 +3,7 @@
  * 职责：从正式场景配置装配目录、设计及按需元数据；目标仅为本次viewId。
  * 边界：查询在PageRuntime注入输入后执行，保存与未知结果由原DataView承担。
  */
-import {lowcodeApi} from '../../../lowcode-runtime'
+import {lowcodeApi} from '../../../lowcode-http'
 import {RequestState,type DataSet} from '@spark-appworks/spark-data'
 import { DATA_SPACE_DESIGN_FORM_KEY } from '@/platform-adapters/api'
 import type {PageRuntime,PageRuntimeOptions} from '@spark-appworks/spark-project-model'

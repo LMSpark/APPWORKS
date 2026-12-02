@@ -38,8 +38,8 @@ vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime', () => ({
   loadLowcodeRuntimeScenario: vi.fn(),
   readLowcodeExecutionProject: () => ({projectId: 'APP', assertCurrent() {}}),
 }))
-vi.mock('@/platform-adapters/lowcode-runtime', async importOriginal => {
-  const actual = await importOriginal<typeof import('@/platform-adapters/lowcode-runtime')>()
+vi.mock('@/platform-adapters/lowcode-http', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/platform-adapters/lowcode-http')>()
   return {...actual, lowcodeApi: Object.assign(Object.create(actual.lowcodeApi), {
     readRequestScope: () => ({token:'PAGE-TEST',headers:{'X-AppId':'APP'}}),
   })}

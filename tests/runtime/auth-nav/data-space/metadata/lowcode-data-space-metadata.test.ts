@@ -15,7 +15,16 @@ const mocks = vi.hoisted(() => ({
   readConfiguration: vi.fn(), gateways: vi.fn(), fileUpload: {uploadWorkingText: vi.fn()},
 }))
 
-vi.mock('@/platform-adapters/lowcode-runtime', async () => {
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+  createPageToolFilesIo: () => ({list: async () => [], read: async () => null,
+    upload: async () => {throw new Error('unexpected ProjectToolFile upload')},
+    remove: async () => {throw new Error('unexpected ProjectToolFile remove')},
+    restoreWorkingFile: async () => {throw new Error('unexpected ProjectToolFile restore')},
+    listVersions: async () => [], uploadVersion: async () => {throw new Error('unexpected ProjectToolFile version upload')},
+    readVersion: async () => null}),
+  createLowcodeProjectGateways: mocks.gateways,
+}))
+vi.mock('@/platform-adapters/lowcode-http', async () => {
   const { DataSpaceRuntimeApi } = await import('@spark-appworks/spark-data')
   const { HttpClientBase } = await import('@spark-appworks/spark-utils')
   class FixtureHttp extends HttpClientBase {
@@ -24,16 +33,11 @@ vi.mock('@/platform-adapters/lowcode-runtime', async () => {
     }
   }
   const http = new FixtureHttp()
-  return { createPageToolFilesIo: () => ({list: async () => [], read: async () => null,
-    upload: async () => {throw new Error('unexpected ProjectToolFile upload')},
-    remove: async () => {throw new Error('unexpected ProjectToolFile remove')},
-    restoreWorkingFile: async () => {throw new Error('unexpected ProjectToolFile restore')},
-    listVersions: async () => [], uploadVersion: async () => {throw new Error('unexpected ProjectToolFile version upload')},
-    readVersion: async () => null}), lowcodeHttp: http, lowcodeApi: {
+  return { lowcodeHttp: http, lowcodeApi: {
     readRequestScope: mocks.scope,
     dataSpace: {design: {readSpaceDefinition: mocks.readSpaceDefinition, readModelBatch: mocks.readModelBatch, readRelations: mocks.readRelations},
       runtime: new DataSpaceRuntimeApi({http, readScope: mocks.scope})},
-  }, createLowcodeProjectGateways: mocks.gateways, lowcodeDesignFileUpload: mocks.fileUpload }
+  }, lowcodeDesignFileUpload: mocks.fileUpload }
 })
 
 import { loadLowcodeDataSpaceMetadata, loadScenarioDataSet } from '@/platform-adapters/data-space/lowcode-data-space-runtime'

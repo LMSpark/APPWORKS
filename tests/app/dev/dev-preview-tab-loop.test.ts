@@ -6,10 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import DevPreviewTab from '@/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue'
 import { createDevStateWithConfigPages, isolateAppProjectWorkspaceForTest } from './dev-state-test-fixture'
 import { DataSet, type DataRow } from '@spark-appworks/spark-data'
-import { PageRuntime } from '@spark-appworks/spark-project-model'
+import { PageRuntime, ProjectWorkspace, ScenarioDefinitionResource } from '@spark-appworks/spark-project-model'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY as SCENARIO } from '@/platform-adapters/api'
 import { BlueprintWorkspaceDataView } from '@/services/project/blueprint-workspace-dataview'
-import { lowcodeApi } from '@/platform-adapters/lowcode-runtime'
+import { lowcodeApi } from '@/platform-adapters/lowcode-http'
+import { Request, type RequestConfig } from '@spark-appworks/spark-utils'
+import metadataScenario from '../../../config/pages/data-platform/data-space-design/pagedata.json'
+import workbenchPreviewScenario from '../../../config/pages/application/project-blueprint/pagedata.json'
+import pdfPreviewScenario from '../../../config/pages/semi-structured/pdf-inspect-catalog/pagedata.json'
+import { useDevState } from '@/views/features/application/application-function-management/ui/blueprint-state/useDevState'
 
 const SwitchStub = defineComponent({
   name: 'ElSwitch',
@@ -42,12 +47,12 @@ const RendererStub = defineComponent({
 })
 
 const editingRuntimes:PageRuntime[]=[]
-async function createPreviewState() {
+async function createPreviewState(call?: FormalPreviewCall) {
   isolateAppProjectWorkspaceForTest()
-  const state = createDevStateWithConfigPages([{pageId:'cascade-demo',nodeId:'cascade-node',title:'Cascade'}], 'cascade-demo')
+  const state = call ? createFormalPreviewDevState() : createDevStateWithConfigPages([{pageId:'cascade-demo',nodeId:'cascade-node',title:'Cascade'}], 'cascade-demo')
   state.project.getActivePage()?.markLoaded()
   const getActivePage = vi.spyOn(state.project,'getActivePage')
-  const navigation={rowid:'cascade-node',SysId:'homepage',prowid:'000000',name:'Cascade',FunName:'Cascade',conType:'Navitem',NavigationUrl:'cfg:cascade-demo',conid:''}
+  const navigation={rowid:'cascade-node',SysId:state.projectId,prowid:'000000',name:'Cascade',FunName:'Cascade',conType:'Navitem',NavigationUrl:call ? `cfg:cascade-demo?additionalScenarioIds=${call.additional}` : 'cfg:cascade-demo',conid:call?.main ?? ''}
   const dataSet=DataSet.fromJson({scenarioId:SCENARIO,tables:{Base_NavigationInfo:{
     modelBinding:{modelId:`${SCENARIO}p000`,modelName:'Base_NavigationInfo'},
     columns:Object.keys(navigation).map(name=>({name,type:'string',isPrimaryKey:name==='rowid'})),views:{default:{}},
@@ -61,7 +66,7 @@ async function createPreviewState() {
     readFieldAccess:()=> 'visible' as const,addActionState:()=> 'disabled' as const,editActionState:()=> 'disabled' as const,
     deleteActionState:()=> 'disabled' as const,createChildActionState:()=> 'disabled' as const,viewActionState:()=> 'enabled' as const,
   })})
-  const owner=new BlueprintWorkspaceDataView(dataSet,'homepage',()=>{})
+  const owner=new BlueprintWorkspaceDataView(dataSet,state.projectId,()=>{})
   await owner.load('cascade-node')
   state.project.selectNode('cascade-node')
   const runtime=new PageRuntime({pageId:'dev-system',scenarioIds:[SCENARIO],mainScenarioId:SCENARIO,loadScenario:async()=>dataSet})
@@ -83,6 +88,112 @@ function restoreLowcodeContext(){
   lowcodeApi.session.clear();if(priorSession)lowcodeApi.session.save(priorSession)
   lowcodeApi.application.clear();if(priorApplication)lowcodeApi.application.save(priorApplication)
 }
+
+type FormalPreviewCall = Readonly<{main: string; additional: string}>
+const previewCall = {main: 'PREVIEW-ORDERS-SCENARIO', additional: pdfPreviewScenario.scenarioId} as const
+const originalPreviewOwner = 'PREVIEW-USER'
+const previewProject = 'APP-PREVIEW'
+const testModel = (id: string) => id === previewCall.main ? 'PreviewOrders' : 'PreviewPayments'
+const modelIdentity = (id: string) => `${id  }-MODEL`
+
+function createFormalPreviewDevState() {
+  const app = lowcodeApi.application.get()
+  if (!app) throw new Error('Missing test application')
+  lowcodeApi.application.save({...app, application: {...app.application, id: previewProject}})
+  const state = useDevState()
+  state.project.replaceBlueprintTree({nodeId:'preview-root',parentNodeId:'',projectId:previewProject,kind:'module',
+    capability:{name:'Preview'},source:{},children:[{nodeId:'cascade-node',parentNodeId:'preview-root',
+      projectId:previewProject,kind:'page',capability:{name:'Preview tool'},
+      navigation:{title:'Preview tool',target:'cfg:cascade-demo',order:0,publishInMenu:true,showChildren:true,beginGroup:false},source:{}}]})
+  state.selectPage('cascade-demo')
+  return state
+}
+
+function makePreviewDefinitions(scenarioId: string) {
+  const name = testModel(scenarioId)
+  const projections=scenarioId===previewCall.additional ? {PdfInspectionLimits:pdfPreviewScenario.tables.PdfInspectionLimits}
+    : {ProjectToolFile:workbenchPreviewScenario.tables.ProjectToolFile}
+  const text = JSON.stringify({scenarioId, schemaVersion:2, resourceRelations:[], tables:{
+    ...projections,
+    [name]:{modelBinding:{modelId:modelIdentity(scenarioId),modelName:name},
+      views:{default:{autoLoad:false,queryConfig:{cacheType:'none',fields:['rowid','label']}}}},
+  }})
+  const workspace = new ProjectWorkspace({projectId:previewProject,blueprint:{},
+    scenarioViews:{readScope:()=>previewProject,readText:async()=>text}})
+  const tables = Object.fromEntries(Object.entries(metadataScenario.tables)
+    .filter(([,table])=>'resourceId' in table&&table.resourceId.startsWith('pagedata:')))
+  const definitions = DataSet.fromJson({scenarioId:metadataScenario.scenarioId,tables})
+  const resource = new ScenarioDefinitionResource({workspace,metadataScenarioId:metadataScenario.scenarioId,
+    targetScenarioId:scenarioId,assertCurrent:()=>undefined,validate:async()=>undefined})
+  for (const table of Object.values(definitions.tables)) for (const view of table.viewList) {
+    view.queryContext = {...view.queryContext,dataSpaceId:scenarioId}
+    view.bindQueryExecutor(resource,{resource:{resourceType:'file',resourceId:table.resourceId!}})
+  }
+  return {definitions,dispose:()=>{definitions.destroy();workspace.dispose()}}
+}
+
+async function mountFormalPreview() {
+  const {state} = await createPreviewState(previewCall)
+  const definitions = new Map(Object.values(previewCall).map(id=>[id,makePreviewDefinitions(id)]))
+  const readDefinitions = vi.spyOn(state.editor,'loadScenarioDefinitions').mockImplementation(async ({scenarioId})=>{
+    const source=definitions.get(scenarioId)
+    if(!source)throw new Error(`Unexpected scene definition: ${scenarioId}`)
+    return source.definitions
+  })
+  const design = lowcodeApi.dataSpace.design
+  const readSpace = vi.spyOn(design,'readSpaceDefinition').mockImplementation(async ({dataSpaceId})=>({dataSpaceId,name:'Preview',raw:{}}))
+  const readModels = vi.spyOn(design,'readModelBatch').mockImplementation(async ({dataSpaceId,metaNames})=>{
+    const name=testModel(dataSpaceId),modelId=modelIdentity(dataSpaceId)
+    expect(metaNames).toEqual([name])
+    return [{id:modelId,name,metaName:name,sourceType:'table',sourceId:'FIXTURE-DATABASE',sourceName:name,primaryKey:'rowid',businessMain:false,raw:{},
+      fields:['rowid','label'].map((field,order)=>({id:`${modelId}-${field}`,modelId,name:field,canonicalName:field,
+        type:'varchar',description:field,primaryKey:field==='rowid',output:true,computed:false,order,orderType:'',raw:{}}))}]
+  })
+  const net = vi.fn(async (request:RequestConfig)=>{
+    if(request.url==='/api/File/content/text'){
+      expect(request.data).toMatchObject({customPath:`${previewProject}/fixture-preview-tool`,fileName:'script.js'})
+      return {status:200,statusText:'OK',headers:{},data:{Code:200,Result:'const previewText = true'}}
+    }
+    if(request.url==='/api/File/inspect/limits'){
+      return {status:200,statusText:'OK',headers:{},data:{Code:200,Result:{protocolVersion:'2.0',
+        maxFiles:4,maxFileBytes:1024,maxTotalFileBytes:4096,maxTotalSourceBytes:8192,maxZipBytes:4096,
+        maxZipEntries:16,maxPages:32,maxTextCharsPerPage:512,maxRenderedPixels:4096}}}
+    }
+    if(request.url!=='/api/DataOperation/GetData')throw new Error(`Unexpected preview request ${request.url}`)
+    const actor = lowcodeApi.session.get()?.identity.userId
+    const row={rowid:'PREVIEW-ROW',label:String(actor),lingma_sys_key:'row-key',lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}
+    return {status:200,statusText:'OK',headers:{},data:{Code:200,Result:{primaryKeyField:'rowid',allowAdd:false,
+      lingma_sys_key:'table-key',data:{Items:[row],Count:1}}}}
+  })
+  const original = Object.getOwnPropertyDescriptor(Request.prototype,'executeRequest')
+  if (!original) throw new Error('Missing HTTP transport')
+  Object.defineProperty(Request.prototype,'executeRequest',{...original,value:net})
+  const wrapper = mount(DevPreviewTab,{
+    props:{state,refreshToken:0},
+    global:{stubs:{ElAlert:true,ElButton:ButtonStub,ElEmpty:true,ElIcon:true,ElSwitch:SwitchStub,Loading:true,DisplayIcon:true,SparkPageRenderer:RendererStub}},
+  })
+  const runtime = () => {
+    const instance = wrapper.findComponent(RendererStub).props('pageRuntime')
+    if (!(instance instanceof PageRuntime)) throw new Error('Missing real preview runtime')
+    return instance
+  }
+  const view = (scenarioId: string) => runtime().resolveView(`${scenarioId}@${testModel(scenarioId)}@default`)
+  const reopen = async () => {await wrapper.setProps({refreshToken:1});await flushPromises()}
+  const dispose=()=>{
+    wrapper.unmount()
+    Object.defineProperty(Request.prototype,'executeRequest',original)
+    readDefinitions.mockRestore();readSpace.mockRestore();readModels.mockRestore()
+    for(const source of definitions.values())source.dispose()
+  }
+  try {
+    await flushPromises()
+    return {runtime,view,reopen,dispose,net,state}
+  } catch (error) {
+    dispose()
+    throw error
+  }
+}
+
 
 describe('DevPreviewTab live refresh', () => {
   it('hosts the preview runtime through the shared native session', () => {
@@ -328,4 +439,141 @@ describe('DevPreviewTab live refresh', () => {
       expect(wrapper.findComponent(RendererStub).exists()).toBe(true)
     }finally{wrapper.unmount()}
   })
+
+  it.each(['switch-person','login-again','application-roundtrip','credential-renewal'] as const)(
+    'keeps loaded main and companion queries in their original preview scope (%s)', async scenario=>{
+      const fixture=await mountFormalPreview()
+      try {
+        const runtime=fixture.runtime()
+        const {main,additional}=previewCall
+        const before=lowcodeApi.readRequestScope()
+        const originalMain=fixture.view(main), originalPartner=fixture.view(additional)
+        expect(runtime.call.scenarioIds).toEqual([main,additional])
+        if(!originalMain||!originalPartner)throw new Error('Missing formal preview view')
+        for(const original of [originalMain,originalPartner]){
+          const completed=await original.requestRefresh({defer:false})
+          expect(completed.refreshStatus).toBe('read')
+          expect(original.rows[0]?.['label']).toBe(originalPreviewOwner)
+        }
+        expect(fixture.net.mock.calls).toHaveLength(2)
+        const old=lowcodeApi.session.get(),app=lowcodeApi.application.get()
+        if(!old||!app)throw new Error('Missing fixture identity')
+        if(scenario==='switch-person'){
+          lowcodeApi.session.save({...old,identity:{...old.identity,userId:'PREVIEW-SUCCESSOR'}})
+        }else if(scenario==='login-again'){
+          lowcodeApi.session.clear()
+          lowcodeApi.session.save(old)
+          lowcodeApi.application.save(app)
+        }else if(scenario==='application-roundtrip'){
+          lowcodeApi.application.save({...app,application:{...app.application,id:'ANOTHER-APP'}})
+          lowcodeApi.application.save(app)
+        }else{
+          lowcodeApi.session.save({...old,accessToken:'renewed-preview-fixture',accessExpiresAt:old.accessExpiresAt+30_000})
+        }
+        const renewal=scenario==='credential-renewal', current=lowcodeApi.readRequestScope()
+        expect(current.headers['X-AppId']).toBe(before.headers['X-AppId'])
+        expect(current.token===before.token).toBe(renewal)
+        const results=await Promise.all([originalMain.requestRefresh({defer:false}),originalPartner.requestRefresh({defer:false})])
+        expect(fixture.net.mock.calls).toHaveLength(renewal ? 4 : 2)
+        expect(results.map(result=>result.refreshStatus)).toEqual(renewal ? ['read','read'] : ['failed','failed'])
+        expect(originalMain.rows[0]?.['label']).toBe(originalPreviewOwner)
+        if(!renewal){
+          expect(results.map(result=>result.message)).toEqual(Array(2).fill(expect.stringContaining('SPARK_EXECUTION_SCOPE_STALE')))
+          await fixture.reopen()
+          expect(runtime.destroyed).toBe(true)
+          expect(fixture.runtime()).not.toBe(runtime)
+          const successor=fixture.view(main)
+          if(!successor)throw new Error('Missing formal successor view')
+          expect((await successor.requestRefresh({defer:false})).refreshStatus).toBe('read')
+          expect(successor.rows[0]?.['label']).toBe(scenario==='switch-person'?'PREVIEW-SUCCESSOR':originalPreviewOwner)
+          expect(fixture.net.mock.calls).toHaveLength(3)
+        }else{
+          expect(fixture.runtime()).toBe(runtime)
+        }
+        expect(fixture.net.mock.calls.map(([request])=>request.url)).toEqual(Array(fixture.net.mock.calls.length).fill('/api/DataOperation/GetData'))
+      }finally{fixture.dispose()}
+    },
+  )
+
+  it.each(['other-view-first','same-view-first'] as const)(
+    'preserves the registered PDF projection after its own runtime notifications (%s)', async mode=>{
+      const fixture=await mountFormalPreview()
+      try {
+        const runtime=fixture.runtime()
+        const limits=runtime.resolveView(`${previewCall.additional}@PdfInspectionLimits@default`)
+        const first=mode==='other-view-first' ? fixture.view(previewCall.main) : limits
+        if(!first||!limits)throw new Error('Missing actual projection or model view')
+        const savedRevision=fixture.state.externalDataViewRevision.value
+        expect((await first.requestRefresh({defer:false})).refreshStatus).toBe('read')
+        await flushPromises()
+        expect(fixture.state.externalDataViewRevision.value).toBeGreaterThan(savedRevision)
+        expect(fixture.runtime()).toBe(runtime)
+
+        const afterOwnChanges=await limits.requestRefresh({defer:false})
+        expect(afterOwnChanges.refreshStatus,afterOwnChanges.message).toBe('read')
+        expect(limits.rows.map(row=>row['maxFiles'])).toEqual([4])
+        expect(fixture.net.mock.calls.map(([request])=>request.url)).toEqual([
+          mode==='other-view-first' ? '/api/DataOperation/GetData' : '/api/File/inspect/limits', '/api/File/inspect/limits',
+        ])
+      }finally{fixture.dispose()}
+    },
+  )
+
+  it('blocks the old projection after external preview configuration changes and allows explicit reopen',async()=>{
+    const fixture=await mountFormalPreview()
+    try {
+      const runtime=fixture.runtime()
+      const limits=runtime.resolveView(`${previewCall.additional}@PdfInspectionLimits@default`)
+      if(!limits)throw new Error('Missing actual projection')
+      fixture.state.notifyExternalDataViewChanged()
+      const old=await limits.requestRefresh({defer:false})
+      expect(old.refreshStatus).toBe('failed')
+      expect(old.message).toContain('PAGE_PREVIEW_STALE')
+      expect(fixture.net).not.toHaveBeenCalled()
+      await fixture.reopen()
+      expect(runtime.destroyed).toBe(true)
+      const fresh=fixture.runtime().resolveView(`${previewCall.additional}@PdfInspectionLimits@default`)
+      if(!fresh)throw new Error('Missing successor projection')
+      expect((await fresh.requestRefresh({defer:false})).refreshStatus).toBe('read')
+      expect(fixture.net).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({url:'/api/File/inspect/limits'}))
+    }finally{fixture.dispose()}
+  })
+
+  it('reads the registered tool file after a preview query and keeps the original file identity',async()=>{
+    const fixture=await mountFormalPreview()
+    try {
+      const runtime=fixture.runtime()
+      const orders=fixture.view(previewCall.main)
+      const file=runtime.resolveView(`${previewCall.main}@ProjectToolFile@default`)
+      if(!orders||!file)throw new Error('Missing model or tool file consumer')
+      expect((await orders.requestRefresh({defer:false})).refreshStatus).toBe('read')
+      await flushPromises()
+      file.queryContext={...file.queryContext,pageId:'fixture-preview-tool',fileName:'script.js'}
+      const result=await file.requestRefresh({defer:false})
+      expect(result.refreshStatus,result.message).toBe('read')
+      expect(file.rows[0]).toMatchObject({pageId:'fixture-preview-tool',fileName:'script.js',text:'const previewText = true'})
+      expect(fixture.net.mock.calls.map(([request])=>request.url)).toEqual(['/api/DataOperation/GetData','/api/File/content/text'])
+      expect(fixture.runtime()).toBe(runtime)
+    }finally{fixture.dispose()}
+  })
+
+  it('does not let an already loaded PDF projection query under a successor login',async()=>{
+    const fixture=await mountFormalPreview()
+    try {
+      const limits=fixture.runtime().resolveView(`${previewCall.additional}@PdfInspectionLimits@default`)
+      const before=lowcodeApi.session.get()
+      if(!limits||!before)throw new Error('Missing preview or identity')
+      expect((await limits.requestRefresh({defer:false})).refreshStatus).toBe('read')
+      lowcodeApi.session.save({...before,identity:{...before.identity,userId:'PREVIEW-SUCCESSOR'}})
+      const rejected=await limits.requestRefresh({defer:false})
+      expect(rejected.refreshStatus).toBe('failed')
+      expect(fixture.net).toHaveBeenCalledOnce()
+      await fixture.reopen()
+      const newView=fixture.runtime().resolveView(`${previewCall.additional}@PdfInspectionLimits@default`)
+      if(!newView)throw new Error('Missing successor projection')
+      expect((await newView.requestRefresh({defer:false})).refreshStatus).toBe('read')
+      expect(fixture.net).toHaveBeenCalledTimes(2)
+    }finally{fixture.dispose()}
+  })
+
 })

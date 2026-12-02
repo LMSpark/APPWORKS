@@ -60,7 +60,7 @@ const ui = vi.hoisted(() => ({
 vi.mock('@spark-appworks/spark-app', () => ({
   getDynamicRouter: () => ({getApplicationNavTree: () => ({projectId: state.currentProjectId})}),
 }))
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeApi: {session: {get: () => ({enterprise: {shortName: 'acme'}})}, platform: {captureAuthenticationScope: () => () => true}},
   readLowcodePrincipal: () => ({applicationId: state.currentProjectId}),
 }))

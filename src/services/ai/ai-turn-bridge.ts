@@ -12,8 +12,12 @@ import type {
   AiAgentTurnCallbacks,
 } from '@spark-appworks/spark-ai/agent'
 import { isRecord } from '@spark-appworks/spark-utils'
-import { lowcodeRealtime } from '@/platform-adapters/lowcode-runtime'
-import { onAnyServerEnvelopeEvent, waitForAppSseConnection } from '@/services/sse-events'
+import { lowcodeRealtime } from '@/platform-adapters/lowcode-http'
+import {
+  onAnyServerEnvelopeEvent,
+  waitForAppSseConnectionLease,
+  type AppSseConnectionLease,
+} from '@/services/sse-events'
 
 const AI_TURN_EVENT_TIMEOUT_MS = 300_000
 const AI_TURN_IDLE_TIMEOUT_MS = 90_000
@@ -109,15 +113,17 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
       if (agentId === '') throw new Error('lowcode Agent 缺少业务注册 ID，无法解析后端 agentId')
       if (message === undefined) throw new Error('lowcode Agent turn 缺少当前用户消息')
 
-      const collector = createLowcodeTurnCollector(input, timeouts)
+      let collector: LowcodeTurnCollector | undefined
       try {
-        await waitForAppSseConnection()
+        const connection = await waitForAppSseConnectionLease()
+        collector = createLowcodeTurnCollector(input, timeouts, connection)
         recordAiTurnDiagnostic({
           type: 'turn-start-request',
           sessionId: input.sessionId,
           turnId: input.turn.turnId,
           details: { agentId },
         })
+        connection.assertCurrent()
         // lowcode /api/ai/turns 每次创建一段新的持久会话；不复用 spark-ai
         // 的本地业务 sessionId，避免覆盖或重复创建已有后端会话。
         const ack = await lowcodeRealtime.startAgentTurn({ agentId, message })
@@ -133,7 +139,7 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
         })
         return outcome.result
       } catch (error) {
-        collector.close()
+        collector?.close()
         recordAiTurnDiagnostic({
           type: 'turn-error',
           sessionId: input.sessionId,
@@ -164,10 +170,12 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
         throw new Error('lowcode Agent append 只接受真实前端工具结果')
       }
 
-      const collector = createLowcodeTurnCollector(binding.input, timeouts)
+      const connection = await waitForAppSseConnectionLease()
+      const collector = createLowcodeTurnCollector(binding.input, timeouts, connection)
       collector.bind({ sessionId: binding.sessionId, turnId: binding.pendingTurnId })
       continuations.set(input.sessionId, { collector })
       try {
+        connection.assertCurrent()
         recordAiTurnDiagnostic({
           type: 'tool-results-append',
           sessionId: binding.sessionId,
@@ -199,6 +207,7 @@ export function clearAiTurnBridgeDiagnostics(): void {
 function createLowcodeTurnCollector(
   input: AiAgentStreamTurnInput,
   timeouts: AiTurnTimeouts,
+  connection: AppSseConnectionLease,
 ): LowcodeTurnCollector {
   let identity: LowcodeTurnIdentity | null = null
   let settled = false
@@ -228,7 +237,7 @@ function createLowcodeTurnCollector(
       return
     }
     handleEvent(event)
-  })
+  }, connection)
   const cleanup = (): void => {
     stop()
     clearTimers()
@@ -305,6 +314,9 @@ function createLowcodeTurnCollector(
     }
   }
   const handleAbort = (): void => fail(new Error('lowcode Agent turn 已取消'))
+  void connection.closed.then(() => {
+    fail(new Error(`lowcode Agent SSE 连接已终止：${identity?.turnId ?? input.turn.turnId}`))
+  })
   const result = new Promise<LowcodeTurnOutcome>((resolve, reject) => {
     resolveResult = resolve
     rejectResult = reject

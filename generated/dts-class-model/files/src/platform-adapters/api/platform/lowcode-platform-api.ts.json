@@ -452,6 +452,31 @@
           },
           "additionalProperties": false
         },
+        "method.registerCatalogReaders.params": {
+          "type": "object",
+          "properties": {
+            "readers": {
+              "type": "object",
+              "properties": {
+                "readApplicationById": {
+                  "type": "object",
+                  "title": "NonNullable<LowcodePlatformApiOptions['readApplicationById']>"
+                },
+                "readNavigationRootId": {
+                  "type": "object",
+                  "title": "NonNullable<LowcodePlatformApiOptions['readNavigationRootId']>"
+                }
+              },
+              "required": [
+                "readApplicationById",
+                "readNavigationRootId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.registerCatalogReaders.return": true,
         "method.login.params": {
           "type": "object",
           "properties": {
@@ -591,7 +616,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T20:52:02.677Z",
+  "generatedAt": "2026-12-02T06:57:55.659Z",
   "models": {
     "LowcodeLoginCredentials": {
       "name": "LowcodeLoginCredentials",
@@ -1226,6 +1251,29 @@
             }
           ],
           "methods": [
+            {
+              "name": "registerCatalogReaders",
+              "jsdoc": "宿主在目录模块完成初始化后登记正式 DataView 读取器；重复登记即失败，避免两套目录并存。",
+              "parameters": [
+                {
+                  "name": "readers",
+                  "type": {
+                    "type": "reference",
+                    "name": "Readonly",
+                    "typeArguments": [
+                      {
+                        "type": "unknown",
+                        "name": "{\n        readApplicationById: NonNullable<LowcodePlatformApiOptions['readApplicationById']>;\n        readNavigationRootId: NonNullable<LowcodePlatformApiOptions['readNavigationRootId']>;\n    }"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
             {
               "name": "login",
               "jsdoc": "企业域登录；响应须含 userinfo、entinfo、token、refreshToken、expire、refreshExpire，成功后清空应用上下文。",

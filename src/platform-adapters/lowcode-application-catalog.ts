@@ -9,7 +9,7 @@ import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {LowcodeDataSpaceAssembler} from './data-space/lowcode-data-space-assembler'
 import {LowcodeModelRelationAdapter} from './data-space/lowcode-model-relation-adapter'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
-import {lowcodeApi, lowcodeCatalogDataSpace, lowcodeHttp} from './lowcode-runtime'
+import {lowcodeApi, lowcodeCatalogDataSpace, lowcodeHttp} from './lowcode-http'
 import {readRepositoryScenarioText} from './resources/repository/scenarios/resource'
 
 const APPLICATION_CATALOG_SCENARIO = 'projectBlueprint'

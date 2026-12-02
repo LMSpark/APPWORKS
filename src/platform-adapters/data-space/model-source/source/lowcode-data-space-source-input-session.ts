@@ -3,8 +3,10 @@
  * 职责：正式来源入参 ValueFun 编辑与原生批次提交（无独立命令类 FSM）。
  */
 import {DataViewFilter, RequestState, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import * as SparkData from '@spark-appworks/spark-data'
+import {LowcodeDataSpaceFieldValue} from '../field/lowcode-data-space-field-value'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
-import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch, type DataSpaceDefinitionSavePart} from '../data-space-definition-save'
+import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch, type DataSpaceDefinitionSavePart, type DesignSessionCommandGate} from '../data-space-definition-save'
 
 export type SourceInputStatus = 'idle' | 'pending' | 'unsubmitted' | 'unknown' | 'readback'
 
@@ -333,4 +335,97 @@ export function createSourceInputHandle(host: SourceInputHost): SourceInputHandl
   }
   hostByHandle.set(handle, host)
   return handle
+}
+
+export async function loadDesignSourceInputFields(gate: DesignSessionCommandGate, modelId: string) {
+    gate.assertLive()
+    const models = gate.metadataDataSet.getView('Base_DataModel', 'default')
+    const rows = models?.rows.filter(row => models.getPkKey(row) === modelId) ?? [], model = rows[0]
+    const view = gate.metadataDataSet.getView('Base_DataModel_Field', 'sourceInputFields')
+    if (!models || !model || rows.length !== 1 || !view || models.dataTable?.modelBinding?.modelName !== 'Base_DataModel'
+      || view.dataTable?.modelBinding?.modelName !== 'Base_DataModel_Field' || models.requestState !== SparkData.RequestState.Loaded
+      || models.queryContext['dataSpaceId'] !== gate.targetId || model['dataSetId'] !== gate.targetId
+      || ['rowid', 'dataSetId', 'Type'].some(field => models.fieldAccess(model, field).read !== 'visible')
+      || !['接口', '平台接口', '视图'].includes(String(model['Type']))) throw new Error('来源入参所属模型不是当前空间可确认的接口或逻辑视图')
+    if (gate.hasPendingSourceInputs() || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()
+      || view.requestState === SparkData.RequestState.Loading || view.mutating) throw new Error('请先处理来源入参草稿或在途查询')
+    for (const key of gate.sourceInputs.keys()) if (key.startsWith('sourceInputFields@')) gate.sourceInputs.delete(key)
+    view.configure({queryContext: {dataSpaceId: gate.targetId, modelId}})
+    const modelContext = JSON.stringify(models.queryContext), sourceType = model['Type']
+    const context = JSON.stringify(view.queryContext)
+    const assertContext = (): void => {
+      gate.assertLive()
+      const currentModels = gate.metadataDataSet.getView('Base_DataModel', 'default')
+      if (currentModels !== models || models.requestState !== SparkData.RequestState.Loaded || JSON.stringify(models.queryContext) !== modelContext
+        || models.rows.filter(row => row['rowid'] === modelId && row['dataSetId'] === gate.targetId && row['Type'] === sourceType
+          && ['rowid', 'dataSetId', 'Type'].every(field => models.fieldAccess(row, field).read === 'visible')).length !== 1) throw new Error('来源入参读取期间模型身份已变化')
+      if (JSON.stringify(view.queryContext) !== context) throw new Error('来源入参查询已过期')
+    }
+    view.validateQueryResult = result => {
+      assertContext()
+      if (result.total !== result.rows.length || result.rows.some(row =>
+        ['rowid', 'dataSetId', 'dataModelId', 'type'].some(field => result.fieldAccess(result.rowKey(row), field).read !== 'visible')
+        || row['dataSetId'] !== gate.targetId || row['dataModelId'] !== modelId || row['type'] !== 'inputParams')) throw new Error('来源入参未完整读取或返回范围不符')
+    }
+    const result = await view.loadFromServer()
+    assertContext()
+    if (!result.success) throw new Error('来源入参未完整读取或返回范围不符')
+    return view
+}
+
+export async function loadDesignModelInputFields(gate: DesignSessionCommandGate, modelId: string) {
+    gate.assertOwner()
+    const generation = gate.generation
+    if (gate.file && !gate.file.value.usesNativeResourceRelations && !gate.definition) await gate.metadata.load(['Base_DataModel_Relation'])
+    gate.assertOwner()
+    if (generation !== gate.generation) throw new Error('模型输入参数查询已过期')
+    const definition = gate.readFunctionDefinition()
+    if (!definition) throw new Error('模型关系尚未装配，暂不能确认模型输入参数')
+    const models = gate.metadataDataSet.getView('Base_DataModel', 'default')
+    const view = gate.metadataDataSet.getView('Base_DataModel_Field', 'modelInputFields')
+    if (!models || !view || models.dataTable?.modelBinding?.modelName !== 'Base_DataModel'
+      || view.dataTable?.modelBinding?.modelName !== 'Base_DataModel_Field'
+      || models.requestState !== SparkData.RequestState.Loaded || models.mutating
+      || models.queryContext['dataSpaceId'] !== gate.targetId) throw new Error('模型输入参数缺少当前模型查询或命名视图')
+    const identity = (id: string, name?: string): void => {
+      const rows = models.rows.filter(row => models.getPkKey(row) === id), row = rows[0]
+      if (!row || rows.length !== 1 || row['rowid'] !== id || row['dataSetId'] !== gate.targetId
+        || ['rowid', 'dataSetId', 'Name'].some(field => models.fieldAccess(row, field).read !== 'visible')
+        || name !== undefined && row['Name'] !== name) throw new Error('模型输入参数的模型身份不可确认')
+    }
+    identity(modelId)
+    const hasPendingInput = (): boolean => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()
+      || view.mutating || [SparkData.RequestState.Preparing, SparkData.RequestState.Loading].includes(view.requestState)
+    if (hasPendingInput()) {
+      throw new Error('模型输入参数仍有草稿或在途查询')
+    }
+    const references = new LowcodeDataSpaceFieldValue({dataSet: gate.metadataDataSet, targetId: gate.targetId, modelId})
+    const ids = references.readAncestorModelIds(definition), modelIds = new Set(ids)
+    view.configure({queryContext: {dataSpaceId: gate.targetId, modelId, modelIds: ids}})
+    const queryContext = JSON.stringify(view.queryContext)
+    view.replaceRows([])
+    const assertContext = (): void => {
+      gate.assertOwner()
+      if (generation !== gate.generation || gate.readFunctionDefinition() !== definition || JSON.stringify(view.queryContext) !== queryContext) throw new Error('模型输入参数查询已过期')
+      identity(modelId)
+      if (JSON.stringify(references.readAncestorModelIds(definition)) !== JSON.stringify(ids)) throw new Error('模型输入参数的上游范围已变化')
+    }
+    view.validateQueryResult = result => {
+      assertContext()
+      if (result.total !== result.rows.length || result.rows.some(row =>
+        ['rowid', 'dataSetId', 'dataModelId'].some(field => result.fieldAccess(result.rowKey(row), field).read !== 'visible')
+        || row['dataSetId'] !== gate.targetId || !modelIds.has(String(row['dataModelId'])))) throw new Error('模型输入参数未完整读取或返回范围不符')
+    }
+    if (!ids.length) return view
+    const result = await view.loadFromServer()
+    try {
+      assertContext()
+      if (!result.success) throw new Error('模型输入参数未完整读取或返回范围不符')
+    } catch (cause) {
+      // 已接纳的合法结果也可能在订阅回调后过期；仅撤下本次投影，不动新查询或草稿。
+      if (result.success && !view.destroyed && JSON.stringify(view.queryContext) === queryContext
+        && !hasPendingInput()) view.clearAll()
+      throw cause
+    }
+    return view
 }

@@ -6,7 +6,7 @@ import { PAGE_SERVICE, useSparkComponent, type PageServiceCapability } from '@sp
 import { createDynamicRouter } from '../../../../packages/spark-app/src/router/dynamic'
 import { setDynamicRouter } from '../../../../packages/spark-app/src/navigation/nav-access'
 import { NAVIGATION_ACTION_REGISTRY_KEY, type NavigationActionRegistry } from '../../../../packages/spark-app/src/navigation/action-registry'
-import { activateLowcodeApplication } from '@/platform-adapters/lowcode-runtime'
+import { activateLowcodeApplication } from '@/platform-adapters/lowcode-application-entry'
 import { ProjectNavigationGuard } from '@/services/project/navigation/project-navigation-guard'
 import type { RuntimeNavigation } from '@spark-appworks/spark-app'
 import App from '@/App.vue'
@@ -18,7 +18,7 @@ const shellState = vi.hoisted(() => ({ reload: vi.fn(async (_receipt?: { assertC
 const mixedNavigation: { rejectB?: (cause: unknown) => void; finishB?: (nav: RuntimeNavigation) => void; revokeOld?: boolean } = {}
 const appListData = vi.hoisted(() => ({rows: [{rowid: 'APP-A', AppName: 'app-a', AppDesc: 'App A'}], refresh: vi.fn(async () => ({success: true}))}))
 
-vi.mock('@/platform-adapters/lowcode-runtime', () => {
+vi.mock('@/platform-adapters/lowcode-application-entry', () => {
   const receipt = (intent: number) => ({
     assertCurrent() {
       if (intent !== lowcodeState.ownerIntent) throw new Error('platform selection stale')
@@ -35,23 +35,26 @@ vi.mock('@/platform-adapters/lowcode-runtime', () => {
       lowcodeState.applicationId = null
       return receipt(intent)
     }),
-    hasLowcodeSession: () => true,
-    lowcodeApi: {
-      application: { get: () => lowcodeState.applicationId ? ({ application: { id: lowcodeState.applicationId } }) : null },
-      session: { get: () => ({ enterprise: { shortName: 'acme' }, identity: { account: 'admin' } }) },
-      platform: {
-        logout: vi.fn(async () => undefined),
-        cancelPendingApplicationSelection: vi.fn(),
-        captureAuthenticationScope: () => () => true,
-      },
-    },
-    lowcodeEnterpriseDisplayName: () => 'Acme',
-    lowcodeRealtime: { fetchOfflineMessages: async () => [], confirmMessages: async () => undefined },
-    lowcodeRequestHeaders: () => ({}),
-    readLowcodePrincipal: () => ({ enterpriseName: 'acme', applicationId: lowcodeState.applicationId,
-      username: 'tester', displayName: 'Tester' }),
   }
 })
+vi.mock('@/platform-adapters/lowcode-http', () => ({
+  lowcodeHttp: {},
+  hasLowcodeSession: () => true,
+  lowcodeApi: {
+    application: { get: () => lowcodeState.applicationId ? ({ application: { id: lowcodeState.applicationId } }) : null },
+    session: { get: () => ({ enterprise: { shortName: 'acme' }, identity: { account: 'admin' } }) },
+    platform: {
+      logout: vi.fn(async () => undefined),
+      cancelPendingApplicationSelection: vi.fn(),
+      captureAuthenticationScope: () => () => true,
+    },
+  },
+  lowcodeEnterpriseDisplayName: () => 'Acme',
+  lowcodeRealtime: { fetchOfflineMessages: async () => [], confirmMessages: async () => undefined },
+  lowcodeRequestHeaders: () => ({}),
+  readLowcodePrincipal: () => ({ enterpriseName: 'acme', applicationId: lowcodeState.applicationId,
+    username: 'tester', displayName: 'Tester' }),
+}))
 vi.mock('@spark-appworks/spark-project-model', async importOriginal => {
   const actual = await importOriginal<typeof import('@spark-appworks/spark-project-model')>()
   return {...actual, PageRuntime: class {

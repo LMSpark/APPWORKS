@@ -1,37 +1,44 @@
 import {ScenarioDefinitionResource, ScenarioDefinitionRecords, DataSpaceReferenceLayoutResource, ProjectToolResource} from '@spark-appworks/spark-project-model'
-import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import * as SparkData from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
-import { ScenarioViewConfig, ScenarioViewFile, type ProjectBlueprintTreeData, type ProjectWorkspace } from '@spark-appworks/spark-project-model'
+import { type ScenarioViewConfig, ScenarioViewFile, type ProjectBlueprintTreeData, type ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import type { LowcodeDataSpaceAssembly } from '../lowcode-data-space-assembler'
 import { LowcodeDataSpaceViewLayout } from './lowcode-data-space-view-layout'
 import { LowcodeDataSpaceViewMetadata } from './lowcode-data-space-view-metadata'
 import {createPageToolFileResourceExecutor} from '@/services/project/page-tool-file-dataview'
 import { LowcodeDataSpaceViewFields } from './lowcode-data-space-view-fields'
-import { LowcodeDataSpaceFieldValue } from '../model-source/field/lowcode-data-space-field-value'
 import { LowcodeDataSpaceRelationMetadata } from './lowcode-data-space-relation-metadata'
 import { LowcodeDataSpaceCascadeMetadata } from './lowcode-data-space-cascade-metadata'
-import {runtimeDataSetPlanUnconfirmed, verifyRuntimeDataSetPlan,
-  type PublishRuntimeDataSetPlanInput} from '../runtime-data-set-plan-file'
+import {commitDesignMetadataSave, designMetadataSaveIsPending, verifyDesignMetadataSave, type DesignSessionCommandGate} from '../model-source/data-space-definition-save'
+import {advanceDesignRuntimePlan, designRuntimePlanMetadataPending, designRuntimePlanStatus, persistDesignRuntimePlan, resumeDesignRuntimePlan} from '../runtime-data-set-plan-file'
+import {designInputParameterHost, designInputParameterPendingFromView} from '../input-parameters/lowcode-data-space-input-parameter-session'
+import {loadDesignModelInputFields, loadDesignSourceInputFields} from '../model-source/source/lowcode-data-space-source-input-session'
+import {assertDesignFieldViewEditable, assertDesignModelFieldDrafts, loadDesignModelFields, refreshDesignFieldDirectory, validateDesignFieldOutputs} from '../model-source/field/lowcode-data-space-field-edit-session'
+import {validateDesignFieldCreation} from '../model-source/field/lowcode-data-space-field-create-session'
+import {validateDesignFieldRemoval} from '../model-source/removal/lowcode-data-space-field-remove-session'
+import {validateDesignArrayDefinition} from '../model-source/array/lowcode-data-space-array-session'
+import {validateDesignModelViewConfiguration} from '../model-source/model/lowcode-data-space-model-edit-session'
+import {prepareDesignModelConfigurationChange} from '../model-source/rename/lowcode-data-space-model-rename-session'
+import {validateDesignModelRemoval} from '../model-source/removal/lowcode-data-space-model-remove-session'
+import {validateDesignSourceConfiguration, validateDesignSourceRemovals, validateDesignSourceTransition} from '../model-source/source/lowcode-data-space-model-source-edit-session'
+import {designRelationDefinitionSnapshot, loadDesignGraphRelations, loadDesignRelationDefinitions} from './lowcode-data-space-relation-metadata'
+import {assertDesignPreviewMetadataIdentity, captureDesignModelFieldPreview, captureDesignNewViewPreviewDraft, designDefinitionReadGuard, ensureDesignDefaultFieldCatalog, openDesignModelPreview, openDesignSessionPreview, prepareDesignPreviewEligibility, subscribeDesignPreviewGuard} from './preview/lowcode-data-space-query-preview'
+import type {PublishRuntimeDataSetPlanInput} from '../runtime-data-set-plan-file'
 
 import {
-  createInputParameterEditHost, inputParameterGetState, inputParameterReload, inputParameterSave, inputParameterStage,
+  inputParameterGetState, inputParameterReload, inputParameterSave, inputParameterStage,
   type InputParameterEditHost, type ParameterEditStatus,
 } from '../input-parameters/lowcode-data-space-input-parameter-session'
 import { LowcodeDataSpaceInputParameterReferences, type InputParameterInspection } from '../input-parameters/lowcode-data-space-input-parameter-references'
 import {createSourceInputHandle, createSourceInputHost, type SourceInputHandle} from '../model-source/source/lowcode-data-space-source-input-session'
 import {createModelEditHandle, createModelEditHost, type ModelEditSession} from '../model-source/model/lowcode-data-space-model-edit-session'
 import {createArrayHandle, createArrayHost, type ArrayDefinitionChange, type ArrayEditHandle} from '../model-source/array/lowcode-data-space-array-session'
-import { LowcodeDataSpaceArrayConfiguration } from '../model-source/array/lowcode-data-space-array-configuration'
 import {createModelRenameHandle, createModelRenameHost, type ModelRenameFilePlan, type ModelRenameHandle} from '../model-source/rename/lowcode-data-space-model-rename-session'
-import { LowcodeDataSpaceModelRenameTools } from '../model-source/rename/lowcode-data-space-model-rename-tools'
 import {createModelRemoveHandle, createModelRemoveHost, type LowcodeDataSpaceModelRemovalFilePlan, type ModelRemoveHandle} from '../model-source/removal/lowcode-data-space-model-remove-session'
 import {createFieldEditHandle, createFieldEditHost, type FieldEditSession} from '../model-source/field/lowcode-data-space-field-edit-session'
 import {createFieldCreateHandle, createFieldCreateHost, type FieldCreateHandle} from '../model-source/field/lowcode-data-space-field-create-session'
 import {createFieldRemoveHandle, createFieldRemoveHost, type FieldRemoveHandle} from '../model-source/removal/lowcode-data-space-field-remove-session'
-import { LowcodeDataSpaceFieldRemoveReferences } from '../model-source/removal/lowcode-data-space-field-remove-references'
-import { LowcodeDataSpaceFieldOutput } from '../model-source/field/lowcode-data-space-field-output'
 import {createModelCreateHandle, createModelCreateHost, type ModelCreateHandle, type ModelCreateSources} from '../model-source/model/lowcode-data-space-model-create-session'
 import {
   createModelSourceEditHandle,
@@ -40,7 +47,7 @@ import {
   type SourceContractChange,
   type SourceContractPlan,
 } from '../model-source/source/lowcode-data-space-model-source-edit-session'
-import { LowcodeDataSpaceModelDependencies } from '../model-source/model/lowcode-data-space-model-dependencies'
+import type { LowcodeDataSpaceModelDependencies } from '../model-source/model/lowcode-data-space-model-dependencies'
 import { LowcodeDataSpaceQueryPreview } from './preview/lowcode-data-space-query-preview'
 import {LowcodeDataSpaceMetadata} from '../lowcode-data-space-metadata'
 import {LowcodeModelRelationAdapter} from '../lowcode-model-relation-adapter'
@@ -69,7 +76,7 @@ function readOnlyFileExecutor(executor:DataViewExecutor):DataViewExecutor{
 }
 
 type FormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
-type PageDataSpaceViewState = Readonly<{
+export type PageDataSpaceViewState = Readonly<{
   scenarioId: string
   text: string
   config: Readonly<Record<string, unknown>>
@@ -282,154 +289,136 @@ export class LowcodeDataSpaceDesignSession {
   }
 
   /** 提交本操作选定的元数据视图，并保留实际新派发批次的身份。 */
+
+  private commandGate(): DesignSessionCommandGate {
+    const session = this
+    return {
+      get metadataDataSet() { return session.metadataDataSet },
+      get targetId() { return session.targetId },
+      get disposed() { return session.#disposed },
+      get file() { return session.#file },
+      get generation() { return session.#generation },
+      get definition() { return session.#definition },
+      get definitionError() { return session.#definitionError },
+      set definitionError(value: Error | null) { session.#definitionError = value },
+      get diagnostics() { return session.#diagnostics },
+      set diagnostics(value: readonly string[]) { session.#diagnostics = value },
+      get relationDefinitionKey() { return session.#relationDefinitionKey },
+      set relationDefinitionKey(value: string | null) { session.#relationDefinitionKey = value },
+      get relationDefinitionReadVersion() { return session.#relationDefinitionReadVersion },
+      set relationDefinitionReadVersion(value: number) { session.#relationDefinitionReadVersion = value },
+      get metadata() { return session.#metadata },
+      get viewMetadata() { return session.#viewMetadata },
+      get relationMetadata() { return session.#relationMetadata },
+      get cascadeMetadata() { return session.#cascadeMetadata },
+      get inputParameterBaseline() { return session.#inputParameterBaseline },
+      get inputParameterHost() { return session.#inputParameterHost },
+      set inputParameterHost(value: InputParameterEditHost | null) { session.#inputParameterHost = value },
+      get sourceInputs() { return session.#sourceInputs },
+      get modelEdits() { return session.#modelEdits },
+      get arrayEdits() { return session.#arrayEdits },
+      get modelRenames() { return session.#modelRenames },
+      get fieldEdits() { return session.#fieldEdits },
+      get fieldCreates() { return session.#fieldCreates },
+      get fieldRemovals() { return session.#fieldRemovals },
+      get modelSources() { return session.#modelSources },
+      get sourceRemovalDependencies() { return session.#sourceRemovalDependencies },
+      get fieldOutputDependencies() { return session.#fieldOutputDependencies },
+      get modelFieldReads() { return session.#modelFieldReads },
+      get previewInvalidationListeners() { return session.#previewInvalidationListeners },
+      get blueprintTreeProjection() { return session.#blueprintTreeProjection },
+      get runtimePlanRequested() { return session.#runtimePlanRequested },
+      get runtimePlanConfirmed() { return session.#runtimePlanConfirmed },
+      set runtimePlanConfirmed(value: number) { session.#runtimePlanConfirmed = value },
+      get runtimePlanPending() { return session.#runtimePlanPending },
+      set runtimePlanPending(value: boolean) { session.#runtimePlanPending = value },
+      get runtimePlanError() { return session.#runtimePlanError },
+      set runtimePlanError(value: string | undefined) { session.#runtimePlanError = value },
+      get runtimePlanFileRevision() { return session.#runtimePlanFileRevision },
+      set runtimePlanFileRevision(value: number | undefined) { session.#runtimePlanFileRevision = value },
+      get metadataSave() { return session.#metadataSave },
+      set metadataSave(value: Readonly<{intent: symbol; batchId: string}> | undefined) { session.#metadataSave = value },
+      get options() { return session.options },
+      get definitionResource() { return session.definitionResource },
+      get design() { return session.design },
+      get viewState() { return session.viewState },
+      assertOwner: () => session.assertOwner(),
+      assertLive: () => session.assertLive(),
+      assertInputParameterContext: () => session.assertInputParameterContext(),
+      assertMetadataClean: () => session.assertMetadataClean(),
+      assertProjectionClean: () => session.assertProjectionClean(),
+      assertModelFieldDrafts: (modelId: string, viewId: string) => session.assertModelFieldDrafts(modelId, viewId),
+      assertPreviewMetadataIdentity: (input: NativeViewSelection) => session.assertPreviewMetadataIdentity(input),
+      readModel: (input: PageDataSpaceViewModelInput) => session.readModel(input),
+      readModelColumns: (tableName: string) => session.readModelColumns(tableName),
+      readFunctionDefinition: () => session.readFunctionDefinition(),
+      previewRemoteViews: () => session.previewRemoteViews(),
+      hasMetadataSaveToVerify: (intent: symbol) => session.hasMetadataSaveToVerify(intent),
+      hasPendingRuntimePlanMetadata: () => session.hasPendingRuntimePlanMetadata(),
+      hasPendingSourceInputs: () => session.hasPendingSourceInputs(),
+      hasPendingFieldEdits: () => session.hasPendingFieldEdits(),
+      hasPendingModelEdits: () => session.hasPendingModelEdits(),
+      hasPendingModelRemovals: () => session.hasPendingModelRemovals(),
+      hasPendingModelCreate: () => session.hasPendingModelCreate(),
+      hasPendingModelSourceEdits: () => session.hasPendingModelSourceEdits(),
+      advanceRuntimeDataSetPlan: () => session.advanceRuntimeDataSetPlan(),
+      persistRuntimeDataSetPlan: (revision: number) => session.persistRuntimeDataSetPlan(revision),
+      relationDefinitionSnapshot: () => session.relationDefinitionSnapshot(),
+      getFieldEdit: (fieldId: string, viewId?: 'default' | 'modelFields') => session.getFieldEdit(fieldId, viewId),
+      getModelEdit: (modelId: string) => session.getModelEdit(modelId),
+      getModelSourceInputs: (modelId: string) => session.getModelSourceInputs(modelId),
+      validateModelViewConfiguration: (model: FormalModel, configuration?: ScenarioViewConfig, validateViews?: boolean) => session.validateModelViewConfiguration(model, configuration, validateViews),
+      validateSourceConfiguration: () => session.validateSourceConfiguration(),
+      refresh: (options?: SessionLoadOptions) => session.refresh(options),
+      adoptViews: (input: SessionAdopt) => session.adoptViews(input),
+      adoptDefinitionViews: (input: SessionAdopt, refreshGraph: boolean) => session.adoptDefinitionViews(input, refreshGraph),
+      captureModelFieldPreview: (modelId: string) => session.captureModelFieldPreview(modelId),
+      captureNewViewPreviewDraft: (input: NativeViewSelection) => session.captureNewViewPreviewDraft(input),
+      definitionReadGuard: (options?: DefinitionReadOptions) => session.definitionReadGuard(options),
+      subscribePreviewGuard: (assertCurrent: () => void, listener: () => void) => session.subscribePreviewGuard(assertCurrent, listener),
+      ensureDefaultFieldCatalogForPreview: () => session.ensureDefaultFieldCatalogForPreview(),
+    }
+  }
   async saveMetadata(intent: symbol, views: readonly SparkData.DataView[]): Promise<SparkData.CrudResult<SparkData.DataSetSaveChangesResult>> {
     this.assertOwner()
-    const dataSet = this.metadataDataSet
-    if (views.length === 0 || views.some(view => view.destroyed || dataSet.getView(view.tableName, view.viewId) !== view)) {
-      throw new Error('保存目标不属于当前元数据设计实例')
-    }
-    if (views.some(view => view.hasUnconfirmedSave)) throw new Error('请先核验原元数据提交')
-    const previous = dataSet.saveJournal.batchId
-    const result = dataSet.saveChanges({views: views.map(({tableName, viewId}) => ({tableName, viewId}))})
-    const {batchId} = dataSet.saveJournal
-    try {
-      return await result
-    } catch (cause) {
-      const journal = dataSet.saveJournal
-      if (batchId && batchId !== previous && journal.batchId === batchId && journal.views.some(view => view.state === 'unknown')) {
-        this.#metadataSave = {intent, batchId}
-      }
-      throw cause
-    }
+    return commitDesignMetadataSave(this.commandGate(), intent, views)
   }
 
   /** 当前操作持有这个 DataSet 的原核验身份。 */
   hasMetadataSaveToVerify(intent: symbol): boolean {
-    const original = this.#metadataSave
-    const journal = this.metadataDataSet.saveJournal
-    return original?.intent === intent && original.batchId === journal.batchId && journal.currentRecoverableAction === 'verify-original-receipt'
+    return designMetadataSaveIsPending(this.commandGate(), intent)
   }
 
   /** 只核验当前操作实际派发的原元数据批次。 */
   async verifyMetadataSave(intent: symbol, views: readonly SparkData.DataView[]): Promise<void> {
     this.assertOwner()
-    const dataSet = this.metadataDataSet
-    const original = this.#metadataSave
-    if (!original || !this.hasMetadataSaveToVerify(intent)) throw new Error('没有本操作待核验的元数据提交')
-    const {batchId} = original
-    const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: views, readbackViews: []})
-    this.assertOwner()
-    if (result.settlement === 'not-applied' || result.settlement === 'partial') {
-      dataSet.releaseSettledSaveJournal(batchId)
-      this.#metadataSave = undefined
-      throw new Error(result.settlement === 'partial' ? '原元数据提交部分已确认，未生效的草稿已保留'
-        : '原元数据提交明确未生效，已保留草稿，请显式重试')
-    }
-    if (result.settlement !== 'confirmed') {
-      throw result.verificationError ?? result.journal.originalError ?? new Error('原元数据提交仍未确认')
-    }
-    this.#metadataSave = undefined
+    return verifyDesignMetadataSave(this.commandGate(), intent, views)
   }
 
   /** Plan 承接结果独立于元数据回执。状态仅指当前设计会话的后续发布。 */
   getRuntimeDataSetPlanState(): Readonly<{status: RuntimeDataSetPlanStatus; message?: string}> {
-    if (this.#disposed || this.metadataDataSet.destroyed) return {status: 'idle'}
-    if (this.#runtimePlanPending) return {status: 'pending'}
-    if (runtimeDataSetPlanUnconfirmed({dataSet: this.metadataDataSet, scenarioId: this.targetId})) {
-      return {status: 'unknown', ...(this.#runtimePlanError === undefined ? {} : {message: this.#runtimePlanError})}
-    }
-    if (this.#runtimePlanRequested === this.#runtimePlanConfirmed) return {status: 'idle'}
-    return this.#runtimePlanError === undefined ? {status: 'deferred'} : {status: 'retry', message: this.#runtimePlanError}
+    return designRuntimePlanStatus(this.commandGate())
   }
 
   /** 继续当前空间 Plan。未知时本次动作仅回读原文件，之后的请求仍需明确处理。 */
   async resumeRuntimeDataSetPlan(): Promise<void> {
     this.assertOwner()
-    if (this.#runtimePlanPending) throw new Error('RUNTIME_DATA_SET_PLAN_PENDING: 当前 Plan 操作正在执行')
-    await this.advanceRuntimeDataSetPlan()
+    return resumeDesignRuntimePlan(this.commandGate())
   }
 
   private async advanceRuntimeDataSetPlan(): Promise<void> {
     this.assertOwner()
-    const requested = this.#runtimePlanRequested
-    if (requested === this.#runtimePlanConfirmed || !this.options.publishRuntimeDataSetPlan) return
-    const file = {scenarioId: this.targetId, dataSet: this.metadataDataSet, assertCurrent: () => this.assertOwner()}
-    this.#runtimePlanPending = true
-    try {
-      if (runtimeDataSetPlanUnconfirmed(file)) {
-        const original = this.#runtimePlanFileRevision
-        if (original === undefined) throw new Error('RUNTIME_DATA_SET_PLAN_WRITE: 原文件提交与元数据代次无法关联')
-        await verifyRuntimeDataSetPlan(file)
-        this.#runtimePlanConfirmed = original
-      } else {
-        if (!(await this.persistRuntimeDataSetPlan(requested))) return
-        this.#runtimePlanConfirmed = requested
-      }
-      this.#runtimePlanError = undefined
-    } catch (error) {
-      this.#runtimePlanError = error instanceof Error ? error.message : String(error)
-      throw error
-    } finally {
-      this.#runtimePlanPending = false
-    }
+    return advanceDesignRuntimePlan(this.commandGate())
   }
 
   private hasPendingRuntimePlanMetadata(): boolean {
-    return LowcodeDataSpaceMetadata.tables.some(name => {
-      const table = this.metadataDataSet.getTable(name)
-      return table !== undefined && Object.values(table.views).some(view =>
-        view.dirtyTracking.hasPendingChanges() || view.hasEditingChanges() || view.hasUnconfirmedSave)
-    })
+    return designRuntimePlanMetadataPending(this.commandGate())
   }
 
   /** 正式 metadata 与当前已保存定义都确认后，发布唯一独立 Plan。 */
   private async persistRuntimeDataSetPlan(revision: number): Promise<boolean> {
     this.assertLive()
-    const publish = this.options.publishRuntimeDataSetPlan
-    if (!publish) return false
-    this.assertOwner()
-    if (this.hasPendingRuntimePlanMetadata()) return false
-    const file = this.#file
-    if (!file || !file.isPersisted || file.isDirty || file.saveStatus !== 'idle') {
-      throw new Error('RUNTIME_DATA_SET_PLAN_SOURCE: 场景定义文件尚未确认保存')
-    }
-    const deferred = LowcodeDataSpaceMetadata.tables.flatMap(name => {
-      const view = this.metadataDataSet.getView(name, 'default')
-      return view?.requestState === SparkData.RequestState.Idle ? [view] : []
-    })
-    try {
-      await this.#metadata.load([...LowcodeDataSpaceMetadata.tables])
-      for (const name of LowcodeDataSpaceMetadata.tables) {
-        const view = this.metadataDataSet.getView(name, 'default')
-        if (!view) throw new Error(`RUNTIME_DATA_SET_PLAN_SOURCE: 缺少正式 ${name} 视图`)
-        const refreshed = await view.requestRefresh()
-        if (!refreshed.success) throw refreshed.error ?? new Error(`RUNTIME_DATA_SET_PLAN_SOURCE: ${name} 回读失败`)
-        if (view.refreshPending || this.hasPendingRuntimePlanMetadata()) return false
-      }
-      this.assertOwner()
-      if (file !== this.#file || state(file).dirty || state(file).saveStatus !== 'idle') {
-        throw new Error('RUNTIME_DATA_SET_PLAN_SOURCE_STALE: 定义文件保存期间已变化')
-      }
-      const sourceRevision = file.revision
-      this.#runtimePlanFileRevision = revision
-      await publish({
-        scenarioId: this.targetId,
-        metadataDataSet: this.metadataDataSet,
-        scenarioConfig: file.value.toJSON(),
-        assertCurrent: () => this.assertOwner(),
-        assertSourceCurrent: () => {
-          if (file !== this.#file || file.revision !== sourceRevision || file.isDirty || file.saveStatus !== 'idle'
-            || revision !== this.#runtimePlanRequested || this.hasPendingRuntimePlanMetadata()) {
-            throw new Error('RUNTIME_DATA_SET_PLAN_SOURCE_STALE: 派发前场景定义或正式元数据已变化')
-          }
-        },
-      })
-      return true
-    } finally {
-      for (const view of deferred) {
-        if (!view.hasEditingChanges() && !view.dirtyTracking.hasPendingChanges() && !view.hasUnconfirmedSave) view.resetState()
-      }
-    }
+    return persistDesignRuntimePlan(this.commandGate(), revision)
   }
 
   private assertLive(): void {
@@ -890,8 +879,7 @@ export class LowcodeDataSpaceDesignSession {
   }
 
   private relationDefinitionSnapshot(): string {
-    return JSON.stringify([this.#generation, this.#file?.getText(),
-      new LowcodeModelRelationAdapter().readMetadataRelations(this.metadataDataSet, this.targetId)])
+    return designRelationDefinitionSnapshot(this.commandGate())
   }
 
   /**
@@ -900,87 +888,7 @@ export class LowcodeDataSpaceDesignSession {
    */
   async loadRelationDefinitions(): Promise<void> {
     this.assertOwner()
-    const file = this.#file, text = file?.getText(), generation = this.#generation
-    if (file?.value.usesNativeResourceRelations) {
-      this.#viewMetadata.assertClean(); this.#cascadeMetadata.assertClean()
-      if (this.#definition) this.assertProjectionClean()
-      return
-    }
-    if (!file) return
-    const adapter = new LowcodeModelRelationAdapter()
-    const sourceView = this.metadataDataSet.getView('Base_DataModel_Relation', 'default')
-    if (this.#relationDefinitionKey && sourceView?.requestState === SparkData.RequestState.Loaded && this.#relationDefinitionKey === this.relationDefinitionSnapshot()) {
-      this.#viewMetadata.assertClean(); this.#cascadeMetadata.assertClean()
-      if (this.#definition) this.assertProjectionClean()
-      return // 同一已完整转换的工作区允许继续编辑，不能重查覆盖刚创建或修改的关系草稿。
-    }
-    this.assertMetadataClean()
-    if (this.#definition) this.assertProjectionClean()
-    const readVersion = ++this.#relationDefinitionReadVersion
-    this.#relationDefinitionKey = null
-    this.definitionResource.useResolvedRelations(file, undefined)
-    const loaded = sourceView?.requestState === SparkData.RequestState.Loaded
-    await this.#metadata.load(['Base_DataModel_Relation'])
-    adapter.readMetadataRelations(this.metadataDataSet, this.targetId)
-    // 已展示的目录可能查询过子集；完整转换须显式按正式空间范围重新查询，不能把子集当空/全量。
-    if (loaded) {
-      const filter = sourceView.filterExpression
-      if (!filter) throw new Error('旧关系来源缺少目标空间范围过滤')
-      const result = await sourceView.loadFromServer({allPages: true, filter})
-      if (!result.success) throw new Error('旧关系来源重新查询失败')
-      await this.#metadata.load(['Base_DataModel_Relation'])
-    }
-    const sources = adapter.readMetadataRelations(this.metadataDataSet, this.targetId), sourceText = JSON.stringify(sources)
-    const check = () => {
-      this.assertOwner(); this.assertMetadataClean()
-      if (this.#relationDefinitionReadVersion !== readVersion || this.#file !== file || file.getText() !== text || this.#generation !== generation
-        || JSON.stringify(adapter.readMetadataRelations(this.metadataDataSet, this.targetId)) !== sourceText) {
-        throw new Error('DATA_SPACE_DESIGN_SESSION_STALE: 关系工作区读取已过期')
-      }
-    }
-    check()
-    const tables = file.value.toJSON()['tables']
-    if (!isRecord(tables)) throw new Error('关系工作区缺少模型绑定')
-    const identities = new Map<string, Pick<FormalModel, 'id' | 'name'>>()
-    for (const [key, table] of Object.entries(tables)) {
-      if (isRecord(table) && table['resourceType'] === 'file') continue
-      const binding = isRecord(table) ? table['modelBinding'] : undefined
-      if (!isRecord(binding)) throw new Error('关系工作区模型绑定不完整')
-      identities.set(key, {id: viewName(binding['modelId'], '模型ID'), name: viewName(binding['modelName'], '模型名称')})
-    }
-    const needed = new Set(adapter.scopeDependencies(sources, identities).flatMap(relation =>
-      [relation.parentTable, relation.childTable, ...relation.referencedTables]).filter(key => identities.has(key)))
-    await Promise.all([...needed].map(key => this.readModelColumns(key)))
-    check()
-    const models = new Map<string, FormalModel>()
-    for (const key of needed) {
-      const model = this.#modelFieldReads.get(key)?.model
-      if (!model) throw new Error(`关系工作区正式模型未读取: ${key}`)
-      models.set(key, model)
-    }
-    const converted = adapter.adapt(sources, models), resolvedIds = new Set(converted.resourceRelations.map(relation => relation.sourceRelationId))
-    const diagnostics = [...converted.diagnostics, ...sources.filter(source => !resolvedIds.has(source.sourceRelationId))
-      .map(source => `旧关系未完整转换: ${source.sourceRelationId}`)]
-    this.#diagnostics = Object.freeze(diagnostics)
-    let resolved: SparkData.DataResourceRelation[]
-    try {resolved = file.value.resolveResourceRelations(converted.resourceRelations)}
-    catch (cause) {
-      this.#definitionError = cause instanceof Error ? cause : new Error(String(cause))
-      await this.#relationMetadata.reset(file)
-      check()
-      return
-    }
-    if (diagnostics.length) throw new Error(`SCENARIO_DEFINITION_INCOMPLETE: ${diagnostics.join('；')}`)
-    this.definitionResource.useResolvedRelations(file, resolved)
-    try {
-      await this.#relationMetadata.reset(file, resolved)
-      check()
-      this.#relationDefinitionKey = this.relationDefinitionSnapshot()
-    } catch (cause) {
-      if (!this.#disposed && this.#relationDefinitionReadVersion === readVersion && generation === this.#generation
-        && this.#file === file && file.getText() === text) this.definitionResource.useResolvedRelations(file, undefined)
-      throw cause
-    }
+    return loadDesignRelationDefinitions(this.commandGate())
   }
 
   /**
@@ -990,51 +898,13 @@ export class LowcodeDataSpaceDesignSession {
    */
   async loadGraphRelations(): Promise<void> {
     this.assertOwner()
-    const file = this.#file, generation = this.#generation
-    const text = file?.getText()
-    const assertCurrent = (): void => {
-      this.assertOwner()
-      if (generation !== this.#generation || this.#file !== file || file?.getText() !== text) throw new Error('画布关系读取已过期')
-    }
-    if (!file) {await this.#relationMetadata.resetGraph(null, []); assertCurrent(); return}
-    try {
-      if (!file.value.usesNativeResourceRelations) await this.#metadata.load(['Base_DataModel_Relation'])
-      assertCurrent()
-      const models = this.metadataDataSet.getView('Base_DataModel', 'default')
-      if (models?.requestState !== SparkData.RequestState.Loaded || models.total !== models.rows.length
-        || models.queryContext['dataSpaceId'] !== this.targetId || models.dataTable?.modelBinding?.modelName !== 'Base_DataModel') throw new Error('画布模型未完整读取')
-      const tables = file.value.toJSON()['tables'], bindings = new Map<string, Pick<FormalModel, 'id'>>()
-      if (!isRecord(tables)) throw new Error('画布缺少表配置')
-      for (const [tableName, table] of Object.entries(tables)) {
-        // 文件表的身份与字段由已解析配置声明，不存在后端Base_DataModel记录。
-        if (isRecord(table) && table['resourceType'] === 'file') continue
-        const binding = isRecord(table) ? table['modelBinding'] : undefined
-        const rows = isRecord(binding) ? models.rows.filter(row => row['rowid'] === binding['modelId']) : []
-        const row = rows[0]
-        if (!isRecord(binding) || typeof binding['modelId'] !== 'string' || !row || rows.length !== 1 || row['Name'] !== binding['modelName']
-          || row['dataSetId'] !== this.targetId || ['rowid', 'dataSetId', 'Name'].some(field => models.fieldAccess(row, field).read !== 'visible')) throw new Error('画布模型身份不可确认')
-        bindings.set(tableName, {id: binding['modelId']})
-      }
-      const adapter = new LowcodeModelRelationAdapter()
-      await this.#relationMetadata.resetGraph(file, file.value.resolveResourceRelationEndpoints(file.value.usesNativeResourceRelations
-        ? [] : adapter.endpoints(adapter.readMetadataEndpoints(this.metadataDataSet, this.targetId), bindings)))
-      assertCurrent()
-    } catch (cause) {
-      if (!this.metadataDataSet.destroyed && generation === this.#generation && this.#file === file) await this.#relationMetadata.resetGraph(null, [])
-      throw cause
-    }
+    return loadDesignGraphRelations(this.commandGate())
   }
 
   /** 校验目标空间的参数声明并写入原元数据视图编辑态；不提交数据库或修改引用。 */
   private inputParameterHost(): InputParameterEditHost {
     this.assertInputParameterContext()
-    if (!this.#inputParameterHost) {
-      const view = this.metadataDataSet.getView('Base_DataSet', 'default')
-      if (!view) throw new Error('DATA_SPACE_INPUT_PARAMETERS_CONTEXT: 缺少正式空间元数据视图')
-      this.#inputParameterHost = createInputParameterEditHost({view, targetId: this.targetId,
-        assertCurrent: () => this.assertInputParameterContext(), baseline: this.#inputParameterBaseline})
-    }
-    return this.#inputParameterHost
+    return designInputParameterHost(this.commandGate())
   }
 
   stageInputParameters(input: Readonly<{expectedValue: unknown; value: unknown}>): void {
@@ -1043,9 +913,7 @@ export class LowcodeDataSpaceDesignSession {
 
   /** FieldJson 等直接写 SparkData.DataView 时未必已创建 host；pending 仍须读正式视图编辑态。 */
   private inputParameterPendingFromView(): boolean {
-    const view = this.metadataDataSet.getView('Base_DataSet', 'default')
-    if (!view || this.metadataDataSet.destroyed) return false
-    return view.dirtyTracking.hasPendingChanges(this.targetId) || view.hasEditingChanges(this.targetId)
+    return designInputParameterPendingFromView(this.commandGate())
   }
 
   /** 声明编辑流程状态；页面与复制 API 经会话读取，不暴露独立命令类。 */
@@ -1067,40 +935,17 @@ export class LowcodeDataSpaceDesignSession {
 
   private assertFieldViewEditable(fieldId: string, viewId: string): void {
     this.assertLive()
-    this.metadataDataSet.getTable('Base_DataModel_Field')?.forEachView(other => {
-      if (other.viewId !== viewId && (other.hasEditingChanges(fieldId) || other.dirtyTracking.hasPendingChanges(fieldId))) {
-        throw new Error('同一字段在其他视图仍有草稿，请先保存或取消')
-      }
-    })
+    assertDesignFieldViewEditable(this.commandGate(), fieldId, viewId)
   }
 
   /** 模型预览读取正式字段候选前，丢弃已无保存意义的目录编辑覆盖并补读完整默认目录。 */
   private async ensureDefaultFieldCatalogForPreview(): Promise<void> {
     this.assertLive()
-    const directory = this.metadataDataSet.getView('Base_DataModel_Field', 'default')
-    if (!directory || directory.hasEditingChanges() || directory.dirtyTracking.hasPendingChanges() || directory.mutating) return
-    if (directory.dirtyTracking.dirtyRowIds.size) directory.discardEditingRows()
-    if (directory.requestState === SparkData.RequestState.Loaded && directory.rows.length === directory.total) return
-    const result = await directory.loadFromServer({allPages: true})
-    this.assertLive()
-    if (!result.success || directory.rows.length !== directory.total) throw new Error('字段候选尚未完整读取或有未保存修改')
+    return ensureDesignDefaultFieldCatalog(this.commandGate())
   }
 
   private async refreshFieldDirectory(viewId: string): Promise<void> {
-    if (viewId === 'default') return
-    this.assertLive()
-    const directory = this.metadataDataSet.getView('Base_DataModel_Field', 'default')
-    if (!directory) throw new Error('空间字段目录不存在')
-    // 目录是独立查询快照；有草稿或在途操作时保留，不能为已确认的字段回读覆盖它。
-    if (directory.hasEditingChanges() || directory.dirtyTracking.hasPendingChanges() || directory.mutating
-      || [SparkData.RequestState.Preparing, SparkData.RequestState.Loading].includes(directory.requestState)) return
-    if (directory.requestState === SparkData.RequestState.Idle && directory.rows.length === 0) return
-    // 已确认的提交与独立目录的读取分别报告；查询失败由原SparkData.DataView保留错误和只读状态。
-    try {await directory.loadFromServer({allPages: true})} catch (cause) {
-      if (directory.requestState !== SparkData.RequestState.Failed || !directory.loadingError) throw cause
-      return
-    }
-    this.assertLive()
+    return refreshDesignFieldDirectory(this.commandGate(), viewId)
   }
 
   /** 维护正式来源入参的ValueFun；同一字段复用流程状态，提交即使旧目标投影失效。 */
@@ -1124,38 +969,7 @@ export class LowcodeDataSpaceDesignSession {
   /** 读取当前模型的正式来源入参；过滤及查询选项来自pagedata，不替换目录视图。 */
   async loadSourceInputFields(modelId: string): Promise<SparkData.DataView> {
     this.assertLive()
-    const models = this.metadataDataSet.getView('Base_DataModel', 'default')
-    const rows = models?.rows.filter(row => models.getPkKey(row) === modelId) ?? [], model = rows[0]
-    const view = this.metadataDataSet.getView('Base_DataModel_Field', 'sourceInputFields')
-    if (!models || !model || rows.length !== 1 || !view || models.dataTable?.modelBinding?.modelName !== 'Base_DataModel'
-      || view.dataTable?.modelBinding?.modelName !== 'Base_DataModel_Field' || models.requestState !== SparkData.RequestState.Loaded
-      || models.queryContext['dataSpaceId'] !== this.targetId || model['dataSetId'] !== this.targetId
-      || ['rowid', 'dataSetId', 'Type'].some(field => models.fieldAccess(model, field).read !== 'visible')
-      || !['接口', '平台接口', '视图'].includes(String(model['Type']))) throw new Error('来源入参所属模型不是当前空间可确认的接口或逻辑视图')
-    if (this.hasPendingSourceInputs() || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()
-      || view.requestState === SparkData.RequestState.Loading || view.mutating) throw new Error('请先处理来源入参草稿或在途查询')
-    for (const key of this.#sourceInputs.keys()) if (key.startsWith('sourceInputFields@')) this.#sourceInputs.delete(key)
-    view.configure({queryContext: {dataSpaceId: this.targetId, modelId}})
-    const modelContext = JSON.stringify(models.queryContext), sourceType = model['Type']
-    const context = JSON.stringify(view.queryContext)
-    const assertContext = (): void => {
-      this.assertLive()
-      const currentModels = this.metadataDataSet.getView('Base_DataModel', 'default')
-      if (currentModels !== models || models.requestState !== SparkData.RequestState.Loaded || JSON.stringify(models.queryContext) !== modelContext
-        || models.rows.filter(row => row['rowid'] === modelId && row['dataSetId'] === this.targetId && row['Type'] === sourceType
-          && ['rowid', 'dataSetId', 'Type'].every(field => models.fieldAccess(row, field).read === 'visible')).length !== 1) throw new Error('来源入参读取期间模型身份已变化')
-      if (JSON.stringify(view.queryContext) !== context) throw new Error('来源入参查询已过期')
-    }
-    view.validateQueryResult = result => {
-      assertContext()
-      if (result.total !== result.rows.length || result.rows.some(row =>
-        ['rowid', 'dataSetId', 'dataModelId', 'type'].some(field => result.fieldAccess(result.rowKey(row), field).read !== 'visible')
-        || row['dataSetId'] !== this.targetId || row['dataModelId'] !== modelId || row['type'] !== 'inputParams')) throw new Error('来源入参未完整读取或返回范围不符')
-    }
-    const result = await view.loadFromServer()
-    assertContext()
-    if (!result.success) throw new Error('来源入参未完整读取或返回范围不符')
-    return view
+    return loadDesignSourceInputFields(this.commandGate(), modelId)
   }
 
   /** 取得模型工作区的原入参owner；保留未决行身份，回读缺行仍能从原批次核验。 */
@@ -1187,59 +1001,7 @@ export class LowcodeDataSpaceDesignSession {
    */
   async loadModelInputFields(modelId: string): Promise<SparkData.DataView> {
     this.assertOwner()
-    const generation = this.#generation
-    if (this.#file && !this.#file.value.usesNativeResourceRelations && !this.#definition) await this.#metadata.load(['Base_DataModel_Relation'])
-    this.assertOwner()
-    if (generation !== this.#generation) throw new Error('模型输入参数查询已过期')
-    const definition = this.readFunctionDefinition()
-    if (!definition) throw new Error('模型关系尚未装配，暂不能确认模型输入参数')
-    const models = this.metadataDataSet.getView('Base_DataModel', 'default')
-    const view = this.metadataDataSet.getView('Base_DataModel_Field', 'modelInputFields')
-    if (!models || !view || models.dataTable?.modelBinding?.modelName !== 'Base_DataModel'
-      || view.dataTable?.modelBinding?.modelName !== 'Base_DataModel_Field'
-      || models.requestState !== SparkData.RequestState.Loaded || models.mutating
-      || models.queryContext['dataSpaceId'] !== this.targetId) throw new Error('模型输入参数缺少当前模型查询或命名视图')
-    const identity = (id: string, name?: string): void => {
-      const rows = models.rows.filter(row => models.getPkKey(row) === id), row = rows[0]
-      if (!row || rows.length !== 1 || row['rowid'] !== id || row['dataSetId'] !== this.targetId
-        || ['rowid', 'dataSetId', 'Name'].some(field => models.fieldAccess(row, field).read !== 'visible')
-        || name !== undefined && row['Name'] !== name) throw new Error('模型输入参数的模型身份不可确认')
-    }
-    identity(modelId)
-    const hasPendingInput = (): boolean => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()
-      || view.mutating || [SparkData.RequestState.Preparing, SparkData.RequestState.Loading].includes(view.requestState)
-    if (hasPendingInput()) {
-      throw new Error('模型输入参数仍有草稿或在途查询')
-    }
-    const references = new LowcodeDataSpaceFieldValue({dataSet: this.metadataDataSet, targetId: this.targetId, modelId})
-    const ids = references.readAncestorModelIds(definition), modelIds = new Set(ids)
-    view.configure({queryContext: {dataSpaceId: this.targetId, modelId, modelIds: ids}})
-    const queryContext = JSON.stringify(view.queryContext)
-    view.replaceRows([])
-    const assertContext = (): void => {
-      this.assertOwner()
-      if (generation !== this.#generation || this.readFunctionDefinition() !== definition || JSON.stringify(view.queryContext) !== queryContext) throw new Error('模型输入参数查询已过期')
-      identity(modelId)
-      if (JSON.stringify(references.readAncestorModelIds(definition)) !== JSON.stringify(ids)) throw new Error('模型输入参数的上游范围已变化')
-    }
-    view.validateQueryResult = result => {
-      assertContext()
-      if (result.total !== result.rows.length || result.rows.some(row =>
-        ['rowid', 'dataSetId', 'dataModelId'].some(field => result.fieldAccess(result.rowKey(row), field).read !== 'visible')
-        || row['dataSetId'] !== this.targetId || !modelIds.has(String(row['dataModelId'])))) throw new Error('模型输入参数未完整读取或返回范围不符')
-    }
-    if (!ids.length) return view
-    const result = await view.loadFromServer()
-    try {
-      assertContext()
-      if (!result.success) throw new Error('模型输入参数未完整读取或返回范围不符')
-    } catch (cause) {
-      // 已接纳的合法结果也可能在订阅回调后过期；仅撤下本次投影，不动新查询或草稿。
-      if (result.success && !view.destroyed && JSON.stringify(view.queryContext) === queryContext
-        && !hasPendingInput()) view.clearAll()
-      throw cause
-    }
-    return view
+    return loadDesignModelInputFields(this.commandGate(), modelId)
   }
 
   /**
@@ -1250,41 +1012,7 @@ export class LowcodeDataSpaceDesignSession {
    */
   async loadModelFields(modelId: string): Promise<SparkData.DataView> {
     this.assertLive()
-    const viewId = 'modelFields'
-    const models = this.metadataDataSet.getView('Base_DataModel', 'default')
-    const model = models?.rows.find(row => row['rowid'] === modelId)
-    const view = this.metadataDataSet.getView('Base_DataModel_Field', viewId)
-    if (!models || model?.['dataSetId'] !== this.targetId || ['rowid', 'dataSetId'].some(field => models.fieldAccess(model, field).read !== 'visible')
-      || !view) throw new Error('模型字段工作区缺少正式模型或命名视图')
-    if (this.hasPendingFieldEdits() || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()
-      || view.requestState === SparkData.RequestState.Loading || view.mutating) throw new Error('请先处理字段草稿或在途查询')
-    const rules = this.metadataDataSet.getView('Base_Desensitization_Rule', 'default')
-    if (rules && view.columns.some(column => column.name === 'Expression')) {
-      const loaded = await rules.loadFromServer()
-      this.assertLive()
-      if (!loaded.success || rules.total !== rules.rows.length) throw new Error('脱敏规则未完整读取')
-    }
-    for (const key of this.#fieldEdits.keys()) if (key.startsWith(`${viewId}@`)) this.#fieldEdits.delete(key)
-    view.configure({queryContext: {dataSpaceId: this.targetId, modelId}})
-    const context = JSON.stringify(view.queryContext)
-    const assertContext = (): void => {
-      this.assertLive()
-      if (JSON.stringify(view.queryContext) !== context || models.requestState !== SparkData.RequestState.Loaded
-        || models.queryContext['dataSpaceId'] !== this.targetId
-        || models.rows.filter(row => row['rowid'] === modelId && row['dataSetId'] === this.targetId
-          && ['rowid', 'dataSetId'].every(field => models.fieldAccess(row, field).read === 'visible')).length !== 1) throw new Error('模型字段读取期间模型身份已变化')
-    }
-    view.validateQueryResult = result => {
-      assertContext()
-      if (result.total !== result.rows.length || result.rows.some(row =>
-        ['rowid', 'dataSetId', 'dataModelId', 'type'].some(field => result.fieldAccess(result.rowKey(row), field).read !== 'visible')
-        || row['dataSetId'] !== this.targetId || row['dataModelId'] !== modelId || row['type'] !== 'dataModel')) throw new Error('模型字段未完整读取或返回范围不符')
-    }
-    const result = await view.loadFromServer()
-    assertContext()
-    if (!result.success) throw new Error('模型字段未完整读取或返回范围不符')
-    this.getModelEdit(modelId).bindFields(view)
-    return view
+    return loadDesignModelFields(this.commandGate(), modelId)
   }
 
   /**
@@ -1315,137 +1043,11 @@ export class LowcodeDataSpaceDesignSession {
   private async validateFieldOutputs(changes: ReadonlyArray<{original: SparkData.DataRow; patch: Readonly<Record<string, unknown>>; creating?: boolean}>,
     modelPatch: Readonly<Record<string, unknown>> | undefined, viewId: 'default' | 'modelFields'): Promise<() => void> {
     this.assertOwner(); this.assertMetadataClean()
-    const file = this.#file, text = file?.getText() ?? null, revision = file?.revision
-    const fields = this.metadataDataSet.getView('Base_DataModel_Field', viewId)
-    const models = this.metadataDataSet.getView('Base_DataModel', 'default')
-    const model = models?.rows.find(row => row['rowid'] === changes[0]?.original['dataModelId'])
-    if (!fields || !models || !model || typeof model['Name'] !== 'string' || typeof model['rowid'] !== 'string') throw new Error('字段所属模型不可确认')
-    if (changes.some(change => change.original['dataModelId'] !== model['rowid'])) throw new Error('字段批次所属模型不一致')
-    const altersReferences = changes.some(({original, patch}) => 'Name' in patch
-      || patch['IsOutput'] === 0 && Number(original['IsOutput']) === 1)
-    let definitionViews: ReadonlyArray<SparkData.DataView | undefined> = [models, fields]
-    if (changes.some(({patch}) => 'Name' in patch)) {
-      const key = `${viewId}:${model['rowid']}`
-      this.#fieldOutputDependencies.get(key)?.release()
-      const dependencies = new LowcodeDataSpaceModelDependencies({
-        dataSet: this.metadataDataSet, targetId: this.targetId, modelId: model['rowid'], operation: `fieldOutput:${viewId}`,
-        assertCurrent: () => this.assertLive(), editing: {view: models, id: model['rowid']},
-        fieldEditing: {view: fields, ids: [...changes.map(change => String(change.original['rowid'])), ...[...fields.dirtyTracking.pendingDeleteIds].map(String)], allowPending: fields.dirtyTracking.pendingDeleteIds.size > 0},
-      })
-      this.#fieldOutputDependencies.set(key, dependencies)
-      await dependencies.load()
-      definitionViews = dependencies.views
-    } else if (altersReferences) {
-      const template = this.metadataDataSet.getView('Base_DataModel_Relation', 'default')
-      if (!template) throw new Error('缺少模型关系查询配置')
-      const key = `fieldOutput:${viewId}:${model['rowid']}`
-      const relations = template.dataTable?.views[key] ?? template.createQueryView(key)
-      if (relations.mutating || relations.requestState === SparkData.RequestState.Loading || relations.hasEditingChanges()
-        || relations.dirtyTracking.hasPendingChanges() || template.hasEditingChanges() || template.dirtyTracking.hasPendingChanges()) throw new Error('请先处理模型关系草稿或查询')
-      relations.configure({queryContext: {...template.queryContext}})
-      relations.filterExpression = template.filterExpression
-      const result = await relations.loadFromServer({allPages: true, maxRows: 50000})
-      this.assertOwner(); this.assertMetadataClean()
-      if (!result.success || relations.loadingError) throw new Error('模型关系依赖读取失败')
-      definitionViews = [models, fields, relations]
-    }
-    const dependencies = ['Base_DataModel', 'Base_DataModel_Field', ...altersReferences ? ['Base_DataModel_Relation'] : []]
-    const snapshot = (): string => JSON.stringify(dependencies.map(name => {
-      const view = name === 'Base_DataModel_Field' ? fields : name === 'Base_DataModel_Relation' ? definitionViews[2] : models
-      if (!view || view.mutating || view.requestState !== SparkData.RequestState.Loaded || view.loadingError
-        || name !== 'Base_DataModel' && view.rows.filter(row => !view.dirtyTracking.isPendingCreate(view.getPkKey(row) ?? '')).length + view.dirtyTracking.pendingDeleteIds.size !== view.total
-        || view.queryContext['dataSpaceId'] !== this.targetId) throw new Error('输出依赖元数据未完整读取')
-      if (name === 'Base_DataModel_Field' && viewId !== 'default' && view.queryContext['modelId'] !== model['rowid']) throw new Error('字段工作区所属模型已变化')
-      const rows = view.rows.filter(row => name === 'Base_DataModel' ? row['rowid'] === model['rowid']
-        : name === 'Base_DataModel_Field' ? row['dataModelId'] === model['rowid'] : true)
-      if (name !== 'Base_DataModel_Field') {
-        if (rows.some(row => {
-          const id = view.getPkKey(row)
-          if (id === undefined) throw new Error('模型草稿身份不可确认')
-          if (!view.hasEditingChanges(id) && !view.dirtyTracking.hasPendingChanges(id)) return false
-          if (name !== 'Base_DataModel' || !modelPatch) return true
-          const editing = view.getEditingPatch(id)
-          if (editing && Object.keys(editing).length) return JSON.stringify(editing) !== JSON.stringify(modelPatch)
-          return Object.entries(view.dirtyTracking.getDiff(id, row)).some(([key, diff]) => !Object.hasOwn(modelPatch, key) || diff.to !== modelPatch[key])
-        })) throw new Error('请先处理模型或关系草稿')
-      }
-      return [view.queryContext, rows.map(row => Object.fromEntries(Object.entries(row).filter(([key]) =>
-        !(name === 'Base_DataModel_Field' && changes.some(change => row['rowid'] === change.original['rowid'] && Object.hasOwn(change.patch, key)))
-        && !(name === 'Base_DataModel' && row['rowid'] === model['rowid'] && modelPatch && Object.hasOwn(modelPatch, key)))))]
-    }))
-    const baseline = snapshot(), referenceSnapshot = () => JSON.stringify(definitionViews
-      .flatMap(view => view && view !== models && view !== fields ? [[view.queryContext, view.filterExpression, view.rows]] : []))
-    const referenceBaseline = referenceSnapshot()
-    const assertCurrent = () => {
-      this.assertOwner(); this.assertMetadataClean()
-      if (changes.some(change => change.creating)) this.assertModelFieldDrafts(viewName(model['rowid'], '模型ID'), viewId)
-      if (this.#file !== file || file?.isDirty || file?.saveStatus !== undefined && file.saveStatus !== 'idle'
-        || file?.revision !== revision || (file?.getText() ?? null) !== text || snapshot() !== baseline
-        || referenceSnapshot() !== referenceBaseline) throw new Error('输出依赖配置已变化，请重新核验')
-      for (const {original, creating} of changes) {
-        const view = creating ? this.metadataDataSet.getView('Base_DataModel_Field', 'modelFields') : fields
-        if (!view || creating && (view.queryContext['modelId'] !== model['rowid'] || view.addActionState() !== 'enabled'
-          || !view.dirtyTracking.isPendingCreate(String(original['rowid'])))) throw new Error('新增字段身份或权限已变化')
-        for (const key of ['AsName', 'IsOutput']) if (view.fieldAccess(original, key).read !== 'visible') throw new Error('字段输出映射不可读')
-      }
-    }
-    assertCurrent()
-    const formal = await this.readModel({scenarioId: this.targetId, modelId: model['rowid'], modelName: model['Name']})
-    assertCurrent()
-    if (formal.id !== model['rowid'] || formal.metaName !== model['Name'] || formal.sourceName !== model['MetaName']) throw new Error('正式模型身份或来源已变化')
-    for (const {original, patch, creating} of changes) if (!creating && 'ValueFun' in patch) {
-      const field = formal.fields.find(item => item.id === original['rowid'])
-      if (!field || field.raw['ValueFun'] !== original['ValueFun']) throw new Error('字段值函数原文已变化，请重新核验')
-      if (modelPatch && Object.hasOwn(modelPatch, 'PrimaryKeyFields') ? field.name === modelPatch['PrimaryKeyFields'] : field.primaryKey) throw new Error('正式主键不能修改取值定义')
-      let expression: ReturnType<typeof DataSpaceDesignApi.parseValueFunction>
-      try {
-        expression = DataSpaceDesignApi.parseValueFunction(String(patch['ValueFun']))
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : '无法解析值函数'
-        throw new Error(`模型 ${formal.id} 字段 ${field.id} 的待保存值函数无效：${reason}`, {cause: error})
-      }
-      const resource = DataSpaceDesignApi.resolveTableResource(formal).resourceType
-      if (['database-table', 'database-view'].includes(resource) && !['引用', '计算字段'].includes(String(field.raw['FieldType']))
-        && expression?.Type === 'GetConstValue' && expression['Value'] !== null && typeof expression['Value'] !== 'string') {
-        throw new Error('当前后端普通数据库字段表达式只接受文本取值；非文本常量保留为草稿，不转换类型或提交')
-      }
-    }
-    const remote = await this.previewRemoteViews()
-    assertCurrent()
-    if (remote !== text) throw new Error('远端视图配置已变化，请重新打开后核验输出引用')
-    const validate = () => {
-      assertCurrent()
-      const candidate = modelPatch ? {...formal, raw: {...formal.raw, ...modelPatch}} : formal
-      if (changes.some(change => change.creating)) LowcodeDataSpaceFieldOutput.validateAdditions({model: candidate, changes, config: file?.value ?? null,
-        metadata: this.metadataDataSet, targetId: this.targetId, fieldView: fields})
-      for (const {original, patch, creating} of changes) if (!creating) LowcodeDataSpaceFieldOutput.validate({model: candidate, original, patch, changes,
-        fieldView: fields, definitionViews,
-        ...modelPatch && Object.hasOwn(modelPatch, 'PrimaryKeyFields') ? {primaryKeyName: String(modelPatch['PrimaryKeyFields'])} : {},
-        config: file?.value ?? null, metadata: this.metadataDataSet, targetId: this.targetId})
-    }
-    validate()
-    return validate
+    return validateDesignFieldOutputs(this.commandGate(), {changes, modelPatch, viewId})
   }
 
   private assertModelFieldDrafts(modelId: string, viewId: string): void {
-    this.metadataDataSet.getTable('Base_DataModel_Field')?.forEachView(other => {
-      if (other.viewId === viewId || !other.hasEditingChanges() && !other.dirtyTracking.hasPendingChanges()) return
-      const rows = other.rows.filter(row => {
-        const id = other.getPkKey(row)
-        return id !== undefined && (other.hasEditingChanges(id) || other.dirtyTracking.hasPendingChanges(id))
-      })
-      for (const id of other.dirtyTracking.pendingDeleteIds) {
-        const row = other.dirtyTracking.getPendingDeleteSnapshot(id)
-        if (!row) throw new Error('待删除字段归属不可核验')
-        rows.push(row)
-      }
-      for (const row of rows) {
-        if (['dataSetId', 'dataModelId'].some(field => other.fieldAccess(row, field).read !== 'visible')
-          || row['dataSetId'] !== this.targetId || typeof row['dataModelId'] !== 'string') throw new Error('字段草稿归属不可核验')
-        if (row['dataModelId'] !== modelId) continue
-        if (other.fieldAccess(row, 'type').read !== 'visible' || row['type'] !== 'inputParams') throw new Error('当前模型在其他字段视图仍有草稿')
-      }
-    })
+    assertDesignModelFieldDrafts(this.commandGate(), modelId, viewId)
   }
 
   /** 同一模型只保留一个创建流程；输入视图不保存为正式元模型。 */
@@ -1492,47 +1094,7 @@ export class LowcodeDataSpaceDesignSession {
 
   private async validateFieldCreation(modelId: string, values: SparkData.DataRow): Promise<() => void> {
     this.assertOwner(); this.assertMetadataClean()
-    const file = this.#file, text = file?.getText() ?? null, revision = file?.revision
-    const models = this.metadataDataSet.getView('Base_DataModel', 'default'), fields = this.metadataDataSet.getView('Base_DataModel_Field', 'default')
-    const row = models?.rows.find(item => item['rowid'] === modelId)
-    if (!models || !fields || !row || typeof row['Name'] !== 'string') throw new Error('新增字段所属模型不可确认')
-    const snapshot = () => JSON.stringify([models.rows, fields.rows.filter(item => !fields.dirtyTracking.isPendingCreate(fields.getPkKey(item) ?? ''))])
-    const baseline = snapshot()
-    const assertCurrent = () => {
-      this.assertOwner(); this.assertMetadataClean()
-      if (this.#file !== file || file?.isDirty || file?.revision !== revision || (file?.getText() ?? null) !== text
-        || file && file.saveStatus !== 'idle' || snapshot() !== baseline
-        || [...this.#fieldEdits.values()].some(owner => owner.getState().status !== 'idle')
-        || this.hasPendingModelEdits() || this.hasPendingModelRemovals() || this.hasPendingModelCreate() || this.hasPendingModelSourceEdits()
-        || [...this.#fieldCreates].some(([id, owner]) => id !== `default@${modelId}` && owner.getState().pending)) throw new Error('新增字段依赖配置或其他操作已变化')
-      for (const field of fields.rows) {
-        if (fields.dirtyTracking.isPendingCreate(fields.getPkKey(field) ?? '')) continue
-        if (['dataSetId', 'dataModelId', 'type'].some(key => fields.fieldAccess(field, key).read !== 'visible') || field['dataSetId'] !== this.targetId) throw new Error('字段归属不可核验')
-      }
-    }
-    assertCurrent()
-    const formal = await this.readModel({scenarioId: this.targetId, modelId, modelName: row['Name']})
-    assertCurrent()
-    if (formal.id !== modelId || formal.metaName !== row['Name'] || formal.sourceName !== row['MetaName']) throw new Error('正式模型身份或来源已变化')
-    const originals = fields.rows.filter(field => field['dataModelId'] === modelId && field['type'] === 'dataModel')
-    if (formal.fields.length !== originals.length || originals.some(field => {
-      const matches = formal.fields.filter(item => item.id === field['rowid']), match = matches[0]
-      const alias = field['AsName'], canonicalName = typeof alias === 'string' && alias.length > 0 ? alias : field['Name']
-      return ['Name', 'AsName', 'IsOutput'].some(key => fields.fieldAccess(field, key).read !== 'visible') || matches.length !== 1 || !match
-        || match.name !== field['Name'] || match.canonicalName !== canonicalName || match.output !== (Number(field['IsOutput']) === 1)
-    })) throw new Error('正式字段定义已变化，请重新打开')
-    if (formal.fields.some(field => field.name === values['Name'])) throw new Error('字段名称已存在')
-    const outputName = typeof values['AsName'] === 'string' && values['AsName'].length > 0 ? values['AsName'] : values['Name']
-    if (formal.fields.some(field => field.canonicalName === outputName)) throw new Error('模型列名称与已有字段冲突')
-    const tables = file?.value.toJSON()['tables']
-    if (isRecord(tables)) for (const table of Object.values(tables)) {
-      if (isRecord(table) && isRecord(table['modelBinding']) && table['modelBinding']['modelId'] === modelId && Array.isArray(table['columns'])
-        && table['columns'].some(column => isRecord(column) && column['name'] === outputName && Object.hasOwn(column, 'computeExpression'))) throw new Error('模型列名称与本地计算字段冲突')
-    }
-    const remote = await this.previewRemoteViews()
-    assertCurrent()
-    if (remote !== text) throw new Error('远端视图配置已变化，请重新打开')
-    return assertCurrent
+    return validateDesignFieldCreation(this.commandGate(), modelId, values)
   }
 
   /** 含没有本地delta但仍待核验的字段提交，供页面关闭及切换保护。 */
@@ -1580,38 +1142,7 @@ export class LowcodeDataSpaceDesignSession {
 
   private async validateFieldRemoval(row: SparkData.DataRow, views: readonly SparkData.DataView[], ownerKey: string): Promise<() => void> {
     this.assertOwner(); this.assertMetadataClean()
-    const file = this.#file, text = file?.getText() ?? null, revision = file?.revision
-    const workspace = ownerKey.startsWith('modelFields@') ? this.metadataDataSet.getView('Base_DataModel_Field', 'modelFields') : undefined
-    const check = () => {
-      this.assertOwner(); this.assertMetadataClean()
-      if (workspace) this.getModelSourceInputs(String(row['dataModelId'])).forEach(input => input.assertWorkspaceChanges())
-      const space = this.metadataDataSet.getView('Base_DataSet')
-      if (space?.hasEditingChanges() || space?.dirtyTracking.hasPendingChanges()
-        || [...this.#fieldEdits].some(([key, owner]) => owner.getState().status !== 'idle' && !(workspace && key.startsWith('modelFields@')))
-        || [...this.#sourceInputs.values()].some(owner => owner.getState().status !== 'idle' && !(workspace && owner.belongsTo(String(row['dataModelId']), 'sourceInputFields')))
-        || [...this.#fieldCreates.values()].some(owner => owner.getState().pending)
-        || [...this.#fieldRemovals].some(([id, owner]) => id !== ownerKey && owner.getState().pending && !(workspace && id.startsWith('modelFields@') && owner.getState().preview?.modelId === row['dataModelId']))
-        || [...this.#modelEdits].some(([id, owner]) => (owner.getState().pending || owner.getState().status !== 'idle') && !(workspace && id === row['dataModelId']))
-        || this.hasPendingModelCreate() || this.hasPendingModelSourceEdits() || this.hasPendingModelRemovals()) throw new Error('请先处理其他定义操作，再删除字段')
-      if (this.#file !== file || file?.isDirty || file?.revision !== revision || (file?.getText() ?? null) !== text
-        || file && file.saveStatus !== 'idle') throw new Error('字段删除的视图配置已变化或尚未确认')
-    }
-    check()
-    const models = views[0], model = models?.rows.find(item => item['rowid'] === row['dataModelId'])
-    if (!model || typeof model['rowid'] !== 'string' || typeof model['Name'] !== 'string') throw new Error('删除字段所属模型不可确认')
-    const formal = await this.readModel({scenarioId: this.targetId, modelId: model['rowid'], modelName: model['Name']})
-    check()
-    if (formal.id !== model['rowid'] || formal.metaName !== model['Name'] || formal.sourceName !== model['MetaName']) throw new Error('正式模型身份或来源已变化')
-    const fields = formal.fields.filter(item => item.id === row['rowid']), field = fields[0]
-    if (fields.length !== 1 || !field || field.raw['FieldType'] !== row['FieldType'] || field.raw['ValueFun'] !== row['ValueFun']) throw new Error('删除字段的正式定义已变化')
-    if (field.primaryKey) throw new Error('不能删除正式主键字段')
-    LowcodeDataSpaceFieldOutput.validate({model: formal, original: row, patch: {}, operation: 'remove',
-      config: file?.value ?? null, metadata: this.metadataDataSet, targetId: this.targetId, definitionViews: views})
-    LowcodeDataSpaceFieldRemoveReferences.validate(views, row, workspace ? {fieldView: workspace} : {})
-    const remote = await this.previewRemoteViews()
-    check()
-    if (remote !== text) throw new Error('远端视图配置已变化，请重新打开后删除字段')
-    return () => {check(); LowcodeDataSpaceFieldRemoveReferences.validate(views, row, workspace ? {fieldView: workspace} : {})}
+    return validateDesignFieldRemoval(this.commandGate(), {row, views, ownerKey})
   }
 
   /** 维护正式模型的查询配置；模型身份和来源替换不在此入口改动。 */
@@ -1670,87 +1201,13 @@ export class LowcodeDataSpaceDesignSession {
 
   private async validateArrayDefinition(change: ArrayDefinitionChange, views: readonly SparkData.DataView[]): Promise<() => void> {
     this.assertLive(); this.assertMetadataClean()
-    // 保留字段名称的新增/主键切换只依赖本模型及配置；标题/顺序连文件也不需要读取。
-    if (change.original.name === change.candidate.name
-      && !change.removals.length && !change.references.length
-      && change.original.fields.every(field => change.candidate.fields.some(candidate => candidate.id === field.id))
-      && change.changes.every(entry => Object.keys(entry.patch).every(key => key === 'description' || key === 'Order' || key === 'IsPKey' || key === 'IsOutput' && entry.patch[key] === 1))) {
-      if (change.original.fields.length !== change.candidate.fields.length || change.original.primaryKey !== change.candidate.primaryKey
-        || change.changes.some(entry => Object.hasOwn(entry.patch, 'IsPKey') || Object.hasOwn(entry.patch, 'IsOutput'))) {
-        const config = this.#file ? LowcodeDataSpaceArrayConfiguration.rewrite(this.#file.value, change) : undefined
-        return this.validateModelViewConfiguration(change.candidate, config)
-      }
-      return () => {this.assertLive(); this.assertMetadataClean()}
-    }
-    const file = this.#file, text = file?.getText() ?? null, revision = file?.revision
-    const snapshot = () => JSON.stringify(views.map(view => {
-      const name = view.tableName
-      if (view.requestState !== SparkData.RequestState.Loaded || view.total !== view.rows.length - view.dirtyTracking.pendingCreateIds.size + view.dirtyTracking.pendingDeleteIds.size || view.mutating
-        || view.queryContext['dataSpaceId'] !== this.targetId) throw new Error('数组依赖元数据未完整读取')
-      return view.rows.filter(row => !(name === 'Base_DataModel' && row['rowid'] === change.original.id)
-        && !(name === 'Base_DataModel_Field' && row['dataModelId'] === change.original.id && row['type'] === 'dataModel'))
-        .map(row => Object.fromEntries(Object.entries(row).filter(([key]) => !change.references.some(reference => reference.table === name && reference.id === row['rowid'] && reference.property === key))))
-    }))
-    const before = snapshot()
-    const check = () => {
-      this.assertLive(); this.assertMetadataClean()
-      if (this.#file !== file || file?.isDirty || file?.saveStatus !== undefined && file.saveStatus !== 'idle'
-        || file?.revision !== revision || (file?.getText() ?? null) !== text || snapshot() !== before) throw new Error('数组依赖定义或场景配置已变化')
-    }
-    check()
-    const candidateConfig = file ? LowcodeDataSpaceArrayConfiguration.rewrite(file.value, change) : undefined
-    const primaryCheck = await this.validateModelViewConfiguration({...change.candidate, name: change.original.name, metaName: change.original.metaName}, candidateConfig)
-    check()
-    for (const entry of change.changes) {
-      LowcodeDataSpaceFieldOutput.validateReferences({model: change.original, original: entry.original, patch: entry.patch,
-        config: Object.hasOwn(entry.patch, 'Name') ? null : file?.value ?? null, metadata: this.metadataDataSet, targetId: this.targetId,definitionChanges:change.references,definitionViews:views})
-    }
-    for (const row of change.removals) {
-      LowcodeDataSpaceFieldRemoveReferences.validate(views, row, {operation: 'remove', primaryKeyReplacement: String(change.candidate.raw['PrimaryKeyFields'] ?? '')})
-      LowcodeDataSpaceFieldOutput.validateReferences({model: change.original, original: row, patch: {}, operation: 'remove',
-        config: file?.value ?? null, metadata: this.metadataDataSet, targetId: this.targetId,definitionViews:views})
-    }
-    return () => {check(); primaryCheck()}
+    return validateDesignArrayDefinition(this.commandGate(), change, views)
   }
 
   /** 字段集合或主键改变只核模型关联配置；不读取其他模型字段或关系目录。 */
   private async validateModelViewConfiguration(model: FormalModel, configuration?: ScenarioViewConfig, validateViews = false): Promise<() => void> {
     this.assertOwner(); this.assertMetadataClean()
-    DataSpaceDesignApi.resolveFields(model)
-    const file = this.#file, text = file?.getText() ?? null, revision = file?.revision
-    const check = () => {
-      this.assertOwner(); this.assertMetadataClean()
-      if (this.#file !== file || file?.isDirty || file?.saveStatus !== undefined && file.saveStatus !== 'idle'
-        || file?.revision !== revision || (file?.getText() ?? null) !== text) throw new Error('模型关联的场景配置已变化，请先处理配置')
-    }
-    check()
-    const tables = (configuration ?? file?.value)?.toJSON()['tables']
-    if (isRecord(tables)) for (const [tableName, table] of Object.entries(tables)) {
-      if (!isRecord(table) || !isRecord(table['modelBinding']) || table['modelBinding']['modelId'] !== model.id) continue
-      if (table['modelBinding']['modelName'] !== model.name) throw new Error('场景配置关联模型身份不一致')
-      if (Array.isArray(table['columns']) && table['columns'].some(column => isRecord(column) && column['name'] === model.primaryKey && Object.hasOwn(column, 'computeExpression'))) throw new Error(`tables.${tableName}.columns 主键与本地计算列重名`)
-      if (Array.isArray(table['columns']) && table['columns'].some(column => isRecord(column) && Object.hasOwn(column, 'computeExpression')
-        && model.fields.some(field => field.canonicalName === column['name']))) throw new Error(`tables.${tableName}.columns 正式字段与本地计算列重名`)
-      if (validateViews && isRecord(table['views'])) for (const [viewId, view] of Object.entries(table['views'])) {
-        if (!isRecord(view)) continue
-        const projected = LowcodeDataSpaceViewFields.project({model, tableName, configured: table['columns'], viewId, definition: view})
-        const outputs = new Set(model.fields.filter(field => field.output).map(field => field.canonicalName))
-        LowcodeDataSpaceViewFields.validateReferences(view, outputs, new Set(projected.columns.filter(column => !outputs.has(column.name)).map(column => column.name)))
-        LowcodeDataSpaceViewFields.validateSelection(view, new Set(projected.selectionColumns.map(column => column.name)))
-      }
-      if (isRecord(table['views'])) for (const [viewId, view] of Object.entries(table['views'])) {
-        if (!isRecord(view) || !Array.isArray(view['fieldProjection'])) continue
-        view['fieldProjection'].forEach((field, index) => {
-          if (!isRecord(field)) return
-          const formal = model.fields.find(item => item.id === field['fieldId'])
-          if (!formal || formal.primaryKey !== field['primaryKey']) throw new Error(`tables.${tableName}.views.${viewId}.fieldProjection[${index}].primaryKey 仍固定旧主键，请先处理配置`)
-        })
-      }
-    }
-    const remote = await this.previewRemoteViews()
-    check()
-    if (remote !== text) throw new Error('远端视图配置已变化，请重新核验模型字段')
-    return check
+    return validateDesignModelViewConfiguration(this.commandGate(), {model, ...(configuration === undefined ? {} : {configuration}), validateViews})
   }
 
   /** 保留没有本地delta但仍待核验的模型提交，供页面关闭保护。 */
@@ -1790,199 +1247,7 @@ export class LowcodeDataSpaceDesignSession {
   }
 
   private async prepareModelConfigurationChange(input: PrepareModelConfigurationChangeInput): Promise<ModelRenameFilePlan & Pick<SourceContractPlan, 'check' | 'viewChanges'>> {
-    const {modelId, before, after, arrayChange, sourceChange} = input
-    this.assertOwner(); this.assertMetadataClean()
-    const file = this.#file, text = file?.getText() ?? null, revision = file?.revision
-    const check = () => {
-      this.assertOwner(); this.assertMetadataClean()
-      for (const name of Object.keys(ScenarioDefinitionRecords.resources)) {
-        if (this.metadataDataSet.getTable(name)?.viewList.some(view => view.mutating || view.requestState === SparkData.RequestState.Loading
-          || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())) throw new Error('请先处理定义视图草稿或查询')
-      }
-      const space = this.metadataDataSet.getView('Base_DataSet')
-      if (space?.hasEditingChanges() || space?.dirtyTracking.hasPendingChanges() || this.hasPendingModelCreate() || this.hasPendingModelRemovals()
-        || [...this.#modelSources].some(([id, owner]) => (!sourceChange || id !== modelId) && owner.getState().pending)
-        || [...this.#modelEdits.values(), ...this.#fieldEdits.values(), ...this.#sourceInputs.values()].some(owner => owner.getState().status !== 'idle')) throw new Error('请先处理其他定义操作')
-      if (this.#file !== file || file?.isDirty || file?.revision !== revision || (file?.getText() ?? null) !== text
-        || file && file.saveStatus !== 'idle') throw new Error('场景配置已变化或尚未确认，请先处理配置')
-    }
-    check()
-    const config = file ? structuredClone((arrayChange ? LowcodeDataSpaceArrayConfiguration.rewrite(file.value, arrayChange) : file.value).toJSON()) : null, tables: string[] = []
-    const viewChanges: SourceContractPlan['viewChanges'] = []
-    if (config && isRecord(config['tables'])) for (const [name, value] of Object.entries(config['tables'])) {
-      if (!isRecord(value) || !isRecord(value['modelBinding'])) continue
-      const binding = value['modelBinding']
-      if (binding['modelId'] === modelId) {
-        if (binding['modelName'] !== before) throw new Error('场景模型身份与正式注册名不一致')
-        binding['modelName'] = after; tables.push(name)
-        if (sourceChange && isRecord(value['views'])) for (const [viewId, view] of Object.entries(value['views'])) {
-          if (!isRecord(view) || !Array.isArray(view['fieldProjection'])) continue
-          const original = sourceChange.previous()
-          if (!original) throw new Error(`${name}@${viewId} 原模型尚无数据字段，不能沿用已有固定投影`)
-          LowcodeDataSpaceViewFields.validateProjection(view, original, `${name}@${viewId}`)
-          for (const column of view['fieldProjection']) {
-            if (!isRecord(column)) continue
-            const field = sourceChange.after.fields.find(candidateField => candidateField.id === column['fieldId'])
-            if (!field || field.canonicalName !== column['resourceField'] || !field.output) throw new Error(`${name}@${viewId} 字段身份或输出发生变化，不能套用类型/主键迁移`)
-            const type = field.type || 'string'
-            if (column['type'] === type && column['primaryKey'] === field.primaryKey) continue
-            viewChanges.push({tableName: name, viewId, fieldId: field.id,
-              before: `类型 ${String(column['type'])}；主键 ${String(column['primaryKey'])}`,
-              after: `类型 ${type}；主键 ${String(field.primaryKey)}`})
-            column['type'] = type; column['primaryKey'] = field.primaryKey
-          }
-        }
-      } else if (binding['modelName'] === before || binding['modelName'] === after) throw new Error('场景存在其他同名模型绑定，请先处理')
-    }
-    const candidate = config && tables.length && JSON.stringify(config) !== JSON.stringify(file?.value.toJSON()) ? JSON.stringify(config) : text
-    if (candidate !== null) new ScenarioViewConfig(this.targetId, candidate)
-    if (sourceChange) await this.validateModelViewConfiguration(sourceChange.after, candidate === null ? undefined : new ScenarioViewConfig(this.targetId, candidate), true)
-    if (await this.previewRemoteViews() !== text) throw new Error('远端场景配置已变化，请重新打开')
-    const fieldNames = arrayChange ? LowcodeDataSpaceArrayConfiguration.names(arrayChange) : undefined
-    const tools = before !== after || fieldNames?.size
-      ? await LowcodeDataSpaceModelRenameTools.prepare({
-        dataSet: this.metadataDataSet,
-        targetId: this.targetId,
-        before,
-        after,
-        assertLive: () => this.assertLive(),
-        ...(fieldNames !== undefined ? { fieldNames } : {}),
-      })
-      : undefined
-    check()
-    let owned = text
-    const commandViews = new Map<string, SparkData.DataView>(), signatures = new Map<SparkData.DataView, string>()
-    const signature = (view: SparkData.DataView) => JSON.stringify([view.queryContext, view.filterExpression, view.rows.map(row => {
-      const id = view.getPkKey(row)
-      if (id === undefined) throw new Error('定义查询行缺少主键')
-      return Object.entries(view.getEditingRow(id) ?? row).filter(([key]) => key !== '_pk' && key !== 'dataModelName').sort(([a], [b]) => a.localeCompare(b))
-    })])
-    const selectors = () => [...commandViews.values()].map(view => ({tableName: view.tableName, viewId: view.viewId}))
-    const assertCompletion = () => {
-      this.assertOwner(); this.assertMetadataClean()
-      for (const name of Object.keys(ScenarioDefinitionRecords.resources)) {
-        if (this.metadataDataSet.getTable(name)?.viewList.some(view => ![...commandViews.values()].includes(view)
-          && (view.mutating || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()))) throw new Error('改名期间其他定义视图出现草稿，不能覆盖')
-      }
-      for (const [view, expected] of signatures) {
-        if (view.destroyed || view.mutating || view.requestState !== SparkData.RequestState.Loaded
-          || this.metadataDataSet.getView(view.tableName, view.viewId) !== view || signature(view) !== expected) throw new Error('改名期间定义命令视图出现外来修改，不能覆盖')
-      }
-      if (this.#file !== file || (file?.getText() ?? null) !== owned) throw new Error('改名期间场景配置被其他编辑改变，不能覆盖')
-      const models = this.metadataDataSet.getView('Base_DataModel'), row = models?.rows.find(item => item['rowid'] === modelId)
-      if (!models || !row || models.requestState !== SparkData.RequestState.Loaded || models.rows.length !== models.total || row['Name'] !== after
-        || models.fieldAccess(row, 'Name').read !== 'visible' || models.hasEditingChanges() || models.dirtyTracking.hasPendingChanges()) throw new Error('正式注册名未确认，不能保存场景绑定')
-    }
-    const stageDefinitions = async (nextText: string): Promise<void> => {
-      if (!file) return
-      const next = new ScenarioViewConfig(this.targetId, nextText)
-      for (const [name, resource] of Object.entries(ScenarioDefinitionRecords.resources)) {
-        const previous = ScenarioDefinitionRecords.read(file.value, resource), candidateRows = ScenarioDefinitionRecords.read(next, resource)
-        const source = this.metadataDataSet.getView(name, 'default')
-        if (!source || source.dataTable?.resourceId !== resource) throw new Error('正式定义资源缺失或已改变')
-        // 配置投影尚未进入SparkData.DataView，不含其计算主键；先按正式主键字段匹配，再从查询行取得实际主键。
-        const identity = (row: SparkData.DataRow) => JSON.stringify(source.pk.effectivePkFields.map(field => row[field]))
-        const candidates = new Map(candidateRows.map(row => [identity(row), row]))
-        if (previous.length !== candidates.size || previous.some(row => !candidates.has(identity(row)))) throw new Error('定义改名不能隐式增删模型或视图')
-        const updates = previous.flatMap(row => {
-          const rowIdentity = identity(row), candidateRow = candidates.get(rowIdentity)
-          if (!candidateRow) throw new Error('定义改名缺少原记录对应项')
-          const patch = Object.fromEntries([...new Set([...Object.keys(row), ...Object.keys(candidateRow)])]
-            .filter(key => key !== '_pk' && key !== 'dataModelName' && JSON.stringify(row[key]) !== JSON.stringify(candidateRow[key]))
-            .map(key => [key, candidateRow[key]]))
-          return Object.keys(patch).length ? [{rowIdentity, patch}] : []
-        })
-        if (!updates.length) continue
-        let view = commandViews.get(name)
-        if (view?.requestState !== SparkData.RequestState.Loaded) {
-          if (!view) {view = source.createQueryView(`modelDefinition:${modelId}`); commandViews.set(name, view)}
-          if (view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) throw new Error('定义查询已失效，未提交修改继续保留')
-          const result = await view.loadFromServer({allPages: true, maxRows: 50000})
-          if (!result.success || view.loadingError || view.queryContext['dataSpaceId'] !== this.targetId) throw new Error('定义命令查询未完成')
-          signatures.set(view, signature(view))
-          assertCompletion()
-        }
-        for (const {rowIdentity, patch} of updates) {
-          const row = view.rows.find(value => identity(value) === rowIdentity), id = row && view.getPkKey(row)
-          if (id === undefined || row?.['dataSetId'] !== this.targetId) throw new Error('修改定义不在本次查询结果内')
-          for (const [key, value] of Object.entries(patch)) view.updateEditingValue(id, key, value)
-        }
-        signatures.set(view, signature(view))
-      }
-    }
-    const submitDefinitions = async (): Promise<void> => {
-      assertCompletion()
-      try {
-        const result = await this.metadataDataSet.saveChanges({views: selectors()})
-        if (!result.success) throw new Error(result.message ?? '模型已修改，定义提交尚未确认')
-        if (file && !file.isDirty && file.saveStatus === 'idle') owned = file.getText()
-      } finally {
-        if (file?.saveStatus === 'unknown' && file.getText() === file.submittedText) owned = file.getText()
-      }
-      assertCompletion()
-      if ([...commandViews.values()].some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())) throw new Error('定义还有未确认修改')
-    }
-    const adoptDefinitions = async (remote: string): Promise<void> => {
-      if (!file) return
-      await this.adoptDefinitionViews({expectedRevision: file.revision, previewText: remote, discardViews: selectors()}, false)
-      owned = remote
-      for (const view of commandViews.values()) signatures.set(view, signature(view))
-      assertCompletion()
-    }
-    return {tables, tools: tools?.pageIds ?? [], references: tools?.changes ?? [], viewChanges, check,
-      assertCurrent: async () => {
-        check(); await tools?.assertCurrent()
-        if (sourceChange && await this.previewRemoteViews() !== text) throw new Error('远端视图配置已变化，请重新预览来源合同')
-        check()
-      }, complete: async reconcile => {
-      assertCompletion()
-      if (file && candidate !== text && candidate !== null) {
-        let nextText = candidate
-        if (file.saveStatus === 'pending') throw new Error('场景文件仍在提交')
-        if (file.saveStatus === 'unknown') {
-          try {await submitDefinitions(); assertCompletion()}
-          catch (cause) {if (!reconcile || !(cause instanceof Error) || !cause.message.startsWith('SCENARIO_VIEW_CONFLICT:')) throw cause}
-        }
-        if (reconcile && (arrayChange || sourceChange)) {
-          const remote = await this.previewRemoteViews()
-          assertCompletion()
-          if (remote === null || remote !== text && remote !== candidate) throw new Error('定义迁移期间远端配置已改变，请先核查冲突；不会重复替换字段')
-          if (remote !== file.savedText || file.saveStatus !== 'idle') {
-            await adoptDefinitions(remote)
-          }
-        } else if (reconcile) {
-          const remote = await this.previewRemoteViews()
-          assertCompletion()
-          if (remote === null) throw new Error('远端场景配置已删除，请先处理该冲突')
-          const current = structuredClone(new ScenarioViewConfig(this.targetId, remote).toJSON()), currentTables = current['tables']
-          if (!isRecord(currentTables)) throw new Error('远端场景模型配置无效')
-          for (const value of Object.values(currentTables)) {
-            if (!isRecord(value) || !isRecord(value['modelBinding'])) continue
-            const binding = value['modelBinding']
-            if (binding['modelId'] === modelId) {
-              if (binding['modelName'] !== before && binding['modelName'] !== after) throw new Error('远端模型绑定已指向其他注册名，不能覆盖')
-              binding['modelName'] = after
-            } else if (binding['modelName'] === before || binding['modelName'] === after) throw new Error('远端存在同名模型绑定，不能覆盖')
-          }
-          nextText = JSON.stringify(current)
-          if (remote !== file.savedText || file.saveStatus !== 'idle') {
-            await adoptDefinitions(remote)
-          }
-        }
-        if (file.getText() !== nextText) {
-          if (!reconcile && await this.previewRemoteViews() !== text) throw new Error('远端场景配置已变化，保留原文供处理')
-          assertCompletion(); await stageDefinitions(nextText)
-        }
-        assertCompletion()
-        if ([...commandViews.values()].some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())) await submitDefinitions()
-        if (file.saveStatus !== 'idle' || file.isDirty) throw new Error('场景绑定保存尚未确认')
-      }
-      await tools?.complete(reconcile)
-      assertCompletion()
-      for (const view of commandViews.values()) view.dataTable?.destroyView(view.viewId)
-      commandViews.clear(); signatures.clear()
-      if (!sourceChange) await this.refresh({deferDefinition: true})
-    }}
+    return prepareDesignModelConfigurationChange(this.commandGate(), input)
   }
 
   /** 删除当前模型及其正式从属定义，复用原元数据视图和文件依赖检查。 */
@@ -2005,146 +1270,7 @@ export class LowcodeDataSpaceDesignSession {
 
   private async validateModelRemoval(modelId: string, views: readonly SparkData.DataView[]): Promise<LowcodeDataSpaceModelRemovalFilePlan> {
     this.assertOwner(); this.assertMetadataClean()
-    const file = this.#file, text = file?.getText() ?? null, revision = file?.revision
-    const layoutView = this.metadataDataSet.getView('DataSpaceLayoutDefinition', 'default')
-    if (!layoutView || layoutView.dataTable?.resourceId !== ScenarioDefinitionRecords.resources.DataSpaceLayoutDefinition) throw new Error('布局定义视图缺失')
-    const assertLayoutClean = () => {
-      if (layoutView.dataTable?.viewList.some(view => view.mutating || view.requestState === SparkData.RequestState.Loading
-        || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())) throw new Error('请先处理布局草稿或查询，再删除模型')
-    }
-    const assertCurrent = () => {
-      this.assertOwner(); this.assertMetadataClean()
-      assertLayoutClean()
-      const space = this.metadataDataSet.getView('Base_DataSet', 'default')
-      // 本操作暂存的删除也会被编辑owner看作pending；草稿由删除owner检查，这里只拦其他未决提交。
-      if (space?.hasEditingChanges() || space?.dirtyTracking.hasPendingChanges()
-        || [...this.#modelEdits.values(), ...this.#fieldEdits.values(), ...this.#sourceInputs.values()].some(owner => owner.getState().status !== 'idle')
-        || this.hasPendingModelCreate() || this.hasPendingModelSourceEdits()) throw new Error('请先处理其他定义操作，再删除模型')
-      if (this.#file !== file || file?.isDirty || file?.revision !== revision || (file?.getText() ?? null) !== text
-        || this.viewState && this.viewState.saveStatus !== 'idle') throw new Error('视图配置已变化或尚未确认，请先处理配置')
-    }
-    assertCurrent()
-    const config = file?.value.toJSON(), tables = config?.['tables']
-    const models = this.metadataDataSet.getView('Base_DataModel', 'default')
-    const modelName = models?.rows.find(row => row['rowid'] === modelId)?.['Name']
-    if (isRecord(tables)) for (const [name, table] of Object.entries(tables)) {
-      if (isRecord(table) && isRecord(table['modelBinding']) && (table['modelBinding']['modelId'] === modelId
-        || typeof modelName === 'string' && table['modelBinding']['modelName'] === modelName)) throw new Error(`模型仍有视图绑定：${name}，请先解除并保存`)
-    }
-    const removedRelations = new Set(views.find(view => view.tableName === 'Base_DataModel_Relation')?.rows
-      .filter(row => row['parentModId'] === modelId || row['childModId'] === modelId).map(row => row['rowid']))
-    if (!file?.value.usesNativeResourceRelations && Array.isArray(config?.['resourceRelations']) && config['resourceRelations'].some(relation => isRecord(relation)
-      && removedRelations.has(relation['sourceRelationId']))) throw new Error('文件仍有来源关系扩展，请先解除并保存')
-    const remote = await this.previewRemoteViews()
-    assertCurrent()
-    if (remote !== text) throw new Error('远端视图配置已变化，请重新打开后预览删除')
-    const layout = config?.['layout']
-    const hasLayout = isRecord(layout) && (isRecord(layout['modelPositions']) && Object.hasOwn(layout['modelPositions'], modelId)
-      || isRecord(layout['unboundEdges']) && Object.values(layout['unboundEdges']).some(edge => isRecord(edge) && (edge['source'] === modelId || edge['target'] === modelId)))
-    if (hasLayout) {
-      await layoutView.refresh()
-      if (layoutView.loadingError) throw layoutView.loadingError
-      assertCurrent()
-    }
-    const layoutRow = () => {
-      if (layoutView.destroyed || this.metadataDataSet.getView(layoutView.tableName, layoutView.viewId) !== layoutView
-        || layoutView.queryContext['dataSpaceId'] !== this.targetId || layoutView.requestState !== SparkData.RequestState.Loaded
-        || layoutView.rows.length !== 1 || layoutView.total !== 1 || layoutView.rows[0]?.['dataSetId'] !== this.targetId) throw new Error('布局查询身份已变化')
-      const id = layoutView.getPkKey(layoutView.rows[0])
-      if (id === undefined) throw new Error('布局定义记录缺少主键')
-      const row = layoutView.getEditingRow(id)
-      if (!row) throw new Error('布局定义记录缺失')
-      return {id, row}
-    }
-    const layoutSignature = () => JSON.stringify(Object.entries(layoutRow().row).sort(([a], [b]) => a.localeCompare(b)))
-    let ownedLayout = hasLayout ? layoutSignature() : null
-    let ownedText = text
-    const assertCompletion = (): void => {
-      this.assertLive(); this.assertMetadataClean()
-      if (hasLayout && (layoutSignature() !== ownedLayout || layoutView.mutating
-        || layoutView.dataTable?.viewList.some(view => view !== layoutView && (view.mutating || view.requestState === SparkData.RequestState.Loading
-          || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())))) throw new Error('布局清理期间出现外来草稿或查询，不能覆盖')
-      if (this.#file !== file || this.options.workspace.getScenarioViews(this.targetId) !== file
-        || (file?.getText() ?? null) !== ownedText) throw new Error('布局清理期间文件或外来草稿已变化，不能覆盖')
-      for (const tableName of ['Base_DataModel', 'Base_DataModel_Field', 'Base_DataModel_Relation']) {
-        const view = views.find(item => item.tableName === tableName)
-        if (view?.requestState !== SparkData.RequestState.Loaded || this.metadataDataSet.getView(tableName, view.viewId) !== view || view.mutating || view.rows.length !== view.total
-          || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) throw new Error('布局清理所需元数据已变化或仍有草稿')
-        if (view.rows.some(row => tableName === 'Base_DataModel' ? row['rowid'] === modelId
-          : tableName === 'Base_DataModel_Field' ? row['dataModelId'] === modelId : row['parentModId'] === modelId || row['childModId'] === modelId)) {
-          throw new Error('模型或从属定义仍存在，不能清理布局')
-        }
-      }
-    }
-    const refreshProjection = async (): Promise<void> => {
-      await this.refresh({deferDefinition: true})
-    }
-    const submitLayout = async (): Promise<void> => {
-      assertCompletion()
-      try {
-        const result = await this.metadataDataSet.saveChanges({views: [{tableName: layoutView.tableName, viewId: layoutView.viewId}]})
-        if (!result.success) throw new Error(result.message ?? '模型已删除，布局清理尚未确认')
-        if (file && !file.isDirty && file.saveStatus === 'idle') ownedText = file.getText()
-      } finally {
-        if (file?.saveStatus === 'unknown' && file.getText() === file.submittedText) ownedText = file.getText()
-      }
-      assertCompletion()
-      if (layoutView.hasEditingChanges() || layoutView.dirtyTracking.hasPendingChanges()) throw new Error('布局还有未确认修改')
-    }
-    const assertRemovedReferences = (value: ScenarioViewConfig): void => {
-      const candidate = value.toJSON(), candidateTables = candidate['tables']
-      if (isRecord(candidateTables) && Object.values(candidateTables).some(table => isRecord(table) && isRecord(table['modelBinding'])
-        && (table['modelBinding']['modelId'] === modelId || table['modelBinding']['modelName'] === modelName))) {
-        throw new Error('当前文件仍绑定已删除模型，请先修复配置后继续')
-      }
-      if (!value.usesNativeResourceRelations && Array.isArray(candidate['resourceRelations']) && candidate['resourceRelations'].some(relation => isRecord(relation)
-        && removedRelations.has(relation['sourceRelationId']))) throw new Error('当前文件仍引用已删除模型关系，请先修复配置后继续')
-    }
-    return {baseline: text, layout: hasLayout, assertCurrent, complete: async reconcile => {
-      assertCompletion()
-      if (!file || !hasLayout) return
-      if (file.saveStatus === 'pending') throw new Error('布局文件仍在提交，请等待完成')
-      if (file.saveStatus === 'unknown') {
-        try {
-          await submitLayout()
-          await refreshProjection(); return
-        } catch (error) {
-          if (!reconcile || !(error instanceof Error) || !error.message.startsWith('SCENARIO_VIEW_CONFLICT:')) throw error
-        }
-      }
-      if (reconcile) {
-        const currentRemote = await this.previewRemoteViews()
-        assertCompletion()
-        if (currentRemote !== null) assertRemovedReferences(new ScenarioViewConfig(this.targetId, currentRemote))
-        if (currentRemote !== file.savedText || file.saveStatus !== 'idle') {
-          await this.adoptViews({expectedRevision: file.revision, previewText: currentRemote,
-            discardViews: [{tableName: layoutView.tableName, viewId: layoutView.viewId}]})
-          this.assertLive()
-          if (currentRemote === null) {await refreshProjection(); return}
-          ownedText = currentRemote
-          ownedLayout = layoutSignature()
-          assertCompletion()
-        }
-      }
-      assertRemovedReferences(file.value)
-      const {id, row} = layoutRow()
-      if (isRecord(row['unboundEdges'])) {
-        const edges = Object.fromEntries(Object.entries(row['unboundEdges'])
-          .filter(([, edge]) => !isRecord(edge) || edge['source'] !== modelId && edge['target'] !== modelId))
-        if (Object.keys(edges).length !== Object.keys(row['unboundEdges']).length) layoutView.updateEditingValue(id, 'unboundEdges', edges)
-      }
-      if (isRecord(row['modelPositions']) && Object.hasOwn(row['modelPositions'], modelId)) {
-        const positions = {...row['modelPositions']}
-        Reflect.deleteProperty(positions, modelId)
-        layoutView.updateEditingValue(id, 'modelPositions', positions)
-      }
-      ownedLayout = layoutSignature()
-      assertCompletion()
-      if (layoutView.hasEditingChanges() || layoutView.dirtyTracking.hasPendingChanges()) await submitLayout()
-      assertCompletion()
-      if (file.isDirty || file.saveStatus !== 'idle') throw new Error('模型已删除，布局清理尚未确认')
-      await refreshProjection()
-    }}
+    return validateDesignModelRemoval(this.commandGate(), modelId, views)
   }
 
 
@@ -2192,102 +1318,15 @@ export class LowcodeDataSpaceDesignSession {
   /** 来源命令共享文件身份核对；模型列冲突由完整候选合同检查，不另按输出名校验。 */
   private async validateSourceConfiguration(): Promise<() => void> {
     this.assertOwner(); this.assertMetadataClean()
-    const file = this.#file, text = file?.getText() ?? null, revision = file?.revision
-    const assertCurrent = () => {
-      this.assertOwner(); this.assertMetadataClean()
-      if (this.#file !== file || file?.isDirty || file?.revision !== revision || (file?.getText() ?? null) !== text) throw new Error('视图配置已变化，请先处理配置再重新预览来源')
-    }
-    assertCurrent()
-    const remote = await this.previewRemoteViews()
-    assertCurrent()
-    if (remote !== text) throw new Error('远端视图配置已变化，请刷新后重新预览来源')
-    return assertCurrent
+    return validateDesignSourceConfiguration(this.commandGate())
   }
 
   private async validateSourceTransition(modelId: string, model: Pick<FormalModel, 'sourceType' | 'sourceName'>): Promise<() => void> {
-    const check = await this.validateSourceConfiguration()
-    const original = this.metadataDataSet.getView('Base_DataModel', 'default')?.rows.find(row => row['rowid'] === modelId)
-    if (!original || typeof original['Name'] !== 'string' || typeof original['Type'] !== 'string' || typeof original['MetaName'] !== 'string') throw new Error('来源切换缺少正式模型身份')
-    const from = DataSpaceDesignApi.resolveTableResource({sourceType: original['Type'], sourceName: original['MetaName']})
-    const to = DataSpaceDesignApi.resolveTableResource(model)
-    const tables = this.#file?.value.toJSON()['tables']
-    if (isRecord(tables)) for (const [name, table] of Object.entries(tables)) {
-      if (!isRecord(table) || !isRecord(table['modelBinding']) || table['modelBinding']['modelId'] !== modelId) continue
-      if (table['modelBinding']['modelName'] !== original['Name'] || !isRecord(table['views'])) throw new Error(`${name}的模型绑定已失效`)
-      const requests = SparkData.FormalTableRequestConfig.parse(table, `tables.${name}`)
-      if (from.resourceType !== to.resourceType && Object.keys(requests.endpoints).length) throw new Error(`${name}.api含显式请求端点，须先确认新来源的查询和提交合同`)
-      for (const [viewId, view] of Object.entries(table['views'])) {
-        if (!isRecord(view)) throw new Error(`${name}@${viewId}不是有效视图定义`)
-        const query = SparkData.DataViewQuery.parse(view['queryConfig'] ?? {})
-        const fields = Array.isArray(view['fieldProjection']) ? view['fieldProjection'].filter(isRecord)
-          .filter(field => field['output'] === true && (!query.fields || query.fields.includes(String(field['viewField'])))) : []
-        try {
-          DataSpaceRuntimeApi.validateResourceQuery(model, {sourceInputMode: query.sourceInputMode, outputType: query.outputType,
-            tree: query.tree !== undefined || view['treeConfig'] !== undefined,
-            aggregate: fields.some(field => typeof field['group'] === 'number' && field['group'] > 0
-              || typeof field['valueFunction'] === 'string' && !!field['valueFunction'].trim())})
-        } catch (error) {throw new Error(`${name}@${viewId}：${error instanceof Error ? error.message : String(error)}`)}
-      }
-    }
-    check()
-    return check
+    return validateDesignSourceTransition(this.commandGate(), modelId, model)
   }
 
   private async validateSourceRemovals(modelId: string, ids: readonly string[], contract?: SourceContractChange): Promise<() => void> {
-    const check = await this.validateSourceConfiguration()
-    let dependencies = this.#sourceRemovalDependencies.get(modelId)
-    if (!dependencies) {
-      const models = this.metadataDataSet.getView('Base_DataModel', 'default')
-      if (!models) throw new Error('来源字段删除缺少模型目录视图')
-      dependencies = new LowcodeDataSpaceModelDependencies({
-        dataSet: this.metadataDataSet, targetId: this.targetId, modelId, operation: 'sourceRemoval',
-        assertCurrent: () => this.assertLive(), editing: {view: models, id: modelId},
-      })
-      this.#sourceRemovalDependencies.set(modelId, dependencies)
-    }
-    await dependencies.load(true); check()
-    const [models, fields] = dependencies.views
-    const model = models.rows.find(row => row['rowid'] === modelId)
-    if (!model || typeof model['Name'] !== 'string') throw new Error('同步字段所属模型不可确认')
-    const snapshot = () => JSON.stringify(dependencies.views.map(view => view.rows))
-    const baseline = snapshot()
-    // 资源主键已经改变时，原注册定义未必还能按最新资源装配；按同批已核验合同对照正式元数据。
-    const originalFields = fields.rows.filter(row => row['dataModelId'] === modelId && row['type'] === 'dataModel')
-    const previous = contract?.previous()
-    const formal = contract ? previous ? DataSpaceDesignApi.projectModel(model, originalFields,
-      ['数据库表', '表', 'table'].includes(previous.sourceType) ? previous.fields.find(field => field.primaryKey)?.name ?? '' : '') : null
-      : await this.readModel({scenarioId: this.targetId, modelId, modelName: model['Name']})
-    if (contract) {
-      const signature = (value: SourceContractChange['after']) => JSON.stringify([value.id, value.metaName, value.sourceName, value.sourceId, value.sourceType,
-        value.primaryKey, value.raw['PrimaryKeyFields'], value.fields.map(({raw: _raw, ...field}) => field).sort((a, b) => a.id.localeCompare(b.id))])
-      if (previous ? !formal || signature(formal) !== signature(previous) : originalFields.length > 0) throw new Error('同步删除的原字段合同已变化')
-      if (contract.after.id !== modelId || contract.after.metaName !== model['Name']) throw new Error('来源变更的模型身份已变化')
-    }
-    check()
-    if (snapshot() !== baseline || formal && (formal.id !== modelId || formal.metaName !== model['Name'] || formal.sourceName !== model['MetaName'])) throw new Error('同步字段正式定义已变化')
-    for (const modelRow of models.rows) for (const key of ['addApi', 'updateApi', 'deleteApi', 'items']) {
-      if (models.columns.some(column => column.name === key) && models.fieldAccess(modelRow, key).read !== 'visible') throw new Error(`${key}不可读，无法核验字段依赖`)
-      const value = modelRow[key]
-      if (value !== undefined && value !== null && value !== '') throw new Error(`${String(modelRow['Name'])}.${key}的字段引用尚未完整核验，请先处理再同步删除`)
-    }
-    for (const id of ids) {
-      const rows = fields.rows.filter(row => row['rowid'] === id), row = rows[0]
-      if (rows.length !== 1 || row?.['dataModelId'] !== modelId || !['dataModel', 'inputParams'].includes(String(row['type'])) || row['FieldType'] === '计算字段') throw new Error('同步删除字段身份不可确认')
-      if (row['type'] === 'dataModel') {
-        if (!formal) throw new Error('缺少待删除字段的原模型合同')
-        const input = {model: formal, original: row, patch: {}, operation: 'remove' as const,
-          config: this.#file?.value ?? null, metadata: this.metadataDataSet, targetId: this.targetId, definitionViews: dependencies.views}
-        if (contract) LowcodeDataSpaceFieldOutput.validateReferences(input)
-        else LowcodeDataSpaceFieldOutput.validate(input)
-      }
-      LowcodeDataSpaceFieldRemoveReferences.validate(dependencies.views, row, contract
-        ? {primaryKeyReplacement: String(contract.after.raw['PrimaryKeyFields'] ?? '')} : {})
-    }
-    return () => {
-      check(); dependencies.assertOwner()
-      if (snapshot() !== baseline || dependencies.views.some(view => view.mutating || view.requestState !== SparkData.RequestState.Loaded
-        || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())) throw new Error('同步删除的依赖已变化，请重新预览')
-    }
+    return validateDesignSourceRemovals(this.commandGate(), {modelId, ids, ...(contract === undefined ? {} : {contract})})
   }
 
   /** 包含来源预览和未决提交，避免释放时丢失核验入口。 */
@@ -2400,158 +1439,19 @@ export class LowcodeDataSpaceDesignSession {
 
   /** 捕获当前模型正式字段或工作区的可执行查询草稿；其他视图/结构草稿仍由原保护拒绝。 */
   private captureModelFieldPreview(modelId: string) {
-    const scoped = this.metadataDataSet.getView('Base_DataModel_Field', 'modelFields')
-    const viewId = scoped?.requestState === SparkData.RequestState.Loaded && scoped.queryContext['modelId'] === modelId
-      && scoped.queryContext['dataSpaceId'] === this.targetId ? 'modelFields' : 'default'
-    const view = this.metadataDataSet.getView('Base_DataModel_Field', viewId)
-    if (view?.requestState !== SparkData.RequestState.Loaded || view.rows.length !== view.total
-      || viewId === 'default' && (view.hasEditingChanges()
-        || !view.rows.some(row => row['dataModelId'] === modelId && row['type'] === 'dataModel'))) return undefined
-    if (!view.rows.length && !view.hasEditingChanges() && !view.dirtyTracking.hasPendingChanges()) return undefined
-    const read = () => {
-      this.assertLive()
-      if (view !== this.metadataDataSet.getView('Base_DataModel_Field', viewId) || view.requestState !== SparkData.RequestState.Loaded
-        || view.rows.length !== view.total || viewId === 'modelFields' && view.queryContext['modelId'] !== modelId
-        || view.queryContext['dataSpaceId'] !== this.targetId || view.dirtyTracking.hasPendingChanges()
-        || [...this.#fieldCreates.values(), ...this.#fieldRemovals.values()].some(owner => owner.getState().pending)
-        || [...this.#fieldEdits.values()].some(owner => owner.getState().status !== 'idle')) throw new Error('字段预览工作区或提交状态已变化')
-      for (const other of Object.values(this.metadataDataSet.getTable('Base_DataModel_Field')?.views ?? {})) {
-        if (other !== view && (other.hasEditingChanges() || other.dirtyTracking.hasPendingChanges())) throw new Error('其他字段视图仍有草稿，不能预览')
-      }
-      const fields = view.rows.filter(row => viewId === 'modelFields' || row['dataModelId'] === modelId && row['type'] === 'dataModel').map(row => {
-        const id = view.getPkKey(row)
-        if (typeof id !== 'string' || row['dataModelId'] !== modelId) throw new Error('字段预览身份或所属模型不一致')
-        return this.getFieldEdit(id, viewId).readPreview()
-      })
-      if (!fields.length || new Set(fields.map(field => field.name)).size !== fields.length) throw new Error('字段预览为空或名称不唯一')
-      return fields
-    }
-    const strictFieldGuard = viewId === 'modelFields'
-    const applyProjection = (fields: ReturnType<typeof read>, target: SparkData.DataView): void => {
-      const projection = target.fieldProjection.length ? target.fieldProjection : target.columns.filter(column => column.name !== '_pk').map(column => {
-        const field = fields.find(candidate => candidate.name === column.name && candidate.formalOutput)
-        if (!field) throw new Error('正式查询字段与预览工作区不一致，请重新读取')
-        return {fieldId: field.id, source: 'resource' as const, resourceFieldId: field.id, resourceField: column.name,
-          viewField: column.name, type: column.type, label: column.label ?? column.name, output: true,
-          sortOrder: 0, sortDirection: null, group: 0, distinct: false, primaryKey: column.isPrimaryKey === true,
-          value: '', valueFunction: '', expression: ''}
-      })
-      if (!projection.length || fields.some(field => field.formalOutput && !projection.some(item => item.viewField === field.name))) {
-        throw new Error('正式查询字段与预览工作区不一致，请重新读取')
-      }
-      target.configure({fieldProjection: projection.map(item => {
-        const field = fields.find(candidate => candidate.name === item.viewField)
-        if (field?.id !== item.resourceFieldId || item.output !== field.formalOutput) throw new Error('正式字段身份或输出已变化，不能套用旧草稿')
-        return {...item, output: field.output, label: field.label || field.name, sortOrder: 0, sortDirection: null}
-      }), sortExpression: [...fields].sort((a, b) => b.order - a.order)
-        .flatMap(field => field.output && field.order > 0 && field.direction !== undefined ? [{field: field.name, direction: field.direction}] : [])})
-    }
-    if (strictFieldGuard) {
-      const fields = read(), snapshot = JSON.stringify(fields)
-      const assertCurrent = () => {if (JSON.stringify(read()) !== snapshot) throw new Error('字段查询设置已变化，请重新打开预览')}
-      return {assertCurrent, apply: (target: SparkData.DataView) => {assertCurrent(); applyProjection(fields, target)}}
-    }
-    return {assertCurrent: () => {}, apply: (target: SparkData.DataView) => applyProjection(read(), target)}
+    return captureDesignModelFieldPreview(this.commandGate(), modelId)
   }
 
   private definitionReadGuard(options: DefinitionReadOptions = {}): () => void {
-    const {allowMissingDefinition = false, previewModelId, fieldPreviewGuard, newViewDraft, previewIdentity,
-      metadataNames = ['Base_DataSet', 'Base_DataModel', 'Base_DataModel_Field', 'Base_DataModel_Relation']} = options
-    const generation = this.#generation
-    const previewGuard = previewModelId === undefined ? undefined : this.getModelEdit(previewModelId).capturePreview()
-    const assertCurrent = (): void => {
-      this.assertOwner()
-      if (newViewDraft) this.#viewMetadata.assertCleanExceptNewViewDraft(newViewDraft.id, this.targetId)
-      else this.assertMetadataClean()
-      if (newViewDraft) {
-        const definitions = this.metadataDataSet.getView('DataViewDefinition', 'default')
-        const row = definitions?.rows.find(item => definitions.getPkKey(item) === newViewDraft.id)
-        const draft = definitions?.getEditingRow(newViewDraft.id)
-        if (!definitions || !row || !draft || !definitions.dirtyTracking.isPendingCreate(newViewDraft.id)
-          || JSON.stringify(draft) !== newViewDraft.signature) throw new Error('SCENARIO_VIEW_DRAFT_STALE: 新视图草稿已变化')
-      }
-      previewGuard?.(); fieldPreviewGuard?.()
-      if (!allowMissingDefinition || this.#definition) this.assertProjectionClean()
-      if (generation !== this.#generation || this.#file && this.#file.saveStatus !== 'idle') throw new Error('DATA_SPACE_DESIGN_SESSION_STALE: 定义已变化或保存待核验')
-      const fieldDrafts = !fieldPreviewGuard && (this.hasPendingFieldEdits() || ['default', 'modelFields']
-        .some(id => this.metadataDataSet.getView('Base_DataModel_Field', id)?.hasEditingChanges()))
-      if (previewGuard && fieldDrafts) throw new Error('字段定义尚未保存，当前查询接口不支持字段结构草稿预览；请先保存或取消字段修改')
-      const modelDrafts = previewGuard ? [...this.#arrayEdits.values(), ...this.#modelRenames.values()].some(owner => owner.getState().pending)
-        || [...this.#modelEdits].some(([id, owner]) => id !== previewModelId && (owner.getState().pending || owner.getState().status !== 'idle'))
-        : this.hasPendingModelEdits()
-      if (modelDrafts || fieldDrafts || this.hasPendingSourceInputs()
-        || this.metadataDataSet.getTable('DataTableBindingDefinition')?.viewList.some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges() || view.mutating)
-        || this.hasPendingModelCreate() || this.hasPendingModelSourceEdits() || this.hasPendingModelRemovals()) throw new Error('请先处理元数据修改，再继续操作')
-      for (const name of metadataNames) {
-        const view = this.metadataDataSet.getView(name, 'default')
-        if (view?.requestState !== SparkData.RequestState.Loaded || view.mutating || view.rows.length !== view.total
-          || view.queryContext['dataSpaceId'] !== this.targetId || view.hasEditingChanges() && !(previewGuard && name === 'Base_DataModel')
-          && !(newViewDraft && name === 'DataViewDefinition') || view.dirtyTracking.hasPendingChanges()
-          && !(newViewDraft && name === 'DataViewDefinition' && view.dirtyTracking.pendingCreateIds.size === 1 && view.dirtyTracking.isPendingCreate(newViewDraft.id))) {
-          throw new Error('所需元数据未完整读取或存在其他定义草稿，请先处理未保存修改')
-        }
-      }
-      if (previewIdentity) this.assertPreviewMetadataIdentity(previewIdentity)
-    }
-    assertCurrent()
-    return assertCurrent
+    return designDefinitionReadGuard(this.commandGate(), options)
   }
 
   private assertPreviewMetadataIdentity(input: NativeViewSelection): void {
-    const space = this.metadataDataSet.getView('Base_DataSet', 'default')
-    if (!space) throw new Error('DATA_SPACE_PREVIEW_OWNER: Base_DataSet元数据视图缺失')
-    const spaceRows = space.rows.filter(row => space.getPkKey(row) === this.targetId)
-    if (space.requestState !== SparkData.RequestState.Loaded || space.rows.length !== space.total || space.total !== 1
-      || space.queryContext['dataSpaceId'] !== this.targetId || spaceRows.length !== 1) {
-      throw new Error('DATA_SPACE_PREVIEW_OWNER: Base_DataSet未唯一确认当前目标空间')
-    }
-    const spaceRow = spaceRows[0]
-    if (spaceRow === undefined) throw new Error('DATA_SPACE_PREVIEW_OWNER: Base_DataSet未唯一确认当前目标空间')
-    if (spaceRow['rowid'] !== this.targetId || space.fieldAccess(spaceRow, 'rowid').read !== 'visible') {
-      throw new Error('DATA_SPACE_PREVIEW_OWNER: Base_DataSet未唯一确认当前目标空间')
-    }
-    if ('fileResourceId' in input) return
-    const models = this.metadataDataSet.getView('Base_DataModel', 'default')
-    if (!models) throw new Error('DATA_SPACE_PREVIEW_MODEL: Base_DataModel元数据视图缺失')
-    const matches = models.rows.filter(row => models.getPkKey(row) === input.modelId)
-    if (models.requestState !== SparkData.RequestState.Loaded || models.rows.length !== models.total
-      || models.queryContext['dataSpaceId'] !== this.targetId || matches.length !== 1) {
-      throw new Error('DATA_SPACE_PREVIEW_MODEL: Base_DataModel未确认所选正式模型身份')
-    }
-    const model = matches[0]
-    if (model === undefined) throw new Error('DATA_SPACE_PREVIEW_MODEL: Base_DataModel未确认所选正式模型身份')
-    if (model['rowid'] !== input.modelId || model['dataSetId'] !== this.targetId || model['Name'] !== input.modelName
-      || ['rowid', 'dataSetId', 'Name'].some(field => models.fieldAccess(model, field).read !== 'visible')) {
-      throw new Error('DATA_SPACE_PREVIEW_MODEL: Base_DataModel未确认所选正式模型身份')
-    }
+    assertDesignPreviewMetadataIdentity(this.commandGate(), input)
   }
 
   private captureNewViewPreviewDraft(input: NativeViewSelection): Readonly<{id: string; signature: string; config: ScenarioViewConfig}> | undefined {
-    const definitionView = this.metadataDataSet.getView('DataViewDefinition', 'default')
-    const draftRows = definitionView?.rows.filter(row => row['tableName'] === input.tableName && row['viewId'] === input.viewId
-      && definitionView.dirtyTracking.isPendingCreate(definitionView.getPkKey(row) ?? '')) ?? []
-    if (!draftRows.length) return undefined
-    const row = draftRows[0]
-    if (draftRows.length !== 1 || !definitionView || !row) throw new Error('SCENARIO_VIEW_DRAFT_IDENTITY: 新视图草稿身份无效')
-    const id = definitionView.getPkKey(row), idKey = id === undefined ? undefined : String(id), draft = idKey === undefined ? undefined : definitionView.getEditingRow(idKey)
-    if (idKey === undefined || !draft) throw new Error('SCENARIO_VIEW_DRAFT_IDENTITY: 新视图草稿身份无效')
-    if (draft['dataSetId'] !== this.targetId || draft['tableName'] !== input.tableName
-      || draft['viewId'] !== input.viewId || ('fileResourceId' in input
-        ? draft['dataModelId'] !== undefined || draft['dataModelName'] !== undefined
-        : draft['dataModelId'] !== input.modelId || draft['dataModelName'] !== input.modelName)
-      || ['dataSetId', 'tableName', 'viewId', ...('fileResourceId' in input ? [] : ['dataModelId', 'dataModelName']),
-        ...Object.keys(draft).filter(key => ScenarioViewConfig.isViewProperty(key))].some(field => definitionView.fieldAccess(row, field).read !== 'visible')) {
-      throw new Error('SCENARIO_VIEW_DRAFT_IDENTITY: 新视图草稿身份或读取权限无效')
-    }
-    const file = this.#file
-    if (!file) throw new Error('SCENARIO_VIEW_FILE_MISSING: 新视图预览需要已加载的模型配置')
-    const config = structuredClone(file.value.toJSON()), tables = record(config['tables'], 'tables')
-    const table = tables[input.tableName]
-    if (table === undefined) throw new Error('SCENARIO_VIEW_PREVIEW_VIEW: 新视图所属模型未配置')
-    const views = record(record(table, 'table')['views'], 'views')
-    if (Object.hasOwn(views, input.viewId)) throw new Error('SCENARIO_VIEW_DRAFT_IDENTITY: 新增视图与已保存视图冲突')
-    views[input.viewId] = Object.fromEntries(Object.entries(draft).filter(([key, value]) => ScenarioViewConfig.isViewProperty(key) && value !== undefined))
-    return {id: idKey, signature: JSON.stringify(draft), config: new ScenarioViewConfig(this.targetId, JSON.stringify(config))}
+    return captureDesignNewViewPreviewDraft(this.commandGate(), input)
   }
 
   /** Shared synchronous eligibility check for the preview action; the actual open repeats this guard. */
@@ -2567,83 +1467,21 @@ export class LowcodeDataSpaceDesignSession {
 
   /** Load only the owner records required to prove a new view's model/space identity, then rerun the strict preview guard. */
   async preparePreviewEligibility(input: NativeViewSelection): Promise<boolean> {
-    try {
-      const draft = this.captureNewViewPreviewDraft(input)
-      if (!draft) return false
-      const newViewDraft = {id: draft.id, signature: draft.signature}
-      this.definitionReadGuard({allowMissingDefinition: true, metadataNames: [], newViewDraft})
-      await this.#metadata.load(['Base_DataSet', 'Base_DataModel'])
-      const assertCurrent = this.definitionReadGuard({allowMissingDefinition: true,
-        metadataNames: ['Base_DataSet', 'Base_DataModel'], newViewDraft, previewIdentity: input})
-      assertCurrent()
-      return true
-    } catch {return false}
+    return prepareDesignPreviewEligibility(this.commandGate(), input)
   }
 
   /** 按已保存配置及所选模型范围重新装配命名预览；无需旧设计投影，仍拒绝未决元数据/文件草稿及过期身份。不查询或修改元数据视图中的业务行。 */
   async openPreview(input: NativeViewSelection): Promise<LowcodeDataSpaceQueryPreview> {
-    const draft = this.captureNewViewPreviewDraft(input)
-    const newViewDraft = draft ? {id: draft.id, signature: draft.signature} : undefined
-    const assertCurrent = this.definitionReadGuard({allowMissingDefinition: true, metadataNames: ['Base_DataSet', 'Base_DataModel'],
-      previewIdentity: input, ...(newViewDraft ? {newViewDraft} : {})})
-    return this.design.openPreview({...input, scenarioId: this.targetId}, {
-      assertCurrent, ...(draft ? {configOverride: draft.config} : {}),
-      subscribe: listener => this.subscribePreviewGuard(assertCurrent, listener), blueprintTreeProjection: this.#blueprintTreeProjection,
-    })
+    return openDesignSessionPreview(this.commandGate(), input)
   }
 
   private subscribePreviewGuard(assertCurrent: () => void, listener: () => void): () => void {
-    const changed = () => {try {assertCurrent()} catch {listener()}}
-    const stop = this.metadataDataSet.onAnyViewChange({editingChanged: changed, rowsChanged: changed,
-      configChanged: changed, requestStateChanged: changed, mutatingChanged: changed, cleared: changed})
-    this.#previewInvalidationListeners.add(listener)
-    return () => {stop(); this.#previewInvalidationListeners.delete(listener)}
+    return subscribeDesignPreviewGuard(this.commandGate(), assertCurrent, listener)
   }
 
   /** 按正式模型及已保存初值创建预览SparkData.DataView；请求调整留在预览实例，不保存模型请求草稿。 */
   async openModelPreview(input: Pick<SessionSelection, 'modelId' | 'modelName'>): Promise<LowcodeDataSpaceQueryPreview> {
-    await this.ensureDefaultFieldCatalogForPreview()
-    const fields = this.captureModelFieldPreview(input.modelId)
-    const guard = this.definitionReadGuard({allowMissingDefinition: true, previewModelId: input.modelId,
-      metadataNames: ['Base_DataSet', 'Base_DataModel'],
-      ...(fields ? {fieldPreviewGuard: fields.assertCurrent} : {})})
-    const assertCurrent = (): void => {
-      guard()
-      const models = this.metadataDataSet.getView('Base_DataModel', 'default')
-      const matches = models?.rows.filter(row => models.getPkKey(row) === input.modelId) ?? []
-      const row = matches[0]
-      if (!models || !row || matches.length !== 1 || row['rowid'] !== input.modelId || row['dataSetId'] !== this.targetId
-        || row['Name'] !== input.modelName || ['rowid', 'dataSetId', 'Name'].some(field => models.fieldAccess(row, field).read !== 'visible')) {
-        throw new Error('SCENARIO_VIEW_MODEL_IDENTITY: 模型预览身份或读取权限已变化')
-      }
-    }
-    assertCurrent()
-    const preview = await this.design.openModelPreview({...input, scenarioId: this.targetId}, assertCurrent,
-      listener => this.subscribePreviewGuard(assertCurrent, listener))
-    try {
-      const view = preview.view
-      const initial = this.getModelEdit(input.modelId).readPreview(view)
-      fields?.apply(view)
-      view.filterExpression = initial.filterExpression
-      view.queryConfig = {
-        ...view.queryConfig,
-        outputType: initial.outputType,
-        ...(initial.outputType === 'SelfRefData' && initial.nodeId ? {
-          tree: {
-            keyField: initial.keyField,
-            parentField: initial.parentField,
-            ...(initial.hasChildrenField ? {hasChildrenField: initial.hasChildrenField} : {}),
-            mode: treeRelationMode(initial.treeMode),
-            nodeId: initial.nodeId,
-          },
-        } : {}),
-      }
-      assertCurrent()
-      return preview
-    } catch (cause) {
-      preview.dispose()
-      throw cause
-    }
+    return openDesignModelPreview(this.commandGate(), input)
   }
 
   /** Assembly failure leaves metadata and the file editable; it never represents a valid empty definition. */
@@ -2875,11 +1713,6 @@ function viewName(value: unknown, label: string): string {
   const name = value.trim()
   if (!name || name.includes('@') || name.startsWith('#')) throw new Error(`${label} 身份非法`)
   return name
-}
-
-function treeRelationMode(value: unknown): 'child' | 'parent' {
-  if (value === 'child' || value === 'parent') return value
-  throw new Error('树关系方向无效')
 }
 
 function state(file: ScenarioViewFile): PageDataSpaceViewState {

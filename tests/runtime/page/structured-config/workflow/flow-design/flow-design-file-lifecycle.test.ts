@@ -1,6 +1,6 @@
 import {describe,expect,it} from 'vitest'
 import {fixture,storage} from './flow-design-data.fixture'
-import {lowcodeApi} from '@/platform-adapters/lowcode-runtime'
+import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {cancelFlowDesignChanges,prepareFlowDesignViews,stageFlowDesignGraph,saveFlowDesignInfo} from '@/platform-adapters/resources/system/workflow/manage'
 
 describe('flow document deletion through its original file DataView',()=>{

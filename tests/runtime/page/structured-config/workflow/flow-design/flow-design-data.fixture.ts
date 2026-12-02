@@ -9,7 +9,7 @@ import {buildFormalModels} from '../../catalog/structured-config-catalog.fixture
 import {ApiBackend} from '../../../api-provider/api-provider.fixture'
 import {FLOW_DESIGN_SCENARIO_ID,prepareFlowDesignViews} from '@/platform-adapters/resources/system/workflow/manage'
 const storageState=vi.hoisted(()=>({text:'',exists:true,writes:0,removes:0,loseReceipt:false,loseDeleteReceipt:false,posts:[] as string[]}))
-vi.mock('@/platform-adapters/lowcode-runtime',()=>({
+vi.mock('@/platform-adapters/lowcode-http',()=>({
  lowcodeApi:{readRequestScope:()=>({token:'scope',headers:{'X-AppId':'APP'}}),design:{
   readTextFile:vi.fn(async()=>{if(!storageState.exists)throw new LowcodeApiError(404,'Missing isolated design file');return storageState.text}),
   removeFile:vi.fn(async()=>{storageState.removes++;storageState.exists=false;if(storageState.loseDeleteReceipt){storageState.loseDeleteReceipt=false;throw Error('lost delete receipt')}}),
@@ -18,7 +18,7 @@ vi.mock('@/platform-adapters/lowcode-runtime',()=>({
  lowcodeDesignFileUpload:{uploadWorkingText:async(input:{text:string})=>{storageState.writes++;storageState.exists=true;storageState.text=input.text;if(storageState.loseReceipt){storageState.loseReceipt=false;throw Error('lost file receipt')}return {}}},
 }))
 export const storage=storageState
-import {lowcodeApi,lowcodeDesignFileUpload} from '@/platform-adapters/lowcode-runtime'
+import {lowcodeApi, lowcodeDesignFileUpload} from '@/platform-adapters/lowcode-http'
 const pages:PageRuntime[]=[]
 beforeEach(()=>{storage.text='{"nodes":[{"id":"N1","x":7,"y":9,"custom":"preserve"}],"edges":[],"viewport":{"zoom":2}}';storage.exists=true;storage.writes=0;storage.removes=0;storage.loseReceipt=false;storage.loseDeleteReceipt=false;storage.posts=[]})
 afterEach(()=>{pages.splice(0).forEach(page=>page.dispose());vi.restoreAllMocks()})

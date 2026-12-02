@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1539,
+  "scannedFileCount": 1549,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -9983,7 +9983,7 @@
         "packageName": "@spark-appworks/spark-data",
         "modulePath": "query/filter/data-view-filter-codec",
         "jsdoc": "@module @spark-appworks/spark-data:query/filter/data-view-filter-codec\n职责：转换公开过滤树与 SPARK 协议树。\n边界：完整校验全部子项与值函数，拒绝循环和残缺条件。\nAI用途：在 API 边界保留显式空值并转换运算符。",
-        "jsdocSource": "leading-jsdoc",
+        "jsdocSource": "source-file-jsdoc",
         "symbols": [
           "DataViewFilterWire",
           "DataViewFilterCodec"
@@ -10140,7 +10140,7 @@
         "packageName": "@spark-appworks/spark-data",
         "modulePath": "query/formal-owner/query-aggregation",
         "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-aggregation\n职责：校验既有ValueFun在GetData请求字段中的聚合适用范围。\n边界：复用单值函数解析；仅规范安全请求覆盖，不执行值函数、不改模型定义。",
-        "jsdocSource": "leading-jsdoc",
+        "jsdocSource": "source-file-jsdoc",
         "symbols": [
           "DataSpaceQueryAggregation"
         ]
@@ -10200,7 +10200,7 @@
         "packageName": "@spark-appworks/spark-data",
         "modulePath": "query/formal-owner/query-nested",
         "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-nested\n职责：沿正式模型路径将原层级响应拆成各自只读查询上下文。\n边界：不推导关联、不重新查询、不公开原嵌套凭据，不生成可提交实体身份。\nAI用途：由原查询owner承接Navigation及可唯一判定的HierarchyData子集合。",
-        "jsdocSource": "leading-jsdoc",
+        "jsdocSource": "source-file-jsdoc",
         "symbols": [
           "DataSpaceQueryNested"
         ]
@@ -10243,7 +10243,7 @@
         "packageName": "@spark-appworks/spark-data",
         "modulePath": "query/formal-owner/query-table",
         "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/protocol/data-space-query-table\n职责：构造模型查询封包并解码原结果快照。\n边界：保留后端权限与正式主键，不从普通 id 字段猜测身份。\nAI用途：核对请求模型 Name、输出投影与结果元数据。",
-        "jsdocSource": "leading-jsdoc",
+        "jsdocSource": "source-file-jsdoc",
         "symbols": [
           "DataSpaceQueryTable"
         ]
@@ -10532,7 +10532,8 @@
           "RuntimeDataSetPlanViewFieldDisplay",
           "RuntimeDataSetPlanViewField",
           "RuntimeDataSetPlanRelation",
-          "RuntimeDataSetPlanFile"
+          "RuntimeDataSetPlanFile",
+          "RuntimeDataSetPlanPersistStatus"
         ]
       }
     },
@@ -13105,8 +13106,8 @@
         "sourceFile": "src/platform-adapters/api/platform/resources/shared/http-record-guards.ts",
         "packageName": "app",
         "modulePath": "platform-adapters/api/platform/resources/shared/http-record-guards",
-        "jsdoc": "@module @/platform-adapters/api:platform/resources/shared/http-record-guards\n设计资源 HTTP 响应解包与对象校验（无 type assertion）。",
-        "jsdocSource": "leading-jsdoc",
+        "jsdoc": "app 的 platform-adapters/api/platform/resources/shared/http-record-guards 模块。\n导出 DtsTypeDeclarationModel symbol: DesignResourceRejection（共 1 个 symbol）。",
+        "jsdocSource": "inferred",
         "symbols": [
           "DesignResourceRejection"
         ]
@@ -13585,14 +13586,16 @@
         "sourceFile": "src/platform-adapters/data-space/model-source/data-space-definition-save.ts",
         "packageName": "app",
         "modulePath": "platform-adapters/data-space/model-source/data-space-definition-save",
-        "jsdoc": "@module app:lowcode/data-space/model-source/data-space-definition-save\n职责：组合模型和字段的原有保存阶段，统一通过DataSet提交。\n边界：不持有业务数据、权限或请求实现；各定义owner负责领域校验，原数据层负责提交回执。\nAI用途：模型工作区统一保存，所有阶段预检通过后才应用并派发一个批次。",
+        "jsdoc": "@module app:lowcode/data-space/model-source/data-space-definition-save\n职责：组合模型和字段的原有保存阶段，统一通过DataSet提交。设计会话的元数据保存与回执判断也在这里。\n边界：不持有业务数据、权限或请求实现；各定义owner负责领域校验，原数据层负责提交回执。\nAI用途：模型工作区统一保存，所有阶段预检通过后才应用并派发一个批次。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
           "DataSpaceDefinitionCapture",
           "DataSpaceDefinitionCaptureBatch",
           "DataSpaceDefinitionRecoveryOptions",
           "DataSpaceDefinitionSavePart",
-          "DataSpaceDefinitionSave"
+          "DataSpaceDefinitionSave",
+          "DesignFormalModel",
+          "DesignSessionCommandGate"
         ]
       }
     },
@@ -14102,7 +14105,7 @@
         "sourceFile": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",
         "packageName": "app",
         "modulePath": "platform-adapters/data-space/runtime-data-set-plan-file",
-        "jsdoc": "@module app:lowcode/data-space/runtime-data-set-plan-file\n职责：通过 SPARK data FileResource DataView 发布数据空间独立 Runtime Dataset Plan。\n边界：只保存正式读取后的结构文件；不创建版本、不维护页面草稿、不承接业务 rows。\nAI用途：设计器 metadata 保存确认后，将同一空间 Plan 精确写入 DataSet 目录并回读。",
+        "jsdoc": "@module app:lowcode/data-space/runtime-data-set-plan-file\n职责：通过 SPARK data FileResource DataView 发布数据空间独立 Runtime Dataset Plan。设计会话的 Plan 状态、续办和落盘也在这里。\n边界：只保存正式读取后的结构文件；不创建版本、不维护页面草稿、不承接业务 rows。\nAI用途：设计器 metadata 保存确认后，将同一空间 Plan 精确写入 DataSet 目录并回读。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
           "PublishRuntimeDataSetPlanInput"
@@ -14147,9 +14150,10 @@
         "sourceFile": "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design.ts",
         "packageName": "app",
         "modulePath": "platform-adapters/data-space/view-design/lowcode-data-space-view-design",
-        "jsdoc": "app 的 platform-adapters/data-space/view-design/lowcode-data-space-view-design 模块。\n导出 DtsTypeDeclarationModel symbol: ViewDesignAssembleInput, SessionLoadOptions, LowcodeDataSpaceDesignSession, LowcodeDataSpaceViewDesign（共 4 个 symbol）。",
+        "jsdoc": "app 的 platform-adapters/data-space/view-design/lowcode-data-space-view-design 模块。\n导出 DtsTypeDeclarationModel symbol: PageDataSpaceViewState, ViewDesignAssembleInput, SessionLoadOptions, LowcodeDataSpaceDesignSession, LowcodeDataSpaceViewDesign（共 5 个 symbol）。",
         "jsdocSource": "inferred",
         "symbols": [
+          "PageDataSpaceViewState",
           "ViewDesignAssembleInput",
           "SessionLoadOptions",
           "LowcodeDataSpaceDesignSession",
@@ -14231,19 +14235,60 @@
         "symbols": []
       }
     },
-    "src/platform-adapters/lowcode-runtime.ts": {
-      "file": "files/src/platform-adapters/lowcode-runtime.ts.json",
+    "src/platform-adapters/lowcode-application-entry.ts": {
+      "file": "files/src/platform-adapters/lowcode-application-entry.ts.json",
       "module": {
-        "name": "app:platform-adapters/lowcode-runtime",
-        "sourcePath": "src/platform-adapters/lowcode-runtime.ts",
-        "sourceFile": "src/platform-adapters/lowcode-runtime.ts",
+        "name": "app:platform-adapters/lowcode-application-entry",
+        "sourcePath": "src/platform-adapters/lowcode-application-entry.ts",
+        "sourceFile": "src/platform-adapters/lowcode-application-entry.ts",
         "packageName": "app",
-        "modulePath": "platform-adapters/lowcode-runtime",
-        "jsdoc": "@module app:lowcode/lowcode-runtime\n职责：将真实请求身份、导航记录与文件 IO 接入应用宿主。\n边界：应用 ID 来自请求 scope，租户目录由后端裁决；文件确认不等于发布。\nAI用途：装配工具、场景与蓝图网关并核对实际读取目标。",
+        "modulePath": "platform-adapters/lowcode-application-entry",
+        "jsdoc": "@module app:lowcode/lowcode-application-entry\n职责：选择应用或回到目录，并登记正式目录 DataView 读取器。\n边界：登记只发生一次；目录模块被测试替换时，读取器就是替换后的函数。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/platform-adapters/lowcode-http.ts": {
+      "file": "files/src/platform-adapters/lowcode-http.ts.json",
+      "module": {
+        "name": "app:platform-adapters/lowcode-http",
+        "sourcePath": "src/platform-adapters/lowcode-http.ts",
+        "sourceFile": "src/platform-adapters/lowcode-http.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/lowcode-http",
+        "jsdoc": "@module app:lowcode/lowcode-http\n职责：真实请求身份、会话与目录数据空间入口。\n边界：应用目录读取器由应用入口模块登记；本模块不导入目录或导航。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
-          "LowcodePrincipal",
-          "LowcodeRuntimeNavigationAssemblyInput",
+          "LowcodePrincipal"
+        ]
+      }
+    },
+    "src/platform-adapters/lowcode-navigation.ts": {
+      "file": "files/src/platform-adapters/lowcode-navigation.ts.json",
+      "module": {
+        "name": "app:platform-adapters/lowcode-navigation",
+        "sourcePath": "src/platform-adapters/lowcode-navigation.ts",
+        "sourceFile": "src/platform-adapters/lowcode-navigation.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/lowcode-navigation",
+        "jsdoc": "@module app:lowcode/lowcode-navigation\n职责：把正式蓝图记录与授权菜单装配为运行导航，并核对发布 proof。\n边界：授权结果只经 DataView；导航不直接读取 wire。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "LowcodeRuntimeNavigationAssemblyInput"
+        ]
+      }
+    },
+    "src/platform-adapters/lowcode-page-files.ts": {
+      "file": "files/src/platform-adapters/lowcode-page-files.ts.json",
+      "module": {
+        "name": "app:platform-adapters/lowcode-page-files",
+        "sourcePath": "src/platform-adapters/lowcode-page-files.ts",
+        "sourceFile": "src/platform-adapters/lowcode-page-files.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/lowcode-page-files",
+        "jsdoc": "@module app:lowcode/lowcode-page-files\n职责：工具文件、发布清单与项目工作区网关。\n边界：文件确认不等于发布；运行时仍核对当前请求 scope。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
           "LowcodeProjectGateways"
         ]
       }
@@ -16858,7 +16903,7 @@
         "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-http.ts",
         "packageName": "app",
         "modulePath": "platform-adapters/resources/system/workflow/manage/flow-run-page/flow-http",
-        "jsdoc": "@module app:lowcode/resources/system/workflow/manage/flow-http\n职责：Flow 控制器 AjaxResult 请求解包，供运行/加签客户端复用。",
+        "jsdoc": "@module app:lowcode/resources/system/workflow/manage/flow-http\n职责：Flow 控制器 AjaxResult 请求，供运行/加签客户端复用；解包由 LowcodeClient 唯一实现。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": [
           "FlowRequestScope"
@@ -17440,6 +17485,121 @@
         ]
       }
     },
+    "src/services/project/blueprint-child-node.ts": {
+      "file": "files/src/services/project/blueprint-child-node.ts.json",
+      "module": {
+        "name": "app:services/project/blueprint-child-node",
+        "sourcePath": "src/services/project/blueprint-child-node.ts",
+        "sourceFile": "src/services/project/blueprint-child-node.ts",
+        "packageName": "app",
+        "modulePath": "services/project/blueprint-child-node",
+        "jsdoc": "@module app:services/project/blueprint-child-node\n职责：准备蓝图子节点的正式字段和模块默认内容。\n边界：不写 DataView，不判断父行权限。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "BlueprintChildNodeCreate",
+          "BlueprintChildNodeCreateAtParent"
+        ]
+      }
+    },
+    "src/services/project/blueprint-data-space-impact.ts": {
+      "file": "files/src/services/project/blueprint-data-space-impact.ts.json",
+      "module": {
+        "name": "app:services/project/blueprint-data-space-impact",
+        "sourcePath": "src/services/project/blueprint-data-space-impact.ts",
+        "sourceFile": "src/services/project/blueprint-data-space-impact.ts",
+        "packageName": "app",
+        "modulePath": "services/project/blueprint-data-space-impact",
+        "jsdoc": "@module app:services/project/blueprint-data-space-impact\n职责：从已装载的蓝图行准备数据空间影响范围。\n边界：不持有 DataView，不查询。祖先补读和字段可见性由调用方传入。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "BlueprintDataSpaceImpact"
+        ]
+      }
+    },
+    "src/services/project/blueprint-leaf-move.ts": {
+      "file": "files/src/services/project/blueprint-leaf-move.ts.json",
+      "module": {
+        "name": "app:services/project/blueprint-leaf-move",
+        "sourcePath": "src/services/project/blueprint-leaf-move.ts",
+        "sourceFile": "src/services/project/blueprint-leaf-move.ts",
+        "packageName": "app",
+        "modulePath": "services/project/blueprint-leaf-move",
+        "jsdoc": "@module app:services/project/blueprint-leaf-move\n职责：从正式树行和显式命令准备叶子移动、相对落点和纯 move/reorder 批次的写入字段。\n边界：不写 DataView。权限、暂存和回执由调用方执行。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "BlueprintLeafMoveBatchCommand",
+          "BlueprintLeafMoveBatchOptions",
+          "PlannedMoveWrite",
+          "PlannedMove",
+          "PreparedLeafMove"
+        ]
+      }
+    },
+    "src/services/project/blueprint-module-candidate.ts": {
+      "file": "files/src/services/project/blueprint-module-candidate.ts.json",
+      "module": {
+        "name": "app:services/project/blueprint-module-candidate",
+        "sourcePath": "src/services/project/blueprint-module-candidate.ts",
+        "sourceFile": "src/services/project/blueprint-module-candidate.ts",
+        "packageName": "app",
+        "modulePath": "services/project/blueprint-module-candidate",
+        "jsdoc": "@module app:services/project/blueprint-module-candidate\n职责：核对模块候选身份和允许覆盖的内容字段，并准备根模块新增字段。\n边界：不写 DataView，不分配与现有行冲突的身份。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "BlueprintModuleCreateCandidate"
+        ]
+      }
+    },
+    "src/services/project/blueprint-node-form.ts": {
+      "file": "files/src/services/project/blueprint-node-form.ts.json",
+      "module": {
+        "name": "app:services/project/blueprint-node-form",
+        "sourcePath": "src/services/project/blueprint-node-form.ts",
+        "sourceFile": "src/services/project/blueprint-node-form.ts",
+        "packageName": "app",
+        "modulePath": "services/project/blueprint-node-form",
+        "jsdoc": "@module app:services/project/blueprint-node-form\n职责：把正式蓝图行投影成节点表单，并算出相对当前行的 wire 差异。\n边界：不写 DataView。字段是否可读、可写由调用方在写入前复核。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "BlueprintNodeFormData",
+          "BlueprintNodeDataBatchItem"
+        ]
+      }
+    },
+    "src/services/project/blueprint-owner-lease.ts": {
+      "file": "files/src/services/project/blueprint-owner-lease.ts.json",
+      "module": {
+        "name": "app:services/project/blueprint-owner-lease",
+        "sourcePath": "src/services/project/blueprint-owner-lease.ts",
+        "sourceFile": "src/services/project/blueprint-owner-lease.ts",
+        "packageName": "app",
+        "modulePath": "services/project/blueprint-owner-lease",
+        "jsdoc": "@module app:services/project/blueprint-owner-lease\n职责：按工作区与 scope key 签发蓝图 DataView owner 租约，代次只在这里递增。\n边界：不持有 Vue 状态，不查询或保存业务数据。调用方传入认证作用域与项目身份核验。\n另一认证上下文不能续接；已被其他工作区接管则失败。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "BlueprintOwnerLease",
+          "AcquireBlueprintOwnerLeaseInput",
+          "ResumeBlueprintOwnerLeaseInput",
+          "BlueprintOwnerLeaseIssuer"
+        ]
+      }
+    },
+    "src/services/project/blueprint-owner-session.ts": {
+      "file": "files/src/services/project/blueprint-owner-session.ts.json",
+      "module": {
+        "name": "app:services/project/blueprint-owner-session",
+        "sourcePath": "src/services/project/blueprint-owner-session.ts",
+        "sourceFile": "src/services/project/blueprint-owner-session.ts",
+        "packageName": "app",
+        "modulePath": "services/project/blueprint-owner-session",
+        "jsdoc": "@module app:services/project/blueprint-owner-session\n职责：记住当前工作区持有的蓝图 owner 租约、代次和 scope 令牌。\n边界：不导入 Vue，不签发租约，不查询或保存业务数据。认证上下文由调用方读入。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "BlueprintOwnerRequestScope",
+          "BlueprintOwnerSession"
+        ]
+      }
+    },
     "src/services/project/blueprint-workspace-dataview.ts": {
       "file": "files/src/services/project/blueprint-workspace-dataview.ts.json",
       "module": {
@@ -17448,17 +17608,9 @@
         "sourceFile": "src/services/project/blueprint-workspace-dataview.ts",
         "packageName": "app",
         "modulePath": "services/project/blueprint-workspace-dataview",
-        "jsdoc": "@module app:services/project/blueprint-workspace-dataview\n职责：通过当前项目的蓝图 DataView 统一查询、编辑覆盖、取消和 DataSet 保存，并提供同源树投影。\n边界：项目蓝图绑定正式 Base_NavigationInfo；不复制业务草稿。\n字段读写只依据当前 DataView 查询结果，不将仓内只读资源解释为数据库权限。",
+        "jsdoc": "@module app:services/project/blueprint-workspace-dataview\n职责：通过当前项目的蓝图 DataView 统一查询、编辑覆盖、取消和 DataSet 保存，并提供同源树投影。\n蓝图 DataView owner 租约只由本类签发。\n边界：项目蓝图绑定正式 Base_NavigationInfo；不复制业务草稿。页面运行时不进入本类主体。\n字段读写只依据当前 DataView 查询结果，不将仓内只读资源解释为数据库权限。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": [
-          "BlueprintNodeFormData",
-          "BlueprintChildNodeCreate",
-          "BlueprintChildNodeCreateAtParent",
-          "BlueprintModuleCreateCandidate",
-          "BlueprintDataSpaceImpact",
-          "BlueprintNodeDataBatchItem",
-          "BlueprintLeafMoveBatchCommand",
-          "BlueprintLeafMoveBatchOptions",
           "BlueprintWorkspaceDataView"
         ]
       }
@@ -17531,7 +17683,8 @@
         "jsdocSource": "leading-jsdoc",
         "symbols": [
           "PageToolFileBindingScope",
-          "PagePublicationFileName"
+          "PagePublicationFileName",
+          "PendingPageToolFileTarget"
         ]
       }
     },
@@ -19543,7 +19696,8 @@
         "symbols": [
           "FileChangeEvent",
           "DataBatchJobEvent",
-          "DataChangeEvent"
+          "DataChangeEvent",
+          "AppSseConnectionLease"
         ]
       }
     },
@@ -24173,6 +24327,10 @@
     }
   },
   "classIndex": {
+    "AcquireBlueprintOwnerLeaseInput": {
+      "sourcePath": "src/services/project/blueprint-owner-lease.ts",
+      "file": "files/src/services/project/blueprint-owner-lease.ts.json"
+    },
     "ActionButtonRuntime": {
       "sourcePath": "packages/spark-component/src/components/containers/layout/action/RendererButton/useActionButtonRuntime.ts",
       "file": "files/packages/spark-component/src/components/containers/layout/action/RendererButton/useActionButtonRuntime.ts.json"
@@ -25321,6 +25479,10 @@
       "sourcePath": "src/services/smart-bid/operation/agent-module/models/response-action-modules.ts",
       "file": "files/src/services/smart-bid/operation/agent-module/models/response-action-modules.ts.json"
     },
+    "AppSseConnectionLease": {
+      "sourcePath": "src/services/sse-events.ts",
+      "file": "files/src/services/sse-events.ts.json"
+    },
     "AppThemeCapability": {
       "sourcePath": "packages/spark-app/src/shell/theme/index.ts",
       "file": "files/packages/spark-app/src/shell/theme/index.ts.json"
@@ -25518,32 +25680,32 @@
       "file": "files/src/views/features/application/application-function-management/ui/application-function-page-contract.ts.json"
     },
     "BlueprintChildNodeCreate": {
-      "sourcePath": "src/services/project/blueprint-workspace-dataview.ts",
-      "file": "files/src/services/project/blueprint-workspace-dataview.ts.json"
+      "sourcePath": "src/services/project/blueprint-child-node.ts",
+      "file": "files/src/services/project/blueprint-child-node.ts.json"
     },
     "BlueprintChildNodeCreateAtParent": {
-      "sourcePath": "src/services/project/blueprint-workspace-dataview.ts",
-      "file": "files/src/services/project/blueprint-workspace-dataview.ts.json"
+      "sourcePath": "src/services/project/blueprint-child-node.ts",
+      "file": "files/src/services/project/blueprint-child-node.ts.json"
     },
     "BlueprintDataSpaceImpact": {
-      "sourcePath": "src/services/project/blueprint-workspace-dataview.ts",
-      "file": "files/src/services/project/blueprint-workspace-dataview.ts.json"
+      "sourcePath": "src/services/project/blueprint-data-space-impact.ts",
+      "file": "files/src/services/project/blueprint-data-space-impact.ts.json"
     },
     "BlueprintDesktopInput": {
       "sourcePath": "src/views/features/application/application-function-management/ui/blueprint-navigation/use-blueprint-desktop.ts",
       "file": "files/src/views/features/application/application-function-management/ui/blueprint-navigation/use-blueprint-desktop.ts.json"
     },
     "BlueprintLeafMoveBatchCommand": {
-      "sourcePath": "src/services/project/blueprint-workspace-dataview.ts",
-      "file": "files/src/services/project/blueprint-workspace-dataview.ts.json"
+      "sourcePath": "src/services/project/blueprint-leaf-move.ts",
+      "file": "files/src/services/project/blueprint-leaf-move.ts.json"
     },
     "BlueprintLeafMoveBatchOptions": {
-      "sourcePath": "src/services/project/blueprint-workspace-dataview.ts",
-      "file": "files/src/services/project/blueprint-workspace-dataview.ts.json"
+      "sourcePath": "src/services/project/blueprint-leaf-move.ts",
+      "file": "files/src/services/project/blueprint-leaf-move.ts.json"
     },
     "BlueprintModuleCreateCandidate": {
-      "sourcePath": "src/services/project/blueprint-workspace-dataview.ts",
-      "file": "files/src/services/project/blueprint-workspace-dataview.ts.json"
+      "sourcePath": "src/services/project/blueprint-module-candidate.ts",
+      "file": "files/src/services/project/blueprint-module-candidate.ts.json"
     },
     "BlueprintNavHostInput": {
       "sourcePath": "src/views/features/application/application-function-management/ui/blueprint-navigation/use-blueprint-nav-host.ts",
@@ -25554,8 +25716,8 @@
       "file": "files/src/views/features/application/application-function-management/ui/blueprint-navigation/use-blueprint-navigation.ts.json"
     },
     "BlueprintNodeDataBatchItem": {
-      "sourcePath": "src/services/project/blueprint-workspace-dataview.ts",
-      "file": "files/src/services/project/blueprint-workspace-dataview.ts.json"
+      "sourcePath": "src/services/project/blueprint-node-form.ts",
+      "file": "files/src/services/project/blueprint-node-form.ts.json"
     },
     "BlueprintNodeDraft": {
       "sourcePath": "packages/spark-project-model/src/blueprint/project-blueprint-edit.ts",
@@ -25566,8 +25728,8 @@
       "file": "files/packages/spark-project-model/src/blueprint/project-blueprint-edit.ts.json"
     },
     "BlueprintNodeFormData": {
-      "sourcePath": "src/services/project/blueprint-workspace-dataview.ts",
-      "file": "files/src/services/project/blueprint-workspace-dataview.ts.json"
+      "sourcePath": "src/services/project/blueprint-node-form.ts",
+      "file": "files/src/services/project/blueprint-node-form.ts.json"
     },
     "BlueprintNodeSave": {
       "sourcePath": "src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-save.ts",
@@ -25588,6 +25750,22 @@
     "BlueprintNodeVerifyResult": {
       "sourcePath": "src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify.ts",
       "file": "files/src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify.ts.json"
+    },
+    "BlueprintOwnerLease": {
+      "sourcePath": "src/services/project/blueprint-owner-lease.ts",
+      "file": "files/src/services/project/blueprint-owner-lease.ts.json"
+    },
+    "BlueprintOwnerLeaseIssuer": {
+      "sourcePath": "src/services/project/blueprint-owner-lease.ts",
+      "file": "files/src/services/project/blueprint-owner-lease.ts.json"
+    },
+    "BlueprintOwnerRequestScope": {
+      "sourcePath": "src/services/project/blueprint-owner-session.ts",
+      "file": "files/src/services/project/blueprint-owner-session.ts.json"
+    },
+    "BlueprintOwnerSession": {
+      "sourcePath": "src/services/project/blueprint-owner-session.ts",
+      "file": "files/src/services/project/blueprint-owner-session.ts.json"
     },
     "BlueprintPlanningAgentInput": {
       "sourcePath": "src/services/project-planning/project-planning-agent-workflow-binding.ts",
@@ -27597,9 +27775,17 @@
       "sourcePath": "src/services/smart-bid/operation/agent-module/models/production-action-modules.ts",
       "file": "files/src/services/smart-bid/operation/agent-module/models/production-action-modules.ts.json"
     },
+    "DesignFormalModel": {
+      "sourcePath": "src/platform-adapters/data-space/model-source/data-space-definition-save.ts",
+      "file": "files/src/platform-adapters/data-space/model-source/data-space-definition-save.ts.json"
+    },
     "DesignResourceRejection": {
       "sourcePath": "src/platform-adapters/api/platform/resources/shared/http-record-guards.ts",
       "file": "files/src/platform-adapters/api/platform/resources/shared/http-record-guards.ts.json"
+    },
+    "DesignSessionCommandGate": {
+      "sourcePath": "src/platform-adapters/data-space/model-source/data-space-definition-save.ts",
+      "file": "files/src/platform-adapters/data-space/model-source/data-space-definition-save.ts.json"
     },
     "DesktopNotificationPermission": {
       "sourcePath": "src/composables/useNotifications.ts",
@@ -29350,12 +29536,12 @@
       "file": "files/src/platform-adapters/api/platform/lowcode-platform-api.ts.json"
     },
     "LowcodePrincipal": {
-      "sourcePath": "src/platform-adapters/lowcode-runtime.ts",
-      "file": "files/src/platform-adapters/lowcode-runtime.ts.json"
+      "sourcePath": "src/platform-adapters/lowcode-http.ts",
+      "file": "files/src/platform-adapters/lowcode-http.ts.json"
     },
     "LowcodeProjectGateways": {
-      "sourcePath": "src/platform-adapters/lowcode-runtime.ts",
-      "file": "files/src/platform-adapters/lowcode-runtime.ts.json"
+      "sourcePath": "src/platform-adapters/lowcode-page-files.ts",
+      "file": "files/src/platform-adapters/lowcode-page-files.ts.json"
     },
     "LowcodeRealtimeApi": {
       "sourcePath": "packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.ts",
@@ -29382,8 +29568,8 @@
       "file": "files/src/platform-adapters/api/platform/lowcode-platform-api.ts.json"
     },
     "LowcodeRuntimeNavigationAssemblyInput": {
-      "sourcePath": "src/platform-adapters/lowcode-runtime.ts",
-      "file": "files/src/platform-adapters/lowcode-runtime.ts.json"
+      "sourcePath": "src/platform-adapters/lowcode-navigation.ts",
+      "file": "files/src/platform-adapters/lowcode-navigation.ts.json"
     },
     "LowcodeSession": {
       "sourcePath": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
@@ -29921,6 +30107,10 @@
       "sourcePath": "src/platform-adapters/data-space/model-source/lowcode-data-space-source-catalog.ts",
       "file": "files/src/platform-adapters/data-space/model-source/lowcode-data-space-source-catalog.ts.json"
     },
+    "PageDataSpaceViewState": {
+      "sourcePath": "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design.ts",
+      "file": "files/src/platform-adapters/data-space/view-design/lowcode-data-space-view-design.ts.json"
+    },
     "PageDesignAgentWorkflowBindingOptions": {
       "sourcePath": "src/services/page-design/page-design-agent-workflow-binding.ts",
       "file": "files/src/services/page-design/page-design-agent-workflow-binding.ts.json"
@@ -30261,6 +30451,10 @@
       "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource.ts",
       "file": "files/src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource.ts.json"
     },
+    "PendingPageToolFileTarget": {
+      "sourcePath": "src/services/project/page-tool-file-dataview.ts",
+      "file": "files/src/services/project/page-tool-file-dataview.ts.json"
+    },
     "PermissionActionContext": {
       "sourcePath": "packages/spark-data/src/script-types.ts",
       "file": "files/packages/spark-data/src/script-types.ts.json"
@@ -30325,6 +30519,14 @@
       "sourcePath": "packages/spark-component/src/page/actions/executor-helpers.ts",
       "file": "files/packages/spark-component/src/page/actions/executor-helpers.ts.json"
     },
+    "PlannedMove": {
+      "sourcePath": "src/services/project/blueprint-leaf-move.ts",
+      "file": "files/src/services/project/blueprint-leaf-move.ts.json"
+    },
+    "PlannedMoveWrite": {
+      "sourcePath": "src/services/project/blueprint-leaf-move.ts",
+      "file": "files/src/services/project/blueprint-leaf-move.ts.json"
+    },
     "PlatformApiRouteField": {
       "sourcePath": "src/platform-adapters/data-space/model-source/platform-api-route-spec.ts",
       "file": "files/src/platform-adapters/data-space/model-source/platform-api-route-spec.ts.json"
@@ -30364,6 +30566,10 @@
     "PreparedExcelTemplateUpload": {
       "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/excel-import/template-upload-resource.ts",
       "file": "files/src/platform-adapters/api/platform/resources/semi-structured/excel-import/template-upload-resource.ts.json"
+    },
+    "PreparedLeafMove": {
+      "sourcePath": "src/services/project/blueprint-leaf-move.ts",
+      "file": "files/src/services/project/blueprint-leaf-move.ts.json"
     },
     "PrepareFlowRunDetailPageCommand": {
       "sourcePath": "src/platform-adapters/resources/system/workflow/manage/flow-run-detail/flow-run-detail-runtime.ts",
@@ -31065,6 +31271,10 @@
       "sourcePath": "packages/spark-utils/src/http/types.ts",
       "file": "files/packages/spark-utils/src/http/types.ts.json"
     },
+    "ResumeBlueprintOwnerLeaseInput": {
+      "sourcePath": "src/services/project/blueprint-owner-lease.ts",
+      "file": "files/src/services/project/blueprint-owner-lease.ts.json"
+    },
     "RetrieveRecordOptions": {
       "sourcePath": "packages/spark-data/src/types.ts",
       "file": "files/packages/spark-data/src/types.ts.json"
@@ -31374,6 +31584,10 @@
       "file": "files/packages/spark-data/src/runtime-data-set-plan/compiler.ts.json"
     },
     "RuntimeDataSetPlanModelViewOptions": {
+      "sourcePath": "packages/spark-data/src/runtime-data-set-plan/types.ts",
+      "file": "files/packages/spark-data/src/runtime-data-set-plan/types.ts.json"
+    },
+    "RuntimeDataSetPlanPersistStatus": {
       "sourcePath": "packages/spark-data/src/runtime-data-set-plan/types.ts",
       "file": "files/packages/spark-data/src/runtime-data-set-plan/types.ts.json"
     },

@@ -9,7 +9,7 @@ import {getSystemScenarioResource, resolveSystemScenarioResource} from '@/regist
 import {api, JOB_PATH, JOB_SCENARIO, resetJobFixture} from './job-management.fixture'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return api.state.http},
   lowcodeApi: {
     readRequestScope: (...args: unknown[]) => api.service.readRequestScope(...args),
@@ -19,6 +19,8 @@ vi.mock('@/platform-adapters/lowcode-runtime', () => ({
     uploadWorkingText: async () => {throw new Error('岗位页不写场景文件')},
     uploadTextVersion: async () => {throw new Error('岗位页不写场景版本')},
   },
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {
     readScope: () => 'scope',
     readText: async (id: string) => id === JOB_SCENARIO

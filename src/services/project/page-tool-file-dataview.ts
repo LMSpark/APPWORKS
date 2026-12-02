@@ -7,7 +7,9 @@ import {bindFileDirectoryQueryAdapter, createFileResourceAdapterExecutor, getOrC
 import {PageTool, ProjectToolResource, pageToolPublicationVersionKey, parsePageToolPublicationVersions,
   type PageToolFileName, type ProjectWorkspace} from '@spark-appworks/spark-project-model'
 import { LowcodeApiError } from '@/platform-adapters/api'
-import {createPageToolFilesIo} from '@/platform-adapters/lowcode-runtime'
+import { BlueprintWorkspaceDataView } from '@/services/project/blueprint-workspace-dataview'
+import type { BlueprintOwnerLease } from '@/services/project/blueprint-owner-lease'
+import {createPageToolFilesIo} from '@/platform-adapters/lowcode-page-files'
 import {isFileMutationUnconfirmed, markFileMutationMayHaveApplied} from '@/platform-adapters/api/design/file-mutation-state'
 import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-file-identity'
 
@@ -131,6 +133,105 @@ export function createPageFileDirectoryView(input:Readonly<{
       return names
     },assertCurrent})
   return view
+}
+
+const FILE_OWNER_NOT_READY = 'PAGE_TOOL_FILE_VIEW_SCOPE: 当前 DataSet 未就绪'
+const FILE_OWNER_FORMAL_NOT_READY = 'PAGE_TOOL_FILE_VIEW_SCOPE: 当前正式 DataSet 未就绪'
+const FILE_VIEW_ROW_MISSING = 'PAGE_TOOL_FILE_VIEW_ROW: 当前文件 DataView 尚未按目标身份加载'
+
+export type PendingPageToolFileTarget = Readonly<{
+  pageId: string
+  fileName: PageToolFileName
+  text: unknown
+}>
+
+function requireBlueprintFileOwner(
+  lease: BlueprintOwnerLease | undefined,
+  blueprint: BlueprintWorkspaceDataView | undefined,
+  message: string,
+): { lease: BlueprintOwnerLease; blueprint: BlueprintWorkspaceDataView } {
+  if (!lease || !blueprint || lease.blueprint !== blueprint) throw new Error(message)
+  return { lease, blueprint }
+}
+
+/** 按当前蓝图 owner 打开一个工作文件 DataView。owner 与 DataView 不是同一条时失败。 */
+export function openBlueprintPageFileView(input: Readonly<{
+  lease: BlueprintOwnerLease | undefined
+  blueprint: BlueprintWorkspaceDataView | undefined
+  pageId: string
+  fileName: PageToolFileName
+}>): DataView {
+  const owner = requireBlueprintFileOwner(input.lease, input.blueprint, FILE_OWNER_NOT_READY)
+  return createPageFileResourceView({
+    dataSet: owner.blueprint.dataSet,
+    appId: owner.blueprint.projectId,
+    pageId: input.pageId,
+    fileName: input.fileName,
+    workspace: owner.lease.workspace,
+    ...BlueprintWorkspaceDataView.ownerLeasePageFileScope(owner.lease),
+  })
+}
+
+/** 只定位已加载的原文件 DataView，不重新绑定。 */
+export function loadedBlueprintPageFileView(input: Readonly<{
+  lease: BlueprintOwnerLease | undefined
+  blueprint: BlueprintWorkspaceDataView | undefined
+  pageId: string
+  fileName: PageToolFileName
+  assertCurrent: (lease: BlueprintOwnerLease) => void
+}>): DataView {
+  const owner = requireBlueprintFileOwner(input.lease, input.blueprint, FILE_OWNER_NOT_READY)
+  input.assertCurrent(owner.lease)
+  const view = owner.blueprint.dataSet.getView(TABLE, pageFileResourceViewId(input.pageId, input.fileName))
+  if (!view || view.destroyed) throw new Error(FILE_VIEW_ROW_MISSING)
+  return view
+}
+
+/** 文件创建、删除和补偿使用的当次租约 scope。 */
+export function blueprintPageFileOperationScope(input: Readonly<{
+  lease: BlueprintOwnerLease | undefined
+  blueprint: BlueprintWorkspaceDataView | undefined
+  pageId: string
+}>): Readonly<{
+  dataSet: DataSet
+  appId: string
+  pageId: string
+  assertCurrent: () => void
+  viewScope: PageToolFileBindingScope
+}> {
+  const owner = requireBlueprintFileOwner(input.lease, input.blueprint, FILE_OWNER_FORMAL_NOT_READY)
+  return {
+    dataSet: owner.blueprint.dataSet,
+    appId: owner.blueprint.projectId,
+    pageId: input.pageId,
+    assertCurrent: BlueprintWorkspaceDataView.captureOwnerLeaseOperation(owner.lease),
+    viewScope: BlueprintWorkspaceDataView.ownerLeasePageFileScope(owner.lease),
+  }
+}
+
+/** 扫描正式 ProjectToolFile 上待提交或未确认的工作文件。default 视图不计入。 */
+export function pendingPageToolFileTargets(dataSet: DataSet | undefined): PendingPageToolFileTarget[] {
+  const table = dataSet?.getTable(TABLE)
+  if (!table) return []
+  const targets = table.viewList.flatMap(view => view.viewId === 'default' ? [] : view.rows.flatMap(row => {
+    const id = view.getPkKey(row)
+    const pageId = row['pageId']
+    const fileName = row['fileName']
+    if (id === undefined || typeof pageId !== 'string' || !pageId || !isPageToolFileName(fileName)) return []
+    const edited = view.getEditingRow(id) ?? row
+    return view.hasUnconfirmedSave || view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id)
+      ? [{ pageId, fileName, text: edited['text'] }]
+      : []
+  }))
+  return [...new Map(targets.map(target => [`${target.pageId}/${target.fileName}`, target])).values()]
+}
+
+export function hasPendingPageFileViews(dataSet: DataSet): boolean {
+  return pendingPageToolFileTargets(dataSet).length > 0
+}
+
+export function hasUnconfirmedPageFileViews(dataSet: DataSet): boolean {
+  return dataSet.getTable(TABLE)?.viewList.some(view => view.viewId !== 'default' && view.hasUnconfirmedSave) === true
 }
 
 /** 标准工作文件的固定 basename 可直接区分。额外目录条目用独立前缀与转义分隔符区分。 */

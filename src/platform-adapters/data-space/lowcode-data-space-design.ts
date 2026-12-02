@@ -1,5 +1,5 @@
 import * as LowcodePlatform from '@/platform-adapters/api'
-import { lowcodeApi, lowcodeDesignFileUpload } from '@/platform-adapters/lowcode-runtime'
+import { lowcodeApi, lowcodeDesignFileUpload } from '@/platform-adapters/lowcode-http'
 import { LowcodeDataSpaceModelSourceReader } from './model-source/lowcode-data-space-model-source-reader'
 import { getAppProjectBlueprintWorkspace } from '@/services/project/project-shell'
 import { LowcodeDataSpaceViewDesign, type SessionLoadOptions } from './view-design/lowcode-data-space-view-design'

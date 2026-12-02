@@ -4,7 +4,7 @@
  * 边界：只读设计元数据；调用方须自备 assertCurrent 与场景/dataSpace 身份。
  */
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
-import {lowcodeApi} from '@/platform-adapters/lowcode-runtime'
+import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 
 export const readDataSpaceDesignModels: DataSpaceDesignApi['readModels'] = request =>
   lowcodeApi.dataSpace.design.readModels(request)

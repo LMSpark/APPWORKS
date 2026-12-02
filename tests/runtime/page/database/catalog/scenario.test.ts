@@ -1,10 +1,10 @@
 import {describe, expect, it, vi} from 'vitest'
 import { DATA_SPACE_DESIGN_FORM_KEY } from '@/platform-adapters/api'
 import {resolveDatabaseCatalogScenarioId} from '@/platform-adapters/resources/database/catalog/scenario'
-import {lowcodeApi} from '@/platform-adapters/lowcode-runtime'
+import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 
 const readModelBatch = vi.hoisted(() => vi.fn())
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeApi: {dataSpace: {design: {readModelBatch}}},
 }))
 

@@ -8,7 +8,7 @@ import {
   flowWorkbenchTabBinding,
   type FlowWorkbenchTab,
 } from '@/platform-adapters/resources/system/workflow/manage/flow-workbench/flow-workbench-filters'
-import {readLowcodePrincipal} from '@/platform-adapters/lowcode-runtime'
+import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 
 import {FLOW_MONITOR_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID} from '@/platform-adapters/resources/system/workflow/manage'

@@ -23,10 +23,16 @@ export type DataSetCommandExecution = Readonly<{
   signal?: AbortSignal
   /** 复核本次业务、执行域和原 owner；发现失效时同步抛错。 */
   assertCurrent?: DataSetCommandScopeGuard
+  /** 最后一次派发 guard 通过后、实际 submit 前同步通知；返回值必须为 undefined。 */
+  onOwnerAdmitted?: () => void
 }>
 
 const boundCommandViews = new WeakSet<DataView>()
-const commandDispatchGuards = new WeakMap<DataView, (key: unknown) => void>()
+type CommandDispatchGate = Readonly<{
+  assert(key: unknown): void
+  admit(key: unknown): void
+}>
+const commandDispatchGuards = new WeakMap<DataView, CommandDispatchGate>()
 
 /** 在已装配的原命令视图执行一笔临时命令；首次建立本地可写结果。只清理已证明未派发或未应用的原草稿。 */
 export async function submitDataSetCommand(view: DataView, input: DataRow, execution: DataSetCommandExecution = {}): Promise<DataRow> {
@@ -52,9 +58,25 @@ export async function submitDataSetCommand(view: DataView, input: DataRow, execu
     }
   }
   assertCurrent()
-  commandDispatchGuards.set(view, key => {
-    if (!draft || key !== draft.key) throw Error('DATA_SET_COMMAND_BUSY: 只允许当前视图的原命令派发')
-    assertCurrent()
+  let ownerAdmitted = false
+  commandDispatchGuards.set(view, {
+    assert: key => {
+      if (!draft || key !== draft.key) throw Error('DATA_SET_COMMAND_BUSY: 只允许当前视图的原命令派发')
+      assertCurrent()
+    },
+    admit: key => {
+      if (!draft || key !== draft.key) throw Error('DATA_SET_COMMAND_BUSY: 只允许当前视图的原命令派发')
+      assertCurrent()
+      if (ownerAdmitted) return
+      try {
+        const result: unknown = execution.onOwnerAdmitted?.()
+        if (result !== undefined) throw new Error('DATA_SET_COMMAND_ADMISSION_SYNC: owner 接管通知必须同步完成')
+        ownerAdmitted = true
+      } catch (error) {
+        attempt.stoppedBeforeDispatch = true
+        throw error
+      }
+    },
   })
   try {
     if (view.requestState === RequestState.Idle) {
@@ -350,7 +372,11 @@ export function bindDataSetCommandSubmit(view: DataView, options: BindCommandSub
       const original = pending.get(change.context) ?? structuredClone(submitted)
       const key = original[view.primaryKey]
       const assertDispatch = (): void => {
-        try { commandDispatchGuards.get(view)?.(key) }
+        try { commandDispatchGuards.get(view)?.assert(key) }
+        catch (error) { throw new DataViewSaveNotAppliedError([change], toErrorMessage(error)) }
+      }
+      const admitDispatch = (): void => {
+        try { commandDispatchGuards.get(view)?.admit(key) }
         catch (error) { throw new DataViewSaveNotAppliedError([change], toErrorMessage(error)) }
       }
       const input = JSON.stringify(stableCommandValue(original))
@@ -378,6 +404,7 @@ export function bindDataSetCommandSubmit(view: DataView, options: BindCommandSub
       } else {
         assertDispatch()
         options.guard()
+        admitDispatch()
         try {
           accepted = await options.submit(structuredClone(original), proof)
         } catch (error) {

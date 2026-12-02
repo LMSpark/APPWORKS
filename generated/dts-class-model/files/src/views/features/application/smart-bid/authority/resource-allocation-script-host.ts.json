@@ -88,21 +88,21 @@
         "requestRef": {
           "type": "string"
         },
-        "requested": {
-          "$ref": "../../../../../services/smart-bid/content/references/resource-use/resource-allocation-conflict.ts.json#/$defs/Occupancy"
-        },
-        "assertCurrent": {
-          "type": "object",
-          "title": "() => void"
-        },
         "limit": {
           "type": "number"
+        },
+        "requested": {
+          "$ref": "../../../../../services/smart-bid/content/references/resource-use/resource-allocation-conflict.ts.json#/$defs/Occupancy"
         },
         "occupancies": {
           "type": "array",
           "items": {
             "$ref": "../../../../../services/smart-bid/content/references/resource-use/resource-allocation-conflict.ts.json#/$defs/RegisteredOccupancy"
           }
+        },
+        "assertCurrent": {
+          "type": "object",
+          "title": "() => void"
         },
         "complete": {
           "enum": [
@@ -145,10 +145,10 @@
         "projectId",
         "resourceVersionId",
         "requestRef",
-        "requested",
-        "assertCurrent",
         "limit",
+        "requested",
         "occupancies",
+        "assertCurrent",
         "complete"
       ],
       "additionalProperties": false

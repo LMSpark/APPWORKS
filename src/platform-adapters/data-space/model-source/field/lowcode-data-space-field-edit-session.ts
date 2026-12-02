@@ -4,10 +4,13 @@
  * 边界：原DataView持有编辑值和数据权限；不改来源身份或场景文件，不执行值函数。
  */
 import {RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
-import type {DataSpaceDesignApi} from '@/platform-adapters/api'
+import * as SparkData from '@spark-appworks/spark-data'
+import {DataSpaceDesignApi} from '@/platform-adapters/api'
+import {LowcodeDataSpaceModelDependencies} from '../model/lowcode-data-space-model-dependencies'
+import {LowcodeDataSpaceFieldOutput} from './lowcode-data-space-field-output'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {LowcodeDataSpaceFieldValue} from './lowcode-data-space-field-value'
-import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch, type DataSpaceDefinitionSavePart} from '../data-space-definition-save'
+import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch, type DataSpaceDefinitionSavePart, type DesignSessionCommandGate} from '../data-space-definition-save'
 import type {FieldRemoveHandle} from '../removal/lowcode-data-space-field-remove-session'
 import {LowcodeDataSpacePrimaryKey} from './lowcode-data-space-primary-key'
 
@@ -585,4 +588,216 @@ export async function fieldEditReloadBatch(owners: readonly FieldEditSession[], 
 
 export function fieldEditPrepareReloadBatch(owners: readonly FieldEditSession[], discardPending: boolean) {
   return FieldEditSession.prepareReloadBatch(owners, discardPending)
+}
+
+function viewName(value: unknown, label: string): string {
+  if (typeof value !== 'string') throw new Error(`${label} 无效`)
+  const name = value.trim()
+  if (!name || name.includes('@') || name.startsWith('#')) throw new Error(`${label} 身份非法`)
+  return name
+}
+
+export function assertDesignFieldViewEditable(gate: DesignSessionCommandGate, fieldId: string, viewId: string) {
+    gate.assertLive()
+    gate.metadataDataSet.getTable('Base_DataModel_Field')?.forEachView(other => {
+      if (other.viewId !== viewId && (other.hasEditingChanges(fieldId) || other.dirtyTracking.hasPendingChanges(fieldId))) {
+        throw new Error('同一字段在其他视图仍有草稿，请先保存或取消')
+      }
+    })
+}
+
+export async function refreshDesignFieldDirectory(gate: DesignSessionCommandGate, viewId: string) {
+    if (viewId === 'default') return
+    gate.assertLive()
+    const directory = gate.metadataDataSet.getView('Base_DataModel_Field', 'default')
+    if (!directory) throw new Error('空间字段目录不存在')
+    // 目录是独立查询快照；有草稿或在途操作时保留，不能为已确认的字段回读覆盖它。
+    if (directory.hasEditingChanges() || directory.dirtyTracking.hasPendingChanges() || directory.mutating
+      || [SparkData.RequestState.Preparing, SparkData.RequestState.Loading].includes(directory.requestState)) return
+    if (directory.requestState === SparkData.RequestState.Idle && directory.rows.length === 0) return
+    // 已确认的提交与独立目录的读取分别报告；查询失败由原SparkData.DataView保留错误和只读状态。
+    try {await directory.loadFromServer({allPages: true})} catch (cause) {
+      if (directory.requestState !== SparkData.RequestState.Failed || !directory.loadingError) throw cause
+      return
+    }
+    gate.assertLive()
+}
+
+export async function loadDesignModelFields(gate: DesignSessionCommandGate, modelId: string) {
+    gate.assertLive()
+    const viewId = 'modelFields'
+    const models = gate.metadataDataSet.getView('Base_DataModel', 'default')
+    const model = models?.rows.find(row => row['rowid'] === modelId)
+    const view = gate.metadataDataSet.getView('Base_DataModel_Field', viewId)
+    if (!models || model?.['dataSetId'] !== gate.targetId || ['rowid', 'dataSetId'].some(field => models.fieldAccess(model, field).read !== 'visible')
+      || !view) throw new Error('模型字段工作区缺少正式模型或命名视图')
+    if (gate.hasPendingFieldEdits() || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()
+      || view.requestState === SparkData.RequestState.Loading || view.mutating) throw new Error('请先处理字段草稿或在途查询')
+    const rules = gate.metadataDataSet.getView('Base_Desensitization_Rule', 'default')
+    if (rules && view.columns.some(column => column.name === 'Expression')) {
+      const loaded = await rules.loadFromServer()
+      gate.assertLive()
+      if (!loaded.success || rules.total !== rules.rows.length) throw new Error('脱敏规则未完整读取')
+    }
+    for (const key of gate.fieldEdits.keys()) if (key.startsWith(`${viewId}@`)) gate.fieldEdits.delete(key)
+    view.configure({queryContext: {dataSpaceId: gate.targetId, modelId}})
+    const context = JSON.stringify(view.queryContext)
+    const assertContext = (): void => {
+      gate.assertLive()
+      if (JSON.stringify(view.queryContext) !== context || models.requestState !== SparkData.RequestState.Loaded
+        || models.queryContext['dataSpaceId'] !== gate.targetId
+        || models.rows.filter(row => row['rowid'] === modelId && row['dataSetId'] === gate.targetId
+          && ['rowid', 'dataSetId'].every(field => models.fieldAccess(row, field).read === 'visible')).length !== 1) throw new Error('模型字段读取期间模型身份已变化')
+    }
+    view.validateQueryResult = result => {
+      assertContext()
+      if (result.total !== result.rows.length || result.rows.some(row =>
+        ['rowid', 'dataSetId', 'dataModelId', 'type'].some(field => result.fieldAccess(result.rowKey(row), field).read !== 'visible')
+        || row['dataSetId'] !== gate.targetId || row['dataModelId'] !== modelId || row['type'] !== 'dataModel')) throw new Error('模型字段未完整读取或返回范围不符')
+    }
+    const result = await view.loadFromServer()
+    assertContext()
+    if (!result.success) throw new Error('模型字段未完整读取或返回范围不符')
+    gate.getModelEdit(modelId).bindFields(view)
+    return view
+}
+
+export async function validateDesignFieldOutputs(gate: DesignSessionCommandGate, command: {
+  changes: ReadonlyArray<{original: DataRow; patch: Readonly<Record<string, unknown>>; creating?: boolean}>
+  modelPatch: Readonly<Record<string, unknown>> | undefined
+  viewId: 'default' | 'modelFields'
+}) {
+  const {changes, modelPatch, viewId} = command
+    gate.assertOwner(); gate.assertMetadataClean()
+    const file = gate.file, text = file?.getText() ?? null, revision = file?.revision
+    const fields = gate.metadataDataSet.getView('Base_DataModel_Field', viewId)
+    const models = gate.metadataDataSet.getView('Base_DataModel', 'default')
+    const model = models?.rows.find(row => row['rowid'] === changes[0]?.original['dataModelId'])
+    if (!fields || !models || !model || typeof model['Name'] !== 'string' || typeof model['rowid'] !== 'string') throw new Error('字段所属模型不可确认')
+    if (changes.some(change => change.original['dataModelId'] !== model['rowid'])) throw new Error('字段批次所属模型不一致')
+    const altersReferences = changes.some(({original, patch}) => 'Name' in patch
+      || patch['IsOutput'] === 0 && Number(original['IsOutput']) === 1)
+    let definitionViews: ReadonlyArray<SparkData.DataView | undefined> = [models, fields]
+    if (changes.some(({patch}) => 'Name' in patch)) {
+      const key = `${viewId}:${model['rowid']}`
+      gate.fieldOutputDependencies.get(key)?.release()
+      const dependencies = new LowcodeDataSpaceModelDependencies({
+        dataSet: gate.metadataDataSet, targetId: gate.targetId, modelId: model['rowid'], operation: `fieldOutput:${viewId}`,
+        assertCurrent: () => gate.assertLive(), editing: {view: models, id: model['rowid']},
+        fieldEditing: {view: fields, ids: [...changes.map(change => String(change.original['rowid'])), ...[...fields.dirtyTracking.pendingDeleteIds].map(String)], allowPending: fields.dirtyTracking.pendingDeleteIds.size > 0},
+      })
+      gate.fieldOutputDependencies.set(key, dependencies)
+      await dependencies.load()
+      definitionViews = dependencies.views
+    } else if (altersReferences) {
+      const template = gate.metadataDataSet.getView('Base_DataModel_Relation', 'default')
+      if (!template) throw new Error('缺少模型关系查询配置')
+      const key = `fieldOutput:${viewId}:${model['rowid']}`
+      const relations = template.dataTable?.views[key] ?? template.createQueryView(key)
+      if (relations.mutating || relations.requestState === SparkData.RequestState.Loading || relations.hasEditingChanges()
+        || relations.dirtyTracking.hasPendingChanges() || template.hasEditingChanges() || template.dirtyTracking.hasPendingChanges()) throw new Error('请先处理模型关系草稿或查询')
+      relations.configure({queryContext: {...template.queryContext}})
+      relations.filterExpression = template.filterExpression
+      const result = await relations.loadFromServer({allPages: true, maxRows: 50000})
+      gate.assertOwner(); gate.assertMetadataClean()
+      if (!result.success || relations.loadingError) throw new Error('模型关系依赖读取失败')
+      definitionViews = [models, fields, relations]
+    }
+    const dependencies = ['Base_DataModel', 'Base_DataModel_Field', ...altersReferences ? ['Base_DataModel_Relation'] : []]
+    const snapshot = (): string => JSON.stringify(dependencies.map(name => {
+      const view = name === 'Base_DataModel_Field' ? fields : name === 'Base_DataModel_Relation' ? definitionViews[2] : models
+      if (!view || view.mutating || view.requestState !== SparkData.RequestState.Loaded || view.loadingError
+        || name !== 'Base_DataModel' && view.rows.filter(row => !view.dirtyTracking.isPendingCreate(view.getPkKey(row) ?? '')).length + view.dirtyTracking.pendingDeleteIds.size !== view.total
+        || view.queryContext['dataSpaceId'] !== gate.targetId) throw new Error('输出依赖元数据未完整读取')
+      if (name === 'Base_DataModel_Field' && viewId !== 'default' && view.queryContext['modelId'] !== model['rowid']) throw new Error('字段工作区所属模型已变化')
+      const rows = view.rows.filter(row => name === 'Base_DataModel' ? row['rowid'] === model['rowid']
+        : name === 'Base_DataModel_Field' ? row['dataModelId'] === model['rowid'] : true)
+      if (name !== 'Base_DataModel_Field') {
+        if (rows.some(row => {
+          const id = view.getPkKey(row)
+          if (id === undefined) throw new Error('模型草稿身份不可确认')
+          if (!view.hasEditingChanges(id) && !view.dirtyTracking.hasPendingChanges(id)) return false
+          if (name !== 'Base_DataModel' || !modelPatch) return true
+          const editing = view.getEditingPatch(id)
+          if (editing && Object.keys(editing).length) return JSON.stringify(editing) !== JSON.stringify(modelPatch)
+          return Object.entries(view.dirtyTracking.getDiff(id, row)).some(([key, diff]) => !Object.hasOwn(modelPatch, key) || diff.to !== modelPatch[key])
+        })) throw new Error('请先处理模型或关系草稿')
+      }
+      return [view.queryContext, rows.map(row => Object.fromEntries(Object.entries(row).filter(([key]) =>
+        !(name === 'Base_DataModel_Field' && changes.some(change => row['rowid'] === change.original['rowid'] && Object.hasOwn(change.patch, key)))
+        && !(name === 'Base_DataModel' && row['rowid'] === model['rowid'] && modelPatch && Object.hasOwn(modelPatch, key)))))]
+    }))
+    const baseline = snapshot(), referenceSnapshot = () => JSON.stringify(definitionViews
+      .flatMap(view => view && view !== models && view !== fields ? [[view.queryContext, view.filterExpression, view.rows]] : []))
+    const referenceBaseline = referenceSnapshot()
+    const assertCurrent = () => {
+      gate.assertOwner(); gate.assertMetadataClean()
+      if (changes.some(change => change.creating)) gate.assertModelFieldDrafts(viewName(model['rowid'], '模型ID'), viewId)
+      if (gate.file !== file || file?.isDirty || file?.saveStatus !== undefined && file.saveStatus !== 'idle'
+        || file?.revision !== revision || (file?.getText() ?? null) !== text || snapshot() !== baseline
+        || referenceSnapshot() !== referenceBaseline) throw new Error('输出依赖配置已变化，请重新核验')
+      for (const {original, creating} of changes) {
+        const view = creating ? gate.metadataDataSet.getView('Base_DataModel_Field', 'modelFields') : fields
+        if (!view || creating && (view.queryContext['modelId'] !== model['rowid'] || view.addActionState() !== 'enabled'
+          || !view.dirtyTracking.isPendingCreate(String(original['rowid'])))) throw new Error('新增字段身份或权限已变化')
+        for (const key of ['AsName', 'IsOutput']) if (view.fieldAccess(original, key).read !== 'visible') throw new Error('字段输出映射不可读')
+      }
+    }
+    assertCurrent()
+    const formal = await gate.readModel({scenarioId: gate.targetId, modelId: model['rowid'], modelName: model['Name']})
+    assertCurrent()
+    if (formal.id !== model['rowid'] || formal.metaName !== model['Name'] || formal.sourceName !== model['MetaName']) throw new Error('正式模型身份或来源已变化')
+    for (const {original, patch, creating} of changes) if (!creating && 'ValueFun' in patch) {
+      const field = formal.fields.find(item => item.id === original['rowid'])
+      if (!field || field.raw['ValueFun'] !== original['ValueFun']) throw new Error('字段值函数原文已变化，请重新核验')
+      if (modelPatch && Object.hasOwn(modelPatch, 'PrimaryKeyFields') ? field.name === modelPatch['PrimaryKeyFields'] : field.primaryKey) throw new Error('正式主键不能修改取值定义')
+      let expression: ReturnType<typeof DataSpaceDesignApi.parseValueFunction>
+      try {
+        expression = DataSpaceDesignApi.parseValueFunction(String(patch['ValueFun']))
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : '无法解析值函数'
+        throw new Error(`模型 ${formal.id} 字段 ${field.id} 的待保存值函数无效：${reason}`, {cause: error})
+      }
+      const resource = DataSpaceDesignApi.resolveTableResource(formal).resourceType
+      if (['database-table', 'database-view'].includes(resource) && !['引用', '计算字段'].includes(String(field.raw['FieldType']))
+        && expression?.Type === 'GetConstValue' && expression['Value'] !== null && typeof expression['Value'] !== 'string') {
+        throw new Error('当前后端普通数据库字段表达式只接受文本取值；非文本常量保留为草稿，不转换类型或提交')
+      }
+    }
+    const remote = await gate.previewRemoteViews()
+    assertCurrent()
+    if (remote !== text) throw new Error('远端视图配置已变化，请重新打开后核验输出引用')
+    const validate = () => {
+      assertCurrent()
+      const candidate = modelPatch ? {...formal, raw: {...formal.raw, ...modelPatch}} : formal
+      if (changes.some(change => change.creating)) LowcodeDataSpaceFieldOutput.validateAdditions({model: candidate, changes, config: file?.value ?? null,
+        metadata: gate.metadataDataSet, targetId: gate.targetId, fieldView: fields})
+      for (const {original, patch, creating} of changes) if (!creating) LowcodeDataSpaceFieldOutput.validate({model: candidate, original, patch, changes,
+        fieldView: fields, definitionViews,
+        ...modelPatch && Object.hasOwn(modelPatch, 'PrimaryKeyFields') ? {primaryKeyName: String(modelPatch['PrimaryKeyFields'])} : {},
+        config: file?.value ?? null, metadata: gate.metadataDataSet, targetId: gate.targetId})
+    }
+    validate()
+    return validate
+}
+
+export function assertDesignModelFieldDrafts(gate: DesignSessionCommandGate, modelId: string, viewId: string) {
+    gate.metadataDataSet.getTable('Base_DataModel_Field')?.forEachView(other => {
+      if (other.viewId === viewId || !other.hasEditingChanges() && !other.dirtyTracking.hasPendingChanges()) return
+      const rows = other.rows.filter(row => {
+        const id = other.getPkKey(row)
+        return id !== undefined && (other.hasEditingChanges(id) || other.dirtyTracking.hasPendingChanges(id))
+      })
+      for (const id of other.dirtyTracking.pendingDeleteIds) {
+        const row = other.dirtyTracking.getPendingDeleteSnapshot(id)
+        if (!row) throw new Error('待删除字段归属不可核验')
+        rows.push(row)
+      }
+      for (const row of rows) {
+        if (['dataSetId', 'dataModelId'].some(field => other.fieldAccess(row, field).read !== 'visible')
+          || row['dataSetId'] !== gate.targetId || typeof row['dataModelId'] !== 'string') throw new Error('字段草稿归属不可核验')
+        if (row['dataModelId'] !== modelId) continue
+        if (other.fieldAccess(row, 'type').read !== 'visible' || row['type'] !== 'inputParams') throw new Error('当前模型在其他字段视图仍有草稿')
+      }
+    })
 }

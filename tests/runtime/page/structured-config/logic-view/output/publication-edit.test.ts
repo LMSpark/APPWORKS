@@ -8,7 +8,15 @@ import {ApiBackend} from '../../../api-provider/api-provider.fixture'
 import {isRecord} from '@spark-appworks/spark-utils'
 const service=vi.hoisted(()=>({readSpaceDefinition:vi.fn(),readModel:vi.fn(),readModelBatch:vi.fn(),readRelations:vi.fn(),readRequestScope:vi.fn(),createGateways:vi.fn()}))
 let http:ApiBackend,owner:DataSpaceRuntimeApi
-vi.mock('@/platform-adapters/lowcode-runtime',()=>({get lowcodeHttp(){return http},createLowcodeProjectGateways:(...args:unknown[])=>service.createGateways(...args),lowcodeDesignFileUpload:undefined,createPageToolFilesIo:()=>({}),lowcodeApi:{design:{},readRequestScope:service.readRequestScope,dataSpace:{design:service,get runtime(){return owner}}}}))
+vi.mock('@/platform-adapters/lowcode-http', () => ({
+  get lowcodeHttp(){return http},
+  lowcodeDesignFileUpload:undefined,
+  lowcodeApi:{design:{},readRequestScope:service.readRequestScope,dataSpace:{design:service,get runtime(){return owner}}},
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+  createLowcodeProjectGateways:(...args:unknown[])=>service.createGateways(...args),
+  createPageToolFilesIo:()=>({}),
+}))
 const pages:PageRuntime[]=[]
 const field=(enname:string,cnname=enname)=>({enname,cnname,description:cnname,DataType:enname==='id'?'int':'varchar',IsPKey:enname==='id'?1:0})
 beforeEach(()=>{

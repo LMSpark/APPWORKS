@@ -22,14 +22,14 @@ import {ApiBackend} from '../api-provider/api-provider.fixture'
 import {PDF, topicModels, topicTexts} from '../structured-config/catalog/formal-topic.fixture'
 const state = vi.hoisted(() => ({http: undefined as unknown as ApiBackend, runtime: undefined as unknown as DataSpaceRuntimeApi,
   catalogRuntime: undefined as unknown as DataSpaceRuntimeApi}))
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
-  get lowcodeHttp() {return state.http}, lowcodeDesignFileUpload: async () => {throw new Error('unexpected upload')},
+vi.mock('@/platform-adapters/lowcode-http', () => ({
+  get lowcodeHttp() {return state.http},
+  lowcodeDesignFileUpload: async () => {throw new Error('unexpected upload')},
   readLowcodeCatalogRuntimeRequestScope: () => ({token:'scope',headers:{}}),
   lowcodeCatalogRuntimeDataSpace: {get runtime() {return state.catalogRuntime}, design: {
     readSpaceDefinition: async ({dataSpaceId}: {dataSpaceId: string}) => ({dataSpaceId,name:'PDF'}),
     readModelBatch: async ({dataSpaceId}: {dataSpaceId: string}) => topicModels(dataSpaceId), readRelations: async () => [],
   }},
-  createLowcodeProjectGateways: () => ({scenarioViews: {readText: async (id: string) => topicTexts[id] ?? null}}),
   lowcodeApi: {session: {get: () => ({enterprise: {id: 'COMPANY', shortName: 'company'}, identity: {userId: 'USER'}})},
    application: {get: () => null}, readAuthenticatedRequestScope: () => ({token:'scope',headers:{}}),
    readRequestScope: () => ({token: 'scope', headers: {'X-AppId': 'D99A1DCE9894698799101EFD70F8FC76'}}), dataSpace: {
@@ -38,6 +38,9 @@ vi.mock('@/platform-adapters/lowcode-runtime', () => ({
       readModelBatch: async ({dataSpaceId}: {dataSpaceId: string}) => topicModels(dataSpaceId), readRelations: async () => [],
     },
   }},
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+  createLowcodeProjectGateways: () => ({scenarioViews: {readText: async (id: string) => topicTexts[id] ?? null}}),
 }))
 const ruleText=(value:string)=>JSON.stringify({version:'1.0',rules:[{id:'title',type:'TEXT_COMPARE',source:{locator:{type:'KEYWORD',keywords:['名称'],relativePosition:'RIGHT'}},target:{type:'CONSTANT',value},compare:{operator:'EQUAL'}}]})
 const wrappers: VueWrapper[] = []

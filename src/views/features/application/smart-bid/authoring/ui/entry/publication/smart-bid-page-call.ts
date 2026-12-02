@@ -50,12 +50,14 @@ export function preparePublishedSmartBidPageCall(route:ContentAuthoringRoute){
  if(standardActionPages.has(normalizedPageId))return preparePublishedSmartBidActionCall(route)
  const entry={applicationId,nodeId:typeof nodeId==='string'?nodeId:'',
   pageId:normalizedPageId,scenarioId:typeof scenarioId==='string'?scenarioId:''}
+ const ordinaryMenu=Object.keys(route.query).length===0
  if(!matchesPublishedPageBinding(route,entry,{
   identityError:'SMART_BID_PUBLICATION_IDENTITY_REQUIRED',
   conflictError:'SMART_BID_PUBLICATION_IDENTITY_CONFLICT',
   forbiddenQuery:['actorUserId','currentUserId','userId','scenarioInputs','additionalScenarioIds','rootKind'],
-  requireScenarioQuery:true,
+  requireScenarioQuery:!ordinaryMenu,
  }))return undefined
+ if(ordinaryMenu)return undefined
  if(normalizedPageId===deadlinePageId)
   return preparePublishedContentDeadlineCall(route,entry,()=>({}))
  if(normalizedPageId===knowledgePageId)

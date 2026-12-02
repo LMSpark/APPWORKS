@@ -8,7 +8,7 @@
     "packageName": "@spark-appworks/spark-data",
     "modulePath": "query/filter/data-view-filter-codec",
     "jsdoc": "@module @spark-appworks/spark-data:query/filter/data-view-filter-codec\n职责：转换公开过滤树与 SPARK 协议树。\n边界：完整校验全部子项与值函数，拒绝循环和残缺条件。\nAI用途：在 API 边界保留显式空值并转换运算符。",
-    "jsdocSource": "leading-jsdoc",
+    "jsdocSource": "source-file-jsdoc",
     "symbols": [
       "DataViewFilterWire",
       "DataViewFilterCodec"
@@ -152,7 +152,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.034Z",
+  "generatedAt": "2026-12-02T06:57:31.412Z",
   "models": {
     "DataViewFilterWire": {
       "name": "DataViewFilterWire",

@@ -90,7 +90,7 @@ AI用途：需要理解页面设计如何编辑工具文件时，用本模块定
 </template>
 
 <script setup lang="ts">
-import { computed,onBeforeUnmount,ref,shallowRef,watch } from 'vue'
+import { computed,onBeforeUnmount,ref,shallowRef,toRaw,watch } from 'vue'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import type { RToolbarProps } from '@spark-appworks/spark-component'
 import type {DataView} from '@spark-appworks/spark-data'
@@ -320,19 +320,22 @@ function toggleVersionPanel() {
 }
 
 async function restoreVersion(row: DataRow) {
-  if (versionBusy.value || fileEditor.isDirty.value || fileEditor.isUnconfirmed.value) return
+  if (!showVersionPanel.value || !versionQueryLoaded.value || versionBusy.value
+    || fileEditor.isDirty.value || fileEditor.isUnconfirmed.value) return
   const pageId = props.state.activePageId.value
   const projectId = props.state.projectId
   const fileName = resolvedActiveFile.value
-  const version=Number(row['version'])
+  const originalRow = toRaw(row)
+  const version=Number(originalRow['version'])
   if (!pageId || !alignActivePage()) return
-  if(row['pageId']!==pageId||row['fileName']!==fileName||!Number.isSafeInteger(version)||version<0
-    ||row['snapshotFileName']!==formatFileSnapshotName(version,fileName)
-    ||row['versionKey']!==JSON.stringify([pageId,fileName,version]))return
+  if(originalRow['pageId']!==pageId||originalRow['fileName']!==fileName||!Number.isSafeInteger(version)||version<0
+    ||originalRow['snapshotFileName']!==formatFileSnapshotName(version,fileName)
+    ||originalRow['versionKey']!==JSON.stringify([pageId,fileName,version]))return
+  const runtime = props.state.blueprintPageRuntime.value
   const selectedNode=props.state.selectedNode.value,nodeId=selectedNode?.nodeId,navigationTarget=selectedNode?.navigation?.target
   const customPath=`${projectId}/${pageId}`
   const isCurrentTarget=()=>!disposed&&pageId===props.state.activePageId.value&&projectId===props.state.projectId
-    &&fileName===resolvedActiveFile.value&&nodeId===props.state.selectedNode.value?.nodeId
+    &&runtime===props.state.blueprintPageRuntime.value&&fileName===resolvedActiveFile.value&&nodeId===props.state.selectedNode.value?.nodeId
     &&navigationTarget===props.state.selectedNode.value?.navigation?.target
   const assertCurrent=()=>{
     const currentNode=props.state.selectedNode.value
@@ -341,6 +344,9 @@ async function restoreVersion(row: DataRow) {
   }
   restoringVersion.value = version
   try {
+    const view = runtime?.resolveView(versionViewKey)
+    if (!runtime?.isLoaded || !view) throw new Error('正式工具版本 DataView 未装载')
+    view.captureReadRow(originalRow, ['versionKey', 'pageId', 'fileName', 'version', 'snapshotFileName'])()
     const restoredText=await props.state.restorePageToolVersion({projectId,pageId,customPath,fileName,version,assertCurrent})
     assertCurrent()
     if(restoredText===undefined){

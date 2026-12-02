@@ -1,5 +1,5 @@
 import type {DataSet} from '@spark-appworks/spark-data'
-import {lowcodeApi} from '@/platform-adapters/lowcode-runtime'
+import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 
 type WorkflowDialogScopeInput=Readonly<{
   dataSet:DataSet

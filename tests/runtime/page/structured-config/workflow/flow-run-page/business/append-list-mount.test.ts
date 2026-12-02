@@ -13,7 +13,7 @@ import {createApprovalOptionsBindings} from '@/platform-adapters/resources/syste
 import {createApprovalCommandBindings} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/command/runtime-bindings'
 import FlowAppendUser from '@/views/features/workflow/flow-append-user/ui/flow-append-user.vue'
 
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({lowcodeApi: {}, lowcodeHttp: {}}))
+vi.mock('@/platform-adapters/lowcode-http', () => ({lowcodeApi: {}, lowcodeHttp: {}}))
 
 class FlowAppendRevokeHttp extends HttpClientBase {
   readonly calls: RequestConfig[] = []

@@ -19,20 +19,21 @@ export class StructuredCatalogHttp extends HttpClientBase {
   rowsByTable: Record<string, Record<string, unknown>[]> = {}
   logicDesigns: Record<string, unknown[]> = {}
   constructor(tables: Record<string, Record<string, unknown>[]>) {super(); this.rowsByTable = tables}
-  override post<T>(url: string, data?: unknown, config?: Partial<RequestConfig>): Promise<T> {
-    this.posts.push({url, data})
-    if (url.includes('ViewData/GetView')) {
-      const viewId = String(config?.params?.['viewId'] ?? '')
-      return Promise.resolve({Code: 200, Result: structuredClone(this.logicDesigns[viewId] ?? [])} as T)
-    }
-    if (url.includes('ViewData/SaveView')) {
-      const payload = data as {viewId: string; data: unknown[]}
-      this.logicDesigns[payload.viewId] = structuredClone(payload.data)
-      return Promise.resolve({Code: 200, Result: '保存成功'} as T)
-    }
-    return Promise.resolve({Code: 200, Result: {}} as T)
-  }
   protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
+    const url = config.url ?? ''
+    if (url.includes('ViewData/')) {
+      this.posts.push({url, data: config.data})
+      if (url.includes('ViewData/GetView')) {
+        const viewId = String(config.params?.['viewId'] ?? '')
+        return {data: {Code: 200, Result: structuredClone(this.logicDesigns[viewId] ?? [])}, status: 200, statusText: 'OK', headers: {}}
+      }
+      if (url.includes('ViewData/SaveView')) {
+        const payload = config.data as {viewId: string; data: unknown[]}
+        this.logicDesigns[payload.viewId] = structuredClone(payload.data)
+        return {data: {Code: 200, Result: '保存成功'}, status: 200, statusText: 'OK', headers: {}}
+      }
+      return {data: {Code: 200, Result: {}}, status: 200, statusText: 'OK', headers: {}}
+    }
     this.requests.push(config)
     const body = config.data as {Table: Array<{Name: string; Filter?: unknown}>}
     const name = body.Table[0]!.Name

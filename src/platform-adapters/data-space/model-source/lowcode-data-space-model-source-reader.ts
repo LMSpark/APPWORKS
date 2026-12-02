@@ -1,7 +1,7 @@
 import { DataViewFilter, RequestState, type DataSet, type DataView, type DataRow } from '@spark-appworks/spark-data'
 import type { PageDataSpaceModelSourceReader } from './lowcode-data-space-source-catalog'
 import * as LowcodePlatform from '@/platform-adapters/api'
-import { lowcodeApi } from '@/platform-adapters/lowcode-runtime'
+import { lowcodeApi } from '@/platform-adapters/lowcode-http'
 import { LowcodeDictionary } from '@/platform-adapters/resources/structured-config/dictionary/resource'
 
 type PageDataSpaceModelSourceQuery = Parameters<PageDataSpaceModelSourceReader['query']>[0]

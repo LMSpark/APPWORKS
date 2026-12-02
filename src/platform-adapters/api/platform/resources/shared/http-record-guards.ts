@@ -1,4 +1,5 @@
-import { isRecord } from '@spark-appworks/spark-utils'
+import { isRecord, requestAjaxResult, type HttpClientBase, type RequestConfig } from '@spark-appworks/spark-utils'
+import { LowcodeApiError } from '../../../core/lowcode-api-error.js'
 
 /**
  * @module @/platform-adapters/api:platform/resources/shared/http-record-guards
@@ -8,13 +9,18 @@ import { isRecord } from '@spark-appworks/spark-utils'
 /** 旧Ajax应答已明确拒绝写入，不能当作传输结果未知。 */
 export class DesignResourceRejection extends Error {}
 
-export function unwrapAjaxResult(body: unknown): unknown {
-  if (isRecord(body) && ('Code' in body || 'code' in body)) {
-    const code = Number(body['Code'] ?? body['code'])
-    if (code !== 0 && code !== 200) throw new DesignResourceRejection(String(body['Message'] ?? body['message'] ?? '设计资源请求被拒绝'))
+/**
+ * 严格读取 AjaxResult.Result：只有 `Code === 200` 才是成功，缺少对象、缺少数字 Code 或缺少 Code 一律失败。
+ * 服务明确返回的业务码（含携带 AjaxResult 体的 HTTP 错误）转为 `DesignResourceRejection`；
+ * 协议错误（Code 0）与传输错误保持原样，写入方据此仍把结果视为未知。
+ */
+export async function requestDesignResult(http: HttpClientBase, config: RequestConfig): Promise<unknown> {
+  try {
+    return await requestAjaxResult(http, config, { errorType: LowcodeApiError })
+  } catch (error) {
+    if (error instanceof LowcodeApiError && error.code !== 0) throw new DesignResourceRejection(error.message)
+    throw error
   }
-  if (body !== null && typeof body === 'object' && 'Result' in body) return (body).Result
-  return body
 }
 
 export function requireRecord(value: unknown, message: string): Record<string, unknown> {

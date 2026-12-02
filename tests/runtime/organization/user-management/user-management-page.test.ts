@@ -7,7 +7,7 @@ import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {RendererFilter, RendererTable, Spark, registerAllRenderers} from '@spark-appworks/spark-component'
 import {api, ORGANIZATION_SCENARIO, resetUserFixture, USER_NAVIGATION, USER_PATH} from './user-management.fixture'
 
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return api.state.http},
   lowcodeApi: {
     readRequestScope: (...args: unknown[]) => api.service.readRequestScope(...args),
@@ -17,6 +17,8 @@ vi.mock('@/platform-adapters/lowcode-runtime', () => ({
     uploadWorkingText: async () => {throw new Error('人员页不写场景文件')},
     uploadTextVersion: async () => {throw new Error('人员页不写场景版本')},
   },
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {
     readScope: () => 'scope',
     readText: async (id: string) => id === ORGANIZATION_SCENARIO

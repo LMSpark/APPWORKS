@@ -11,7 +11,48 @@
     "jsdocSource": "inferred",
     "symbols": []
   },
-  "$defs": {},
-  "generatedAt": "2026-11-23T08:02:15.413Z",
-  "models": {}
+  "$defs": {
+    "NavigationAuthorizationReader": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "NavigationAuthorizationReader",
+      "properties": {
+        "readNavigationAuthorization": {
+          "type": "object",
+          "title": "(projectId: string, beginNodeId: string) => Promise<LowcodeNavigationAuthorizationEvidence>"
+        }
+      },
+      "required": [
+        "readNavigationAuthorization"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-02T06:57:55.703Z",
+  "models": {
+    "NavigationAuthorizationReader": {
+      "name": "NavigationAuthorizationReader",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "ReturnType<typeof createNavigationAuthorizationReader>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "ReturnType<typeof createNavigationAuthorizationReader>",
+            "targetName": "ReturnType"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "readNavigationAuthorization",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    }
+  }
 }

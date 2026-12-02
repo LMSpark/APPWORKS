@@ -20,10 +20,6 @@
         "projectId": {
           "type": "string"
         },
-        "assertCurrent": {
-          "type": "object",
-          "title": "() => void"
-        },
         "packageId": {
           "type": "string"
         },
@@ -39,6 +35,10 @@
         "reopen": {
           "type": "object",
           "title": "() => Promise<ArrayBuffer>"
+        },
+        "assertCurrent": {
+          "type": "object",
+          "title": "() => void"
         },
         "selectionId": {
           "type": "string"
@@ -58,11 +58,11 @@
       },
       "required": [
         "projectId",
-        "assertCurrent",
         "packageId",
         "packageHash",
         "packed",
         "reopen",
+        "assertCurrent",
         "selectionId",
         "selectionVersion",
         "selectionHash",
@@ -212,11 +212,6 @@
               "writable": true
             },
             {
-              "name": "assertCurrent",
-              "readable": true,
-              "writable": true
-            },
-            {
               "name": "packageId",
               "readable": true,
               "writable": true
@@ -233,6 +228,11 @@
             },
             {
               "name": "reopen",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "assertCurrent",
               "readable": true,
               "writable": true
             },

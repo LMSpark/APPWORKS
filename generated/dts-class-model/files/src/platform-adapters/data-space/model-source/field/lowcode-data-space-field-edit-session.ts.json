@@ -988,7 +988,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.270Z",
+  "generatedAt": "2026-12-02T06:57:55.676Z",
   "models": {
     "FieldEditStatus": {
       "name": "FieldEditStatus",
@@ -1409,7 +1409,7 @@
               "parameters": [],
               "type": {
                 "type": "unknown",
-                "name": "{\n        context: import(\"@spark-appworks/spark-data\").DataViewFilterFunctionContext;\n        warning: string;\n        value: string | null;\n    }"
+                "name": "{\n        context: SparkData.DataViewFilterFunctionContext;\n        warning: string;\n        value: string | null;\n    }"
               }
             },
             {

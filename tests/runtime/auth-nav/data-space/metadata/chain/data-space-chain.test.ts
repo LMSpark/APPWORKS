@@ -14,7 +14,16 @@ import {sourceCases, sourceChainFixture} from './data-space-source-chain.fixture
 import {LowcodeDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/lowcode-data-space-model-source-reader'
 
 const transport = vi.hoisted(() => ({request: vi.fn(), scope: vi.fn(), workspace: vi.fn(), gateways: vi.fn()}))
-vi.mock('@/platform-adapters/lowcode-runtime', async () => {
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+  createPageToolFilesIo: () => ({list: async () => [], read: async () => null,
+    upload: async () => {throw new Error('unexpected ProjectToolFile upload')},
+    remove: async () => {throw new Error('unexpected ProjectToolFile remove')},
+    restoreWorkingFile: async () => {throw new Error('unexpected ProjectToolFile restore')},
+    listVersions: async () => [], uploadVersion: async () => {throw new Error('unexpected ProjectToolFile version upload')},
+    readVersion: async () => null}),
+  createLowcodeProjectGateways: transport.gateways,
+}))
+vi.mock('@/platform-adapters/lowcode-http', async () => {
   const {DataSpaceRuntimeApi} = await import('@spark-appworks/spark-data')
   const {DataSpaceDesignApi} = await import('@/platform-adapters/api')
   const {HttpClientBase} = await import('@spark-appworks/spark-utils')
@@ -31,12 +40,7 @@ vi.mock('@/platform-adapters/lowcode-runtime', async () => {
     if (!views) throw new Error('missing scenarioViews fixture')
     return views
   }
-  return {createPageToolFilesIo: () => ({list: async () => [], read: async () => null,
-    upload: async () => {throw new Error('unexpected ProjectToolFile upload')},
-    remove: async () => {throw new Error('unexpected ProjectToolFile remove')},
-    restoreWorkingFile: async () => {throw new Error('unexpected ProjectToolFile restore')},
-    listVersions: async () => [], uploadVersion: async () => {throw new Error('unexpected ProjectToolFile version upload')},
-    readVersion: async () => null}), lowcodeHttp: http, createLowcodeProjectGateways: transport.gateways, lowcodeApi: {
+  return {lowcodeHttp: http, lowcodeApi: {
     readRequestScope: transport.scope,
     dataSpace: {runtime, design: new DataSpaceDesignApi({http, runtime, readScope: transport.scope})},
     design: {readTextFile: async (input: {fileName: string}) => scenarioViews().readText(fileId(input))},

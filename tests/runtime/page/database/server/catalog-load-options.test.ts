@@ -17,7 +17,7 @@ const service = vi.hoisted(() => ({
 let http: DatabaseServerHttp
 let runtime: DataSpaceRuntimeApi
 
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {
     return http
   },

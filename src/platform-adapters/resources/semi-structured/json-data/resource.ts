@@ -5,7 +5,7 @@
  */
 import type {DataSet,DataView} from '@spark-appworks/spark-data'
 import {APPLICATION_CATALOG_PROJECT_ID} from '@/services/application-scope'
-import {lowcodeApi} from '../../../lowcode-runtime'
+import {lowcodeApi} from '../../../lowcode-http'
 import {loadLowcodeRuntimeScenario} from '../../../data-space/lowcode-data-space-runtime'
 import {openJsonDocumentView} from './document-resource'
 export class LowcodeJsonData{

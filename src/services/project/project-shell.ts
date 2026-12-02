@@ -9,10 +9,8 @@ import type { RuntimeNavigation } from '@spark-appworks/spark-app'
 import type { LowcodeApplicationSelectionReceipt } from '@/platform-adapters/api'
 import { ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import { getDynamicRouter, getNavTree, refreshRoutes } from '@spark-appworks/spark-app'
-import {
-  createLowcodeProjectGateways,
-  readLowcodePrincipal,
-} from '@/platform-adapters/lowcode-runtime'
+import { readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
+import { createLowcodeProjectGateways } from '@/platform-adapters/lowcode-page-files'
 import { APPLICATION_CATALOG_PROJECT_ID, parseApplicationPathScope, stripApplicationPath } from '@/services/application-scope'
 import {loadLowcodeScenarioDefinitions} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
 

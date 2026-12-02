@@ -5,7 +5,7 @@
 import {DataViewFilter, RequestState, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView, type DataSet} from '@spark-appworks/spark-data'
 import { AuthenticatedDictionaryResource, DATA_SPACE_DESIGN_FORM_KEY, DataSpaceDesignApi, DataSpaceModelNotFoundError } from '@/platform-adapters/api'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
-import {type lowcodeApi, lowcodeHttp} from '../../../lowcode-runtime'
+import {type lowcodeApi, lowcodeHttp} from '../../../lowcode-http'
 import {LowcodeDataSpaceAssembler} from '../../../data-space/lowcode-data-space-assembler'
 import {DATABASE_SERVER_MODEL} from '../server/resource'
 import {

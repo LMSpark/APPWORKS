@@ -4,7 +4,8 @@
  * 边界：不删除物理字段或自动改写引用；数据权限、暂存及写入归原DataView/DataSet。
  */
 import {buildDataViewKey, RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
-import {DataSpaceDefinitionSave, verifyDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch, type DataSpaceDefinitionSavePart} from '../data-space-definition-save'
+import {LowcodeDataSpaceFieldOutput} from '../field/lowcode-data-space-field-output'
+import {DataSpaceDefinitionSave, verifyDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch, type DataSpaceDefinitionSavePart, type DesignSessionCommandGate} from '../data-space-definition-save'
 import {LowcodeDataSpaceModelDependencies} from '../model/lowcode-data-space-model-dependencies'
 import {LowcodeDataSpaceFieldRemoveReferences} from './lowcode-data-space-field-remove-references'
 
@@ -302,4 +303,45 @@ export function createFieldRemoveHandle(host: FieldRemoveHost): FieldRemoveHandl
     verify: () => fieldRemoveVerify(host),
     acceptCurrent: () => fieldRemoveAcceptCurrent(host),
   }
+}
+
+export async function validateDesignFieldRemoval(gate: DesignSessionCommandGate, command: {
+  row: DataRow
+  views: readonly DataView[]
+  ownerKey: string
+}) {
+  const {row, views, ownerKey} = command
+    gate.assertOwner(); gate.assertMetadataClean()
+    const file = gate.file, text = file?.getText() ?? null, revision = file?.revision
+    const workspace = ownerKey.startsWith('modelFields@') ? gate.metadataDataSet.getView('Base_DataModel_Field', 'modelFields') : undefined
+    const check = () => {
+      gate.assertOwner(); gate.assertMetadataClean()
+      if (workspace) gate.getModelSourceInputs(String(row['dataModelId'])).forEach(input => input.assertWorkspaceChanges())
+      const space = gate.metadataDataSet.getView('Base_DataSet')
+      if (space?.hasEditingChanges() || space?.dirtyTracking.hasPendingChanges()
+        || [...gate.fieldEdits].some(([key, owner]) => owner.getState().status !== 'idle' && !(workspace && key.startsWith('modelFields@')))
+        || [...gate.sourceInputs.values()].some(owner => owner.getState().status !== 'idle' && !(workspace && owner.belongsTo(String(row['dataModelId']), 'sourceInputFields')))
+        || [...gate.fieldCreates.values()].some(owner => owner.getState().pending)
+        || [...gate.fieldRemovals].some(([id, owner]) => id !== ownerKey && owner.getState().pending && !(workspace && id.startsWith('modelFields@') && owner.getState().preview?.modelId === row['dataModelId']))
+        || [...gate.modelEdits].some(([id, owner]) => (owner.getState().pending || owner.getState().status !== 'idle') && !(workspace && id === row['dataModelId']))
+        || gate.hasPendingModelCreate() || gate.hasPendingModelSourceEdits() || gate.hasPendingModelRemovals()) throw new Error('请先处理其他定义操作，再删除字段')
+      if (gate.file !== file || file?.isDirty || file?.revision !== revision || (file?.getText() ?? null) !== text
+        || file && file.saveStatus !== 'idle') throw new Error('字段删除的视图配置已变化或尚未确认')
+    }
+    check()
+    const models = views[0], model = models?.rows.find(item => item['rowid'] === row['dataModelId'])
+    if (!model || typeof model['rowid'] !== 'string' || typeof model['Name'] !== 'string') throw new Error('删除字段所属模型不可确认')
+    const formal = await gate.readModel({scenarioId: gate.targetId, modelId: model['rowid'], modelName: model['Name']})
+    check()
+    if (formal.id !== model['rowid'] || formal.metaName !== model['Name'] || formal.sourceName !== model['MetaName']) throw new Error('正式模型身份或来源已变化')
+    const fields = formal.fields.filter(item => item.id === row['rowid']), field = fields[0]
+    if (fields.length !== 1 || !field || field.raw['FieldType'] !== row['FieldType'] || field.raw['ValueFun'] !== row['ValueFun']) throw new Error('删除字段的正式定义已变化')
+    if (field.primaryKey) throw new Error('不能删除正式主键字段')
+    LowcodeDataSpaceFieldOutput.validate({model: formal, original: row, patch: {}, operation: 'remove',
+      config: file?.value ?? null, metadata: gate.metadataDataSet, targetId: gate.targetId, definitionViews: views})
+    LowcodeDataSpaceFieldRemoveReferences.validate(views, row, workspace ? {fieldView: workspace} : {})
+    const remote = await gate.previewRemoteViews()
+    check()
+    if (remote !== text) throw new Error('远端视图配置已变化，请重新打开后删除字段')
+    return () => {check(); LowcodeDataSpaceFieldRemoveReferences.validate(views, row, workspace ? {fieldView: workspace} : {})}
 }

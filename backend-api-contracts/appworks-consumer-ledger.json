@@ -1051,97 +1051,97 @@
     {
       "expression": "/api/LoginAuthority/UserLogoutByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
-      "sourceLine": 252,
+      "sourceLine": 279,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/UserLoginByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
-      "sourceLine": 1060,
+      "sourceLine": 1087,
       "scope": "app-composition"
     },
     {
       "expression": "/api/DataOperation/GetBaseData",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
-      "sourceLine": 1104,
+      "sourceLine": 1131,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/refresh",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
-      "sourceLine": 1158,
+      "sourceLine": 1185,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/UserLogoutByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
-      "sourceLine": 1201,
+      "sourceLine": 1228,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/refresh",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
-      "sourceLine": 1290,
+      "sourceLine": 1317,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/content/text",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
-      "sourceLine": 1297,
+      "sourceLine": 1324,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/register",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
-      "sourceLine": 1349,
+      "sourceLine": 1376,
       "scope": "app-composition"
     },
     {
       "expression": "/api/Ent/AddEnterprise",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
-      "sourceLine": 1384,
+      "sourceLine": 1411,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/UserLoginByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 268,
+      "sourceLine": 283,
       "scope": "app-composition"
     },
     {
       "expression": "/api/DataOperation/GetBaseData",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 303,
+      "sourceLine": 317,
       "scope": "app-composition"
     },
     {
       "expression": "/api/message/code/send/public",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 314,
+      "sourceLine": 328,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/register",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 329,
+      "sourceLine": 343,
       "scope": "app-composition"
     },
     {
       "expression": "/api/Ent/AddEnterprise",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 353,
+      "sourceLine": 367,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/refresh",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 397,
+      "sourceLine": 416,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/UserLogoutByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 428,
+      "sourceLine": 446,
       "scope": "app-composition"
     },
     {
@@ -1399,7 +1399,7 @@
     {
       "expression": "/api/wechat-open/channels/accounts",
       "sourceFile": "src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts",
-      "sourceLine": 14,
+      "sourceLine": 15,
       "scope": "app-composition"
     },
     {

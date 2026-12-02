@@ -36,7 +36,7 @@ import type { ProjectWorkspaceScope } from '@/services/project/project-shell'
 import { reloadAndSyncNavigation } from '@/services/project/project-shell'
 import {RequestState,type DataView,type DataSet,type DataViewSourceWriteAttemptStatus} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
-import { lowcodeApi, readLowcodePrincipal } from '@/platform-adapters/lowcode-runtime'
+import { lowcodeApi, readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
 import { APPLICATION_CATALOG_PROJECT_ID } from '@/services/application-scope'
 import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-file-identity'
 import { assembleLowcodeRuntimeScenario, loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/lowcode-data-space-runtime'
@@ -44,8 +44,12 @@ import { readRepositoryScenarioText } from '@/platform-adapters/resources/reposi
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
 import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config/dictionary/resource'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
-import {createPageFileResourceView, createPagePublicationManifestFileView, pageFileResourceViewId, type PageToolFileBindingScope} from '@/services/project/page-tool-file-dataview'
-import { BlueprintWorkspaceDataView, type BlueprintModuleCreateCandidate, type BlueprintNodeFormData } from '@/services/project/blueprint-workspace-dataview'
+import {blueprintPageFileOperationScope, createPagePublicationManifestFileView, hasPendingPageFileViews, hasUnconfirmedPageFileViews, loadedBlueprintPageFileView, openBlueprintPageFileView, pendingPageToolFileTargets} from '@/services/project/page-tool-file-dataview'
+import { BlueprintWorkspaceDataView } from '@/services/project/blueprint-workspace-dataview'
+import type { BlueprintNodeFormData } from '@/services/project/blueprint-node-form'
+import type { BlueprintModuleCreateCandidate } from '@/services/project/blueprint-module-candidate'
+import { fingerprintBlueprintOwnerScope, type BlueprintOwnerLease } from '@/services/project/blueprint-owner-lease'
+import { BlueprintOwnerSession } from '@/services/project/blueprint-owner-session'
 import {createPageToolFiles,compensatePageToolFiles,deletePageToolFiles,preparePageToolFileDeletion,retainSharedPageToolFiles,assertPageToolFileDeletionReady,findPendingPageToolFileHistory,beginPageToolFileCreation,type PageToolFileCreation} from '@/services/project/page-tool-file-operations'
 
 const PAGE_FILE_TABLE='ProjectToolFile'
@@ -61,10 +65,6 @@ const {
   PAGE_TOOL_FILE_NAMES,
 } = ProjectBlueprintDomain
 const DATA_SPACE_CATALOG_SCENARIO_ID = getSystemScenarioResource('dataSpaceCatalog').scenarioId
-function isPageToolFileName(value:unknown):value is ProjectBlueprintDomain.PageToolFileName{
-  return typeof value==='string'&&PAGE_TOOL_FILE_NAMES.some(name=>name===value)
-}
-
 function createLiveTargetProxy<T extends object>(readTarget: () => T): T {
   const initial = readTarget()
   return new Proxy(initial, {
@@ -146,36 +146,19 @@ type PendingPageBindingCreate={kind:'binding';pageId:string;parentId:string;node
 type PendingChildPageCreate={kind:'child';pageId:string;parentId:string;nodeId:string;projectId:string;childInput:Record<string,unknown>;fileCreation:PageToolFileCreation;stage:'files'|'blueprint'|'compensate'|'done'}
 type PendingPageOperation=PendingPageBindingCreate|PendingChildPageCreate
 type PendingMountedPageDelete={pageId:string;customPath:string;nodeId:string;projectId:string;parentNodeId:string;title:string;stage:'blueprint'|'files'}
-type BlueprintOwnerBundle={key:string;workspace:ProjectBlueprintDomain.ProjectWorkspace;scopeFingerprint:string;executionProjectId:string;leaseGeneration:number;runtime:PageRuntime;session:NativePageRuntimeSession;blueprint:BlueprintWorkspaceDataView;assertCurrent:(()=>void)|undefined;
-  /** 当前持有该 owner 的工作区实例所做的完整租约核验；每次取得租约时设置、释放时清除。长期绑定经此跟随续接的持有者。 */
-  holderCheck:(()=>void)|undefined;pendingMountedPageDelete:PendingMountedPageDelete|undefined;pendingPageBindingCreate:PendingPageOperation|undefined}
-/** 文件 DataView 等长期绑定的守卫：跟随 owner 当前持有者，而不是绑定时的工作区实例。 */
-function assertOwnerBundleHeld(bundle:BlueprintOwnerBundle):void{
-  const check=bundle.holderCheck
-  if(!check)throw new Error('蓝图 DataView owner 当前未被同项目工作区持有')
-  check()
+/** 停放在租约上的页面文件绑定。取得租约的工作区写入，续接的工作区读回。 */
+class BlueprintLeaseAttachment {
+  pendingMountedPageDelete: PendingMountedPageDelete | undefined = undefined
+  pendingPageBindingCreate: PendingPageOperation | undefined = undefined
 }
-function captureOwnerBundleOperation(bundle:BlueprintOwnerBundle):()=>void{
-  assertOwnerBundleHeld(bundle)
-  const generation=bundle.leaseGeneration
-  return ()=>{
-    if(bundle.leaseGeneration!==generation)throw new Error('PAGE_TOOL_FILE_VIEW_STALE: 原工作区租约已失效')
-    assertOwnerBundleHeld(bundle)
-  }
+function blueprintLeaseAttachment(lease: BlueprintOwnerLease): BlueprintLeaseAttachment {
+  if (!(lease.attachment instanceof BlueprintLeaseAttachment)) throw new Error('DEV_SYSTEM_OWNER_IDENTITY: parked owner 不属于当前项目或运行时')
+  return lease.attachment
 }
-function pageFileBindingScope(bundle:BlueprintOwnerBundle):PageToolFileBindingScope{
-  return {assertCurrent:()=>assertOwnerBundleHeld(bundle),captureOperationScope:()=>captureOwnerBundleOperation(bundle)}
+function captureOwnerBundleOperation(bundle: BlueprintOwnerLease): () => void {
+  return BlueprintWorkspaceDataView.captureOwnerLeaseOperation(bundle)
 }
-const blueprintOwnerBundles=new WeakMap<ProjectBlueprintDomain.ProjectWorkspace,Map<string,BlueprintOwnerBundle>>()
-let blueprintLeaseGeneration=0
-function devSystemOwnerKey(scope:ProjectWorkspaceScope):string{return scope.projectId}
-async function fingerprintRequestScope(token:string):Promise<string>{
-  const digest=await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))
-  return [...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,'0')).join('')
-}
-function getBlueprintOwnerBundle(workspace:ProjectBlueprintDomain.ProjectWorkspace,key:string):BlueprintOwnerBundle|undefined{return blueprintOwnerBundles.get(workspace)?.get(key)}
-function setBlueprintOwnerBundle(bundle:BlueprintOwnerBundle):void{let byScope=blueprintOwnerBundles.get(bundle.workspace);if(!byScope){byScope=new Map();blueprintOwnerBundles.set(bundle.workspace,byScope)}byScope.set(bundle.key,bundle)}
-function deleteBlueprintOwnerBundle(workspace:ProjectBlueprintDomain.ProjectWorkspace,key:string):void{const byScope=blueprintOwnerBundles.get(workspace);byScope?.delete(key);if(byScope?.size===0)blueprintOwnerBundles.delete(workspace)}
+function devSystemOwnerKey(scope: ProjectWorkspaceScope): string { return scope.projectId }
 
 // ═══════════════════════════════════════════════════════════
 // 共享状态工厂
@@ -202,36 +185,19 @@ export function useDevState() {
   let activeBlueprintSession: NativePageRuntimeSession | undefined
   let pendingMountedPageDelete:PendingMountedPageDelete|undefined
   let pendingPageBindingCreate:PendingPageOperation|undefined
-  let activeOwnerBundle:BlueprintOwnerBundle|undefined
-  let ownerLeaseGeneration=0
-  let ownerScopeToken:string|undefined
+  const ownerSession=new BlueprintOwnerSession(()=>{const requestScope=lowcodeApi.readRequestScope();return {token:requestScope.token,appId:requestScope.headers['X-AppId']}})
   let blueprintWorkspaceLoad: Promise<BlueprintWorkspaceDataView> | undefined
   let blueprintWorkspaceLoadRevision=0
   let unregisterBlueprintWorkspaceSession:(()=>void)|undefined
-  const assertOwnerBundleCurrent=(bundle:BlueprintOwnerBundle):void=>{
-    if(activeOwnerBundle!==bundle||bundle.leaseGeneration!==ownerLeaseGeneration||bundle.assertCurrent===undefined)throw new Error('蓝图 DataView owner 当前未被同项目工作区持有')
-    const requestScope=lowcodeApi.readRequestScope()
-    if(ownerScopeToken===undefined||requestScope.token!==ownerScopeToken||requestScope.headers['X-AppId']!==bundle.executionProjectId)throw new Error('蓝图 owner 认证请求作用域已变化')
-    bundle.assertCurrent()
-  }
   function currentPageFileView(pageId:string,fileName:ProjectBlueprintDomain.PageToolFileName):DataView{
-    const bundle=activeOwnerBundle,session=blueprintWorkspaceDataView.value
-    if(!bundle||!session||bundle.blueprint!==session)throw new Error('PAGE_TOOL_FILE_VIEW_SCOPE: 当前 DataSet 未就绪')
-    return createPageFileResourceView({dataSet:session.dataSet,appId:session.projectId,pageId,fileName,workspace:bundle.workspace,...pageFileBindingScope(bundle)})
+    return openBlueprintPageFileView({lease:ownerSession.lease,blueprint:blueprintWorkspaceDataView.value,pageId,fileName})
   }
   /** 读取或暂存只定位已加载的原文件 DataView；不重新绑定，避免替换在途保存所依赖的绑定。 */
   function loadedPageFileView(pageId:string,fileName:ProjectBlueprintDomain.PageToolFileName):DataView{
-    const bundle=activeOwnerBundle,session=blueprintWorkspaceDataView.value
-    if(!bundle||!session||bundle.blueprint!==session)throw new Error('PAGE_TOOL_FILE_VIEW_SCOPE: 当前 DataSet 未就绪')
-    assertOwnerBundleCurrent(bundle)
-    const view=session.dataSet.getView('ProjectToolFile',pageFileResourceViewId(pageId,fileName))
-    if(!view||view.destroyed)throw new Error('PAGE_TOOL_FILE_VIEW_ROW: 当前文件 DataView 尚未按目标身份加载')
-    return view
+    return loadedBlueprintPageFileView({lease:ownerSession.lease,blueprint:blueprintWorkspaceDataView.value,pageId,fileName,assertCurrent:lease=>ownerSession.assertCurrent(lease)})
   }
   function pageFileOperationScope(pageId:string){
-    const bundle=activeOwnerBundle,session=blueprintWorkspaceDataView.value
-    if(!bundle||!session||bundle.blueprint!==session)throw new Error('PAGE_TOOL_FILE_VIEW_SCOPE: 当前正式 DataSet 未就绪')
-    return {dataSet:session.dataSet,appId:session.projectId,pageId,assertCurrent:captureOwnerBundleOperation(bundle),viewScope:pageFileBindingScope(bundle)}
+    return blueprintPageFileOperationScope({lease:ownerSession.lease,blueprint:blueprintWorkspaceDataView.value,pageId})
   }
   /** 发布工作清单复用工作台文件 owner，文件操作捕获当次租约。 */
   function getPagePublicationManifestDataView(pageId:string):DataView{
@@ -254,22 +220,8 @@ export function useDevState() {
   type PageToolSaveOutcome = DataViewSourceWriteAttemptStatus
     | Readonly<{state: 'not-submitted'}>
     | Readonly<{state: 'follow-up-failed'; message: string}>
-  type PendingPageToolFileTarget=Readonly<{pageId:string;fileName:ProjectBlueprintDomain.PageToolFileName;text:unknown}>
-  function pendingPageToolFileTargets(dataSet:DataSet|undefined):PendingPageToolFileTarget[]{
-    const table=dataSet?.getTable(PAGE_FILE_TABLE)
-    if(!table)return []
-    const targets=table.viewList.flatMap(view=>view.viewId==='default'?[]:view.rows.flatMap(row=>{
-      const id=view.getPkKey(row),pageId=row['pageId'],fileName=row['fileName']
-      if(id===undefined||typeof pageId!=='string'||!pageId||!isPageToolFileName(fileName))return []
-      const edited=view.getEditingRow(id)??row
-      return view.hasUnconfirmedSave||view.hasEditingChanges(id)||view.dirtyTracking.hasPendingChanges(id)?[{pageId,fileName,text:edited['text']}]:[]
-    }))
-    return [...new Map(targets.map(target=>[`${target.pageId}/${target.fileName}`,target])).values()]
-  }
-  function hasPendingPageFileViews(dataSet:DataSet):boolean{return pendingPageToolFileTargets(dataSet).length>0}
-  function hasUnconfirmedPageFileViews(dataSet:DataSet):boolean{return dataSet.getTable(PAGE_FILE_TABLE)?.viewList.some(view=>view.viewId!=='default'&&view.hasUnconfirmedSave)===true}
   async function savePendingPageFiles(dataSet:DataSet, verifyOnly = false):Promise<void>{
-    const owner=activeOwnerBundle
+    const owner=ownerSession.lease
     if(owner?.blueprint.dataSet!==dataSet)throw new Error('PAGE_TOOL_FILE_SAVE_SCOPE: 当前工作区与待保存文件不一致')
     const assertLease=captureOwnerBundleOperation(owner)
     const table=dataSet.getTable(PAGE_FILE_TABLE)
@@ -306,27 +258,26 @@ export function useDevState() {
   function releaseBlueprintWorkspaceDataView():void{
     blueprintWorkspaceLoadRevision++
     unregisterBlueprintWorkspaceSession?.();unregisterBlueprintWorkspaceSession=undefined
-    const bundle=activeOwnerBundle
+    const bundle=ownerSession.lease
     let retainHistoryOwner=false
-    if(bundle?.leaseGeneration===ownerLeaseGeneration){
-      bundle.pendingMountedPageDelete=pendingMountedPageDelete
-      bundle.pendingPageBindingCreate=pendingPageBindingCreate
+    if(bundle?.leaseGeneration===ownerSession.generation){
+      const parkedState=blueprintLeaseAttachment(bundle)
+      parkedState.pendingMountedPageDelete=pendingMountedPageDelete
+      parkedState.pendingPageBindingCreate=pendingPageBindingCreate
       const pending=!!pendingMountedPageDelete||!!pendingPageBindingCreate||bundle.blueprint.hasPendingBlueprintCommand
         ||bundle.blueprint.isBusy||bundle.blueprint.dirty
         ||(bundle.blueprint.dataSet.getTable(PAGE_FILE_TABLE)?.viewList.some(view=>view.dirtyTracking.hasPendingChanges()||view.hasEditingChanges()||view.hasUnconfirmedSave)??false)
         ||findPendingPageToolFileHistory(bundle.blueprint.dataSet)!==undefined
         ||bundle.workspace.hasPendingScenarioVersionAttempt
       retainHistoryOwner=bundle.workspace.hasPendingScenarioVersionAttempt
-      if(!pending){for(const page of bundle.workspace.project.design.pages)page.unbindCleanFileDataViews();deleteBlueprintOwnerBundle(bundle.workspace,bundle.key);bundle.blueprint.dispose();bundle.session.dispose()}
+      if(!pending){for(const page of bundle.workspace.project.design.pages)page.unbindCleanFileDataViews();BlueprintWorkspaceDataView.release(bundle);bundle.blueprint.dispose();bundle.session.dispose()}
       bundle.assertCurrent=undefined
       bundle.holderCheck=undefined
-      ownerScopeToken=undefined
     }else if(!bundle){
       blueprintWorkspaceDataView.value?.dispose()
       activeBlueprintSession?.dispose()
     }
-    ownerScopeToken=undefined
-    activeOwnerBundle=retainHistoryOwner?bundle:undefined
+    ownerSession.release({retain:retainHistoryOwner})
     blueprintWorkspaceDataView.value=undefined
     activeBlueprintSession=undefined
     blueprintPageRuntime.value=undefined
@@ -336,7 +287,7 @@ export function useDevState() {
   async function loadBlueprintWorkspaceDataView():Promise<BlueprintWorkspaceDataView>{
     if(workspaceScope?.active===false)throw new Error('DEV_SYSTEM_OWNER_LEASE_STALE: 请求工作区已关闭')
     const projectKey=projectId.value,workspace=currentEditor.value
-    if(blueprintWorkspaceDataView.value?.projectId===projectKey){if(activeOwnerBundle)assertOwnerBundleCurrent(activeOwnerBundle);return blueprintWorkspaceDataView.value}
+    if(blueprintWorkspaceDataView.value?.projectId===projectKey){if(ownerSession.lease)ownerSession.assertCurrent(ownerSession.lease);return blueprintWorkspaceDataView.value}
     if(blueprintWorkspaceLoad)return blueprintWorkspaceLoad
     const bundleKey=devSystemOwnerKey(activeEditScope.value)
     const requestScope=lowcodeApi.readRequestScope()
@@ -345,32 +296,30 @@ export function useDevState() {
     if(!executionProjectId)throw new Error('SPARK_EXECUTION_SCOPE_REQUIRED: 蓝图场景缺少当前执行应用身份')
     const revision=++blueprintWorkspaceLoadRevision
     const loading=(async()=>{
-      const parked=getBlueprintOwnerBundle(workspace,bundleKey)
+      const parked=BlueprintWorkspaceDataView.findOwnerLease(workspace,bundleKey)
       if(parked){
         if(parked.assertCurrent!==undefined)throw new Error('DEV_SYSTEM_OWNER_LEASE_ACTIVE: 同项目 DataView owner 仍由另一 SPA scope 持有')
         const parkedGeneration=parked.leaseGeneration
-        const fingerprint=await fingerprintRequestScope(scopeToken)
+        const fingerprint=await fingerprintBlueprintOwnerScope(scopeToken)
         if(revision!==blueprintWorkspaceLoadRevision||projectId.value!==projectKey||currentEditor.value!==workspace)throw new Error('DEV_SYSTEM_OWNER_LEASE_STALE: 请求工作区已关闭或切换')
-        if(parked.scopeFingerprint!==fingerprint||parked.executionProjectId!==executionProjectId)throw new Error('DEV_SYSTEM_OWNER_AUTH_SCOPE: 同项目存在另一认证上下文的待处理 owner；拒绝交叉续接')
-        if(blueprintOwnerBundles.get(workspace)?.get(bundleKey)!==parked||lowcodeApi.readRequestScope().token!==scopeToken||lowcodeApi.readRequestScope().headers['X-AppId']!==executionProjectId)throw new Error('DEV_SYSTEM_OWNER_AUTH_SCOPE: owner 核验期间认证上下文或租约已变化')
-        if(parked.leaseGeneration!==parkedGeneration)throw new Error('DEV_SYSTEM_OWNER_LEASE_ACTIVE: 同项目 DataView owner 已被其他工作区接管')
-        if(parked.blueprint.projectId!==projectKey||parked.runtime.getDataSet(LOWCODE_APPLICATION_CATALOG_FORM_KEY)!==parked.blueprint.dataSet)throw new Error('DEV_SYSTEM_OWNER_IDENTITY: parked owner 不属于当前项目或运行时')
         const guard=()=>{if(projectId.value!==projectKey||currentEditor.value!==workspace||lowcodeApi.readRequestScope().token!==scopeToken||lowcodeApi.readRequestScope().headers['X-AppId']!==executionProjectId)throw new Error('蓝图 owner lease 已失效')}
-        parked.leaseGeneration=++blueprintLeaseGeneration
-        ownerLeaseGeneration=parked.leaseGeneration
-        ownerScopeToken=scopeToken
-        parked.assertCurrent=guard
-        parked.holderCheck=()=>assertOwnerBundleCurrent(parked)
-        parked.blueprint.rebindScope(()=>assertOwnerBundleCurrent(parked))
-        activeOwnerBundle=parked
-        pendingMountedPageDelete=parked.pendingMountedPageDelete
-        pendingPageBindingCreate=parked.pendingPageBindingCreate
+        BlueprintWorkspaceDataView.resume({
+          lease:parked,parkedGeneration,fingerprint,executionProjectId,
+          scopeUnchanged:()=>lowcodeApi.readRequestScope().token===scopeToken&&lowcodeApi.readRequestScope().headers['X-AppId']===executionProjectId,
+          confirmIdentity:()=>{if(parked.blueprint.projectId!==projectKey||parked.runtime.getDataSet(LOWCODE_APPLICATION_CATALOG_FORM_KEY)!==parked.blueprint.dataSet)throw new Error('DEV_SYSTEM_OWNER_IDENTITY: parked owner 不属于当前项目或运行时')},
+          assertCurrent:guard,holderCheck:()=>ownerSession.assertCurrent(parked),
+        })
+        parked.blueprint.rebindScope(()=>ownerSession.assertCurrent(parked))
+        ownerSession.hold(parked,scopeToken)
+        const parkedState=blueprintLeaseAttachment(parked)
+        pendingMountedPageDelete=parkedState.pendingMountedPageDelete
+        pendingPageBindingCreate=parkedState.pendingPageBindingCreate
         blueprintPageRuntime.value=parked.runtime
         activeBlueprintSession=parked.session
         blueprintWorkspaceDataView.value=parked.blueprint
         const session=parked.blueprint
         const external:ExternalDataViewSession={isDirty:()=>session.dirty||hasPendingPageFileViews(session.dataSet)||!!pendingMountedPageDelete||!!pendingPageBindingCreate,hasUnconfirmedSave:()=>session.hasPendingBlueprintCommand||hasUnconfirmedPageFileViews(session.dataSet),save:async()=>{
-          assertOwnerBundleCurrent(parked)
+          ownerSession.assertCurrent(parked)
           if(pendingMountedPageDelete){await completePendingMountedPageDelete();return}
           if(pendingPageBindingCreate){await resumePendingPageBindingCreate();return}
           if(hasPendingPageFileViews(session.dataSet)||hasUnconfirmedPageFileViews(session.dataSet))await savePendingPageFiles(session.dataSet)
@@ -412,22 +361,18 @@ export function useDevState() {
       const dataSet=runtime.getDataSet(LOWCODE_APPLICATION_CATALOG_FORM_KEY)
       if(!dataSet){releaseAttempt();throw new Error('蓝图运行时缺少正式目录DataSet')}
       if(revision!==blueprintWorkspaceLoadRevision||projectId.value!==projectKey||currentEditor.value!==workspace||lowcodeApi.readRequestScope().token!==scopeToken||lowcodeApi.readRequestScope().headers['X-AppId']!==executionProjectId||!runtimeSession.isCurrent(runtime)){releaseAttempt();throw new Error('蓝图 DataView 项目或认证作用域已切换')}
-      const scopeFingerprint=await fingerprintRequestScope(scopeToken)
+      const scopeFingerprint=await fingerprintBlueprintOwnerScope(scopeToken)
       if(revision!==blueprintWorkspaceLoadRevision||projectId.value!==projectKey||currentEditor.value!==workspace||lowcodeApi.readRequestScope().token!==scopeToken||lowcodeApi.readRequestScope().headers['X-AppId']!==executionProjectId||!runtimeSession.isCurrent(runtime)){releaseAttempt();throw new Error('蓝图 DataView 项目或认证作用域已切换')}
-      if(getBlueprintOwnerBundle(workspace,bundleKey)){releaseAttempt();throw new Error('DEV_SYSTEM_OWNER_LEASE_ACTIVE: 同项目 DataView owner 已被其他工作区接管')}
+      if(BlueprintWorkspaceDataView.findOwnerLease(workspace,bundleKey)){releaseAttempt();throw new Error('DEV_SYSTEM_OWNER_LEASE_ACTIVE: 同项目 DataView owner 已被其他工作区接管')}
       let session:BlueprintWorkspaceDataView
       try{
         let assertLease:()=>void=()=>{throw new Error('蓝图 DataView owner 尚未取得活动租约')}
         session=new BlueprintWorkspaceDataView(dataSet,projectKey,()=>assertLease())
-        const bundle:BlueprintOwnerBundle={key:bundleKey,workspace,scopeFingerprint,executionProjectId,leaseGeneration:++blueprintLeaseGeneration,runtime,session:runtimeSession,blueprint:session,
-          assertCurrent:undefined,holderCheck:undefined,pendingMountedPageDelete:undefined,pendingPageBindingCreate:undefined}
-        ownerLeaseGeneration=bundle.leaseGeneration
-        ownerScopeToken=scopeToken
-        assertLease=()=>assertOwnerBundleCurrent(bundle)
+        const bundle=BlueprintWorkspaceDataView.acquire({key:bundleKey,workspace,scopeFingerprint,executionProjectId,runtime,session:runtimeSession,blueprint:session,attachment:new BlueprintLeaseAttachment()})
+        assertLease=()=>ownerSession.assertCurrent(bundle)
         bundle.assertCurrent=()=>{if(projectId.value!==projectKey||currentEditor.value!==workspace)throw new Error('蓝图 DataView scope 已失效')}
-        bundle.holderCheck=()=>assertOwnerBundleCurrent(bundle)
-        activeOwnerBundle=bundle
-        setBlueprintOwnerBundle(bundle)
+        bundle.holderCheck=()=>ownerSession.assertCurrent(bundle)
+        ownerSession.hold(bundle,scopeToken)
       }catch(error){releaseAttempt();throw error}
       activeBlueprintSession=runtimeSession
       blueprintPageRuntime.value=runtime;blueprintWorkspaceDataView.value=session
@@ -492,14 +437,18 @@ export function useDevState() {
       }
     }
     assertOriginalFile()
+    const assertRead = sourceView.captureReadResult()
     const versions=await sourceView.listSourceVersions()
     assertCurrent()
+    assertOriginalFile()
+    assertRead()
     const versionedFileName=formatFileSnapshotName(input.version,input.fileName)
     if(!versions.some(item=>item.version===input.version&&item.label===versionedFileName))throw new Error('PAGE_TOOL_RESTORE_VERSION_MISSING: 目标版本不存在')
     const sourceText=await sourceView.previewSourceVersion(input.version)
     assertCurrent()
     if(typeof sourceText!=='string')throw new Error('PAGE_TOOL_RESTORE_VERSION_UNREADABLE: 目标版本不是有效文本')
     assertOriginalFile()
+    assertRead()
     if(sourceText===baselineText)return undefined
     await sourceView.editRowById(sourceId,{text:sourceText})
     assertCurrent()
@@ -524,7 +473,7 @@ export function useDevState() {
     const workspace=currentEditor.value,scope=currentScopeKey()
     await loadBlueprintWorkspaceDataView()
     const page=workspace.project.findPageTool(pageId)
-    const owner=activeOwnerBundle
+    const owner=ownerSession.lease
     if(!owner||!page||(requireActive&&workspace.project.getActivePage()!==page))throw new Error('PAGE_TOOL_FILE_SAVE_SCOPE: 活跃文件 DataView 或页面身份不可用')
     const assertLease=captureOwnerBundleOperation(owner)
     const assertCurrent=()=>{assertLease();if(currentEditor.value!==workspace||currentScopeKey()!==scope||workspace.project.findPageTool(pageId)!==page||requireActive&&workspace.project.getActivePage()!==page)throw new Error('PAGE_TOOL_FILE_SAVE_STALE: 工作区或页面身份已变化')}
@@ -578,7 +527,7 @@ export function useDevState() {
     await loadBlueprintWorkspaceDataView()
     const page=workspace.project.findPageTool(input.pageId)
     if(!page)throw new Error('PAGE_TOOL_FILE_VIEW_SCOPE: 文件 DataView 或页面身份不可用')
-    const owner=activeOwnerBundle
+    const owner=ownerSession.lease
     if(!owner)throw new Error('PAGE_TOOL_FILE_VIEW_SCOPE: 当前文件 owner 不可用')
     const assertLease=captureOwnerBundleOperation(owner)
     const view=currentPageFileView(input.pageId,input.fileName)
@@ -676,7 +625,7 @@ export function useDevState() {
     const pending=pendingPageBindingCreate
     if(!pending)return
     if(projectId.value!==pending.projectId||currentEditor.value.project.projectId!==pending.projectId)throw new Error('PAGE_BINDING_SCOPE: 项目身份已切换')
-    const bundle=activeOwnerBundle
+    const bundle=ownerSession.lease
     if(!bundle)throw new Error('PAGE_BINDING_SCOPE: 创建流程没有当前工作区租约')
     const assertLease=captureOwnerBundleOperation(bundle)
     if(pending.kind==='child'){
@@ -1182,7 +1131,7 @@ export function useDevState() {
     const dataSet=blueprintWorkspaceDataView.value?.dataSet
     return (dataSet?hasPendingPageFileViews(dataSet):false)||(dataSet?hasUnconfirmedPageFileViews(dataSet):false)
       || blueprintWorkspaceDataView.value?.hasPendingBlueprintCommand === true
-      || activeOwnerBundle?.workspace.hasPendingScenarioVersionAttempt === true
+      || ownerSession.lease?.workspace.hasPendingScenarioVersionAttempt === true
       || hasUnknownScenarioHistoryAttempt()
   }
   function hasUnconfirmedBlueprintWrite(): boolean {
@@ -1567,13 +1516,13 @@ export function useDevState() {
 
     const workspace=currentEditor.value,scope=currentScopeKey(),page=workspace.project.findPageTool(pageId),selectionRevision=nodeSelectionRevision
     if(!page||workspace.project.getActivePage()!==page){addStatus('AI 编辑页面身份不可用','warning');return}
-    let runOwner:BlueprintOwnerBundle|undefined
+    let runOwner:BlueprintOwnerLease|undefined
     let runLeaseGeneration:number|undefined
     let runEnded=false
     const assertAiTarget=()=>{if(currentEditor.value!==workspace||currentScopeKey()!==scope||activePageId.value!==pageId
       ||nodeSelectionRevision!==selectionRevision||workspace.project.findPageTool(pageId)!==page||workspace.project.getActivePage()!==page
-      ||runEnded||runOwner!==undefined&&(activeOwnerBundle!==runOwner||ownerLeaseGeneration!==runLeaseGeneration))throw new Error('PAGE_TOOL_FILE_VIEW_STALE: AI 编辑目标或工作区已切换')
-      if(runOwner)assertOwnerBundleCurrent(runOwner)}
+      ||runEnded||runOwner!==undefined&&(ownerSession.lease!==runOwner||ownerSession.generation!==runLeaseGeneration))throw new Error('PAGE_TOOL_FILE_VIEW_STALE: AI 编辑目标或工作区已切换')
+      if(runOwner)ownerSession.assertCurrent(runOwner)}
 
     pageDesignAiRunRevision.value += 1
     await nextTick()
@@ -1581,9 +1530,9 @@ export function useDevState() {
     try {
       addStatus(`AI 开始编辑页面 ${pageId}`, 'info')
       await hydrateActivePageToolFromDataViews(pageId)
-      runOwner=activeOwnerBundle
+      runOwner=ownerSession.lease
       if(!runOwner)throw new Error('PAGE_TOOL_FILE_VIEW_SCOPE: AI 编辑缺少正式 DataView owner租约')
-      runLeaseGeneration=ownerLeaseGeneration
+      runLeaseGeneration=ownerSession.generation
       assertAiTarget()
       const result = await runPageDesignAiSession({
         ...options,

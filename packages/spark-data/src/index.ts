@@ -151,6 +151,7 @@ export type {
   RuntimeDataSetPlanInputParam,
   RuntimeDataSetPlanModel,
   RuntimeDataSetPlanModelField,
+  RuntimeDataSetPlanPersistStatus,
   RuntimeDataSetPlanRelation,
   RuntimeDataSetPlanView,
   RuntimeDataSetPlanViewField,

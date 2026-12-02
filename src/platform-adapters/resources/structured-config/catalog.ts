@@ -1,5 +1,5 @@
 /** @module app:lowcode/resources/structured-config/catalog */
-import {lowcodeApi} from '../../lowcode-runtime'
+import {lowcodeApi} from '../../lowcode-http'
 
 export function readStructuredConfigScope(errorLabel: string): Readonly<{assertCurrent: () => void}> {
   const scope = lowcodeApi.readRequestScope()

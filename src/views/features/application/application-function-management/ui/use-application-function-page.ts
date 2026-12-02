@@ -7,7 +7,7 @@ import { parseConfigToolPageId, parsePageToolPublicationVersions, type PageRunti
 import type { AiTurnDraftRunner } from '@spark-appworks/spark-ai/agent'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY, RichTextImageUploadResource } from '@/platform-adapters/api'
 import { loadLowcodeRuntimeScenario, readLowcodeExecutionProject } from '@/platform-adapters/data-space/lowcode-data-space-runtime'
-import { lowcodeApi, lowcodeDesignFileUpload, readLowcodePrincipal } from '@/platform-adapters/lowcode-runtime'
+import { lowcodeApi, lowcodeDesignFileUpload, readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
 import { submitBlueprintDocument } from '@/platform-adapters/resources/application/project-blueprint-document'
 import { readDataSpaceDesignModels } from '@/platform-adapters/resources/data-space/design/read-formal-models'
 import { AiDataEntryHost } from '@/platform-adapters/resources/shared/ai-data-entry-host'

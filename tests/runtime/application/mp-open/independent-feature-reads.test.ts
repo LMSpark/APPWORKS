@@ -3,10 +3,11 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import ElementPlus from 'element-plus'
-import { Spark, registerAllRenderers } from '@spark-appworks/spark-component'
-import { bindDataSetReadonlyCommandQuery, DataSet, RequestState, type DataRow } from '@spark-appworks/spark-data'
+import { RendererTable, Spark, registerAllRenderers } from '@spark-appworks/spark-component'
+import { bindDataSetReadonlyCommandQuery, DataSet, RequestState, type DataRow, type DataView } from '@spark-appworks/spark-data'
 import Channels from '@/views/features/integration/mp-open/ui/channels-page.vue'
 import Relations from '@/views/features/integration/mp-open/ui/my-miniapp-relations.vue'
+import MyMiniapp from '@/views/features/integration/mp-open/ui/my-miniapp-page.vue'
 
 const scenarioLoader = vi.hoisted(() => vi.fn())
 vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime', () => ({
@@ -37,7 +38,7 @@ type Feature = keyof typeof cases
 
 registerAllRenderers()
 
-async function openFeature(feature: Feature) {
+async function openFeature(feature: Feature, withCatalog = false) {
   const {scenarioId, page, members, rows} = cases[feature]
   const tables = Object.fromEntries(members.map(([tableName, viewId]) => [tableName, {
     tableName, resourceType: 'service-query',
@@ -70,17 +71,53 @@ async function openFeature(feature: Feature) {
   })
   const [fast, slow] = views
   if (!fast || !slow) throw new Error('Missing paired fixture views')
-  scenarioLoader.mockResolvedValueOnce(dataSet)
+  const loadScenario = vi.fn()
+  scenarioLoader.mockImplementation(loadScenario)
+  let accountDirectory: DataView | undefined
+  if (withCatalog) {
+    const tableName = 'base_enterprise_channel_account'
+    const directory = DataSet.fromJson({scenarioId,tables:{[tableName]:{
+      resourceType:'service-query',resourceId:tableName,
+      columns:[{name:'id',type:'string',isPrimaryKey:true},{name:'account_type',type:'string'}],
+      views:{default:{},accounts:{}},
+    }}})
+    const accounts = directory.getView(tableName,'accounts')
+    if (!accounts) throw new Error('Missing account directory')
+    accountDirectory = accounts
+    bindDataSetReadonlyCommandQuery(accounts,{
+      resource:{resourceType:'service-query',resourceId:tableName}, guard:()=>{},
+      loadPage:async()=>({rows:[{id:'ACCOUNT',account_type:'MINIAPP'}],total:1}),
+    })
+    loadScenario.mockResolvedValueOnce(directory)
+  }
+  loadScenario.mockResolvedValueOnce(dataSet)
   const component = defineComponent({
-    render: () => feature === 'channels' ? h(Channels) : h(Relations, {accountKey: 'ACCOUNT'}),
+    render: () => withCatalog ? h(MyMiniapp) : feature === 'channels' ? h(Channels) : h(Relations, {accountKey: 'ACCOUNT'}),
   })
   const path = `/apps/APP/features/integration/mp-open/ui/${page}`
-  const router = createRouter({history: createMemoryHistory(), routes: [{path, component, meta: {
+  const router = createRouter({history: createMemoryHistory(), routes: [{path, name:'registered-mp-open-feature', component, meta: {
     nodeId: scenarioId, blueprintScenarioId: scenarioId, systemPageIdentityState: 'resolved',
   }}]})
   await router.push(path)
-  const wrapper = mount(component, {global: {plugins: [router, ElementPlus, Spark.createPlugin()]}})
-  return {wrapper, fast, slow, readFast, readSlow, settle, deny}
+  const wrapper = mount(component, {global: {
+    plugins:[router,ElementPlus,Spark.createPlugin()],
+    ...(withCatalog ? {stubs:{RendererDialog:{template:'<div><slot /></div>'}}} : {}),
+  }})
+  if (accountDirectory) {
+    try {
+      await vi.waitFor(()=>expect(wrapper.findComponent(RendererTable).exists()).toBe(true))
+      const actionNode=wrapper.getComponent(RendererTable).props('actions')?.children?.[0]
+      const action=typeof actionNode==='object'?actionNode.props?.['onClick']:undefined
+      const row=accountDirectory.rows[0]
+      if(typeof action!=='function'||!row)throw Error('Missing published account relations action')
+      action(row)
+    } catch (error) {
+      wrapper.unmount()
+      settle([])
+      throw error
+    }
+  }
+  return {wrapper, router, loadScenario, fast, slow, readFast, readSlow, settle, deny}
 }
 
 describe('independent mp-open initial reads', () => {
@@ -108,6 +145,64 @@ describe('independent mp-open initial reads', () => {
       expect(f.readFast).toHaveBeenCalledOnce()
       expect(f.readSlow).toHaveBeenCalledOnce()
     } finally {
+      f.wrapper.unmount()
+      f.settle([])
+      await flushPromises()
+    }
+  })
+
+  it.each([['channels',false],['relations',false],['relations',true]] as const)('keeps parallel reads on the same authorized instance after a hash change on %s (catalog=%s)', async (feature,withCatalog) => {
+    const f=await openFeature(feature,withCatalog)
+    try {
+      await vi.waitFor(()=>expect(f.readSlow).toHaveBeenCalledOnce())
+      await vi.waitFor(()=>expect(f.fast.requestState).toBe(RequestState.Loaded))
+      const pendingContext=f.slow.queryContext
+      const route=f.router.currentRoute.value
+      await f.router.push({path:route.path,query:route.query,hash:'#current-section'})
+      await flushPromises()
+      expect(f.router.currentRoute.value.hash).toBe('#current-section')
+      expect(f.fast.destroyed).toBe(false)
+      expect(f.slow.destroyed).toBe(false)
+      expect(f.slow.queryContext).toBe(pendingContext)
+      expect(f.readFast).toHaveBeenCalledOnce()
+      expect(f.readSlow).toHaveBeenCalledOnce()
+      await f.router.push({path:route.path,query:route.query,hash:'#another-section'})
+      await flushPromises()
+      expect(f.slow.destroyed).toBe(false)
+      expect(f.loadScenario).toHaveBeenCalledTimes(withCatalog ? 2 : 1)
+      f.settle([{id:'PENDING-ROW',channel_account_id:'ACCOUNT'}])
+      await vi.waitFor(()=>expect(f.slow.rows).toMatchObject([{id:'PENDING-ROW'}]))
+      expect(f.wrapper.get(`[aria-label="${cases[feature].fastSection}"]`).isVisible()).toBe(true)
+    }finally{
+      f.wrapper.unmount()
+      f.settle([])
+      await flushPromises()
+    }
+  })
+
+  it.each(['business-query','navigation'] as const)('retires parallel reads when the %s changes', async change => {
+    const f=await openFeature('channels')
+    try {
+      await vi.waitFor(()=>expect(f.readSlow).toHaveBeenCalledOnce())
+      const route=f.router.currentRoute.value
+      if(change==='navigation'){
+        const component=route.matched[0]?.components?.['default']
+        if(!component)throw Error('Missing current authorized route')
+        f.router.removeRoute('registered-mp-open-feature')
+        f.router.addRoute({name:'replacement-channel-page',path:route.path,component,
+          meta:{...route.meta,systemPageIdentityState:'error'}})
+      }
+      if(change==='business-query')f.loadScenario.mockRejectedValueOnce(new Error('fixture next scenario denied'))
+      await f.router.replace(change==='business-query'
+        ?{path:route.path,query:{record:'B'},hash:'#another-section'}
+        :{name:'replacement-channel-page',hash:'#another-section'})
+      await vi.waitFor(()=>expect(f.slow.destroyed).toBe(true))
+      f.settle([{id:'LATE'}])
+      await flushPromises()
+      expect(f.wrapper.find(`[aria-label="${cases.channels.fastSection}"]`).exists()).toBe(false)
+      expect(f.loadScenario).toHaveBeenCalledTimes(change==='business-query'?2:1)
+      expect(f.readSlow).toHaveBeenCalledOnce()
+    }finally{
       f.wrapper.unmount()
       f.settle([])
       await flushPromises()

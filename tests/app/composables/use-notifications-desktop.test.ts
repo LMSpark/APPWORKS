@@ -19,7 +19,7 @@ vi.mock('@/services/sse-events', () => ({
   onPageConfigChange: () => () => undefined,
 }))
 
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({ lowcodeRealtime: realtime }))
+vi.mock('@/platform-adapters/lowcode-http', () => ({ lowcodeRealtime: realtime }))
 
 type FakeNotification = { title: string; options: NotificationOptions; onclick: (() => void) | null; close: () => void }
 

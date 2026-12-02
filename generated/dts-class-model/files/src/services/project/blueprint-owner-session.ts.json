@@ -1,0 +1,247 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:services/project/blueprint-owner-session",
+    "sourcePath": "src/services/project/blueprint-owner-session.ts",
+    "sourceFile": "src/services/project/blueprint-owner-session.ts",
+    "packageName": "app",
+    "modulePath": "services/project/blueprint-owner-session",
+    "jsdoc": "@module app:services/project/blueprint-owner-session\n职责：记住当前工作区持有的蓝图 owner 租约、代次和 scope 令牌。\n边界：不导入 Vue，不签发租约，不查询或保存业务数据。认证上下文由调用方读入。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "BlueprintOwnerRequestScope",
+      "BlueprintOwnerSession"
+    ]
+  },
+  "$defs": {
+    "BlueprintOwnerRequestScope": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "BlueprintOwnerRequestScope",
+      "properties": {
+        "token": {
+          "type": "string"
+        },
+        "appId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "token",
+        "appId"
+      ],
+      "additionalProperties": false
+    },
+    "BlueprintOwnerSession": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "BlueprintOwnerSession",
+      "properties": {
+        "lease": {
+          "$ref": "blueprint-owner-lease.ts.json#/$defs/BlueprintOwnerLease"
+        },
+        "generation": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "readRequestScope": {
+              "type": "object",
+              "title": "() => BlueprintOwnerRequestScope"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.hold.params": {
+          "type": "object",
+          "properties": {
+            "lease": {
+              "$ref": "blueprint-owner-lease.ts.json#/$defs/BlueprintOwnerLease"
+            },
+            "scopeToken": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.hold.return": true,
+        "method.release.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "type": "object",
+              "properties": {
+                "retain": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "retain"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.release.return": true,
+        "method.assertCurrent.params": {
+          "type": "object",
+          "properties": {
+            "lease": {
+              "$ref": "blueprint-owner-lease.ts.json#/$defs/BlueprintOwnerLease"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.assertCurrent.return": true
+      }
+    }
+  },
+  "generatedAt": "2026-12-02T06:57:55.717Z",
+  "models": {
+    "BlueprintOwnerRequestScope": {
+      "name": "BlueprintOwnerRequestScope",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    token: string;\n    appId: string | undefined;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    token: string;\n    appId: string | undefined;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "token",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "appId",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "BlueprintOwnerSession": {
+      "name": "BlueprintOwnerSession",
+      "jsdoc": "一次页面工作区对已签发租约的当前持有。停放后续接仍走签发器。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(readRequestScope: () => BlueprintOwnerRequestScope)",
+          "parameters": [
+            {
+              "name": "readRequestScope",
+              "type": {
+                "type": "reflection",
+                "declaration": {
+                  "signatures": [
+                    {
+                      "parameters": [],
+                      "type": {
+                        "type": "reference",
+                        "name": "BlueprintOwnerRequestScope",
+                        "sourcePath": "src/services/project/blueprint-owner-session.ts"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "members": {
+          "attributes": [
+            {
+              "name": "lease",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "generation",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "hold",
+              "jsdoc": "把已取得或已续接的租约记为当前持有。代次取租约上的当前代次。",
+              "parameters": [
+                {
+                  "name": "lease",
+                  "type": {
+                    "type": "reference",
+                    "name": "BlueprintOwnerLease"
+                  }
+                },
+                {
+                  "name": "scopeToken",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "release",
+              "jsdoc": "放下当前持有的 scope 令牌。retain 为 true 时仍记住这条租约，供场景版本历史续接；\n代次不在这里清零，释放后的旧操作仍因核验失败。",
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "Readonly",
+                    "typeArguments": [
+                      {
+                        "type": "unknown",
+                        "name": "{\n        retain: boolean;\n    }"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertCurrent",
+              "jsdoc": "当前租约仍由这次持有者握住，且认证令牌与执行应用未变。",
+              "parameters": [
+                {
+                  "name": "lease",
+                  "type": {
+                    "type": "reference",
+                    "name": "BlueprintOwnerLease"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

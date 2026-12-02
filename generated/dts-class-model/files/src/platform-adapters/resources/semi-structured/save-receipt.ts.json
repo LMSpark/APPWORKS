@@ -63,7 +63,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-29T12:51:07.738Z",
+  "generatedAt": "2026-12-02T06:56:41.124Z",
   "models": {
     "ConfirmedSave": {
       "name": "ConfirmedSave",

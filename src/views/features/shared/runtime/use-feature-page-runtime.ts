@@ -65,14 +65,23 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
   })
   const ready = ref(false), loading = ref(false), error = ref('')
   const reloadBlocked = ref(false)
-  const target = computed(() => ({
+  const readTarget = () => ({
     projectId: resolveExecutionProjectId(route.path),
     scenario: route.meta['blueprintScenarioId'],
     companionScenario: route.meta['companionScenarioId'],
     workingPlanPath: options.workingPlanRoute ? route.path : undefined,
     nodeId: route.meta['nodeId'],
     state: route.meta['systemPageIdentityState'],
-  }))
+    request: route.fullPath.split('#', 1)[0],
+  })
+  type RuntimeTarget = ReturnType<typeof readTarget>
+  const sameNavigation = (left: RuntimeTarget, right: RuntimeTarget) =>
+    left.projectId === right.projectId && left.nodeId === right.nodeId && left.state === right.state
+    && left.scenario === right.scenario && left.companionScenario === right.companionScenario
+  const target = computed<RuntimeTarget>(previous => {
+    const next = readTarget()
+    return previous && previous.request === next.request && sameNavigation(previous, next) ? previous : next
+  })
   let active = true, generation = 0
   let currentBinding: typeof target.value | undefined
   const isCurrent = (runtime: ReturnType<NativePageRuntimeSession['acquire']>, own: number) =>
@@ -82,9 +91,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
     const binding = target.value
     const {projectId, nodeId: nodeIdRaw, state, scenario, companionScenario} = binding
     if (session.runtime && options.preserveRuntime?.()) {
-      const sameBinding = currentBinding !== undefined && currentBinding.projectId === projectId
-        && currentBinding.nodeId === nodeIdRaw && currentBinding.state === state
-        && currentBinding.scenario === scenario && currentBinding.companionScenario === companionScenario
+      const sameBinding = currentBinding !== undefined && sameNavigation(currentBinding, binding)
       if (!sameBinding) {
         generation++
         ready.value = false

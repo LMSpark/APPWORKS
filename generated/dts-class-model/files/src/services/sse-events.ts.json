@@ -12,7 +12,8 @@
     "symbols": [
       "FileChangeEvent",
       "DataBatchJobEvent",
-      "DataChangeEvent"
+      "DataChangeEvent",
+      "AppSseConnectionLease"
     ]
   },
   "$defs": {
@@ -112,9 +113,32 @@
         "timestamp"
       ],
       "additionalProperties": false
+    },
+    "AppSseConnectionLease": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "AppSseConnectionLease",
+      "properties": {
+        "generation": {
+          "type": "number"
+        },
+        "closed": {
+          "type": "object",
+          "title": "Promise<void>"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.assertCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertCurrent.return": true
+      }
     }
   },
-  "generatedAt": "2026-11-23T08:02:15.182Z",
+  "generatedAt": "2026-12-02T06:57:55.731Z",
   "models": {
     "FileChangeEvent": {
       "name": "FileChangeEvent",
@@ -255,6 +279,48 @@
               "jsdoc": "job Id 标识。",
               "readable": true,
               "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "AppSseConnectionLease": {
+      "name": "AppSseConnectionLease",
+      "jsdoc": "捕获一条已完成握手的 SSE 连接代次，供异步 turn 固定事件与关闭归属。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    /** 连接建立时分配的内部单调代次。 */\n    generation: number;\n    /** 此连接结束或被显式释放时结算。 */\n    closed: Promise<void>;\n    /** 当前连接仍是共享连接时通过；被替换或释放后同步抛错。 */\n    assertCurrent(): void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    /** 连接建立时分配的内部单调代次。 */\n    generation: number;\n    /** 此连接结束或被显式释放时结算。 */\n    closed: Promise<void>;\n    /** 当前连接仍是共享连接时通过；被替换或释放后同步抛错。 */\n    assertCurrent(): void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "generation",
+              "jsdoc": "连接建立时分配的内部单调代次。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "closed",
+              "jsdoc": "此连接结束或被显式释放时结算。",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "assertCurrent",
+              "jsdoc": "当前连接仍是共享连接时通过；被替换或释放后同步抛错。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
             }
           ]
         }

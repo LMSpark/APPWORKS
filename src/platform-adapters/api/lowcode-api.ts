@@ -118,6 +118,11 @@ export class LowcodeApi {
     })
   }
 
+  /** 把正式应用目录和导航根 DataView 读取器接到已创建的平台门面。 */
+  public registerCatalogReaders(readers: Parameters<LowcodePlatformApi['registerCatalogReaders']>[0]): void {
+    this.platform.registerCatalogReaders(readers)
+  }
+
   /** 仅当返回 401 的派发请求仍归当前认证和应用时，使该会话失效。 */
   public expireUnauthorizedRequest(dispatchedConfig?: RequestConfig): boolean {
     if (dispatchedConfig === undefined || this.requestOwners.get(dispatchedConfig)?.canExpireSession() !== true) return false

@@ -13,7 +13,7 @@ const { runtimeQuery, readRequestScope, loadDictionaryDefinition } = vi.hoisted(
   readRequestScope: vi.fn(() => ({token: 'scope-a', headers: {'X-AppId': 'app-a'}})),
 }))
 
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({lowcodeApi: {
+vi.mock('@/platform-adapters/lowcode-http', () => ({lowcodeApi: {
   readRequestScope,
   dataSpace:{runtime:{query:runtimeQuery}},
 }}))

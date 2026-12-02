@@ -141,6 +141,50 @@ describe('DataSet command submit helper', () => {
     } finally {proof.mockRestore(); f.dataSet.destroy()}
   })
 
+  it('notifies owner admission immediately before the original submit starts', async () => {
+    const order: string[] = []
+    const f = setup({submit: async row => {order.push('submit'); return row}})
+    const admitted = vi.fn(() => {order.push('admitted')})
+    try {
+      await expect(submitDataSetCommand(f.view, {ServerName: 'admitted'}, {onOwnerAdmitted: admitted}))
+        .resolves.toMatchObject({ServerName: 'admitted'})
+      expect(admitted).toHaveBeenCalledOnce()
+      expect(order).toEqual(['admitted', 'submit'])
+    } finally {f.dataSet.destroy()}
+  })
+
+  it('does not admit the owner when cancellation happens while computing its proof', async () => {
+    const controller = new AbortController()
+    const f = setup()
+    const digest = crypto.subtle.digest.bind(crypto.subtle)
+    const admitted = vi.fn()
+    const proof = vi.spyOn(crypto.subtle, 'digest').mockImplementationOnce(async (algorithm, bytes) => {
+      const result = await digest(algorithm, bytes)
+      controller.abort()
+      return result
+    })
+    try {
+      await expect(submitDataSetCommand(f.view, {ServerName: 'cancelled'}, {
+        signal: controller.signal,
+        onOwnerAdmitted: admitted,
+      })).rejects.toThrow()
+      expect(admitted).not.toHaveBeenCalled()
+      expect(f.submit).not.toHaveBeenCalled()
+    } finally {proof.mockRestore(); f.dataSet.destroy()}
+  })
+
+  it('retains an admitted command as unknown after a lost transport receipt', async () => {
+    const admitted = vi.fn()
+    const f = setup({submit: async () => {throw new TransportFailure('Original receipt lost')}})
+    try {
+      await expect(submitDataSetCommand(f.view, {ServerName: 'unknown'}, {onOwnerAdmitted: admitted}))
+        .rejects.toThrow('Original receipt lost')
+      expect(admitted).toHaveBeenCalledOnce()
+      expect(f.submit).toHaveBeenCalledOnce()
+      expect(f.view.hasUnconfirmedSave).toBe(true)
+    } finally {f.dataSet.destroy()}
+  })
+
   it('keeps an already dispatched result unknown when cancellation accompanies a lost receipt', async () => {
     const controller = new AbortController()
     const f = setup({submit: async () => {controller.abort(); throw new TransportFailure('Original receipt lost')}})

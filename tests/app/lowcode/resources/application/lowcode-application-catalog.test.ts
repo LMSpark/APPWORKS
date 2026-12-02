@@ -2,7 +2,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import { DataSpaceDesignApi, DATA_SPACE_DESIGN_FORM_KEY } from '@/platform-adapters/api'
 import {DataSet} from '@spark-appworks/spark-data'
 import {Request, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
-import {lowcodeApi, lowcodeHttp} from '@/platform-adapters/lowcode-runtime'
+import {lowcodeApi, lowcodeHttp} from '@/platform-adapters/lowcode-http'
 import {installRepositoryScenarioTestFetch} from '../../../../support/helpers/authenticated-lowcode-session'
 import {getFormalModelView, loadLowcodeApplicationCatalog} from '@/platform-adapters/lowcode-application-catalog'
 

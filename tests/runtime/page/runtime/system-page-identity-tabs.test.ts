@@ -9,7 +9,7 @@ import { createDynamicRouter } from '../../../../packages/spark-app/src/router/d
 import { SystemPageIdentityResolver } from '../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-resolver'
 import { setDynamicRouter } from '../../../../packages/spark-app/src/navigation/nav-access'
 import { NAVIGATION_ACTION_REGISTRY_KEY, type NavigationActionRegistry } from '../../../../packages/spark-app/src/navigation/action-registry'
-import { activateLowcodeApplication } from '@/platform-adapters/lowcode-runtime'
+import { activateLowcodeApplication } from '@/platform-adapters/lowcode-application-entry'
 import { ProjectNavigationGuard } from '@/services/project/navigation/project-navigation-guard'
 import App from '../../../../src/App.vue'
 
@@ -61,11 +61,16 @@ afterEach(() => {
   vi.mocked(activateLowcodeApplication).mockReset()
 })
 
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
-  activateLowcodeApplication: vi.fn(), enterLowcodeApplicationCatalog: vi.fn(), hasLowcodeSession: () => true,
+vi.mock('@/platform-adapters/lowcode-http', () => ({
+  hasLowcodeSession: () => true,
   lowcodeApi: { platform: { logout: vi.fn(() => new Promise<void>(() => undefined)),
-    cancelPendingApplicationSelection: vi.fn(), captureAuthenticationScope: () => () => true } }, lowcodeRequestHeaders: () => ({}),
+    cancelPendingApplicationSelection: vi.fn(), captureAuthenticationScope: () => () => true } },
+  lowcodeRequestHeaders: () => ({}),
   readLowcodePrincipal: () => ({ enterpriseName: 'acme', applicationId: 'project', username: 'tester' }),
+}))
+vi.mock('@/platform-adapters/lowcode-application-entry', () => ({
+  activateLowcodeApplication: vi.fn(),
+  enterLowcodeApplicationCatalog: vi.fn(),
 }))
 vi.mock('@/services/project/project-shell', () => ({
   registerShellNavRootListener: () => () => undefined, reloadAndSyncNavigation: vi.fn(),

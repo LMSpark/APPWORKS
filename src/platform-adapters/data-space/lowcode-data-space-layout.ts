@@ -1,5 +1,5 @@
 import * as LowcodePlatform from '@/platform-adapters/api'
-import { lowcodeApi, lowcodeHttp } from '@/platform-adapters/lowcode-runtime'
+import { lowcodeApi, lowcodeHttp } from '@/platform-adapters/lowcode-http'
 const designScenarioId = LowcodePlatform.DATA_SPACE_DESIGN_FORM_KEY
 
 function requireDataSpaceId(value: string): string {

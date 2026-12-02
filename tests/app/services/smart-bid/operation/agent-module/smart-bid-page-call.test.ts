@@ -6,13 +6,15 @@ import ElementPlus from 'element-plus'
 import {readFile} from 'node:fs/promises'
 import {PageRuntimePool} from '../../../../../../packages/spark-app/src/router/page-runtime-pool'
 import {resolve} from 'node:path'
-import {DataSet,DataSpaceQueryContext,DataSpaceQueryTable,bindDataSetCommandSubmit,ensureDataSetResourceView,type DataRow} from '@spark-appworks/spark-data'
+import {DataSet,DataSpaceRuntimeApi,DataSpaceQueryContext,DataSpaceQueryTable,bindDataSetCommandSubmit,ensureDataSetResourceView,type DataRow} from '@spark-appworks/spark-data'
+import {HttpClientBase,type RequestConfig,type HttpResponse} from '@spark-appworks/spark-utils'
 import {PageRuntime,PageTool} from '@spark-appworks/spark-project-model'
 import {Spark,SparkPageRenderer,registerAllRenderers} from '@spark-appworks/spark-component'
 import {preparePublishedSmartBidPageCall} from '@/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/services/smart-bid/content/revision-snapshot-hash'
 import {contentSubmissionScenarioViews} from '@/views/features/application/smart-bid/authoring/model/review/submission/content-submission-scenario-views'
 import {bidFindingsScenarioViews} from '@/views/features/application/smart-bid/collaboration/tasks/bid-findings-scenario-views'
+import {createPageToolPublicationManifest} from '@/services/project/page-tool-publication'
 import type {AiAgentTurnBridgeOptions} from '@/services/ai/ai-turn-bridge'
 import type {AiAgentTurnCallbacks} from '@spark-appworks/spark-ai/agent'
 import * as page19Target from '@/views/features/application/smart-bid/authoring/ui/entry/content-review-target'
@@ -21,7 +23,7 @@ import {prepareConfigurationRelease} from '@/services/smart-bid/content/referenc
 
 const app = 'D8490EC99436A8B9AFDE205BE3153802'
 const state=vi.hoisted(()=>({script:'',sent:false,mode:'',forwarded:vi.fn()}))
-vi.mock('@/platform-adapters/lowcode-runtime',()=>({lowcodeApi:{
+vi.mock('@/platform-adapters/lowcode-http',()=>({lowcodeApi:{
  session:{get:()=>({identity:{userId:'FIXTURE_USER'}})},readRequestScope:()=>({
   token:'FIXTURE_SESSION',headers:{'X-AppId':'D8490EC99436A8B9AFDE205BE3153802'},
  }),
@@ -46,6 +48,17 @@ vi.mock('@/services/ai/ai-turn-bridge',()=>({
  },
 }))
 afterEach(()=>{vi.unstubAllGlobals();state.sent=false;state.forwarded.mockReset()})
+
+
+function captureActionFeedback() {
+  let notify!: () => void
+  const observed = new Promise<void>(resolve => { notify = resolve })
+  const record = (_message: string) => notify()
+  return {
+    observed,
+    messages: {success: vi.fn(record), error: vi.fn(record), warning: vi.fn(), info: vi.fn()},
+  }
+}
 
 const cases=[
  {title:'制件与审定',directory:'authoring/page12',pageId:'smart-bid-authoring-page12',action:'提交签后件登记',success:'签后件登记已提交',operationId:'41',
@@ -105,7 +118,7 @@ it.each(cases.flatMap(page=>['empty','interrupted','mismatched','confirmed'].map
   const previous={...config.global.stubs},stubs={...previous}
   for(const key of ['SparkComponentRenderer','spark-component-renderer','el-button'])delete stubs[key]
   config.global.stubs=stubs
-  const messages={success:vi.fn(),error:vi.fn(),warning:vi.fn(),info:vi.fn()}
+  const {observed,messages}=captureActionFeedback()
   const errors=vi.fn()
   const wrapper=mount(SparkPageRenderer,{attachTo:document.body,props:{pageRuntime:runtime,host,messageService:messages,
    routeSnapshot:{path,fullPath:router.currentRoute.value.fullPath,name:null,params:{},query,hash:''},onError:errors},
@@ -117,7 +130,9 @@ it.each(cases.flatMap(page=>['empty','interrupted','mismatched','confirmed'].map
    const button=wrapper.findAll('button').find(item=>item.text()===page.action)
    if(!button)throw Error('The actual published action button was not rendered')
    await button.trigger('click')
-   await vi.waitFor(()=>expect(messages.success.mock.calls.length+messages.error.mock.calls.length).toBe(1))
+   await observed
+   await flushPromises()
+   expect(messages.success.mock.calls.length+messages.error.mock.calls.length).toBe(1)
    if(mode==='confirmed'){
     expect(submit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({operationId:page.operationId,requestKey:'ORIGINAL'}),expect.anything())
     expect(messages.success).toHaveBeenCalledExactlyOnceWith(page.success)
@@ -304,6 +319,67 @@ it('binds reused page 18 navigation by page identity instead of node title',()=>
  expect(prepared).toMatchObject({scenarioInputs:{SPACE:{projectId:'PROJECT'}}})
 })
 
+const ordinaryPublishedTools=[
+ ['smart-bid-authoring-page14','authoring/page14'],
+ ['smart-bid-knowledge-page16','knowledge/page16'],
+ ['smart-bid-knowledge-page17','knowledge/page17'],
+ ['smart-bid-authoring-page18','authoring/page18'],
+ ['smart-bid-configuration-page19','configuration/page19'],
+] as const
+
+it.each(ordinaryPublishedTools)('opens the ordinary published menu for %s with the blueprint scenario',async(pageId,directory)=>{
+ const scenarioId='D3BBA1F0780056C837AC35E9825CAD5A',nodeId='AUTHORIZED-NODE'
+ const tool={projectId:applicationId,pageId}
+ const path=`/apps/${applicationId}/__page/${nodeId}`
+ const item={id:nodeId,title:'正式工具',itemKind:'page' as const,path,tool,blueprintScenarioId:scenarioId}
+ const router=createRouter({history:createMemoryHistory(),routes:[{path,component:SparkPageRenderer,
+  meta:{type:'config-page',nodeId,pageId,tool,blueprintScenarioId:scenarioId,title:item.title},
+ }]})
+ await router.push(path)
+ const files=await Promise.all((['rule.json','script.js','style.css'] as const).map(async fileName=>({
+  fileName,version:1,text:await readFile(resolve('src/views/features/application/smart-bid',directory,fileName),'utf8'),
+ })))
+ const manifest=await createPageToolPublicationManifest({pageId,files,
+  pagedata:[{scenarioId,version:1,sourceRevision:'scene-v1',text:JSON.stringify({scenarioId,tables:{}})}],
+ })
+ const resolvePageNavigationReceipt=vi.fn(async()=>({state:'READY' as const,files,assertCurrent(){},
+  publication:{manifest,publicationRef:'r=1;s=1;t=1;m=1',assertCurrent(){}},
+ }))
+ const loadScenario=vi.fn(async()=>new DataSet({scenarioId,dataSetName:scenarioId,tables:{}}))
+ const pool=new PageRuntimePool({pageComponent:SparkPageRenderer,preparePageCall:preparePublishedSmartBidPageCall,
+  readPageFile:undefined,resolvePageNavigationReceipt,loadScenario,
+  readNavTree:()=>({title:'投标',childPlacement:'header',items:[item]}),refreshRoutes:async()=>{}})
+ try{
+  const runtime=pool.getPageRuntime(router.currentRoute.value)
+  if(!runtime)throw Error('Missing ordinary SmartBid runtime')
+  await runtime.load()
+  expect(runtime.source).toMatchObject({mode:'published',publicationRef:'r=1;s=1;t=1;m=1'})
+  expect(runtime.call.mainScenarioId).toBe(scenarioId)
+  expect(runtime.call.scenarioInputs).toBeUndefined()
+  expect(resolvePageNavigationReceipt).toHaveBeenCalledExactlyOnceWith({
+   projectId:applicationId,pageId,nodeId,scenarioIds:[scenarioId],mainScenarioId:scenarioId,
+  })
+  expect(loadScenario).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({projectId:applicationId,scenarioId,
+   pagedata:expect.objectContaining({scenarioId,sourceRevision:'scene-v1'}),
+  }))
+  expect(state.sent).toBe(false)
+  expect(state.forwarded).not.toHaveBeenCalled()
+ }finally{pool.disposePageRuntimes()}
+})
+
+it.each(ordinaryPublishedTools)('keeps publication identity and scoped call checks for %s',pageId=>{
+ const published=toolRoute(pageId,'正式工具')
+ const ordinary={...published,query:{}}
+ expect(()=>preparePublishedSmartBidPageCall({...ordinary,meta:{...ordinary.meta,blueprintScenarioId:undefined}}))
+  .toThrow('SMART_BID_PUBLICATION_IDENTITY_REQUIRED')
+ expect(()=>preparePublishedSmartBidPageCall({...ordinary,meta:{...ordinary.meta,programmaticTool:true}}))
+  .toThrow('SMART_BID_PUBLICATION_IDENTITY_CONFLICT')
+ for(const query of [{projectId:'PROJECT'},{scenarioId:'OTHER'},{scenarioId:'SPACE',actorUserId:'OTHER'}]){
+  expect(()=>preparePublishedSmartBidPageCall({...published,query})).toThrow('SMART_BID_PUBLICATION_IDENTITY_CONFLICT')
+ }
+ expect(preparePublishedSmartBidPageCall(published)).toMatchObject({scenarioInputs:{SPACE:{projectId:'PROJECT'}}})
+})
+
 it('opens both authorized Page15 menu nodes as independent ordinary instances',async()=>{
  const pageId='smart-bid-collaboration-page15',scenarioId='SPACE'
  const tool={projectId:applicationId,pageId}
@@ -340,7 +416,9 @@ it('opens both authorized Page15 menu nodes as independent ordinary instances',a
 it.each([
  ['registration','exact'],['recheck','exact'],['registration','empty'],
  ['recheck','foreign-project'],['registration','digest-conflict'],['recheck','hidden-evidence'],
-] as const)('reads the real published Page15 %s button for %s',async (kind,outcome)=>{
+ ['registration','wrong-check'],['recheck','wrong-version'],['registration','wrong-request'],['recheck','empty'],
+ ['registration','incomplete'],['recheck','duplicate'],['registration','hidden-key'],['recheck','query-failure'],['registration','coverage'],
+] as const)('reads the published Page15 %s button through formal query wire for %s',async (kind,outcome)=>{
  const scenarioId='FINDINGS_SPACE',projectId='PROJECT',pageId='smart-bid-collaboration-page15'
  const registration=kind==='registration',requestDigest='a'.repeat(64)
  const nodeId=registration?'2D6E6B35F32B2B478F135FD0E65A6824':'7804AC9D8D2C20019B82E0A745467D20'
@@ -352,23 +430,37 @@ it.each([
   :{projectId,findingId:'FINDING',expectedFindingVersion:'VERSION',requestKey:'REQUEST'}
  const row={...requestContext,id:'RESULT',projectId:outcome==='foreign-project'?'OTHER':projectId,
   requestDigest:outcome==='digest-conflict'?'b'.repeat(64):requestDigest,
-  ...(registration?{findingId:'FINDING'}:{outcome:'CORRECTED',evidenceRef:'EVIDENCE'})}
+  ...(registration?{findingId:outcome==='coverage'?null:'FINDING'}:{outcome:'CORRECTED',evidenceRef:'EVIDENCE'})}
+ if(outcome==='wrong-check') Object.assign(row,{checkRef:'OTHER'})
+ if(outcome==='wrong-version') Object.assign(row,{expectedFindingVersion:'OTHER'})
+ if(outcome==='wrong-request') row.requestKey='OTHER'
  const dataSet=DataSet.fromJson({scenarioId,tables:{CheckFinding:{
   modelBinding:{modelId:'CHECK_FINDING_MODEL',modelName:'CheckFinding'},
   columns:Object.keys(row).map(name=>({name,type:'string',isPrimaryKey:name==='id'})),
   views:{default:{autoLoad:false},[viewName]:bidFindingsScenarioViews('id')[viewName]},
  }}})
  const view=dataSet.getView('CheckFinding',viewName)!
- const source=new DataSpaceQueryTable({scenarioId,metaName:'CheckFinding'})
- const read=vi.fn(async()=>new DataSpaceQueryContext({
-  identity:source.identity,scope:'page15',readScope:()=> 'page15',snapshot:source.applyResult({Result:{
-   primaryKeyField:'id',data:{Count:outcome==='empty'?0:1,Items:outcome==='empty'?[]:[{
-    ...row,lingma_sys_params:{r:[],e:[],h:outcome==='hidden-evidence'?['evidenceRef']:[],m:[],d:false},
-   }]},
-  }}),
- }))
- const save=vi.fn(async()=>{throw Error('UNEXPECTED_FINDING_WRITE')})
- view.bindQueryExecutor({save,executeQuery:read})
+ const dispatched:RequestConfig[]=[]
+ const protectedFields=outcome==='hidden-evidence'?['evidenceRef']:outcome==='hidden-key'?['requestKey']:[]
+ const selected={...row,lingma_sys_key:'fixture-row',lingma_sys_params:{r:[],e:[],h:protectedFields,m:[],d:false}}
+ const requestedRows=outcome==='empty'||outcome==='incomplete'?[]:outcome==='duplicate'?[selected,{...selected,id:'OTHER_RESULT'}]:[selected]
+ const total=outcome==='incomplete'?1:requestedRows.length
+ class CheckFindingHttp extends HttpClientBase {
+  protected override async executeRequest(request:RequestConfig):Promise<HttpResponse<unknown>>{
+   dispatched.push(request)
+   if(request.url!=='/api/DataOperation/GetData')throw Error('UNEXPECTED_FINDING_WRITE')
+   const data=outcome==='query-failure'?{Code:1003,Message:'fixture query failed'}:{Code:200,Result:{primaryKeyField:'id',allowAdd:false,
+    data:{Items:requestedRows,Count:total}}}
+   return {data,status:200,statusText:'OK',headers:{}}
+  }
+ }
+ const http=new CheckFindingHttp({retry:0})
+ const api=new DataSpaceRuntimeApi({http,readScope:()=>({token:'fixture',headers:{'X-AppId':app}})})
+ const table=dataSet.getTable('CheckFinding')!
+ api.bindModelTable(table,{id:'CHECK_FINDING_MODEL',name:'CheckFinding',metaName:'CheckFinding',sourceName:'FixtureFindings',
+  sourceId:'DB',sourceType:'table',primaryKey:'id',businessMain:false,raw:{},fields:Object.keys(row).map((key,order)=>({
+   id:key,modelId:'CHECK_FINDING_MODEL',name:key,canonicalName:key,type:'string',primaryKey:key==='id',description:'',output:true,computed:false,order,orderType:'',raw:{},
+  }))})
  const tool=new PageTool({pageId})
  for(const fileName of ['rule.json','script.js','style.css'] as const){
   tool.hydrateFileText(fileName,await readFile(resolve('src/views/features/application/smart-bid/collaboration/tasks/page15',fileName),'utf8'))
@@ -389,7 +481,10 @@ it.each([
  config.global.stubs=stubs
  registerAllRenderers()
  await runtime.load()
- const alert=vi.fn(async(_text:string,_title?:string)=>undefined),error=vi.fn()
+ let report!:()=>void
+ const feedback=new Promise<void>(resolve=>{report=resolve})
+ const alert=vi.fn(async(_text:string,_title?:string)=>{report()})
+ const error=vi.fn((_message:string)=>{report()})
  const wrapper=mount(SparkPageRenderer,{attachTo:document.body,props:{pageRuntime:runtime,host:entry.createHost(runtime),
   messageService:{success:vi.fn(),error,warning:vi.fn(),info:vi.fn()},confirmService:{alert,confirm:async()=>true},
   routeSnapshot:{path,fullPath:router.currentRoute.value.fullPath,name:null,params:{},query,hash:''}},
@@ -399,19 +494,25 @@ it.each([
   const button=wrapper.findAll('button').find(el=>el.text()===(registration?'回查原问题登记':'回查原复验结果'))
   if(!button)throw Error('MISSING_PAGE15_ORIGINAL_RESULT_BUTTON')
   await button.trigger('click')
-  await vi.waitFor(()=>expect(alert.mock.calls.length+error.mock.calls.length).toBe(1))
-  expect(read).toHaveBeenCalledOnce()
+  await feedback
+  expect(alert.mock.calls.length+error.mock.calls.length).toBe(1)
+  expect(dispatched).toHaveLength(1)
+  const wire=dispatched[0]!
+  expect(wire).toMatchObject({method:'POST',url:'/api/DataOperation/GetData',headers:{'x-FormKey':scenarioId,'X-AppId':app}})
+  expect(wire.data).toMatchObject({Table:[{Name:'CheckFinding',Filter:{Type:'and',Filters:Object.entries(requestContext).map(([Field,Value])=>
+   ({Type:'cond',Field,Operator:'equal',ValueFun:{Type:'GetConstValue',Value}}))},
+   inputParams:expect.arrayContaining([...Object.entries(requestContext).map(([Name,Value])=>({Name,Value})),{Name:'currentUserId',Value:'FIXTURE_USER'}]),
+  }]})
   expect(view.queryContext).toMatchObject(requestContext)
-  if(outcome==='exact'||outcome==='empty'){
+  if(outcome==='exact'||outcome==='empty'||outcome==='coverage'){
    expect(error).not.toHaveBeenCalled()
    expect(JSON.parse(alert.mock.calls[0]?.[0]??'null')).toMatchObject(outcome==='empty'?{state:'UNKNOWN'}
-    :registration?{state:'REGISTERED',registrationRef:'RESULT',findingId:'FINDING'}
+    :registration?{state:'REGISTERED',registrationRef:'RESULT',findingId:outcome==='coverage'?null:'FINDING'}
     :{state:'REGISTERED',recheckRef:'RESULT',outcome:'CORRECTED',evidenceRef:'EVIDENCE'})
   }else{
    expect(alert).not.toHaveBeenCalled()
    expect(error).toHaveBeenCalledOnce()
   }
-  expect(save).not.toHaveBeenCalled()
   expect(state.sent).toBe(false)
   expect(state.forwarded).not.toHaveBeenCalled()
  }finally{wrapper.unmount();runtime.dispose();config.global.stubs=previous}
@@ -651,8 +752,15 @@ it.each((['ENABLE','DISABLE'] as const).flatMap(action =>
   const command=ensureDataSetResourceView({dataSet,tableName:'SmartBidAction',resource,
    columns:[{name:'commandId',primary:true},...['operationId','registrationId','businessInstanceId',
     'runtimeInstanceId','requestKey','prompt','receiptRef'].map(name=>({name})),{name:'inputs',type:'json'}]})
-  const submit=vi.fn(async(row:DataRow)=>({...row,receiptRef:'COMMAND-RECEIPT',
-   ...(mode==='mismatched'?{requestKey:'ANOTHER-REQUEST'}:{})}))
+  let markDispatched!: () => void
+  const dispatched = new Promise<void>(resolve => { markDispatched = resolve })
+  let returnReceipt!: () => void
+  const receiptReady = new Promise<void>(resolve => { returnReceipt = resolve })
+  const submit=vi.fn(async(row:DataRow)=>{
+   markDispatched()
+   await receiptReady
+   return {...row,receiptRef:'COMMAND-RECEIPT',...(mode==='mismatched'?{requestKey:'ANOTHER-REQUEST'}:{})}
+  })
   bindDataSetCommandSubmit(command,{resource,guard:()=>{},createKey:()=>'ORIGINAL-COMMAND',
    inputFields:['operationId','registrationId','businessInstanceId','runtimeInstanceId','requestKey','prompt','inputs'],
    submit,verify:async()=>undefined})
@@ -704,7 +812,7 @@ it.each((['ENABLE','DISABLE'] as const).flatMap(action =>
    await router.isReady()
    for(const key of ['SparkComponentRenderer','spark-component-renderer','el-button'])delete stubs[key]
    config.global.stubs=stubs
-   const messages={success:vi.fn(),error:vi.fn(),warning:vi.fn(),info:vi.fn()},onError=vi.fn()
+   const {observed,messages}=captureActionFeedback(),onError=vi.fn()
    const wrapper=mount(SparkPageRenderer,{attachTo:document.body,props:{pageRuntime:runtime,host,messageService:messages,
     routeSnapshot:{path,fullPath:router.currentRoute.value.fullPath,name:null,params:{},query,hash:''},onError},
     global:{plugins:[router,ElementPlus,Spark.createPlugin()]}})
@@ -715,17 +823,25 @@ it.each((['ENABLE','DISABLE'] as const).flatMap(action =>
    const button=wrapper.findAll('button').find(item=>item.text()===(enabling?'提交启用请求':'提交停用请求'))
    if(!button)throw Error('Missing published Page19 submission button')
    await button.trigger('click')
-   await vi.waitFor(()=>expect(messages.success.mock.calls.length+messages.error.mock.calls.length).toBe(1))
+   if(mode==='confirmed'||mode==='mismatched'){
+    await dispatched
+    expect(submit.mock.calls[0]?.[0]).toMatchObject({operationId,requestKey:'REQUEST',inputs})
+    expect(messages.success).not.toHaveBeenCalled()
+    expect(messages.error).not.toHaveBeenCalled()
+    returnReceipt()
+   }
+   await observed
+   await flushPromises()
+   expect(messages.success.mock.calls.length+messages.error.mock.calls.length).toBe(1)
    expect(state.sent).toBe(true)
    expect(refusedSave).not.toHaveBeenCalled()
    expect(submit).toHaveBeenCalledTimes(mode==='confirmed'||mode==='mismatched'?1:0)
    if(mode==='confirmed'){
-    expect(submit.mock.calls[0]?.[0]).toMatchObject({operationId,requestKey:'REQUEST',inputs})
     expect(messages.success).toHaveBeenCalledExactlyOnceWith(enabling?'配置启用请求已提交':'配置停用请求已提交')
     expect(messages.error).not.toHaveBeenCalled()
    }else{
     expect(messages.success).not.toHaveBeenCalled()
     expect(messages.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(mode==='interrupted'?'回传中断':'原业务回执'))
    }
-  }finally{cleanupMount?.();runtime?.dispose();binding.mockRestore();config.global.stubs=previous}
+  }finally{returnReceipt();cleanupMount?.();runtime?.dispose();binding.mockRestore();config.global.stubs=previous}
  })

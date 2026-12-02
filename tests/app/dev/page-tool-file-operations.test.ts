@@ -6,11 +6,11 @@ import {ProjectWorkspace, ScenarioViewConfig} from '@spark-appworks/spark-projec
 import appConfig from '../../../config/pages/application/project-blueprint/pagedata.json'
 import {LowcodeDataSpaceAssembler} from '../../../src/platform-adapters/data-space/lowcode-data-space-assembler'
 import {createPageFileDirectoryEntryView,createPageFileResourceView,createPagePublicationManifestFileView,createPageToolFileResourceExecutor} from '../../../src/services/project/page-tool-file-dataview'
-import {beginPageToolFileCreation,compensatePageToolFiles,createPageToolFiles,deletePageToolFiles,findPendingPageToolFileHistory,listPageToolFileNames,retainSharedPageToolFiles,type PageFileOperationScope} from '../../../src/services/project/page-tool-file-operations'
-import type {createPageToolFilesIo} from '../../../src/platform-adapters/lowcode-runtime'
+import {beginPageToolFileCreation,compensatePageToolFiles,createPageToolFiles,deletePageToolFiles,findPendingPageToolFileHistory,listPageToolFileNames,preparePageToolFileDeletion,retainSharedPageToolFiles,type PageFileOperationScope} from '../../../src/services/project/page-tool-file-operations'
+import type {createPageToolFilesIo} from '../../../src/platform-adapters/lowcode-page-files'
 
 const storage=vi.hoisted(()=>({io:undefined as unknown}))
-vi.mock('@/platform-adapters/lowcode-runtime',async importOriginal=>({...await importOriginal<typeof import('@/platform-adapters/lowcode-runtime')>(),createPageToolFilesIo:()=>storage.io}))
+vi.mock('@/platform-adapters/lowcode-page-files',async importOriginal=>({...await importOriginal<typeof import('@/platform-adapters/lowcode-page-files')>(),createPageToolFilesIo:()=>storage.io}))
 
 function timeoutAfterAccept():Error{const error=new Error('timeout after accept');error.name='RequestError';Object.assign(error,{config:{url:'/test'}});return error}
 function createScope(files:Map<string,string>,remove:(appId:string,pageId:string,fileName:string)=>Promise<void>):
@@ -764,5 +764,190 @@ describe('tool directory cleanup protects the original working file history',()=
       expect(scope.io.remove).toHaveBeenCalledOnce()
       expect(files.get('PEER/script.js')).toBe('working')
     }finally{scope.dataSet.destroy()}
+  })
+})
+
+describe('tool cleanup accepts delete intent only', () => {
+  it.each(['editor patch', 'dirty update'] as const)('does not upload or delete a working file with an existing %s', async mode => {
+    const files = new Map([['PAGE/rule.json', '[]'], ['PAGE/script.js', 'confirmed'], ['OTHER/script.js', 'other tool']])
+    const original = [...files]
+    const scope = createScope(files, async (_app, page, name) => {files.delete(`${page}/${name}`)})
+    try {
+      const view = createPageFileResourceView({...scope, fileName: 'script.js'})
+      expect((await view.requestRefresh()).success).toBe(true)
+      const row = view.rows[0], id = row && view.getPkKey(row)
+      if (id === undefined) throw new Error('Expected the formal script row')
+      if (mode === 'editor patch') view.updateEditingValue(id, 'text', 'later local change')
+      else await view.editRowById(id, {text: 'later local change'})
+
+      const outcome = await deletePageToolFiles(scope).then(() => 'deleted', error => error)
+      expect(scope.io.upload).not.toHaveBeenCalled()
+      expect(scope.io.remove).not.toHaveBeenCalled()
+      expect([...files]).toEqual(original)
+      expect(view.getEditingRow(id)?.['text']).toBe('later local change')
+      expect(outcome).toMatchObject({message: expect.stringContaining('PAGE_TOOL_FILE_PENDING')})
+
+      view.discardPendingChanges([id])
+      await deletePageToolFiles(scope)
+      expect(vi.mocked(scope.io.remove).mock.calls).toEqual([['APP','PAGE','rule.json'], ['APP','PAGE','script.js']])
+      expect(await listPageToolFileNames(scope)).toEqual([])
+      expect(files.get('OTHER/script.js')).toBe('other tool')
+    } finally {scope.dataSet.destroy()}
+  })
+
+  it('rechecks the working file drafts after the directory read and before unlink', async () => {
+    const files = new Map([['PAGE/script.js', 'confirmed']])
+    const scope = createScope(files, async () => {throw new Error('Unexpected removal during preflight')})
+    try {
+      const view = createPageFileResourceView({...scope, fileName: 'script.js'})
+      await view.requestRefresh()
+      const row = view.rows[0], id = row && view.getPkKey(row)
+      if (id === undefined) throw new Error('Expected the formal script row')
+      vi.mocked(scope.io.list).mockImplementationOnce(async () => {
+        view.updateEditingValue(id, 'text', 'draft added while reading directory')
+        return ['script.js']
+      })
+      const outcome = await preparePageToolFileDeletion(scope).then(() => 'ready', error => error)
+      expect(scope.io.upload).not.toHaveBeenCalled()
+      expect(scope.io.remove).not.toHaveBeenCalled()
+      expect(view.getEditingRow(id)?.['text']).toBe('draft added while reading directory')
+      expect(outcome).toMatchObject({message: expect.stringContaining('PAGE_TOOL_FILE_PENDING')})
+    } finally {scope.dataSet.destroy()}
+  })
+
+  it('keeps unapplied local content and the remaining compensation targets', async () => {
+    const files = new Map<string,string>()
+    const scope = createScope(files, async (_app, page, name) => {files.delete(`${page}/${name}`)})
+    try {
+      const creation = beginPageToolFileCreation(scope)
+      await createPageToolFiles(scope, creation)
+      const view = createPageFileResourceView({...scope, fileName: 'script.js'})
+      const id = creation.created.get('script.js')
+      if (id === undefined) throw new Error('Expected the confirmed original script')
+      const original = [...files]
+      const originalTargets = [...creation.created]
+      view.updateEditingValue(id, 'text', 'local script after creation')
+      vi.mocked(scope.io.upload).mockClear()
+
+      const outcome = await compensatePageToolFiles(scope, creation).then(() => 'compensated', error => error)
+      expect(scope.io.upload).not.toHaveBeenCalled()
+      expect(scope.io.remove).not.toHaveBeenCalled()
+      expect([...files]).toEqual(original)
+      expect([...creation.created]).toEqual(originalTargets)
+      expect(view.getEditingRow(id)?.['text']).toBe('local script after creation')
+      expect(outcome).toMatchObject({message: expect.stringContaining('PAGE_TOOL_FILE_PENDING')})
+
+      view.discardPendingChanges([id])
+      await compensatePageToolFiles(scope, creation)
+      expect(scope.io.remove).toHaveBeenCalledTimes(3)
+      expect(await listPageToolFileNames(scope)).toEqual([])
+    } finally {scope.dataSet.destroy()}
+  })
+
+  it('stops before a later draft while keeping the first confirmed removal', async () => {
+    const files = new Map([['PAGE/rule.json', '[]'], ['PAGE/script.js', 'confirmed']])
+    const scope = createScope(files, async (_app, page, name) => {files.delete(`${page}/${name}`)})
+    try {
+      const script = createPageFileResourceView({...scope, fileName: 'script.js'})
+      await script.requestRefresh()
+      const row = script.rows[0], id = row && script.getPkKey(row)
+      if (id === undefined) throw new Error('Expected the formal script row')
+      vi.mocked(scope.io.remove).mockImplementationOnce(async (_app, page, name) => {
+        files.delete(`${page}/${name}`)
+        script.updateEditingValue(id, 'text', 'draft after the first dispatch')
+      })
+      const result = await deletePageToolFiles(scope).then(() => 'deleted', error => error)
+      expect(scope.io.upload).not.toHaveBeenCalled()
+      expect(scope.io.remove).toHaveBeenCalledExactlyOnceWith('APP','PAGE','rule.json')
+      expect(files.get('PAGE/script.js')).toBe('confirmed')
+      expect(script.getEditingRow(id)?.['text']).toBe('draft after the first dispatch')
+      expect(result).toMatchObject({message: expect.stringContaining('PAGE_TOOL_FILE_PENDING')})
+
+      script.discardPendingChanges([id])
+      await deletePageToolFiles(scope)
+      expect(scope.io.remove).toHaveBeenCalledTimes(2)
+      scope.dataSet.destroy()
+      const reopened = createScope(files, async () => {throw new Error('Unexpected removal on reopen')})
+      try {
+        expect(await listPageToolFileNames(reopened)).toEqual([])
+        expect(reopened.io.upload).not.toHaveBeenCalled()
+        expect(reopened.io.remove).not.toHaveBeenCalled()
+      } finally {reopened.dataSet.destroy()}
+    } finally {scope.dataSet.destroy()}
+  })
+
+
+  it('leaves an unknown body upload to the original save action', async () => {
+    const files = new Map([['PAGE/script.js','confirmed']])
+    const scope = createScope(files, async (_app, page, name) => {files.delete(`${page}/${name}`)})
+    try {
+      const script = createPageFileResourceView({...scope,fileName:'script.js'})
+      await script.requestRefresh()
+      const row = script.rows[0], id = row && script.getPkKey(row)
+      if (id === undefined) throw new Error('Expected the original script')
+      script.updateEditingValue(id,'text','accepted body')
+      vi.mocked(scope.io.upload).mockImplementationOnce(async ({pageId,fileName,text}) => {
+        files.set(`${pageId}/${fileName}`,text)
+        throw timeoutAfterAccept()
+      })
+      await expect(scope.dataSet.saveChanges({views:[{tableName:'ProjectToolFile',viewId:script.viewId,ids:[id]}]}))
+        .rejects.toThrow('timeout after accept')
+      expect(script.hasUnconfirmedSave).toBe(true)
+      const original = scope.dataSet.saveJournal, save = vi.spyOn(scope.dataSet,'saveChanges')
+      const result = await deletePageToolFiles(scope).then(() => 'deleted', error => error)
+      expect(save).not.toHaveBeenCalled()
+      expect(scope.io.upload).toHaveBeenCalledOnce()
+      expect(scope.io.remove).not.toHaveBeenCalled()
+      expect(scope.dataSet.saveJournal).toMatchObject({batchId:original.batchId,views:[{state:'unknown'}]})
+      expect(result).toMatchObject({message:expect.stringContaining('PAGE_TOOL_FILE_PENDING')})
+      expect(files.get('PAGE/script.js')).toBe('accepted body')
+    } finally {scope.dataSet.destroy()}
+  })
+
+  it('verifies a previously dispatched deletion before stopping for a later sibling draft', async () => {
+    const files = new Map([['PAGE/rule.json','[]'],['PAGE/script.js','confirmed']])
+    const scope = createScope(files, async (_app, page, name) => {files.delete(`${page}/${name}`)})
+    try {
+      const script = createPageFileResourceView({...scope,fileName:'script.js'})
+      await script.requestRefresh()
+      const row = script.rows[0], id = row && script.getPkKey(row)
+      if (id === undefined) throw new Error('Expected the original script')
+      vi.mocked(scope.io.remove).mockImplementationOnce(async (_app, page, name) => {
+        files.delete(`${page}/${name}`)
+        throw timeoutAfterAccept()
+      })
+      await expect(deletePageToolFiles(scope)).rejects.toThrow('timeout after accept')
+      const batchId = scope.dataSet.saveJournal.batchId
+      script.updateEditingValue(id,'text','draft after receipt loss')
+      const settle = vi.spyOn(scope.dataSet,'verifySaveJournal'), save = vi.spyOn(scope.dataSet,'saveChanges')
+      const result = await deletePageToolFiles(scope).then(() => 'deleted', error => error)
+
+      expect(settle).toHaveBeenCalledOnce()
+      expect(save).not.toHaveBeenCalled()
+      expect(scope.io.remove).toHaveBeenCalledExactlyOnceWith('APP','PAGE','rule.json')
+      expect(scope.io.upload).not.toHaveBeenCalled()
+      expect(scope.dataSet.saveJournal).toMatchObject({batchId,views:[{state:'applied'}]})
+      expect(files.get('PAGE/script.js')).toBe('confirmed')
+      expect(script.getEditingRow(id)?.['text']).toBe('draft after receipt loss')
+      expect(result).toMatchObject({message:expect.stringContaining('PAGE_TOOL_FILE_PENDING')})
+    } finally {scope.dataSet.destroy()}
+  })
+
+  it('continues a valid cleanup when a different tool keeps a draft', async () => {
+    const files = new Map([['PAGE/rule.json', '[]'], ['OTHER/script.js', 'other confirmed']])
+    const scope = createScope(files, async (_app, page, name) => {files.delete(`${page}/${name}`)})
+    try {
+      const other = createPageFileResourceView({...scope, pageId: 'OTHER', fileName: 'script.js'})
+      await other.requestRefresh()
+      const row = other.rows[0], id = row && other.getPkKey(row)
+      if (id === undefined) throw new Error('Expected a formal script row')
+      other.updateEditingValue(id, 'text', 'other draft')
+
+      await deletePageToolFiles(scope)
+      expect(scope.io.upload).not.toHaveBeenCalled()
+      expect(scope.io.remove).toHaveBeenCalledExactlyOnceWith('APP','PAGE','rule.json')
+      expect(other.getEditingRow(id)?.['text']).toBe('other draft')
+      expect(files.get('OTHER/script.js')).toBe('other confirmed')
+    } finally {scope.dataSet.destroy()}
   })
 })

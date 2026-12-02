@@ -9,7 +9,7 @@ import {buildFormalModels} from '../../catalog/structured-config-catalog.fixture
 import {ApiBackend} from '../../../api-provider/api-provider.fixture'
 
 const auth = vi.hoisted(() => ({userId: 'USER', applicationId: 'APP'}))
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({readLowcodePrincipal: () => auth.userId ? {...auth} : null}))
+vi.mock('@/platform-adapters/lowcode-http', () => ({readLowcodePrincipal: () => auth.userId ? {...auth} : null}))
 const dataSets: DataSet[] = []
 afterEach(() => {dataSets.splice(0).forEach(ds => ds.destroy()); auth.userId = 'USER'; vi.useRealTimers()})
 

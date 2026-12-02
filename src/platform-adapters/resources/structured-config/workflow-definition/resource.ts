@@ -2,7 +2,7 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/resource
  */
 import type {DataSet} from '@spark-appworks/spark-data'
-import {lowcodeApi} from '../../../lowcode-runtime'
+import {lowcodeApi} from '../../../lowcode-http'
 import {loadLowcodeRuntimeScenario} from '../../../data-space/lowcode-data-space-runtime'
 
 export class LowcodeWorkflowDefinition {

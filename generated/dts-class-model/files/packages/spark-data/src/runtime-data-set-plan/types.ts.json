@@ -21,7 +21,8 @@
       "RuntimeDataSetPlanViewFieldDisplay",
       "RuntimeDataSetPlanViewField",
       "RuntimeDataSetPlanRelation",
-      "RuntimeDataSetPlanFile"
+      "RuntimeDataSetPlanFile",
+      "RuntimeDataSetPlanPersistStatus"
     ]
   },
   "$defs": {
@@ -1006,9 +1007,20 @@
         "linkage"
       ],
       "additionalProperties": false
+    },
+    "RuntimeDataSetPlanPersistStatus": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "RuntimeDataSetPlanPersistStatus",
+      "enum": [
+        "idle",
+        "unknown",
+        "pending",
+        "deferred",
+        "retry"
+      ]
     }
   },
-  "generatedAt": "2026-11-28T09:03:57.213Z",
+  "generatedAt": "2026-12-02T06:57:55.651Z",
   "models": {
     "RuntimeDataSetPlanResource": {
       "name": "RuntimeDataSetPlanResource",
@@ -1900,6 +1912,37 @@
             }
           ]
         }
+      }
+    },
+    "RuntimeDataSetPlanPersistStatus": {
+      "name": "RuntimeDataSetPlanPersistStatus",
+      "jsdoc": "运行数据集计划持久化的当前状态；由 spark-data 统一定义，页面与设计会话只引用。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "'idle' | 'unknown' | 'pending' | 'deferred' | 'retry'",
+        "declarationRelations": [
+          {
+            "kind": "union",
+            "typeText": "'idle'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'unknown'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'pending'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'deferred'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'retry'"
+          }
+        ],
+        "members": {}
       }
     }
   }

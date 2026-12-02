@@ -30,7 +30,7 @@ vi.mock('element-plus', async importOriginal => {
   const original = await importOriginal<typeof import('element-plus')>()
   return {...original, ElMessageBox: {...original.ElMessageBox, confirm: confirmBox}}
 })
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return api.current.state.http},
   lowcodeApi: {readRequestScope: (...args: unknown[]) => api.current.service.readRequestScope(...args),
     dataSpace: {get design() {return api.current.service}, get runtime() {return api.current.state.runtime}}},
@@ -38,6 +38,8 @@ vi.mock('@/platform-adapters/lowcode-runtime', () => ({
     uploadWorkingText: async () => {throw new Error('API provider page fixture must not upload scenario files')},
     uploadTextVersion: async () => {throw new Error('API provider page fixture must not upload scenario versions')},
   },
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {readScope: () => 'scope', readText: async (id: string) => pagedata[id] ?? null,
     writeText: async () => {throw new Error('pages must not write scenario files')}}}),
 }))
@@ -463,6 +465,60 @@ describe('external API pages assembled through the standard scenario entry', () 
       expect(f.http.saves).toEqual([])
     },
   )
+  it.each([
+    {tab: '调用输出', action: '调用', requestType: 'Body', failure: 'malformed'},
+    {tab: '输出内容', action: '重新设置输出', requestType: 'FormData', failure: 'malformed'},
+    {tab: '调用输出', action: '调用', requestType: 'FormData', failure: 'gateway'},
+    {tab: '输出内容', action: '重新设置输出', requestType: 'Body', failure: 'gateway'},
+  ])('keeps the original receipt unknown for $requestType $action ($failure)', async ({tab, action, requestType, failure}) => {
+    const original = records('Base_DataServiceInterface').find(row => row['rowid'] === 'I1')
+    if (!original) throw Error('缺少登记接口原键')
+    original['RequestType'] = requestType
+    const f = await interfaceFixture()
+    f.select('I1')
+    const inputs = f.ds.getView('_Base_ParamList')!
+    const outputs = f.ds.getView('Base_TblField')!
+    const calls = f.ds.getView('InterfaceCallRequest')!
+    await vi.waitFor(() => expect(inputs.rows).toHaveLength(1))
+    await f.tab(tab)
+    if (tab === '输出内容') await vi.waitFor(() => expect(outputs.rows).toHaveLength(1))
+    const initialOutput = outputs.rows.map(row => row['enname'])
+    f.http.invocationResult = {unprovenOutput: 'response fixture'}
+    const disconnect = f.http.interceptors.response.use({
+      onResponse: response => {
+        if (!isRecord(response.data) || !isRecord(response.data['Result']) || !Object.hasOwn(response.data['Result'], 'unprovenOutput')) return response
+        if (failure === 'malformed') {
+          Object.assign(response.data, {Code: '200'})
+          return response
+        }
+        throw Object.assign(new Error('HTTP 502 after dispatch'), {
+          name: 'RequestError', status: 502, config: f.http.invocations[0], response: response.data,
+        })
+      },
+    })
+    try {
+      await button(f.wrapper, action)!.trigger('click')
+      await vi.waitFor(() => expect(f.http.invocations).toHaveLength(1))
+      await flushPromises()
+      await vi.waitFor(() => expect(calls.mutating).toBe(false))
+      await flushPromises()
+      expect(f.http.invocations[0]?.url).toBe(`/api/dataInterface/callApi/${requestType}`)
+      expect(calls.hasUnconfirmedSave).toBe(true)
+      const journal = f.ds.saveJournal
+      expect(journal.views).toMatchObject([{tableName: 'InterfaceCallRequest', state: 'unknown'}])
+      expect(journal.views[0]?.ids).toEqual(calls.rows.map(row => calls.getPkKey(row)))
+      expect(calls.currentRow?.['result']).toBeFalsy()
+      expect(outputs.rows.map(row => row['enname'])).toEqual(initialOutput)
+      expect(outputs.dirtyTracking.hasPendingChanges()).toBe(false)
+      await vi.waitFor(() => expect(button(f.wrapper, action)?.attributes('disabled')).toBeDefined())
+      await button(f.wrapper, action)!.trigger('click')
+      await flushPromises()
+      expect(f.http.invocations).toHaveLength(1)
+      expect(f.ds.saveJournal.batchId).toBe(journal.batchId)
+      expect(f.http.saves).toHaveLength(0)
+    } finally {disconnect()}
+  })
+
   it('lets the user abandon an unknown external call without clearing the input draft or resending it',async()=>{
     const f=await interfaceFixture()
     f.select('I1');await flushPromises()

@@ -73,14 +73,45 @@ async function commitFileView(input:PageFileOperationScope,view:DataView,id?:str
   if(view.hasUnconfirmedSave)throw new Error('PAGE_TOOL_FILE_UNKNOWN: 文件 DataView 回执仍待核验')
   return result.data
 }
-async function settleFileView(input:PageFileOperationScope,view:DataView):Promise<void>{
-  if(view.hasUnconfirmedSave||view.dirtyTracking.hasPendingChanges()||view.hasEditingChanges())await commitFileView(input,view)
-  if(view.hasUnconfirmedSave)throw new Error('PAGE_TOOL_FILE_UNKNOWN: 文件 DataView 原回执仍待核验')
+function assertFileHasNoPendingBodyChanges(view:DataView):void{
+  const tracking=view.dirtyTracking
+  if(view.mutating||view.hasEditingChanges()||tracking.isDirty()||tracking.pendingCreateIds.size>0
+    ||view.hasUnconfirmedSave&&tracking.pendingDeleteIds.size===0){
+    throw new Error(`PAGE_TOOL_FILE_PENDING: 工作文件 ${String(view.queryContext['fileName'])} 仍有本地改动或原提交待核`)
+  }
+}
+function assertWorkingFilesHaveNoPendingBodyChanges(input:PageFileOperationScope,names:Iterable<string>):void{
+  for(const name of names){
+    const view=input.dataSet.getView(TABLE,pageFileResourceViewId(input.pageId,name))
+    if(view)assertFileHasNoPendingBodyChanges(view)
+  }
+}
+async function settleFileDeletion(input:PageFileOperationScope,view:DataView):Promise<void>{
+  assertFileHasNoPendingBodyChanges(view)
+  const deletedIds=view.dirtyTracking.pendingDeleteIds
+  if(view.hasUnconfirmedSave){
+    const journal=input.dataSet.saveJournal
+    const [entry]=journal.views
+    const id=entry?.ids[0]
+    if(journal.batchId===null||journal.views.length!==1||entry?.tableName!==TABLE||entry.viewId!==view.viewId
+      ||entry.state!=='unknown'||entry.ids.length!==1||id===undefined||deletedIds.size!==1||!deletedIds.has(id)){
+      throw new Error('PAGE_TOOL_FILE_DELETE_RECOVERY: 原文件删除批次或行身份不匹配')
+    }
+    const recovered=await input.dataSet.verifySaveJournal()
+    assertPageTarget(input)
+    if(recovered.batchId!==journal.batchId||recovered.views[0]?.state!=='applied'||view.hasUnconfirmedSaveFor([id])){
+      throw new Error('PAGE_TOOL_FILE_UNKNOWN: 文件 DataView 原回执仍待核验')
+    }
+    return
+  }
+  if(deletedIds.size>0)await commitFileView(input,view)
 }
 async function deleteFileRecord(input:PageFileOperationScope,view:DataView,id:string|number):Promise<void>{
-  assertPageToolFileDeletionReady(input)
+  assertFileDeletionPrerequisites(input)
+  assertFileHasNoPendingBodyChanges(view)
   await view.removeRow(id)
-  assertPageToolFileDeletionReady(input)
+  assertFileDeletionPrerequisites(input)
+  assertFileHasNoPendingBodyChanges(view)
   if(!view.dirtyTracking.isPendingDelete(id))throw new Error('PAGE_TOOL_FILE_DELETE: 未暂存原文件删除')
   // Keep the original deletion journal available to directory resume and shared-tool retention.
   const receipt=await commitFileView(input,view,id)
@@ -94,10 +125,10 @@ async function deleteFileRecord(input:PageFileOperationScope,view:DataView,id:st
 function rowFor(view:DataView,pageId:string,fileName:string){
   return view.rows.find(row=>row['pageId']===pageId&&row['fileName']===fileName)
 }
-async function loadSettledFileView(input:PageFileOperationScope,fileName:string):Promise<DataView>{
+async function loadFileForDeletion(input:PageFileOperationScope,fileName:string):Promise<DataView>{
   assertPageTarget(input)
   const view=fileView(input,fileName)
-  await settleFileView(input,view)
+  await settleFileDeletion(input,view)
   assertPageTarget(input)
   view.queryContext={...view.queryContext,pageId:input.pageId,fileName,versionId:''}
   await view.refresh()
@@ -203,8 +234,9 @@ export async function compensatePageToolFiles(input:PageFileOperationScope,creat
   await settleFileCreate(input,creation)
   const texts=defaults(input.pageId)
   for(const [fileName,id]of creation.created){
-    assertPageToolFileDeletionReady(input)
-    const view=await loadSettledFileView(input,fileName)
+    assertFileDeletionPrerequisites(input)
+    assertWorkingFilesHaveNoPendingBodyChanges(input,creation.created.keys())
+    const view=await loadFileForDeletion(input,fileName)
     assertFileCreateTarget(input,creation)
     const row=rowFor(view,input.pageId,fileName)
     if(row?.['text']===texts[fileName]&&view.getPkKey(row)===id){
@@ -225,8 +257,7 @@ export function findPendingPageToolFileHistory(dataSet:DataSet,target?:Pick<Page
   return undefined
 }
 
-/** Verify the mounted tool's current working file states without creating or rebinding a view. */
-export function assertPageToolFileDeletionReady(input:PageFileOperationScope):void{
+function assertFileDeletionPrerequisites(input:PageFileOperationScope):void{
   assertPageTarget(input)
   const manifest=input.dataSet.getView(TABLE,pageFileResourceViewId(input.pageId,'publication-manifest.json'))
   if(manifest&&(manifest.mutating||manifest.hasUnconfirmedSave||manifest.hasEditingChanges()||manifest.dirtyTracking.hasPendingChanges())){
@@ -234,6 +265,12 @@ export function assertPageToolFileDeletionReady(input:PageFileOperationScope):vo
   }
   const fileName=findPendingPageToolFileHistory(input.dataSet,input)
   if(fileName!==undefined)throw new Error(`PAGE_TOOL_FILE_PENDING: 工作文件 ${fileName} 的原快照仍在提交或待核`)
+}
+
+/** Verify the mounted tool's current working file states without creating or rebinding a view. */
+export function assertPageToolFileDeletionReady(input:PageFileOperationScope):void{
+  assertFileDeletionPrerequisites(input)
+  assertWorkingFilesHaveNoPendingBodyChanges(input,FILES)
 }
 
 /** 在提交蓝图节点删除前核工作清单状态和正式文件目录，原保存与历史回执沿各自入口核验。 */
@@ -287,18 +324,21 @@ export async function retainSharedPageToolFiles(input:PageFileOperationScope):Pr
 
 /** Delete every basename returned by the formal file-directory view, including snapshots and extra files. */
 export async function deletePageToolFiles(input:PageFileOperationScope):Promise<void>{
-  assertPageToolFileDeletionReady(input)
+  assertFileDeletionPrerequisites(input)
   await settleDetachedFileDeletes(input)
   const table=input.dataSet.getTable(TABLE)
   if(!table)throw new Error('PAGE_TOOL_FILE_MAPPING: 正式 ProjectToolFile DataTable 缺失')
   for(const view of table.viewList){
-    if(view.queryContext['pageId']===input.pageId&&view.hasUnconfirmedSave)await settleFileView(input,view)
+    const context=view.queryContext
+    if(context['appId']===input.appId&&context['pageId']===input.pageId
+      &&context['versionId']===''&&view.hasUnconfirmedSave)await settleFileDeletion(input,view)
   }
+  assertPageToolFileDeletionReady(input)
   const names=await listPageToolFileNames(input)
   assertPageToolFileDeletionReady(input)
   for(const fileName of names){
-    assertPageTarget(input)
-    const view=await loadSettledFileView(input,fileName)
+    assertPageToolFileDeletionReady(input)
+    const view=await loadFileForDeletion(input,fileName)
     assertPageTarget(input)
     const row=rowFor(view,input.pageId,fileName)
     if(!row)continue

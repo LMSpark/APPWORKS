@@ -9,7 +9,7 @@ import type { LowcodeApplicationSelectionReceipt } from '@/platform-adapters/api
 import { createDynamicRouter } from '../../../../packages/spark-app/src/router/dynamic'
 import { setDynamicRouter } from '../../../../packages/spark-app/src/navigation/nav-access'
 import { ProjectNavigationGuard } from '@/services/project/navigation/project-navigation-guard'
-import { activateLowcodeApplication, enterLowcodeApplicationCatalog } from '@/platform-adapters/lowcode-runtime'
+import { activateLowcodeApplication, enterLowcodeApplicationCatalog } from '@/platform-adapters/lowcode-application-entry'
 
 type GuardPrincipal = { enterpriseName: string; applicationId: string | null }
 type GuardTestState = {
@@ -42,14 +42,16 @@ const testState = vi.hoisted((): GuardTestState => ({
   },
 }))
 
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeApi: { platform: { captureAuthenticationScope: () => () => testState.loggedIn, cancelPendingApplicationSelection: () => testState.cancelPendingSelection() } },
+  hasLowcodeSession: () => testState.loggedIn,
+  readLowcodePrincipal: () => testState.principal,
+}))
+vi.mock('@/platform-adapters/lowcode-application-entry', () => ({
   activateLowcodeApplication: vi.fn(async (applicationId: string, signal?: AbortSignal, beforeCommit?: () => void) => {
     return testState.activation(applicationId, signal, beforeCommit)
   }),
   enterLowcodeApplicationCatalog: vi.fn(() => testState.catalog()),
-  hasLowcodeSession: () => testState.loggedIn,
-  readLowcodePrincipal: () => testState.principal,
 }))
 
 const page = defineComponent({ setup: () => () => h('div', 'page') })

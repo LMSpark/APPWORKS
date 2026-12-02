@@ -1,10 +1,14 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { computed, defineComponent, ref, shallowRef } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DataSet, type DataRow } from '@spark-appworks/spark-data'
 import DevFileEditor from '@/views/features/application/application-function-management/ui/page-design/DevFileEditor.vue'
 import {LOWCODE_FILE_RESOURCE_REGISTRY} from '@/platform-adapters/resources/repository/file-resource-registry'
+import {ProjectToolVersionResource} from '@/platform-adapters/resources/repository/project-tool-version-resource'
 
-const fixture = vi.hoisted(() => ({ save: vi.fn(), refresh: vi.fn(), sparkProvide: vi.fn(), sparkRemove: vi.fn(), buttonMountIds: [] as number[], text: 'saved file contents' }))
+const fixture = vi.hoisted(() => ({ save: vi.fn(), refresh: vi.fn(), sparkProvide: vi.fn(), sparkRemove: vi.fn(), buttonMountIds: [] as number[], text: 'saved file contents', versionRow: (): DataRow | undefined => undefined }))
+const versionDataSets: DataSet[] = []
+afterEach(() => { versionDataSets.splice(0).forEach(dataSet => dataSet.destroy()) })
 vi.mock('@/services/project-model-artifacts', () => ({ createRuleJsonSchema: () => ({}), createRuleTreePolicy: () => ({}) }))
 vi.mock('@/views/features/application/application-function-management/ui/page-design/useDevFileEditor', () => ({
   useDevFileEditor: (state: { dirty: ReturnType<typeof ref<boolean>> }) => ({
@@ -13,7 +17,7 @@ vi.mock('@/views/features/application/application-function-management/ui/page-de
   }),
 }))
 vi.mock('@spark-appworks/spark-component', async () => {
-  const {defineComponent, getCurrentInstance, h} = await import('vue')
+  const {defineComponent, getCurrentInstance, h, reactive} = await import('vue')
   const passive = (name: string) => defineComponent({name, setup(_, {slots}) {return () => h('div', slots['default']?.())}})
   const button = defineComponent({name: 'RendererButton', props: {label: String, disabled: Boolean, dataViewKey: String}, emits: ['click'],
     setup(props, {emit}) { fixture.buttonMountIds.push(getCurrentInstance()?.uid ?? -1); return () => h('button', {disabled: props.disabled, onClick: () => emit('click')}, props.label)}})
@@ -28,9 +32,10 @@ vi.mock('@spark-appworks/spark-component', async () => {
     DisplayAlert: defineComponent({name: 'DisplayAlert', props: {description: String}, setup(props) {return () => h('p', props.description)}}),
     DisplayEmpty: defineComponent({name: 'DisplayEmpty', props: {description: String}, setup(props) {return () => h('p', props.description)}}),
     RendererTable: defineComponent({name: 'RendererTable', props: {dataViewKey: String, actions: Object}, setup(props, {slots}) { return () => h('div', {class: 'bound-table'}, [
-      h('button', {onClick: () => (props.actions as {children: {props: {onClick: (row: unknown) => void}}[]})['children'][0]?.props.onClick({
-        versionKey:'["page-A","script.js",2]',pageId:'page-A',fileName:'script.js',version:2,snapshotFileName:'2__script.js',
-      })}, '恢复'), slots['default']?.(),
+      h('button', {onClick: () => {
+        const row = fixture.versionRow()
+        if (row) (props.actions as {children: {props: {onClick: (row: DataRow) => void}}[]})['children'][0]?.props.onClick(reactive(row))
+      }}, '恢复'), slots['default']?.(),
     ]) }}),
     FieldText: defineComponent({name: 'FieldText', props: {dataMember: String, dataField: String, label: String, displayFormatter: Function}, template: '<span>{{ label }}</span>'}),
   }
@@ -49,18 +54,33 @@ function deferred<T>() {
 }
 
 function setup(hasFormalVersionBinding = true, activeFile: 'script.js' | 'style.css' = 'script.js', showTabs = false) {
-  const rows = [{versionKey: '["page-A","script.js",2]', pageId: 'page-A', fileName: 'script.js', version: 2, snapshotFileName: '2__script.js', lastModified: null}]
-  const view = {queryContext: {}, rows, loadingError: null, refresh: vi.fn().mockResolvedValue(undefined), deleteActionState: () => 'disabled'}
   const versionResource = LOWCODE_FILE_RESOURCE_REGISTRY.find(item => item.tableName === 'ProjectToolVersion')
-  const dataSet = {scenarioId: '7AB874097A1E8711A42FD845939A6E05', getView: vi.fn((tableName: string) =>
-    hasFormalVersionBinding && versionResource?.tableName === tableName ? view : undefined)}
+  if (!versionResource) throw new Error('缺少正式版本目录资源')
+  const scenarioId = '7AB874097A1E8711A42FD845939A6E05'
+  const resource = {resourceType: 'file' as const, resourceId: versionResource.resourceId}
+  const versions = DataSet.fromJson({scenarioId, tables: {ProjectToolVersion: {
+    ...resource, columns: versionResource.columns, views: versionResource.views,
+  }}})
+  versionDataSets.push(versions)
+  const view = versions.getView('ProjectToolVersion', 'default')
+  if (!view) throw new Error('缺少正式版本目录视图')
+  const listFileVersions = vi.fn().mockResolvedValue([{version: 2, fileName: `2__${activeFile}`, lastModified: null}])
+  view.bindQueryExecutor(new ProjectToolVersionResource({applicationId: 'project-A', api: {listFileVersions}, assertCurrent: () => {}}), {resource})
+  fixture.versionRow = () => view.rows[0]
+  const refreshVersions = vi.spyOn(view, 'refresh')
+  const dataSet = {scenarioId, getView: vi.fn((tableName: string) =>
+    hasFormalVersionBinding && versionResource.tableName === tableName ? view : undefined)}
   const fileDataSet = dataSet
   const fileRow:{id:string;pageId:string;fileName:string;text:string}={id:'file-A',pageId:'page-A',fileName:activeFile,text:fixture.text}
   const fileView={tableName:'ProjectToolFile',viewId:`page-page-A-${activeFile}`,dataSet:fileDataSet,rows:[fileRow],get currentRow(){return this.rows[0]??null},hasUnconfirmedSave:false,dirtyTracking:{hasPendingChanges:()=>false},getPkKey:()=>undefined,createSourceVersion:vi.fn().mockResolvedValue({state:'confirmed',version:1,fileName:'1__script.js',message:null}),acknowledgeSourceHistoryAttempt:vi.fn()}
   let currentFileView = fileView
   const fileViews=new Map([[`page-A/${activeFile}`,fileView]])
   const runtime = {instanceId: 'runtime-A', isLoaded: true, getDataSet: vi.fn((_scenarioId: string) => fileDataSet),
-    resolveView: vi.fn((key: string) => key === `${fileDataSet.scenarioId}@ProjectToolFile@${currentFileView.viewId}` ? currentFileView : undefined)}
+    resolveView: vi.fn((key: string) => {
+      if (key === `${scenarioId}@ProjectToolVersion@default` && hasFormalVersionBinding) return view
+      if (key === `${scenarioId}@ProjectToolFile@${currentFileView.viewId}`) return currentFileView
+      return undefined
+    })}
   const state = {
     activePageId: ref('page-A'), projectId: 'project-A', dirty: ref(false), pageDataError: ref(null), pageIoBusy: ref(false),
     restoredText: ref(fixture.text),
@@ -95,7 +115,7 @@ function setup(hasFormalVersionBinding = true, activeFile: 'script.js' | 'style.
     if (!button) throw new Error(`按钮缺失：${label}`)
     await button.trigger('click')
   }
-  return { state, wrapper, click, view, fileView }
+  return { state, wrapper, click, view, fileView, listFileVersions, refreshVersions }
 }
 
 describe('DevFileEditor snapshot identity', () => {
@@ -241,8 +261,8 @@ describe('DevFileEditor snapshot identity', () => {
   })
 
   it('shows the empty state only after a successful empty DataView query', async () => {
-    const { wrapper, click, view } = setup()
-    view.rows.splice(0)
+    const { wrapper, click, listFileVersions } = setup()
+    listFileVersions.mockResolvedValueOnce([])
     await click('版本'); await flushPromises()
     expect(wrapper.text()).toContain('暂无版本')
     expect(wrapper.text()).not.toContain('读取版本失败')
@@ -250,14 +270,14 @@ describe('DevFileEditor snapshot identity', () => {
   })
 
   it('keeps loading and query-error states distinct from an empty version list', async () => {
-    const { wrapper, click, view } = setup()
+    const { wrapper, click, refreshVersions } = setup()
     let finish!: () => void
-    view.refresh.mockReturnValueOnce(new Promise<void>(resolve => {finish = resolve}))
+    refreshVersions.mockReturnValueOnce(new Promise<void>(resolve => {finish = resolve}))
     await click('版本')
     expect(wrapper.text()).toContain('正在读取版本')
     expect(wrapper.text()).not.toContain('暂无版本')
     finish(); await flushPromises()
-    view.refresh.mockRejectedValueOnce(new Error('version query failed'))
+    refreshVersions.mockRejectedValueOnce(new Error('version query failed'))
     const versionButton = wrapper.findAll('button').find(button => button.text().includes('版本'))!
     await versionButton.trigger('click'); await versionButton.trigger('click'); await flushPromises()
     expect(wrapper.text()).toContain('读取版本失败：version query failed')
@@ -317,6 +337,23 @@ describe('DevFileEditor snapshot identity', () => {
     wrapper.unmount()
   })
 
+  it.each(['copied', 'replaced'] as const)('blocks a %s row even when its formal version key is unchanged', async mode => {
+    const {state, wrapper, click, view} = setup()
+    try {
+      await click('版本'); await flushPromises()
+      const original = view.rows[0]
+      if (!original) throw new Error('正式版本列表缺少原行')
+      const stale = mode === 'copied' ? {...original} : original
+      if (mode === 'replaced') await view.refresh()
+      expect(view.rows[0]).not.toBe(stale)
+      expect(view.rows[0]?.['versionKey']).toBe(stale['versionKey'])
+      fixture.versionRow = () => stale
+      await click('恢复')
+      await flushPromises()
+      expect(state.restorePageToolVersion).not.toHaveBeenCalled()
+    } finally { wrapper.unmount() }
+  })
+
   it('does not accept a late restore result after switching tools', async () => {
     const {state, wrapper, click}=setup(), restored=deferred<string>()
     state.restorePageToolVersion.mockReturnValueOnce(restored.promise)
@@ -332,7 +369,7 @@ describe('DevFileEditor snapshot identity', () => {
   it('keeps the version view read-only and exposes no delete action', async () => {
     const { wrapper, click, view } = setup()
     await click('版本'); await flushPromises()
-    expect(view.deleteActionState()).toBe('disabled')
+    expect(view.deleteActionState(view.rows[0] ?? null)).toBe('disabled')
     expect(wrapper.findAll('button').some(button => button.attributes('aria-label') === '删除')).toBe(false)
     wrapper.unmount()
   })

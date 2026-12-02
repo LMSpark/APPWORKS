@@ -64,11 +64,18 @@ export function createSmartBidAgentDispatcher(input:Readonly<{
  const reserve=(command:SmartBidOperationCommand,signal?:AbortSignal)=>{
    const key=JSON.stringify([scenarioId,projectId,command.operationId,command.requestKey])
    if(requests.has(key))throw Error('SMART_BID_AGENT_ORIGINAL_REQUEST_ENTERED')
-   const action=prepareSmartBidRuntimeAction(owner,signal)
+   let ownerAdmitted=false
+   const action=prepareSmartBidRuntimeAction(owner,signal,()=>{ownerAdmitted=true})
    requests.add(key)
-   return {key,action}
+   return {
+    key,action,
+    releaseIfUnadmitted:()=>{if(!ownerAdmitted)requests.delete(key)},
+   }
  }
- type ActiveDispatch=Readonly<{command:SmartBidOperationCommand;commandText:string;action:ReturnType<typeof prepareSmartBidRuntimeAction>}>
+ type ActiveDispatch=Readonly<{
+   command:SmartBidOperationCommand;commandText:string;action:ReturnType<typeof prepareSmartBidRuntimeAction>
+   releaseIfUnadmitted:()=>void
+ }>
   & {receipt?:JsonValue;execution?:Promise<JsonValue>}
  let active:ActiveDispatch|undefined
  const execute=async(command:SmartBidOperationCommand):Promise<JsonValue>=>{
@@ -78,7 +85,9 @@ export function createSmartBidAgentDispatcher(input:Readonly<{
    if(dispatch&&canonicalSnapshotValue(command)!==dispatch.commandText)throw Error('SMART_BID_AGENT_DISPATCH_INPUT_CHANGED')
    if(!dispatch){
      current();assertScope(command)
-     return reserve(command).action.execute(command)
+     const reservation=reserve(command)
+     try{return await reservation.action.execute(command)}
+     finally{reservation.releaseIfUnadmitted()}
    }
    if(!dispatch.execution){
      dispatch.action.assertCurrent()
@@ -134,15 +143,15 @@ export function createSmartBidAgentDispatcher(input:Readonly<{
      const commandText=canonicalSnapshotValue(inputCommand)
      const command=structuredClone(inputCommand)
      const now=new Date().toISOString(),turnId=crypto.randomUUID()
-     const {key:reserved,action:prepared}=reserve(command,signal)
+     const reservation=reserve(command,signal)
      accepted=undefined
-     const dispatch:ActiveDispatch={command,commandText,action:prepared}
+     const dispatch:ActiveDispatch={command,commandText,action:reservation.action,releaseIfUnadmitted:reservation.releaseIfUnadmitted}
      active=dispatch
      try{
        const inputDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue(command.inputs))
        current()
        signal.throwIfAborted()
-       prepared.assertCurrent()
+       reservation.action.assertCurrent()
        let transportError:string|undefined
        try {
          await host.run(registrationId,command,{turn:{
@@ -164,7 +173,7 @@ export function createSmartBidAgentDispatcher(input:Readonly<{
            ...(transportError===undefined?{}:{error:transportError})}),
        })
      }finally{
-       if(dispatch.execution===undefined)requests.delete(reserved)
+       dispatch.releaseIfUnadmitted()
        if(active===dispatch)active=undefined
        accepted=undefined
      }

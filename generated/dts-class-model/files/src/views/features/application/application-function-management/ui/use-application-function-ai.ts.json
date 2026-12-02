@@ -99,7 +99,7 @@
           "type": "object",
           "properties": {
             "candidate": {
-              "$ref": "../../../../../services/project/blueprint-workspace-dataview.ts.json#/$defs/BlueprintModuleCreateCandidate"
+              "$ref": "../../../../../services/project/blueprint-module-candidate.ts.json#/$defs/BlueprintModuleCreateCandidate"
             }
           },
           "additionalProperties": false

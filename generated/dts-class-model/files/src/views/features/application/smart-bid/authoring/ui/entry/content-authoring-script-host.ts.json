@@ -59,26 +59,26 @@
       "type": "object",
       "title": "SaveReadInput",
       "properties": {
-        "expectedDraftVersion": {
-          "type": [
-            "null",
-            "string"
-          ]
-        },
         "requestKey": {
           "type": "string"
         },
         "requestDigest": {
           "type": "string"
         },
+        "expectedDraftVersion": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
         "contentDigest": {
           "type": "string"
         }
       },
       "required": [
-        "expectedDraftVersion",
         "requestKey",
         "requestDigest",
+        "expectedDraftVersion",
         "contentDigest"
       ],
       "additionalProperties": false
@@ -516,17 +516,17 @@
         "members": {
           "attributes": [
             {
-              "name": "expectedDraftVersion",
-              "readable": true,
-              "writable": true
-            },
-            {
               "name": "requestKey",
               "readable": true,
               "writable": true
             },
             {
               "name": "requestDigest",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "expectedDraftVersion",
               "readable": true,
               "writable": true
             },

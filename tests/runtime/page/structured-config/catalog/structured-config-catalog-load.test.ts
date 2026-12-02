@@ -11,11 +11,13 @@ import {WORKFLOW, topicModels, topicTexts} from './formal-topic.fixture'
 
 const service = vi.hoisted(() => ({readSpaceDefinition: vi.fn(), readModel: vi.fn(), readRequestScope: vi.fn()}))
 let http: StructuredCatalogHttp, runtime: DataSpaceRuntimeApi
-vi.mock('@/platform-adapters/lowcode-runtime', () => ({
+vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return http},
   lowcodeDesignFileUpload: async () => {throw new Error('unexpected file upload')},
-  createLowcodeProjectGateways: () => ({scenarioViews: {readText: async (id: string) => id===LowcodeLogicView.navigationScenarioId?JSON.stringify(logicCatalog):topicTexts[id] ?? catalogText}}),
   lowcodeApi: {readRequestScope: service.readRequestScope, dataSpace: {design: {...service, readRelations: async () => [], readModelBatch: async (input: {dataSpaceId: string; metaNames: string[]}) => input.dataSpaceId === WORKFLOW ? topicModels(WORKFLOW) : Promise.all(input.metaNames.map(metaName => service.readModel({...input, metaName})))}, get runtime() {return runtime}}},
+}))
+vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+  createLowcodeProjectGateways: () => ({scenarioViews: {readText: async (id: string) => id===LowcodeLogicView.navigationScenarioId?JSON.stringify(logicCatalog):topicTexts[id] ?? catalogText}}),
 }))
 
 beforeEach(() => {

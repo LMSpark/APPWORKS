@@ -6,7 +6,7 @@
  */
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
 import type {DataSpaceRequestScope} from '@spark-appworks/spark-data'
-import {requireRecord,unwrapAjaxResult} from '../../shared/http-record-guards.js'
+import {requireRecord,requestDesignResult} from '../../shared/http-record-guards.js'
 
 export type CodeInitializationInput=Readonly<{codeId:string;nodeId:string;date:string}>
 export class CodeInitializationClient {
@@ -17,8 +17,8 @@ export class CodeInitializationClient {
     const codeid=input.codeId.trim(),nodeid=input.nodeId.trim(),scope=this.options.readScope(),scenario=this.options.scenarioId.trim()
     if(!codeid||!nodeid||!scenario||!scope.token.trim()||!scope.headers['X-AppId']?.trim())throw new Error('编码初始化缺少正式输入或执行身份')
     const headers={...scope.headers,'X-FormKey':scenario}
-    const value=unwrapAjaxResult(await this.http.get<unknown>('/api/Codeing/CodeInitDataList',
-      {codeid,nodeid,date:input.date},{headers}))
+    const value=await requestDesignResult(this.http,{url:'/api/Codeing/CodeInitDataList',method:'GET',
+      params:{codeid,nodeid,date:input.date},headers})
     const current=this.options.readScope()
     if(current.token!==scope.token||current.headers['X-AppId']!==scope.headers['X-AppId'])throw new Error('SPARK_EXECUTION_SCOPE_STALE: 编码初始化执行域已改变')
     if(!Array.isArray(value))throw new Error('编码初始化结果必须是对象数组')

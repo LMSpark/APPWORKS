@@ -6,7 +6,7 @@
  */
 import {AiDataEntrySession, AiTurnDraftRunner, AiTurnResource, type AiDataEntryAdapter} from '@spark-appworks/spark-ai/agent'
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
-import {lowcodeApi, lowcodeHttp} from '@/platform-adapters/lowcode-runtime'
+import {lowcodeApi, lowcodeHttp} from '@/platform-adapters/lowcode-http'
 import type {AiDataEntryAttachment, AiDataEntryHostCapability} from '@spark-appworks/spark-component'
 
 type CapturedScope = Readonly<{token: string; tenantId: string; appId: string}>

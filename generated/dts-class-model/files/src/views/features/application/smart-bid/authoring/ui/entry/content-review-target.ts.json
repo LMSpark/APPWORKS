@@ -167,12 +167,12 @@
             "scopeId": {
               "type": "string"
             },
+            "scenarioId": {
+              "type": "string"
+            },
             "assertCurrent": {
               "type": "object",
               "title": "() => void"
-            },
-            "scenarioId": {
-              "type": "string"
             },
             "configurationScope": {
               "enum": [
@@ -184,8 +184,8 @@
           },
           "required": [
             "scopeId",
-            "assertCurrent",
-            "scenarioId"
+            "scenarioId",
+            "assertCurrent"
           ],
           "additionalProperties": false
         },
@@ -350,16 +350,16 @@
                 "basis": {
                   "type": "object",
                   "properties": {
-                    "scopeRef": true,
                     "baselineId": {
                       "type": "string"
                     },
-                    "stageRef": true
+                    "stageRef": true,
+                    "scopeRef": true
                   },
                   "required": [
-                    "scopeRef",
                     "baselineId",
-                    "stageRef"
+                    "stageRef",
+                    "scopeRef"
                   ],
                   "additionalProperties": false
                 },
@@ -448,7 +448,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T23:47:42.000Z",
+  "generatedAt": "2026-11-26T19:28:07.293Z",
   "models": {
     "Scope": {
       "name": "Scope",

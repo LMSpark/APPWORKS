@@ -9,7 +9,7 @@ import { PdfInspectionUploadResource } from './upload-resource'
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
-import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
+import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/assembler'
 import {PDF_INSPECTION_SCENARIO_ID} from './runtime-bindings'
 
 export const PDF_INSPECTION_UPLOAD_TABLE = 'PdfInspectionUpload'

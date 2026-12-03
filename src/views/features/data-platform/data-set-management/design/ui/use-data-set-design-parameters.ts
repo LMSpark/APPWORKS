@@ -6,7 +6,7 @@
  */
 import {computed} from 'vue'
 import {buildDataViewKey} from '@spark-appworks/spark-data'
-import {DataSpaceDesignApi} from '@/platform-adapters/api'
+import { DataSpaceDesignApi } from '@/platform-adapters/resources/data-space/design/data-space-design-contract'
 import type {DataSetDesignPending} from './use-data-set-design-pending'
 import type {DataSetDesignState} from './use-data-set-design-state'
 

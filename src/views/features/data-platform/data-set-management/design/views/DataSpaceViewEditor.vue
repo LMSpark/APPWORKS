@@ -236,7 +236,7 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import type {DataSpaceViewEditorProps} from './DataSpaceViewEditor.props'
 import DataSpaceQueryPreview from './preview/DataSpaceQueryPreview.vue'
 import DataSpaceQueryPlan from './query-plan/DataSpaceQueryPlan.vue'
-import {LowcodeDataSpaceFieldValue} from '@/platform-adapters/data-space/model-source/field/lowcode-data-space-field-value'
+import {LowcodeDataSpaceFieldValue} from '@/platform-adapters/data-space/model-source/field/field-value'
 import {fileResourceQueryParameters} from '@/platform-adapters/resources/repository/file-resource-query-parameters'
 
 const {FieldJson, FieldNumber, FieldSelect, FieldCheckbox, FieldText, RendererButton, RendererDialog, RendererForm, RendererFilterExpression, RendererSection, RendererTabs, RendererTabPane} = SparkComponent

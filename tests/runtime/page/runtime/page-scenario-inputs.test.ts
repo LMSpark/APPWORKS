@@ -9,7 +9,7 @@ import type {DataSet} from '@spark-appworks/spark-data'
 import {PageRuntimePool} from '../../../../packages/spark-app/src/router/page-runtime-pool'
 import {buildPageService} from '../../../../packages/spark-component/src/page/services/buildPageService'
 import {buildPageRuntimeServices} from '../../../../packages/spark-component/src/page/services/providePageRuntimeServices'
-import {LowcodeDataSpaceAssembler} from '../../../../src/platform-adapters/data-space/lowcode-data-space-assembler'
+import {LowcodeDataSpaceAssembler} from '../../../../src/platform-adapters/data-space/assembler'
 
 const calls: PageRuntime[] = []
 afterEach(() => {for (const call of calls.splice(0)) call.dispose()})

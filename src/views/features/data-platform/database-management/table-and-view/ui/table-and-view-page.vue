@@ -138,13 +138,13 @@ import {
 import {DATABASE_CATALOG_RELATION_LIST_FIELDS} from '@/platform-adapters/resources/database/catalog/relation/metadata'
 import {databaseCatalogRelationRelease} from '@/platform-adapters/resources/database/catalog/relation/form-ops'
 import {databaseCatalogSyncCommandInput} from '@/platform-adapters/resources/database/catalog/db-view-ops'
-import RegisterDialog from './register-dialog.vue'
-import AddTableDialog from './add-table-dialog.vue'
-import CopyTableDialog from './copy-table-dialog.vue'
-import TableDesignDialog from './table-design-dialog.vue'
-import TableRelationDialog from './table-relation-dialog.vue'
-import ViewDesignDialog from './view-design-dialog.vue'
-import ApplicationOptionDialog from './application-option-dialog.vue'
+import RegisterDialog from './dialogs/register-dialog.vue'
+import AddTableDialog from './dialogs/add-table-dialog.vue'
+import CopyTableDialog from './dialogs/copy-table-dialog.vue'
+import TableDesignDialog from './dialogs/table-design-dialog.vue'
+import TableRelationDialog from './dialogs/table-relation-dialog.vue'
+import ViewDesignDialog from './dialogs/view-design-dialog.vue'
+import ApplicationOptionDialog from './dialogs/application-option-dialog.vue'
 import {
   DATABASE_CATALOG_DB_LIST_FIELDS,
   DATABASE_CATALOG_TABLE_LIST_FIELDS,

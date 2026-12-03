@@ -7,7 +7,7 @@ import {RequestState,DataViewOptionCatalog,DataViewFilter,DataViewFilterCodec,ty
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {workflowOutputFields} from '../output/output-fields'
-import type {SourceInputTargetChange} from '@/platform-adapters/data-space/model-source/source/lowcode-data-space-model-source-edit-session'
+import type {SourceInputTargetChange} from '@/platform-adapters/data-space/model-source/source/model-source-edit-session'
 
 function read(view:DataView,row:DataRow,field:string):unknown{
  if(view.fieldAccess(row,field).read!=='visible')throw Error(`查询输入定义不可读: ${field}`)

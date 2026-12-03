@@ -4,7 +4,7 @@ import {createSourceFixture} from '../../structured-config/data-code/source-pick
 import {projectExcelTarget, stageExcelTarget} from '@/platform-adapters/resources/semi-structured/excel-import/target-selection'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import {PageRuntime, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
-import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
+import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {EXCEL_DESIGN, excelDesignModels, designText} from './excel-import-design.fixture'
 import {ApiBackend} from '../../api-provider/api-provider.fixture'
 import {ExcelConfigurationEdit} from '@/platform-adapters/resources/semi-structured/excel-import/configuration-edit'

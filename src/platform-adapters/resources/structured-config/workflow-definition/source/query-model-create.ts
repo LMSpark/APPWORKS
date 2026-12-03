@@ -4,8 +4,8 @@
  * 边界：不复制来源、字段、权限或保存逻辑；不创建节点、不执行流程。
  */
 import {RequestState,type DataSet,type DataView} from '@spark-appworks/spark-data'
-import type {PageDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/lowcode-data-space-source-catalog'
-import {createModelCreateHandle,createModelCreateHost,type ModelCreateHandle} from '@/platform-adapters/data-space/model-source/model/lowcode-data-space-model-create-session'
+import type {PageDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/source-catalog'
+import {createModelCreateHandle,createModelCreateHost,type ModelCreateHandle} from '@/platform-adapters/data-space/model-source/model/model-create-session'
 
 /** 当前工作流的查询模型新增输入；来源读取器已绑定同一实例及执行应用。 */
 type WorkflowQueryModelCreateInput=Readonly<{

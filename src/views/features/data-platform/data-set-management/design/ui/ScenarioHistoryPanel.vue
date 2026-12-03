@@ -39,8 +39,7 @@
 import {computed, onBeforeUnmount, ref, watch} from 'vue'
 import type {DataView, DataViewSourceHistoryStatus, DataViewSourceVersion} from '@spark-appworks/spark-data'
 import {DATA_SOURCE, RendererButton, useSparkComponent} from '@spark-appworks/spark-component'
-import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-file-identity'
-
+import { formatFileSnapshotName } from '@/platform-adapters/resources/repository/file-snapshot-name'
 const props = defineProps<{
   open: boolean
   view: DataView

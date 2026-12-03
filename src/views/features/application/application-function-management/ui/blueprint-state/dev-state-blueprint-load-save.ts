@@ -1,10 +1,11 @@
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
 import type * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
-import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
-import type { BlueprintNodeFormData, BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
+import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/resources/application/catalog-scenario-identity'
+import type { BlueprintNodeFormData } from '@/platform-adapters/project/blueprint-node-form'
 import type { blueprintPageFileOperationScope } from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import { hasUnconfirmedPageFileViews, pendingPageToolFileTargets } from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import { beginPageToolFileCreation } from '@/platform-adapters/page-delivery/page-tool-file-operations'
+import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
 import type { ExternalDataViewSession, PendingPageOperation, StatusMessage } from './dev-state-shared'
 import type { PageToolSaveOutcome } from './dev-state-workspace-runtime'
 

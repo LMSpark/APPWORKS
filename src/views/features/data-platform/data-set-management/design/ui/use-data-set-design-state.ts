@@ -7,7 +7,7 @@
 import {computed, ref, shallowRef} from 'vue'
 import {buildDataViewKey, type DataView} from '@spark-appworks/spark-data'
 import type {ScenarioDefinitionDocument} from '@spark-appworks/spark-project-model'
-import type {LowcodeDataSpaceDesignSession} from '@/platform-adapters/data-space/view-design/lowcode-data-space-view-design'
+import type {LowcodeDataSpaceDesignSession} from '@/platform-adapters/data-space/view-design/view-design'
 import type {DataSpaceLayoutEdit} from '../graph/data-space-layout-edit'
 import type {DataSpaceWorkbench} from '../workbench/data-space-workbench'
 

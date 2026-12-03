@@ -6,7 +6,7 @@
 import { RegisteredInterfaceCallResource } from './registered-interface-call-resource'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord,type HttpClientBase} from '@spark-appworks/spark-utils'
-import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/lowcode-data-space-assembler'
+import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/assembler'
 
 const scenarioId='EC84BD89BDBDF46B1FE5132DD53836E5',commandTable='InterfaceCallRequest'
 const models={interfaces:{modelId:`${scenarioId}p001`,modelName:'Base_DataServiceInterface'},parameters:{modelId:`${scenarioId}p006`,modelName:'_Base_ParamList'}} as const

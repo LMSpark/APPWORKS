@@ -4,7 +4,7 @@ import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import type {DataSet} from '@spark-appworks/spark-data'
 import {HttpClientBase,isRecord,type HttpResponse,type RequestConfig} from '@spark-appworks/spark-utils'
-import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
+import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {createCacheScenarioBindings} from '@/platform-adapters/resources/system/cache-management/runtime-bindings'
 import {cacheScenarioModels} from './cache-scenario.fixture'
 

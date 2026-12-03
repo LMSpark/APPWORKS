@@ -6,7 +6,7 @@
 import type {BindCommandSubmitOptions, DataRow, DataView} from '@spark-appworks/spark-data'
 import { LowcodeApiError, type LowcodeDesignApi, type LowcodeDesignFileUpload } from '@/platform-adapters/api'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
-import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/lowcode-data-space-assembler'
+import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/assembler'
 import {createAgentWorkflowScaffold} from './creation-scaffold'
 import {agentWorkflowDirectory, agentWorkflowId} from './agent-workflow-file-resource'
 

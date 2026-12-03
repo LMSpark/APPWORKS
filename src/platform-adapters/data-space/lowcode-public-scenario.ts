@@ -11,7 +11,7 @@ import {getPublicScenarioResource, type PublicScenarioName} from '@/registries/s
 import {lowcodeApi, lowcodeCatalogDataSpace, lowcodeHttp} from '../lowcode-http'
 import {readRepositoryScenarioText} from '../resources/repository/scenarios/resource'
 import {createPlatformAuthBindings} from '../resources/system/platform-auth/runtime-bindings'
-import {LowcodeDataSpaceAssembler} from './lowcode-data-space-assembler'
+import {LowcodeDataSpaceAssembler} from './assembler'
 
 /** name 定位公开场景登记；scenarioId 是 PageRuntime 本次请求的场景身份，二者须一致。 */
 type LoadPublicScenarioInput = Readonly<{name: PublicScenarioName; scenarioId: string; assertCurrent: () => void}>

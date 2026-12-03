@@ -2,7 +2,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {SparkData, type DataSet} from '@spark-appworks/spark-data'
 
 const state = vi.hoisted(() => ({load: vi.fn(), readScope: vi.fn()}))
-vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime', () => ({loadLowcodeRuntimeScenario: state.load}))
+vi.mock('@/platform-adapters/data-space/runtime', () => ({loadLowcodeRuntimeScenario: state.load}))
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeApi: {readRequestScope: state.readScope}, lowcodeHttp: {},
 }))

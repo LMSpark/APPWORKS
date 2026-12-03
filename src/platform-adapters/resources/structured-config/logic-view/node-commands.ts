@@ -5,7 +5,7 @@
  */
 import type {DataView} from '@spark-appworks/spark-data'
 import {getValueAtJsonPath,isJsonObject,parseJsonDocument,type JsonPath,type JsonValue} from '@spark-appworks/spark-json-document'
-import type {PageDataSpaceModelSourcePrepared} from '../../../data-space/model-source/lowcode-data-space-source-catalog'
+import type {PageDataSpaceModelSourcePrepared} from '../../../data-space/model-source/source-catalog'
 type Node=Record<string,JsonValue>
 const systemFieldNames=new Set(['createuser','createtime','updateuser','updatetime','wfid','flowstate','reportid','description','lingma_sys_is_delete','lingma_sys_ent'])
 function nodes(value:JsonValue):Node[]{if(!Array.isArray(value)||value.some(row=>!isJsonObject(row)||Array.isArray(row)))throw new Error('逻辑视图节点必须为对象数组');return value.filter(isJsonObject)}

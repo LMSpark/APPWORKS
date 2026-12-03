@@ -7,7 +7,7 @@ import { PlatformAuthResource } from '@/platform-adapters/api'
 import type {DataView} from '@spark-appworks/spark-data'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
-import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/lowcode-data-space-assembler'
+import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/assembler'
 
 type Input = Readonly<{config: ScenarioViewConfig; resource: PlatformAuthResource; assertCurrent: () => void}>
 type CommandKey = 'login' | 'userRegistration' | 'enterpriseRegistration' | 'verificationCode'

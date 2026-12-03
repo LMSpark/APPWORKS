@@ -14,11 +14,11 @@ const {executeQuery,loadScenario,loadApps,readRequestScope,openDesign}=vi.hoiste
 // 应用选项来自租户应用目录（独立 DataSet，无 X-AppId 范围），与目录跨应用列表同范围。
 vi.mock('@/platform-adapters/application-access/lowcode-application-catalog',async importOriginal=>({...await importOriginal<Record<string,unknown>>(),loadLowcodeApplicationCatalog:loadApps}))
 vi.mock('@/platform-adapters/lowcode-http',()=>({lowcodeApi:{readRequestScope,dataSpace:{runtime:{executeQuery,save:vi.fn()}}}}))
-vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime',()=>({loadLowcodeRuntimeScenario:loadScenario}))
-vi.mock('@/platform-adapters/data-space/lowcode-data-space-design',()=>({openLowcodeDataSpaceDesignSession:openDesign}))
+vi.mock('@/platform-adapters/data-space/runtime',()=>({loadLowcodeRuntimeScenario:loadScenario}))
+vi.mock('@/platform-adapters/data-space/design',()=>({openLowcodeDataSpaceDesignSession:openDesign}))
 // 列表页单独挂载、无系统页实例；只替换未保存来源登记，设计会话仍经 openDesign 观察目标 ID。
 vi.mock('@spark-appworks/spark-app',async importOriginal=>({...await importOriginal<Record<string,unknown>>(),useSystemPageDirtySource:()=>undefined}))
-import {LowcodeDataSpaceCatalog} from '@/platform-adapters/data-space/lowcode-data-space-catalog'
+import {LowcodeDataSpaceCatalog} from '@/platform-adapters/data-space/catalog'
 import CatalogPage from '@/views/features/data-platform/data-set-management/ui/data-set-list-page.vue'
 import {withTestPageService} from '../../support/helpers/page-service-host'
 const disposals:Array<()=>void>=[],originalStubs=config.global.stubs

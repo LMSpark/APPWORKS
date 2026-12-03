@@ -1,0 +1,64 @@
+import * as SparkData from '@spark-appworks/spark-data'
+import { isRecord } from '@spark-appworks/spark-utils'
+import type { ScenarioViewFile } from '@spark-appworks/spark-project-model'
+import type { PageDataSpaceViewState } from './view-design-types'
+
+type DataViewExecutor=Parameters<SparkData.DataView['bindQueryExecutor']>[0]
+export function readOnlyFileExecutor(executor:DataViewExecutor):DataViewExecutor{
+  const source=executor.source
+  return {
+    ...executor,
+    executeQuery:async(view,params)=>{
+      const result=await executor.executeQuery(view,params)
+      return {...result,
+        fieldAccess:(key,field)=>{const access=result.fieldAccess(key,field);return {...access,write:'denied' as const,
+          component:access.read==='invisible'?'hidden' as const:'readonly' as const,writeMode:'readonly' as const}},
+        addActionState:()=> 'disabled' as const,editActionState:()=> 'disabled' as const,
+        deleteActionState:()=> 'disabled' as const,createChildActionState:()=> 'disabled' as const}
+    },
+    save:()=>Promise.reject(new Error('SCENARIO_VIEW_PREVIEW_READ_ONLY: 预览不提交工具文件')),
+    ...(source?{source:{...source,
+      adopt:()=>Promise.reject(new Error('SCENARIO_VIEW_PREVIEW_READ_ONLY: 预览不采用工具文件')),
+      ...(source.history?{history:{...source.history,create:()=>Promise.reject(new Error('SCENARIO_VIEW_PREVIEW_READ_ONLY: 预览不创建工具快照'))}}:{})}}:{})
+  }
+}
+
+export function projectionConfig(dataSet: SparkData.DataSet): string {
+  const config = dataSet.toJson()
+  for (const table of Object.values(config.tables)) {
+    for (const view of Object.values(table.views)) delete view.rows
+  }
+  return JSON.stringify(config)
+}
+
+export function assertFormalTarget(dataSet: SparkData.DataSet, targetId: string, assertCurrent: () => void): void {
+  assertCurrent()
+  const view = dataSet.getView('Base_DataSet', 'default')
+  const rows = view?.rows.filter(row => row['rowid'] === targetId) ?? []
+  const row = rows[0]
+  if (dataSet.destroyed || !view || view.destroyed
+    || view.requestState !== SparkData.RequestState.Loaded || view.rows.length !== view.total || view.total !== 1
+    || view.queryContext['dataSpaceId'] !== targetId || rows.length !== 1 || !row
+    || view.fieldAccess(row, 'rowid').read !== 'visible') {
+    throw new Error('DATA_SPACE_DESIGN_TARGET_UNCONFIRMED: 目标数据空间未由正式Base_DataSet唯一确认')
+  }
+  assertCurrent()
+}
+
+export function record(value: unknown, label: string): Record<string, unknown> {
+  if (!isRecord(value)) throw new Error(`${label} 配置无效`)
+  return value
+}
+
+export function viewName(value: unknown, label: string): string {
+  if (typeof value !== 'string') throw new Error(`${label} 无效`)
+  const name = value.trim()
+  if (!name || name.includes('@') || name.startsWith('#')) throw new Error(`${label} 身份非法`)
+  return name
+}
+
+export function state(file: ScenarioViewFile): PageDataSpaceViewState {
+  return { scenarioId: file.scenarioId, text: file.getText(), config: file.value.toJSON(),
+    persisted: file.isPersisted, dirty: file.isDirty, revision: file.revision,
+    saveStatus: file.saveStatus, submittedText: file.submittedText }
+}

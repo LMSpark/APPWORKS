@@ -6,7 +6,7 @@
 import {DataRecoveryPageReadAdapter} from './data-recovery-page-read-adapter'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
-import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/lowcode-data-space-assembler'
+import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/assembler'
 
 const scenarioId='70D5D8FACCC201A822F64B16A441BE8F'
 const deleted={modelId:'4e488cbc-9673-4b29-b856-84aad912d774',modelName:'获取软删除的数据'} as const

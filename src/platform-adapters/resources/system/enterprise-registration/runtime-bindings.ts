@@ -7,7 +7,7 @@ import { EnterpriseInitializationResource } from './enterprise-initialization-re
 import {buildDataViewKey,resolveDataViewKey} from '@spark-appworks/spark-data'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord,type HttpClientBase} from '@spark-appworks/spark-utils'
-import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/lowcode-data-space-assembler'
+import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/assembler'
 
 const scenarioId='5914FF981A7DF228ED88BBDB71353470',commandTable='EnterpriseInitializationRequest'
 const enterprise={modelId:'fd8f5854-4169-4597-9d8e-80f3bbe54e73',modelName:'Base_Enterprise_Info'} as const

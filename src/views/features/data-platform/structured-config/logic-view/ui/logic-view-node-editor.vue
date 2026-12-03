@@ -64,7 +64,7 @@ import {LogicViewSourceViews,type LogicViewSourceType} from '@/platform-adapters
 import {LogicViewNodeCommands} from '@/platform-adapters/resources/structured-config/logic-view/node-commands'
 import {logicFieldRowAdapter} from '@/platform-adapters/resources/structured-config/logic-view/field-row-adapter'
 import {logicNodeFunctionContext} from '@/platform-adapters/resources/structured-config/logic-view/function-context'
-import {LowcodeDataSpaceSourceCatalog} from '@/platform-adapters/data-space/model-source/lowcode-data-space-source-catalog'
+import {LowcodeDataSpaceSourceCatalog} from '@/platform-adapters/data-space/model-source/source-catalog'
 const props=defineProps<{viewKey:string;view:DataView;parameterViewKey:string;metadata?:DataSet|undefined;disabled:boolean}>()
 const emit=defineEmits<{'editing-change':[value:boolean]}>()
 const path=ref<JsonPath|null>(null),tab=ref('basic'),revision=ref(0),pending=ref(new Set<string>())

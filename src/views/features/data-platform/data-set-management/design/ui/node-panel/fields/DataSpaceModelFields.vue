@@ -26,7 +26,7 @@ import {RendererButton} from '@spark-appworks/spark-component'
 import {RequestState} from '@spark-appworks/spark-data'
 import type {DataSpaceModelFieldsProps} from './DataSpaceModelFields.props'
 import DataSpaceFieldEditor from './DataSpaceFieldEditor.vue'
-import DataSpaceFieldCreate from './create/DataSpaceFieldCreate.vue'
+import DataSpaceFieldCreate from './DataSpaceFieldCreate.vue'
 
 const props = defineProps<DataSpaceModelFieldsProps>()
 const emit = defineEmits<{changed: []; pending: [value: boolean]; createPending: [value: boolean]; remove: [fieldId: string]}>()

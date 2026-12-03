@@ -7,8 +7,8 @@ import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {RendererDialog, RendererGraph, Spark, SparkPageRenderer, registerAllRenderers} from '@spark-appworks/spark-component'
 import {SystemPageIdentityPool} from '../../../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
-import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
-import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
+import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
+import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {FLOW_DESIGN_SCENARIO_ID} from '@/platform-adapters/resources/system/workflow/manage'
 import FlowModelList from '@/views/features/workflow/flow-model/ui/flow-model-list-page.vue'
 import {withTestPageService} from '../../../../../support/helpers/page-service-host'
@@ -16,7 +16,7 @@ import {buildFormalModels} from '../../catalog/structured-config-catalog.fixture
 import {ApiBackend} from '../../../api-provider/api-provider.fixture'
 import {buildFlowDesignScenario, storage} from './flow-design-data.fixture'
 
-vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime', () => ({loadLowcodeRuntimeScenario: vi.fn()}))
+vi.mock('@/platform-adapters/data-space/runtime', () => ({loadLowcodeRuntimeScenario: vi.fn()}))
 
 const catalogId = '87F0EF6AD1B64D67FFE597E7E3285994'
 const path = '/apps/APP/features/workflow/flow-model/ui/flow-model-list-page'

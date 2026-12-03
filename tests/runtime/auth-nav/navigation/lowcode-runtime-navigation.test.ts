@@ -9,7 +9,7 @@ import { setDynamicRouter } from '../../../../packages/spark-app/src/navigation/
 import { ApplicationNavigationGuard } from '@/services/application-entry/application-navigation-guard'
 import { APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath } from '@/platform-adapters/application-access/application-scope'
 import { DataSet, type DataRow } from '@spark-appworks/spark-data'
-import { loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/lowcode-data-space-runtime'
+import { loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/runtime'
 import * as repositoryScenarios from '@/platform-adapters/resources/repository/scenarios/resource'
 import blueprintConfig from '../../../../config/pages/application/project-blueprint/pagedata.json'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY, LowcodeApiError } from '@/platform-adapters/api'
@@ -22,7 +22,7 @@ import { applicationDesignItems, lowcodeEnterpriseNavigation, lowcodePlatformNav
 const applicationCatalogReader = vi.hoisted(() => ({read: vi.fn<(applicationId: string, assertCurrent: () => void) => Promise<unknown>>()}))
 const applicationListReader = vi.hoisted(() => ({read: vi.fn<(assertCurrent: () => void) => Promise<unknown[]>>()}))
 const navigationRootReader = vi.hoisted(() => ({read: vi.fn<(systemId: string, assertCurrent: () => void) => Promise<string>>()}))
-vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime', () => ({ loadLowcodeRuntimeScenario: vi.fn() }))
+vi.mock('@/platform-adapters/data-space/runtime', () => ({ loadLowcodeRuntimeScenario: vi.fn() }))
 vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', () => ({
   readLowcodeApplications: applicationListReader.read,
   readLowcodeApplicationById: applicationCatalogReader.read,

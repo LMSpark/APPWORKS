@@ -4,12 +4,12 @@
  * 边界：正式草稿与捕获仍归各原DataView；不伪造来源、权限、事务或失败回滚。
  */
 import {RequestState,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
-import type {PageDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/lowcode-data-space-source-catalog'
-import {createModelCreateHandle,createModelCreateHost,type ModelCreateHandle} from '@/platform-adapters/data-space/model-source/model/lowcode-data-space-model-create-session'
-import {LowcodeDataSpaceModelForkGraph} from '@/platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-graph'
-import {LowcodeDataSpaceModelComponentFork} from '@/platform-adapters/data-space/model-source/model/lowcode-data-space-model-component-fork'
-import {createModelSourceEditHost,createModelSourceEditHandle,modelSourceEditCurrentContract,modelSourceEditCurrentInputTargetContract,type ModelSourceEditHandle,type ModelSourceEditHost,type SourceContractChange,type SourceContractPlan,type SourceInputTargetChange} from '@/platform-adapters/data-space/model-source/source/lowcode-data-space-model-source-edit-session'
-import {LowcodeDataSpaceFieldRemoveReferences} from '@/platform-adapters/data-space/model-source/removal/lowcode-data-space-field-remove-references'
+import type {PageDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/source-catalog'
+import {createModelCreateHandle,createModelCreateHost,type ModelCreateHandle} from '@/platform-adapters/data-space/model-source/model/model-create-session'
+import {LowcodeDataSpaceModelForkGraph} from '@/platform-adapters/data-space/model-source/model/model-fork-graph'
+import {LowcodeDataSpaceModelComponentFork} from '@/platform-adapters/data-space/model-source/model/model-component-fork'
+import {createModelSourceEditHost,createModelSourceEditHandle,modelSourceEditCurrentContract,modelSourceEditCurrentInputTargetContract,type ModelSourceEditHandle,type ModelSourceEditHost,type SourceContractChange,type SourceContractPlan,type SourceInputTargetChange} from '@/platform-adapters/data-space/model-source/source/model-source-edit-session'
+import {LowcodeDataSpaceFieldRemoveReferences} from '@/platform-adapters/data-space/model-source/removal/field-remove-references'
 import {workflowQueryFieldScope,workflowOperationSourceScope,workflowQueryDraftSignature} from '../fields/query-field-context'
 import {workflowQuerySharedInputPresentation,validateWorkflowQueryInputChanges,validateWorkflowOperationInputTarget} from '../fields/query-inputs'
 import {assertWorkflowFieldStructureChanges} from '../fields/query-field-references'

@@ -13,7 +13,7 @@ import {isRecord,type HttpResponse,type RequestConfig} from '@spark-appworks/spa
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {FieldJson,FieldText,JsonTreeEditor,RendererTable,Spark,SparkPageRenderer,registerAllRenderers,PAGE_SERVICE,PAGE_RUNTIME_SERVICES,useSparkComponent,type PageServiceCapability,type PageSelectedFile,type PageBrowseFilesOptions} from '@spark-appworks/spark-component'
 import {LowcodeJsonData} from '@/platform-adapters/resources/semi-structured/json-data/resource'
-import {LowcodeDataSpaceSourceCatalog} from '@/platform-adapters/data-space/model-source/lowcode-data-space-source-catalog'
+import {LowcodeDataSpaceSourceCatalog} from '@/platform-adapters/data-space/model-source/source-catalog'
 import JsonPage from '@/views/features/data-platform/semi-structured/json-data/ui/json-data-page.vue'
 import {createJsonDataScriptHost} from '@/views/features/data-platform/semi-structured/json-data/ui/json-data-script-host'
 import {ApiBackend} from '../api-provider/api-provider.fixture'

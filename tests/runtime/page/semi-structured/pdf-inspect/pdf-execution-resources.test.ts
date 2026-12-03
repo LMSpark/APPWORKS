@@ -6,7 +6,7 @@ import { PdfInspectionRecoveryJournal } from '@/platform-adapters/resources/semi
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {buildDataViewKey,resolveDataViewKey} from '@spark-appworks/spark-data'
 import {HttpClientBase,isRecord,type RequestConfig,type HttpResponse} from '@spark-appworks/spark-utils'
-import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
+import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {createPdfInspectionProjectionBindings,PDF_INSPECTION_HISTORY_TABLE,PDF_INSPECTION_SCENARIO_ID} from '@/platform-adapters/resources/semi-structured/pdf-inspect/runtime-bindings'
 import {capturePdfInspectionUpload,createPdfInspectionUploadBindings,PDF_INSPECTION_UPLOAD_TABLE,stagePdfInspectionFile} from '@/platform-adapters/resources/semi-structured/pdf-inspect/upload-command'
 import {createPdfInspectionInitBindings,PDF_INSPECTION_INIT_TABLE,PdfInspectionExecutionSession,recoverPdfInspectionTask,settlePdfInspectionTask,stagePdfInspectionTask} from '@/platform-adapters/resources/semi-structured/pdf-inspect/init-command'

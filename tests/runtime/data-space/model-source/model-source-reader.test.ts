@@ -5,7 +5,7 @@ import { DataSpaceQueryTable } from '@spark-appworks/spark-data'
 import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import {DictionaryHttp} from '../../page/dictionary/workspace.fixture'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
-import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
+import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 
 const { runtimeQuery, readRequestScope, loadDictionaryDefinition } = vi.hoisted(() => ({
   runtimeQuery: vi.fn(),
@@ -19,7 +19,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({lowcodeApi: {
 }}))
 vi.mock('@/platform-adapters/resources/structured-config/dictionary/resource', () => ({LowcodeDictionary: {loadDefinition: loadDictionaryDefinition}}))
 
-import { LowcodeDataSpaceModelSourceReader } from '@/platform-adapters/data-space/model-source/lowcode-data-space-model-source-reader'
+import { LowcodeDataSpaceModelSourceReader } from '@/platform-adapters/data-space/model-source/model-source-reader'
 import {DataSpaceSourceControls} from '@/views/features/data-platform/data-set-management/design/model/source/data-space-source-controls'
 import {readPlatformApiInputFields,readPlatformApiOutputFields} from '@/platform-adapters/data-space/model-source/platform-api-route-spec'
 

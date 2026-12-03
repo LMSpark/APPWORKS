@@ -7,7 +7,7 @@ import {RequestState,type DataRow,type DataSet,type DataView} from '@spark-appwo
 import { BusinessCodeAssignmentResource, ExcelTemplateUploadResource } from '@/platform-adapters/api'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord,type HttpClientBase} from '@spark-appworks/spark-utils'
-import type {LowcodeDataSpaceAssemblerInput} from '../../../../data-space/lowcode-data-space-assembler'
+import type {LowcodeDataSpaceAssemblerInput} from '../../../../data-space/assembler'
 
 import {settleSemiStructuredSave} from '../../save-receipt'
 import {bindExcelTemplate} from './template'

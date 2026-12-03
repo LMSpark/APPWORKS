@@ -8,7 +8,7 @@ vi.mock('../../../src/platform-adapters/lowcode-http',async()=>{
  return{lowcodeApi:{dataSpace:{design:service,runtime:new DataSpaceRuntimeApi({http,readScope:()=>({token:'scope',headers:{}})})}},lowcodeHttp:http,lowcodeDesignFileUpload:undefined}
 })
 vi.mock('../../../src/platform-adapters/project/project-gateways',()=>({createLowcodeProjectGateways:()=>{throw Error('Unexpected file owner')}}))
-import {loadScenarioDataSet} from '../../../src/platform-adapters/data-space/lowcode-scenario-data-set'
+import {loadScenarioDataSet} from '../../../../src/platform-adapters/data-space/runtime'
 function config(){return new ScenarioViewConfig('SPACE',JSON.stringify({scenarioId:'SPACE',schemaVersion:2,resourceRelations:[],tables:{Run:{resourceType:'command',resourceId:'test-command',columns:[{name:'commandId',type:'string',isPrimaryKey:true},{name:'key',type:'string'}],views:{default:{autoLoad:false,commitMode:'staged',queryConfig:{pagination:'none'}}}}}}))}
 it('loads configured commands without querying a fake formal model',async()=>{
  service.readModelBatch.mockClear()

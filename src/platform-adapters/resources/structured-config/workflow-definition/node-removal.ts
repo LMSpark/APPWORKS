@@ -7,7 +7,7 @@ import {DataViewFilterCodec,RequestState,type DataSet,type DataView,type DataRow
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {DataSpaceDefinitionSave,definitionTargetDraftSignature,verifyDataSpaceDefinitionCapture,type DataSpaceDefinitionCaptureBatch} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
-import {LowcodeDataSpaceModelRemoveReferences} from '@/platform-adapters/data-space/model-source/removal/lowcode-data-space-model-remove-references'
+import {LowcodeDataSpaceModelRemoveReferences} from '@/platform-adapters/data-space/model-source/removal/model-remove-references'
 import {workflowQueryAncestors} from './fields/query-inputs'
 import {WorkflowLayoutDocument} from './layout/layout-document'
 import {WORKFLOW_LAYOUT_TABLE} from './layout/layout-resource'

@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {RequestState} from '@spark-appworks/spark-data'
 import {dataSpacePageFixture} from '../data-space-page.fixture'
-import {sourceInputReloadBatch} from '@/platform-adapters/data-space/model-source/source/lowcode-data-space-source-input-session'
+import {sourceInputReloadBatch} from '@/platform-adapters/data-space/model-source/source/source-input-session'
 import {verifyAndDiscardDataSpaceDefinitionCapture} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
 
 const fixtures: ReturnType<typeof dataSpacePageFixture>[] = []

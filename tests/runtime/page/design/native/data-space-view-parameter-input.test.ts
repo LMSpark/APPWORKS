@@ -10,11 +10,11 @@ import type {RouteLocationNormalizedLoaded} from 'vue-router'
 import {SystemPageIdentityPool} from '../../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
 import DataSpaceViewEditor from '@/views/features/data-platform/data-set-management/design/views/DataSpaceViewEditor.vue'
 import DataSpaceDesignPage from '@/views/features/data-platform/data-set-management/design/ui/data-set-design-page.vue'
-import * as lowcodeDataSpaceDesign from '@/platform-adapters/data-space/lowcode-data-space-design'
-import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
+import * as lowcodeDataSpaceDesign from '@/platform-adapters/data-space/design'
+import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {dataSpacePageFixture} from './data-space-page.fixture'
 
-vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime', () => ({
+vi.mock('@/platform-adapters/data-space/runtime', () => ({
   loadLowcodeRuntimeScenario: vi.fn(),
   readLowcodeExecutionProject: () => ({projectId: 'APP', assertCurrent() {}}),
 }))

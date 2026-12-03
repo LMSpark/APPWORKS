@@ -95,14 +95,13 @@ import * as SparkComponent from '@spark-appworks/spark-component'
 import type { RToolbarProps } from '@spark-appworks/spark-component'
 import type {DataView} from '@spark-appworks/spark-data'
 import { buildDataViewKey } from '@spark-appworks/spark-data'
-import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
+import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/resources/application/catalog-scenario-identity'
 import { createRuleJsonSchema, createRuleTreePolicy } from '@/services/project-model-artifacts'
 import { useDevFileEditor } from './useDevFileEditor'
 import type { DevState } from '../blueprint-state/useDevState'
 import type { DataRow } from '@spark-appworks/spark-data'
 import type { PageToolFileName } from '@spark-appworks/spark-project-model'
-import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-file-identity'
-
+import { formatFileSnapshotName } from '@/platform-adapters/resources/repository/file-snapshot-name'
 const rulePolicy = createRuleTreePolicy()
 const RULE_JSON_SCHEMA = createRuleJsonSchema()
 const {sparkProvide, sparkRemove} = SparkComponent.useSparkComponent({type: 'dev-file-editor'})

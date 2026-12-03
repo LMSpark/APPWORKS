@@ -3,7 +3,7 @@
  */
 import type {DataSet} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '../../../lowcode-http'
-import {loadLowcodeRuntimeScenario} from '../../../data-space/lowcode-data-space-runtime'
+import {loadLowcodeRuntimeScenario} from '../../../data-space/runtime'
 
 export class LowcodeWorkflowDefinition {
   static readonly navigationScenarioId = '5E9676B1E38860B023921F48FB4370DE'

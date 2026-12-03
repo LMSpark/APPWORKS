@@ -12,10 +12,10 @@ const transport = { request: vi.fn() }
 const originalTransport = Object.getOwnPropertyDescriptor(Request.prototype, 'executeRequest')
 let runtime: typeof import('../../../src/platform-adapters/lowcode-http') & typeof import('../../../src/platform-adapters/project/project-gateways') & typeof import('../../../src/platform-adapters/page-delivery/file-transport')
 
-import { ScenarioViewConfig } from '../../../packages/spark-project-model/src/scenario/scenario-view-config'
-import { LowcodeDataSpaceAssembler, type LowcodeDataSpaceAssemblerInput } from '../../../src/platform-adapters/data-space/lowcode-data-space-assembler'
-import { LowcodeDataSpaceViewFields } from '../../../src/platform-adapters/data-space/view-design/lowcode-data-space-view-fields'
-import {getSystemScenarioResource} from '../../../src/registries/system-scenario-registry'
+import { ScenarioViewConfig } from '../../../../packages/spark-project-model/src/scenario/scenario-view-config'
+import { LowcodeDataSpaceAssembler, type LowcodeDataSpaceAssemblerInput } from '../../../../src/platform-adapters/data-space/assembler'
+import { LowcodeDataSpaceViewFields } from '../../../../src/platform-adapters/data-space/view-design/view-fields'
+import {getSystemScenarioResource} from '../../../../src/registries/system-scenario-registry'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)

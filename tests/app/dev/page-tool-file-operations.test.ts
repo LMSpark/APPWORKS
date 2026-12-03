@@ -4,7 +4,7 @@ import {HttpClientBase,type RequestConfig,type HttpResponse} from '@spark-appwor
 import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import {ProjectWorkspace, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import appConfig from '../../../config/pages/application/project-blueprint/pagedata.json'
-import {LowcodeDataSpaceAssembler} from '../../../src/platform-adapters/data-space/lowcode-data-space-assembler'
+import {LowcodeDataSpaceAssembler} from '../../../src/platform-adapters/data-space/assembler'
 import {createPageFileDirectoryEntryView,createPageFileResourceView,createPagePublicationManifestFileView,createPageToolFileResourceExecutor} from '../../../src/platform-adapters/page-delivery/page-tool-file-dataview'
 import {beginPageToolFileCreation,compensatePageToolFiles,createPageToolFiles,deletePageToolFiles,findPendingPageToolFileHistory,listPageToolFileNames,preparePageToolFileDeletion,retainSharedPageToolFiles,type PageFileOperationScope} from '../../../src/platform-adapters/page-delivery/page-tool-file-operations'
 import type {createPageToolFilesIo} from '../../../src/platform-adapters/page-delivery/file-transport'

@@ -8,9 +8,9 @@ import {RequestState,type DataSet,type DataView,type DataRow} from '@spark-appwo
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {LowcodeDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/lowcode-data-space-model-source-reader'
-import type {PageDataSpaceModelSource} from '@/platform-adapters/data-space/model-source/lowcode-data-space-source-catalog'
-import {LowcodeDataSpaceSourceCatalog} from '@/platform-adapters/data-space/model-source/lowcode-data-space-source-catalog'
+import {LowcodeDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/model-source-reader'
+import type {PageDataSpaceModelSource} from '@/platform-adapters/data-space/model-source/source-catalog'
+import {LowcodeDataSpaceSourceCatalog} from '@/platform-adapters/data-space/model-source/source-catalog'
 import {definitionTargetDraftSignature} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
 
 function read(view:DataView,row:DataRow,key:string):unknown{

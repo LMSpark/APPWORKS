@@ -5,8 +5,8 @@ import {ProjectWorkspace, ScenarioDefinitionResource} from '@spark-appworks/spar
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { ScenarioViewConfig } from '../../../packages/spark-project-model/src/scenario/scenario-view-config'
 import { HttpClientBase, isRecord, type HttpResponse, type RequestConfig } from '@spark-appworks/spark-utils'
-import { LowcodeDataSpaceAssembler } from '../../../src/platform-adapters/data-space/lowcode-data-space-assembler'
-import {LowcodeDataSpaceViewFields} from '../../../src/platform-adapters/data-space/view-design/lowcode-data-space-view-fields'
+import { LowcodeDataSpaceAssembler } from '../../../../src/platform-adapters/data-space/assembler'
+import {LowcodeDataSpaceViewFields} from '../../../../src/platform-adapters/data-space/view-design/view-fields'
 
 class NoRequest extends HttpClientBase { protected override async executeRequest(): Promise<never> { throw new Error('unexpected request') } }
 const formal = { id: 'MODEL', metaName: 'QueryOrders', name: 'QueryOrders', sourceName: 'physical_orders', sourceId: 'DB', sourceType: 'table', primaryKey: 'orderId', businessMain: true,

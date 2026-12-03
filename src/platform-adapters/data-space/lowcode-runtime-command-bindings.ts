@@ -8,7 +8,7 @@ import type {LowcodeDesignApi, LowcodeDesignFileUpload} from '@/platform-adapter
 import type {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
-import type {LowcodeDataSpaceAssemblerInput} from './lowcode-data-space-assembler'
+import type {LowcodeDataSpaceAssemblerInput} from './assembler'
 import {createCacheScenarioBindings} from '../resources/system/cache-management/runtime-bindings'
 import {createApprovalCommandBindings} from '../resources/system/workflow/manage/flow-run-page/command/runtime-bindings'
 import {createWorkflowScenarioBindings} from '../resources/structured-config/workflow-definition/execution/runtime-bindings'

@@ -6,8 +6,8 @@
 import {DataViewFilter,RequestState,type DataSet,type DataView} from '@spark-appworks/spark-data'
 import { DATA_SPACE_DESIGN_FORM_KEY } from '@/platform-adapters/api'
 import {lowcodeApi} from '../../../lowcode-http'
-import {LowcodeDataSpaceSourceCatalog,type PageDataSpaceModelSource} from '../../../data-space/model-source/lowcode-data-space-source-catalog'
-import {LowcodeDataSpaceModelSourceReader} from '../../../data-space/model-source/lowcode-data-space-model-source-reader'
+import {LowcodeDataSpaceSourceCatalog,type PageDataSpaceModelSource} from '../../../data-space/model-source/source-catalog'
+import {LowcodeDataSpaceModelSourceReader} from '../../../data-space/model-source/model-source-reader'
 export type LogicViewSourceType='table'|'dict'|'interface'|'json'
 export class LogicViewSourceViews {
  readonly #scope=lowcodeApi.readRequestScope()

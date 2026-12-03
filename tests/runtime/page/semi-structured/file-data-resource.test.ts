@@ -15,7 +15,7 @@ import {provideTestPageService} from '../../../support/helpers/page-service-host
 import configText from '../../../../config/pages/semi-structured/file-manager/pagedata.json?raw'
 
 const runtimeSource=vi.hoisted(()=>({dataSet:undefined as DataSet|undefined}))
-vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime',()=>({
+vi.mock('@/platform-adapters/data-space/runtime',()=>({
   loadLowcodeRuntimeScenario:vi.fn(async()=>runtimeSource.dataSet),
 }))
 

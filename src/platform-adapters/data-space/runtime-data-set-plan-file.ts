@@ -15,7 +15,7 @@ import {
   type FileResourceTransport,
 } from '@spark-appworks/spark-data'
 import * as SparkData from '@spark-appworks/spark-data'
-import {LowcodeDataSpaceMetadata} from './lowcode-data-space-metadata'
+import {LowcodeDataSpaceMetadata} from './metadata'
 import { LowcodeApiError } from '@/platform-adapters/api'
 import {lowcodeApi, lowcodeDesignFileUpload} from '@/platform-adapters/lowcode-http'
 import {isFileMutationUnconfirmed, markFileMutationMayHaveApplied} from '@/platform-adapters/api/design/file-mutation-state'

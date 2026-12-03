@@ -69,8 +69,7 @@ vi.mock('@/platform-adapters/lowcode-http', async () => {
 })
 
 import {resolve} from 'node:path'
-import { assembleLowcodeRuntimeScenario, loadLowcodeRuntimeScenario, readLowcodeExecutionProject } from '@/platform-adapters/data-space/lowcode-data-space-runtime'
-import {loadScenarioDataSet} from '@/platform-adapters/data-space/lowcode-scenario-data-set'
+import { assembleLowcodeRuntimeScenario, loadLowcodeRuntimeScenario, loadScenarioDataSet, readLowcodeExecutionProject } from '@/platform-adapters/data-space/runtime'
 import {readRuntimeDataSetPlan,RUNTIME_DATA_SET_PLAN_FILE_TABLE} from '@/platform-adapters/data-space/runtime-data-set-plan-file'
 
 const scope = (token: string, appId: string) => ({ token, headers: { 'X-AppId': appId } })

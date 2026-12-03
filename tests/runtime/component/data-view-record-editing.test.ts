@@ -5,7 +5,7 @@ import * as Components from '@spark-appworks/spark-component'
 import {PageRuntime,ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import type {HttpResponse,RequestConfig} from '@spark-appworks/spark-utils'
-import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
+import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {ApiBackend} from '../page/api-provider/api-provider.fixture'
 import {buildFormalModels} from '../page/structured-config/catalog/structured-config-catalog.fixture'
 class Backend extends ApiBackend{

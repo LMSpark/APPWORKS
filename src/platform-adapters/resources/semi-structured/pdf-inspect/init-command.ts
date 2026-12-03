@@ -11,7 +11,7 @@ import type { PdfInspectionRecoveryOwner, PdfInspectionRecoveryStorage } from '.
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
-import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
+import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/assembler'
 import {settleSemiStructuredSave} from '../save-receipt'
 import {cancelPdfInspectionFile,capturePdfInspectionUpload,PDF_INSPECTION_UPLOAD_TABLE,stagePdfInspectionFile} from './upload-command'
 import {PDF_INSPECTION_SCENARIO_ID} from './runtime-bindings'

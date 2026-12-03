@@ -18,7 +18,7 @@ AI用途：组件根据DataTable.columns中DataColumn.allowAIAdd及原DataView�
 <script setup lang="ts">
 import {computed} from 'vue'
 import {useRoute} from 'vue-router'
-import { DictionarySchema } from '@/platform-adapters/resources/structured-config/dictionary/schema'
+import { DictionarySchema } from '@/platform-adapters/resources/structured-config/dictionary/workspace-contract'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {RendererButton, RendererDialog, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {PageTool} from '@spark-appworks/spark-project-model'

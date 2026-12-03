@@ -16,7 +16,7 @@ import {fixture as designFixture} from '../flow-design/flow-design-data.fixture'
 import {withTestPageService} from '../../../../../support/helpers/page-service-host'
 
 const {loadScenario} = vi.hoisted(() => ({loadScenario: vi.fn()}))
-vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime', () => ({loadLowcodeRuntimeScenario: loadScenario}))
+vi.mock('@/platform-adapters/data-space/runtime', () => ({loadLowcodeRuntimeScenario: loadScenario}))
 vi.mock('@/registries/vue-page-registry', async importOriginal => {
   const actual = await importOriginal<typeof import('@/registries/vue-page-registry')>()
   return {...actual, getVuePageOptions: () => [...actual.getVuePageOptions(), {path: '/fixture/business-form'}]}

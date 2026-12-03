@@ -1,46 +1,46 @@
 {
-  "src/platform-adapters/data-space/input-parameters/lowcode-data-space-input-parameter-session.ts": {
+  "src/platform-adapters/data-space/input-parameters/input-parameter-session.ts": {
     "command-status": 2
   },
-  "src/platform-adapters/data-space/model-source/array/lowcode-data-space-array-draft.ts": {
+  "src/platform-adapters/data-space/model-source/array/array-draft.ts": {
     "static-copy": 1
   },
-  "src/platform-adapters/data-space/model-source/array/lowcode-data-space-array-session.ts": {
+  "src/platform-adapters/data-space/model-source/array/array-session.ts": {
     "command-status": 4
   },
-  "src/platform-adapters/data-space/model-source/field/lowcode-data-space-field-create-session.ts": {
+  "src/platform-adapters/data-space/model-source/field/field-create-session.ts": {
     "command-status": 4,
     "static-copy": 1
   },
-  "src/platform-adapters/data-space/model-source/field/lowcode-data-space-field-edit-session.ts": {
+  "src/platform-adapters/data-space/model-source/field/field-edit-session.ts": {
     "command-status": 3
   },
-  "src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-create-session.ts": {
+  "src/platform-adapters/data-space/model-source/model/model-create-session.ts": {
     "command-status": 5
   },
-  "src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-edit-session.ts": {
+  "src/platform-adapters/data-space/model-source/model/model-edit-session.ts": {
     "command-status": 2
   },
-  "src/platform-adapters/data-space/model-source/removal/lowcode-data-space-field-remove-session.ts": {
+  "src/platform-adapters/data-space/model-source/removal/field-remove-session.ts": {
     "command-status": 5
   },
-  "src/platform-adapters/data-space/model-source/removal/lowcode-data-space-model-remove-session.ts": {
+  "src/platform-adapters/data-space/model-source/removal/model-remove-session.ts": {
     "command-status": 5
   },
-  "src/platform-adapters/data-space/model-source/rename/lowcode-data-space-model-rename-session.ts": {
+  "src/platform-adapters/data-space/model-source/rename/model-rename-session.ts": {
     "command-status": 5,
     "static-copy": 1
   },
-  "src/platform-adapters/data-space/model-source/source/lowcode-data-space-model-source-edit-session-types.ts": {
+  "src/platform-adapters/data-space/model-source/source/model-source-edit-session-types.ts": {
     "command-status": 5
   },
-  "src/platform-adapters/data-space/model-source/source/lowcode-data-space-source-input-session.ts": {
+  "src/platform-adapters/data-space/model-source/source/source-input-session.ts": {
     "command-status": 4
   },
-  "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design-types.ts": {
+  "src/platform-adapters/data-space/view-design/view-design-types.ts": {
     "command-status": 1
   },
-  "src/platform-adapters/data-space/view-design/lowcode-data-space-view-metadata.ts": {
+  "src/platform-adapters/data-space/view-design/view-metadata.ts": {
     "static-copy": 1
   },
   "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt.ts": {

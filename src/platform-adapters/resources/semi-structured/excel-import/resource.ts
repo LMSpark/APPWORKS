@@ -4,7 +4,7 @@
 import type {DataSet} from '@spark-appworks/spark-data'
 import {APPLICATION_CATALOG_PROJECT_ID} from '@/platform-adapters/application-access/application-scope'
 import {lowcodeApi} from '../../../lowcode-http'
-import {loadLowcodeRuntimeScenario} from '../../../data-space/lowcode-data-space-runtime'
+import {loadLowcodeRuntimeScenario} from '../../../data-space/runtime'
 import {validateExcelTransformRule} from './transform/validation'
 import {createExcelTransformReferences} from './transform/references'
 import {createExcelSortReferences,validateExcelSort} from './transform/sort-fields'

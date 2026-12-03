@@ -8,10 +8,10 @@ import {PageRuntime, ProjectWorkspace, ScenarioDefinitionDocument, ScenarioViewC
 import {RequestState, DataSet, DataView, parseRuntimeDataSetPlanFile} from '@spark-appworks/spark-data'
 import {isRecord, type RequestConfig} from '@spark-appworks/spark-utils'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
-import type {LowcodeDataSpaceDesignSession} from '@/platform-adapters/data-space/view-design/lowcode-data-space-view-design'
+import type {LowcodeDataSpaceDesignSession} from '@/platform-adapters/data-space/view-design/view-design'
 import {dataSpaceChainFixture} from './data-space-chain.fixture'
 import {sourceCases, sourceChainFixture} from './data-space-source-chain.fixture'
-import {LowcodeDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/lowcode-data-space-model-source-reader'
+import {LowcodeDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/model-source-reader'
 
 const transport = vi.hoisted(() => ({request: vi.fn(), scope: vi.fn(), workspace: vi.fn(), gateways: vi.fn()}))
 vi.mock('@/platform-adapters/page-delivery/file-transport', () => ({
@@ -52,8 +52,8 @@ vi.mock('@/platform-adapters/lowcode-http', async () => {
   }}
 })
 vi.mock('@/platform-adapters/project/project-shell', () => ({getAppProjectBlueprintWorkspace: transport.workspace}))
-import {openLowcodeDataSpaceDesignSession} from '@/platform-adapters/data-space/lowcode-data-space-design'
-import {assembleLowcodeRuntimeDataSetPlan, loadLowcodeRuntimeScenario, loadLowcodeScenarioDefinitions} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
+import {openLowcodeDataSpaceDesignSession} from '@/platform-adapters/data-space/design'
+import {assembleLowcodeRuntimeDataSetPlan, loadLowcodeRuntimeScenario, loadLowcodeScenarioDefinitions} from '@/platform-adapters/data-space/runtime'
 import {readRuntimeDataSetPlan} from '@/platform-adapters/data-space/runtime-data-set-plan-file'
 import {markFileMutationMayHaveApplied} from '@/platform-adapters/api/design/file-mutation-state'
 

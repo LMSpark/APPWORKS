@@ -4,7 +4,7 @@
  * 边界：不读取或保存数据，不持有草稿；不将未核实的层次/计算结果伪装为平面字段。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
-import {LowcodeDataSpaceSourceCatalog,type PageDataSpaceModelSourcePrepared} from '../../../../data-space/model-source/lowcode-data-space-source-catalog'
+import {LowcodeDataSpaceSourceCatalog,type PageDataSpaceModelSourcePrepared} from '../../../../data-space/model-source/source-catalog'
 
 /** 正式Base_TblField的可发布成员；身份与所属viewId由原DataView承接。 */
 export type LogicViewOutputField=Readonly<{enname:string;cnname:string;description:string;DataType:string;IsPKey:number}>

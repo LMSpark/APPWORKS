@@ -8,7 +8,7 @@ import ElementPlus, {ElSelect} from 'element-plus'
 import {FieldCheckbox, FieldSelect, RendererFilter, RendererFilterExpression, RendererForm, registerAllRenderers, RendererTable, Spark} from '@spark-appworks/spark-component'
 import {buildDataViewKey, DataView, DataViewFilter, DataViewFilterCodec, RequestState, type DataRow} from '@spark-appworks/spark-data'
 import TableAndViewPage from '@/views/features/data-platform/database-management/table-and-view/ui/table-and-view-page.vue'
-import TableRelationDialog from '@/views/features/data-platform/database-management/table-and-view/ui/table-relation-dialog.vue'
+import TableRelationDialog from '@/views/features/data-platform/database-management/table-and-view/ui/dialogs/table-relation-dialog.vue'
 import {
   DATABASE_CATALOG_COMMAND_INPUT_TABLE,
   DATABASE_CATALOG_COPY_INPUT_VIEW,

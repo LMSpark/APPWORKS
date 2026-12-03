@@ -14,7 +14,7 @@ AI用途：实现专题方案设计页时保留元数据空间和已保存方案
 <script setup lang="ts">
 import {computed} from 'vue'
 import {useRoute} from 'vue-router'
-import { DictionarySchema } from '@/platform-adapters/resources/structured-config/dictionary/schema'
+import { DictionarySchema } from '@/platform-adapters/resources/structured-config/dictionary/workspace-contract'
 import {buildDataViewKey} from '@spark-appworks/spark-data'
 import {SparkPageRenderer} from '@spark-appworks/spark-component'
 import {PageTool} from '@spark-appworks/spark-project-model'

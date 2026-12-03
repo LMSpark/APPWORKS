@@ -11,7 +11,7 @@ import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {LowcodeApiError} from '@/platform-adapters/api'
-import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
+import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {
   AGENT_WORKFLOW_DATA_SPACE_NAME,
   AGENT_WORKFLOW_FILE_RESOURCE_ID,

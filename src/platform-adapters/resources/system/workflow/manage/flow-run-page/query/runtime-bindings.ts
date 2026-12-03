@@ -3,7 +3,7 @@
  * 职责：为原审批工作台装配只读选项投影并捕获正式步骤/实例。
  */
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
-import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
+import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/assembler'
 import {createFlowRunOptionsBinding} from './options-binding'
 import {createFlowRunCandidatesBinding} from './candidates-binding'
 import {createFlowRunContinuationBinding} from './continuation-binding'

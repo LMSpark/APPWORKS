@@ -6,7 +6,7 @@
 import {DataViewFilterCodec,RequestState,type DataSet,type DataView,type DataRow,type DataViewFilterTree} from '@spark-appworks/spark-data'
 import {DataSpaceDesignApi} from '@/platform-adapters/api'
 import type {WorkflowExecutionGraph} from './workflow-execution-resource'
-import {LowcodeDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/lowcode-data-space-model-source-reader'
+import {LowcodeDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/model-source-reader'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {validateWorkflowConditionFilter} from '../connector-condition'
 import {validateWorkflowQueryInputChanges} from '../fields/query-inputs'

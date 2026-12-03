@@ -1,7 +1,7 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest'
 import {DataSet} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
-import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
+import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {configureLogicFixture,LogicViewHttp} from './logic-view.fixture'
 import {LowcodeLogicView} from '@/platform-adapters/resources/structured-config/logic-view/resource'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'

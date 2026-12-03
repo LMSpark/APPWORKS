@@ -116,8 +116,8 @@ import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import {buildDataViewKey, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import type {DataSpaceFieldEditorProps} from './DataSpaceFieldEditor.props'
-import {sourceInputPrepareReloadBatch} from '@/platform-adapters/data-space/model-source/source/lowcode-data-space-source-input-session'
-import {fieldEditPrepareReloadBatch, fieldEditSaveBatch, fieldEditStageOutputBatch} from '@/platform-adapters/data-space/model-source/field/lowcode-data-space-field-edit-session'
+import {sourceInputPrepareReloadBatch} from '@/platform-adapters/data-space/model-source/source/source-input-session'
+import {fieldEditPrepareReloadBatch, fieldEditSaveBatch, fieldEditStageOutputBatch} from '@/platform-adapters/data-space/model-source/field/field-edit-session'
 import {verifyAndDiscardDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
 
 type RTableProps = SparkComponent.RTableProps

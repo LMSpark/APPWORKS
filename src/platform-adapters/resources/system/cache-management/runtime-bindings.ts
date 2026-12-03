@@ -8,7 +8,7 @@ import {CacheDeleteCommandResource} from './cache-delete-command-resource'
 import {CachePageReadAdapter} from './cache-page-read-adapter'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
-import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/lowcode-data-space-assembler'
+import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/assembler'
 
 const scenarioId='348D1C50B204C779AABBE2489C5E2FDF'
 const formal={

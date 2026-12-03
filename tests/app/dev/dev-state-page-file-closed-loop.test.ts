@@ -89,8 +89,8 @@ function mockBlueprintScenarioFixture(dataSet:DataSet,reopenedDataSet?:()=>DataS
     return reopenedDataSet?.()??dataSet
   })
 }
-vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime',async importOriginal=>({
-  ...await importOriginal<typeof import('@/platform-adapters/data-space/lowcode-data-space-runtime')>(),
+vi.mock('@/platform-adapters/data-space/runtime',async importOriginal=>({
+  ...await importOriginal<typeof import('@/platform-adapters/data-space/runtime')>(),
   loadLowcodeRuntimeScenario:blueprintRuntime.load,
 }))
 

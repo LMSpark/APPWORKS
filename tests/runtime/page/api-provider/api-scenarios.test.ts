@@ -14,7 +14,7 @@ vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {readScope: () => 'scope', readText: async (id: string) => pagedata[id] ?? null,
     writeText: async () => {throw new Error('pages must not write scenario files')}}}),
 }))
-const {loadLowcodeRuntimeScenario} = await import('@/platform-adapters/data-space/lowcode-data-space-runtime')
+const {loadLowcodeRuntimeScenario} = await import('@/platform-adapters/data-space/runtime')
 
 api.current = createApiService()
 const runtimes: PageRuntime[] = []

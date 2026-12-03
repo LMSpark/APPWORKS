@@ -4,8 +4,8 @@ import type { DataSpaceDesignApi } from '@/platform-adapters/api'
 import { ScenarioViewFile } from '@spark-appworks/spark-project-model'
 import { HttpClientBase, isRecord, type HttpResponse, type RequestConfig } from '@spark-appworks/spark-utils'
 import { RequestState, type TreeConfig } from '@spark-appworks/spark-data'
-import { LowcodeDataSpaceAssembler } from '@/platform-adapters/data-space/lowcode-data-space-assembler'
-import { buildTreeTableRows } from '../../../../packages/spark-component/src/components/containers/data-views/view-tree-state'
+import { LowcodeDataSpaceAssembler } from '@/platform-adapters/data-space/assembler'
+import { buildTreeTableRows } from '../../../../../packages/spark-component/src/components/containers/data-views/view-tree-state'
 
 type FormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
 const model: FormalModel = {

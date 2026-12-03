@@ -3,7 +3,7 @@ import {PageRuntime,ScenarioViewConfig} from '@spark-appworks/spark-project-mode
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { LowcodeApiError } from '@/platform-adapters/api'
 import type {HttpResponse,RequestConfig} from '@spark-appworks/spark-utils'
-import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
+import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {createWorkflowLayoutExecutor} from '@/platform-adapters/resources/structured-config/workflow-definition/layout/layout-resource'
 import {workflowStartParameterAdapter,saveWorkflowStartParameters} from '@/platform-adapters/resources/structured-config/workflow-definition/trigger/start-parameters'
 import {ApiBackend} from '../../../api-provider/api-provider.fixture'

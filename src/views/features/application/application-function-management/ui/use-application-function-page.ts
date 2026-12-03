@@ -1,19 +1,31 @@
 import { computed, onBeforeUnmount, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
 import { getNavTree, NativePageRuntimeSession, SYSTEM_PAGE_NAVIGATION_ID_QUERY, useSystemPageDirtySource, type RuntimeNavigationItem } from '@spark-appworks/spark-app'
-import { buildDataViewKey, DataViewFilter, ensureDataSetStaticInputTable, isDataRow, type DataRow, type DataSet, type DataView } from '@spark-appworks/spark-data'
+import { buildDataViewKey, DataViewFilter, ensureDataSetStaticInputTable, type DataRow, type DataSet, type DataView } from '@spark-appworks/spark-data'
 import { PAGE_RUNTIME, useSparkComponent } from '@spark-appworks/spark-component'
 import { parseConfigToolPageId, parsePageToolPublicationVersions, type PageRuntime } from '@spark-appworks/spark-project-model'
 import type { AiTurnDraftRunner } from '@spark-appworks/spark-ai/agent'
-import { LOWCODE_APPLICATION_CATALOG_FORM_KEY, RichTextImageUploadResource } from '@/platform-adapters/api'
-import { loadLowcodeRuntimeScenario, readLowcodeExecutionProject } from '@/platform-adapters/data-space/lowcode-data-space-runtime'
+import { RichTextImageUploadResource } from '@/platform-adapters/resources/shared/rich-text-image-upload'
+import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/resources/application/catalog-scenario-identity'
+import { loadLowcodeRuntimeScenario, readLowcodeExecutionProject } from '@/platform-adapters/data-space/runtime'
 import { lowcodeApi, lowcodeDesignFileUpload, readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
 import { submitBlueprintDocument } from '@/platform-adapters/resources/application/project-blueprint-document'
 import { readDataSpaceDesignModels } from '@/platform-adapters/resources/data-space/design/read-formal-models'
 import { AiDataEntryHost } from '@/platform-adapters/resources/shared/ai-data-entry-host'
 import { hasDimensionLedgerRecords } from '@/platform-adapters/resources/structured-config/dimension-source/ledger-guard'
-import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
-import { BLUEPRINT_APPLICATION_MEMBER_SCENARIO_ID, BLUEPRINT_DIMENSION_LEDGER_SCENARIO_ID, BLUEPRINT_NODE_STATUS_SCENARIO_ID, useDevState } from './blueprint-state/useDevState'
+import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
+import { BLUEPRINT_DIMENSION_LEDGER_SCENARIO_ID, useDevState } from './blueprint-state/useDevState'
+import {
+  BLUEPRINT_NODE_TYPE_OPTIONS,
+  BLUEPRINT_PERSON_OPTION_VIEW_KEY,
+  BLUEPRINT_STATUS_OPTION_VIEW_KEY,
+  isRootParent,
+  prepareNodeOptionViews,
+  readNodeId,
+  readText,
+  requireView,
+  sortedSiblings,
+} from './use-application-function-node-data'
 import { blueprintEditingFields as editingFields } from './application-function-page-contract'
 import { useApplicationFunctionAi } from './use-application-function-ai'
 import { useApplicationFunctionDataSpace } from './use-application-function-data-space'
@@ -28,7 +40,6 @@ import { readConfigPageScenarioCall } from '@/platform-adapters/application-acce
 import { reloadAndSyncNavigation } from '@/platform-adapters/project/project-shell'
 
 type BlueprintTab = 'basic' | 'navAttr' | 'dataSpace' | 'prototype' | 'pageDesign'
-type NodeOption = Readonly<{label: string; value: string}>
 type CreatePosition = 'root' | 'sibling' | 'child'
 /** 当前有效的蓝图树上下文：同一 PageRuntime、目标应用与 owner 的组合身份。 */
 export type BlueprintTreeContext = Readonly<{
@@ -51,43 +62,8 @@ function readQueryString(value: unknown, name: string): string {
   return value.trim()
 }
 
-function readNodeId(row: unknown): string {
-  if (!isDataRow(row)) return ''
-  const nodeId = row['rowid']
-  return typeof nodeId === 'string' || typeof nodeId === 'number' ? String(nodeId) : ''
-}
-
-/** 节点阶段候选视图：功能导航状态字典（val/txt），经蓝图 PageRuntime 按需空间解析，由 FieldSelect.optionDataViewKey 消费。 */
-export const BLUEPRINT_STATUS_OPTION_VIEW_KEY = buildDataViewKey('功能导航状态字典', 'default', BLUEPRINT_NODE_STATUS_SCENARIO_ID)
-/** 节点负责人候选视图：按当前应用成员过滤后的用户目录（rowid/UserName）。 */
-export const BLUEPRINT_PERSON_OPTION_VIEW_KEY = buildDataViewKey('Base_UserInfo', 'default', BLUEPRINT_NODE_STATUS_SCENARIO_ID)
 /** 蓝图页弹窗输入 DataView 的唯一输入行。 */
 const BLUEPRINT_INPUT_ROW = 'INPUT'
-/** 节点类型与 Base_NavigationInfo.conType 正式取值一致。 */
-export const BLUEPRINT_NODE_TYPE_OPTIONS: readonly NodeOption[] = Object.freeze([
-  {value: 'Model', label: '模块'},
-  {value: 'Navitem', label: '页面'},
-  {value: 'embedded', label: '嵌入内容'},
-  {value: 'service', label: '服务'},
-  {value: 'content', label: '内容'},
-])
-
-function isRootParent(value: unknown): boolean {
-  const parent = String(value ?? '').trim()
-  return parent === '' || parent === '000000' || parent === '0'
-}
-
-function readText(row: DataRow, field: string): string {
-  const value = row[field]
-  return typeof value === 'string' || typeof value === 'number' ? String(value).trim() : ''
-}
-
-function sortedSiblings(view: DataView, parentId: string): DataRow[] {
-  return view.rows.filter(row => isRootParent(parentId) ? isRootParent(row['prowid']) : readText(row, 'prowid') === parentId)
-    .sort((a, b) => Number(a['FunOrderValue'] ?? 0) - Number(b['FunOrderValue'] ?? 0)
-      || readText(a, 'rowid').localeCompare(readText(b, 'rowid')))
-}
-
 /** 同一 DataSet 复用一个草稿运行器与一个图片上传资源（它们在 DataSet 上注册固定命令表）。 */
 const draftRunners = new WeakMap<DataSet, AiTurnDraftRunner>()
 const imageUploaders = new WeakMap<DataSet, RichTextImageUploadResource>()
@@ -109,57 +85,10 @@ function imageUploaderFor(dataSet: DataSet): RichTextImageUploadResource {
   return resource
 }
 
-async function refreshComplete(view: DataView, label: string, assertCurrent: () => void): Promise<void> {
-  await view.refresh()
-  assertCurrent()
-  if (view.loadingError) throw view.loadingError
-  if (view.total !== view.rows.length) throw new Error(`${label}读取不完整`)
-}
-
-/**
- * 在蓝图 PageRuntime 中按需装配阶段字典与成员空间，并准备标准选项视图：字典读全量，用户目录按当前应用成员过滤。
- * @returns 当前应用是否存在负责人候选。
- */
-async function prepareNodeOptionViews(input: Readonly<{
-  runtime: PageRuntime
-  projectId: string
-  assertCurrent: () => void
-}>): Promise<boolean> {
-  const {runtime, assertCurrent} = input
-  await runtime.ensureScenarioLoaded(BLUEPRINT_NODE_STATUS_SCENARIO_ID)
-  assertCurrent()
-  await runtime.ensureScenarioLoaded(BLUEPRINT_APPLICATION_MEMBER_SCENARIO_ID)
-  assertCurrent()
-  const statusView = requireView(runtime, BLUEPRINT_NODE_STATUS_SCENARIO_ID, '功能导航状态字典')
-  statusView.queryConfig = {...statusView.queryConfig, allPages: true}
-  await refreshComplete(statusView, '功能导航状态字典', assertCurrent)
-  const members = requireView(runtime, BLUEPRINT_APPLICATION_MEMBER_SCENARIO_ID, 'Base_MainBody_RoleUser')
-  members.queryConfig = {...members.queryConfig, allPages: true}
-  members.queryContext = {...members.queryContext, appId: input.projectId}
-  await refreshComplete(members, '应用成员关系', assertCurrent)
-  const userIds = [...new Set(members.rows.flatMap(row => readText(row, 'UserIdField').split(','))
-    .map(id => id.trim()).filter(id => id.length > 0))]
-  if (userIds.length === 0) return false
-  const users = requireView(runtime, BLUEPRINT_NODE_STATUS_SCENARIO_ID, 'Base_UserInfo')
-  users.queryConfig = {...users.queryConfig, allPages: true}
-  users.filterExpression = DataViewFilter.condition({field: 'rowid', operator: 'in', value: userIds}).toJSON()
-  await refreshComplete(users, '应用成员用户目录', assertCurrent)
-  return true
-}
-
 function readTab(value: unknown): BlueprintTab {
   if (value === undefined) return 'basic'
   if (value === 'basic' || value === 'navAttr' || value === 'dataSpace' || value === 'prototype' || value === 'pageDesign') return value
   throw new Error(`蓝图页面不支持 blueprintTab=${String(value)}`)
-}
-
-function requireView(runtime: PageRuntime, scenarioId: string, modelName: string): DataView {
-  const view = runtime.resolveView(buildDataViewKey(modelName, 'default', scenarioId))
-  if (!view || view.dataSet?.scenarioId !== scenarioId
-    || view.dataTable?.modelBinding?.modelName !== modelName || view.viewId !== 'default') {
-    throw new Error(`蓝图入口缺少正式视图：${scenarioId}@${modelName}@default`)
-  }
-  return view
 }
 
 export function useApplicationFunctionPage() {

@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
-import {fieldEditReloadBatch, fieldEditSaveBatch, fieldEditStageOutputBatch} from '@/platform-adapters/data-space/model-source/field/lowcode-data-space-field-edit-session'
-import {LowcodeDataSpacePrimaryKey} from '@/platform-adapters/data-space/model-source/field/lowcode-data-space-primary-key'
+import {fieldEditReloadBatch, fieldEditSaveBatch, fieldEditStageOutputBatch} from '@/platform-adapters/data-space/model-source/field/field-edit-session'
+import {LowcodeDataSpacePrimaryKey} from '@/platform-adapters/data-space/model-source/field/primary-key'
 import {dataSpacePageFixture} from '../data-space-page.fixture'
 
 const fixtures: ReturnType<typeof dataSpacePageFixture>[] = []

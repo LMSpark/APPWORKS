@@ -10,7 +10,7 @@ import Relations from '@/views/features/integration/mp-open/ui/my-miniapp-relati
 import MyMiniapp from '@/views/features/integration/mp-open/ui/my-miniapp-page.vue'
 
 const scenarioLoader = vi.hoisted(() => vi.fn())
-vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime', () => ({
+vi.mock('@/platform-adapters/data-space/runtime', () => ({
   loadLowcodeRuntimeScenario: scenarioLoader,
 }))
 

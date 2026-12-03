@@ -7,7 +7,7 @@ import { DATA_SPACE_DESIGN_FORM_KEY, DataSpaceDesignApi, DataSpaceModelNotFoundE
 import { AuthenticatedDictionaryResource } from '@/platform-adapters/resources/structured-config/dictionary/application-resource'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {type lowcodeApi, lowcodeHttp} from '../../../lowcode-http'
-import {LowcodeDataSpaceAssembler} from '../../../data-space/lowcode-data-space-assembler'
+import {LowcodeDataSpaceAssembler} from '../../../data-space/assembler'
 import {DATABASE_SERVER_MODEL} from '../server/resource'
 import {
   attachCatalogCommandViews,

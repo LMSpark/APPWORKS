@@ -801,8 +801,8 @@ describe('DynamicRouter formal routes and runtime calls', () => {
 })
 
 const scenarioBoundary = vi.hoisted(() => ({load: vi.fn()}))
-vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime', async importOriginal => ({
-  ...await importOriginal<typeof import('@/platform-adapters/data-space/lowcode-data-space-runtime')>(),
+vi.mock('@/platform-adapters/data-space/runtime', async importOriginal => ({
+  ...await importOriginal<typeof import('@/platform-adapters/data-space/runtime')>(),
   loadLowcodeRuntimeScenario: scenarioBoundary.load,
 }))
 

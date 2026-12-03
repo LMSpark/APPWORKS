@@ -7,7 +7,7 @@ import {RequestState,type DataSet,type DataView} from '@spark-appworks/spark-dat
 import {WorkflowExecutionResource} from './workflow-execution-resource'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord,type HttpClientBase} from '@spark-appworks/spark-utils'
-import type {LowcodeDataSpaceAssemblerInput} from '../../../../data-space/lowcode-data-space-assembler'
+import type {LowcodeDataSpaceAssemblerInput} from '../../../../data-space/assembler'
 import {WorkflowExecutionContract} from './execution-contract'
 import {WorkflowExecutionContext} from './execution-context'
 import {workflowExecutionInputs,type WorkflowTestInputGroup} from './execution-inputs'

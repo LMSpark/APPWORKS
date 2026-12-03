@@ -4,7 +4,7 @@
  * 边界：步骤与办理字典各有来源，不用实例状态替代，不维护页面标签数组。
  */
 import { ApplicationDictionaryResource, type ApplicationDictionaryResourceOptions } from '@/platform-adapters/resources/structured-config/dictionary/application-resource'
-import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
+import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/assembler'
 
 export function createFlowAppendDictionaryBindings(input: Omit<ApplicationDictionaryResourceOptions, 'name'>): NonNullable<LowcodeDataSpaceAssemblerInput['projectionBindings']> {
   return {

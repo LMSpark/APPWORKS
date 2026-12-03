@@ -90,7 +90,7 @@ import {
   requireDatabaseCatalogServerView,
   type DatabaseCatalogDbEditState,
 } from '@/platform-adapters/resources/database/catalog/db-view-ops'
-import RegisterDatabaseDialog from '@/views/features/data-platform/database-management/table-and-view/ui/register-database-dialog.vue'
+import RegisterDatabaseDialog from '@/views/features/data-platform/database-management/table-and-view/ui/dialogs/register-database-dialog.vue'
 
 const TABLE_VIEW_PATH = '/features/data-platform/database-management/table-and-view/ui/table-and-view-page'
 const route = useRoute()

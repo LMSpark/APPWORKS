@@ -11,8 +11,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
 vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways:()=>({scenarioViews:{readScope:()=> 'scope',readText:async(id:string)=>pagedata[id]??null,writeText:async()=>{throw Error('No file writes')}}}),
 }))
-const {loadLowcodeRuntimeScenario}=await import('@/platform-adapters/data-space/lowcode-data-space-runtime')
-const {loadScenarioDataSet}=await import('@/platform-adapters/data-space/lowcode-scenario-data-set')
+const {loadLowcodeRuntimeScenario,loadScenarioDataSet}=await import('@/platform-adapters/data-space/runtime')
 const pages:PageRuntime[]=[]
 beforeEach(()=>{api.current=createApiService();api.current.reset(seed)})
 afterEach(()=>{pages.splice(0).forEach(p=>p.dispose());vi.restoreAllMocks()})

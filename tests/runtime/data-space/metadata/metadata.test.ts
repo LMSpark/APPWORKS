@@ -42,12 +42,11 @@ vi.mock('@/platform-adapters/lowcode-http', async () => {
   }, lowcodeDesignFileUpload: mocks.fileUpload }
 })
 
-import {loadLowcodeDataSpaceMetadata} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
-import {loadScenarioDataSet} from '@/platform-adapters/data-space/lowcode-scenario-data-set'
-import {LowcodeDataSpaceMetadata} from '@/platform-adapters/data-space/lowcode-data-space-metadata'
-import { LowcodeDataSpaceModelSourceReader } from '@/platform-adapters/data-space/model-source/lowcode-data-space-model-source-reader'
-import { LowcodeDataSpaceViewDesign, type LowcodeDataSpaceDesignSession } from '@/platform-adapters/data-space/view-design/lowcode-data-space-view-design'
-import {LowcodeDataSpaceInputParameterReferences} from '@/platform-adapters/data-space/input-parameters/lowcode-data-space-input-parameter-references'
+import { loadLowcodeDataSpaceMetadata, loadScenarioDataSet } from '@/platform-adapters/data-space/runtime'
+import {LowcodeDataSpaceMetadata} from '@/platform-adapters/data-space/metadata'
+import { LowcodeDataSpaceModelSourceReader } from '@/platform-adapters/data-space/model-source/model-source-reader'
+import { LowcodeDataSpaceViewDesign, type LowcodeDataSpaceDesignSession } from '@/platform-adapters/data-space/view-design/view-design'
+import {LowcodeDataSpaceInputParameterReferences} from '@/platform-adapters/data-space/input-parameters/input-parameter-references'
 import DataSpaceViewEditor from '@/views/features/data-platform/data-set-management/design/views/DataSpaceViewEditor.vue'
 
 const tables = ['Base_DataSet', 'Base_DataModel', 'Base_DataModel_Field', 'Base_DataModel_Relation'] as const

@@ -4,7 +4,7 @@
  * 边界：只查询来源元数据，不查询业务行，不缓存、保存或重置调用方首轮合同。
  */
 import {RequestState,type DataSet,type DataView} from '@spark-appworks/spark-data'
-import {LowcodeDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/lowcode-data-space-model-source-reader'
+import {LowcodeDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/model-source-reader'
 import {buildWorkflowOperationOutput,workflowOperationOutputTarget} from './operation-output'
 
 type Input=Omit<Parameters<typeof buildWorkflowOperationOutput>[0],'physical'>&Readonly<{dataSet:DataSet;assertCurrent():void}>

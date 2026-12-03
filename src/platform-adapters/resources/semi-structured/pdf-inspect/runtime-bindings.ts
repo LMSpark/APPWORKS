@@ -8,7 +8,7 @@ import { PdfInspectionApi } from '@/platform-adapters/api'
 import { pdfInspectionReadonlyBinding } from './readonly-resources'
 import type { ScenarioViewConfig } from '@spark-appworks/spark-project-model'
 import { isRecord } from '@spark-appworks/spark-utils'
-import type { LowcodeDataSpaceAssemblerInput } from '@/platform-adapters/data-space/lowcode-data-space-assembler'
+import type { LowcodeDataSpaceAssemblerInput } from '@/platform-adapters/data-space/assembler'
 
 export const PDF_INSPECTION_SCENARIO_ID = 'A2D63AB2AAEF156E7727094A23AEA433'
 export const PDF_INSPECTION_HISTORY_TABLE = 'PdfInspectionHistory'

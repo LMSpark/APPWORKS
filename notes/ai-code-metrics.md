@@ -365,6 +365,12 @@
 - **返工、审查与人工干预** 调整旧夹具中以行值结算的预期并精确断言删除的原键读取，首次门禁检测到的消费者台账用正式生成修正。零新增人工干预、零实服业务写入，未新增知识库条目。
 - **30 天存活待回填** 2027-01-05 核对匹配行保持待核验、无重发、普通正式回执和下一条实际业务链来源。 [本批日志](plan-spark-data-save-batch-recovery.md#2026-12-06-第-15-包报表原提交终态)
 
+### 2026-12-03 设计会话状态收拢
+
+- **复杂度为复杂。** 把 `design-session.ts` 里约 22 个标量 `#field` 与 13 个集合收进 `DesignSessionState`，各 `session/*` 协作文件由 getter/setter 改为直接读 `state`，13 个薄校验包装与命令门绑定搬出，文件 1160 → 929 行，基线只剩 `data-view.ts`。公开方法与 ClassModel 声明不变。实现交子代理，主线复核生命周期差异并重跑全部门禁。耗时未单独统计。
+- **返工。** 零次。子代理发现 `designSessionInvalidate` 原为死代码，改为由会话调用，经逐行对照与原内联实现一致。
+- **工程验证。** `typecheck`、`lint`、12 项 `verify:*` 退出 0，根 `test:run` 796 文件 13699 项通过。候选提交待回填。
+- **30 天存活待回填。** 2026-12-31 复核 `DesignSessionState` 仍只含状态、不含行为，`file-size-baseline.json` 仍只有 `data-view.ts`。
 ### 2026-12-03 全仓架构梳理与收敛（第二轮）
 
 - **复杂度为复杂。** 七个迭代：研读与计划；新增 `verify:placement` 与代码归属文档；包内测试统一进 `src/tests`，`spark-data` 根目录与 formal-owner 分组；`services/smart-bid`（136 个文件）并入 `views/features/application/smart-bid/domain`；views 不再直连 `platform-adapters/api`（5 个合同入口）、压低目录深度与单目录文件数、去掉 `data-space` 下 `lowcode-data-space-` 前缀（84 个文件）；`verify:file-size` 上限 1200 收紧到 1000 并拆出 11 个新文件；仓库外层收口。移动由 `scripts/move-source-files.mjs` 完成，拆分交子智能体做、主线逐项复核。耗时未单独统计。

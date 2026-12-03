@@ -1,5 +1,4 @@
 import type * as SparkData from '@spark-appworks/spark-data'
-import type { ScenarioViewFile } from '@spark-appworks/spark-project-model'
 import type { LowcodeDataSpaceViewFields } from '../view-fields'
 import type { LowcodeDataSpaceViewMetadata } from '../view-metadata'
 import type { LowcodeDataSpaceQueryPreview } from '../preview/query-preview'
@@ -7,6 +6,7 @@ import type { NativeViewSelection, SessionSelection } from '../view-design-types
 import { viewName } from '../view-design-helpers'
 import type { designSessionModelFieldSnapshot, designSessionViewFieldSnapshot } from './design-session-field-catalog'
 import type { LowcodeDataSpaceViewFieldCatalog } from '../view-fields'
+import type { DesignSessionState } from './design-session-state'
 
 export type DesignSessionViewFieldsSnapshot = ReturnType<typeof designSessionViewFieldSnapshot>
 export type DesignSessionModelFieldSnapshot = ReturnType<typeof designSessionModelFieldSnapshot>
@@ -27,24 +27,20 @@ export type DesignSessionViewFieldCacheHost = Readonly<{
   ): Promise<SparkData.DataViewFilterFunctionContext>
   readViewFieldCatalog(input: NativeViewSelection): Promise<{snapshot: DesignSessionViewFieldsSnapshot; catalog: LowcodeDataSpaceViewFieldCatalog}>
   assertOwner(): void
-  getViewFieldsState(): DesignSessionViewFieldsState | null
-  setViewFieldsState(value: DesignSessionViewFieldsState | null): void
-  getViewFieldLoad(): {key: string; task: Promise<void>} | null
-  setViewFieldLoad(value: {key: string; task: Promise<void>} | null): void
-  getFile(): ScenarioViewFile | null
+  state: DesignSessionState
   viewMetadata: LowcodeDataSpaceViewMetadata
 }>
 
 /** Read the selected view's disposable field catalog; null means it has not been loaded for this identity/configuration. */
 export function designSessionGetViewFields(host: DesignSessionViewFieldCacheHost, input: NativeViewSelection): readonly SparkData.DataColumn[] | null {
   const snapshot = host.viewFieldSnapshot(input)
-  const cached = host.getViewFieldsState()
+  const cached = host.state.viewFields
   return cached !== null && cached.key === snapshot.key ? cached.columns : null
 }
 
 export function designSessionGetViewOutputProjection(host: DesignSessionViewFieldCacheHost, input: NativeViewSelection): readonly SparkData.DataViewFieldProjection[] | null {
   const snapshot = host.viewFieldSnapshot(input)
-  const cached = host.getViewFieldsState()
+  const cached = host.state.viewFields
   return cached !== null && cached.key === snapshot.key && cached.outputProjection !== undefined
     ? structuredClone(cached.outputProjection) : null
 }
@@ -82,7 +78,7 @@ export async function designSessionLoadCascadeFields(host: DesignSessionViewFiel
   }
   const {snapshot, catalog} = await host.readViewFieldCatalog(input)
   const assertCurrent = (): void => {
-    if (host.viewFieldSnapshot(input).key !== snapshot.key || host.getFile() !== snapshot.file) throw new Error('字段目录读取已过期')
+    if (host.viewFieldSnapshot(input).key !== snapshot.key || host.state.file !== snapshot.file) throw new Error('字段目录读取已过期')
   }
   assertCurrent()
   const fieldCatalog: LowcodeDataSpaceViewFieldCatalog = catalog.outputProjection !== undefined
@@ -94,25 +90,25 @@ export async function designSessionLoadCascadeFields(host: DesignSessionViewFiel
 
 export async function designSessionLoadViewFields(host: DesignSessionViewFieldCacheHost, input: NativeViewSelection): Promise<void> {
   const snapshot = host.viewFieldSnapshot(input)
-  if (host.getViewFieldsState()?.key === snapshot.key) return
-  const inFlight = host.getViewFieldLoad()
+  if (host.state.viewFields?.key === snapshot.key) return
+  const inFlight = host.state.viewFieldLoad
   if (inFlight?.key === snapshot.key) return inFlight.task
-  host.setViewFieldsState(null)
+  host.state.viewFields = null
   host.viewMetadata.setFieldOptions(null)
   const pending = {key: snapshot.key, task: Promise.resolve()}
-  host.setViewFieldLoad(pending)
+  host.state.viewFieldLoad = pending
   pending.task = (async () => {
     const {catalog} = await host.readViewFieldCatalog(input)
-    if (host.getViewFieldLoad() !== pending || host.viewFieldSnapshot(input).key !== snapshot.key || host.getFile() !== snapshot.file) throw new Error('字段目录读取已过期')
+    if (host.state.viewFieldLoad !== pending || host.viewFieldSnapshot(input).key !== snapshot.key || host.state.file !== snapshot.file) throw new Error('字段目录读取已过期')
     const fieldCatalog: LowcodeDataSpaceViewFieldCatalog = catalog.outputProjection !== undefined
       ? {...catalog, outputProjection: catalog.outputProjection}
       : {columns: catalog.columns, selectionColumns: catalog.selectionColumns, primaryKeys: catalog.primaryKeys}
     await host.viewMetadata.setViewFieldOptions(input.tableName, input.viewId, fieldCatalog)
-    if (host.getViewFieldLoad() !== pending || host.viewFieldSnapshot(input).key !== snapshot.key) throw new Error('字段目录读取已过期')
+    if (host.state.viewFieldLoad !== pending || host.viewFieldSnapshot(input).key !== snapshot.key) throw new Error('字段目录读取已过期')
     const viewFieldsState: DesignSessionViewFieldsState = catalog.outputProjection !== undefined
       ? {key: snapshot.key, columns: catalog.columns, outputProjection: catalog.outputProjection}
       : {key: snapshot.key, columns: catalog.columns}
-    host.setViewFieldsState(viewFieldsState)
+    host.state.viewFields = viewFieldsState
   })()
-  try {await pending.task} finally {if (host.getViewFieldLoad() === pending) host.setViewFieldLoad(null)}
+  try {await pending.task} finally {if (host.state.viewFieldLoad === pending) host.state.viewFieldLoad = null}
 }

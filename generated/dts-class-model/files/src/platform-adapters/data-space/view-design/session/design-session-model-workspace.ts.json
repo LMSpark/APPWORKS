@@ -27,6 +27,12 @@
         },
         "options": {
           "$ref": "../view-design-types.ts.json#/$defs/ViewDesignOptions"
+        },
+        "state": {
+          "$ref": "design-session-state.ts.json#/$defs/DesignSessionState"
+        },
+        "validation": {
+          "$ref": "design-session-validation.ts.json#/$defs/DesignSessionValidation"
         }
       },
       "additionalProperties": false,
@@ -37,18 +43,6 @@
           "additionalProperties": false
         },
         "method.assertLive.return": true,
-        "method.assertOwner.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.assertOwner.return": true,
-        "method.assertMetadataClean.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.assertMetadataClean.return": true,
         "method.invalidate.params": {
           "type": "object",
           "properties": {
@@ -296,11 +290,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    options: ViewDesignOptions;\n    assertLive(): void;\n    assertOwner(): void;\n    assertMetadataClean(): void;\n    invalidate(options?: {\n        preserveModelInputs?: boolean;\n    }): void;\n    commandGate(): DesignSessionCommandGate;\n    getModelEdits(): Map<string, ModelEditSession>;\n    getArrayEdits(): Map<string, ArrayEditHandle>;\n    getModelRenames(): Map<string, ModelRenameHandle>;\n    getModelRemovals(): Map<string, ModelRemoveHandle>;\n    getFieldEdits(): Map<string, FieldEditSession>;\n    getSourceInputs(): Map<string, SourceInputHandle>;\n    getModelSources(): Map<string, ModelSourceEditHandle>;\n    getModelCreate(): ModelCreateHandle | null;\n    setModelCreate(value: ModelCreateHandle | null): void;\n    validateModelViewConfiguration(model: DesignSessionFormalModel, configuration?: ScenarioViewConfig, validateViews?: boolean): Promise<() => void>;\n    validateArrayDefinition(change: ArrayDefinitionChange, views: readonly SparkData.DataView[]): Promise<() => void>;\n    prepareModelConfigurationChange(input: PrepareModelConfigurationChangeInput): Promise<ModelRenameFilePlan & Pick<SourceContractPlan, 'check' | 'viewChanges'>>;\n    validateModelRemoval(modelId: string, views: readonly SparkData.DataView[]): Promise<LowcodeDataSpaceModelRemovalFilePlan>;\n    validateSourceConfiguration(): Promise<() => void>;\n    validateSourceTransition(modelId: string, model: Pick<DesignSessionFormalModel, 'sourceType' | 'sourceName'>): Promise<() => void>;\n    validateSourceRemovals(modelId: string, ids: readonly string[], contract?: SourceContractChange): Promise<() => void>;\n}>",
+        "declarationTypeText": "Readonly<{\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    options: ViewDesignOptions;\n    state: DesignSessionState;\n    validation: DesignSessionValidation;\n    assertLive(): void;\n    invalidate(options?: {\n        preserveModelInputs?: boolean;\n    }): void;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    options: ViewDesignOptions;\n    assertLive(): void;\n    assertOwner(): void;\n    assertMetadataClean(): void;\n    invalidate(options?: {\n        preserveModelInputs?: boolean;\n    }): void;\n    commandGate(): DesignSessionCommandGate;\n    getModelEdits(): Map<string, ModelEditSession>;\n    getArrayEdits(): Map<string, ArrayEditHandle>;\n    getModelRenames(): Map<string, ModelRenameHandle>;\n    getModelRemovals(): Map<string, ModelRemoveHandle>;\n    getFieldEdits(): Map<string, FieldEditSession>;\n    getSourceInputs(): Map<string, SourceInputHandle>;\n    getModelSources(): Map<string, ModelSourceEditHandle>;\n    getModelCreate(): ModelCreateHandle | null;\n    setModelCreate(value: ModelCreateHandle | null): void;\n    validateModelViewConfiguration(model: DesignSessionFormalModel, configuration?: ScenarioViewConfig, validateViews?: boolean): Promise<() => void>;\n    validateArrayDefinition(change: ArrayDefinitionChange, views: readonly SparkData.DataView[]): Promise<() => void>;\n    prepareModelConfigurationChange(input: PrepareModelConfigurationChangeInput): Promise<ModelRenameFilePlan & Pick<SourceContractPlan, 'check' | 'viewChanges'>>;\n    validateModelRemoval(modelId: string, views: readonly SparkData.DataView[]): Promise<LowcodeDataSpaceModelRemovalFilePlan>;\n    validateSourceConfiguration(): Promise<() => void>;\n    validateSourceTransition(modelId: string, model: Pick<DesignSessionFormalModel, 'sourceType' | 'sourceName'>): Promise<() => void>;\n    validateSourceRemovals(modelId: string, ids: readonly string[], contract?: SourceContractChange): Promise<() => void>;\n}>",
+            "typeText": "Readonly<{\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    options: ViewDesignOptions;\n    state: DesignSessionState;\n    validation: DesignSessionValidation;\n    assertLive(): void;\n    invalidate(options?: {\n        preserveModelInputs?: boolean;\n    }): void;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -320,27 +314,21 @@
               "name": "options",
               "readable": true,
               "writable": false
+            },
+            {
+              "name": "state",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "validation",
+              "readable": true,
+              "writable": false
             }
           ],
           "methods": [
             {
               "name": "assertLive",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "assertOwner",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "assertMetadataClean",
               "parameters": [],
               "type": {
                 "type": "intrinsic",
@@ -364,501 +352,6 @@
               "type": {
                 "type": "intrinsic",
                 "name": "void"
-              }
-            },
-            {
-              "name": "commandGate",
-              "parameters": [],
-              "type": {
-                "type": "reference",
-                "name": "DesignSessionCommandGate",
-                "sourcePath": "src/platform-adapters/data-space/model-source/data-space-definition-save.ts"
-              }
-            },
-            {
-              "name": "getModelEdits",
-              "parameters": [],
-              "type": {
-                "type": "reference",
-                "name": "Map",
-                "typeArguments": [
-                  {
-                    "type": "intrinsic",
-                    "name": "string"
-                  },
-                  {
-                    "type": "reference",
-                    "name": "ModelEditSession",
-                    "sourcePath": "src/platform-adapters/data-space/model-source/model/model-edit-session.ts"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "getArrayEdits",
-              "parameters": [],
-              "type": {
-                "type": "reference",
-                "name": "Map",
-                "typeArguments": [
-                  {
-                    "type": "intrinsic",
-                    "name": "string"
-                  },
-                  {
-                    "type": "reference",
-                    "name": "ArrayEditHandle",
-                    "sourcePath": "src/platform-adapters/data-space/model-source/array/array-session.ts"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "getModelRenames",
-              "parameters": [],
-              "type": {
-                "type": "reference",
-                "name": "Map",
-                "typeArguments": [
-                  {
-                    "type": "intrinsic",
-                    "name": "string"
-                  },
-                  {
-                    "type": "reference",
-                    "name": "ModelRenameHandle",
-                    "sourcePath": "src/platform-adapters/data-space/model-source/rename/model-rename-session.ts"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "getModelRemovals",
-              "parameters": [],
-              "type": {
-                "type": "reference",
-                "name": "Map",
-                "typeArguments": [
-                  {
-                    "type": "intrinsic",
-                    "name": "string"
-                  },
-                  {
-                    "type": "reference",
-                    "name": "ModelRemoveHandle",
-                    "sourcePath": "src/platform-adapters/data-space/model-source/removal/model-remove-session.ts"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "getFieldEdits",
-              "parameters": [],
-              "type": {
-                "type": "reference",
-                "name": "Map",
-                "typeArguments": [
-                  {
-                    "type": "intrinsic",
-                    "name": "string"
-                  },
-                  {
-                    "type": "reference",
-                    "name": "FieldEditSession",
-                    "sourcePath": "src/platform-adapters/data-space/model-source/field/field-edit-session.ts"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "getSourceInputs",
-              "parameters": [],
-              "type": {
-                "type": "reference",
-                "name": "Map",
-                "typeArguments": [
-                  {
-                    "type": "intrinsic",
-                    "name": "string"
-                  },
-                  {
-                    "type": "reference",
-                    "name": "SourceInputHandle",
-                    "sourcePath": "src/platform-adapters/data-space/model-source/source/source-input-session.ts"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "getModelSources",
-              "parameters": [],
-              "type": {
-                "type": "reference",
-                "name": "Map",
-                "typeArguments": [
-                  {
-                    "type": "intrinsic",
-                    "name": "string"
-                  },
-                  {
-                    "type": "reference",
-                    "name": "ModelSourceEditHandle",
-                    "sourcePath": "src/platform-adapters/data-space/model-source/source/model-source-edit-session.ts"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "getModelCreate",
-              "parameters": [],
-              "type": {
-                "type": "union",
-                "types": [
-                  {
-                    "type": "reference",
-                    "name": "ModelCreateHandle",
-                    "sourcePath": "src/platform-adapters/data-space/model-source/model/model-create-session.ts"
-                  },
-                  {
-                    "type": "literal",
-                    "value": null
-                  }
-                ]
-              }
-            },
-            {
-              "name": "setModelCreate",
-              "parameters": [
-                {
-                  "name": "value",
-                  "type": {
-                    "type": "union",
-                    "types": [
-                      {
-                        "type": "reference",
-                        "name": "ModelCreateHandle",
-                        "sourcePath": "src/platform-adapters/data-space/model-source/model/model-create-session.ts"
-                      },
-                      {
-                        "type": "literal",
-                        "value": null
-                      }
-                    ]
-                  }
-                }
-              ],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "validateModelViewConfiguration",
-              "parameters": [
-                {
-                  "name": "model",
-                  "type": {
-                    "type": "reference",
-                    "name": "DesignSessionFormalModel",
-                    "sourcePath": "src/platform-adapters/data-space/view-design/view-design-types.ts"
-                  }
-                },
-                {
-                  "name": "configuration",
-                  "type": {
-                    "type": "reference",
-                    "name": "ScenarioViewConfig"
-                  },
-                  "flags": {
-                    "isOptional": true
-                  }
-                },
-                {
-                  "name": "validateViews",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "boolean"
-                  },
-                  "flags": {
-                    "isOptional": true
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "Promise",
-                "typeArguments": [
-                  {
-                    "type": "reflection",
-                    "declaration": {
-                      "signatures": [
-                        {
-                          "parameters": [],
-                          "type": {
-                            "type": "intrinsic",
-                            "name": "void"
-                          }
-                        }
-                      ]
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "name": "validateArrayDefinition",
-              "parameters": [
-                {
-                  "name": "change",
-                  "type": {
-                    "type": "reference",
-                    "name": "ArrayDefinitionChange",
-                    "sourcePath": "src/platform-adapters/data-space/model-source/array/array-session.ts"
-                  }
-                },
-                {
-                  "name": "views",
-                  "type": {
-                    "type": "unknown",
-                    "name": "readonly SparkData.DataView[]"
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "Promise",
-                "typeArguments": [
-                  {
-                    "type": "reflection",
-                    "declaration": {
-                      "signatures": [
-                        {
-                          "parameters": [],
-                          "type": {
-                            "type": "intrinsic",
-                            "name": "void"
-                          }
-                        }
-                      ]
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "name": "prepareModelConfigurationChange",
-              "parameters": [
-                {
-                  "name": "input",
-                  "type": {
-                    "type": "reference",
-                    "name": "PrepareModelConfigurationChangeInput",
-                    "sourcePath": "src/platform-adapters/data-space/view-design/view-design-types.ts"
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "Promise",
-                "typeArguments": [
-                  {
-                    "type": "intersection",
-                    "types": [
-                      {
-                        "type": "reference",
-                        "name": "ModelRenameFilePlan",
-                        "sourcePath": "src/platform-adapters/data-space/model-source/rename/model-rename-session.ts"
-                      },
-                      {
-                        "type": "reference",
-                        "name": "Pick",
-                        "typeArguments": [
-                          {
-                            "type": "reference",
-                            "name": "SourceContractPlan",
-                            "sourcePath": "src/platform-adapters/data-space/model-source/source/model-source-edit-session.ts"
-                          },
-                          {
-                            "type": "union",
-                            "types": [
-                              {
-                                "type": "literal",
-                                "value": "check"
-                              },
-                              {
-                                "type": "literal",
-                                "value": "viewChanges"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            },
-            {
-              "name": "validateModelRemoval",
-              "parameters": [
-                {
-                  "name": "modelId",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "string"
-                  }
-                },
-                {
-                  "name": "views",
-                  "type": {
-                    "type": "unknown",
-                    "name": "readonly SparkData.DataView[]"
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "Promise",
-                "typeArguments": [
-                  {
-                    "type": "reference",
-                    "name": "LowcodeDataSpaceModelRemovalFilePlan",
-                    "sourcePath": "src/platform-adapters/data-space/model-source/removal/model-remove-session.ts"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "validateSourceConfiguration",
-              "parameters": [],
-              "type": {
-                "type": "reference",
-                "name": "Promise",
-                "typeArguments": [
-                  {
-                    "type": "reflection",
-                    "declaration": {
-                      "signatures": [
-                        {
-                          "parameters": [],
-                          "type": {
-                            "type": "intrinsic",
-                            "name": "void"
-                          }
-                        }
-                      ]
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "name": "validateSourceTransition",
-              "parameters": [
-                {
-                  "name": "modelId",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "string"
-                  }
-                },
-                {
-                  "name": "model",
-                  "type": {
-                    "type": "reference",
-                    "name": "Pick",
-                    "typeArguments": [
-                      {
-                        "type": "reference",
-                        "name": "DesignSessionFormalModel",
-                        "sourcePath": "src/platform-adapters/data-space/view-design/view-design-types.ts"
-                      },
-                      {
-                        "type": "union",
-                        "types": [
-                          {
-                            "type": "literal",
-                            "value": "sourceType"
-                          },
-                          {
-                            "type": "literal",
-                            "value": "sourceName"
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "Promise",
-                "typeArguments": [
-                  {
-                    "type": "reflection",
-                    "declaration": {
-                      "signatures": [
-                        {
-                          "parameters": [],
-                          "type": {
-                            "type": "intrinsic",
-                            "name": "void"
-                          }
-                        }
-                      ]
-                    }
-                  }
-                ]
-              }
-            },
-            {
-              "name": "validateSourceRemovals",
-              "parameters": [
-                {
-                  "name": "modelId",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "string"
-                  }
-                },
-                {
-                  "name": "ids",
-                  "type": {
-                    "type": "unknown",
-                    "name": "readonly string[]"
-                  }
-                },
-                {
-                  "name": "contract",
-                  "type": {
-                    "type": "reference",
-                    "name": "SourceContractChange",
-                    "sourcePath": "src/platform-adapters/data-space/model-source/source/model-source-edit-session.ts"
-                  },
-                  "flags": {
-                    "isOptional": true
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "Promise",
-                "typeArguments": [
-                  {
-                    "type": "reflection",
-                    "declaration": {
-                      "signatures": [
-                        {
-                          "parameters": [],
-                          "type": {
-                            "type": "intrinsic",
-                            "name": "void"
-                          }
-                        }
-                      ]
-                    }
-                  }
-                ]
               }
             }
           ]

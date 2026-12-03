@@ -63774,7 +63774,7 @@
       "chainBreak": "LowcodeDataSpaceDesignSession.constructor 的构造语义链断开：构造签名没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/view-design/design-session.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/view-design/design-session.ts",
-      "declarationLine": 23,
+      "declarationLine": 25,
       "sourceFile": "src/platform-adapters/data-space/view-design/design-session.ts",
       "declarationKind": "class"
     },
@@ -63786,7 +63786,7 @@
       "chainBreak": "LowcodeDataSpaceDesignSession.viewState 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/view-design/design-session.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/view-design/design-session.ts",
-      "declarationLine": 62,
+      "declarationLine": 64,
       "sourceFile": "src/platform-adapters/data-space/view-design/design-session.ts",
       "declarationKind": "class"
     },
@@ -63798,7 +63798,7 @@
       "chainBreak": "LowcodeDataSpaceDesignSession.stageInputParameters 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/view-design/design-session.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/view-design/design-session.ts",
-      "declarationLine": 143,
+      "declarationLine": 145,
       "sourceFile": "src/platform-adapters/data-space/view-design/design-session.ts",
       "declarationKind": "class"
     },
@@ -63810,7 +63810,7 @@
       "chainBreak": "LowcodeDataSpaceDesignSession.reloadInputParameters 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/view-design/design-session.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/view-design/design-session.ts",
-      "declarationLine": 159,
+      "declarationLine": 161,
       "sourceFile": "src/platform-adapters/data-space/view-design/design-session.ts",
       "declarationKind": "class"
     },
@@ -63822,7 +63822,7 @@
       "chainBreak": "LowcodeDataSpaceDesignSession.definitionDataSet 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/view-design/design-session.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/view-design/design-session.ts",
-      "declarationLine": 251,
+      "declarationLine": 238,
       "sourceFile": "src/platform-adapters/data-space/view-design/design-session.ts",
       "declarationKind": "class"
     },
@@ -63834,7 +63834,7 @@
       "chainBreak": "LowcodeDataSpaceDesignSession.previewRemoteViews 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/view-design/design-session.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/view-design/design-session.ts",
-      "declarationLine": 280,
+      "declarationLine": 267,
       "sourceFile": "src/platform-adapters/data-space/view-design/design-session.ts",
       "declarationKind": "class"
     },

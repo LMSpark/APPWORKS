@@ -31,6 +31,9 @@
         "definitionResource": {
           "$ref": "../../../../../packages/spark-project-model/src/scenario/scenario-definition-resource.ts.json#/$defs/ScenarioDefinitionResource"
         },
+        "state": {
+          "$ref": "design-session-state.ts.json#/$defs/DesignSessionState"
+        },
         "relationMetadata": {
           "$ref": "../relation-metadata.ts.json#/$defs/LowcodeDataSpaceRelationMetadata"
         },
@@ -129,11 +132,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    assertOwner(): void;\n    assertMetadataClean(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    options: ViewDesignOptions;\n    definitionResource: ScenarioDefinitionResource;\n    getFile(): ScenarioViewFile | null;\n    getGeneration(): number;\n    setDefinitionError(value: Error | null): void;\n    relationMetadata: LowcodeDataSpaceRelationMetadata;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n    setDefinitionState(state: Readonly<{\n        projectionConfig: string;\n        diagnostics: readonly string[];\n        definition: SparkData.DataSet;\n    }>): void;\n}>",
+        "declarationTypeText": "Readonly<{\n    assertOwner(): void;\n    assertMetadataClean(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    options: ViewDesignOptions;\n    definitionResource: ScenarioDefinitionResource;\n    state: DesignSessionState;\n    relationMetadata: LowcodeDataSpaceRelationMetadata;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    assertOwner(): void;\n    assertMetadataClean(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    options: ViewDesignOptions;\n    definitionResource: ScenarioDefinitionResource;\n    getFile(): ScenarioViewFile | null;\n    getGeneration(): number;\n    setDefinitionError(value: Error | null): void;\n    relationMetadata: LowcodeDataSpaceRelationMetadata;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n    setDefinitionState(state: Readonly<{\n        projectionConfig: string;\n        diagnostics: readonly string[];\n        definition: SparkData.DataSet;\n    }>): void;\n}>",
+            "typeText": "Readonly<{\n    assertOwner(): void;\n    assertMetadataClean(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    options: ViewDesignOptions;\n    definitionResource: ScenarioDefinitionResource;\n    state: DesignSessionState;\n    relationMetadata: LowcodeDataSpaceRelationMetadata;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -160,6 +163,11 @@
               "writable": false
             },
             {
+              "name": "state",
+              "readable": true,
+              "writable": false
+            },
+            {
               "name": "relationMetadata",
               "readable": true,
               "writable": false
@@ -182,78 +190,6 @@
             {
               "name": "assertMetadataClean",
               "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "getFile",
-              "parameters": [],
-              "type": {
-                "type": "union",
-                "types": [
-                  {
-                    "type": "reference",
-                    "name": "ScenarioViewFile"
-                  },
-                  {
-                    "type": "literal",
-                    "value": null
-                  }
-                ]
-              }
-            },
-            {
-              "name": "getGeneration",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "number"
-              }
-            },
-            {
-              "name": "setDefinitionError",
-              "parameters": [
-                {
-                  "name": "value",
-                  "type": {
-                    "type": "union",
-                    "types": [
-                      {
-                        "type": "reference",
-                        "name": "Error"
-                      },
-                      {
-                        "type": "literal",
-                        "value": null
-                      }
-                    ]
-                  }
-                }
-              ],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "setDefinitionState",
-              "parameters": [
-                {
-                  "name": "state",
-                  "type": {
-                    "type": "reference",
-                    "name": "Readonly",
-                    "typeArguments": [
-                      {
-                        "type": "unknown",
-                        "name": "{\n        projectionConfig: string;\n        diagnostics: readonly string[];\n        definition: SparkData.DataSet;\n    }"
-                      }
-                    ]
-                  }
-                }
-              ],
               "type": {
                 "type": "intrinsic",
                 "name": "void"

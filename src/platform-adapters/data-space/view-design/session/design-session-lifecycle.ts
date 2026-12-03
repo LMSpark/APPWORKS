@@ -1,83 +1,74 @@
 import type * as SparkData from '@spark-appworks/spark-data'
 import type { ScenarioViewFile } from '@spark-appworks/spark-project-model'
 import type { LowcodeDataSpaceViewMetadata } from '../view-metadata'
+import type { DesignSessionState } from './design-session-state'
 
 export type DesignSessionInvalidateHost = Readonly<{
+  state: DesignSessionState
   targetId: string
   metadataDataSet: SparkData.DataSet
   viewMetadata: LowcodeDataSpaceViewMetadata
-  bumpGeneration(): void
-  clearDefinitionLoad(): void
-  clearViewFields(): void
-  clearViewFieldLoad(): void
-  clearModelFieldReads(): void
-  clearDefinition(): void
-  resetDefinitionError(): void
-  resetDiagnostics(): void
-  resetRelationDefinitionKey(): void
-  resetProjectionConfig(): void
-  clearModelInputsIfNeeded(preserveModelInputs: boolean): void
 }>
 
 export function designSessionInvalidate(host: DesignSessionInvalidateHost, options: {preserveModelInputs?: boolean} = {}): void {
-  host.bumpGeneration()
-  host.clearDefinitionLoad()
-  host.clearViewFields()
-  host.clearViewFieldLoad()
-  host.clearModelFieldReads()
+  const {state} = host
+  state.generation++
+  state.definitionLoad = null
+  state.viewFields = null
+  state.viewFieldLoad = null
+  state.modelFieldReads.clear()
   if (!host.metadataDataSet.destroyed) host.viewMetadata.setFieldOptions(null)
-  host.clearModelInputsIfNeeded(options.preserveModelInputs ?? false)
-  host.clearDefinition()
-  host.resetDefinitionError()
-  host.resetDiagnostics()
-  host.resetRelationDefinitionKey()
-  host.resetProjectionConfig()
+  const inputs = host.metadataDataSet.destroyed ? undefined : host.metadataDataSet.getView('Base_DataModel_Field', 'modelInputFields')
+  if (!options.preserveModelInputs && inputs?.queryContext['modelId'] !== undefined) {
+    inputs.configure({queryContext: {dataSpaceId: host.targetId, modelId: '', modelIds: []}})
+    inputs.replaceRows([])
+  }
+  state.definition?.destroy()
+  state.definition = null
+  state.definitionError = null
+  state.diagnostics = Object.freeze([])
+  state.relationDefinitionKey = null
+  state.projectionConfig = null
 }
 
 export type DesignSessionAttachHost = Readonly<{
-  getFile(): ScenarioViewFile | null
-  setFile(file: ScenarioViewFile | null): void
-  clearUnsubscribe(): void
+  state: DesignSessionState
   invalidate(options?: {preserveModelInputs?: boolean}): void
-  bumpGeneration(): void
-  setUnsubscribe(unsubscribe: (() => void) | null): void
 }>
 
 export type DesignSessionDisposeHost = Readonly<{
-  getDisposed(): boolean
-  markDisposed(): void
-  clearSaveCompletion(): void
-  drainPreviewListeners(): void
+  state: DesignSessionState
   invalidate(): void
-  clearUnsubscribe(): void
-  clearFile(): void
   destroyMetadataDataSet(): void
 }>
 
 export function designSessionDispose(host: DesignSessionDisposeHost): void {
-  if (host.getDisposed()) return
-  host.markDisposed()
-  host.clearSaveCompletion()
-  host.drainPreviewListeners()
+  const {state} = host
+  if (state.disposed) return
+  state.disposed = true
+  state.removeSaveCompletion?.(); state.removeSaveCompletion = null
+  for (const listener of [...state.previewInvalidationListeners]) listener()
+  state.previewInvalidationListeners.clear()
   host.invalidate()
-  host.clearUnsubscribe()
-  host.clearFile()
+  state.unsubscribe?.(); state.unsubscribe = null
+  state.file = null
   host.destroyMetadataDataSet()
 }
 
 export function designSessionAttach(host: DesignSessionAttachHost, file: ScenarioViewFile | null): void {
-  if (file === host.getFile()) return
-  host.clearUnsubscribe()
+  const {state} = host
+  if (file === state.file) return
+  state.unsubscribe?.(); state.unsubscribe = null
   host.invalidate({preserveModelInputs: true})
-  host.setFile(file)
+  state.file = file
   if (file) {
     let text = file.getText()
-    host.setUnsubscribe(file.subscribe(() => {
+    state.unsubscribe = file.subscribe(() => {
       // 保存状态/回执不改变定义；只在原文改变或owner失效时丢弃投影。
       let current: string
       try {current = file.getText()} catch {host.invalidate({preserveModelInputs: true}); return}
       if (current !== text) {text = current; host.invalidate({preserveModelInputs: true})}
-      else host.bumpGeneration() // 仍使在途编辑校验失效，不能跨过提交状态变化继续暂存。
-    }))
+      else state.generation++ // 仍使在途编辑校验失效，不能跨过提交状态变化继续暂存。
+    })
   }
 }

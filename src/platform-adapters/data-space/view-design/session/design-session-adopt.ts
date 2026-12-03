@@ -4,13 +4,14 @@ import type { PageDataSpaceViewState, SessionAdopt, ViewDesignOptions } from '..
 import type { LowcodeDataSpaceViewMetadata } from '../view-metadata'
 import type { LowcodeDataSpaceRelationMetadata } from '../relation-metadata'
 import type { LowcodeDataSpaceCascadeMetadata } from '../cascade-metadata'
+import type { DesignSessionState } from './design-session-state'
 
 export type DesignSessionAdoptHost = Readonly<{
   assertOwner(): void
   assertLive(): void
   targetId: string
   metadataDataSet: SparkData.DataSet
-  getFile(): ScenarioViewFile | null
+  state: DesignSessionState
   options: ViewDesignOptions
   attach(file: ScenarioViewFile | null): void
   invalidate(options?: {preserveModelInputs?: boolean}): void
@@ -24,7 +25,7 @@ export type DesignSessionAdoptHost = Readonly<{
 
 export async function designSessionAdoptDefinitionViews(host: DesignSessionAdoptHost, input: SessionAdopt, refreshGraph: boolean): Promise<PageDataSpaceViewState | null> {
   host.assertOwner()
-  if (!host.getFile()) throw new Error('SCENARIO_VIEW_FILE_MISSING: 请先显式创建视图配置')
+  if (!host.state.file) throw new Error('SCENARIO_VIEW_FILE_MISSING: 请先显式创建视图配置')
   const views = Object.entries(ScenarioDefinitionRecords.resources).flatMap(([name, resourceId]) => {
     const table = host.metadataDataSet.getTable(name)
     if (table?.resourceType !== 'file' || table.resourceId !== resourceId) throw new Error('SCENARIO_DEFINITION_IDENTITY: 文件定义资源缺失或已改变')
@@ -41,7 +42,7 @@ export async function designSessionAdoptDefinitionViews(host: DesignSessionAdopt
   host.attach(host.options.workspace.getScenarioViews(host.targetId))
   host.invalidate({preserveModelInputs: true})
   await host.viewMetadata.reset()
-  await host.relationMetadata.reset(host.getFile())
+  await host.relationMetadata.reset(host.state.file)
   await host.cascadeMetadata.reset()
   if (refreshGraph) await host.loadGraphRelations()
   for (const view of loaded) {

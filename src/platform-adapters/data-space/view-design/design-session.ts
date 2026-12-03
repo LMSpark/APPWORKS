@@ -1,20 +1,11 @@
 import type { ScenarioDefinitionResource, ScenarioViewConfig, ScenarioViewFile } from '@spark-appworks/spark-project-model'
 import * as SparkData from '@spark-appworks/spark-data'
 import { LowcodeDataSpaceViewMetadata } from './view-metadata'
-import type { LowcodeDataSpaceViewFields } from './view-fields'
 import { LowcodeDataSpaceRelationMetadata } from './relation-metadata'
 import { LowcodeDataSpaceCascadeMetadata } from './cascade-metadata'
 import {commitDesignMetadataSave, designMetadataSaveIsPending, verifyDesignMetadataSave, type DesignSessionCommandGate} from '../model-source/data-space-definition-save'
 import {advanceDesignRuntimePlan, designRuntimePlanMetadataPending, designRuntimePlanStatus, persistDesignRuntimePlan, resumeDesignRuntimePlan} from '../runtime-data-set-plan-file'
 import {designInputParameterHost, designInputParameterPendingFromView} from '../input-parameters/input-parameter-session'
-import {assertDesignFieldViewEditable, assertDesignModelFieldDrafts, refreshDesignFieldDirectory, validateDesignFieldOutputs} from '../model-source/field/field-edit-session'
-import {validateDesignFieldCreation} from '../model-source/field/field-create-session'
-import {validateDesignFieldRemoval} from '../model-source/removal/field-remove-session'
-import {validateDesignArrayDefinition} from '../model-source/array/array-session'
-import {validateDesignModelViewConfiguration} from '../model-source/model/model-edit-session'
-import {prepareDesignModelConfigurationChange} from '../model-source/rename/model-rename-session'
-import {validateDesignModelRemoval} from '../model-source/removal/model-remove-session'
-import {validateDesignSourceConfiguration, validateDesignSourceRemovals, validateDesignSourceTransition} from '../model-source/source/model-source-edit-session'
 import {designRelationDefinitionSnapshot, loadDesignGraphRelations, loadDesignRelationDefinitions} from './relation-metadata'
 import {assertDesignPreviewMetadataIdentity, captureDesignModelFieldPreview, captureDesignNewViewPreviewDraft, designDefinitionReadGuard, ensureDesignDefaultFieldCatalog, openDesignModelPreview, openDesignSessionPreview, prepareDesignPreviewEligibility, subscribeDesignPreviewGuard} from './preview/query-preview'
 import {
@@ -24,15 +15,14 @@ import {
 import { LowcodeDataSpaceInputParameterReferences, type InputParameterInspection } from '../input-parameters/input-parameter-references'
 import type { SourceInputHandle } from '../model-source/source/source-input-session'
 import type { ModelEditSession } from '../model-source/model/model-edit-session'
-import type { ArrayDefinitionChange, ArrayEditHandle } from '../model-source/array/array-session'
-import type { ModelRenameFilePlan, ModelRenameHandle } from '../model-source/rename/model-rename-session'
-import type { LowcodeDataSpaceModelRemovalFilePlan, ModelRemoveHandle } from '../model-source/removal/model-remove-session'
+import type { ArrayEditHandle } from '../model-source/array/array-session'
+import type { ModelRenameHandle } from '../model-source/rename/model-rename-session'
+import type { ModelRemoveHandle } from '../model-source/removal/model-remove-session'
 import type { FieldEditSession } from '../model-source/field/field-edit-session'
 import type { FieldCreateHandle } from '../model-source/field/field-create-session'
 import type { FieldRemoveHandle } from '../model-source/removal/field-remove-session'
 import type { ModelCreateHandle } from '../model-source/model/model-create-session'
-import type { ModelSourceEditHandle, SourceContractChange, SourceContractPlan } from '../model-source/source/model-source-edit-session'
-import type { LowcodeDataSpaceModelDependencies } from '../model-source/model/model-dependencies'
+import type { ModelSourceEditHandle } from '../model-source/source/model-source-edit-session'
 import type { LowcodeDataSpaceQueryPreview } from './preview/query-preview'
 import {LowcodeDataSpaceMetadata} from '../metadata'
 import type {
@@ -48,7 +38,6 @@ import type {
   SessionBindingRemoval,
   DesignSessionConstruction,
   LowcodeDataSpaceViewDesignHost,
-  PrepareModelConfigurationChangeInput,
   ViewDesignOptions,
 } from './view-design-types'
 import { projectionConfig, state } from './view-design-helpers'
@@ -65,8 +54,9 @@ import {
   type DesignSessionFieldCatalogReadHost,
 } from './session/design-session-field-catalog'
 import { createDesignSessionCommandGate } from './session/design-session-command-gate'
-import { createDesignSessionCommandGateAccess, type DesignSessionCommandGateRefs } from './session/design-session-command-gate-access'
-import { designSessionCommandGateState } from './session/design-session-command-gate-bindings'
+import { designSessionCommandGateBindings } from './session/design-session-command-gate-bindings'
+import { DesignSessionState } from './session/design-session-state'
+import { createDesignSessionValidation } from './session/design-session-validation'
 import {
   designSessionGetViewFields,
   designSessionGetViewOutputProjection,
@@ -74,7 +64,6 @@ import {
   designSessionLoadPreviewFilterContext,
   designSessionLoadViewFields,
   designSessionLoadViewFilterContext,
-  type DesignSessionViewFieldsState,
   type DesignSessionViewFieldCacheHost,
 } from './session/design-session-view-field-cache'
 import {
@@ -108,7 +97,7 @@ import {
   designSessionReleaseModelRename,
   type DesignSessionModelWorkspaceHost,
 } from './session/design-session-model-workspace'
-import { designSessionAttach, designSessionDispose } from './session/design-session-lifecycle'
+import { designSessionAttach, designSessionDispose, designSessionInvalidate } from './session/design-session-lifecycle'
 import { designSessionAssembleDefinition } from './session/design-session-definition-assembly'
 import { designSessionReadApiInfo } from './session/design-session-api-info'
 import { designSessionRemoveModelBinding } from './session/design-session-binding'
@@ -119,52 +108,23 @@ import { designSessionReadReferenceLayout } from './session/design-session-refer
 export class LowcodeDataSpaceDesignSession {
   readonly targetId: string
   readonly metadataDataSet: SparkData.DataSet
-  #file: ScenarioViewFile | null = null
-  #definition: SparkData.DataSet | null = null
-  #definitionError: Error | null = null
-  #relationDefinitionKey: string | null = null
-  #relationDefinitionReadVersion = 0
-  #definitionLoad: Promise<void> | null = null
-  #diagnostics: readonly string[] = Object.freeze([])
-  #projectionConfig: string | null = null
-  #unsubscribe: (() => void) | null = null
-  #generation = 0
-  #viewFields: {key: string; columns: readonly SparkData.DataColumn[]; outputProjection?: ReturnType<typeof LowcodeDataSpaceViewFields.project>['outputProjection']} | null = null
-  #viewFieldLoad: {key: string; task: Promise<void>} | null = null
-  readonly #modelFieldReads = new Map<string, {key: string; model?: DesignSessionFormalModel; columns?: readonly SparkData.DataColumn[]; task: Promise<readonly SparkData.DataColumn[]>}>()
-  #disposed = false
-  readonly #previewInvalidationListeners = new Set<() => void>()
+  private readonly state = new DesignSessionState()
   readonly #metadata: LowcodeDataSpaceMetadata
   readonly #viewMetadata: LowcodeDataSpaceViewMetadata
   readonly #relationMetadata: LowcodeDataSpaceRelationMetadata
   readonly #cascadeMetadata: LowcodeDataSpaceCascadeMetadata
   readonly #blueprintTreeProjection?: SessionLoadOptions['blueprintTreeProjection']
-  #inputParameterHost: InputParameterEditHost | null = null
   readonly #inputParameterBaseline: unknown
-  readonly #sourceInputs = new Map<string, SourceInputHandle>()
-  readonly #modelEdits = new Map<string, ModelEditSession>()
-  readonly #arrayEdits = new Map<string, ArrayEditHandle>()
-  readonly #modelRenames = new Map<string, ModelRenameHandle>()
-  readonly #modelRemovals = new Map<string, ModelRemoveHandle>()
-  readonly #fieldEdits = new Map<string, FieldEditSession>()
-  readonly #fieldCreates = new Map<string, FieldCreateHandle>()
-  readonly #fieldRemovals = new Map<string, FieldRemoveHandle>()
-  #modelCreate: ModelCreateHandle | null = null
-  readonly #modelSources = new Map<string, ModelSourceEditHandle>()
-  readonly #sourceRemovalDependencies = new Map<string, LowcodeDataSpaceModelDependencies>()
-  readonly #fieldOutputDependencies = new Map<string, LowcodeDataSpaceModelDependencies>()
-  #removeSaveCompletion: (() => void) | null = null
-  #runtimePlanRequested = 0
-  #runtimePlanConfirmed = 0
-  /** 元数据代次由会话关联，提交捕获及回执由原 Plan 文件视图承接。 */
-  #runtimePlanFileRevision: number | undefined
-  #runtimePlanPending = false
-  #runtimePlanError: string | undefined
-  #metadataSave: Readonly<{intent: symbol; batchId: string}> | undefined
 
   private readonly design: LowcodeDataSpaceViewDesignHost
   private readonly options: ViewDesignOptions
   private readonly definitionResource: ScenarioDefinitionResource
+  private readonly validation = createDesignSessionValidation({
+    assertOwner: () => this.assertOwner(),
+    assertLive: () => this.assertLive(),
+    assertMetadataClean: () => this.assertMetadataClean(),
+    commandGate: () => this.commandGate(),
+  })
 
   constructor(input: DesignSessionConstruction) {
     const {targetId, metadataDataSet, design, options, definitionResource, blueprintTreeProjection} = input
@@ -190,19 +150,19 @@ export class LowcodeDataSpaceDesignSession {
       ])
       const confirmedMetadata = (result?: SparkData.DataSetSaveChangesResult) => result?.viewResults.some(view =>
         relevantTables.has(view.tableName) && view.createdCount + view.savedCount + view.deletedCount !== 0) === true
-      this.#removeSaveCompletion = metadataDataSet.setSaveCompletionHandler(async result => {
+      this.state.removeSaveCompletion = metadataDataSet.setSaveCompletionHandler(async result => {
         if (!confirmedMetadata(result.data)) return
-        this.#runtimePlanRequested++
-        if (this.#runtimePlanPending || this.#runtimePlanError !== undefined) return
+        this.state.runtimePlanRequested++
+        if (this.state.runtimePlanPending || this.state.runtimePlanError !== undefined) return
         await this.advanceRuntimeDataSetPlan()
       }, result => {
-        if (confirmedMetadata(result)) this.#runtimePlanRequested++
+        if (confirmedMetadata(result)) this.state.runtimePlanRequested++
       })
     }
   }
 
   private fieldCatalogHost(): DesignSessionFieldCatalogHost {
-    return {assertOwner: () => this.assertOwner(), targetId: this.targetId, metadataDataSet: this.metadataDataSet, getFile: () => this.#file, metadata: this.#metadata, modelFieldReads: this.#modelFieldReads, readModel: input => this.readModel(input)}
+    return {assertOwner: () => this.assertOwner(), targetId: this.targetId, metadataDataSet: this.metadataDataSet, getFile: () => this.state.file, metadata: this.#metadata, modelFieldReads: this.state.modelFieldReads, readModel: input => this.readModel(input)}
   }
 
   private fieldCatalogReadHost(): DesignSessionFieldCatalogReadHost {
@@ -241,57 +201,6 @@ export class LowcodeDataSpaceDesignSession {
     return designSessionReadViewFieldCatalog(this.fieldCatalogReadHost(), input)
   }
 
-  #commandGateBindingHost() {
-    const s = this
-    return {
-      getDisposed: () => s.#disposed,
-      getFile: () => s.#file,
-      getGeneration: () => s.#generation,
-      getDefinition: () => s.#definition,
-      getDefinitionError: () => s.#definitionError,
-      setDefinitionError: (value: Error | null) => { s.#definitionError = value },
-      getDiagnostics: () => s.#diagnostics,
-      setDiagnostics: (value: readonly string[]) => { s.#diagnostics = value },
-      getRelationDefinitionKey: () => s.#relationDefinitionKey,
-      setRelationDefinitionKey: (value: string | null) => { s.#relationDefinitionKey = value },
-      getRelationDefinitionReadVersion: () => s.#relationDefinitionReadVersion,
-      setRelationDefinitionReadVersion: (value: number) => { s.#relationDefinitionReadVersion = value },
-      getInputParameterHost: () => s.#inputParameterHost,
-      setInputParameterHost: (value: InputParameterEditHost | null) => { s.#inputParameterHost = value },
-      getRuntimePlanConfirmed: () => s.#runtimePlanConfirmed,
-      setRuntimePlanConfirmed: (value: number) => { s.#runtimePlanConfirmed = value },
-      getRuntimePlanPending: () => s.#runtimePlanPending,
-      setRuntimePlanPending: (value: boolean) => { s.#runtimePlanPending = value },
-      getRuntimePlanError: () => s.#runtimePlanError,
-      setRuntimePlanError: (value: string | undefined) => { s.#runtimePlanError = value },
-      getRuntimePlanFileRevision: () => s.#runtimePlanFileRevision,
-      setRuntimePlanFileRevision: (value: number | undefined) => { s.#runtimePlanFileRevision = value },
-      getMetadataSave: () => s.#metadataSave,
-      setMetadataSave: (value: Readonly<{intent: symbol; batchId: string}> | undefined) => { s.#metadataSave = value },
-      commandGateRefs: (): DesignSessionCommandGateRefs => ({
-        metadata: s.#metadata,
-        viewMetadata: s.#viewMetadata,
-        relationMetadata: s.#relationMetadata,
-        cascadeMetadata: s.#cascadeMetadata,
-        inputParameterBaseline: s.#inputParameterBaseline,
-        sourceInputs: s.#sourceInputs,
-        modelEdits: s.#modelEdits,
-        arrayEdits: s.#arrayEdits,
-        modelRenames: s.#modelRenames,
-        fieldEdits: s.#fieldEdits,
-        fieldCreates: s.#fieldCreates,
-        fieldRemovals: s.#fieldRemovals,
-        modelSources: s.#modelSources,
-        sourceRemovalDependencies: s.#sourceRemovalDependencies,
-        fieldOutputDependencies: s.#fieldOutputDependencies,
-        modelFieldReads: s.#modelFieldReads,
-        previewInvalidationListeners: s.#previewInvalidationListeners,
-        blueprintTreeProjection: s.#blueprintTreeProjection,
-        runtimePlanRequested: s.#runtimePlanRequested,
-      }),
-    }
-  }
-
   private commandGateActionsHost(): DesignSessionCommandGateActionsHost {
     const s = this
     return {
@@ -300,7 +209,7 @@ export class LowcodeDataSpaceDesignSession {
       assertInputParameterContext: () => s.assertInputParameterContext(),
       assertMetadataClean: () => s.assertMetadataClean(),
       assertProjectionClean: () => s.assertProjectionClean(),
-      assertModelFieldDrafts: (modelId: string, viewId: string) => s.assertModelFieldDrafts(modelId, viewId),
+      assertModelFieldDrafts: (modelId: string, viewId: string) => s.validation.assertModelFieldDrafts(modelId, viewId),
       assertPreviewMetadataIdentity: (input: NativeViewSelection) => s.assertPreviewMetadataIdentity(input),
       readModel: (input: PageDataSpaceViewModelInput) => s.readModel(input),
       readModelColumns: (tableName: string) => s.readModelColumns(tableName),
@@ -320,8 +229,8 @@ export class LowcodeDataSpaceDesignSession {
       getFieldEdit: (fieldId: string, viewId?: 'default' | 'modelFields') => s.getFieldEdit(fieldId, viewId),
       getModelEdit: (modelId: string) => s.getModelEdit(modelId),
       getModelSourceInputs: (modelId: string) => s.getModelSourceInputs(modelId),
-      validateModelViewConfiguration: (model: DesignSessionFormalModel, configuration?: ScenarioViewConfig, validateViews?: boolean) => s.validateModelViewConfiguration(model, configuration, validateViews),
-      validateSourceConfiguration: () => s.validateSourceConfiguration(),
+      validateModelViewConfiguration: (model: DesignSessionFormalModel, configuration?: ScenarioViewConfig, validateViews?: boolean) => s.validation.validateModelViewConfiguration(model, configuration, validateViews),
+      validateSourceConfiguration: () => s.validation.validateSourceConfiguration(),
       refresh: (loadOptions?: SessionLoadOptions) => s.refresh(loadOptions),
       adoptViews: (input: SessionAdopt) => s.adoptViews(input),
       adoptDefinitionViews: (input: SessionAdopt, refreshGraph: boolean) => s.adoptDefinitionViews(input, refreshGraph),
@@ -334,7 +243,6 @@ export class LowcodeDataSpaceDesignSession {
   }
 
   private commandGate(): DesignSessionCommandGate {
-    const binding = this.#commandGateBindingHost()
     return createDesignSessionCommandGate({
       metadataDataSet: this.metadataDataSet,
       targetId: this.targetId,
@@ -342,7 +250,10 @@ export class LowcodeDataSpaceDesignSession {
       definitionResource: this.definitionResource,
       design: this.design,
       viewState: this.viewState,
-      access: createDesignSessionCommandGateAccess(designSessionCommandGateState(binding), binding.commandGateRefs()),
+      access: designSessionCommandGateBindings({state: this.state, refs: {
+        metadata: this.#metadata, viewMetadata: this.#viewMetadata, relationMetadata: this.#relationMetadata, cascadeMetadata: this.#cascadeMetadata,
+        inputParameterBaseline: this.#inputParameterBaseline, blueprintTreeProjection: this.#blueprintTreeProjection,
+      }}),
       actions: createDesignSessionCommandGateActions(this.commandGateActionsHost()),
     })
   }
@@ -356,11 +267,7 @@ export class LowcodeDataSpaceDesignSession {
       readFilterContext: (...args: Parameters<typeof s.readFilterContext>) => s.readFilterContext(...args),
       readViewFieldCatalog: (input: NativeViewSelection) => s.readViewFieldCatalog(input),
       assertOwner: () => s.assertOwner(),
-      getViewFieldsState: () => s.#viewFields,
-      setViewFieldsState: (value: DesignSessionViewFieldsState | null) => { s.#viewFields = value },
-      getViewFieldLoad: () => s.#viewFieldLoad,
-      setViewFieldLoad: (value: {key: string; task: Promise<void>} | null) => { s.#viewFieldLoad = value },
-      getFile: () => s.#file,
+      state: s.state,
       viewMetadata: s.#viewMetadata,
     }
   }
@@ -370,29 +277,15 @@ export class LowcodeDataSpaceDesignSession {
     return {
       targetId: s.targetId,
       metadataDataSet: s.metadataDataSet,
-      getDisposed: () => s.#disposed,
+      state: s.state,
+      validation: s.validation,
       assertLive: () => s.assertLive(),
       assertOwner: () => s.assertOwner(),
       assertMetadataClean: () => s.assertMetadataClean(),
       invalidate: () => s.invalidate(),
       commandGate: () => s.commandGate(),
-      getSourceInputs: () => s.#sourceInputs,
-      getFieldEdits: () => s.#fieldEdits,
-      getFieldCreates: () => s.#fieldCreates,
-      getFieldRemovals: () => s.#fieldRemovals,
-      getModelEdits: () => s.#modelEdits,
-      assertFieldViewEditable: (fieldId: string, viewId: string) => s.assertFieldViewEditable(fieldId, viewId),
-      refreshFieldDirectory: (viewId: string) => s.refreshFieldDirectory(viewId),
       readModel: (input: PageDataSpaceViewModelInput) => s.readModel(input),
       readFunctionDefinition: () => s.readFunctionDefinition(),
-      validateFieldOutputs: (
-        changes: ReadonlyArray<{original: SparkData.DataRow; patch: Readonly<Record<string, unknown>>; creating?: boolean}>,
-        modelPatch: Readonly<Record<string, unknown>> | undefined,
-        viewId: 'default' | 'modelFields',
-      ) => s.validateFieldOutputs(changes, modelPatch, viewId),
-      assertModelFieldDrafts: (modelId: string, viewId: string) => s.assertModelFieldDrafts(modelId, viewId),
-      validateFieldCreation: (modelId: string, values: SparkData.DataRow) => s.validateFieldCreation(modelId, values),
-      validateFieldRemoval: (row: SparkData.DataRow, views: readonly SparkData.DataView[], ownerKey: string) => s.validateFieldRemoval(row, views, ownerKey),
       getModelEdit: (modelId: string) => s.getModelEdit(modelId),
       getModelSourceInputs: (modelId: string) => s.getModelSourceInputs(modelId),
       hasPendingModelRemovals: () => s.hasPendingModelRemovals(),
@@ -407,27 +300,10 @@ export class LowcodeDataSpaceDesignSession {
       targetId: s.targetId,
       metadataDataSet: s.metadataDataSet,
       options: s.options,
+      state: s.state,
+      validation: s.validation,
       assertLive: () => s.assertLive(),
-      assertOwner: () => s.assertOwner(),
-      assertMetadataClean: () => s.assertMetadataClean(),
       invalidate: (options?: {preserveModelInputs?: boolean}) => s.invalidate(options),
-      commandGate: () => s.commandGate(),
-      getModelEdits: () => s.#modelEdits,
-      getArrayEdits: () => s.#arrayEdits,
-      getModelRenames: () => s.#modelRenames,
-      getModelRemovals: () => s.#modelRemovals,
-      getFieldEdits: () => s.#fieldEdits,
-      getSourceInputs: () => s.#sourceInputs,
-      getModelSources: () => s.#modelSources,
-      getModelCreate: () => s.#modelCreate,
-      setModelCreate: (value: ModelCreateHandle | null) => { s.#modelCreate = value },
-      validateModelViewConfiguration: (model: DesignSessionFormalModel, configuration?: ScenarioViewConfig, validateViews?: boolean) => s.validateModelViewConfiguration(model, configuration, validateViews),
-      validateArrayDefinition: (change: ArrayDefinitionChange, views: readonly SparkData.DataView[]) => s.validateArrayDefinition(change, views),
-      prepareModelConfigurationChange: (input: PrepareModelConfigurationChangeInput) => s.prepareModelConfigurationChange(input),
-      validateModelRemoval: (modelId: string, views: readonly SparkData.DataView[]) => s.validateModelRemoval(modelId, views),
-      validateSourceConfiguration: () => s.validateSourceConfiguration(),
-      validateSourceTransition: (modelId: string, model: Pick<DesignSessionFormalModel, 'sourceType' | 'sourceName'>) => s.validateSourceTransition(modelId, model),
-      validateSourceRemovals: (modelId: string, ids: readonly string[], contract?: SourceContractChange) => s.validateSourceRemovals(modelId, ids, contract),
     }
   }
 
@@ -476,44 +352,28 @@ export class LowcodeDataSpaceDesignSession {
   }
 
   private assertLive(): void {
-    if (this.#disposed) throw new Error('DATA_SPACE_DESIGN_SESSION_DISPOSED: 会话已释放')
+    if (this.state.disposed) throw new Error('DATA_SPACE_DESIGN_SESSION_DISPOSED: 会话已释放')
     try { this.options.assertScope() } catch (error) { this.dispose(); throw error }
   }
 
   /** 参数声明链路的 scope 校验：失效时 fail-fast，但不释放整段设计会话。 */
   private assertInputParameterContext(): void {
-    if (this.#disposed) throw new Error('DATA_SPACE_DESIGN_SESSION_DISPOSED: 会话已释放')
+    if (this.state.disposed) throw new Error('DATA_SPACE_DESIGN_SESSION_DISPOSED: 会话已释放')
     this.options.assertScope()
   }
 
   private assertOwner(): void {
     this.assertLive()
     const current = this.options.workspace.getScenarioViews(this.targetId)
-    if (!this.#file && this.definitionResource.ownsCreatedFile(current)) this.attach(current)
-    if (current !== this.#file) {
+    if (!this.state.file && this.definitionResource.ownsCreatedFile(current)) this.attach(current)
+    if (current !== this.state.file) {
       this.attach(null)
       throw new Error('DATA_SPACE_DESIGN_SESSION_STALE: 视图文件 owner 已变化，请刷新')
     }
   }
 
   private invalidate(options: {preserveModelInputs?: boolean} = {}): void {
-    this.#generation++
-    this.#definitionLoad = null
-    this.#viewFields = null
-    this.#viewFieldLoad = null
-    this.#modelFieldReads.clear()
-    if (!this.metadataDataSet.destroyed) this.#viewMetadata.setFieldOptions(null)
-    const inputs = this.metadataDataSet.destroyed ? undefined : this.metadataDataSet.getView('Base_DataModel_Field', 'modelInputFields')
-    if (!options.preserveModelInputs && inputs?.queryContext['modelId'] !== undefined) {
-      inputs.configure({queryContext: {dataSpaceId: this.targetId, modelId: '', modelIds: []}})
-      inputs.replaceRows([])
-    }
-    this.#definition?.destroy()
-    this.#definition = null
-    this.#definitionError = null
-    this.#diagnostics = Object.freeze([])
-    this.#relationDefinitionKey = null
-    this.#projectionConfig = null
+    designSessionInvalidate({state: this.state, targetId: this.targetId, metadataDataSet: this.metadataDataSet, viewMetadata: this.#viewMetadata}, options)
   }
 
   private assertMetadataClean(): void {
@@ -523,30 +383,22 @@ export class LowcodeDataSpaceDesignSession {
   }
 
   private assertProjectionClean(): void {
-    if (this.#definitionError) throw this.#definitionError
-    if (!this.#definition || this.#projectionConfig === null) {
+    if (this.state.definitionError) throw this.state.definitionError
+    if (!this.state.definition || this.state.projectionConfig === null) {
       throw new Error('DATA_SPACE_DESIGN_SESSION_STALE: 定义投影已失效，请刷新')
     }
-    if (projectionConfig(this.#definition) !== this.#projectionConfig) {
+    if (projectionConfig(this.state.definition) !== this.state.projectionConfig) {
       throw new Error('DATA_SPACE_DESIGN_PROJECTION_EDIT: 原生投影被直接修改，请刷新后通过会话编辑')
     }
   }
 
   private attach(file: ScenarioViewFile | null): void {
-    const session = this
-    designSessionAttach({
-      getFile: () => session.#file,
-      setFile: value => { session.#file = value },
-      clearUnsubscribe: () => { session.#unsubscribe?.(); session.#unsubscribe = null },
-      invalidate: opts => session.invalidate(opts),
-      bumpGeneration: () => { session.#generation++ },
-      setUnsubscribe: value => { session.#unsubscribe = value },
-    }, file)
+    designSessionAttach({state: this.state, invalidate: opts => this.invalidate(opts)}, file)
   }
 
   get viewState(): PageDataSpaceViewState | null {
     this.assertOwner()
-    return this.#file ? state(this.#file) : null
+    return this.state.file ? state(this.state.file) : null
   }
 
   /**
@@ -637,8 +489,8 @@ export class LowcodeDataSpaceDesignSession {
    */
   get relationDefinitionsReady(): boolean {
     this.assertOwner()
-    if (this.#file?.value.usesNativeResourceRelations || this.#definition && !this.#definitionError) return true
-    return this.#relationDefinitionKey !== null && this.#relationDefinitionKey === this.relationDefinitionSnapshot()
+    if (this.state.file?.value.usesNativeResourceRelations || this.state.definition && !this.state.definitionError) return true
+    return this.state.relationDefinitionKey !== null && this.state.relationDefinitionKey === this.relationDefinitionSnapshot()
   }
 
   private relationDefinitionSnapshot(): string {
@@ -681,8 +533,8 @@ export class LowcodeDataSpaceDesignSession {
 
   /** 声明编辑流程状态；页面与复制 API 经会话读取，不暴露独立命令类。 */
   getInputParameterState(): {status: ParameterEditStatus; pending: boolean} {
-    if (this.#disposed) throw new Error('DATA_SPACE_DESIGN_SESSION_DISPOSED: 会话已释放')
-    const host = this.#inputParameterHost
+    if (this.state.disposed) throw new Error('DATA_SPACE_DESIGN_SESSION_DISPOSED: 会话已释放')
+    const host = this.state.inputParameterHost
     if (!host) return {status: 'idle', pending: this.inputParameterPendingFromView()}
     return inputParameterGetState(host)
   }
@@ -696,19 +548,10 @@ export class LowcodeDataSpaceDesignSession {
     return inputParameterReload(this.inputParameterHost(), input)
   }
 
-  private assertFieldViewEditable(fieldId: string, viewId: string): void {
-    this.assertLive()
-    assertDesignFieldViewEditable(this.commandGate(), fieldId, viewId)
-  }
-
   /** 模型预览读取正式字段候选前，丢弃已无保存意义的目录编辑覆盖并补读完整默认目录。 */
   private async ensureDefaultFieldCatalogForPreview(): Promise<void> {
     this.assertLive()
     return ensureDesignDefaultFieldCatalog(this.commandGate())
-  }
-
-  private async refreshFieldDirectory(viewId: string): Promise<void> {
-    return refreshDesignFieldDirectory(this.commandGate(), viewId)
   }
 
   /** 维护正式来源入参的ValueFun；同一字段复用流程状态，提交即使旧目标投影失效。 */
@@ -761,16 +604,6 @@ export class LowcodeDataSpaceDesignSession {
     return designSessionGetFieldEdit(this.fieldWorkspaceHost(), fieldId, viewId)
   }
 
-  private async validateFieldOutputs(changes: ReadonlyArray<{original: SparkData.DataRow; patch: Readonly<Record<string, unknown>>; creating?: boolean}>,
-    modelPatch: Readonly<Record<string, unknown>> | undefined, viewId: 'default' | 'modelFields'): Promise<() => void> {
-    this.assertOwner(); this.assertMetadataClean()
-    return validateDesignFieldOutputs(this.commandGate(), {changes, modelPatch, viewId})
-  }
-
-  private assertModelFieldDrafts(modelId: string, viewId: string): void {
-    assertDesignModelFieldDrafts(this.commandGate(), modelId, viewId)
-  }
-
   /** 同一模型只保留一个创建流程；输入视图不保存为正式元模型。 */
   getFieldCreate(modelId: string, viewId: 'default' | 'modelFields' = 'default'): FieldCreateHandle {
     return designSessionGetFieldCreate(this.fieldWorkspaceHost(), modelId, viewId)
@@ -779,11 +612,6 @@ export class LowcodeDataSpaceDesignSession {
   /** 离开字段新增工作区时释放空的输入视图；草稿及未决提交保留给原会话核验。 */
   releaseFieldCreate(modelId: string, viewId: 'default' | 'modelFields' = 'default'): void {
     designSessionReleaseFieldCreate(this.fieldWorkspaceHost(), modelId, viewId)
-  }
-
-  private async validateFieldCreation(modelId: string, values: SparkData.DataRow): Promise<() => void> {
-    this.assertOwner(); this.assertMetadataClean()
-    return validateDesignFieldCreation(this.commandGate(), modelId, values)
   }
 
   /** 含没有本地delta但仍待核验的字段提交，供页面关闭及切换保护。 */
@@ -806,11 +634,6 @@ export class LowcodeDataSpaceDesignSession {
     return designSessionGetFieldRemove(this.fieldWorkspaceHost(), fieldId, fieldViewId)
   }
 
-  private async validateFieldRemoval(row: SparkData.DataRow, views: readonly SparkData.DataView[], ownerKey: string): Promise<() => void> {
-    this.assertOwner(); this.assertMetadataClean()
-    return validateDesignFieldRemoval(this.commandGate(), {row, views, ownerKey})
-  }
-
   /** 维护正式模型的查询配置；模型身份和来源替换不在此入口改动。 */
   getModelEdit(modelId: string): ModelEditSession {
     return designSessionGetModelEdit(this.modelWorkspaceHost(), modelId)
@@ -824,17 +647,6 @@ export class LowcodeDataSpaceDesignSession {
   /** 关闭无草稿数组窗口时释放流程身份；未决提交保留供核验。 */
   releaseArrayEdit(modelId: string, fieldViewId: 'default' | 'modelFields' = 'default'): void {
     designSessionReleaseArrayEdit(this.modelWorkspaceHost(), modelId, fieldViewId)
-  }
-
-  private async validateArrayDefinition(change: ArrayDefinitionChange, views: readonly SparkData.DataView[]): Promise<() => void> {
-    this.assertLive(); this.assertMetadataClean()
-    return validateDesignArrayDefinition(this.commandGate(), change, views)
-  }
-
-  /** 字段集合或主键改变只核模型关联配置；不读取其他模型字段或关系目录。 */
-  private async validateModelViewConfiguration(model: DesignSessionFormalModel, configuration?: ScenarioViewConfig, validateViews = false): Promise<() => void> {
-    this.assertOwner(); this.assertMetadataClean()
-    return validateDesignModelViewConfiguration(this.commandGate(), {model, ...(configuration === undefined ? {} : {configuration}), validateViews})
   }
 
   /** 保留没有本地delta但仍待核验的模型提交，供页面关闭保护。 */
@@ -852,10 +664,6 @@ export class LowcodeDataSpaceDesignSession {
     designSessionReleaseModelRename(this.modelWorkspaceHost(), modelId)
   }
 
-  private async prepareModelConfigurationChange(input: PrepareModelConfigurationChangeInput): Promise<ModelRenameFilePlan & Pick<SourceContractPlan, 'check' | 'viewChanges'>> {
-    return prepareDesignModelConfigurationChange(this.commandGate(), input)
-  }
-
   /** 删除当前模型及其正式从属定义，复用原元数据视图和文件依赖检查。 */
   getModelRemove(modelId: string): ModelRemoveHandle {
     return designSessionGetModelRemove(this.modelWorkspaceHost(), modelId)
@@ -863,12 +671,6 @@ export class LowcodeDataSpaceDesignSession {
 
   /** 含预览和未决删除，避免模型行消失后丢失核验入口。 */
   hasPendingModelRemovals(): boolean {return designSessionHasPendingModelRemovals(this.modelWorkspaceHost())}
-
-  private async validateModelRemoval(modelId: string, views: readonly SparkData.DataView[]): Promise<LowcodeDataSpaceModelRemovalFilePlan> {
-    this.assertOwner(); this.assertMetadataClean()
-    return validateDesignModelRemoval(this.commandGate(), modelId, views)
-  }
-
 
   /** 同一会话复用新模型创建状态；新增记录仍归原模型和字段视图。 */
   getModelCreate(): ModelCreateHandle {
@@ -883,20 +685,6 @@ export class LowcodeDataSpaceDesignSession {
     return designSessionGetModelSourceEdit(this.modelWorkspaceHost(), modelId)
   }
 
-  /** 来源命令共享文件身份核对；模型列冲突由完整候选合同检查，不另按输出名校验。 */
-  private async validateSourceConfiguration(): Promise<() => void> {
-    this.assertOwner(); this.assertMetadataClean()
-    return validateDesignSourceConfiguration(this.commandGate())
-  }
-
-  private async validateSourceTransition(modelId: string, model: Pick<DesignSessionFormalModel, 'sourceType' | 'sourceName'>): Promise<() => void> {
-    return validateDesignSourceTransition(this.commandGate(), modelId, model)
-  }
-
-  private async validateSourceRemovals(modelId: string, ids: readonly string[], contract?: SourceContractChange): Promise<() => void> {
-    return validateDesignSourceRemovals(this.commandGate(), {modelId, ids, ...(contract === undefined ? {} : {contract})})
-  }
-
   /** 包含来源预览和未决提交，避免释放时丢失核验入口。 */
   hasPendingModelSourceEdits(): boolean {return designSessionHasPendingModelSourceEdits(this.modelWorkspaceHost())}
 
@@ -907,8 +695,7 @@ export class LowcodeDataSpaceDesignSession {
       assertMetadataClean: () => this.assertMetadataClean(),
       targetId: this.targetId,
       metadataDataSet: this.metadataDataSet,
-      getFile: () => this.#file,
-      getInputParameterHost: () => this.#inputParameterHost,
+      state: this.state,
       hasPendingModelEdits: () => this.hasPendingModelEdits(),
       hasPendingFieldEdits: () => this.hasPendingFieldEdits(),
       hasPendingSourceInputs: () => this.hasPendingSourceInputs(),
@@ -922,11 +709,11 @@ export class LowcodeDataSpaceDesignSession {
   /** 检查当前声明编辑对参数引用的影响；不推断未来调用值，不保存或改写定义。 */
   inspectInputParameters(): InputParameterInspection {
     this.assertOwner()
-    if (this.#file && !this.#definition && !this.#definitionError) {
+    if (this.state.file && !this.state.definition && !this.state.definitionError) {
       throw new Error('DATA_SPACE_DESIGN_SESSION_STALE: 参数引用定义投影已失效，请刷新')
     }
-    const result = new LowcodeDataSpaceInputParameterReferences(this.metadataDataSet, this.targetId).inspect(this.#file?.value ?? null)
-    if (this.#definitionError || this.#diagnostics.length > 0) {
+    const result = new LowcodeDataSpaceInputParameterReferences(this.metadataDataSet, this.targetId).inspect(this.state.file?.value ?? null)
+    if (this.state.definitionError || this.state.diagnostics.length > 0) {
       result.complete = false
       result.issues.push('目标定义未完整装配，引用检查仅覆盖当前可解析的配置')
     }
@@ -936,32 +723,32 @@ export class LowcodeDataSpaceDesignSession {
   /** 当前文件投影的读取状态；保存后的unloaded不是装配失败，也不允许继续消费旧投影。 */
   get definitionStatus(): 'absent' | 'unloaded' | 'loading' | 'ready' | 'failed' {
     this.assertOwner()
-    if (!this.#file) return 'absent'
-    if (this.#definitionLoad) return 'loading'
-    if (this.#definitionError) return 'failed'
-    return this.#definition ? 'ready' : 'unloaded'
+    if (!this.state.file) return 'absent'
+    if (this.state.definitionLoad) return 'loading'
+    if (this.state.definitionError) return 'failed'
+    return this.state.definition ? 'ready' : 'unloaded'
   }
 
   private readFunctionDefinition(): SparkData.DataSet | ScenarioViewConfig | null {
     this.assertOwner()
     this.#relationMetadata.assertClean()
-    if (this.#file?.value.usesNativeResourceRelations) return this.#file.value
+    if (this.state.file?.value.usesNativeResourceRelations) return this.state.file.value
     const status = this.definitionStatus
     if (status === 'ready') this.assertProjectionClean()
-    else if (this.#file) {
+    else if (this.state.file) {
       if (this.metadataDataSet.getView('Base_DataModel_Relation')?.requestState !== SparkData.RequestState.Loaded) {
         throw new Error('模型关系配置尚未读取，上游字段候选暂不可用；请在模型输入参数区读取')
       }
-      return this.#file.value
+      return this.state.file.value
     }
     return this.definitionDataSet
   }
 
   get definitionDataSet(): SparkData.DataSet | null {
     this.assertOwner()
-    if (this.#definitionError) throw this.#definitionError
-    if (this.#file && !this.#definition) throw new Error('DATA_SPACE_DESIGN_SESSION_STALE: 定义投影已失效，请刷新')
-    return this.#definition
+    if (this.state.definitionError) throw this.state.definitionError
+    if (this.state.file && !this.state.definition) throw new Error('DATA_SPACE_DESIGN_SESSION_STALE: 定义投影已失效，请刷新')
+    return this.state.definition
   }
 
   /** 捕获当前模型正式字段或工作区的可执行查询草稿；其他视图/结构草稿仍由原保护拒绝。 */
@@ -1014,16 +801,16 @@ export class LowcodeDataSpaceDesignSession {
   /** Assembly failure leaves metadata and the file editable; it never represents a valid empty definition. */
   get definitionError(): Error | null {
     this.assertOwner()
-    return this.#definitionError
+    return this.state.definitionError
   }
 
   /** 当次装配未能转换的来源诊断；原始元数据保留，不能把运行子集当完整定义。 */
   get definitionDiagnostics(): readonly string[] {
     this.assertOwner()
-    if (this.#file && !this.#definition && !this.#definitionError) {
+    if (this.state.file && !this.state.definition && !this.state.definitionError) {
       throw new Error('DATA_SPACE_DESIGN_SESSION_STALE: 装配诊断已失效，请刷新')
     }
-    return this.#diagnostics
+    return this.state.diagnostics
   }
 
   private requireViewState(): PageDataSpaceViewState {
@@ -1038,10 +825,10 @@ export class LowcodeDataSpaceDesignSession {
     this.assertMetadataClean()
     this.attach(this.options.workspace.getScenarioViews(this.targetId))
     this.invalidate()
-    const generation = this.#generation
+    const generation = this.state.generation
     await this.#viewMetadata.reset()
     this.assertLive()
-    if (generation !== this.#generation) throw new Error('DATA_SPACE_DESIGN_SESSION_STALE: 刷新已过期')
+    if (generation !== this.state.generation) throw new Error('DATA_SPACE_DESIGN_SESSION_STALE: 刷新已过期')
     this.assertMetadataClean()
     const file = this.options.workspace.getScenarioViews(this.targetId)
     this.attach(file)
@@ -1053,14 +840,14 @@ export class LowcodeDataSpaceDesignSession {
   /** 装配当前文件的目标结构；同代次在途调用合并，成功复用，失败可重试，不查询业务行或保存。 */
   async loadDefinition(): Promise<void> {
     this.assertOwner()
-    if (this.#definitionLoad) return this.#definitionLoad
-    if (!this.#file) return
-    if (this.#definition) {this.assertProjectionClean(); return}
+    if (this.state.definitionLoad) return this.state.definitionLoad
+    if (!this.state.file) return
+    if (this.state.definition) {this.assertProjectionClean(); return}
     this.assertMetadataClean()
-    this.#definitionError = null
-    const pending = this.assembleDefinition(this.#file)
-    this.#definitionLoad = pending
-    try {await pending} finally {if (this.#definitionLoad === pending) this.#definitionLoad = null}
+    this.state.definitionError = null
+    const pending = this.assembleDefinition(this.state.file)
+    this.state.definitionLoad = pending
+    try {await pending} finally {if (this.state.definitionLoad === pending) this.state.definitionLoad = null}
   }
 
   private async assembleDefinition(file: ScenarioViewFile): Promise<void> {
@@ -1071,22 +858,15 @@ export class LowcodeDataSpaceDesignSession {
       metadataDataSet: this.metadataDataSet,
       options: this.options,
       definitionResource: this.definitionResource,
-      getFile: () => this.#file,
-      getGeneration: () => this.#generation,
-      setDefinitionError: value => { this.#definitionError = value },
+      state: this.state,
       relationMetadata: this.#relationMetadata,
       viewMetadata: this.#viewMetadata,
-      setDefinitionState: definitionState => {
-        this.#projectionConfig = definitionState.projectionConfig
-        this.#diagnostics = definitionState.diagnostics
-        this.#definition = definitionState.definition
-      },
     }, file)
   }
 
   /** 通过元空间正式只读视图查询参考布局；未加载与缺文件不同，读取期间定义变化则拒绝使用结果。 */
   async readReferenceLayout(): Promise<string | null> {
-    return designSessionReadReferenceLayout({assertOwner: () => this.assertOwner(), targetId: this.targetId, metadataDataSet: this.metadataDataSet, getGeneration: () => this.#generation})
+    return designSessionReadReferenceLayout({assertOwner: () => this.assertOwner(), targetId: this.targetId, metadataDataSet: this.metadataDataSet, state: this.state})
   }
 
   /** 将精确模型绑定及所属配置的删除记入原生SparkData.DataView；提交和取消仍由SparkData.DataSet/SparkData.DataView执行。 */
@@ -1095,8 +875,7 @@ export class LowcodeDataSpaceDesignSession {
       assertOwner: () => this.assertOwner(),
       targetId: this.targetId,
       metadataDataSet: this.metadataDataSet,
-      getFile: () => this.#file,
-      getGeneration: () => this.#generation,
+      state: this.state,
       viewMetadata: this.#viewMetadata,
       relationMetadata: this.#relationMetadata,
       cascadeMetadata: this.#cascadeMetadata,
@@ -1131,7 +910,7 @@ export class LowcodeDataSpaceDesignSession {
       assertLive: () => this.assertLive(),
       targetId: this.targetId,
       metadataDataSet: this.metadataDataSet,
-      getFile: () => this.#file,
+      state: this.state,
       options: this.options,
       attach: file => this.attach(file),
       invalidate: options => this.invalidate(options),
@@ -1145,16 +924,6 @@ export class LowcodeDataSpaceDesignSession {
   }
 
   dispose(): void {
-    const s = this
-    designSessionDispose({
-      getDisposed: () => s.#disposed,
-      markDisposed: () => { s.#disposed = true },
-      clearSaveCompletion: () => { s.#removeSaveCompletion?.(); s.#removeSaveCompletion = null },
-      drainPreviewListeners: () => { for (const listener of [...s.#previewInvalidationListeners]) listener(); s.#previewInvalidationListeners.clear() },
-      invalidate: () => s.invalidate(),
-      clearUnsubscribe: () => { s.#unsubscribe?.(); s.#unsubscribe = null },
-      clearFile: () => { s.#file = null },
-      destroyMetadataDataSet: () => s.metadataDataSet.destroy(),
-    })
+    designSessionDispose({state: this.state, invalidate: () => this.invalidate(), destroyMetadataDataSet: () => this.metadataDataSet.destroy()})
   }
 }

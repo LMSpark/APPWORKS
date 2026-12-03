@@ -320,6 +320,9 @@
         "targetId": {
           "type": "string"
         },
+        "state": {
+          "$ref": "design-session-state.ts.json#/$defs/DesignSessionState"
+        },
         "viewMetadata": {
           "$ref": "../view-metadata.ts.json#/$defs/LowcodeDataSpaceViewMetadata"
         }
@@ -425,110 +428,11 @@
           "properties": {},
           "additionalProperties": false
         },
-        "method.assertOwner.return": true,
-        "method.getViewFieldsState.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.getViewFieldsState.return": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/DesignSessionViewFieldsState"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "method.setViewFieldsState.params": {
-          "type": "object",
-          "properties": {
-            "value": {
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/DesignSessionViewFieldsState"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.setViewFieldsState.return": true,
-        "method.getViewFieldLoad.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.getViewFieldLoad.return": {
-          "type": [
-            "null",
-            "object"
-          ],
-          "properties": {
-            "key": {
-              "type": "string"
-            },
-            "task": {
-              "type": "object",
-              "title": "Promise<void>"
-            }
-          },
-          "required": [
-            "key",
-            "task"
-          ],
-          "additionalProperties": false
-        },
-        "method.setViewFieldLoad.params": {
-          "type": "object",
-          "properties": {
-            "value": {
-              "type": [
-                "null",
-                "object"
-              ],
-              "properties": {
-                "key": {
-                  "type": "string"
-                },
-                "task": {
-                  "type": "object",
-                  "title": "Promise<void>"
-                }
-              },
-              "required": [
-                "key",
-                "task"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.setViewFieldLoad.return": true,
-        "method.getFile.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.getFile.return": {
-          "anyOf": [
-            {
-              "$ref": "../../../../../packages/spark-project-model/src/scenario/scenario-view-file.ts.json#/$defs/ScenarioViewFile"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
+        "method.assertOwner.return": true
       }
     }
   },
-  "generatedAt": "2026-12-03T10:22:11.579Z",
+  "generatedAt": "2026-12-03T13:46:20.668Z",
   "models": {
     "DesignSessionViewFieldsSnapshot": {
       "name": "DesignSessionViewFieldsSnapshot",
@@ -601,11 +505,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    targetId: string;\n    viewFieldSnapshot(input: NativeViewSelection): DesignSessionViewFieldsSnapshot;\n    modelFieldSnapshot(tableName: string): DesignSessionModelFieldSnapshot;\n    readFilterContext(input: Pick<SessionSelection, 'modelId' | 'modelName'> & {\n        tableName?: string;\n    } | Readonly<{\n        tableName: string;\n        fileResourceId: string;\n    }>, assertCurrent: () => void, currentColumns?: readonly SparkData.DataColumn[]): Promise<SparkData.DataViewFilterFunctionContext>;\n    readViewFieldCatalog(input: NativeViewSelection): Promise<{\n        snapshot: DesignSessionViewFieldsSnapshot;\n        catalog: LowcodeDataSpaceViewFieldCatalog;\n    }>;\n    assertOwner(): void;\n    getViewFieldsState(): DesignSessionViewFieldsState | null;\n    setViewFieldsState(value: DesignSessionViewFieldsState | null): void;\n    getViewFieldLoad(): {\n        key: string;\n        task: Promise<void>;\n    } | null;\n    setViewFieldLoad(value: {\n        key: string;\n        task: Promise<void>;\n    } | null): void;\n    getFile(): ScenarioViewFile | null;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n}>",
+        "declarationTypeText": "Readonly<{\n    targetId: string;\n    viewFieldSnapshot(input: NativeViewSelection): DesignSessionViewFieldsSnapshot;\n    modelFieldSnapshot(tableName: string): DesignSessionModelFieldSnapshot;\n    readFilterContext(input: Pick<SessionSelection, 'modelId' | 'modelName'> & {\n        tableName?: string;\n    } | Readonly<{\n        tableName: string;\n        fileResourceId: string;\n    }>, assertCurrent: () => void, currentColumns?: readonly SparkData.DataColumn[]): Promise<SparkData.DataViewFilterFunctionContext>;\n    readViewFieldCatalog(input: NativeViewSelection): Promise<{\n        snapshot: DesignSessionViewFieldsSnapshot;\n        catalog: LowcodeDataSpaceViewFieldCatalog;\n    }>;\n    assertOwner(): void;\n    state: DesignSessionState;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    targetId: string;\n    viewFieldSnapshot(input: NativeViewSelection): DesignSessionViewFieldsSnapshot;\n    modelFieldSnapshot(tableName: string): DesignSessionModelFieldSnapshot;\n    readFilterContext(input: Pick<SessionSelection, 'modelId' | 'modelName'> & {\n        tableName?: string;\n    } | Readonly<{\n        tableName: string;\n        fileResourceId: string;\n    }>, assertCurrent: () => void, currentColumns?: readonly SparkData.DataColumn[]): Promise<SparkData.DataViewFilterFunctionContext>;\n    readViewFieldCatalog(input: NativeViewSelection): Promise<{\n        snapshot: DesignSessionViewFieldsSnapshot;\n        catalog: LowcodeDataSpaceViewFieldCatalog;\n    }>;\n    assertOwner(): void;\n    getViewFieldsState(): DesignSessionViewFieldsState | null;\n    setViewFieldsState(value: DesignSessionViewFieldsState | null): void;\n    getViewFieldLoad(): {\n        key: string;\n        task: Promise<void>;\n    } | null;\n    setViewFieldLoad(value: {\n        key: string;\n        task: Promise<void>;\n    } | null): void;\n    getFile(): ScenarioViewFile | null;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n}>",
+            "typeText": "Readonly<{\n    targetId: string;\n    viewFieldSnapshot(input: NativeViewSelection): DesignSessionViewFieldsSnapshot;\n    modelFieldSnapshot(tableName: string): DesignSessionModelFieldSnapshot;\n    readFilterContext(input: Pick<SessionSelection, 'modelId' | 'modelName'> & {\n        tableName?: string;\n    } | Readonly<{\n        tableName: string;\n        fileResourceId: string;\n    }>, assertCurrent: () => void, currentColumns?: readonly SparkData.DataColumn[]): Promise<SparkData.DataViewFilterFunctionContext>;\n    readViewFieldCatalog(input: NativeViewSelection): Promise<{\n        snapshot: DesignSessionViewFieldsSnapshot;\n        catalog: LowcodeDataSpaceViewFieldCatalog;\n    }>;\n    assertOwner(): void;\n    state: DesignSessionState;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -613,6 +517,11 @@
           "attributes": [
             {
               "name": "targetId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "state",
               "readable": true,
               "writable": false
             },
@@ -780,109 +689,6 @@
               "type": {
                 "type": "intrinsic",
                 "name": "void"
-              }
-            },
-            {
-              "name": "getViewFieldsState",
-              "parameters": [],
-              "type": {
-                "type": "union",
-                "types": [
-                  {
-                    "type": "reference",
-                    "name": "DesignSessionViewFieldsState",
-                    "sourcePath": "src/platform-adapters/data-space/view-design/session/design-session-view-field-cache.ts"
-                  },
-                  {
-                    "type": "literal",
-                    "value": null
-                  }
-                ]
-              }
-            },
-            {
-              "name": "setViewFieldsState",
-              "parameters": [
-                {
-                  "name": "value",
-                  "type": {
-                    "type": "union",
-                    "types": [
-                      {
-                        "type": "reference",
-                        "name": "DesignSessionViewFieldsState",
-                        "sourcePath": "src/platform-adapters/data-space/view-design/session/design-session-view-field-cache.ts"
-                      },
-                      {
-                        "type": "literal",
-                        "value": null
-                      }
-                    ]
-                  }
-                }
-              ],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "getViewFieldLoad",
-              "parameters": [],
-              "type": {
-                "type": "union",
-                "types": [
-                  {
-                    "type": "unknown",
-                    "name": "{\n        key: string;\n        task: Promise<void>;\n    }"
-                  },
-                  {
-                    "type": "literal",
-                    "value": null
-                  }
-                ]
-              }
-            },
-            {
-              "name": "setViewFieldLoad",
-              "parameters": [
-                {
-                  "name": "value",
-                  "type": {
-                    "type": "union",
-                    "types": [
-                      {
-                        "type": "unknown",
-                        "name": "{\n        key: string;\n        task: Promise<void>;\n    }"
-                      },
-                      {
-                        "type": "literal",
-                        "value": null
-                      }
-                    ]
-                  }
-                }
-              ],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "getFile",
-              "parameters": [],
-              "type": {
-                "type": "union",
-                "types": [
-                  {
-                    "type": "reference",
-                    "name": "ScenarioViewFile"
-                  },
-                  {
-                    "type": "literal",
-                    "value": null
-                  }
-                ]
               }
             }
           ]

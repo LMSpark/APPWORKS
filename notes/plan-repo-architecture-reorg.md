@@ -69,7 +69,7 @@
   - `spark-data`：`dataset.ts` 1025 → 927（`dataset-page-data-tables.ts`、`dataset-snapshot-commit.ts`、`dataset-table-removal.ts`）；`DataSetSnapshotCommitOptions` 与 `dataset-history.ts` 重名被 `verify:class-model` 拦下，已改名 `DataSetVersionedSnapshotCommand`。
   - `spark-component`：`JsonTreeEditor.vue` 1027 → 916（`JsonTreeEditor.rows.ts`；`enrichRow` 由读 `props.schema` 改为经 `EnrichRowContext.schema` 传入，仍在 computed 内读取）。
   - 宿主：`workflow-designs.ts` 1017 → 608（`workflow-design-definition.ts`）、`useDevState.ts` 1022 → 922（`dev-state-node-form.ts`、`dev-state-ai-run-state.ts`）、`use-application-function-page.ts` 1000 → 928（`use-application-function-node-data.ts`）。
-  - 未拆：`platform-adapters/data-space/view-design/design-session.ts`（1160）。约 730 行是必须留在类上的公开委派方法，另约 200 行是对 `#field` 与 `private` 方法的闭包；不改设计（把标量 `#field` 收进共享状态对象，或放宽约 35 个 `private` 可见性）就压不到 1000。登记进 `file-size-baseline.json`（与 `data-view.ts` 2993 并列），不扩大范围。
+  - 未拆：`platform-adapters/data-space/view-design/design-session.ts`（1160）。约 730 行是必须留在类上的公开委派方法，另约 200 行是对 `#field` 与 `private` 方法的闭包；不改设计（把标量 `#field` 收进共享状态对象，或放宽约 35 个 `private` 可见性）就压不到 1000。先登记进 `file-size-baseline.json`，随后经 `plan-design-session-state.md` 把状态收进 `DesignSessionState` 压到 929 行并移出基线，现在基线只剩 `data-view.ts`。
   - 验证：`typecheck`、`lint` 退出 0；`verify:file-size`、`placement`、`arch`、`ai-codegen`、`page-thin`、`lowcode-contracts`、`root-layout`、`docs`、`class-model`、`ai-model`、`workflow-designs`、`pages-config` 均退出 0；根 `test:run` 796 文件 13699 项通过；`spark-data`、`spark-ai`、`spark-utils`、`spark-component` 的 `test:run` 退出 0。
 - **迭代 6**：
   - 脚本别名：删除无消费者的 `verify:send-code-type-parity`（只剩历史度量文字引用），保留 `verify:send-code-parity`。

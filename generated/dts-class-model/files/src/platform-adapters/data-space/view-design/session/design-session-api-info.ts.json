@@ -40,36 +40,6 @@
           "additionalProperties": false
         },
         "method.assertMetadataClean.return": true,
-        "method.getFile.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.getFile.return": {
-          "anyOf": [
-            {
-              "$ref": "../../../../../packages/spark-project-model/src/scenario/scenario-view-file.ts.json#/$defs/ScenarioViewFile"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "method.getInputParameterHost.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.getInputParameterHost.return": {
-          "anyOf": [
-            {
-              "$ref": "../../input-parameters/input-parameter-session.ts.json#/$defs/InputParameterEditHost"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "method.hasPendingModelEdits.params": {
           "type": "object",
           "properties": {},
@@ -141,11 +111,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    assertOwner(): void;\n    assertMetadataClean(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    getFile(): ScenarioViewFile | null;\n    getInputParameterHost(): InputParameterEditHost | null;\n    hasPendingModelEdits(): boolean;\n    hasPendingFieldEdits(): boolean;\n    hasPendingSourceInputs(): boolean;\n    hasPendingModelCreate(): boolean;\n    hasPendingModelSourceEdits(): boolean;\n    hasPendingModelRemovals(): boolean;\n    readModel(input: PageDataSpaceViewModelInput): Promise<DesignSessionFormalModel>;\n}>",
+        "declarationTypeText": "Readonly<{\n    assertOwner(): void;\n    assertMetadataClean(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    state: DesignSessionState;\n    hasPendingModelEdits(): boolean;\n    hasPendingFieldEdits(): boolean;\n    hasPendingSourceInputs(): boolean;\n    hasPendingModelCreate(): boolean;\n    hasPendingModelSourceEdits(): boolean;\n    hasPendingModelRemovals(): boolean;\n    readModel(input: PageDataSpaceViewModelInput): Promise<DesignSessionFormalModel>;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    assertOwner(): void;\n    assertMetadataClean(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    getFile(): ScenarioViewFile | null;\n    getInputParameterHost(): InputParameterEditHost | null;\n    hasPendingModelEdits(): boolean;\n    hasPendingFieldEdits(): boolean;\n    hasPendingSourceInputs(): boolean;\n    hasPendingModelCreate(): boolean;\n    hasPendingModelSourceEdits(): boolean;\n    hasPendingModelRemovals(): boolean;\n    readModel(input: PageDataSpaceViewModelInput): Promise<DesignSessionFormalModel>;\n}>",
+            "typeText": "Readonly<{\n    assertOwner(): void;\n    assertMetadataClean(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    state: DesignSessionState;\n    hasPendingModelEdits(): boolean;\n    hasPendingFieldEdits(): boolean;\n    hasPendingSourceInputs(): boolean;\n    hasPendingModelCreate(): boolean;\n    hasPendingModelSourceEdits(): boolean;\n    hasPendingModelRemovals(): boolean;\n    readModel(input: PageDataSpaceViewModelInput): Promise<DesignSessionFormalModel>;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -158,6 +128,11 @@
             },
             {
               "name": "metadataDataSet",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "state",
               "readable": true,
               "writable": false
             }
@@ -177,41 +152,6 @@
               "type": {
                 "type": "intrinsic",
                 "name": "void"
-              }
-            },
-            {
-              "name": "getFile",
-              "parameters": [],
-              "type": {
-                "type": "union",
-                "types": [
-                  {
-                    "type": "reference",
-                    "name": "ScenarioViewFile"
-                  },
-                  {
-                    "type": "literal",
-                    "value": null
-                  }
-                ]
-              }
-            },
-            {
-              "name": "getInputParameterHost",
-              "parameters": [],
-              "type": {
-                "type": "union",
-                "types": [
-                  {
-                    "type": "reference",
-                    "name": "InputParameterEditHost",
-                    "sourcePath": "src/platform-adapters/data-space/input-parameters/input-parameter-session.ts"
-                  },
-                  {
-                    "type": "literal",
-                    "value": null
-                  }
-                ]
               }
             },
             {

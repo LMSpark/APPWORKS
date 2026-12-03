@@ -33,15 +33,7 @@
           "properties": {},
           "additionalProperties": false
         },
-        "method.assertOwner.return": true,
-        "method.getGeneration.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.getGeneration.return": {
-          "type": "number"
-        }
+        "method.assertOwner.return": true
       }
     }
   },
@@ -52,11 +44,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    assertOwner(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    getGeneration(): number;\n}>",
+        "declarationTypeText": "Readonly<{\n    assertOwner(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    state: DesignSessionState;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    assertOwner(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    getGeneration(): number;\n}>",
+            "typeText": "Readonly<{\n    assertOwner(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    state: DesignSessionState;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -71,6 +63,11 @@
               "name": "metadataDataSet",
               "readable": true,
               "writable": false
+            },
+            {
+              "name": "state",
+              "readable": true,
+              "writable": false
             }
           ],
           "methods": [
@@ -80,14 +77,6 @@
               "type": {
                 "type": "intrinsic",
                 "name": "void"
-              }
-            },
-            {
-              "name": "getGeneration",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "number"
               }
             }
           ]

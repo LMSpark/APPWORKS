@@ -25,6 +25,9 @@
         "metadataDataSet": {
           "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
+        "state": {
+          "$ref": "design-session-state.ts.json#/$defs/DesignSessionState"
+        },
         "options": {
           "$ref": "../view-design-types.ts.json#/$defs/ViewDesignOptions"
         },
@@ -52,21 +55,6 @@
           "additionalProperties": false
         },
         "method.assertLive.return": true,
-        "method.getFile.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.getFile.return": {
-          "anyOf": [
-            {
-              "$ref": "../../../../../packages/spark-project-model/src/scenario/scenario-view-file.ts.json#/$defs/ScenarioViewFile"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "method.attach.params": {
           "type": "object",
           "properties": {
@@ -142,11 +130,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    assertOwner(): void;\n    assertLive(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    getFile(): ScenarioViewFile | null;\n    options: ViewDesignOptions;\n    attach(file: ScenarioViewFile | null): void;\n    invalidate(options?: {\n        preserveModelInputs?: boolean;\n    }): void;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n    relationMetadata: LowcodeDataSpaceRelationMetadata;\n    cascadeMetadata: LowcodeDataSpaceCascadeMetadata;\n    loadGraphRelations(): Promise<void>;\n    definitionSourceView(): SparkData.DataView;\n    getViewState(): PageDataSpaceViewState | null;\n}>",
+        "declarationTypeText": "Readonly<{\n    assertOwner(): void;\n    assertLive(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    state: DesignSessionState;\n    options: ViewDesignOptions;\n    attach(file: ScenarioViewFile | null): void;\n    invalidate(options?: {\n        preserveModelInputs?: boolean;\n    }): void;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n    relationMetadata: LowcodeDataSpaceRelationMetadata;\n    cascadeMetadata: LowcodeDataSpaceCascadeMetadata;\n    loadGraphRelations(): Promise<void>;\n    definitionSourceView(): SparkData.DataView;\n    getViewState(): PageDataSpaceViewState | null;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    assertOwner(): void;\n    assertLive(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    getFile(): ScenarioViewFile | null;\n    options: ViewDesignOptions;\n    attach(file: ScenarioViewFile | null): void;\n    invalidate(options?: {\n        preserveModelInputs?: boolean;\n    }): void;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n    relationMetadata: LowcodeDataSpaceRelationMetadata;\n    cascadeMetadata: LowcodeDataSpaceCascadeMetadata;\n    loadGraphRelations(): Promise<void>;\n    definitionSourceView(): SparkData.DataView;\n    getViewState(): PageDataSpaceViewState | null;\n}>",
+            "typeText": "Readonly<{\n    assertOwner(): void;\n    assertLive(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    state: DesignSessionState;\n    options: ViewDesignOptions;\n    attach(file: ScenarioViewFile | null): void;\n    invalidate(options?: {\n        preserveModelInputs?: boolean;\n    }): void;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n    relationMetadata: LowcodeDataSpaceRelationMetadata;\n    cascadeMetadata: LowcodeDataSpaceCascadeMetadata;\n    loadGraphRelations(): Promise<void>;\n    definitionSourceView(): SparkData.DataView;\n    getViewState(): PageDataSpaceViewState | null;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -159,6 +147,11 @@
             },
             {
               "name": "metadataDataSet",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "state",
               "readable": true,
               "writable": false
             },
@@ -198,23 +191,6 @@
               "type": {
                 "type": "intrinsic",
                 "name": "void"
-              }
-            },
-            {
-              "name": "getFile",
-              "parameters": [],
-              "type": {
-                "type": "union",
-                "types": [
-                  {
-                    "type": "reference",
-                    "name": "ScenarioViewFile"
-                  },
-                  {
-                    "type": "literal",
-                    "value": null
-                  }
-                ]
               }
             },
             {

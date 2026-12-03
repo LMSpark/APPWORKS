@@ -1,16 +1,15 @@
 import * as SparkData from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
-import { inputParameterGetState, type InputParameterEditHost } from '../../input-parameters/input-parameter-session'
+import { inputParameterGetState } from '../../input-parameters/input-parameter-session'
 import type { DesignSessionFormalModel, PageDataSpaceViewModelInput } from '../view-design-types'
-import type { ScenarioViewFile } from '@spark-appworks/spark-project-model'
+import type { DesignSessionState } from './design-session-state'
 
 export type DesignSessionApiInfoHost = Readonly<{
   assertOwner(): void
   assertMetadataClean(): void
   targetId: string
   metadataDataSet: SparkData.DataSet
-  getFile(): ScenarioViewFile | null
-  getInputParameterHost(): InputParameterEditHost | null
+  state: DesignSessionState
   hasPendingModelEdits(): boolean
   hasPendingFieldEdits(): boolean
   hasPendingSourceInputs(): boolean
@@ -24,7 +23,7 @@ export async function designSessionReadApiInfo(host: DesignSessionApiInfoHost): 
   const snapshot = (): string => {
     host.assertOwner(); host.assertMetadataClean()
     const spaceView = host.metadataDataSet.getView('Base_DataSet', 'default')
-    const parameterHost = host.getInputParameterHost()
+    const parameterHost = host.state.inputParameterHost
     const parameters = parameterHost ? inputParameterGetState(parameterHost) : undefined
     if (host.hasPendingModelEdits() || host.hasPendingFieldEdits() || host.hasPendingSourceInputs()
       || spaceView?.hasUnconfirmedSave
@@ -32,7 +31,7 @@ export async function designSessionReadApiInfo(host: DesignSessionApiInfoHost): 
         || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())
       || host.hasPendingModelCreate() || host.hasPendingModelSourceEdits() || host.hasPendingModelRemovals()
       || parameters && (parameters.pending || parameters.status !== 'idle')
-      || host.getFile()?.isDirty || (host.getFile()?.saveStatus ?? 'idle') !== 'idle') throw new Error('请先处理未提交修改或待核验操作，再复制 API 信息')
+      || host.state.file?.isDirty || (host.state.file?.saveStatus ?? 'idle') !== 'idle') throw new Error('请先处理未提交修改或待核验操作，再复制 API 信息')
     return JSON.stringify(['Base_DataSet', 'Base_DataModel'].map(name => {
       const view = host.metadataDataSet.getView(name, 'default')
       if (!view || view.destroyed || view.requestState !== SparkData.RequestState.Loaded || view.mutating || view.rows.length !== view.total
@@ -48,7 +47,7 @@ export async function designSessionReadApiInfo(host: DesignSessionApiInfoHost): 
       return [view.queryContext, view.rows]
     }))
   }
-  const baseline = snapshot(), file = host.getFile(), revision = file?.revision
+  const baseline = snapshot(), file = host.state.file, revision = file?.revision
   const modelView = host.metadataDataSet.getView('Base_DataModel', 'default')
   if (!modelView) throw new Error('复制 API 所需的正式模型视图不存在')
   const identities = modelView.rows.map(row => {
@@ -59,7 +58,7 @@ export async function designSessionReadApiInfo(host: DesignSessionApiInfoHost): 
   if (new Set(identities.map(item => item.modelId)).size !== identities.length
     || new Set(identities.map(item => item.modelName)).size !== identities.length) throw new Error('正式模型身份或注册名重复')
   const settled = await Promise.allSettled(identities.map(item => host.readModel({scenarioId: host.targetId, ...item})))
-  if (snapshot() !== baseline || host.getFile() !== file || file?.revision !== revision) throw new Error('API 信息读取期间定义已变化，请重试')
+  if (snapshot() !== baseline || host.state.file !== file || file?.revision !== revision) throw new Error('API 信息读取期间定义已变化，请重试')
   const tables = file?.value.toJSON()['tables']
   const models = identities.map((identity, index) => {
     const result = settled[index]

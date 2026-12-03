@@ -5,6 +5,7 @@ import type { LowcodeDataSpaceRelationMetadata } from '../relation-metadata'
 import type { LowcodeDataSpaceViewMetadata } from '../view-metadata'
 import type { ViewDesignOptions } from '../view-design-types'
 import { projectionConfig } from '../view-design-helpers'
+import type { DesignSessionState } from './design-session-state'
 
 export type DesignSessionDefinitionAssemblyHost = Readonly<{
   assertOwner(): void
@@ -13,21 +14,18 @@ export type DesignSessionDefinitionAssemblyHost = Readonly<{
   metadataDataSet: SparkData.DataSet
   options: ViewDesignOptions
   definitionResource: ScenarioDefinitionResource
-  getFile(): ScenarioViewFile | null
-  getGeneration(): number
-  setDefinitionError(value: Error | null): void
+  state: DesignSessionState
   relationMetadata: LowcodeDataSpaceRelationMetadata
   viewMetadata: LowcodeDataSpaceViewMetadata
-  setDefinitionState(state: Readonly<{projectionConfig: string; diagnostics: readonly string[]; definition: SparkData.DataSet}>): void
 }>
 
 export async function designSessionAssembleDefinition(host: DesignSessionDefinitionAssemblyHost, file: ScenarioViewFile): Promise<void> {
-  const ownGeneration = host.getGeneration()
+  const ownGeneration = host.state.generation
   const revision = file.revision
   const text = file.getText()
   const assertAssemblyCurrent = (): void => {
     host.assertOwner()
-    if (ownGeneration !== host.getGeneration() || file.revision !== revision || file.getText() !== text) {
+    if (ownGeneration !== host.state.generation || file.revision !== revision || file.getText() !== text) {
       throw new Error('DATA_SPACE_DESIGN_SESSION_STALE: 装配期间视图配置已改变')
     }
   }
@@ -37,7 +35,7 @@ export async function designSessionAssembleDefinition(host: DesignSessionDefinit
   } catch (error) {
     assertAssemblyCurrent()
     const definitionError = error instanceof Error ? error : new Error(String(error))
-    host.setDefinitionError(definitionError)
+    host.state.definitionError = definitionError
     throw definitionError
   }
   try {
@@ -56,10 +54,12 @@ async function designSessionAcceptDefinition(host: DesignSessionDefinitionAssemb
   const converted = new Set(candidate.dataSet.resourceRelations?.map(relation => relation.sourceRelationId))
   const incomplete = candidate.diagnostics.length > 0 || source?.rows.some(row =>
     source.fieldAccess(row, 'rowid').read !== 'visible' || !converted.has(String(row['rowid'])))
-  host.definitionResource.useResolvedRelations(host.getFile(), incomplete ? undefined : candidate.dataSet.resourceRelations)
-  await host.relationMetadata.reset(host.getFile(), candidate.dataSet.resourceRelations)
+  host.definitionResource.useResolvedRelations(host.state.file, incomplete ? undefined : candidate.dataSet.resourceRelations)
+  await host.relationMetadata.reset(host.state.file, candidate.dataSet.resourceRelations)
   assertCurrent()
   host.assertMetadataClean()
   host.viewMetadata.setFieldOptions(candidate.dataSet)
-  host.setDefinitionState({projectionConfig: config, diagnostics: Object.freeze([...candidate.diagnostics]), definition: candidate.dataSet})
+  host.state.projectionConfig = config
+  host.state.diagnostics = Object.freeze([...candidate.diagnostics])
+  host.state.definition = candidate.dataSet
 }

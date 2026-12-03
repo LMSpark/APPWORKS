@@ -21,6 +21,9 @@
       "type": "object",
       "title": "DesignSessionInvalidateHost",
       "properties": {
+        "state": {
+          "$ref": "design-session-state.ts.json#/$defs/DesignSessionState"
+        },
         "targetId": {
           "type": "string"
         },
@@ -31,123 +34,25 @@
           "$ref": "../view-metadata.ts.json#/$defs/LowcodeDataSpaceViewMetadata"
         }
       },
-      "additionalProperties": false,
-      "$defs": {
-        "method.bumpGeneration.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.bumpGeneration.return": true,
-        "method.clearDefinitionLoad.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.clearDefinitionLoad.return": true,
-        "method.clearViewFields.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.clearViewFields.return": true,
-        "method.clearViewFieldLoad.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.clearViewFieldLoad.return": true,
-        "method.clearModelFieldReads.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.clearModelFieldReads.return": true,
-        "method.clearDefinition.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.clearDefinition.return": true,
-        "method.resetDefinitionError.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.resetDefinitionError.return": true,
-        "method.resetDiagnostics.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.resetDiagnostics.return": true,
-        "method.resetRelationDefinitionKey.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.resetRelationDefinitionKey.return": true,
-        "method.resetProjectionConfig.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.resetProjectionConfig.return": true,
-        "method.clearModelInputsIfNeeded.params": {
-          "type": "object",
-          "properties": {
-            "preserveModelInputs": {
-              "type": "boolean"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.clearModelInputsIfNeeded.return": true
-      }
+      "required": [
+        "state",
+        "targetId",
+        "metadataDataSet",
+        "viewMetadata"
+      ],
+      "additionalProperties": false
     },
     "DesignSessionAttachHost": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "title": "DesignSessionAttachHost",
+      "properties": {
+        "state": {
+          "$ref": "design-session-state.ts.json#/$defs/DesignSessionState"
+        }
+      },
+      "additionalProperties": false,
       "$defs": {
-        "method.getFile.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.getFile.return": {
-          "anyOf": [
-            {
-              "$ref": "../../../../../packages/spark-project-model/src/scenario/scenario-view-file.ts.json#/$defs/ScenarioViewFile"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "method.setFile.params": {
-          "type": "object",
-          "properties": {
-            "file": {
-              "anyOf": [
-                {
-                  "$ref": "../../../../../packages/spark-project-model/src/scenario/scenario-view-file.ts.json#/$defs/ScenarioViewFile"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.setFile.return": true,
-        "method.clearUnsubscribe.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.clearUnsubscribe.return": true,
         "method.invalidate.params": {
           "type": "object",
           "properties": {
@@ -163,78 +68,26 @@
           },
           "additionalProperties": false
         },
-        "method.invalidate.return": true,
-        "method.bumpGeneration.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.bumpGeneration.return": true,
-        "method.setUnsubscribe.params": {
-          "type": "object",
-          "properties": {
-            "unsubscribe": {
-              "type": [
-                "null",
-                "object"
-              ],
-              "title": "() => void"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.setUnsubscribe.return": true
+        "method.invalidate.return": true
       }
     },
     "DesignSessionDisposeHost": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "title": "DesignSessionDisposeHost",
+      "properties": {
+        "state": {
+          "$ref": "design-session-state.ts.json#/$defs/DesignSessionState"
+        }
+      },
+      "additionalProperties": false,
       "$defs": {
-        "method.getDisposed.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.getDisposed.return": {
-          "type": "boolean"
-        },
-        "method.markDisposed.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.markDisposed.return": true,
-        "method.clearSaveCompletion.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.clearSaveCompletion.return": true,
-        "method.drainPreviewListeners.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.drainPreviewListeners.return": true,
         "method.invalidate.params": {
           "type": "object",
           "properties": {},
           "additionalProperties": false
         },
         "method.invalidate.return": true,
-        "method.clearUnsubscribe.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.clearUnsubscribe.return": true,
-        "method.clearFile.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.clearFile.return": true,
         "method.destroyMetadataDataSet.params": {
           "type": "object",
           "properties": {},
@@ -251,16 +104,21 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n    bumpGeneration(): void;\n    clearDefinitionLoad(): void;\n    clearViewFields(): void;\n    clearViewFieldLoad(): void;\n    clearModelFieldReads(): void;\n    clearDefinition(): void;\n    resetDefinitionError(): void;\n    resetDiagnostics(): void;\n    resetRelationDefinitionKey(): void;\n    resetProjectionConfig(): void;\n    clearModelInputsIfNeeded(preserveModelInputs: boolean): void;\n}>",
+        "declarationTypeText": "Readonly<{\n    state: DesignSessionState;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n    bumpGeneration(): void;\n    clearDefinitionLoad(): void;\n    clearViewFields(): void;\n    clearViewFieldLoad(): void;\n    clearModelFieldReads(): void;\n    clearDefinition(): void;\n    resetDefinitionError(): void;\n    resetDiagnostics(): void;\n    resetRelationDefinitionKey(): void;\n    resetProjectionConfig(): void;\n    clearModelInputsIfNeeded(preserveModelInputs: boolean): void;\n}>",
+            "typeText": "Readonly<{\n    state: DesignSessionState;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n}>",
             "targetName": "Readonly"
           }
         ],
         "members": {
           "attributes": [
+            {
+              "name": "state",
+              "readable": true,
+              "writable": false
+            },
             {
               "name": "targetId",
               "readable": true,
@@ -276,104 +134,6 @@
               "readable": true,
               "writable": false
             }
-          ],
-          "methods": [
-            {
-              "name": "bumpGeneration",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "clearDefinitionLoad",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "clearViewFields",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "clearViewFieldLoad",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "clearModelFieldReads",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "clearDefinition",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "resetDefinitionError",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "resetDiagnostics",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "resetRelationDefinitionKey",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "resetProjectionConfig",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "clearModelInputsIfNeeded",
-              "parameters": [
-                {
-                  "name": "preserveModelInputs",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "boolean"
-                  }
-                }
-              ],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            }
           ]
         }
       }
@@ -383,66 +143,23 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    getFile(): ScenarioViewFile | null;\n    setFile(file: ScenarioViewFile | null): void;\n    clearUnsubscribe(): void;\n    invalidate(options?: {\n        preserveModelInputs?: boolean;\n    }): void;\n    bumpGeneration(): void;\n    setUnsubscribe(unsubscribe: (() => void) | null): void;\n}>",
+        "declarationTypeText": "Readonly<{\n    state: DesignSessionState;\n    invalidate(options?: {\n        preserveModelInputs?: boolean;\n    }): void;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    getFile(): ScenarioViewFile | null;\n    setFile(file: ScenarioViewFile | null): void;\n    clearUnsubscribe(): void;\n    invalidate(options?: {\n        preserveModelInputs?: boolean;\n    }): void;\n    bumpGeneration(): void;\n    setUnsubscribe(unsubscribe: (() => void) | null): void;\n}>",
+            "typeText": "Readonly<{\n    state: DesignSessionState;\n    invalidate(options?: {\n        preserveModelInputs?: boolean;\n    }): void;\n}>",
             "targetName": "Readonly"
           }
         ],
         "members": {
+          "attributes": [
+            {
+              "name": "state",
+              "readable": true,
+              "writable": false
+            }
+          ],
           "methods": [
-            {
-              "name": "getFile",
-              "parameters": [],
-              "type": {
-                "type": "union",
-                "types": [
-                  {
-                    "type": "reference",
-                    "name": "ScenarioViewFile"
-                  },
-                  {
-                    "type": "literal",
-                    "value": null
-                  }
-                ]
-              }
-            },
-            {
-              "name": "setFile",
-              "parameters": [
-                {
-                  "name": "file",
-                  "type": {
-                    "type": "union",
-                    "types": [
-                      {
-                        "type": "reference",
-                        "name": "ScenarioViewFile"
-                      },
-                      {
-                        "type": "literal",
-                        "value": null
-                      }
-                    ]
-                  }
-                }
-              ],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "clearUnsubscribe",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
             {
               "name": "invalidate",
               "parameters": [
@@ -461,49 +178,6 @@
                 "type": "intrinsic",
                 "name": "void"
               }
-            },
-            {
-              "name": "bumpGeneration",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "setUnsubscribe",
-              "parameters": [
-                {
-                  "name": "unsubscribe",
-                  "type": {
-                    "type": "union",
-                    "types": [
-                      {
-                        "type": "reflection",
-                        "declaration": {
-                          "signatures": [
-                            {
-                              "parameters": [],
-                              "type": {
-                                "type": "intrinsic",
-                                "name": "void"
-                              }
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "type": "literal",
-                        "value": null
-                      }
-                    ]
-                  }
-                }
-              ],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
             }
           ]
         }
@@ -514,66 +188,25 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    getDisposed(): boolean;\n    markDisposed(): void;\n    clearSaveCompletion(): void;\n    drainPreviewListeners(): void;\n    invalidate(): void;\n    clearUnsubscribe(): void;\n    clearFile(): void;\n    destroyMetadataDataSet(): void;\n}>",
+        "declarationTypeText": "Readonly<{\n    state: DesignSessionState;\n    invalidate(): void;\n    destroyMetadataDataSet(): void;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    getDisposed(): boolean;\n    markDisposed(): void;\n    clearSaveCompletion(): void;\n    drainPreviewListeners(): void;\n    invalidate(): void;\n    clearUnsubscribe(): void;\n    clearFile(): void;\n    destroyMetadataDataSet(): void;\n}>",
+            "typeText": "Readonly<{\n    state: DesignSessionState;\n    invalidate(): void;\n    destroyMetadataDataSet(): void;\n}>",
             "targetName": "Readonly"
           }
         ],
         "members": {
+          "attributes": [
+            {
+              "name": "state",
+              "readable": true,
+              "writable": false
+            }
+          ],
           "methods": [
             {
-              "name": "getDisposed",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "boolean"
-              }
-            },
-            {
-              "name": "markDisposed",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "clearSaveCompletion",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "drainPreviewListeners",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
               "name": "invalidate",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "clearUnsubscribe",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "clearFile",
               "parameters": [],
               "type": {
                 "type": "intrinsic",

@@ -1,0 +1,683 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/query-save/query-save-capture-delegate",
+    "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts",
+    "sourceFile": "packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/query-save/query-save-capture-delegate",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/query-save/query-save-capture-delegate\n职责：把单个 DataView 的待提交状态捕获为只读预览/提交捕获，并给出恢复证据、行身份、规则行与领域变化签名；\n同时持有与原查询基线对账所需的行键、值比较、脏基线重置。\n边界：不派发保存、不校验规则、不接纳回执；写入仅限 rebase 对脏追踪的重置。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "QuerySaveRuleRow",
+      "QuerySaveCaptureDelegate"
+    ]
+  },
+  "$defs": {
+    "QuerySaveRuleRow": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "QuerySaveRuleRow",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "row": {
+          "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+        },
+        "created": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "fields": {
+          "type": "object",
+          "title": "ReadonlySet<string>"
+        }
+      },
+      "required": [
+        "id",
+        "row",
+        "created",
+        "fields"
+      ],
+      "additionalProperties": false
+    },
+    "QuerySaveCaptureDelegate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "QuerySaveCaptureDelegate",
+      "properties": {
+        "requiresQuerySaveRowRecovery": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "$ref": "query-save-host.ts.json#/$defs/QuerySaveHost"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.captureQuerySave.params": {
+          "type": "object",
+          "properties": {
+            "ids": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.captureQuerySave.return": {
+          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveCapture"
+        },
+        "method.captureQuerySaveRecovery.params": {
+          "type": "object",
+          "properties": {
+            "capture": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySavePreview"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.captureQuerySaveRecovery.return": {
+          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveRecovery"
+        },
+        "method.querySaveRuleRows.params": {
+          "type": "object",
+          "properties": {
+            "capture": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySavePreview"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.querySaveRuleRows.return": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QuerySaveRuleRow"
+          }
+        },
+        "method.domainSaveSignature.params": {
+          "type": "object",
+          "properties": {
+            "capture": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySavePreview"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.domainSaveSignature.return": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "id": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "row": {
+                "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "row"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "method.captureSaveIntent.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveValidationInput"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.captureSaveIntent.return": {
+          "type": "object",
+          "title": "(includeEditingRows: boolean) => boolean"
+        },
+        "method.getQuerySaveRowKeys.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveValidationInput"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getQuerySaveRowKeys.return": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "method.previewQuerySave.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveValidationInput"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.previewQuerySave.return": {
+          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySavePreview"
+        },
+        "method.querySaveKey.params": {
+          "type": "object",
+          "properties": {
+            "context": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
+            },
+            "row": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.querySaveKey.return": {
+          "type": "string"
+        },
+        "method.sameQuerySaveValue.params": {
+          "type": "object",
+          "properties": {
+            "left": true,
+            "right": true
+          },
+          "additionalProperties": false
+        },
+        "method.sameQuerySaveValue.return": {
+          "type": "boolean"
+        },
+        "method.rebaseQuerySaveDirty.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "baseline": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.rebaseQuerySaveDirty.return": true,
+        "method.querySaveHasChanges.params": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
+            },
+            "baseline": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
+            },
+            "context": {
+              "type": "object",
+              "properties": {
+                "undefinedChanges": {
+                  "const": "clear"
+                },
+                "countReported": {
+                  "type": "boolean"
+                },
+                "nextPageAvailable": {
+                  "type": "boolean"
+                },
+                "hasPendingSavedRowPermissions": {
+                  "type": "boolean"
+                },
+                "pendingSavedRowIds": {
+                  "type": "array",
+                  "items": true
+                },
+                "resultKind": {
+                  "enum": [
+                    "entity",
+                    "join",
+                    "navigation",
+                    "hierarchy",
+                    "aggregate"
+                  ]
+                },
+                "reportedPrimaryKey": {
+                  "type": "string"
+                },
+                "columns": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "../../types/column-and-table.ts.json#/$defs/DataColumn"
+                  }
+                },
+                "resultPrimaryKey": {
+                  "type": "string"
+                },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
+                  }
+                },
+                "total": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "rows",
+                "total"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.querySaveHasChanges.return": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-02T23:39:36.482Z",
+  "models": {
+    "QuerySaveRuleRow": {
+      "name": "QuerySaveRuleRow",
+      "jsdoc": "提交行及其修改字段；新增行取非空输入字段，既有行与唯一原查询行比较。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    id: string | number;\n    row: DataRow;\n    created: boolean;\n    fields: ReadonlySet<string>;\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "id",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "row",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "created",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "fields",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    },
+    "QuerySaveCaptureDelegate": {
+      "name": "QuerySaveCaptureDelegate",
+      "jsdoc": "查询保存的捕获、恢复证据与基线对账委托。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(host: QuerySaveHost)",
+          "parameters": [
+            {
+              "name": "host",
+              "type": {
+                "type": "reference",
+                "name": "QuerySaveHost",
+                "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-host.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "attributes": [
+            {
+              "name": "requiresQuerySaveRowRecovery",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "captureQuerySave",
+              "parameters": [
+                {
+                  "name": "ids",
+                  "type": {
+                    "type": "array",
+                    "elementType": {
+                      "type": "union",
+                      "types": [
+                        {
+                          "type": "intrinsic",
+                          "name": "string"
+                        },
+                        {
+                          "type": "intrinsic",
+                          "name": "number"
+                        }
+                      ]
+                    }
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataViewQuerySaveCapture",
+                "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+              }
+            },
+            {
+              "name": "captureQuerySaveRecovery",
+              "parameters": [
+                {
+                  "name": "capture",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQuerySavePreview",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataViewQuerySaveRecovery",
+                  "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                }
+              }
+            },
+            {
+              "name": "querySaveRuleRows",
+              "jsdoc": "提交行及其修改字段；新增行取非空输入字段，既有行与唯一原查询行比较。",
+              "parameters": [
+                {
+                  "name": "capture",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQuerySavePreview",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "array",
+                "elementType": {
+                  "type": "reference",
+                  "name": "QuerySaveRuleRow",
+                  "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts"
+                }
+              }
+            },
+            {
+              "name": "domainSaveSignature",
+              "jsdoc": "仅比较实际变化，允许编辑覆盖被原链应用为相同的暂存行。",
+              "parameters": [
+                {
+                  "name": "capture",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQuerySavePreview",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "array",
+                "elementType": {
+                  "type": "unknown",
+                  "name": "{\n        kind: string;\n        id: string | number;\n        row: Partial<DataRow>;\n    }"
+                }
+              }
+            },
+            {
+              "name": "captureSaveIntent",
+              "jsdoc": "保留预检后本次捕获的实际变化，后置编辑覆盖不进入已有暂存派发。",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQuerySaveValidationInput",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reflection",
+                "declaration": {
+                  "signatures": [
+                    {
+                      "parameters": [
+                        {
+                          "name": "includeEditingRows",
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "boolean"
+                          }
+                        }
+                      ],
+                      "type": {
+                        "type": "intrinsic",
+                        "name": "boolean"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "getQuerySaveRowKeys",
+              "jsdoc": "DataSet批次预检使用原查询主键；本地行键只用于无查询上下文的视图。\n@param input 限定选中行及是否包含编辑覆盖，不应用任何修改。\n@returns 待提交记录的规范化身份，不包含查询权限或行数据；无正式主键的新增不参与跨视图重复判定。",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQuerySaveValidationInput",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "unknown",
+                "name": "readonly string[]"
+              }
+            },
+            {
+              "name": "previewQuerySave",
+              "jsdoc": "按当前待提交状态构造只读预览；可叠加编辑覆盖，不应用任何修改。",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQuerySaveValidationInput",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataViewQuerySavePreview",
+                "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+              }
+            },
+            {
+              "name": "querySaveKey",
+              "parameters": [
+                {
+                  "name": "context",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQueryResult",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                },
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQueryRow",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "string"
+              }
+            },
+            {
+              "name": "sameQuerySaveValue",
+              "parameters": [
+                {
+                  "name": "left",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "unknown"
+                  }
+                },
+                {
+                  "name": "right",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "unknown"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "rebaseQuerySaveDirty",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "baseline",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQueryRow",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "querySaveHasChanges",
+              "parameters": [
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQueryRow",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                },
+                {
+                  "name": "baseline",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQueryRow",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                },
+                {
+                  "name": "context",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "Readonly",
+                      "typeArguments": [
+                        {
+                          "type": "unknown",
+                          "name": "{\n        undefinedChanges?: \"clear\";\n        countReported?: boolean;\n        nextPageAvailable?: boolean | undefined;\n        hasPendingSavedRowPermissions?: boolean;\n        pendingSavedRowIds?: readonly unknown[];\n        resultKind?: \"entity\" | \"join\" | \"navigation\" | \"hierarchy\" | \"aggregate\";\n        reportedPrimaryKey?: string | undefined;\n        columns?: readonly import(\"../..\").DataColumn[] | undefined;\n        resultPrimaryKey?: string;\n        childResult?(parent: DataViewQueryRow | null, modelName: string): DataViewQueryResult;\n        rows: readonly DataViewQueryRow[];\n        total: number;\n        assertIdentity(identity: import(\"../../data-view-query-save-types\").DataViewQueryIdentity): void;\n        rowKey(row: DataViewQueryRow): unknown;\n        prepareNewRow?(row: DataViewQueryRow): Record<string, unknown>;\n        newRowFieldAccess?(field: string): Pick<import(\"../../data-view-field-access\").DataViewFieldAccess, \"read\" | \"write\" | \"required\">;\n        prepareNewRowWithIdentity?(row: DataViewQueryRow, identity: import(\"../..\").DataViewNewRowIdentity): Record<string, unknown>;\n        isFieldReadOnly?(field: string): boolean;\n        fieldAccess(rowKey: unknown, field: string): import(\"../../data-view-field-access\").DataViewFieldAccess;\n        readFieldAccess(row: DataViewQueryRow, field: string): import(\"../../data-view-field-access\").DataViewFieldAccess[\"read\"];\n        addActionState(available?: boolean): import(\"../../data-view-field-access\").DataViewActionState;\n        editActionState(rowKey: unknown, available?: boolean): import(\"../../data-view-field-access\").DataViewActionState;\n        deleteActionState(rowKey: unknown, available?: boolean): import(\"../../data-view-field-access\").DataViewActionState;\n        createChildActionState(rowKey: unknown, available?: boolean): import(\"../../data-view-field-access\").DataViewActionState;\n        viewActionState(rowKey: unknown, available?: boolean): import(\"../../data-view-field-access\").DataViewActionState;\n    }"
+                        }
+                      ]
+                    }
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

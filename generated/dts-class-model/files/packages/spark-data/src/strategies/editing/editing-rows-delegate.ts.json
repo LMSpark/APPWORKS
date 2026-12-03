@@ -1,0 +1,1973 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/editing/editing-rows-delegate",
+    "sourcePath": "packages/spark-data/src/strategies/editing/editing-rows-delegate.ts",
+    "sourceFile": "packages/spark-data/src/strategies/editing/editing-rows-delegate.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/editing/editing-rows-delegate",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/editing/editing-rows-delegate\n职责：编辑态 patch 缓冲、检查点、应用与丢弃；不替代 dirtyTracking 或查询保存回执编排。\n边界：不直接改写 rows；apply 经宿主 editRowById 进入脏追踪管线。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "EditingRowsDelegate"
+    ]
+  },
+  "$defs": {
+    "EditingRowsHost": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "EditingRowsHost",
+      "$defs": {
+        "method.checkDestroyed.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.checkDestroyed.return": true,
+        "method.assertResultWritable.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertResultWritable.return": true,
+        "method.getTableName.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getTableName.return": {
+          "type": "string"
+        },
+        "method.getViewId.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getViewId.return": {
+          "type": "string"
+        },
+        "method.getRowById.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getRowById.return": {
+          "anyOf": [
+            {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method.getEffectivePkFields.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getEffectivePkFields.return": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "method.getColumns.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getColumns.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../types/column-and-table.ts.json#/$defs/DataColumn"
+          }
+        },
+        "method.currentQueryResult.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.currentQueryResult.return": {
+          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
+        },
+        "method.getQueryContext.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getQueryContext.return": true,
+        "method.isMutating.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.isMutating.return": {
+          "type": "boolean"
+        },
+        "method.getRequestState.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getRequestState.return": {
+          "$ref": "../../types/request-state.ts.json#/$defs/RequestState"
+        },
+        "method.isPendingCreate.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.isPendingCreate.return": {
+          "type": "boolean"
+        },
+        "method.hasDirtyPendingChanges.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.hasDirtyPendingChanges.return": {
+          "type": "boolean"
+        },
+        "method.pendingDeleteHas.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.pendingDeleteHas.return": {
+          "type": "boolean"
+        },
+        "method.applyComputedColumns.params": {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.applyComputedColumns.return": true,
+        "method.emitEditingFieldChanged.params": {
+          "type": "object",
+          "properties": {
+            "event": {
+              "$ref": "../../types/request-and-data-source.ts.json#/$defs/DataViewEditingFieldChangeEvent"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.emitEditingFieldChanged.return": true,
+        "method.emitEditingChanged.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.emitEditingChanged.return": true,
+        "method.emitEditingDiscarded.params": {
+          "type": "object",
+          "properties": {
+            "ids": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.emitEditingDiscarded.return": true,
+        "method.editRowById.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "patch": {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.editRowById.return": {
+          "type": "object",
+          "title": "Promise<boolean | CrudResult<DataRow>>"
+        },
+        "method.isDestroyed.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.isDestroyed.return": {
+          "type": "boolean"
+        },
+        "method.isDisposing.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.isDisposing.return": {
+          "type": "boolean"
+        },
+        "method.getRows.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getRows.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+          }
+        },
+        "method.getPkKey.params": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getPkKey.return": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        }
+      }
+    },
+    "EditingRowsDelegate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "EditingRowsDelegate",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "$ref": "#/$defs/EditingRowsHost"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.assertEditingApplyIdle.params": {
+          "type": "object",
+          "properties": {
+            "ids": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.assertEditingApplyIdle.return": true,
+        "method.clearEditingState.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.clearEditingState.return": {
+          "type": "boolean"
+        },
+        "method.getEditingPatchIdentity.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getEditingPatchIdentity.return": {
+          "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+        },
+        "method.getEditingPatchKeys.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getEditingPatchKeys.return": {
+          "type": "object",
+          "title": "IterableIterator<string | number>"
+        },
+        "method.getEditingOriginalKeys.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getEditingOriginalKeys.return": {
+          "type": "object",
+          "title": "IterableIterator<string | number>"
+        },
+        "method.getEditingPatchForOverlay.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getEditingPatchForOverlay.return": {
+          "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+        },
+        "method.getEditingOriginalRow.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getEditingOriginalRow.return": {
+          "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+        },
+        "method.hasEditingPatch.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.hasEditingPatch.return": {
+          "type": "boolean"
+        },
+        "method.hasEditingOverlay.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.hasEditingOverlay.return": {
+          "type": "boolean"
+        },
+        "method.removeEditingStateForId.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.removeEditingStateForId.return": {
+          "type": "boolean"
+        },
+        "method.setEditingOriginalRow.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "row": {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setEditingOriginalRow.return": true,
+        "method.rekeyEditingState.params": {
+          "type": "object",
+          "properties": {
+            "fromId": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "toId": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "acceptedBaseline": {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.rekeyEditingState.return": true,
+        "method.noteApplyingAppliedRow.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "data": {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            },
+            "row": {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.noteApplyingAppliedRow.return": true,
+        "method.isApplyingPatchMatch.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "data": {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.isApplyingPatchMatch.return": {
+          "type": "boolean"
+        },
+        "method.buildEditingRowsList.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.buildEditingRowsList.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+          }
+        },
+        "method.hasEditingChanges.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.hasEditingChanges.return": {
+          "type": "boolean"
+        },
+        "method.getEditingPatch.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getEditingPatch.return": {
+          "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+        },
+        "method.getEditingRow.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getEditingRow.return": {
+          "anyOf": [
+            {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method.createEditingCheckpoint.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.createEditingCheckpoint.return": {
+          "type": "object",
+          "additionalProperties": false
+        },
+        "method.updateEditingValue.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "field": {
+              "type": "string"
+            },
+            "value": true
+          },
+          "additionalProperties": false
+        },
+        "method.updateEditingValue.return": {
+          "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+        },
+        "method.readFieldMember.params": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            },
+            "member": {
+              "$ref": "../../core/data-field-member.ts.json#/$defs/DataFieldMemberRef"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.readFieldMember.return": true,
+        "method.updateEditingMember.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "edit": {
+              "$ref": "../../core/data-field-member.ts.json#/$defs/DataFieldMemberEdit"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.updateEditingMember.return": {
+          "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+        },
+        "method.discardEditingRows.params": {
+          "type": "object",
+          "properties": {
+            "ids": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.discardEditingRows.return": {
+          "type": "number"
+        },
+        "method.applyEditingRows.params": {
+          "type": "object",
+          "properties": {
+            "ids": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.applyEditingRows.return": {
+          "type": "object",
+          "title": "Promise<CrudResult<DataViewApplyEditingRowsResult>>"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-02T23:22:43.178Z",
+  "models": {
+    "EditingRowsHost": {
+      "name": "EditingRowsHost",
+      "jsdoc": "编辑行委托宿主。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    readonly checkDestroyed: () => void;\n    readonly assertResultWritable: () => void;\n    readonly getTableName: () => string;\n    readonly getViewId: () => string;\n    readonly getRowById: (id: string | number) => DataRow | null;\n    readonly getEffectivePkFields: () => readonly string[];\n    readonly getColumns: () => readonly DataColumn[];\n    readonly currentQueryResult: () => DataViewQueryResult | undefined;\n    readonly getQueryContext: () => unknown;\n    readonly isMutating: () => boolean;\n    readonly getRequestState: () => RequestState;\n    readonly isPendingCreate: (id: string | number) => boolean;\n    readonly hasDirtyPendingChanges: (id: string | number) => boolean;\n    readonly pendingDeleteHas: (id: string | number) => boolean;\n    readonly applyComputedColumns: (rows: DataRow[]) => void;\n    readonly emitEditingFieldChanged: (event: DataViewEditingFieldChangeEvent) => void;\n    readonly emitEditingChanged: () => void;\n    readonly emitEditingDiscarded: (ids?: Array<string | number>) => void;\n    readonly editRowById: (id: string | number, patch: Partial<DataRow>) => Promise<boolean | CrudResult<DataRow>>;\n    readonly isDestroyed: () => boolean;\n    readonly isDisposing: () => boolean;\n    readonly getRows: () => readonly DataRow[];\n    readonly getPkKey: (row: DataRow) => string | number | undefined;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    readonly checkDestroyed: () => void;\n    readonly assertResultWritable: () => void;\n    readonly getTableName: () => string;\n    readonly getViewId: () => string;\n    readonly getRowById: (id: string | number) => DataRow | null;\n    readonly getEffectivePkFields: () => readonly string[];\n    readonly getColumns: () => readonly DataColumn[];\n    readonly currentQueryResult: () => DataViewQueryResult | undefined;\n    readonly getQueryContext: () => unknown;\n    readonly isMutating: () => boolean;\n    readonly getRequestState: () => RequestState;\n    readonly isPendingCreate: (id: string | number) => boolean;\n    readonly hasDirtyPendingChanges: (id: string | number) => boolean;\n    readonly pendingDeleteHas: (id: string | number) => boolean;\n    readonly applyComputedColumns: (rows: DataRow[]) => void;\n    readonly emitEditingFieldChanged: (event: DataViewEditingFieldChangeEvent) => void;\n    readonly emitEditingChanged: () => void;\n    readonly emitEditingDiscarded: (ids?: Array<string | number>) => void;\n    readonly editRowById: (id: string | number, patch: Partial<DataRow>) => Promise<boolean | CrudResult<DataRow>>;\n    readonly isDestroyed: () => boolean;\n    readonly isDisposing: () => boolean;\n    readonly getRows: () => readonly DataRow[];\n    readonly getPkKey: (row: DataRow) => string | number | undefined;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "methods": [
+            {
+              "name": "checkDestroyed",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertResultWritable",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getTableName",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "string"
+              }
+            },
+            {
+              "name": "getViewId",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "string"
+              }
+            },
+            {
+              "name": "getRowById",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "DataRow",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getEffectivePkFields",
+              "parameters": [],
+              "type": {
+                "type": "unknown",
+                "name": "readonly string[]"
+              }
+            },
+            {
+              "name": "getColumns",
+              "parameters": [],
+              "type": {
+                "type": "unknown",
+                "name": "readonly DataColumn[]"
+              }
+            },
+            {
+              "name": "currentQueryResult",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataViewQueryResult",
+                  "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                }
+              }
+            },
+            {
+              "name": "getQueryContext",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "unknown"
+              }
+            },
+            {
+              "name": "isMutating",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "getRequestState",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "RequestState",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "isPendingCreate",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "hasDirtyPendingChanges",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "pendingDeleteHas",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "applyComputedColumns",
+              "parameters": [
+                {
+                  "name": "rows",
+                  "type": {
+                    "type": "array",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataRow",
+                      "sourcePath": "packages/spark-data/src/types.ts"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "emitEditingFieldChanged",
+              "parameters": [
+                {
+                  "name": "event",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewEditingFieldChangeEvent",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "emitEditingChanged",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "emitEditingDiscarded",
+              "parameters": [
+                {
+                  "name": "ids",
+                  "type": {
+                    "type": "array",
+                    "elementType": {
+                      "type": "union",
+                      "types": [
+                        {
+                          "type": "intrinsic",
+                          "name": "string"
+                        },
+                        {
+                          "type": "intrinsic",
+                          "name": "number"
+                        }
+                      ]
+                    }
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "editRowById",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "patch",
+                  "type": {
+                    "type": "reference",
+                    "name": "Partial",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "DataRow",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "boolean"
+                      },
+                      {
+                        "type": "reference",
+                        "name": "CrudResult",
+                        "sourcePath": "packages/spark-data/src/types.ts",
+                        "typeArguments": [
+                          {
+                            "type": "reference",
+                            "name": "DataRow",
+                            "sourcePath": "packages/spark-data/src/types.ts"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "name": "isDestroyed",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "isDisposing",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "getRows",
+              "parameters": [],
+              "type": {
+                "type": "unknown",
+                "name": "readonly DataRow[]"
+              }
+            },
+            {
+              "name": "getPkKey",
+              "parameters": [
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataRow",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "intrinsic",
+                    "name": "number"
+                  },
+                  {
+                    "type": "intrinsic",
+                    "name": "undefined"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "EditingRowsDelegate": {
+      "name": "EditingRowsDelegate",
+      "jsdoc": "编辑态行缓冲委托。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(host: EditingRowsHost)",
+          "parameters": [
+            {
+              "name": "host",
+              "type": {
+                "type": "reference",
+                "name": "EditingRowsHost",
+                "sourcePath": "packages/spark-data/src/strategies/editing/editing-rows-delegate.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "methods": [
+            {
+              "name": "assertEditingApplyIdle",
+              "parameters": [
+                {
+                  "name": "ids",
+                  "type": {
+                    "type": "array",
+                    "elementType": {
+                      "type": "union",
+                      "types": [
+                        {
+                          "type": "intrinsic",
+                          "name": "string"
+                        },
+                        {
+                          "type": "intrinsic",
+                          "name": "number"
+                        }
+                      ]
+                    }
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "clearEditingState",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "getEditingPatchIdentity",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "Partial",
+                  "typeArguments": [
+                    {
+                      "type": "reference",
+                      "name": "DataRow",
+                      "sourcePath": "packages/spark-data/src/types.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "getEditingPatchKeys",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "IterableIterator",
+                "typeArguments": [
+                  {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getEditingOriginalKeys",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "IterableIterator",
+                "typeArguments": [
+                  {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getEditingPatchForOverlay",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "Partial",
+                  "typeArguments": [
+                    {
+                      "type": "reference",
+                      "name": "DataRow",
+                      "sourcePath": "packages/spark-data/src/types.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "getEditingOriginalRow",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataRow",
+                  "sourcePath": "packages/spark-data/src/types.ts"
+                }
+              }
+            },
+            {
+              "name": "hasEditingPatch",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "hasEditingOverlay",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "removeEditingStateForId",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "setEditingOriginalRow",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataRow",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "rekeyEditingState",
+              "parameters": [
+                {
+                  "name": "fromId",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "toId",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "acceptedBaseline",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataRow",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "noteApplyingAppliedRow",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "data",
+                  "type": {
+                    "type": "reference",
+                    "name": "Partial",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "DataRow",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataRow",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "isApplyingPatchMatch",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "data",
+                  "type": {
+                    "type": "reference",
+                    "name": "Partial",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "DataRow",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "buildEditingRowsList",
+              "parameters": [],
+              "type": {
+                "type": "array",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataRow",
+                  "sourcePath": "packages/spark-data/src/types.ts"
+                }
+              }
+            },
+            {
+              "name": "hasEditingChanges",
+              "jsdoc": "是否存在编辑态变更。\n@param id 可选行主键值；省略时检查是否存在任意编辑态变更。",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "getEditingPatch",
+              "jsdoc": "获取指定行当前编辑态 patch。\n@param id 目标行主键值。",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "Partial",
+                  "typeArguments": [
+                    {
+                      "type": "reference",
+                      "name": "DataRow",
+                      "sourcePath": "packages/spark-data/src/types.ts"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "getEditingRow",
+              "jsdoc": "获取指定行的编辑态 overlay；未编辑时返回当前 DataView 行。\n@param id 目标行主键值。",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "DataRow",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "createEditingCheckpoint",
+              "jsdoc": "捕获一行指定字段的编辑检查点，供局部弹窗确认/取消；值仍由本DataView持有。\n@param id 当前视图内的行主键，不移动当前行或选择。\n@param fields 本次交互负责的已声明字段；不能为空，也不能包含主键字段。\n@returns restore一次性恢复打开前的编辑覆盖，保留范围外修改，并在整体恢复后通知值变化；release仅释放检查点，保留编辑，不保存数据。\n@remarks 支持稳定的待新增行，取消仅恢复编辑覆盖，保留新增。不能回滚已应用或已提交数据，也不授予权限；查询身份、原行、待提交状态变化或视图销毁后不能恢复；不参与序列化。",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "fields",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly string[]"
+                  }
+                }
+              ],
+              "type": {
+                "type": "unknown",
+                "name": "{\n        restore(): void;\n        release(): void;\n    }"
+              }
+            },
+            {
+              "name": "updateEditingValue",
+              "jsdoc": "将 UI 字段值写入编辑态，不直接污染 rows。\n@param id 目标行主键值。\n@param field 要编辑的字段名。\n@param value 新字段值。",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "field",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "value",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "unknown"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataRow",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "readFieldMember",
+              "jsdoc": "读取行内 JSON 源字段的一个成员；源字段为空时成员视为缺失。\n@param row 当前视图行或编辑态行。\n@param member 源字段、成员路径与存储格式。\n@returns 成员值；缺失的对象成员返回 undefined。\n@throws 源字段不是 JSON 容器或路径父级不存在时失败，不吞掉畸形原值。\n@remarks 只读取已返回的源字段值，不判断读取权限；隐藏或脱敏由调用方按源字段的 fieldAccess 处理。",
+              "parameters": [
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "reference",
+                    "name": "Readonly",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "DataRow",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "member",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataFieldMemberRef",
+                    "sourcePath": "packages/spark-data/src/core/data-field-member.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "unknown"
+              }
+            },
+            {
+              "name": "updateEditingMember",
+              "jsdoc": "将一个 JSON 成员的修改合并回源字段的编辑态，保留源字段其它成员。\n@param id 目标行主键值。\n@param edit 源字段、成员路径、存储格式与新值；value 为 undefined 时移除对象成员。\n@returns 合并后的编辑态行。\n@remarks 合并结果经 updateEditingValue 写入，编辑追踪、取消、字段权限与保存差异均沿源字段；不检查写权限，调用方须先核对源字段 fieldAccess。",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "edit",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataFieldMemberEdit",
+                    "sourcePath": "packages/spark-data/src/core/data-field-member.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataRow",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "discardEditingRows",
+              "jsdoc": "丢弃指定行或全部编辑态变更。\n@param ids 可选行主键值列表；省略时丢弃全部编辑态变更。\n@throws 正在应用的目标不能取消；混合范围在任何修改前整体拒绝。",
+              "parameters": [
+                {
+                  "name": "ids",
+                  "type": {
+                    "type": "array",
+                    "elementType": {
+                      "type": "union",
+                      "types": [
+                        {
+                          "type": "intrinsic",
+                          "name": "string"
+                        },
+                        {
+                          "type": "intrinsic",
+                          "name": "number"
+                        }
+                      ]
+                    }
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "number"
+              }
+            },
+            {
+              "name": "applyEditingRows",
+              "jsdoc": "将编辑态 patch 应用到现有 editRowById 管线。\n@param ids 可选行主键值列表；省略时应用全部编辑态变更。\n@remarks 首轮同步捕获全部目标的覆盖与查询身份；等待期间的新输入留在原编辑域，不加入本次应用。\n仅消费本次原生修改产生的行中已应用的字段；部分失败不回滚已修改行，同目标重复应用及取消在修改前拒绝。",
+              "parameters": [
+                {
+                  "name": "ids",
+                  "type": {
+                    "type": "array",
+                    "elementType": {
+                      "type": "union",
+                      "types": [
+                        {
+                          "type": "intrinsic",
+                          "name": "string"
+                        },
+                        {
+                          "type": "intrinsic",
+                          "name": "number"
+                        }
+                      ]
+                    }
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "CrudResult",
+                    "sourcePath": "packages/spark-data/src/types.ts",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "DataViewApplyEditingRowsResult",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

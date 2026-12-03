@@ -1,0 +1,962 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/tree/tree-delegate",
+    "sourcePath": "packages/spark-data/src/strategies/tree/tree-delegate.ts",
+    "sourceFile": "packages/spark-data/src/strategies/tree/tree-delegate.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/tree/tree-delegate",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/tree/tree-delegate\n职责：TreeManager 懒初始化、行同步与远端树 API 编排。\n边界：不替代 DataView 查询权限；结果过期时抛出 TREE_RESULT_STALE。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "TreeDelegate"
+    ]
+  },
+  "$defs": {
+    "TreeDelegateHost": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "TreeDelegateHost",
+      "$defs": {
+        "method.isDestroyed.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.isDestroyed.return": {
+          "type": "boolean"
+        },
+        "method.getTreeManager.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getTreeManager.return": {
+          "$ref": "../../node-tree/tree-manager.ts.json#/$defs/TreeManager"
+        },
+        "method.setTreeManager.params": {
+          "type": "object",
+          "properties": {
+            "manager": {
+              "$ref": "../../node-tree/tree-manager.ts.json#/$defs/TreeManager"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setTreeManager.return": true,
+        "method.getTreeConfig.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getTreeConfig.return": {
+          "$ref": "../../types/tree.ts.json#/$defs/TreeConfig"
+        },
+        "method.setTreeConfig.params": {
+          "type": "object",
+          "properties": {
+            "config": {
+              "$ref": "../../types/tree.ts.json#/$defs/TreeConfig"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setTreeConfig.return": true,
+        "method.rollbackTreeConfig.params": {
+          "type": "object",
+          "properties": {
+            "previous": {
+              "$ref": "../../types/tree.ts.json#/$defs/TreeConfig"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.rollbackTreeConfig.return": true,
+        "method.getRowsLength.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getRowsLength.return": {
+          "type": "number"
+        },
+        "method.visitRowsDeep.params": {
+          "type": "object",
+          "properties": {
+            "visit": {
+              "type": "object",
+              "title": "(row: DataRow) => void"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.visitRowsDeep.return": true,
+        "method.fieldAccess.params": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            },
+            "field": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.fieldAccess.return": {
+          "type": "object",
+          "properties": {
+            "read": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "read"
+          ],
+          "additionalProperties": false
+        },
+        "method.hasQueryResult.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.hasQueryResult.return": {
+          "type": "boolean"
+        },
+        "method.getDataTable.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getDataTable.return": {
+          "anyOf": [
+            {
+              "$ref": "../../data-table.ts.json#/$defs/DataTable"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method.replaceRows.params": {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.replaceRows.return": true,
+        "method.getRowById.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getRowById.return": {
+          "anyOf": [
+            {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method.assertResultWritable.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertResultWritable.return": true
+      }
+    },
+    "TreeDelegate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "TreeDelegate",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "$ref": "#/$defs/TreeDelegateHost"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.collectTreeSeedRowsFromRows.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.collectTreeSeedRowsFromRows.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../types/tree.ts.json#/$defs/FlatTreeNode"
+          }
+        },
+        "method.syncTreeManagerFromRows.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.syncTreeManagerFromRows.return": true,
+        "method.replaceTreeConfig.params": {
+          "type": "object",
+          "properties": {
+            "treeConfig": {
+              "$ref": "../../types/tree.ts.json#/$defs/TreeConfig"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.replaceTreeConfig.return": true,
+        "method.syncRowsFromTreeManager.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.syncRowsFromTreeManager.return": true,
+        "method.ensureTreeManager.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.ensureTreeManager.return": {
+          "$ref": "../../node-tree/tree-manager.ts.json#/$defs/TreeManager"
+        },
+        "method.assertTreeManagerCurrent.params": {
+          "type": "object",
+          "properties": {
+            "manager": {
+              "$ref": "../../node-tree/tree-manager.ts.json#/$defs/TreeManager"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.assertTreeManagerCurrent.return": true,
+        "method.loadTreeChildren.params": {
+          "type": "object",
+          "properties": {
+            "parentId": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "limit": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.loadTreeChildren.return": {
+          "type": "object",
+          "title": "Promise<FlatTreeNode[]>"
+        },
+        "method.loadTreePath.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.loadTreePath.return": {
+          "type": "object",
+          "title": "Promise<TreePath>"
+        },
+        "method.expandTreeToNode.params": {
+          "type": "object",
+          "properties": {
+            "targetId": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.expandTreeToNode.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.moveTreeNode.params": {
+          "type": "object",
+          "properties": {
+            "nodeId": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "newParentId": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "index": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.moveTreeNode.return": {
+          "type": "object",
+          "title": "Promise<DataRow | null>"
+        },
+        "method.searchTreeNested.params": {
+          "type": "object",
+          "properties": {
+            "keyword": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.searchTreeNested.return": {
+          "type": "object",
+          "title": "Promise<NestedTreeSearchResult[]>"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-02T22:54:09.725Z",
+  "models": {
+    "TreeDelegateHost": {
+      "name": "TreeDelegateHost",
+      "jsdoc": "树委托宿主。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    readonly isDestroyed: () => boolean;\n    readonly getTreeManager: () => TreeManager | undefined;\n    readonly setTreeManager: (manager: TreeManager | undefined) => void;\n    readonly getTreeConfig: () => TreeConfig | undefined;\n    readonly setTreeConfig: (config: TreeConfig) => void;\n    readonly rollbackTreeConfig: (previous: TreeConfig | undefined) => void;\n    readonly getRowsLength: () => number;\n    readonly visitRowsDeep: (visit: (row: DataRow) => void) => void;\n    readonly fieldAccess: (row: DataRow, field: string) => {\n        readonly read: string;\n    };\n    readonly hasQueryResult: () => boolean;\n    readonly getDataTable: () => DataTable | null;\n    readonly replaceRows: (rows: DataRow[]) => void;\n    readonly getRowById: (id: string | number) => DataRow | null;\n    readonly assertResultWritable: () => void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    readonly isDestroyed: () => boolean;\n    readonly getTreeManager: () => TreeManager | undefined;\n    readonly setTreeManager: (manager: TreeManager | undefined) => void;\n    readonly getTreeConfig: () => TreeConfig | undefined;\n    readonly setTreeConfig: (config: TreeConfig) => void;\n    readonly rollbackTreeConfig: (previous: TreeConfig | undefined) => void;\n    readonly getRowsLength: () => number;\n    readonly visitRowsDeep: (visit: (row: DataRow) => void) => void;\n    readonly fieldAccess: (row: DataRow, field: string) => {\n        readonly read: string;\n    };\n    readonly hasQueryResult: () => boolean;\n    readonly getDataTable: () => DataTable | null;\n    readonly replaceRows: (rows: DataRow[]) => void;\n    readonly getRowById: (id: string | number) => DataRow | null;\n    readonly assertResultWritable: () => void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "methods": [
+            {
+              "name": "isDestroyed",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "getTreeManager",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "TreeManager",
+                  "sourcePath": "packages/spark-data/src/node-tree/tree-manager.ts"
+                }
+              }
+            },
+            {
+              "name": "setTreeManager",
+              "parameters": [
+                {
+                  "name": "manager",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "TreeManager",
+                      "sourcePath": "packages/spark-data/src/node-tree/tree-manager.ts"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getTreeConfig",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "TreeConfig",
+                  "sourcePath": "packages/spark-data/src/types.ts"
+                }
+              }
+            },
+            {
+              "name": "setTreeConfig",
+              "parameters": [
+                {
+                  "name": "config",
+                  "type": {
+                    "type": "reference",
+                    "name": "TreeConfig",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "rollbackTreeConfig",
+              "parameters": [
+                {
+                  "name": "previous",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "TreeConfig",
+                      "sourcePath": "packages/spark-data/src/types.ts"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getRowsLength",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "number"
+              }
+            },
+            {
+              "name": "visitRowsDeep",
+              "parameters": [
+                {
+                  "name": "visit",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [
+                            {
+                              "name": "row",
+                              "type": {
+                                "type": "reference",
+                                "name": "DataRow",
+                                "sourcePath": "packages/spark-data/src/types.ts"
+                              }
+                            }
+                          ],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "fieldAccess",
+              "parameters": [
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataRow",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                },
+                {
+                  "name": "field",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "unknown",
+                "name": "{\n        readonly read: string;\n    }"
+              }
+            },
+            {
+              "name": "hasQueryResult",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "getDataTable",
+              "parameters": [],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "DataTable",
+                    "sourcePath": "packages/spark-data/src/data-table.ts"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "replaceRows",
+              "parameters": [
+                {
+                  "name": "rows",
+                  "type": {
+                    "type": "array",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataRow",
+                      "sourcePath": "packages/spark-data/src/types.ts"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getRowById",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "DataRow",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "assertResultWritable",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "TreeDelegate": {
+      "name": "TreeDelegate",
+      "jsdoc": "视图树操作委托。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(host: TreeDelegateHost)",
+          "parameters": [
+            {
+              "name": "host",
+              "type": {
+                "type": "reference",
+                "name": "TreeDelegateHost",
+                "sourcePath": "packages/spark-data/src/strategies/tree/tree-delegate.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "methods": [
+            {
+              "name": "collectTreeSeedRowsFromRows",
+              "parameters": [],
+              "type": {
+                "type": "array",
+                "elementType": {
+                  "type": "reference",
+                  "name": "FlatTreeNode",
+                  "sourcePath": "packages/spark-data/src/types.ts"
+                }
+              }
+            },
+            {
+              "name": "syncTreeManagerFromRows",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "replaceTreeConfig",
+              "parameters": [
+                {
+                  "name": "treeConfig",
+                  "type": {
+                    "type": "reference",
+                    "name": "TreeConfig",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "syncRowsFromTreeManager",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "ensureTreeManager",
+              "jsdoc": "懒初始化 TreeManager（传入 treeConfig 字段映射 + DataTable 的 api 和 HTTP 客户端）",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "TreeManager",
+                "sourcePath": "packages/spark-data/src/node-tree/tree-manager.ts"
+              }
+            },
+            {
+              "name": "assertTreeManagerCurrent",
+              "parameters": [
+                {
+                  "name": "manager",
+                  "type": {
+                    "type": "reference",
+                    "name": "TreeManager",
+                    "sourcePath": "packages/spark-data/src/node-tree/tree-manager.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "loadTreeChildren",
+              "jsdoc": "拉取直接子节点并写入缓存（对应 /tree/children）。\n@param parentId 父节点 ID；null 表示根级节点。\n@param limit 最大返回子节点数。",
+              "parameters": [
+                {
+                  "name": "parentId",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      },
+                      {
+                        "type": "literal",
+                        "value": null
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "limit",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "number"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "array",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "FlatTreeNode",
+                      "sourcePath": "packages/spark-data/src/types.ts"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "loadTreePath",
+              "jsdoc": "获取节点祖先链 ID（对应 /tree/path）。\n@param id 目标节点 ID。",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "TreePath",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "expandTreeToNode",
+              "jsdoc": "展开到目标节点，差量补齐缓存（对应 /tree/path + /tree/subtree）。\n@param targetId 目标节点 ID。",
+              "parameters": [
+                {
+                  "name": "targetId",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "moveTreeNode",
+              "jsdoc": "执行 move Tree Node 操作。",
+              "parameters": [
+                {
+                  "name": "nodeId",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "newParentId",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      },
+                      {
+                        "type": "literal",
+                        "value": null
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "index",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "number"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "reference",
+                        "name": "DataRow",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      },
+                      {
+                        "type": "literal",
+                        "value": null
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "name": "searchTreeNested",
+              "jsdoc": "嵌套模式远端搜索（对应 /tree/nested/search）。\n@param keyword 搜索关键字。\n@param limit 最大返回匹配节点数。",
+              "parameters": [
+                {
+                  "name": "keyword",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "limit",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "number"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "array",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "NestedTreeSearchResult",
+                      "sourcePath": "packages/spark-data/src/types.ts"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

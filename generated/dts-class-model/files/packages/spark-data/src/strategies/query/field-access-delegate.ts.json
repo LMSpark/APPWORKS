@@ -1,0 +1,1257 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/query/field-access-delegate",
+    "sourcePath": "packages/spark-data/src/strategies/query/field-access-delegate.ts",
+    "sourceFile": "packages/spark-data/src/strategies/query/field-access-delegate.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/query/field-access-delegate",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/query/field-access-delegate\n职责：把当前正式查询的字段读写与行动作权限呈现为 DataView 的双通道合同（新行/既有行/子行新增草稿/本地配置）。\n边界：只消费原查询 owner 已给出的结果权限，不授予权限、不查询、不保存；不持有查询结果、新增登记或计算令牌，只经 QueryFieldAccessHost 读取。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "QueryFieldAccessDelegate"
+    ]
+  },
+  "$defs": {
+    "QueryFieldAccessHost": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "QueryFieldAccessHost",
+      "$defs": {
+        "method.currentQueryResult.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.currentQueryResult.return": {
+          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
+        },
+        "method.isResultStale.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.isResultStale.return": {
+          "type": "boolean"
+        },
+        "method.queryParentPendingCreate.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.queryParentPendingCreate.return": {
+          "type": "boolean"
+        },
+        "method.getEffectivePkFields.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getEffectivePkFields.return": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "method.isLocalConfiguration.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.isLocalConfiguration.return": {
+          "type": "boolean"
+        },
+        "method.getCommitMode.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getCommitMode.return": {
+          "$ref": "../../types/request-state.ts.json#/$defs/CommitMode"
+        },
+        "method.getColumn.params": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getColumn.return": {
+          "$ref": "../../types/column-and-table.ts.json#/$defs/DataColumn"
+        },
+        "method.getColumns.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getColumns.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../types/column-and-table.ts.json#/$defs/DataColumn"
+          }
+        },
+        "method.getDataTable.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getDataTable.return": {
+          "anyOf": [
+            {
+              "$ref": "../../data-table.ts.json#/$defs/DataTable"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method.getNewRowFields.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getNewRowFields.return": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "method.getPrimaryKey.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getPrimaryKey.return": {
+          "type": "string"
+        },
+        "method.getRows.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getRows.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+          }
+        },
+        "method.getPkKey.params": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getPkKey.return": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "method.getRowById.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getRowById.return": {
+          "anyOf": [
+            {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method.getEditingRow.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getEditingRow.return": {
+          "anyOf": [
+            {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method.isPendingCreate.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.isPendingCreate.return": {
+          "type": "boolean"
+        },
+        "method.getAllowDelete.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getAllowDelete.return": {
+          "type": "boolean"
+        },
+        "method.getChildCreateParent.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getChildCreateParent.return": {
+          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewChildCreateProof"
+        },
+        "method.getQueryOriginalRow.params": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getQueryOriginalRow.return": {
+          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
+        },
+        "method.getComputedQueryToken.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getComputedQueryToken.return": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "method.isComputedConfigured.params": {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.isComputedConfigured.return": {
+          "type": "boolean"
+        },
+        "method.configuredReadAccess.params": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            },
+            "field": {
+              "type": "string"
+            },
+            "token": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.configuredReadAccess.return": {
+          "type": "boolean"
+        },
+        "method.getQueryResultRefreshIdentity.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getQueryResultRefreshIdentity.return": {
+          "type": "string"
+        },
+        "method.refreshIdentity.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.refreshIdentity.return": {
+          "type": "string"
+        }
+      }
+    },
+    "QueryFieldAccessDelegate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "QueryFieldAccessDelegate",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "$ref": "#/$defs/QueryFieldAccessHost"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.newRowFieldAccess.params": {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.newRowFieldAccess.return": {
+          "$ref": "../../data-view-field-access.ts.json#/$defs/DataViewFieldAccess"
+        },
+        "method.supportsExplicitIdentityCreate.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.supportsExplicitIdentityCreate.return": {
+          "type": "boolean"
+        },
+        "method.requiresExplicitIdentitySubmission.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.requiresExplicitIdentitySubmission.return": {
+          "type": "boolean"
+        },
+        "method.fieldAccess.params": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "anyOf": [
+                {
+                  "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "field": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.fieldAccess.return": {
+          "$ref": "../../data-view-field-access.ts.json#/$defs/DataViewFieldAccess"
+        },
+        "method.queryNewRowColumn.params": {
+          "type": "object",
+          "properties": {
+            "context": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
+            },
+            "field": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.queryNewRowColumn.return": {
+          "$ref": "../../types/column-and-table.ts.json#/$defs/DataColumn"
+        },
+        "method.computedInputIsVisible.params": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            },
+            "field": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.computedInputIsVisible.return": {
+          "type": "boolean"
+        },
+        "method.addActionState.params": {
+          "type": "object",
+          "properties": {
+            "available": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.addActionState.return": {
+          "$ref": "../../data-view-field-access.ts.json#/$defs/DataViewActionState"
+        },
+        "method.editActionState.params": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "anyOf": [
+                {
+                  "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "available": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.editActionState.return": {
+          "$ref": "../../data-view-field-access.ts.json#/$defs/DataViewActionState"
+        },
+        "method.deleteActionState.params": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "anyOf": [
+                {
+                  "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "available": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.deleteActionState.return": {
+          "$ref": "../../data-view-field-access.ts.json#/$defs/DataViewActionState"
+        },
+        "method.createChildActionState.params": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "anyOf": [
+                {
+                  "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "available": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.createChildActionState.return": {
+          "$ref": "../../data-view-field-access.ts.json#/$defs/DataViewActionState"
+        },
+        "method.viewActionState.params": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "anyOf": [
+                {
+                  "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "available": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.viewActionState.return": {
+          "$ref": "../../data-view-field-access.ts.json#/$defs/DataViewActionState"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-02T23:50:04.521Z",
+  "models": {
+    "QueryFieldAccessHost": {
+      "name": "QueryFieldAccessHost",
+      "jsdoc": "字段访问宿主：只读入口，不暴露 `#private` 字段本身，也没有任何写入入口。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    /** 复核身份后的当前结果；已销毁或身份不一致时抛错。 */\n    readonly currentQueryResult: () => DataViewQueryResult | undefined;\n    /** 读取 `_resultStale`。 */\n    readonly isResultStale: () => boolean;\n    readonly queryParentPendingCreate: () => boolean;\n    readonly getEffectivePkFields: () => string[];\n    readonly isLocalConfiguration: () => boolean;\n    readonly getCommitMode: () => CommitMode;\n    readonly getColumn: (name: string) => DataColumn | undefined;\n    readonly getColumns: () => readonly DataColumn[];\n    readonly getDataTable: () => DataTable | null;\n    readonly getNewRowFields: () => readonly string[] | undefined;\n    readonly getPrimaryKey: () => string;\n    readonly getRows: () => DataRow[];\n    readonly getPkKey: (row: DataRow) => string | number | undefined;\n    readonly getRowById: (id: string | number) => DataRow | null;\n    readonly getEditingRow: (id: string | number) => DataRow | null;\n    readonly isPendingCreate: (id: string | number) => boolean;\n    readonly getAllowDelete: () => boolean;\n    /** 读取 `#childCreateParents`。 */\n    readonly getChildCreateParent: (id: string | number) => DataViewChildCreateProof | undefined;\n    /** 读取 `#queryOriginalRows`。 */\n    readonly getQueryOriginalRow: (row: DataRow) => DataViewQueryRow | undefined;\n    /** 读取 `#computedQueryToken`。 */\n    readonly getComputedQueryToken: () => object | undefined;\n    readonly isComputedConfigured: (field: string) => boolean;\n    readonly configuredReadAccess: (row: DataRow, field: string, token: object) => boolean;\n    /** 读取 `#queryResultRefreshIdentity`。 */\n    readonly getQueryResultRefreshIdentity: () => string | undefined;\n    readonly refreshIdentity: () => string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    /** 复核身份后的当前结果；已销毁或身份不一致时抛错。 */\n    readonly currentQueryResult: () => DataViewQueryResult | undefined;\n    /** 读取 `_resultStale`。 */\n    readonly isResultStale: () => boolean;\n    readonly queryParentPendingCreate: () => boolean;\n    readonly getEffectivePkFields: () => string[];\n    readonly isLocalConfiguration: () => boolean;\n    readonly getCommitMode: () => CommitMode;\n    readonly getColumn: (name: string) => DataColumn | undefined;\n    readonly getColumns: () => readonly DataColumn[];\n    readonly getDataTable: () => DataTable | null;\n    readonly getNewRowFields: () => readonly string[] | undefined;\n    readonly getPrimaryKey: () => string;\n    readonly getRows: () => DataRow[];\n    readonly getPkKey: (row: DataRow) => string | number | undefined;\n    readonly getRowById: (id: string | number) => DataRow | null;\n    readonly getEditingRow: (id: string | number) => DataRow | null;\n    readonly isPendingCreate: (id: string | number) => boolean;\n    readonly getAllowDelete: () => boolean;\n    /** 读取 `#childCreateParents`。 */\n    readonly getChildCreateParent: (id: string | number) => DataViewChildCreateProof | undefined;\n    /** 读取 `#queryOriginalRows`。 */\n    readonly getQueryOriginalRow: (row: DataRow) => DataViewQueryRow | undefined;\n    /** 读取 `#computedQueryToken`。 */\n    readonly getComputedQueryToken: () => object | undefined;\n    readonly isComputedConfigured: (field: string) => boolean;\n    readonly configuredReadAccess: (row: DataRow, field: string, token: object) => boolean;\n    /** 读取 `#queryResultRefreshIdentity`。 */\n    readonly getQueryResultRefreshIdentity: () => string | undefined;\n    readonly refreshIdentity: () => string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "methods": [
+            {
+              "name": "currentQueryResult",
+              "jsdoc": "复核身份后的当前结果；已销毁或身份不一致时抛错。",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataViewQueryResult",
+                  "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                }
+              }
+            },
+            {
+              "name": "isResultStale",
+              "jsdoc": "读取 `_resultStale`。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "queryParentPendingCreate",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "getEffectivePkFields",
+              "parameters": [],
+              "type": {
+                "type": "array",
+                "elementType": {
+                  "type": "intrinsic",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "name": "isLocalConfiguration",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "getCommitMode",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "CommitMode",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "getColumn",
+              "parameters": [
+                {
+                  "name": "name",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataColumn",
+                  "sourcePath": "packages/spark-data/src/types.ts"
+                }
+              }
+            },
+            {
+              "name": "getColumns",
+              "parameters": [],
+              "type": {
+                "type": "unknown",
+                "name": "readonly DataColumn[]"
+              }
+            },
+            {
+              "name": "getDataTable",
+              "parameters": [],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "DataTable",
+                    "sourcePath": "packages/spark-data/src/data-table.ts"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getNewRowFields",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "unknown",
+                  "name": "readonly string[]"
+                }
+              }
+            },
+            {
+              "name": "getPrimaryKey",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "string"
+              }
+            },
+            {
+              "name": "getRows",
+              "parameters": [],
+              "type": {
+                "type": "array",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataRow",
+                  "sourcePath": "packages/spark-data/src/types.ts"
+                }
+              }
+            },
+            {
+              "name": "getPkKey",
+              "parameters": [
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataRow",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "intrinsic",
+                    "name": "number"
+                  },
+                  {
+                    "type": "intrinsic",
+                    "name": "undefined"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getRowById",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "DataRow",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getEditingRow",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "DataRow",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "isPendingCreate",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "getAllowDelete",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "getChildCreateParent",
+              "jsdoc": "读取 `#childCreateParents`。",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataViewChildCreateProof",
+                  "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                }
+              }
+            },
+            {
+              "name": "getQueryOriginalRow",
+              "jsdoc": "读取 `#queryOriginalRows`。",
+              "parameters": [
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataRow",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataViewQueryRow",
+                  "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                }
+              }
+            },
+            {
+              "name": "getComputedQueryToken",
+              "jsdoc": "读取 `#computedQueryToken`。",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "intrinsic",
+                  "name": "object"
+                }
+              }
+            },
+            {
+              "name": "isComputedConfigured",
+              "parameters": [
+                {
+                  "name": "field",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "configuredReadAccess",
+              "parameters": [
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataRow",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                },
+                {
+                  "name": "field",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "token",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "object"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "getQueryResultRefreshIdentity",
+              "jsdoc": "读取 `#queryResultRefreshIdentity`。",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "intrinsic",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "name": "refreshIdentity",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "string"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "QueryFieldAccessDelegate": {
+      "name": "QueryFieldAccessDelegate",
+      "jsdoc": "当前查询的字段访问与动作状态委托；不含状态。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(host: QueryFieldAccessHost)",
+          "parameters": [
+            {
+              "name": "host",
+              "type": {
+                "type": "reference",
+                "name": "QueryFieldAccessHost",
+                "sourcePath": "packages/spark-data/src/strategies/query/field-access-delegate.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "methods": [
+            {
+              "name": "newRowFieldAccess",
+              "parameters": [
+                {
+                  "name": "field",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataViewFieldAccess",
+                "sourcePath": "packages/spark-data/src/data-view-field-access.ts"
+              }
+            },
+            {
+              "name": "supportsExplicitIdentityCreate",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "requiresExplicitIdentitySubmission",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "fieldAccess",
+              "parameters": [
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "reference",
+                        "name": "DataRow",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      },
+                      {
+                        "type": "literal",
+                        "value": null
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "field",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataViewFieldAccess",
+                "sourcePath": "packages/spark-data/src/data-view-field-access.ts"
+              }
+            },
+            {
+              "name": "queryNewRowColumn",
+              "parameters": [
+                {
+                  "name": "context",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQueryResult",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                },
+                {
+                  "name": "field",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataColumn",
+                  "sourcePath": "packages/spark-data/src/types.ts"
+                }
+              }
+            },
+            {
+              "name": "computedInputIsVisible",
+              "parameters": [
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataRow",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                },
+                {
+                  "name": "field",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "addActionState",
+              "parameters": [
+                {
+                  "name": "available",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataViewActionState",
+                "sourcePath": "packages/spark-data/src/data-view-field-access.ts"
+              }
+            },
+            {
+              "name": "editActionState",
+              "parameters": [
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "reference",
+                        "name": "DataRow",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      },
+                      {
+                        "type": "literal",
+                        "value": null
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "available",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataViewActionState",
+                "sourcePath": "packages/spark-data/src/data-view-field-access.ts"
+              }
+            },
+            {
+              "name": "deleteActionState",
+              "parameters": [
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "reference",
+                        "name": "DataRow",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      },
+                      {
+                        "type": "literal",
+                        "value": null
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "available",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataViewActionState",
+                "sourcePath": "packages/spark-data/src/data-view-field-access.ts"
+              }
+            },
+            {
+              "name": "createChildActionState",
+              "parameters": [
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "reference",
+                        "name": "DataRow",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      },
+                      {
+                        "type": "literal",
+                        "value": null
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "available",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataViewActionState",
+                "sourcePath": "packages/spark-data/src/data-view-field-access.ts"
+              }
+            },
+            {
+              "name": "viewActionState",
+              "parameters": [
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "reference",
+                        "name": "DataRow",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      },
+                      {
+                        "type": "literal",
+                        "value": null
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "available",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataViewActionState",
+                "sourcePath": "packages/spark-data/src/data-view-field-access.ts"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

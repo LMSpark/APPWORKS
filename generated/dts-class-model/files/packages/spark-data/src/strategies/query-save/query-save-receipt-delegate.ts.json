@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/query-save/query-save-receipt-delegate",
+    "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-receipt-delegate.ts",
+    "sourceFile": "packages/spark-data/src/strategies/query-save/query-save-receipt-delegate.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/query-save/query-save-receipt-delegate",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/query-save/query-save-receipt-delegate\n职责：校验查询保存回执与提交的对应关系，并把已确认回执接纳回本视图（行、基线、选择、编辑覆盖）。\n边界：不派发保存、不决定未确认状态；对 DataView 共享私有状态的写入只经宿主的窄写入方法。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "QuerySaveReceiptDelegate"
+    ]
+  },
+  "$defs": {
+    "QuerySaveReceiptDelegate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "QuerySaveReceiptDelegate",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "$ref": "query-save-host.ts.json#/$defs/QuerySaveHost"
+            },
+            "capture": {
+              "$ref": "query-save-capture-delegate.ts.json#/$defs/QuerySaveCaptureDelegate"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.validateQuerySaveReceipt.params": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveAcceptance"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.validateQuerySaveReceipt.return": true,
+        "method.acceptQuerySaveReceipt.params": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveAcceptance"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.acceptQuerySaveReceipt.return": {
+          "$ref": "../../types/view-and-query.ts.json#/$defs/CrudResult"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-02T23:35:48.608Z",
+  "models": {
+    "QuerySaveReceiptDelegate": {
+      "name": "QuerySaveReceiptDelegate",
+      "jsdoc": "查询保存回执的校验与接纳委托。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(host: QuerySaveHost, capture: QuerySaveCaptureDelegate)",
+          "parameters": [
+            {
+              "name": "host",
+              "type": {
+                "type": "reference",
+                "name": "QuerySaveHost",
+                "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-host.ts"
+              }
+            },
+            {
+              "name": "capture",
+              "type": {
+                "type": "reference",
+                "name": "QuerySaveCaptureDelegate",
+                "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "methods": [
+            {
+              "name": "validateQuerySaveReceipt",
+              "parameters": [
+                {
+                  "name": "command",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQuerySaveAcceptance",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "acceptQuerySaveReceipt",
+              "parameters": [
+                {
+                  "name": "command",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQuerySaveAcceptance",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "CrudResult",
+                "sourcePath": "packages/spark-data/src/types.ts",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "SaveChangesData",
+                    "sourcePath": "packages/spark-data/src/strategies/crud/dirty-tracking-delegate.ts"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

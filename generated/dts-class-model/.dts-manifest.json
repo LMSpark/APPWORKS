@@ -1392,7 +1392,7 @@
       "sourceFile": "packages/spark-component/src/components/containers/filter/expression/FilterExpressionEditor/FilterExpressionEditor.vue",
       "shardFile": "files/packages/spark-component/src/components/containers/filter/expression/FilterExpressionEditor/FilterExpressionEditor.vue.json",
       "sourceModifiedAt": "2026-11-20T20:59:31.627Z",
-      "declarationFingerprint": "91c21c1b87dcedd478a7ce4170eac24c08ccf1304f7d84d2aa818b01fcff6c3c"
+      "declarationFingerprint": "c09e45e5bd4c0047983f8d8d973e2c836b2c7261e7e44df8c6964b04fdf6b733"
     },
     "packages/spark-component/src/components/containers/filter/expression/FilterExpressionGroup/FilterExpressionGroup.props.ts": {
       "sourceFile": "packages/spark-component/src/components/containers/filter/expression/FilterExpressionGroup/FilterExpressionGroup.props.ts",
@@ -3461,8 +3461,8 @@
     "packages/spark-data/src/data-view.ts": {
       "sourceFile": "packages/spark-data/src/data-view.ts",
       "shardFile": "files/packages/spark-data/src/data-view.ts.json",
-      "sourceModifiedAt": "2026-12-02T17:00:56.572Z",
-      "declarationFingerprint": "dd1d5cce51ef44856eb4f9da9efc9d7b397a6269a78fe79d37ff689c30aede5f"
+      "sourceModifiedAt": "2026-12-02T23:55:14.001Z",
+      "declarationFingerprint": "e8ae9d6c1bcfb8f9820c0feee2fec7d5f5cb02efcb5d8b07c612c9ac875837a0"
     },
     "packages/spark-data/src/dataset-config-from-json.ts": {
       "sourceFile": "packages/spark-data/src/dataset-config-from-json.ts",
@@ -3956,6 +3956,12 @@
       "sourceModifiedAt": "2026-11-20T20:59:32.052Z",
       "declarationFingerprint": "f506ffb53d6840ab0bf76ff71276f149ceaeba2f85a459b0faf443f5145a316d"
     },
+    "packages/spark-data/src/strategies/editing/editing-rows-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/editing/editing-rows-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/editing/editing-rows-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-02T23:22:43.178Z",
+      "declarationFingerprint": "df0c82e8d53d32210a17f25be4ddc6798a8a1e1310c6dfd2092636d75e1f0e5d"
+    },
     "packages/spark-data/src/strategies/index.ts": {
       "sourceFile": "packages/spark-data/src/strategies/index.ts",
       "shardFile": "files/packages/spark-data/src/strategies/index.ts.json",
@@ -3968,6 +3974,84 @@
       "sourceModifiedAt": "2026-11-20T20:59:32.054Z",
       "declarationFingerprint": "a3a10495a9d6d89f51aac4e181b6187359af12bf5fb405053db4f6571a70c104"
     },
+    "packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-02T23:39:36.482Z",
+      "declarationFingerprint": "5356ac9fa3f68f24cfa48ab0864ceceda010e5d386e9c1e13b5a1ccba524d470"
+    },
+    "packages/spark-data/src/strategies/query-save/query-save-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/query-save/query-save-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/query-save/query-save-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-02T23:36:02.843Z",
+      "declarationFingerprint": "e9818c3da849e99167f61a2c55f2eee0aa5422713fc5c4764947601723f7229a"
+    },
+    "packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-02T23:37:04.500Z",
+      "declarationFingerprint": "e22b3ac98cb7f58f9fc25463cf5d672a5f2199d92c30b5e63f4436a4f4d92915"
+    },
+    "packages/spark-data/src/strategies/query-save/query-save-host.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/query-save/query-save-host.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/query-save/query-save-host.ts.json",
+      "sourceModifiedAt": "2026-12-02T23:34:05.813Z",
+      "declarationFingerprint": "56c31de1b8cb0051878a2d9f7144407e59092784570f524afe78c73694cc74e2"
+    },
+    "packages/spark-data/src/strategies/query-save/query-save-receipt-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/query-save/query-save-receipt-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/query-save/query-save-receipt-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-02T23:35:48.608Z",
+      "declarationFingerprint": "d7a3718a3abf0b38560511b78de533ba0b268965e42270c3afb37e25d1292aa0"
+    },
+    "packages/spark-data/src/strategies/query-save/query-save-state.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/query-save/query-save-state.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/query-save/query-save-state.ts.json",
+      "sourceModifiedAt": "2026-12-02T23:39:36.483Z",
+      "declarationFingerprint": "2b2c97bc372770677093c414afcf5ad3a43761fe2e40bf4b58cfb5bc5be470c7"
+    },
+    "packages/spark-data/src/strategies/query-save/query-save-validation-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/query-save/query-save-validation-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/query-save/query-save-validation-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-02T23:35:22.518Z",
+      "declarationFingerprint": "1cef25608c2b9711465dddb9b89337b985b9c722a22ffa7ac4f7b0b8a5380fa0"
+    },
+    "packages/spark-data/src/strategies/query/field-access-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/query/field-access-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/query/field-access-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-02T23:50:04.521Z",
+      "declarationFingerprint": "63156cb42d58412c1ddc40c7a7021dc51e645f9fa982ee9c59ca2464b6b81220"
+    },
+    "packages/spark-data/src/strategies/query/local-filter-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/query/local-filter-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/query/local-filter-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-02T22:51:41.886Z",
+      "declarationFingerprint": "dff3df55feeded47f9f8952debd2a246ff229561c57304492969896b17bbdb51"
+    },
+    "packages/spark-data/src/strategies/query/new-row-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/query/new-row-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/query/new-row-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-02T23:54:11.254Z",
+      "declarationFingerprint": "fbda84485c3e82399a87082e5479a5e5c6d740ea2ffd77841941b53f8402fa50"
+    },
+    "packages/spark-data/src/strategies/query/option-query-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/query/option-query-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/query/option-query-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-02T22:49:58.268Z",
+      "declarationFingerprint": "cf9e0a4635b824c3766a05cf4d026377ee19ceafbb1d568cb4650e7072f696fc"
+    },
+    "packages/spark-data/src/strategies/query/read-result-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/query/read-result-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/query/read-result-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-02T23:51:52.054Z",
+      "declarationFingerprint": "5b920b5231708c63e36666f85b4f16630c3f71ff1e7944804eecf16dc7f3252c"
+    },
+    "packages/spark-data/src/strategies/query/source-lifecycle-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/query/source-lifecycle-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/query/source-lifecycle-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-02T22:46:25.765Z",
+      "declarationFingerprint": "c23eeccd2e41b4bf4b80a53439fdb194a5b82e8ae4b52b2f43e28a22c23183d4"
+    },
     "packages/spark-data/src/strategies/selection/data-view-selection-value.ts": {
       "sourceFile": "packages/spark-data/src/strategies/selection/data-view-selection-value.ts",
       "shardFile": "files/packages/spark-data/src/strategies/selection/data-view-selection-value.ts.json",
@@ -3979,6 +4063,12 @@
       "shardFile": "files/packages/spark-data/src/strategies/selection/selection-delegate.ts.json",
       "sourceModifiedAt": "2026-11-20T20:59:32.057Z",
       "declarationFingerprint": "38f3ffe9ffac5069fc01743ecae6935e97cd3998bec5d446d2e3f7fbe72b3be4"
+    },
+    "packages/spark-data/src/strategies/tree/tree-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/tree/tree-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/tree/tree-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-02T22:54:09.725Z",
+      "declarationFingerprint": "967dda033d439ad11376a8e57478ec940d4920e3565513b8ba72230923fd00ed"
     },
     "packages/spark-data/src/types.ts": {
       "sourceFile": "packages/spark-data/src/types.ts",
@@ -8766,7 +8856,7 @@
       "sourceFile": "src/views/features/data-platform/data-set-management/design/model/source/DataSpaceModelSource.vue",
       "shardFile": "files/src/views/features/data-platform/data-set-management/design/model/source/DataSpaceModelSource.vue.json",
       "sourceModifiedAt": "2026-11-23T08:02:15.293Z",
-      "declarationFingerprint": "a675cbca4b80ff2fa286b6a35fcec1cfd5206f09409ff546b3699d29488822f3"
+      "declarationFingerprint": "1794ef09dd43382f8d77e2ece77980dd3f7d7270b5d17006d4e71b8773fdcdd3"
     },
     "src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props.ts": {
       "sourceFile": "src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props.ts",
@@ -8868,7 +8958,7 @@
       "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/node-panel/DataSpaceArrayCreate.vue",
       "shardFile": "files/src/views/features/data-platform/data-set-management/design/ui/node-panel/DataSpaceArrayCreate.vue.json",
       "sourceModifiedAt": "2026-11-23T08:02:15.281Z",
-      "declarationFingerprint": "ea9cc46c336e632bfb4b14e10f202570250ed78afc92d06ffb8e77573f76991e"
+      "declarationFingerprint": "2a0c675e164bd64112c570cf34d3052d18de8c29dcaea6e25beea60c67b61141"
     },
     "src/views/features/data-platform/data-set-management/design/ui/node-panel/DataSpaceArrayEditor.vue": {
       "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/node-panel/DataSpaceArrayEditor.vue",
@@ -8898,7 +8988,7 @@
       "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/node-panel/fields/create/DataSpaceFieldCreate.vue",
       "shardFile": "files/src/views/features/data-platform/data-set-management/design/ui/node-panel/fields/create/DataSpaceFieldCreate.vue.json",
       "sourceModifiedAt": "2026-11-20T20:59:33.223Z",
-      "declarationFingerprint": "bf304d9d4d9e5c9fe1525e568591e3f42ca320e4c0f269e5933a86f3b09bfda6"
+      "declarationFingerprint": "5b3b467aca59f24054a8ccf3164eed322f7fc445506399eb81270aace5e59a0b"
     },
     "src/views/features/data-platform/data-set-management/design/ui/node-panel/fields/DataSpaceFieldEditor.props.ts": {
       "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/node-panel/fields/DataSpaceFieldEditor.props.ts",
@@ -9090,7 +9180,7 @@
       "sourceFile": "src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-transform-rules-pane.vue",
       "shardFile": "files/src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-transform-rules-pane.vue.json",
       "sourceModifiedAt": "2026-11-26T21:51:12.450Z",
-      "declarationFingerprint": "e8f8225f6f6e6b0e686cf9a3e9d37f320057906a6f76e10f954331f77ef10d19"
+      "declarationFingerprint": "41942e087ec2f3f5586cf04d3a6029b85eca2aaf9e76baebbb9528418f40efb5"
     },
     "src/views/features/data-platform/semi-structured/json-data/ui/json-data-page.vue": {
       "sourceFile": "src/views/features/data-platform/semi-structured/json-data/ui/json-data-page.vue",

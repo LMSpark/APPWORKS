@@ -1,0 +1,320 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/query-save/query-save-dispatch-delegate",
+    "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts",
+    "sourceFile": "packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/query-save/query-save-dispatch-delegate",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/query-save/query-save-dispatch-delegate\n职责：同一运行实例内跨视图的查询保存派发——引用预检批、按原 owner 分批、未确认提交的原批核验与回执接纳顺序。\n边界：不持有任何视图状态；对每个目标视图只经其 QuerySaveDelegate（状态与宿主）读写，不读取其他 DataView 的 `#private`。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "QuerySaveDispatchDelegate"
+    ]
+  },
+  "$defs": {
+    "QuerySaveDispatchHost": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "QuerySaveDispatchHost",
+      "$defs": {
+        "method.resolve.params": {
+          "type": "object",
+          "properties": {
+            "view": {
+              "$ref": "../../data-view.ts.json#/$defs/DataView"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.resolve.return": {
+          "$ref": "query-save-delegate.ts.json#/$defs/QuerySaveDelegate"
+        },
+        "method.notAppliedProof.params": {
+          "type": "object",
+          "properties": {
+            "failure": {
+              "type": "object",
+              "title": "Error"
+            },
+            "change": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.notAppliedProof.return": {
+          "type": "object",
+          "title": "Error"
+        }
+      }
+    },
+    "QuerySaveDispatchDelegate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "QuerySaveDispatchDelegate",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "$ref": "#/$defs/QuerySaveDispatchHost"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.saveQueryViews.params": {
+          "type": "object",
+          "properties": {
+            "targets": {
+              "type": "array",
+              "items": {
+                "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveTarget"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.saveQueryViews.return": {
+          "type": "object",
+          "title": "Promise<Array<CrudResult<SaveChangesData>>>"
+        },
+        "method.resolveQuerySaves.params": {
+          "type": "object",
+          "properties": {
+            "views": {
+              "type": "array",
+              "items": {
+                "$ref": "../../data-view.ts.json#/$defs/DataView"
+              }
+            },
+            "receipts": {
+              "type": "object",
+              "title": "Map<DataView, SaveChangesData>"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.resolveQuerySaves.return": {
+          "type": "object",
+          "title": "Promise<DataSetSaveResolution>"
+        },
+        "method.prepareQuerySaveDomainReferences.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewDomainPreflightInput"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.prepareQuerySaveDomainReferences.return": {
+          "type": "object",
+          "title": "Promise<DataViewDomainPreflight>"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-02T23:37:04.500Z",
+  "models": {
+    "QuerySaveDispatchHost": {
+      "name": "QuerySaveDispatchHost",
+      "jsdoc": "跨视图派发宿主：把 DataView 映射到其委托，并复用 DataViewSaveNotAppliedError 的来源证明。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    /** 由 DataView 读取自身私有懒委托；派发代码据此取得目标视图的状态与宿主。 */\n    readonly resolve: (view: DataView) => QuerySaveDelegate;\n    /** 失败对象是 DataViewSaveNotAppliedError 且证明适用于该次派发的 change 时返回它，否则返回 undefined。 */\n    readonly notAppliedProof: (failure: Error, change: object) => Error | undefined;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    /** 由 DataView 读取自身私有懒委托；派发代码据此取得目标视图的状态与宿主。 */\n    readonly resolve: (view: DataView) => QuerySaveDelegate;\n    /** 失败对象是 DataViewSaveNotAppliedError 且证明适用于该次派发的 change 时返回它，否则返回 undefined。 */\n    readonly notAppliedProof: (failure: Error, change: object) => Error | undefined;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "methods": [
+            {
+              "name": "resolve",
+              "jsdoc": "由 DataView 读取自身私有懒委托；派发代码据此取得目标视图的状态与宿主。",
+              "parameters": [
+                {
+                  "name": "view",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataView",
+                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "QuerySaveDelegate",
+                "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-delegate.ts"
+              }
+            },
+            {
+              "name": "notAppliedProof",
+              "jsdoc": "失败对象是 DataViewSaveNotAppliedError 且证明适用于该次派发的 change 时返回它，否则返回 undefined。",
+              "parameters": [
+                {
+                  "name": "failure",
+                  "type": {
+                    "type": "reference",
+                    "name": "Error"
+                  }
+                },
+                {
+                  "name": "change",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "object"
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "Error"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "QuerySaveDispatchDelegate": {
+      "name": "QuerySaveDispatchDelegate",
+      "jsdoc": "跨视图查询保存派发委托。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(host: QuerySaveDispatchHost)",
+          "parameters": [
+            {
+              "name": "host",
+              "type": {
+                "type": "reference",
+                "name": "QuerySaveDispatchHost",
+                "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "methods": [
+            {
+              "name": "saveQueryViews",
+              "jsdoc": "同一运行实例先捕获请求配置并校验全部变更，再按原查询owner串行提交；有未知提交时本轮仅核验原捕获，各来源独立确认。",
+              "parameters": [
+                {
+                  "name": "targets",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly DataViewQuerySaveTarget[]"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "array",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "CrudResult",
+                      "sourcePath": "packages/spark-data/src/types.ts",
+                      "typeArguments": [
+                        {
+                          "type": "reference",
+                          "name": "SaveChangesData",
+                          "sourcePath": "packages/spark-data/src/strategies/crud/dirty-tracking-delegate.ts"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "resolveQuerySaves",
+              "jsdoc": "按原派发批核验已有捕获；不提交后来编辑，不将来源失去pending当作未生效证明。",
+              "parameters": [
+                {
+                  "name": "views",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly DataView[]"
+                  }
+                },
+                {
+                  "name": "receipts",
+                  "type": {
+                    "type": "reference",
+                    "name": "Map",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "DataView",
+                        "sourcePath": "packages/spark-data/src/data-view.ts"
+                      },
+                      {
+                        "type": "reference",
+                        "name": "SaveChangesData",
+                        "sourcePath": "packages/spark-data/src/strategies/crud/dirty-tracking-delegate.ts"
+                      }
+                    ]
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "DataSetSaveResolution",
+                    "sourcePath": "packages/spark-data/src/data-view-save-resolution.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "prepareQuerySaveDomainReferences",
+              "jsdoc": "在首次应用编辑之前按DataTable合并只读引用预检；恢复原捕获不重跑。",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewDomainPreflightInput",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "Promise",
+                  "typeArguments": [
+                    {
+                      "type": "reference",
+                      "name": "DataViewDomainPreflight",
+                      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

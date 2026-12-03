@@ -1,0 +1,765 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/query/option-query-delegate",
+    "sourcePath": "packages/spark-data/src/strategies/query/option-query-delegate.ts",
+    "sourceFile": "packages/spark-data/src/strategies/query/option-query-delegate.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/query/option-query-delegate",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/query/option-query-delegate\n职责：封装选项字段完整查询，不替换主视图行集。\n边界：不授予额外权限；staleness 由宿主身份快照判定。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "OptionQueryDelegate"
+    ]
+  },
+  "$defs": {
+    "OptionQueryHost": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "OptionQueryHost",
+      "$defs": {
+        "method.getView.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getView.return": {
+          "$ref": "../../data-view.ts.json#/$defs/DataView"
+        },
+        "method.checkDestroyed.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.checkDestroyed.return": true,
+        "method.assertDerivedQueryAllowed.params": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "options",
+                "named-view"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.assertDerivedQueryAllowed.return": true,
+        "method.getCurrentLoadRequestId.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getCurrentLoadRequestId.return": {
+          "type": "number"
+        },
+        "method.getDataTable.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getDataTable.return": {
+          "anyOf": [
+            {
+              "$ref": "../../data-table.ts.json#/$defs/DataTable"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method.getQueryExecutor.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getQueryExecutor.return": {
+          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryExecutor"
+        },
+        "method.isLocalConfiguration.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.isLocalConfiguration.return": {
+          "type": "boolean"
+        },
+        "method.queryIdentity.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.queryIdentity.return": {
+          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryIdentity"
+        },
+        "method.mergeRemoteFilters.params": {
+          "type": "object",
+          "properties": {
+            "cascade": {
+              "$ref": "../../query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterTree"
+            },
+            "user": {
+              "$ref": "../../query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterTree"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.mergeRemoteFilters.return": {
+          "$ref": "../../query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterTree"
+        },
+        "method.getComputedContext.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getComputedContext.return": true,
+        "method.applyTemporaryComputedContext.params": {
+          "type": "object",
+          "properties": {
+            "view": {
+              "$ref": "../../data-view.ts.json#/$defs/DataView"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.applyTemporaryComputedContext.return": true,
+        "method.getResourceIdentity.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getResourceIdentity.return": {
+          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewResourceIdentity"
+        },
+        "method.attachOptionQueryTableOn.params": {
+          "type": "object",
+          "properties": {
+            "view": {
+              "$ref": "../../data-view.ts.json#/$defs/DataView"
+            },
+            "table": {
+              "$ref": "../../data-table.ts.json#/$defs/DataTable"
+            },
+            "primaryKey": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.attachOptionQueryTableOn.return": true,
+        "method.replaceLocalFilterRowsOn.params": {
+          "type": "object",
+          "properties": {
+            "view": {
+              "$ref": "../../data-view.ts.json#/$defs/DataView"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.replaceLocalFilterRowsOn.return": true,
+        "method.filteredLocalRowsOn.params": {
+          "type": "object",
+          "properties": {
+            "view": {
+              "$ref": "../../data-view.ts.json#/$defs/DataView"
+            },
+            "filter": {
+              "$ref": "../../query/filter/data-view-filter.ts.json#/$defs/DataViewFilter"
+            },
+            "context": {
+              "$ref": "../../types/view-and-query.ts.json#/$defs/DataViewQueryContext"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.filteredLocalRowsOn.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+          }
+        },
+        "method.createTemporaryView.params": {
+          "type": "object",
+          "properties": {
+            "config": {
+              "$ref": "../../types/view-and-query.ts.json#/$defs/ViewMetadata"
+            },
+            "tableName": {
+              "type": "string"
+            },
+            "viewId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.createTemporaryView.return": {
+          "$ref": "../../data-view.ts.json#/$defs/DataView"
+        },
+        "method.bindQueryExecutorOn.params": {
+          "type": "object",
+          "properties": {
+            "temporary": {
+              "$ref": "../../data-view.ts.json#/$defs/DataView"
+            },
+            "executor": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryExecutor"
+            },
+            "resource": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewResourceIdentity"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.bindQueryExecutorOn.return": true,
+        "method.bindOptionQueryTable.params": {
+          "type": "object",
+          "properties": {
+            "table": {
+              "$ref": "../../data-table.ts.json#/$defs/DataTable"
+            },
+            "primaryKey": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.bindOptionQueryTable.return": true
+      }
+    },
+    "OptionQueryDelegate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "OptionQueryDelegate",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "$ref": "#/$defs/OptionQueryHost"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.queryOptionRows.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewOptionQueryOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.queryOptionRows.return": {
+          "type": "object",
+          "title": "Promise<DataRow[]>"
+        },
+        "method.attachOptionQueryTable.params": {
+          "type": "object",
+          "properties": {
+            "table": {
+              "$ref": "../../data-table.ts.json#/$defs/DataTable"
+            },
+            "primaryKey": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.attachOptionQueryTable.return": true,
+        "method.optionContextSignature.params": {
+          "type": "object",
+          "properties": {
+            "context": true
+          },
+          "additionalProperties": false
+        },
+        "method.optionContextSignature.return": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-02T22:49:58.268Z",
+  "models": {
+    "OptionQueryHost": {
+      "name": "OptionQueryHost",
+      "jsdoc": "选项查询宿主：仅暴露编排所需的窄入口。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    readonly getView: () => DataView;\n    readonly checkDestroyed: () => void;\n    readonly assertDerivedQueryAllowed: (kind: 'options' | 'named-view') => void;\n    readonly getCurrentLoadRequestId: () => number;\n    readonly getDataTable: () => DataTable | null;\n    readonly getQueryExecutor: () => DataViewQueryExecutor | undefined;\n    readonly isLocalConfiguration: () => boolean;\n    readonly queryIdentity: () => DataViewQueryIdentity;\n    readonly mergeRemoteFilters: (cascade: DataViewFilterTree | undefined, user: DataViewFilterTree | undefined) => DataViewFilterTree | undefined;\n    readonly getComputedContext: () => unknown;\n    readonly applyTemporaryComputedContext: (view: DataView) => void;\n    readonly getResourceIdentity: () => DataViewResourceIdentity | undefined;\n    readonly attachOptionQueryTableOn: (view: DataView, table: DataTable, primaryKey: string) => void;\n    readonly replaceLocalFilterRowsOn: (view: DataView, rows: DataRow[]) => void;\n    readonly filteredLocalRowsOn: (view: DataView, filter: DataViewFilter | undefined, context: DataViewQueryContext) => DataRow[];\n    readonly createTemporaryView: (config: ViewMetadata, tableName: string, viewId: string) => DataView;\n    readonly bindQueryExecutorOn: (temporary: DataView, executor: DataViewQueryExecutor, resource?: DataViewResourceIdentity) => void;\n    readonly bindOptionQueryTable: (table: DataTable, primaryKey: string) => void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    readonly getView: () => DataView;\n    readonly checkDestroyed: () => void;\n    readonly assertDerivedQueryAllowed: (kind: 'options' | 'named-view') => void;\n    readonly getCurrentLoadRequestId: () => number;\n    readonly getDataTable: () => DataTable | null;\n    readonly getQueryExecutor: () => DataViewQueryExecutor | undefined;\n    readonly isLocalConfiguration: () => boolean;\n    readonly queryIdentity: () => DataViewQueryIdentity;\n    readonly mergeRemoteFilters: (cascade: DataViewFilterTree | undefined, user: DataViewFilterTree | undefined) => DataViewFilterTree | undefined;\n    readonly getComputedContext: () => unknown;\n    readonly applyTemporaryComputedContext: (view: DataView) => void;\n    readonly getResourceIdentity: () => DataViewResourceIdentity | undefined;\n    readonly attachOptionQueryTableOn: (view: DataView, table: DataTable, primaryKey: string) => void;\n    readonly replaceLocalFilterRowsOn: (view: DataView, rows: DataRow[]) => void;\n    readonly filteredLocalRowsOn: (view: DataView, filter: DataViewFilter | undefined, context: DataViewQueryContext) => DataRow[];\n    readonly createTemporaryView: (config: ViewMetadata, tableName: string, viewId: string) => DataView;\n    readonly bindQueryExecutorOn: (temporary: DataView, executor: DataViewQueryExecutor, resource?: DataViewResourceIdentity) => void;\n    readonly bindOptionQueryTable: (table: DataTable, primaryKey: string) => void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "methods": [
+            {
+              "name": "getView",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "DataView",
+                "sourcePath": "packages/spark-data/src/data-view.ts"
+              }
+            },
+            {
+              "name": "checkDestroyed",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertDerivedQueryAllowed",
+              "parameters": [
+                {
+                  "name": "kind",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "literal",
+                        "value": "options"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "named-view"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getCurrentLoadRequestId",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "number"
+              }
+            },
+            {
+              "name": "getDataTable",
+              "parameters": [],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "DataTable",
+                    "sourcePath": "packages/spark-data/src/data-table.ts"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getQueryExecutor",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataViewQueryExecutor",
+                  "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                }
+              }
+            },
+            {
+              "name": "isLocalConfiguration",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "queryIdentity",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "DataViewQueryIdentity",
+                "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+              }
+            },
+            {
+              "name": "mergeRemoteFilters",
+              "parameters": [
+                {
+                  "name": "cascade",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataViewFilterTree",
+                      "sourcePath": "packages/spark-data/src/query/filter/data-view-filter-contract.ts"
+                    }
+                  }
+                },
+                {
+                  "name": "user",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataViewFilterTree",
+                      "sourcePath": "packages/spark-data/src/query/filter/data-view-filter-contract.ts"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataViewFilterTree",
+                  "sourcePath": "packages/spark-data/src/query/filter/data-view-filter-contract.ts"
+                }
+              }
+            },
+            {
+              "name": "getComputedContext",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "unknown"
+              }
+            },
+            {
+              "name": "applyTemporaryComputedContext",
+              "parameters": [
+                {
+                  "name": "view",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataView",
+                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getResourceIdentity",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataViewResourceIdentity",
+                  "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                }
+              }
+            },
+            {
+              "name": "attachOptionQueryTableOn",
+              "parameters": [
+                {
+                  "name": "view",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataView",
+                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                  }
+                },
+                {
+                  "name": "table",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataTable",
+                    "sourcePath": "packages/spark-data/src/data-table.ts"
+                  }
+                },
+                {
+                  "name": "primaryKey",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "replaceLocalFilterRowsOn",
+              "parameters": [
+                {
+                  "name": "view",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataView",
+                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                  }
+                },
+                {
+                  "name": "rows",
+                  "type": {
+                    "type": "array",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataRow",
+                      "sourcePath": "packages/spark-data/src/types.ts"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "filteredLocalRowsOn",
+              "parameters": [
+                {
+                  "name": "view",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataView",
+                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                  }
+                },
+                {
+                  "name": "filter",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataViewFilter",
+                      "sourcePath": "packages/spark-data/src/query/filter/data-view-filter.ts"
+                    }
+                  }
+                },
+                {
+                  "name": "context",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQueryContext",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "array",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataRow",
+                  "sourcePath": "packages/spark-data/src/types.ts"
+                }
+              }
+            },
+            {
+              "name": "createTemporaryView",
+              "parameters": [
+                {
+                  "name": "config",
+                  "type": {
+                    "type": "reference",
+                    "name": "ViewMetadata",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                },
+                {
+                  "name": "tableName",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "viewId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataView",
+                "sourcePath": "packages/spark-data/src/data-view.ts"
+              }
+            },
+            {
+              "name": "bindQueryExecutorOn",
+              "parameters": [
+                {
+                  "name": "temporary",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataView",
+                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                  }
+                },
+                {
+                  "name": "executor",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQueryExecutor",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                },
+                {
+                  "name": "resource",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewResourceIdentity",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "bindOptionQueryTable",
+              "parameters": [
+                {
+                  "name": "table",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataTable",
+                    "sourcePath": "packages/spark-data/src/data-table.ts"
+                  }
+                },
+                {
+                  "name": "primaryKey",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "OptionQueryDelegate": {
+      "name": "OptionQueryDelegate",
+      "jsdoc": "选项完整行集查询委托。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(host: OptionQueryHost)",
+          "parameters": [
+            {
+              "name": "host",
+              "type": {
+                "type": "reference",
+                "name": "OptionQueryHost",
+                "sourcePath": "packages/spark-data/src/strategies/query/option-query-delegate.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "methods": [
+            {
+              "name": "queryOptionRows",
+              "jsdoc": "Query one complete option set without replacing this view's rows or query permission.\n@throws 来源声明只允许原绑定实例时在捕获输入及查询前拒绝；选项结果不完整或不可读时拒绝。",
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewOptionQueryOptions",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "array",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataRow",
+                      "sourcePath": "packages/spark-data/src/types.ts"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "attachOptionQueryTable",
+              "parameters": [
+                {
+                  "name": "table",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataTable",
+                    "sourcePath": "packages/spark-data/src/data-table.ts"
+                  }
+                },
+                {
+                  "name": "primaryKey",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "optionContextSignature",
+              "parameters": [
+                {
+                  "name": "context",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "unknown"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "string"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

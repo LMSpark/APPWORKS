@@ -1,0 +1,372 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/query-save/query-save-validation-delegate",
+    "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-validation-delegate.ts",
+    "sourceFile": "packages/spark-data/src/strategies/query-save/query-save-validation-delegate.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/query-save/query-save-validation-delegate",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/query-save/query-save-validation-delegate\n职责：保存前的列、领域约束、引用与新增/子行输入校验，保存前按列声明写回，以及视图范围的所有权默认值。\n边界：不派发保存、不捕获提交行、不接纳回执；写回只经宿主的编辑态或 editRowById 管线并核当次字段写权限。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "QuerySaveValidationDelegate"
+    ]
+  },
+  "$defs": {
+    "QuerySaveValidationOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "QuerySaveValidationOptions",
+      "properties": {
+        "host": {
+          "$ref": "query-save-host.ts.json#/$defs/QuerySaveHost"
+        },
+        "capture": {
+          "$ref": "query-save-capture-delegate.ts.json#/$defs/QuerySaveCaptureDelegate"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.hasUnconfirmedSave.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.hasUnconfirmedSave.return": {
+          "type": "boolean"
+        }
+      }
+    },
+    "QuerySaveValidationDelegate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "QuerySaveValidationDelegate",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "$ref": "#/$defs/QuerySaveValidationOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.validateQuerySaveColumns.params": {
+          "type": "object",
+          "properties": {
+            "capture": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySavePreview"
+            },
+            "includeEditingRows": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.validateQuerySaveColumns.return": true,
+        "method.domainReferenceChanges.params": {
+          "type": "object",
+          "properties": {
+            "capture": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySavePreview"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.domainReferenceChanges.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewDomainReferenceGroup"
+          }
+        },
+        "method.validateQuerySaveDomain.params": {
+          "type": "object",
+          "properties": {
+            "capture": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySavePreview"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.validateQuerySaveDomain.return": true,
+        "method.validateQuerySaveReferences.params": {
+          "type": "object",
+          "properties": {
+            "capture": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySavePreview"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.validateQuerySaveReferences.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.prepareQuerySave.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveValidationInput"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.prepareQuerySave.return": {
+          "type": "object",
+          "title": "Promise<() => void>"
+        },
+        "method.queryOwnershipDefaults.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.queryOwnershipDefaults.return": {
+          "type": "object",
+          "title": "Record<string, unknown>"
+        },
+        "method.assertQuerySaveColumns.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveValidationInput"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.assertQuerySaveColumns.return": true
+      }
+    }
+  },
+  "generatedAt": "2026-12-02T23:35:22.518Z",
+  "models": {
+    "QuerySaveValidationOptions": {
+      "name": "QuerySaveValidationOptions",
+      "jsdoc": "校验委托装配项：同视图捕获委托，以及由协调委托提供的未确认提交判定。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    readonly host: QuerySaveHost;\n    readonly capture: QuerySaveCaptureDelegate;\n    readonly hasUnconfirmedSave: () => boolean;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    readonly host: QuerySaveHost;\n    readonly capture: QuerySaveCaptureDelegate;\n    readonly hasUnconfirmedSave: () => boolean;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "host",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "capture",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "hasUnconfirmedSave",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "QuerySaveValidationDelegate": {
+      "name": "QuerySaveValidationDelegate",
+      "jsdoc": "查询保存的校验与保存前写回委托。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(options: QuerySaveValidationOptions)",
+          "parameters": [
+            {
+              "name": "options",
+              "type": {
+                "type": "reference",
+                "name": "QuerySaveValidationOptions",
+                "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-validation-delegate.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "methods": [
+            {
+              "name": "validateQuerySaveColumns",
+              "parameters": [
+                {
+                  "name": "capture",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQuerySavePreview",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                },
+                {
+                  "name": "includeEditingRows",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "domainReferenceChanges",
+              "jsdoc": "隔离投影本模型声明的可读依赖，不把主键、权限或DataRow交给领域回调。",
+              "parameters": [
+                {
+                  "name": "capture",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQuerySavePreview",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "array",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataViewDomainReferenceGroup",
+                  "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                }
+              }
+            },
+            {
+              "name": "validateQuerySaveDomain",
+              "jsdoc": "领域约束只消费本次精确提交行；依赖值隔离，不暴露原查询凭据或修改捕获。",
+              "parameters": [
+                {
+                  "name": "capture",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQuerySavePreview",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "validateQuerySaveReferences",
+              "jsdoc": "选项引用与值函数规则；只读来源视图正式查询，不改变提交捕获。",
+              "parameters": [
+                {
+                  "name": "capture",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQuerySavePreview",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "prepareQuerySave",
+              "jsdoc": "保存前按列声明写回：normalize 去除首尾空白，optionsView.fill 同步匹配选项字段。\n写入沿编辑覆盖或脏追踪通道并核当次字段写权限；随后的预检与捕获照常校验全部规则。\n@param input 限定选中行及写回目标是否为编辑覆盖。",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQuerySaveValidationInput",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "Promise",
+                  "typeArguments": [
+                    {
+                      "type": "reflection",
+                      "declaration": {
+                        "signatures": [
+                          {
+                            "parameters": [],
+                            "type": {
+                              "type": "intrinsic",
+                              "name": "void"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "queryOwnershipDefaults",
+              "jsdoc": "视图范围唯一确定的非主键字段值：常驻范围、自身过滤与查询级联中 AND 连接的 eq（或单值 in）条件；GetInputParam 取本视图 queryContext。",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Record",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "intrinsic",
+                    "name": "unknown"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "assertQuerySaveColumns",
+              "jsdoc": "DataSet 在应用任何编辑缓冲前复用原查询列校验，不改变保存状态。",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQuerySaveValidationInput",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

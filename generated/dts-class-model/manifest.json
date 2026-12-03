@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1630,
+  "scannedFileCount": 1645,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -11394,6 +11394,21 @@
         ]
       }
     },
+    "packages/spark-data/src/strategies/editing/editing-rows-delegate.ts": {
+      "file": "files/packages/spark-data/src/strategies/editing/editing-rows-delegate.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:strategies/editing/editing-rows-delegate",
+        "sourcePath": "packages/spark-data/src/strategies/editing/editing-rows-delegate.ts",
+        "sourceFile": "packages/spark-data/src/strategies/editing/editing-rows-delegate.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "strategies/editing/editing-rows-delegate",
+        "jsdoc": "@module @spark-appworks/spark-data:strategies/editing/editing-rows-delegate\n职责：编辑态 patch 缓冲、检查点、应用与丢弃；不替代 dirtyTracking 或查询保存回执编排。\n边界：不直接改写 rows；apply 经宿主 editRowById 进入脏追踪管线。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "EditingRowsDelegate"
+        ]
+      }
+    },
     "packages/spark-data/src/strategies/index.ts": {
       "file": "files/packages/spark-data/src/strategies/index.ts.json",
       "module": {
@@ -11419,6 +11434,205 @@
         "jsdocSource": "leading-jsdoc",
         "symbols": [
           "PrimaryKeyDelegate"
+        ]
+      }
+    },
+    "packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts": {
+      "file": "files/packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:strategies/query-save/query-save-capture-delegate",
+        "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts",
+        "sourceFile": "packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "strategies/query-save/query-save-capture-delegate",
+        "jsdoc": "@module @spark-appworks/spark-data:strategies/query-save/query-save-capture-delegate\n职责：把单个 DataView 的待提交状态捕获为只读预览/提交捕获，并给出恢复证据、行身份、规则行与领域变化签名；\n同时持有与原查询基线对账所需的行键、值比较、脏基线重置。\n边界：不派发保存、不校验规则、不接纳回执；写入仅限 rebase 对脏追踪的重置。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "QuerySaveRuleRow",
+          "QuerySaveCaptureDelegate"
+        ]
+      }
+    },
+    "packages/spark-data/src/strategies/query-save/query-save-delegate.ts": {
+      "file": "files/packages/spark-data/src/strategies/query-save/query-save-delegate.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:strategies/query-save/query-save-delegate",
+        "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-delegate.ts",
+        "sourceFile": "packages/spark-data/src/strategies/query-save/query-save-delegate.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "strategies/query-save/query-save-delegate",
+        "jsdoc": "@module @spark-appworks/spark-data:strategies/query-save/query-save-delegate\n职责：单个 DataView 的查询保存协调者——独占 QuerySaveState，承担未确认提交状态机，并装配捕获、校验、回执三个子委托。\n边界：不跨视图派发（见 QuerySaveDispatchDelegate）；不拥有 DataView 的查询 owner、结果与新增身份登记，只经 QuerySaveHost 读写。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "QuerySaveDelegate"
+        ]
+      }
+    },
+    "packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts": {
+      "file": "files/packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:strategies/query-save/query-save-dispatch-delegate",
+        "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts",
+        "sourceFile": "packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "strategies/query-save/query-save-dispatch-delegate",
+        "jsdoc": "@module @spark-appworks/spark-data:strategies/query-save/query-save-dispatch-delegate\n职责：同一运行实例内跨视图的查询保存派发——引用预检批、按原 owner 分批、未确认提交的原批核验与回执接纳顺序。\n边界：不持有任何视图状态；对每个目标视图只经其 QuerySaveDelegate（状态与宿主）读写，不读取其他 DataView 的 `#private`。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "QuerySaveDispatchDelegate"
+        ]
+      }
+    },
+    "packages/spark-data/src/strategies/query-save/query-save-host.ts": {
+      "file": "files/packages/spark-data/src/strategies/query-save/query-save-host.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:strategies/query-save/query-save-host",
+        "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-host.ts",
+        "sourceFile": "packages/spark-data/src/strategies/query-save/query-save-host.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "strategies/query-save/query-save-host",
+        "jsdoc": "@module @spark-appworks/spark-data:strategies/query-save/query-save-host\n职责：声明查询保存委托从单个 DataView 取得所需入口的窄宿主合同。\n边界：只暴露具名读取入口与逐项写入入口；不暴露 `#private` 字段本身，也不提供通用 setter。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "QuerySaveHost"
+        ]
+      }
+    },
+    "packages/spark-data/src/strategies/query-save/query-save-receipt-delegate.ts": {
+      "file": "files/packages/spark-data/src/strategies/query-save/query-save-receipt-delegate.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:strategies/query-save/query-save-receipt-delegate",
+        "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-receipt-delegate.ts",
+        "sourceFile": "packages/spark-data/src/strategies/query-save/query-save-receipt-delegate.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "strategies/query-save/query-save-receipt-delegate",
+        "jsdoc": "@module @spark-appworks/spark-data:strategies/query-save/query-save-receipt-delegate\n职责：校验查询保存回执与提交的对应关系，并把已确认回执接纳回本视图（行、基线、选择、编辑覆盖）。\n边界：不派发保存、不决定未确认状态；对 DataView 共享私有状态的写入只经宿主的窄写入方法。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "QuerySaveReceiptDelegate"
+        ]
+      }
+    },
+    "packages/spark-data/src/strategies/query-save/query-save-state.ts": {
+      "file": "files/packages/spark-data/src/strategies/query-save/query-save-state.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:strategies/query-save/query-save-state",
+        "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-state.ts",
+        "sourceFile": "packages/spark-data/src/strategies/query-save/query-save-state.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "strategies/query-save/query-save-state",
+        "jsdoc": "@module @spark-appworks/spark-data:strategies/query-save/query-save-state\n职责：持有单个 DataView 的未确认查询保存状态与引用预检版本；由 QuerySaveDelegate 独占。\n边界：只维护状态，不判断来源是否仍待核验、不派发保存；字段为真私有，仅经下列窄方法读写。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "QuerySaveBatchEntry",
+          "QuerySaveUnconfirmedFailure",
+          "QuerySaveUnconfirmedUpdate",
+          "QuerySaveState"
+        ]
+      }
+    },
+    "packages/spark-data/src/strategies/query-save/query-save-validation-delegate.ts": {
+      "file": "files/packages/spark-data/src/strategies/query-save/query-save-validation-delegate.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:strategies/query-save/query-save-validation-delegate",
+        "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-validation-delegate.ts",
+        "sourceFile": "packages/spark-data/src/strategies/query-save/query-save-validation-delegate.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "strategies/query-save/query-save-validation-delegate",
+        "jsdoc": "@module @spark-appworks/spark-data:strategies/query-save/query-save-validation-delegate\n职责：保存前的列、领域约束、引用与新增/子行输入校验，保存前按列声明写回，以及视图范围的所有权默认值。\n边界：不派发保存、不捕获提交行、不接纳回执；写回只经宿主的编辑态或 editRowById 管线并核当次字段写权限。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "QuerySaveValidationDelegate"
+        ]
+      }
+    },
+    "packages/spark-data/src/strategies/query/field-access-delegate.ts": {
+      "file": "files/packages/spark-data/src/strategies/query/field-access-delegate.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:strategies/query/field-access-delegate",
+        "sourcePath": "packages/spark-data/src/strategies/query/field-access-delegate.ts",
+        "sourceFile": "packages/spark-data/src/strategies/query/field-access-delegate.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "strategies/query/field-access-delegate",
+        "jsdoc": "@module @spark-appworks/spark-data:strategies/query/field-access-delegate\n职责：把当前正式查询的字段读写与行动作权限呈现为 DataView 的双通道合同（新行/既有行/子行新增草稿/本地配置）。\n边界：只消费原查询 owner 已给出的结果权限，不授予权限、不查询、不保存；不持有查询结果、新增登记或计算令牌，只经 QueryFieldAccessHost 读取。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "QueryFieldAccessDelegate"
+        ]
+      }
+    },
+    "packages/spark-data/src/strategies/query/local-filter-delegate.ts": {
+      "file": "files/packages/spark-data/src/strategies/query/local-filter-delegate.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:strategies/query/local-filter-delegate",
+        "sourcePath": "packages/spark-data/src/strategies/query/local-filter-delegate.ts",
+        "sourceFile": "packages/spark-data/src/strategies/query/local-filter-delegate.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "strategies/query/local-filter-delegate",
+        "jsdoc": "@module @spark-appworks/spark-data:strategies/query/local-filter-delegate\n职责：静态本地配置视图的过滤、合并与行替换。\n边界：远端过滤校验字段存在性，不代替查询 owner 执行。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "LocalFilterDelegate"
+        ]
+      }
+    },
+    "packages/spark-data/src/strategies/query/new-row-delegate.ts": {
+      "file": "files/packages/spark-data/src/strategies/query/new-row-delegate.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:strategies/query/new-row-delegate",
+        "sourcePath": "packages/spark-data/src/strategies/query/new-row-delegate.ts",
+        "sourceFile": "packages/spark-data/src/strategies/query/new-row-delegate.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "strategies/query/new-row-delegate",
+        "jsdoc": "@module @spark-appworks/spark-data:strategies/query/new-row-delegate\n职责：把新行（含显式正式身份与树子行）经原查询 owner 准备、预检并纳入新增脏追踪，也负责移除行；独占显式身份与子行父身份两份登记。\n边界：不替代 crud/crud-delegate 的直提路径与 crud/local-mutation-delegate 的行变更，只经 NewRowHost 调用；不查询、不保存，回执接纳后的释放由查询保存委托经宿主窄方法触发。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "NewRowDelegate"
+        ]
+      }
+    },
+    "packages/spark-data/src/strategies/query/option-query-delegate.ts": {
+      "file": "files/packages/spark-data/src/strategies/query/option-query-delegate.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:strategies/query/option-query-delegate",
+        "sourcePath": "packages/spark-data/src/strategies/query/option-query-delegate.ts",
+        "sourceFile": "packages/spark-data/src/strategies/query/option-query-delegate.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "strategies/query/option-query-delegate",
+        "jsdoc": "@module @spark-appworks/spark-data:strategies/query/option-query-delegate\n职责：封装选项字段完整查询，不替换主视图行集。\n边界：不授予额外权限；staleness 由宿主身份快照判定。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "OptionQueryDelegate"
+        ]
+      }
+    },
+    "packages/spark-data/src/strategies/query/read-result-delegate.ts": {
+      "file": "files/packages/spark-data/src/strategies/query/read-result-delegate.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:strategies/query/read-result-delegate",
+        "sourcePath": "packages/spark-data/src/strategies/query/read-result-delegate.ts",
+        "sourceFile": "packages/spark-data/src/strategies/query/read-result-delegate.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "strategies/query/read-result-delegate",
+        "jsdoc": "@module @spark-appworks/spark-data:strategies/query/read-result-delegate\n职责：解析当前正式查询结果的身份与元信息，并捕获子结果、读结果、读行与展示快照的复核证明。\n边界：不持有查询 owner、结果或原行登记，也不查询、不写入；只经 QueryReadResultHost 读取，写入共享私有状态的入口为零。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "QueryReadResultDelegate"
+        ]
+      }
+    },
+    "packages/spark-data/src/strategies/query/source-lifecycle-delegate.ts": {
+      "file": "files/packages/spark-data/src/strategies/query/source-lifecycle-delegate.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:strategies/query/source-lifecycle-delegate",
+        "sourcePath": "packages/spark-data/src/strategies/query/source-lifecycle-delegate.ts",
+        "sourceFile": "packages/spark-data/src/strategies/query/source-lifecycle-delegate.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "strategies/query/source-lifecycle-delegate",
+        "jsdoc": "@module @spark-appworks/spark-data:strategies/query/source-lifecycle-delegate\n职责：封装查询资源来源生命周期入口，委托 DataViewSource 执行预览、历史与采用。\n边界：不持有视图草稿，不替代查询结果；身份校验由宿主提供。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "SourceLifecycleDelegate"
         ]
       }
     },
@@ -11449,6 +11663,21 @@
         "jsdocSource": "leading-jsdoc",
         "symbols": [
           "SelectionDelegate"
+        ]
+      }
+    },
+    "packages/spark-data/src/strategies/tree/tree-delegate.ts": {
+      "file": "files/packages/spark-data/src/strategies/tree/tree-delegate.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:strategies/tree/tree-delegate",
+        "sourcePath": "packages/spark-data/src/strategies/tree/tree-delegate.ts",
+        "sourceFile": "packages/spark-data/src/strategies/tree/tree-delegate.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "strategies/tree/tree-delegate",
+        "jsdoc": "@module @spark-appworks/spark-data:strategies/tree/tree-delegate\n职责：TreeManager 懒初始化、行同步与远端树 API 编排。\n边界：不替代 DataView 查询权限；结果过期时抛出 TREE_RESULT_STALE。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "TreeDelegate"
         ]
       }
     },
@@ -29836,6 +30065,10 @@
       "sourcePath": "packages/spark-component/src/components/containers/runtime/useDataViewEventBridge.ts",
       "file": "files/packages/spark-component/src/components/containers/runtime/useDataViewEventBridge.ts.json"
     },
+    "EditingRowsDelegate": {
+      "sourcePath": "packages/spark-data/src/strategies/editing/editing-rows-delegate.ts",
+      "file": "files/packages/spark-data/src/strategies/editing/editing-rows-delegate.ts.json"
+    },
     "EditRowHandler": {
       "sourcePath": "packages/spark-component/src/components/containers/support/interactionControl.ts",
       "file": "files/packages/spark-component/src/components/containers/support/interactionControl.ts.json"
@@ -30892,6 +31125,10 @@
       "sourcePath": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
       "file": "files/src/platform-adapters/data-space/lowcode-data-space-runtime.ts.json"
     },
+    "LocalFilterDelegate": {
+      "sourcePath": "packages/spark-data/src/strategies/query/local-filter-delegate.ts",
+      "file": "files/packages/spark-data/src/strategies/query/local-filter-delegate.ts.json"
+    },
     "LocalMutationDelegate": {
       "sourcePath": "packages/spark-data/src/strategies/crud/local-mutation-delegate.ts",
       "file": "files/packages/spark-data/src/strategies/crud/local-mutation-delegate.ts.json"
@@ -31792,6 +32029,10 @@
       "sourcePath": "packages/spark-data/src/types/tree.ts",
       "file": "files/packages/spark-data/src/types/tree.ts.json"
     },
+    "NewRowDelegate": {
+      "sourcePath": "packages/spark-data/src/strategies/query/new-row-delegate.ts",
+      "file": "files/packages/spark-data/src/strategies/query/new-row-delegate.ts.json"
+    },
     "NodeRewriteResult": {
       "sourcePath": "packages/spark-data/src/node-tree/spark-node-tree-mutations.ts",
       "file": "files/packages/spark-data/src/node-tree/spark-node-tree-mutations.ts.json"
@@ -31903,6 +32144,10 @@
     "OptionFieldStateProps": {
       "sourcePath": "packages/spark-component/src/components/fields/data-components/composables/state/useOptionFieldState.ts",
       "file": "files/packages/spark-component/src/components/fields/data-components/composables/state/useOptionFieldState.ts.json"
+    },
+    "OptionQueryDelegate": {
+      "sourcePath": "packages/spark-data/src/strategies/query/option-query-delegate.ts",
+      "file": "files/packages/spark-data/src/strategies/query/option-query-delegate.ts.json"
     },
     "OrderType": {
       "sourcePath": "backend-api-contracts/common.ts",
@@ -32836,9 +33081,61 @@
       "sourcePath": "src/services/smart-bid/operation/agent-module/models/response-action-modules.ts",
       "file": "files/src/services/smart-bid/operation/agent-module/models/response-action-modules.ts.json"
     },
+    "QueryFieldAccessDelegate": {
+      "sourcePath": "packages/spark-data/src/strategies/query/field-access-delegate.ts",
+      "file": "files/packages/spark-data/src/strategies/query/field-access-delegate.ts.json"
+    },
     "QueryParams": {
       "sourcePath": "packages/spark-data/src/types/view-and-query.ts",
       "file": "files/packages/spark-data/src/types/view-and-query.ts.json"
+    },
+    "QueryReadResultDelegate": {
+      "sourcePath": "packages/spark-data/src/strategies/query/read-result-delegate.ts",
+      "file": "files/packages/spark-data/src/strategies/query/read-result-delegate.ts.json"
+    },
+    "QuerySaveBatchEntry": {
+      "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-state.ts",
+      "file": "files/packages/spark-data/src/strategies/query-save/query-save-state.ts.json"
+    },
+    "QuerySaveCaptureDelegate": {
+      "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts",
+      "file": "files/packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts.json"
+    },
+    "QuerySaveDelegate": {
+      "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-delegate.ts",
+      "file": "files/packages/spark-data/src/strategies/query-save/query-save-delegate.ts.json"
+    },
+    "QuerySaveDispatchDelegate": {
+      "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts",
+      "file": "files/packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts.json"
+    },
+    "QuerySaveHost": {
+      "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-host.ts",
+      "file": "files/packages/spark-data/src/strategies/query-save/query-save-host.ts.json"
+    },
+    "QuerySaveReceiptDelegate": {
+      "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-receipt-delegate.ts",
+      "file": "files/packages/spark-data/src/strategies/query-save/query-save-receipt-delegate.ts.json"
+    },
+    "QuerySaveRuleRow": {
+      "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts",
+      "file": "files/packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts.json"
+    },
+    "QuerySaveState": {
+      "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-state.ts",
+      "file": "files/packages/spark-data/src/strategies/query-save/query-save-state.ts.json"
+    },
+    "QuerySaveUnconfirmedFailure": {
+      "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-state.ts",
+      "file": "files/packages/spark-data/src/strategies/query-save/query-save-state.ts.json"
+    },
+    "QuerySaveUnconfirmedUpdate": {
+      "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-state.ts",
+      "file": "files/packages/spark-data/src/strategies/query-save/query-save-state.ts.json"
+    },
+    "QuerySaveValidationDelegate": {
+      "sourcePath": "packages/spark-data/src/strategies/query-save/query-save-validation-delegate.ts",
+      "file": "files/packages/spark-data/src/strategies/query-save/query-save-validation-delegate.ts.json"
     },
     "RAlertProps": {
       "sourcePath": "packages/spark-component/src/components/display/non-data-components/feedback/DisplayAlert/DisplayAlert.props.ts",
@@ -33924,6 +34221,10 @@
       "sourcePath": "src/platform-adapters/data-space/model-source/source/lowcode-data-space-source-input-session.ts",
       "file": "files/src/platform-adapters/data-space/model-source/source/lowcode-data-space-source-input-session.ts.json"
     },
+    "SourceLifecycleDelegate": {
+      "sourcePath": "packages/spark-data/src/strategies/query/source-lifecycle-delegate.ts",
+      "file": "files/packages/spark-data/src/strategies/query/source-lifecycle-delegate.ts.json"
+    },
     "SourceProvenanceMeta": {
       "sourcePath": "packages/spark-ai/src/class-model/class-model/types.ts",
       "file": "files/packages/spark-ai/src/class-model/class-model/types.ts.json"
@@ -34543,6 +34844,10 @@
     "TreeConfig": {
       "sourcePath": "packages/spark-data/src/types/tree.ts",
       "file": "files/packages/spark-data/src/types/tree.ts.json"
+    },
+    "TreeDelegate": {
+      "sourcePath": "packages/spark-data/src/strategies/tree/tree-delegate.ts",
+      "file": "files/packages/spark-data/src/strategies/tree/tree-delegate.ts.json"
     },
     "TreeDisplayNode": {
       "sourcePath": "packages/spark-json-document/src/tree/tree-types.ts",

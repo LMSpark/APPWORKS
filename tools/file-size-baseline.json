@@ -2,7 +2,7 @@
   "description": "源文件行数超过 1200 的存量，只允许缩小；拆分完成后用 node tools/verify-file-size.mjs --update 收紧。",
   "limit": 1200,
   "files": {
-    "packages/spark-data/src/data-view.ts": 4980,
+    "packages/spark-data/src/data-view.ts": 3654,
     "packages/spark-data/src/dataset-crud-tool.ts": 1555,
     "packages/spark-data/src/dataset.ts": 2650,
     "src/platform-adapters/project/blueprint-workspace-dataview.ts": 1645,

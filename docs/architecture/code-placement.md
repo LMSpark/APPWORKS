@@ -101,4 +101,6 @@ views  ->  services  ->  platform-adapters/resources  ->  platform-adapters/api 
 
 当前基线四条棘轮规则均为空：目录深度、单目录文件数、views 直连 api、包内测试位置没有存量。新增违规直接失败。views 需要 api 层的场景身份或编解码类时，经 `platform-adapters/resources` 下的合同入口读取（例如 `resources/application/catalog-scenario-identity`、`resources/data-space/design/data-space-design-contract`），不直连 api。
 
+文件大小基线只剩一项：`packages/spark-data/src/data-view/data-view.ts`（2993 行）。它是 DataView 公开 API 的门面类，约 170 个公开成员，公开方法的 JSDoc 是 ClassModel 真源，必须留在类上；各职责的委托已拆到 `packages/spark-data/src/strategies/**`。再减行数只能改公开 API，而 1148 个文件提到 DataView，收益远小于成本，所以不再按行数拆分，作为已登记例外保留在基线里。若以后要动，按规约先写研读与方案并获批准。
+
 整治进度见 [计划](../../notes/plan-repo-architecture-reorg.md)。

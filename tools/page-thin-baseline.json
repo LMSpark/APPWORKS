@@ -43,7 +43,7 @@
   "src/platform-adapters/data-space/view-design/lowcode-data-space-view-metadata.ts": {
     "static-copy": 1
   },
-  "src/platform-adapters/project/blueprint-workspace-dataview.ts": {
+  "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt.ts": {
     "command-status": 2
   },
   "src/views/features/data-platform/data-set-management/design/graph/data-space-layout-edit.ts": {

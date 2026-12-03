@@ -1,0 +1,20 @@
+/**
+ * @module app:lowcode/project/blueprint-workspace/blueprint-workspace-child-receipt
+ * 职责：声明子节点新增的未确认回执状态与批量新增/更新原命令的冻结快照形状。
+ * 边界：只有类型，不持有状态；状态本身分别由单节点与批量协作者独占。
+ */
+import type {BlueprintChildNodeCreateAtParent} from '@/platform-adapters/project/blueprint-child-node'
+
+/** 单个子节点新增的回执阶段：待派发结果、结果未知、已被服务接纳。 */
+export type BlueprintChildReceiptState='pending'|'unknown'|'accepted'|undefined
+
+/** 批量新增/更新原命令的冻结快照：保留原 ids、期望字段与派发时的 wire 载荷，只用于核验，不用于重放新请求。 */
+export type PendingChildCreateBatch=Readonly<{
+  children:readonly BlueprintChildNodeCreateAtParent[]
+  updates:ReadonlyArray<Readonly<{nodeId:string;parentNodeId:string;patch:Readonly<Record<string,unknown>>}>>
+  ids:ReadonlyArray<string|number>
+  expected:ReadonlyMap<string|number,Readonly<Record<string,unknown>>>
+  outgoing:ReadonlyMap<string|number,Readonly<Record<string,unknown>>>
+  state:'unknown'|'accepted'|'not-applied'|'blocked'
+  submitted:boolean
+}>

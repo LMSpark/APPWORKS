@@ -1,0 +1,186 @@
+/**
+ * @module app:lowcode/project/blueprint-workspace/blueprint-workspace-save
+ * 职责：已选节点与多节点编辑的 DataSet 保存、未确认提交的原请求核验与逐字段正式回读，以及已保存节点的只读读取与当前节点重读；
+ * 独占“已收到回执但回读未完成”与“发布指针等待权威回执”两个标记。
+ * 边界：只经同一蓝图 DataView 与 DataSet 保存；共享状态经 BlueprintSaveHost 与未确认账本读写；unknown 只核验原提交，不自动重发。
+ */
+import * as SparkData from '@spark-appworks/spark-data'
+import type {DataRow, DataView} from '@spark-appworks/spark-data'
+import {LowcodeApiError} from '@/platform-adapters/api'
+import type {BlueprintWorkspaceHost} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-host'
+import type {BlueprintUnconfirmedLedger} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger'
+import {assertBlueprintBatchSaveCounts} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-receipt'
+
+/** 单节点交付进度。accepted 只在一条更新的回执已核对后通知，随后仍需正式回读。 */
+export type SelectedNodeSaveProgress = Readonly<{beforeSubmit(): void; accepted(): void; rejected(): void}>
+
+/** 保存协作者的宿主：刷新、懒加载等待与根模块待核验标记仍由主类及其他协作者提供。 */
+export type BlueprintSaveHost = BlueprintWorkspaceHost & Readonly<{
+  lazyIdle: () => Promise<void>
+  refreshView: () => Promise<void>
+  currentRow: () => DataRow
+  requireRowKey: (row:DataRow) => string|number
+  /** 恢复路径确认原根模块已读回后撤销其待核验标记。 */
+  clearPendingRoot: () => void
+}>
+
+/** 蓝图节点保存与回读协作者。 */
+export class BlueprintWorkspaceSave {
+  /** 通用字段回读不能为待核发布指针确认原请求。 */
+  #publicationAwaitingReceipt = false
+  #acceptedReceiptPending = false
+
+  constructor(private readonly host: BlueprintSaveHost, private readonly ledger: BlueprintUnconfirmedLedger) {}
+
+  private get view(): DataView {return this.host.view}
+
+  private get dataSet() {return this.host.dataSet}
+
+  private get projectId(): string {return this.host.projectId}
+
+  /** 发布指针原提交尚无权威保存回执。 */
+  get publicationAwaitingReceipt(): boolean {return this.#publicationAwaitingReceipt}
+
+  /** 已收到保存回执但正式回读尚未完成。 */
+  get acceptedReceiptPending(): boolean {return this.#acceptedReceiptPending}
+
+  /** 已确认的发布在新实例只刷新原视图并重新定位节点，保留已有工作区的懒加载范围。 */
+  async rereadSelectedNode():Promise<void>{
+    this.host.assertUsable()
+    if (this.host.isDirty() || this.host.isBusy()) throw new Error('蓝图 DataView 存在未完成操作，不能刷新当前节点')
+    const revision=this.host.currentRevision(), nodeId=this.host.currentNodeId()
+    await this.host.refreshView()
+    this.host.assertTarget(revision,nodeId)
+    this.host.synchronizeCurrentRow()
+    this.host.currentRow()
+  }
+
+  /** Save exactly the requested preflighted rows through this DataSet and verify every changed field. */
+  async saveNodes(nodeIds:readonly string[]):Promise<void>{
+    this.host.assertWritable()
+    if(nodeIds.length<2||new Set(nodeIds).size!==nodeIds.length)throw new Error('蓝图 DataView 多节点保存身份无效')
+    const ids=nodeIds.map(nodeId=>{
+      const row=this.view.rows.find(candidate=>candidate['rowid']===nodeId&&candidate['SysId']===this.projectId)
+      if(!row)throw new Error(`蓝图 DataView 保存目标不是当前项目正式行 ${nodeId}`)
+      const key=this.view.getPkKey(row)
+      if((typeof key!=='string'&&typeof key!=='number')||String(key)!==nodeId)throw new Error(`蓝图 DataView 正式主键与节点身份不匹配 ${nodeId}`)
+      return key
+    })
+    await this.saveIds(ids,ids.length)
+  }
+
+  /** Save only the selected node; any staged changes on other rows remain untouched. */
+  async saveSelectedNode(progress?:SelectedNodeSaveProgress):Promise<void>{
+    this.host.assertWritable()
+    if(this.host.hasUnconfirmedSave()||this.ledger.ids.length>0){
+      if(this.ledger.ids.length!==1||this.ledger.ids[0]!==this.host.currentNodeId())throw new Error('蓝图 DataView 核验须包含原提交全部节点')
+      await this.saveIds([this.host.currentNodeId()],progress ? 1 : undefined,progress)
+      return
+    }
+    const id=this.host.requireRowKey(this.host.currentRow())
+    const dirtyIds=this.view.rows.map(row=>this.view.getPkKey(row)).filter((key):key is string|number=>key!==undefined)
+      .filter(key=>this.view.hasEditingChanges(key)||this.view.dirtyTracking.hasPendingChanges(key))
+    if(dirtyIds.some(key=>key!==id))throw new Error('蓝图 DataView 存在其他节点的待保存修改，请先单独保存或取消')
+    await this.saveIds([id],progress ? 1 : undefined,progress)
+  }
+
+  async saveIds(targetIds?:Array<string|number>,expectedSavedCount?:number,progress?:SelectedNodeSaveProgress): Promise<void> {
+    this.host.assertWritable()
+    await this.host.lazyIdle()
+    if(this.ledger.stageBlocked)throw new Error('蓝图 DataView 批量暂存回滚未确认，保存已阻断')
+    if (this.host.isBusy()) throw new Error('蓝图 DataView 正在查询或保存')
+    const targetNodeId=this.host.currentNodeId(), revision=this.host.currentRevision()
+    if (this.host.hasUnconfirmedSave() || this.ledger.ids.length>0) {
+      if(targetIds&&this.ledger.ids.some(id=>!targetIds.includes(id)))throw new Error('蓝图 DataView 核验须包含原提交全部节点')
+      if (this.#publicationAwaitingReceipt) throw new Error('发布指针原提交缺少权威保存回执，请按原请求核验')
+      if (this.host.hasUnconfirmedSave()) {
+        const recovered = await this.dataSet.saveChanges({views: [{tableName: this.view.tableName, viewId: this.view.viewId, ids: this.ledger.ids}]})
+        this.host.assertTarget(revision, targetNodeId)
+        if (!recovered.success) throw recovered.error ?? new Error(recovered.message ?? '蓝图 DataView 未确认保存仍无法核验')
+        if (progress) assertBlueprintBatchSaveCounts({result:recovered,view:this.view,expectedCreated:0,expectedSaved:1})
+        this.#acceptedReceiptPending=true
+      }
+      if (!this.#acceptedReceiptPending) throw new Error('蓝图原提交缺少权威保存回执，不能用当前查询代替核验')
+      progress?.accepted()
+      await this.host.refreshView()
+      this.host.assertTarget(revision, targetNodeId)
+      this.host.synchronizeCurrentRow()
+      const recoveryTargetId=targetNodeId||String(this.ledger.ids[0]??'')
+      const recoveredRow = this.view.rows.find(candidate => candidate['rowid'] === recoveryTargetId && candidate['SysId'] === this.projectId)
+      if (!recoveredRow) throw new Error('蓝图 DataView 核验后未读回目标行')
+      for(const [key,patch] of this.ledger.patches){const confirmed=this.view.rows.find(candidate=>this.view.getPkKey(candidate)===key);if(!confirmed)throw new Error(`蓝图行 ${String(key)} 核验后未读回`);for(const [field,value] of Object.entries(patch))if(!Object.is(confirmed[field],value))throw new Error(`蓝图字段 ${field} 核验回读不一致`)}
+      this.ledger.clear()
+      this.#acceptedReceiptPending=false
+      this.host.clearPendingRoot()
+      return
+    }
+    if(this.host.currentNodeId())this.host.currentRow()
+    const ids=targetIds??this.view.rows.map(candidate=>this.view.getPkKey(candidate)).filter((key):key is string|number=>key!==undefined)
+    const patches=new Map(ids.map(key=>[key,this.view.getEditingPatch(key)]).filter((entry):entry is [string|number,Record<string,unknown>]=>entry[1]!==undefined))
+    if ([...patches].some(([key,patch])=>{const target=this.view.rows.find(candidate=>this.view.getPkKey(candidate)===key);return !target||this.view.editActionState(target)!=='enabled'||Object.keys(patch).some(field=>this.view.fieldAccess(target,field).write!=='allowed')})) throw new Error('蓝图编辑包含当前查询不允许写入的字段')
+    if (patches.size > 0) {
+      const applied = await this.view.applyEditingRows([...patches.keys()])
+      this.host.assertTarget(revision, targetNodeId)
+      if (!applied.success || !applied.data || applied.data.failedCount > 0) throw new Error(Object.values(applied.data?.failedErrors ?? {})[0] ?? '蓝图 DataView 编辑应用失败')
+    }
+    const changedIds=ids.filter(key=>this.view.dirtyTracking.hasPendingChanges(key))
+    if (changedIds.length===0) {
+      if (progress) throw new Error('发布指针缺少本次节点更新')
+      return
+    }
+    progress?.beforeSubmit()
+    this.ledger.stage([...changedIds],new Map([...patches].filter(([key])=>changedIds.includes(key))))
+    this.#publicationAwaitingReceipt = progress !== undefined
+    const result = await this.dataSet.saveChanges({views: [{tableName: this.view.tableName, viewId: this.view.viewId, ids: changedIds}]}).catch(error => {
+      if (progress && !this.host.hasUnconfirmedSave() && (error instanceof SparkData.DataSetSavePreflightError
+        || error instanceof SparkData.DataSpaceApiError || (error instanceof LowcodeApiError && error.code !== 0))) {
+        this.#publicationAwaitingReceipt = false
+        this.ledger.clear()
+        progress.rejected()
+      }
+      throw error
+    })
+    this.host.assertTarget(revision, targetNodeId)
+    if(!progress && (result.success||(result.data?.createdCount??0)>0||(result.data?.savedCount??0)>0||(result.data?.deletedCount??0)>0))this.#acceptedReceiptPending=true
+    if (!result.success) {
+      if (!this.host.hasUnconfirmedSave() && !this.#acceptedReceiptPending && !this.#publicationAwaitingReceipt) {
+        this.ledger.clear()
+      }
+      throw result.error ?? new Error(result.message ?? '蓝图 DataView 保存失败')
+    }
+    if(expectedSavedCount!==undefined)assertBlueprintBatchSaveCounts({result,view:this.view,expectedCreated:0,expectedSaved:expectedSavedCount})
+    if (progress) {
+      this.#publicationAwaitingReceipt = false
+      this.#acceptedReceiptPending=true
+      progress.accepted()
+    }
+    await this.host.refreshView()
+    this.host.assertTarget(revision, targetNodeId)
+    this.host.synchronizeCurrentRow()
+    const verificationId=targetNodeId||String(changedIds[0])
+    const saved = this.view.rows.find(candidate => candidate['rowid'] === verificationId && candidate['SysId'] === this.projectId)
+    if (!saved) throw new Error('蓝图 DataView 保存后未读回目标行')
+    for(const [key,patch] of patches){const confirmed=this.view.rows.find(candidate=>this.view.getPkKey(candidate)===key);if(!confirmed)throw new Error(`蓝图行 ${String(key)} 保存后无法读回`);for(const [field,value] of Object.entries(patch))if(!Object.is(confirmed[field],value))throw new Error(`蓝图字段 ${field} 保存后读回不一致`)}
+    this.ledger.clear()
+    this.#acceptedReceiptPending=false
+  }
+
+  /**
+   * 经场景声明的 savedProjectNodes 视图完整读取本项目已保存的全部蓝图节点，只读，不改变当前树、草稿与当前行。
+   * 行数与总数不一致或返回跨项目行即拒绝，不以部分结果核验；hidden 为该行不可读的请求字段。
+   */
+  async readSavedProjectNodes(fields:readonly string[],assertCurrent:()=>void):Promise<ReadonlyArray<Readonly<{row:Readonly<DataRow>;hidden:readonly string[]}>>>{
+    this.host.assertUsable()
+    for(const field of ['rowid','SysId','prowid'])if(!this.host.hasOutput(field))throw new Error(`蓝图 DataView 未正式输出树字段 ${field}`)
+    const nodes=this.dataSet.getView(this.view.tableName,'savedProjectNodes')
+    if(!nodes)throw new Error('蓝图运行时缺少 savedProjectNodes 视图')
+    nodes.queryContext={projectId:this.projectId}
+    await nodes.refresh()
+    assertCurrent()
+    if(nodes.loadingError)throw nodes.loadingError
+    if(!Number.isSafeInteger(nodes.total)||nodes.total!==nodes.rows.length)throw new Error(`蓝图节点读取不完整：total=${nodes.total} rows=${nodes.rows.length}`)
+    if(nodes.rows.some(row=>row['SysId']!==this.projectId||typeof row['rowid']!=='string'))throw new Error('蓝图节点读取返回了跨项目或缺少 rowid 的行')
+    return nodes.rows.map(row=>Object.freeze({row:Object.freeze({...row}),
+      hidden:Object.freeze(fields.filter(field=>!this.host.hasOutput(field)||nodes.fieldAccess(row,field).read!=='visible'))}))
+  }
+}

@@ -1,0 +1,44 @@
+/**
+ * @module app:lowcode/project/blueprint-workspace/blueprint-workspace-ledger
+ * 职责：持有蓝图工作区一次原提交的未确认行身份、原字段快照与批量暂存阻断标记；由 BlueprintWorkspaceDataView 独占，并只交给声明过的协作者。
+ * 边界：只维护状态，不判断提交是否已确认、不派发保存；字段为真私有，仅经下列窄方法读写。
+ */
+
+/** 原提交行身份：与 DataView 主键一致，字符串或数字。 */
+export type BlueprintLedgerRowId = string | number
+
+/** 未确认提交账本；ids 返回存活数组（与原实现一致，保存时直接传给 DataSet）。 */
+export class BlueprintUnconfirmedLedger {
+  #ids: BlueprintLedgerRowId[] = []
+  #patches = new Map<BlueprintLedgerRowId, Record<string, unknown>>()
+  /** 批量暂存回滚未确认：保存与取消必须先清理原目标。 */
+  #stageBlocked = false
+
+  get ids(): BlueprintLedgerRowId[] {return this.#ids}
+
+  get patches(): ReadonlyMap<BlueprintLedgerRowId, Record<string, unknown>> {return this.#patches}
+
+  get stageBlocked(): boolean {return this.#stageBlocked}
+
+  /** 登记原提交的行身份与字段快照；两者一起替换。 */
+  stage(ids: BlueprintLedgerRowId[], patches: Map<BlueprintLedgerRowId, Record<string, unknown>>): void {
+    this.#ids = ids
+    this.#patches = patches
+  }
+
+  /** 清空行身份与字段快照；不改变阻断标记。 */
+  clear(): void {
+    this.#ids = []
+    this.#patches.clear()
+  }
+
+  /** 仅移除一个行身份及其字段快照。 */
+  forget(id: BlueprintLedgerRowId): void {
+    this.#ids = this.#ids.filter(item => item !== id)
+    this.#patches.delete(id)
+  }
+
+  blockStage(): void {this.#stageBlocked = true}
+
+  releaseStageBlock(): void {this.#stageBlocked = false}
+}

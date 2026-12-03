@@ -1,0 +1,333 @@
+/**
+ * @module app:lowcode/project/blueprint-workspace/blueprint-workspace-child-batch
+ * 职责：多个叶节点新增、新增加更新的单批 DataSet 提交，以及未知/未应用/阻断回执的原批核验；独占原批命令快照 `#pendingChildBatch`。
+ * 边界：只经同一蓝图 DataView 与 DataSet 保存；共享状态经 BlueprintChildBatchHost 与未确认账本读写；
+ * unknown 只核验原提交且不自动重发，not-applied 仅在原快照与权限未变时重放同一批，blocked 不放行任何重放。
+ */
+import type {DataRow, DataView} from '@spark-appworks/spark-data'
+import type {BlueprintChildNodeCreateAtParent} from '@/platform-adapters/project/blueprint-child-node'
+import type {BlueprintNodeDataBatchItem, BlueprintNodeFormData} from '@/platform-adapters/project/blueprint-node-form'
+import type {PendingChildCreateBatch} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt'
+import type {BlueprintWorkspaceHost} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-host'
+import type {BlueprintUnconfirmedLedger} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger'
+import {assertBlueprintBatchSaveCounts} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-receipt'
+import {sameWireValue} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-shared'
+
+/** 批量协作者的宿主：单节点预检、已有节点更新暂存与树重读仍经主类及其他协作者调用，保证覆盖与间谍有效。 */
+export type BlueprintChildBatchHost = BlueprintWorkspaceHost & Readonly<{
+  requireCurrentParent: (parentNodeId:string) => DataRow
+  currentRow: () => DataRow
+  requireRowKey: (row:DataRow) => string|number
+  queryProjectRows: (revision:number,selectedNodeId:string) => Promise<DataRow[]>
+  /** 单节点新增的回执或回读尚未确认。 */
+  hasPendingChildNode: () => boolean
+  /** 对应公开 `preflightChildNode()`。 */
+  preflightChildNode: (parentNodeId:string,input:Record<string,unknown>) => Record<string,unknown>
+  /** 对应公开 `load()`。 */
+  load: (nodeId:string) => Promise<void>
+  /** 对应公开 `preflightNodeData()`。 */
+  preflightNodeData: (next:BlueprintNodeFormData) => Record<string,unknown>
+  /** 对应公开 `preflightNodeDataBatch()`。 */
+  preflightNodeDataBatch: (nodes:readonly BlueprintNodeFormData[]) => Promise<readonly BlueprintNodeDataBatchItem[]>
+  /** 对应公开 `updateNodeDataBatch()`。 */
+  updateNodeDataBatch: (prepared:readonly BlueprintNodeDataBatchItem[]) => void
+}>
+
+/** 蓝图多节点批量新增/更新协作者。 */
+export class BlueprintWorkspaceChildBatch {
+  #pendingChildBatch:PendingChildCreateBatch|undefined
+
+  constructor(private readonly host: BlueprintChildBatchHost, private readonly ledger: BlueprintUnconfirmedLedger) {}
+
+  private get view(): DataView {return this.host.view}
+
+  private get dataSet() {return this.host.dataSet}
+
+  private get projectId(): string {return this.host.projectId}
+
+  /** 存在尚未核验完成的批量原命令。 */
+  get hasPendingBatch(): boolean {return this.#pendingChildBatch!==undefined}
+
+  /** Preflight and submit stable leaf IDs under multiple existing parents in one DataSet batch. */
+  async addChildNodesAcrossParents(children:readonly BlueprintChildNodeCreateAtParent[]):Promise<ReadonlyArray<string|number>>{
+    this.host.assertWritable()
+    if(children.length<2)throw new Error('蓝图 DataView 批量新增至少需要两个叶节点')
+    if(this.host.isBusy()||this.host.hasUnconfirmedSave()||this.host.hasPendingChildNode()||this.#pendingChildBatch!==undefined)throw new Error('蓝图 DataView 正在保存或存在原子节点命令待核验')
+    if(this.host.isDirty())throw new Error('蓝图 DataView 有未保存修改，请先保存或取消')
+    if(!this.host.isTreeQueryLoaded())throw new Error('蓝图 DataView 尚未加载完整项目树，不能批量新增')
+    const parents=new Map<string,DataRow>()
+    for(const child of children){
+      const parentId=child.parentNodeId.trim()
+      if(!parentId||parentId!==child.parentNodeId)throw new Error('蓝图 DataView 批量新增父节点身份无效')
+      if(parents.has(parentId))continue
+      const parent=this.host.requireCurrentParent(parentId)
+      if(parent['SysId']!==this.projectId||this.view.fieldAccess(parent,'rowid').read!=='visible'||this.view.fieldAccess(parent,'SysId').read!=='visible')throw new Error(`蓝图 DataView 未返回可识别的所选父节点 ${parentId}`)
+      if(this.view.createChildActionState(parent)!=='enabled')throw new Error(`蓝图 DataView 当前查询不允许在父节点 ${parentId} 下新增子节点`)
+      parents.set(parentId,parent)
+    }
+
+    const existingIds=new Set(this.view.rows.filter(row=>row['SysId']===this.projectId).map(row=>String(row['rowid']??'').trim()))
+    const seen=new Set<string>()
+    const expectedEntries=children.map(child=>{
+      const parentId=child.parentNodeId
+      const parent=parents.get(parentId)
+      if(!parent)throw new Error(`蓝图 DataView 批量新增父节点不在原查询行集中：${parentId}`)
+      const id=child.nodeId.trim()
+      if(!id||id!==child.nodeId||existingIds.has(id)||seen.has(id))throw new Error(`蓝图 DataView 批量新增稳定 rowid 缺失或重复：${child.nodeId}`)
+      seen.add(id)
+      const checked=this.host.preflightChildNode(parentId,{...child.fields})
+      if(!this.host.hasOutput('rowid')||this.view.fieldAccess(parent,'rowid').read!=='visible')throw new Error('蓝图 DataView 未正式输出可读的稳定 rowid')
+      const expected:Record<string,unknown>={...checked,rowid:id}
+      if(expected['rowid']!==id||expected['SysId']!==this.projectId||expected['prowid']!==parentId)throw new Error(`蓝图 DataView 批量新增目标身份或父节点不匹配：${id}`)
+      return {id,parentId,parent,expected}
+    })
+    const ids=expectedEntries.map(item=>item.id)
+    const expected=new Map(expectedEntries.map(item=>[item.id,Object.freeze({...item.expected})]))
+    const added:string[]=[]
+    try{
+      for(const item of expectedEntries){
+        const created=await this.view.addChildRow({parentRow:item.parent,parentField:'rowid',childForeignKey:'prowid',
+          identity:{field:'rowid',value:item.id},data:Object.fromEntries(Object.entries(item.expected).filter(([field])=>field!=='prowid'&&field!=='rowid'))})
+        if('success' in created)throw new Error(`蓝图 DataView 未准备批量新增行 ${item.id}`)
+        const actualId=this.view.getPkKey(created)
+        if((typeof actualId==='string'||typeof actualId==='number')&&this.view.dirtyTracking.hasPendingChanges(String(actualId)))added.push(String(actualId))
+        if(actualId!==item.id||created['rowid']!==item.id||created['SysId']!==this.projectId||created['prowid']!==item.parentId
+          ||Object.entries(item.expected).some(([field,value])=>!sameWireValue(created[field],value))){
+          throw new Error(`蓝图 DataView owner 未准备身份匹配的批量新增行 ${item.id}`)
+        }
+      }
+    }catch(error){
+      let rollbackError:unknown
+      for(const id of added.reverse())try{
+        const result=await this.view.removeRow(id)
+        const succeeded=typeof result==='boolean'?result:result.success&&result.data!==false
+        if(!succeeded||this.view.rows.some(row=>this.view.getPkKey(row)===id)
+          ||this.view.dirtyTracking.hasPendingChanges(String(id))){
+          rollbackError=new Error(`DataView removeRow 未确认清除新增草稿 ${id}`)
+        }
+      }catch(cause){rollbackError=cause}
+      if(rollbackError!==undefined){
+        this.#pendingChildBatch=Object.freeze({children:Object.freeze(children.map(child=>Object.freeze({...child,fields:Object.freeze({...child.fields})}))),updates:Object.freeze([]),
+          ids:Object.freeze(ids),expected,outgoing:new Map(),state:'blocked',submitted:false})
+        throw new Error(`蓝图批量新增暂存失败且草稿回滚未确认；原命令已锁定：${String(rollbackError)}`)
+      }
+      throw error
+    }
+
+    this.#pendingChildBatch=Object.freeze({
+      children:Object.freeze(children.map(child=>Object.freeze({...child,fields:Object.freeze({...child.fields})}))),
+      updates:Object.freeze([]),
+      ids:Object.freeze(ids),expected,outgoing:this.capturePendingChildBatchOutgoing(ids),state:'unknown',submitted:true})
+    await this.dispatchPendingChildBatch(this.#pendingChildBatch)
+    await this.verifyPendingChildBatch()
+    return ids
+  }
+
+  /** Preflight, stage, and save creates plus existing leaf updates as one DataSet view batch. */
+  async addAndUpdateChildNodes(children:readonly BlueprintChildNodeCreateAtParent[],updates:readonly BlueprintNodeFormData[],beforeStage?:()=>boolean):Promise<ReadonlyArray<string|number>>{
+    this.host.assertWritable()
+    if(children.length===0||updates.length===0)throw new Error('蓝图 DataView 混合命令必须同时包含新增和更新')
+    if(this.host.isBusy()||this.host.hasUnconfirmedSave()||this.host.hasPendingChildNode()||this.#pendingChildBatch!==undefined)throw new Error('蓝图 DataView 正在保存或存在原子节点命令待核验')
+    if(this.host.isDirty()||!this.host.isTreeQueryLoaded())throw new Error('蓝图 DataView 混合命令要求干净且已完整加载的项目树')
+    const createIds=new Set<string>(), existingIds=new Set(this.view.rows.filter(row=>row['SysId']===this.projectId).map(row=>String(row['rowid']??'').trim()))
+    const createExpected=new Map<string,Record<string,unknown>>()
+    for(const child of children){
+      const id=child.nodeId.trim(),parentId=child.parentNodeId.trim()
+      if(!id||id!==child.nodeId||existingIds.has(id)||createIds.has(id))throw new Error(`蓝图 DataView 混合新增稳定 rowid 缺失或重复：${child.nodeId}`)
+      if(!parentId||parentId!==child.parentNodeId)throw new Error('蓝图 DataView 混合新增父节点身份无效')
+      const parent=this.host.requireCurrentParent(parentId)
+      if(parent['SysId']!==this.projectId||this.view.fieldAccess(parent,'rowid').read!=='visible'||this.view.fieldAccess(parent,'SysId').read!=='visible'
+        ||this.view.createChildActionState(parent)!=='enabled')throw new Error(`蓝图 DataView 当前查询不允许在父节点 ${parentId} 下新增子节点`)
+      const fields=this.host.preflightChildNode(parentId,{...child.fields})
+      if(!this.host.hasOutput('rowid'))throw new Error('蓝图 DataView 未正式输出可读的稳定 rowid')
+      createIds.add(id);createExpected.set(id,{...fields,rowid:id})
+    }
+    const prepared=updates.length>1?[...await this.host.preflightNodeDataBatch(updates)]:await (async()=>{
+      const node=updates.at(0)
+      if(node===undefined)throw new Error('蓝图 DataView 混合命令更新目标缺失')
+      await this.host.load(node.nodeId)
+      const patch=this.host.preflightNodeData(node),row=this.host.currentRow(),key=this.host.requireRowKey(row)
+      return [{nodeId:node.nodeId,key,patch,node}]
+    })()
+    const updateIds=new Set(prepared.map(item=>item.nodeId))
+    if(prepared.some(item=>createIds.has(item.nodeId))||[...createIds].some(id=>updateIds.has(id)))throw new Error('蓝图 DataView 混合命令新增和更新身份重复')
+    if(children.some(child=>updateIds.has(child.parentNodeId)))throw new Error('蓝图 DataView 混合命令禁止新增父节点同时作为更新目标')
+    for(const item of prepared){
+      const row=this.view.rows.find(candidate=>this.view.getPkKey(candidate)===item.key)
+      if(row?.['SysId']!==this.projectId||row['rowid']!==item.nodeId||this.view.rows.some(candidate=>candidate['SysId']===this.projectId&&candidate['prowid']===item.nodeId))throw new Error(`蓝图 DataView 混合更新仅允许原树现存叶节点 ${item.nodeId}`)
+      if(Object.keys(item.patch).length===0||Object.keys(item.patch).some(field=>field!=='name'&&field!=='memo'))throw new Error(`蓝图 DataView 混合更新只允许非空 name/memo：${item.nodeId}`)
+      createExpected.set(item.nodeId,{...item.patch})
+    }
+    if(beforeStage&&!beforeStage())throw new Error('one DataView command per AI run is allowed; the additional blueprint plan change was rejected before staging')
+    const ids=[...children.map(child=>child.nodeId),...prepared.map(item=>item.key)]
+    const pendingChildren=children.map(child=>Object.freeze({...child,fields:Object.freeze({...child.fields})}))
+    const pendingUpdates=prepared.map(item=>Object.freeze({nodeId:item.nodeId,parentNodeId:String(this.view.rows.find(row=>this.view.getPkKey(row)===item.key)?.['prowid']??''),patch:Object.freeze({...item.patch})}))
+    const pending:PendingChildCreateBatch=Object.freeze({children:Object.freeze(pendingChildren),updates:Object.freeze(pendingUpdates),ids:Object.freeze(ids),
+      expected:createExpected,outgoing:new Map(),state:'blocked',submitted:false})
+    const singlePrepared=prepared.at(0)
+    const created:string[]=[]
+    try{
+      if(prepared.length>1)this.host.updateNodeDataBatch(prepared)
+      else if(singlePrepared)for(const [field,value] of Object.entries(singlePrepared.patch))this.view.updateEditingValue(singlePrepared.key,field,value)
+      else throw new Error('蓝图 DataView 混合命令更新目标缺失')
+      for(const child of children){
+        const parent=this.host.requireCurrentParent(child.parentNodeId),expected=createExpected.get(child.nodeId)
+        if(expected===undefined)throw new Error(`蓝图 DataView 混合命令新增字段快照缺失 ${child.nodeId}`)
+        const row=await this.view.addChildRow({parentRow:parent,parentField:'rowid',childForeignKey:'prowid',identity:{field:'rowid',value:child.nodeId},
+          data:Object.fromEntries(Object.entries(expected).filter(([field])=>field!=='prowid'&&field!=='rowid'))})
+        if('success' in row)throw new Error(`蓝图 DataView 未准备混合新增行 ${child.nodeId}`)
+        if(this.view.dirtyTracking.hasPendingChanges(child.nodeId))created.push(child.nodeId)
+        if(this.view.getPkKey(row)!==child.nodeId||row['rowid']!==child.nodeId||row['SysId']!==this.projectId||row['prowid']!==child.parentNodeId)throw new Error(`蓝图 DataView 混合新增身份不匹配 ${child.nodeId}`)
+      }
+    }catch(error){
+      const rollbackErrors:string[]=[]
+      const stagedCreateIds=[...new Set([...created,...children.map(child=>child.nodeId)])].reverse()
+      for(const id of stagedCreateIds)try{
+        if(!this.view.rows.some(row=>this.view.getPkKey(row)===id)&&!this.view.dirtyTracking.hasPendingChanges(id))continue
+        const result=await this.view.removeRow(id)
+        const succeeded=typeof result==='boolean'?result:result.success&&result.data!==false
+        if(!succeeded||this.view.rows.some(row=>this.view.getPkKey(row)===id)||this.view.dirtyTracking.hasPendingChanges(id))rollbackErrors.push(`新增 ${id} 未确认移除`)
+      }catch(cause){rollbackErrors.push(`新增 ${id} 移除失败：${cause instanceof Error?cause.message:String(cause)}`)}
+      try{this.view.discardPendingChanges(prepared.map(item=>item.key))}catch(cause){rollbackErrors.push(`更新 overlay 清理失败：${cause instanceof Error?cause.message:String(cause)}`)}
+      const unclearedUpdates=prepared.filter(item=>this.view.getEditingPatch(item.key)!==undefined||this.view.dirtyTracking.hasPendingChanges(item.key))
+      if(unclearedUpdates.length)rollbackErrors.push(`更新 ${unclearedUpdates.map(item=>item.nodeId).join(',')} 仍有 overlay/pending`)
+      if(rollbackErrors.length){this.#pendingChildBatch=pending;this.ledger.blockStage()}
+      if(rollbackErrors.length)throw new Error(`蓝图混合暂存失败且清理未确认；原 IDs/patch 已锁定：${rollbackErrors.join('；')}`)
+      throw error
+    }
+    this.#pendingChildBatch=Object.freeze({...pending,outgoing:this.capturePendingChildBatchOutgoing(ids),state:'unknown',submitted:true})
+    await this.dispatchPendingChildBatch(this.#pendingChildBatch)
+    await this.verifyPendingChildBatch()
+    return children.map(child=>child.nodeId)
+  }
+
+  async verifyPendingChildBatch():Promise<void>{
+    const pending=this.#pendingChildBatch
+    if(!pending)throw new Error('蓝图 DataView 批量新增原命令缺失')
+    if(pending.state==='not-applied'){
+      this.assertPendingChildBatchReadyForRetry(pending)
+      this.#pendingChildBatch=Object.freeze({...pending,state:'unknown'})
+      await this.dispatchPendingChildBatch(this.#pendingChildBatch)
+      return this.verifyPendingChildBatch()
+    }
+    if(pending.state==='blocked'){
+      if(!pending.submitted||this.host.hasUnconfirmedSave())throw new Error('蓝图 DataView 原批次已阻断；保留原 IDs/patch，未解决的请求不得重放')
+      const revision=this.host.currentRevision(),selectedNodeId=this.host.currentNodeId()
+      await this.host.queryProjectRows(revision,selectedNodeId);this.host.setTreeQueryLoaded(true);this.host.treeProjection()
+      let complete=true
+      for(const id of pending.ids){
+        const row=this.view.rows.find(candidate=>this.view.getPkKey(candidate)===id&&candidate['SysId']===this.projectId)
+        const update=pending.updates.find(item=>item.nodeId===String(id)),create=pending.children.find(item=>item.nodeId===String(id))
+        const expected=pending.expected.get(id)
+        if(!row||!expected||(create&&row['prowid']!==create.parentNodeId)||(update&&row['prowid']!==update.parentNodeId)
+          ||Object.entries(expected).some(([field,value])=>!Object.hasOwn(row,field)||!sameWireValue(row[field],value)))complete=false
+      }
+      if(!complete)throw new Error('蓝图 DataView 原批次刷新回读仍为部分或不可判明；owner 保持 blocked')
+      this.#pendingChildBatch=undefined
+      this.ledger.clear();this.ledger.releaseStageBlock()
+      return
+    }
+    if(pending.state==='unknown'){
+      if(!this.host.hasUnconfirmedSave())throw new Error('蓝图 DataView 批量新增未知回执已失去原查询捕获；拒绝重放')
+      await this.dispatchPendingChildBatch(pending)
+    }
+    const revision=this.host.currentRevision(),selectedNodeId=this.host.currentNodeId()
+    await this.host.queryProjectRows(revision,selectedNodeId)
+    this.host.setTreeQueryLoaded(true)
+    this.host.treeProjection()
+    for(const id of pending.ids){
+      const matches=this.view.rows.filter(row=>row['rowid']===id&&row['SysId']===this.projectId)
+      const patch=pending.expected.get(id)
+      const row=matches.at(0)
+      if(matches.length!==1||!patch||!row)throw new Error(`蓝图 DataView 批量新增回读缺少唯一目标 ${String(id)}`)
+      const command=pending.children.find(child=>child.nodeId===String(id))
+      const update=pending.updates.find(item=>item.nodeId===String(id))
+      if(command&&row['prowid']!==command.parentNodeId||update&&row['prowid']!==update.parentNodeId||!command&&!update){
+        this.#pendingChildBatch=Object.freeze({...pending,state:'blocked'})
+        throw new Error(`蓝图 DataView 批量新增正式回读父身份不一致：${String(id)}`)
+      }
+      if(Object.keys(patch).some(field=>this.view.fieldAccess(row,field).read!=='visible'||!Object.hasOwn(row,field)||!sameWireValue(row[field],patch[field]))){
+        this.#pendingChildBatch=Object.freeze({...pending,state:'blocked'})
+        throw new Error(`蓝图 DataView 批量新增逐行 wire 回读不一致：${String(id)}`)
+      }
+    }
+    this.#pendingChildBatch=undefined
+  }
+
+  private capturePendingChildBatchOutgoing(ids:ReadonlyArray<string|number>):ReadonlyMap<string|number,Readonly<Record<string,unknown>>>{
+    const fields=this.view.columns.filter(column=>!column.isComputed&&!column.computeExpression).map(column=>column.name)
+    return new Map(ids.map(id=>{
+      const row=this.view.rows.find(candidate=>this.view.getPkKey(candidate)===id)
+      if(!row)throw new Error(`蓝图 DataView 批次派发行缺失：${String(id)}`)
+      const effective=this.view.getEditingRow(id)??row
+      return [id,Object.freeze(Object.fromEntries(fields.filter(field=>Object.hasOwn(effective,field))
+        .map(field=>[field,structuredClone(effective[field])])))]
+    }))
+  }
+
+  private async dispatchPendingChildBatch(pending:PendingChildCreateBatch):Promise<void>{
+    const captured=this.#pendingChildBatch
+    if(captured!==pending)throw new Error('蓝图 DataView 原批次在派发前已变化')
+    try{
+      const result=await this.dataSet.saveChanges({views:[{tableName:this.view.tableName,viewId:this.view.viewId,ids:[...pending.ids]}]})
+      assertBlueprintBatchSaveCounts({result,view:this.view,expectedCreated:pending.children.length,expectedSaved:pending.updates.length})
+      if(this.#pendingChildBatch!==pending)throw new Error('蓝图 DataView 原批次回执身份已变化')
+      this.#pendingChildBatch=Object.freeze({...pending,state:'accepted'})
+    }catch(error){
+      if(this.#pendingChildBatch===pending){
+        const state=error instanceof Error&&error.message.includes('SPARK_SAVE_NOT_APPLIED')?'not-applied'
+          :error instanceof Error&&error.message.startsWith('蓝图 DataView 批次回执计数不完整')?'blocked'
+            :this.host.hasUnconfirmedSave()?'unknown':'blocked'
+        this.#pendingChildBatch=Object.freeze({...pending,state})
+      }
+      throw error
+    }
+  }
+
+  private assertPendingChildBatchReadyForRetry(pending:PendingChildCreateBatch):void{
+    if(this.host.isBusy()||this.host.hasUnconfirmedSave())throw new Error('蓝图 DataView 原批次重试前必须先核验任何未知回执')
+    const parents=new Map<string,DataRow>()
+    for(const child of pending.children){
+      if(parents.has(child.parentNodeId))continue
+      const parent=this.host.requireCurrentParent(child.parentNodeId)
+      if(parent['SysId']!==this.projectId||this.view.fieldAccess(parent,'rowid').read!=='visible'||this.view.fieldAccess(parent,'SysId').read!=='visible'
+        ||this.view.createChildActionState(parent)!=='enabled')throw new Error(`蓝图 DataView 原批次重试的父身份或当次新增权限不可确认：${child.parentNodeId}`)
+      parents.set(child.parentNodeId,parent)
+    }
+    const targetIds=new Set(pending.ids)
+    for(const row of this.view.rows){
+      const id=this.view.getPkKey(row)
+      if(id!==undefined&&(this.view.hasEditingChanges(id)||this.view.dirtyTracking.hasPendingChanges(id))&&!targetIds.has(id)){
+        throw new Error('蓝图 DataView 原批次重试不得夹带其他草稿')
+      }
+    }
+    for(const id of pending.ids){
+      const command=pending.children.find(child=>child.nodeId===String(id))
+      const update=pending.updates.find(item=>item.nodeId===String(id))
+      const parent=command===undefined?undefined:parents.get(command.parentNodeId)
+      const row=this.view.rows.find(candidate=>this.view.getPkKey(candidate)===id)
+      const effective=row===undefined?undefined:this.view.getEditingRow(id)??row
+      const patch=this.view.getEditingPatch(id)
+      const expected=pending.expected.get(id)
+      const originalOutgoing=pending.outgoing.get(id)
+      const outgoing=this.capturePendingChildBatchOutgoing([id]).get(id)
+      if(!row)throw new Error(`蓝图 DataView 原批次重试的稳定ID不存在：${String(id)}`)
+      if(command&&!parent)throw new Error(`蓝图 DataView 原批次新增父节点缺失：${String(id)}`)
+      if((!command&&!update)||(command&&!parent)||!expected||!this.view.dirtyTracking.hasPendingChanges(id)
+        ||(update&&row['prowid']!==update.parentNodeId)
+        ||!effective||!originalOutgoing||!outgoing
+        ||Object.entries(patch??{}).some(([field,value])=>!Object.hasOwn(expected,field)||!sameWireValue(expected[field],value))
+        ||Object.entries(expected).some(([field,value])=>!Object.hasOwn(effective,field)||!sameWireValue(effective[field],value))
+        ||Object.keys(originalOutgoing).length!==Object.keys(outgoing).length
+        ||Object.entries(originalOutgoing).some(([field,value])=>!Object.hasOwn(outgoing,field)||!sameWireValue(outgoing[field],value))){
+        throw new Error(`蓝图 DataView 原批次重试的稳定ID或字段快照已变化：${String(id)}`)
+      }
+      const validation=this.view.validator?.validateColumns(row,new Set(Object.keys(expected)))
+      if(validation&&!validation.valid)throw new Error(validation.errors[0]?.message??`蓝图 DataView 原批次字段校验失败：${String(id)}`)
+      if(command&&parent)for(const field of Object.keys(expected))if(field!=='rowid'&&this.view.fieldAccess(parent,field).write!=='allowed'){
+        throw new Error(`蓝图 DataView 原批次重试权限已失效：${field}`)
+      }
+      if(update&&Object.keys(expected).some(field=>!this.host.hasOutput(field)||this.view.fieldAccess(row,field).read!=='visible'||this.view.fieldAccess(row,field).write!=='allowed'))throw new Error(`蓝图 DataView 原批次更新权限已失效：${String(id)}`)
+    }
+  }
+}

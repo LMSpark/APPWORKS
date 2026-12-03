@@ -1,0 +1,250 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/query/new-row-delegate
+ * 职责：把新行（含显式正式身份与树子行）经原查询 owner 准备、预检并纳入新增脏追踪，也负责移除行；独占显式身份与子行父身份两份登记。
+ * 边界：不替代 crud/crud-delegate 的直提路径与 crud/local-mutation-delegate 的行变更，只经 NewRowHost 调用；不查询、不保存，回执接纳后的释放由查询保存委托经宿主窄方法触发。
+ */
+
+import type {
+  DataViewChildCreateProof, DataViewIdentityCreateOptions, DataViewQueryIdentity, DataViewQueryResult,
+} from '../../data-view-query-save-types'
+import type { DataViewChildRowInput, DataViewNewRowIdentity } from '../../data-view-public-types'
+import type { DataViewActionState, DataViewFieldAccess } from '../../data-view-field-access'
+import type { CrudResult, DataColumn, DataRow } from '../../types'
+
+/** 新行宿主：读取与调用入口；对共享私有状态没有写入入口（登记归本委托自己持有）。 */
+type NewRowHost = Readonly<{
+  readonly getTableName: () => string
+  readonly getViewId: () => string
+  readonly assertResultWritable: () => void
+  readonly queryParentPendingCreate: () => boolean
+  /** 读取 `#queryExecutor` 是否已绑定。 */
+  readonly hasQueryExecutor: () => boolean
+  /** 读取 `#queryResult` 原值，不做身份复核。 */
+  readonly getQueryResult: () => DataViewQueryResult | undefined
+  /** 复核身份后的当前结果；已销毁或身份不一致时抛错。 */
+  readonly currentQueryResult: () => DataViewQueryResult | undefined
+  readonly queryIdentity: () => DataViewQueryIdentity
+  readonly queryOwnershipDefaults: () => Record<string, unknown>
+  readonly sameQuerySaveValue: (left: unknown, right: unknown) => boolean
+  readonly requiresQuerySaveRowRecovery: () => boolean
+  readonly shouldDirectCommitCrud: (operation: 'create' | 'update' | 'delete') => boolean
+  readonly createRecord: (row: DataRow) => Promise<CrudResult<DataRow>>
+  readonly deleteRecord: (id: string | number) => Promise<CrudResult<boolean>>
+  readonly ensurePrimaryKey: (data: Partial<DataRow>) => DataRow
+  readonly getPrimaryKey: () => string
+  readonly getEffectivePkFields: () => string[]
+  readonly getColumn: (name: string) => DataColumn | undefined
+  readonly getColumns: () => readonly DataColumn[]
+  readonly getRows: () => DataRow[]
+  readonly getPkKey: (row: DataRow) => string | number | undefined
+  readonly getNewRowFields: () => readonly string[] | undefined
+  readonly getAllowDelete: () => boolean
+  readonly isComputedConfigured: (field: string) => boolean
+  readonly addActionState: () => DataViewActionState
+  readonly createChildActionState: (row: DataRow | null) => DataViewActionState
+  readonly newRowFieldAccess: (field: string) => DataViewFieldAccess
+  readonly queryNewRowColumn: (context: DataViewQueryResult, field: string) => DataColumn | undefined
+  readonly appendRow: (row: DataRow) => void
+  readonly deleteRowById: (id: string | number) => boolean
+  readonly isPendingCreate: (id: string | number) => boolean
+  readonly trackCreate: (id: string | number, row: DataRow) => void
+  readonly trackDelete: (id: string | number, snapshot: DataRow) => void
+  readonly hasUnconfirmedSave: () => boolean
+  readonly discardEditingRows: (ids: Array<string | number>) => number
+}>
+
+/** 新行创建与移除委托；独占 `explicitNewRowIds` 与 `childCreateParents` 两份登记。 */
+export class NewRowDelegate {
+  /** 显式身份新增在保存回执前不得被owner换成其他主键。 */
+  readonly #explicitNewRowIds = new Set<string | number>()
+  readonly #childCreateParents = new Map<string | number, DataViewChildCreateProof>()
+
+  constructor(private readonly host: NewRowHost) {}
+
+  /** 该新增行是否带显式正式身份登记。 */
+  hasExplicitNewRowId(id: string | number): boolean { return this.#explicitNewRowIds.has(id) }
+
+  /** 该新增行登记的父身份证明。 */
+  getChildCreateParent(id: string | number): DataViewChildCreateProof | undefined { return this.#childCreateParents.get(id) }
+
+  /** 释放该新增行的显式身份登记。 */
+  forgetExplicitNewRowId(id: string | number): void { this.#explicitNewRowIds.delete(id) }
+
+  /** 释放该新增行的父身份证明。 */
+  forgetChildCreateParent(id: string | number): void { this.#childCreateParents.delete(id) }
+
+  /** 视图重置：清空两份登记。 */
+  clearRegistrations(): void {
+    this.#explicitNewRowIds.clear()
+    this.#childCreateParents.clear()
+  }
+
+  async addRow(data: Partial<DataRow>): Promise<DataRow | CrudResult<DataRow>> {
+    this.host.assertResultWritable()
+    let row: DataRow
+    if (this.host.queryParentPendingCreate()) throw new Error('DATA_VIEW_ADD_PARENT_PENDING: 请先保存父记录')
+    if (this.host.hasQueryExecutor()) {
+      const context = this.host.getQueryResult()
+      if (context?.prepareNewRow === undefined) throw new Error('DATA_VIEW_NEW_ROW_OWNER: 新增缺少原查询身份准备能力')
+      if (context.resultPrimaryKey !== undefined) {
+        const keyField = context.resultPrimaryKey
+        if (keyField !== '' && Object.hasOwn(data, keyField)) {
+          throw new Error('DATA_VIEW_NEW_ROW_IDENTITY_REQUIRED: 正式主键必须通过 addRowWithIdentity 独立提交')
+        }
+        this.preflightNewRowFields(context, data)
+      }
+      row = context.prepareNewRow({ ...this.host.queryOwnershipDefaults(), ...data })
+    } else row = this.host.ensurePrimaryKey(data)
+    return this.acceptNewRow(row)
+  }
+
+  async addRowWithIdentity(
+    identity: DataViewNewRowIdentity,
+    data: Partial<DataRow>,
+  ): Promise<DataRow | CrudResult<DataRow>> {
+    return this.addRowWithIdentityInternal(identity, data)
+  }
+
+  private async addRowWithIdentityInternal(identity: DataViewNewRowIdentity, data: Partial<DataRow>, options: DataViewIdentityCreateOptions = {mode: 'root'}): Promise<DataRow | CrudResult<DataRow>> {
+    this.host.assertResultWritable()
+    if (this.host.queryParentPendingCreate()) throw new Error('DATA_VIEW_ADD_PARENT_PENDING: 请先保存父记录')
+    const context = this.host.currentQueryResult()
+    if (context?.prepareNewRowWithIdentity === undefined) {
+      throw new Error('DATA_VIEW_NEW_ROW_IDENTITY_OWNER: 当前查询owner不支持显式正式身份新增')
+    }
+    const keyField = context.resultPrimaryKey
+    if (typeof identity.field !== 'string' || identity.field !== keyField || !this.host.getEffectivePkFields().includes(identity.field)
+      || (typeof identity.value !== 'string' && typeof identity.value !== 'number')
+      || (typeof identity.value === 'string' && identity.value.trim().length === 0)
+      || (typeof identity.value === 'number' && !Number.isFinite(identity.value))
+      || Object.hasOwn(data, identity.field)) {
+      throw new Error('DATA_VIEW_NEW_ROW_IDENTITY_MISMATCH: 显式身份必须是当前正式结果主键且与普通字段分离')
+    }
+    if (options.mode === 'root' && this.host.addActionState() !== 'enabled') throw new Error('DATA_VIEW_ADD_DISABLED: 当前正式查询不允许新增')
+    this.preflightNewRowFields(context, data, options.mode === 'child' ? options.parentKey : undefined)
+    const defaults = this.host.queryOwnershipDefaults()
+    for (const [field, value] of Object.entries(defaults)) {
+      if (Object.hasOwn(data, field) && !this.host.sameQuerySaveValue(data[field], value)) {
+        throw new Error(`DATA_VIEW_NEW_ROW_DEFAULT_CONFLICT: ${field} 与当前查询归属默认值冲突`)
+      }
+    }
+    if (this.host.getRows().some(row => Object.is(row[identity.field], identity.value))) {
+      throw new Error('DATA_VIEW_NEW_ROW_IDENTITY_DUPLICATE: 当前DataView已存在该正式身份')
+    }
+    if (this.host.shouldDirectCommitCrud('create')) {
+      throw new Error('DATA_VIEW_NEW_ROW_IDENTITY_STAGED_ONLY: 显式正式身份必须沿原查询owner与DataSet保存')
+    }
+    this.host.assertResultWritable()
+    context.assertIdentity(this.host.queryIdentity())
+    const row = context.prepareNewRowWithIdentity({ ...defaults, ...data }, identity)
+    if (!Object.is(row[identity.field], identity.value)) {
+      throw new Error('DATA_VIEW_NEW_ROW_IDENTITY_MISMATCH: 查询owner未原样保留请求身份')
+    }
+    if (options.mode === 'child' && !this.host.sameQuerySaveValue(row[options.expectedField.field], options.expectedField.value)) throw new Error('DATA_VIEW_CHILD_FK_MISMATCH: 查询owner未保留映射的父身份')
+    return this.acceptNewRow(row, true, options.mode === 'child'
+      ? {context, parentKey: options.parentKey, parentField: options.parentField, foreignKey: options.expectedField.field} : undefined)
+  }
+
+  async addChildRow(input: DataViewChildRowInput): Promise<DataRow | CrudResult<DataRow>> {
+    this.host.assertResultWritable()
+    const context = this.host.currentQueryResult()
+    if (!context) throw new Error('DATA_VIEW_CHILD_PARENT_STALE: 父行不属于当前查询结果')
+    const parentKey = this.host.getPkKey(input.parentRow)
+    const suppliedKey = input.parentRow[this.host.getPrimaryKey()]
+    if ((typeof parentKey !== 'string' && typeof parentKey !== 'number') || (typeof parentKey === 'string' && parentKey.trim() === '')
+      || !Object.is(suppliedKey, parentKey) || (typeof suppliedKey === 'string' && suppliedKey.trim() === '')) throw new Error('DATA_VIEW_CHILD_PARENT_IDENTITY: 父行正式主键缺失或无效')
+    const canonical = this.host.getRows().find(row => Object.is(this.host.getPkKey(row), parentKey))
+    const source = context.rows.find(row => Object.is(context.rowKey(row), parentKey))
+    if (!canonical || !source) throw new Error('DATA_VIEW_CHILD_PARENT_STALE: 父行不属于当前查询结果')
+    if (this.host.createChildActionState(canonical) !== 'enabled') throw new Error('DATA_VIEW_CHILD_DISABLED: 当前查询不允许在该父行下新增')
+    if (!this.host.getColumns().some(column => column.name === input.parentField)) throw new Error('DATA_VIEW_CHILD_PARENT_FIELD_OUTPUT: 父身份字段不是正式输出字段')
+    if (context.resultPrimaryKey && Object.hasOwn(input.data, context.resultPrimaryKey)) throw new Error('DATA_VIEW_NEW_ROW_IDENTITY_REQUIRED: 子节点正式主键必须与普通字段分离')
+    if (canonical[input.parentField] === undefined || canonical[input.parentField] === null || context.readFieldAccess(source, input.parentField) !== 'visible') throw new Error('DATA_VIEW_CHILD_PARENT_IDENTITY: 父身份缺失或不可读')
+    const fk = this.host.getColumn(input.childForeignKey)
+    if (!fk || !this.host.getColumns().some(column => column.name === input.childForeignKey)) throw new Error('DATA_VIEW_CHILD_FK_OUTPUT: 子外键不是正式输出字段')
+    if (context.fieldAccess(parentKey, input.childForeignKey).write !== 'allowed') throw new Error(`DATA_VIEW_NEW_ROW_FIELD_DENIED: ${input.childForeignKey}`)
+    if (Object.hasOwn(input.data, input.childForeignKey)) throw new Error('DATA_VIEW_CHILD_FK_CONFLICT: 子外键由父身份映射提供')
+    for (const field of Object.keys(input.data)) {
+      const column = this.host.getColumn(field)
+      if (!column || column.isComputed || column.computeExpression !== undefined || this.host.isComputedConfigured(field)) throw new Error(`DATA_VIEW_NEW_ROW_FIELD_UNKNOWN: ${field}`)
+      if (context.fieldAccess(parentKey, field).write !== 'allowed' || context.isFieldReadOnly?.(field) === true) throw new Error(`DATA_VIEW_NEW_ROW_FIELD_DENIED: ${field}`)
+    }
+    const data = {...input.data, [input.childForeignKey]: canonical[input.parentField]}
+    this.preflightNewRowFields(context, data, parentKey)
+    if (this.host.shouldDirectCommitCrud('create')) throw new Error('DATA_VIEW_CHILD_STAGED_ONLY: 子记录必须沿DataSet保存')
+    this.host.assertResultWritable()
+    context.assertIdentity(this.host.queryIdentity())
+    const defaults = this.host.queryOwnershipDefaults()
+    for (const [field, value] of Object.entries(defaults)) if (Object.hasOwn(data, field) && !this.host.sameQuerySaveValue(data[field], value)) {
+      throw new Error(`DATA_VIEW_NEW_ROW_DEFAULT_CONFLICT: ${field} 与当前查询归属默认值冲突`)
+    }
+    if (input.identity) {
+      return this.addRowWithIdentityInternal(input.identity, data, {mode: 'child', parentKey, parentField: input.parentField,
+        expectedField: {field: input.childForeignKey, value: canonical[input.parentField]}})
+    }
+    if (!context.prepareNewRow) throw new Error('DATA_VIEW_NEW_ROW_OWNER: 当前查询owner不支持owner生成身份新增')
+    const row = context.prepareNewRow({...defaults, ...data})
+    if (!this.host.sameQuerySaveValue(row[input.childForeignKey], canonical[input.parentField])) throw new Error('DATA_VIEW_CHILD_FK_MISMATCH: 查询owner未保留映射的父身份')
+    const key = this.host.getPkKey(row)
+    if ((typeof key !== 'string' && typeof key !== 'number') || (typeof key === 'string' && key.trim() === '') || this.host.getRows().some(item => Object.is(this.host.getPkKey(item), key))) {
+      throw new Error('DATA_VIEW_NEW_ROW_IDENTITY_MISMATCH: 查询owner未准备有效且唯一的子节点身份')
+    }
+    return this.acceptNewRow(row, false, {context, parentKey, parentField: input.parentField, foreignKey: input.childForeignKey})
+  }
+
+  preflightNewRowFields(context: DataViewQueryResult, data: Partial<DataRow>, parentKey?: unknown): void {
+    context.assertIdentity(this.host.queryIdentity())
+    for (const field of Object.keys(data)) {
+      const column = parentKey === undefined ? this.host.queryNewRowColumn(context, field) : this.host.getColumn(field)
+      if (!column) throw new Error(`DATA_VIEW_NEW_ROW_FIELD_UNKNOWN: ${field} 不是当前DataTable正式列`)
+      if (this.host.isComputedConfigured(field) || column.isComputed || column.computeExpression !== undefined) {
+        throw new Error(`DATA_VIEW_NEW_ROW_FIELD_COMPUTED: ${field} 是计算字段，不能作为新增输入`)
+      }
+      if ((parentKey === undefined ? this.host.newRowFieldAccess(field).write : context.fieldAccess(parentKey, field).write) !== 'allowed' || context.isFieldReadOnly?.(field) === true) {
+        throw new Error(`DATA_VIEW_NEW_ROW_FIELD_DENIED: 当前正式查询不允许新增字段 ${field}`)
+      }
+    }
+  }
+
+  private async acceptNewRow(row: DataRow, preserveIdentity = false, child?: DataViewChildCreateProof): Promise<DataRow | CrudResult<DataRow>> {
+    if (this.host.shouldDirectCommitCrud('create')) {
+      return this.host.createRecord(row)
+    }
+    if (this.host.hasQueryExecutor() && this.host.requiresQuerySaveRowRecovery()) {
+      const context = this.host.currentQueryResult(), key = this.host.getPkKey(row)
+      if (context === undefined || (typeof key !== 'string' && typeof key !== 'number')
+        || (typeof key === 'string' && key.trim() === '') || context.rowKey(row) !== key) {
+        throw new Error(`SAVE_RECOVERY_KEY_REQUIRED: ${this.host.getTableName()}@${this.host.getViewId()} 新增缺少可精确恢复的正式主键`)
+      }
+    }
+    this.host.appendRow(row)
+    const pkKey = this.host.getPkKey(row)
+    if (pkKey !== undefined) {
+      this.host.trackCreate(pkKey, row)
+      if (preserveIdentity) this.#explicitNewRowIds.add(pkKey)
+      if (child && this.host.getNewRowFields() !== undefined) this.#childCreateParents.set(pkKey, child)
+      else this.#childCreateParents.delete(pkKey)
+    }
+    return row
+  }
+
+  async removeRow(id: string | number): Promise<boolean | CrudResult<boolean>> {
+    this.host.assertResultWritable()
+    if (this.host.shouldDirectCommitCrud('delete')) {
+      return this.host.deleteRecord(id)
+    }
+    const snapshot = this.host.getRows().find(r => this.host.getPkKey(r) === id)
+    if (!snapshot) return false
+    if (!this.host.getAllowDelete() && !this.host.isPendingCreate(id)) {
+      throw new Error(`DATA_VIEW_DELETE_DISABLED: ${this.host.getTableName()}@${this.host.getViewId()} 不允许删除记录`)
+    }
+    const result = this.host.deleteRowById(id)
+    if (result) {
+      this.host.trackDelete(id, snapshot)
+      this.#explicitNewRowIds.delete(id)
+      if (!this.host.hasUnconfirmedSave()) this.#childCreateParents.delete(id)
+      this.host.discardEditingRows([id])
+    }
+    return result
+  }
+}

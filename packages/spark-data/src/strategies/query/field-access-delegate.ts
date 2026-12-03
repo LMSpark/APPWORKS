@@ -1,0 +1,190 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/query/field-access-delegate
+ * 职责：把当前正式查询的字段读写与行动作权限呈现为 DataView 的双通道合同（新行/既有行/子行新增草稿/本地配置）。
+ * 边界：只消费原查询 owner 已给出的结果权限，不授予权限、不查询、不保存；不持有查询结果、新增登记或计算令牌，只经 QueryFieldAccessHost 读取。
+ */
+
+import type { DataTable } from '../../data-table'
+import { DENIED_FIELD_ACCESS } from '../../data-view-field-access'
+import type { DataViewActionState, DataViewFieldAccess } from '../../data-view-field-access'
+import type { DataViewChildCreateProof, DataViewQueryResult, DataViewQueryRow } from '../../data-view-query-save-types'
+import type { CommitMode, DataColumn, DataRow } from '../../types'
+
+/** 字段访问宿主：只读入口，不暴露 `#private` 字段本身，也没有任何写入入口。 */
+type QueryFieldAccessHost = Readonly<{
+  /** 复核身份后的当前结果；已销毁或身份不一致时抛错。 */
+  readonly currentQueryResult: () => DataViewQueryResult | undefined
+  /** 读取 `_resultStale`。 */
+  readonly isResultStale: () => boolean
+  readonly queryParentPendingCreate: () => boolean
+  readonly getEffectivePkFields: () => string[]
+  readonly isLocalConfiguration: () => boolean
+  readonly getCommitMode: () => CommitMode
+  readonly getColumn: (name: string) => DataColumn | undefined
+  readonly getColumns: () => readonly DataColumn[]
+  readonly getDataTable: () => DataTable | null
+  readonly getNewRowFields: () => readonly string[] | undefined
+  readonly getPrimaryKey: () => string
+  readonly getRows: () => DataRow[]
+  readonly getPkKey: (row: DataRow) => string | number | undefined
+  readonly getRowById: (id: string | number) => DataRow | null
+  readonly getEditingRow: (id: string | number) => DataRow | null
+  readonly isPendingCreate: (id: string | number) => boolean
+  readonly getAllowDelete: () => boolean
+  /** 读取 `#childCreateParents`。 */
+  readonly getChildCreateParent: (id: string | number) => DataViewChildCreateProof | undefined
+  /** 读取 `#queryOriginalRows`。 */
+  readonly getQueryOriginalRow: (row: DataRow) => DataViewQueryRow | undefined
+  /** 读取 `#computedQueryToken`。 */
+  readonly getComputedQueryToken: () => object | undefined
+  readonly isComputedConfigured: (field: string) => boolean
+  readonly configuredReadAccess: (row: DataRow, field: string, token: object) => boolean
+  /** 读取 `#queryResultRefreshIdentity`。 */
+  readonly getQueryResultRefreshIdentity: () => string | undefined
+  readonly refreshIdentity: () => string
+}>
+
+/** 当前查询的字段访问与动作状态委托；不含状态。 */
+export class QueryFieldAccessDelegate {
+  constructor(private readonly host: QueryFieldAccessHost) {}
+
+  newRowFieldAccess(field: string): DataViewFieldAccess {
+    if (this.host.isResultStale()) return DENIED_FIELD_ACCESS
+    const context = this.host.currentQueryResult()
+    if (!context || context.resultPrimaryKey === '' || context.prepareNewRow === undefined || this.host.queryParentPendingCreate()) {
+      return DENIED_FIELD_ACCESS
+    }
+    return this.queryNewRowFieldAccess(context, field)
+  }
+
+  supportsExplicitIdentityCreate(): boolean {
+    const context = this.host.currentQueryResult()
+    const keyField = context?.resultPrimaryKey
+    return context !== undefined && keyField !== undefined && keyField !== '' && !this.host.isResultStale()
+      && context.prepareNewRowWithIdentity !== undefined && this.host.getEffectivePkFields().includes(keyField)
+  }
+
+  requiresExplicitIdentitySubmission(): boolean {
+    const context = this.host.currentQueryResult()
+    return context !== undefined && !this.host.isResultStale() && context.resultPrimaryKey !== undefined
+      && context.resultPrimaryKey !== '' && this.host.getEffectivePkFields().includes(context.resultPrimaryKey)
+  }
+
+  fieldAccess(row: DataRow | null, field: string): DataViewFieldAccess {
+    const context = this.host.currentQueryResult()
+    if (!context && row && this.host.isLocalConfiguration()) {
+      const column = this.host.getColumn(field)
+      const key = this.host.getPkKey(row)
+      if (!column || key === undefined || !this.host.getEditingRow(key)) return DENIED_FIELD_ACCESS
+      // 文件所属配置草稿通过相同字段绑定编辑；此分支没有远端身份或保存权限。
+      const editable = this.host.getCommitMode() === 'staged' && !this.host.getEffectivePkFields().includes(field)
+        && !column.isComputed && column.computeExpression === undefined
+      const required = column.required ?? column.allowDBNull === false
+      return {read: 'visible', write: editable ? 'allowed' : 'denied', required,
+        component: editable ? 'editable' : 'readonly', writeMode: editable ? required ? 'required' : 'editable' : 'readonly'}
+    }
+    if (!context || !row) return DENIED_FIELD_ACCESS
+    if (this.isPendingQueryCreation(row, context)) {
+      const key = this.host.getPkKey(row), child = key === undefined ? undefined : this.host.getChildCreateParent(key)
+      if (child) {
+        if (child.context !== context) return DENIED_FIELD_ACCESS
+        const access = this.queryNewRowFieldAccess(context, field, child.parentKey)
+        return field === child.foreignKey ? {...access, write: 'denied', writeMode: 'readonly',
+          component: access.read === 'invisible' ? 'hidden' : 'readonly'} : access
+      }
+      return this.queryNewRowFieldAccess(context, field)
+    }
+    if (context.columns !== undefined && !this.host.getColumn(field)) return DENIED_FIELD_ACCESS
+    if (this.host.isComputedConfigured(field)) {
+      const token = this.host.getComputedQueryToken()
+      const read = token && this.host.configuredReadAccess(row, field, token)
+        ? 'visible' : 'invisible'
+      return { ...DENIED_FIELD_ACCESS, read, component: read === 'visible' ? 'readonly' : 'hidden' }
+    }
+    if (this.host.getPrimaryKey() === '') {
+      const original = this.host.getRows().includes(row) ? this.host.getQueryOriginalRow(row) : undefined
+      const read = original ? context.readFieldAccess(original, field) : 'invisible'
+      return { ...DENIED_FIELD_ACCESS, read, component: read === 'invisible' ? 'hidden' : 'readonly' }
+    }
+    const access = context.fieldAccess(context.rowKey(row), field)
+    if (!this.host.isResultStale() && this.host.getColumn(field)?.immutable !== true) return access
+    return { ...access, write: 'denied', writeMode: 'readonly',
+      component: access.read === 'invisible' ? 'hidden' : 'readonly' }
+  }
+
+  queryNewRowColumn(context: DataViewQueryResult, field: string): DataColumn | undefined {
+    const newRowFields = this.host.getNewRowFields()
+    if (newRowFields === undefined) return this.host.getColumn(field)
+    if (!newRowFields.includes(field) || !context.newRowFieldAccess) return undefined
+    return this.host.getColumn(field) ?? this.host.getDataTable()?.columns.find(column => column.name === field)
+  }
+
+  private queryNewRowFieldAccess(context: DataViewQueryResult, field: string, parentKey?: unknown): DataViewFieldAccess {
+    const column = parentKey === undefined ? this.queryNewRowColumn(context, field) : this.host.getColumn(field)
+    if (!column || this.host.isComputedConfigured(field) || column.isComputed) return DENIED_FIELD_ACCESS
+    // 新行只呈现正式查询新增输入；查询身份或输入变化时不得借用旧权限。
+    const sameQueryInputs = this.host.getQueryResultRefreshIdentity() === this.host.refreshIdentity()
+    const editable = sameQueryInputs && !this.host.isResultStale()
+      && (parentKey === undefined ? context.addActionState(!this.host.isResultStale())
+        : context.createChildActionState(parentKey, !this.host.isResultStale())) === 'enabled'
+      && !this.host.getEffectivePkFields().includes(field) && !column.autoIncrement && context.isFieldReadOnly?.(field) !== true
+    const required = column.required ?? column.allowDBNull === false
+    const owned = parentKey === undefined ? context.newRowFieldAccess?.(field)
+      : {...context.fieldAccess(parentKey, field), read: 'visible' as const}
+    if (owned) {
+      const writable = editable && owned.write === 'allowed'
+      const requiredInput = required || owned.required
+      return {...owned, required: requiredInput, write: writable ? 'allowed' : 'denied',
+        component: owned.read === 'invisible' ? 'hidden' : writable ? 'editable' : 'readonly',
+        writeMode: writable ? requiredInput ? 'required' : 'editable' : 'readonly'}
+    }
+    return {read: 'visible', write: editable ? 'allowed' : 'denied', required,
+      component: editable ? 'editable' : 'readonly', writeMode: editable ? required ? 'required' : 'editable' : 'readonly'}
+  }
+
+  /** 当前视图中确实尚未进入正式查询结果的本地新增，不以缺失行权限推导。 */
+  private isPendingQueryCreation(row: DataRow, context: DataViewQueryResult): boolean {
+    const key = this.host.getPkKey(row)
+    return key !== undefined && this.host.isPendingCreate(key) && this.host.getRowById(key) !== null
+      && !context.rows.some(original => context.rowKey(original) === key)
+  }
+
+  computedInputIsVisible(row: DataRow, field: string): boolean {
+    const context = this.host.currentQueryResult()
+    if (!context || !this.host.getColumns().some(column => column.name === field && !column.computeExpression && !column.isComputed)) return false
+    if (!Object.hasOwn(row, field)) return false
+    if (this.host.getPrimaryKey() === '') {
+      const original = this.host.getQueryOriginalRow(row)
+      return original !== undefined && context.readFieldAccess(original, field) === 'visible'
+    }
+    const key = context.rowKey(row)
+    return context.fieldAccess(key, field).read === 'visible'
+  }
+
+  addActionState(available = true): DataViewActionState {
+    return this.host.currentQueryResult()?.addActionState(available && !this.host.isResultStale() && !this.host.queryParentPendingCreate()) ?? 'hidden'
+  }
+
+  editActionState(row: DataRow | null, available = true): DataViewActionState {
+    const context = this.host.currentQueryResult()
+    if (context && row && this.isPendingQueryCreation(row, context)) {
+      return this.addActionState(available && this.host.getQueryResultRefreshIdentity() === this.host.refreshIdentity())
+    }
+    return context && row ? context.editActionState(context.rowKey(row), available && !this.host.isResultStale()) : 'disabled'
+  }
+
+  deleteActionState(row: DataRow | null, available = true): DataViewActionState {
+    const context = this.host.currentQueryResult()
+    return context && row ? context.deleteActionState(context.rowKey(row), available && !this.host.isResultStale() && this.host.getAllowDelete()) : 'disabled'
+  }
+
+  createChildActionState(row: DataRow | null, available = true): DataViewActionState {
+    const context = this.host.currentQueryResult()
+    return context && row ? context.createChildActionState(context.rowKey(row), available && !this.host.isResultStale()) : 'disabled'
+  }
+
+  viewActionState(row: DataRow | null, available = true): DataViewActionState {
+    const context = this.host.currentQueryResult()
+    return context && row ? context.viewActionState(context.rowKey(row), available) : 'disabled'
+  }
+}

@@ -1,0 +1,243 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/query-save/query-save-capture-delegate
+ * 职责：把单个 DataView 的待提交状态捕获为只读预览/提交捕获，并给出恢复证据、行身份、规则行与领域变化签名；
+ * 同时持有与原查询基线对账所需的行键、值比较、脏基线重置。
+ * 边界：不派发保存、不校验规则、不接纳回执；写入仅限 rebase 对脏追踪的重置。
+ */
+
+import { saveRecoveryDigest } from '../../core/save-recovery-evidence'
+import { dataRowFromPartial } from '../../data-view-rows'
+import type { DataRow } from '../../types'
+import type {
+  DataViewQueryResult, DataViewQueryRow, DataViewQuerySaveCapture, DataViewQuerySavePreview,
+  DataViewQuerySaveRecovery, DataViewQuerySaveRecoveryEntry, DataViewQuerySaveRecoveryIdentity,
+  DataViewQuerySaveRow, DataViewQuerySaveValidationInput,
+} from '../../data-view-query-save-types'
+import type { QuerySaveHost } from './query-save-host'
+
+/** 提交行及其修改字段；新增行取非空输入字段，既有行与唯一原查询行比较。 */
+export type QuerySaveRuleRow = { id: string | number; row: DataRow; created: boolean; fields: ReadonlySet<string> }
+
+/** 查询保存的捕获、恢复证据与基线对账委托。 */
+export class QuerySaveCaptureDelegate {
+  constructor(private readonly host: QuerySaveHost) {}
+
+  captureQuerySave(ids?: Array<string | number>): DataViewQuerySaveCapture {
+    this.host.assertResultWritable()
+    const executor = this.host.getQueryExecutor()
+    const context = this.host.currentQueryResult()
+    if (executor?.save === undefined || context === undefined) throw new Error('DATA_VIEW_SAVE_OWNER: 保存需要原查询上下文及统一 owner')
+    const selected = ids === undefined ? undefined : new Set(ids)
+    const capture = (rowIds: ReadonlySet<string | number>, deleted = false): DataViewQuerySaveRow[] =>
+      [...rowIds].filter(id => selected === undefined || selected.has(id)).map(id => {
+        const row = deleted ? this.host.dirtyTracking().getPendingDeleteSnapshot(id) : this.host.getRowById(id)
+        if (row === null || row === undefined) throw new Error(`DATA_VIEW_SAVE_ROW: 未找到待提交行 ${String(id)}`)
+        return { id, row: dataRowFromPartial(this.host.stripComputedColumns(structuredClone(row))) }
+      })
+    const added = capture(this.host.dirtyTracking().pendingCreateIds)
+    const changed = capture(this.host.dirtyTracking().dirtyRowIds).filter(item => {
+      const originals = context.rows.filter(row => this.querySaveKey(context, row) === this.querySaveKey(context, item.row))
+      const original = originals[0]
+      if (originals.length !== 1 || original === undefined || this.querySaveHasChanges(item.row, original, context)) return true
+      this.rebaseQuerySaveDirty(item.id, original)
+      return false
+    })
+    const deleted = capture(this.host.dirtyTracking().pendingDeleteIds, true)
+    const table = this.host.getDataTable()
+    const tableConfig = table?.captureExecutionConfig()
+    return { executor, identity: this.host.queryIdentity(), context, added, changed, deleted,
+      ...(tableConfig === undefined ? {} : {tableConfig}),
+    }
+  }
+
+  get requiresQuerySaveRowRecovery(): boolean {
+    const resourceType = this.host.getDataTable()?.resourceType
+    return resourceType !== 'file' && resourceType !== 'command'
+  }
+
+  captureQuerySaveRecovery(capture: DataViewQuerySavePreview): DataViewQuerySaveRecovery | undefined {
+    if (!this.requiresQuerySaveRowRecovery) return undefined
+    const primaryKey = capture.context.resultPrimaryKey ?? this.host.getPrimaryKey()
+    const primaryKeyFields = [...this.host.getEffectivePkFields()]
+    const tableName = this.host.getTableName(), viewId = this.host.getViewId()
+    if (capture.added.length + capture.changed.length + capture.deleted.length === 0) {
+      return Object.freeze({
+        primaryKey, primaryKeyFields: Object.freeze(primaryKeyFields),
+        expectedIdentities: Object.freeze({added: Object.freeze([]), changed: Object.freeze([]), deleted: Object.freeze([])}),
+        entries: Object.freeze([]), changeDigest: saveRecoveryDigest({primaryKey, primaryKeyFields, entries: []}),
+      })
+    }
+
+    if (!primaryKey || primaryKey === '_pk' || primaryKeyFields.length === 0
+      || primaryKeyFields.some(field => !field || field === '_pk')) {
+      throw new Error(`SAVE_RECOVERY_KEY_REQUIRED: ${tableName}@${viewId} 查询结果缺少可恢复正式主键`)
+    }
+    const rules = this.querySaveRuleRows(capture)
+    const changedFields = new Map(rules.filter(item => !item.created).map(item => [item.id, [...item.fields].sort()]))
+    const makeIdentity = (row: DataViewQueryRow, original: boolean): DataViewQuerySaveRecoveryIdentity => {
+      const baseline = original ? capture.context.rows.filter(candidate =>
+        this.querySaveKey(capture.context, candidate) === this.querySaveKey(capture.context, row)) : [row]
+      if (baseline.length !== 1 || baseline[0] === undefined) {
+        throw new Error(`SAVE_RECOVERY_KEY_REQUIRED: ${tableName}@${viewId} 缺少唯一原查询主键`)
+      }
+      const source = baseline[0]
+      const values = Object.freeze(Object.fromEntries(primaryKeyFields.map(field => [field, structuredClone(source[field])])))
+      const invalid = primaryKeyFields.some(field => {
+        const value = values[field]
+        return (typeof value !== 'string' && typeof value !== 'number')
+          || (typeof value === 'string' && value.trim() === '')
+          || (typeof value === 'number' && !Number.isFinite(value))
+      })
+      if (invalid) throw new Error(`SAVE_RECOVERY_KEY_REQUIRED: ${tableName}@${viewId} 新增或修改缺少可恢复正式主键`)
+      const key = this.querySaveKey(capture.context, source)
+      const onlyField = primaryKeyFields.length === 1 ? primaryKeyFields[0] : undefined
+      if (key === '' || onlyField !== undefined && !Object.is(String(values[onlyField] ?? '').trim(), key)) {
+        throw new Error(`SAVE_RECOVERY_KEY_REQUIRED: ${tableName}@${viewId} 行身份与正式主键不一致`)
+      }
+      return values
+    }
+    const entry = (action: DataViewQuerySaveRecoveryEntry['action'], item: DataViewQuerySaveRow): DataViewQuerySaveRecoveryEntry => {
+      const identity = makeIdentity(item.row, action !== 'added')
+      const fields = action === 'changed' ? changedFields.get(item.id) ?? []
+        : action === 'added' ? [...new Set(Object.keys(item.row).filter(field =>
+          !field.startsWith('lingma_sys_') && field !== '_pk' && !primaryKeyFields.includes(field)
+          && !this.host.getComputedColumnNames().has(field)))].sort()
+          : []
+      const values = Object.freeze(Object.fromEntries(fields.map(field => [field, structuredClone(item.row[field])])))
+      return Object.freeze({action, identity, changedFields: Object.freeze(fields),
+        changeDigest: saveRecoveryDigest({action, identity, changedFields: fields, values})})
+    }
+    const added = Object.freeze(capture.added.map(item => entry('added', item)))
+    const changed = Object.freeze(capture.changed.map(item => entry('changed', item)))
+    const deleted = Object.freeze(capture.deleted.map(item => entry('deleted', item)))
+    const entries = Object.freeze([...added, ...changed, ...deleted])
+    return Object.freeze({
+      primaryKey, primaryKeyFields: Object.freeze(primaryKeyFields),
+      expectedIdentities: Object.freeze({
+        added: Object.freeze(added.map(item => item.identity)),
+        changed: Object.freeze(changed.map(item => item.identity)),
+        deleted: Object.freeze(deleted.map(item => item.identity)),
+      }),
+      entries,
+      changeDigest: saveRecoveryDigest({primaryKey, primaryKeyFields, entries}),
+    })
+  }
+
+  /** 提交行及其修改字段；新增行取非空输入字段，既有行与唯一原查询行比较。 */
+  querySaveRuleRows(capture: DataViewQuerySavePreview): QuerySaveRuleRow[] {
+    const internal = (field: string): boolean => field.startsWith('lingma_sys_') || field === '_pk' || this.host.getEffectivePkFields().includes(field)
+      || this.host.getComputedColumnNames().has(field)
+    const added = capture.added.map(item => ({ id: item.id, row: item.row, created: true,
+      fields: new Set(Object.entries(item.row).filter(([field, value]) => !internal(field)
+        && value !== undefined && value !== null && value !== '').map(([field]) => field)) }))
+    const changed = capture.changed.map(item => {
+      if (this.querySaveKey(capture.context, item.row) === '') {
+        throw new Error(`DATA_VIEW_SAVE_BASELINE: ${this.host.getTableName()}@${this.host.getViewId()} 缺少唯一原查询行`)
+      }
+      const originals = capture.context.rows.filter(row =>
+        this.querySaveKey(capture.context, row) === this.querySaveKey(capture.context, item.row))
+      const original = originals[0]
+      if (originals.length !== 1 || original === undefined) {
+        throw new Error(`DATA_VIEW_SAVE_BASELINE: ${this.host.getTableName()}@${this.host.getViewId()} 缺少唯一原查询行`)
+      }
+      const fields = new Set(Object.entries(item.row).filter(([field, value]) =>
+        !field.startsWith('lingma_sys_') && (value !== undefined || capture.context.undefinedChanges === 'clear') && !this.host.getEffectivePkFields().includes(field)
+        && !this.sameQuerySaveValue(value, original[field])).map(([field]) => field))
+      return { id: item.id, row: item.row, created: false, fields }
+    })
+    return [...added, ...changed]
+  }
+
+  /** 仅比较实际变化，允许编辑覆盖被原链应用为相同的暂存行。 */
+  domainSaveSignature(capture:DataViewQuerySavePreview) {
+    const rows=this.querySaveRuleRows(capture)
+    return [
+      ...rows.filter(item=>item.created||item.fields.size>0).map(item=>({kind:item.created?'create':'update',id:item.id,row:this.host.stripComputedColumns(item.row),fields:[...item.fields].sort(),
+        ...(!item.created?{original:capture.context.rows.filter(row=>this.querySaveKey(capture.context,row)===this.querySaveKey(capture.context,item.row)).map(row=>this.host.stripComputedColumns(row))}:{})})),
+      ...capture.deleted.map(item=>({kind:'delete',id:item.id,row:this.host.stripComputedColumns(item.row)})),
+    ]
+  }
+
+  /** 保留预检后本次捕获的实际变化，后置编辑覆盖不进入已有暂存派发。 */
+  captureSaveIntent(input: DataViewQuerySaveValidationInput): (includeEditingRows: boolean) => boolean {
+    const original = this.previewQuerySave(input)
+    const expected = new Map(this.domainSaveSignature(original).map(change => [change.id, change]))
+    return includeEditingRows => {
+      const current = this.previewQuerySave({...input, includeEditingRows})
+      return current.context === original.context && this.domainSaveSignature(current).every(change =>
+        this.sameQuerySaveValue(change, expected.get(change.id)))
+    }
+  }
+
+  /**
+   * DataSet批次预检使用原查询主键；本地行键只用于无查询上下文的视图。
+   * @param input 限定选中行及是否包含编辑覆盖，不应用任何修改。
+   * @returns 待提交记录的规范化身份，不包含查询权限或行数据；无正式主键的新增不参与跨视图重复判定。
+   */
+  getQuerySaveRowKeys(input: DataViewQuerySaveValidationInput): readonly string[] {
+    const context = this.host.currentQueryResult(), tracking = this.host.dirtyTracking()
+    const selected = input.ids === undefined ? undefined : new Set(input.ids)
+    const editingDelegate = this.host.editingRows()
+    const ids = new Set([...tracking.pendingCreateIds, ...tracking.dirtyRowIds, ...tracking.pendingDeleteIds,
+      ...input.includeEditingRows ? editingDelegate.getEditingPatchKeys() : []])
+    return [...ids].filter(id => selected === undefined || selected.has(id)).map(id => {
+      const row = tracking.pendingDeleteIds.has(id) ? tracking.getPendingDeleteSnapshot(id) : this.host.getRowById(id)
+      if (row === null || row === undefined) throw new Error(`DATA_VIEW_SAVE_ROW: 未找到待提交行 ${String(id)}`)
+      return context === undefined ? String(this.host.getPkKey(row) ?? '').trim() : this.querySaveKey(context, row)
+    }).filter(key => key !== '')
+  }
+
+  /** 按当前待提交状态构造只读预览；可叠加编辑覆盖，不应用任何修改。 */
+  previewQuerySave(input: DataViewQuerySaveValidationInput): DataViewQuerySavePreview {
+    this.host.assertResultWritable()
+    const executor = this.host.getQueryExecutor()
+    const context = this.host.currentQueryResult()
+    if (executor?.save === undefined || context === undefined) throw new Error('DATA_VIEW_SAVE_OWNER: 保存需要原查询上下文及统一 owner')
+    const selected = input.ids === undefined ? undefined : new Set(input.ids)
+    const accepts = (id: string | number): boolean => selected === undefined || selected.has(id)
+    const addedIds = [...this.host.dirtyTracking().pendingCreateIds].filter(accepts)
+    const deletedIds = this.host.dirtyTracking().pendingDeleteIds
+    const changedIds = new Set([...this.host.dirtyTracking().dirtyRowIds].filter(accepts))
+    const editingDelegate = this.host.editingRows()
+    if (input.includeEditingRows) {
+      for (const id of editingDelegate.getEditingPatchKeys()) if (accepts(id)) changedIds.add(id)
+    }
+    const rowFor = (id: string | number): DataRow => {
+      const current = this.host.getRowById(id)
+      if (current === null) throw new Error(`DATA_VIEW_SAVE_ROW: 未找到待提交行 ${String(id)}`)
+      const overlay = input.includeEditingRows ? editingDelegate.getEditingPatchForOverlay(id) : undefined
+      return dataRowFromPartial(this.host.stripComputedColumns(structuredClone({ ...current, ...overlay })))
+    }
+    const added = addedIds.map(id => ({ id, row: rowFor(id) }))
+    const changed = [...changedIds].filter(id => !this.host.dirtyTracking().pendingCreateIds.has(id) && !deletedIds.has(id))
+      .map(id => ({ id, row: rowFor(id) }))
+    const deleted = [...deletedIds].filter(accepts).flatMap(id => {
+      const row = this.host.dirtyTracking().getPendingDeleteSnapshot(id)
+      return row === undefined ? [] : [{ id, row: dataRowFromPartial(structuredClone(row)) }]
+    })
+    return { context, added, changed, deleted }
+  }
+
+  querySaveKey(context: DataViewQueryResult, row: DataViewQueryRow): string {
+    const value = context.rowKey(row)
+    return value === undefined || value === null ? '' : String(value).trim()
+  }
+
+  sameQuerySaveValue(left: unknown, right: unknown): boolean {
+    if (Object.is(left, right)) return true
+    try { return JSON.stringify(left) === JSON.stringify(right) } catch { return false }
+  }
+
+  rebaseQuerySaveDirty(id: string | number, baseline: DataViewQueryRow): void {
+    const row = this.host.getRowById(id)
+    if (row === null) return
+    this.host.dirtyTracking().clearDirty(id)
+    if (this.querySaveHasChanges(row, baseline)) this.host.dirtyTracking().markDirty(id, structuredClone(baseline))
+  }
+
+  querySaveHasChanges(row: DataViewQueryRow, baseline: DataViewQueryRow, context = this.host.getQueryResult()): boolean {
+    return Object.entries(this.host.stripComputedColumns(row)).some(([field, value]) =>
+      !field.startsWith('lingma_sys_') && (value !== undefined || context?.undefinedChanges === 'clear') && !this.host.getEffectivePkFields().includes(field)
+      && !this.sameQuerySaveValue(value, baseline[field]))
+  }
+}

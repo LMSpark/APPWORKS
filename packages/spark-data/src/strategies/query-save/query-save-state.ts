@@ -1,0 +1,66 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/query-save/query-save-state
+ * 职责：持有单个 DataView 的未确认查询保存状态与引用预检版本；由 QuerySaveDelegate 独占。
+ * 边界：只维护状态，不判断来源是否仍待核验、不派发保存；字段为真私有，仅经下列窄方法读写。
+ */
+
+import type { DataView } from '../../data-view'
+import type { DataViewQuerySaveCapture } from '../../data-view-query-save-types'
+
+/** 原始实际派发批中的一个视图及其捕获；保留上下文集合及次序。 */
+export type QuerySaveBatchEntry = Readonly<{view: DataView; capture: DataViewQuerySaveCapture}>
+
+/** 将首次提交失败和最近核验诊断归到同一原捕获。 */
+export type QuerySaveUnconfirmedFailure = Readonly<{ original: Error; latest: Error }>
+
+/** 一次 `replaceUnconfirmed` 所写入的伴随状态。 */
+export type QuerySaveUnconfirmedUpdate = Readonly<{
+  unverifiable: boolean
+  failure: QuerySaveUnconfirmedFailure | undefined
+}>
+
+/** 未确认保存状态对象；清除与替换沿固定四元组语义，派发批仅由显式方法改写。 */
+export class QuerySaveState {
+  /** 后发的同视图引用预检使旧票据失效，不能同时派发相同变更。 */
+  #domainSaveRevision = 0
+  #unconfirmedQuerySave: DataViewQuerySaveCapture | undefined
+  #unconfirmedQuerySaveFailure: QuerySaveUnconfirmedFailure | undefined
+  /** 已返回回执但未接纳，且来源未提供原提交核验；只阻止重放，不推断远端未应用。 */
+  #unconfirmedQuerySaveUnverifiable = false
+  /** 原始实际派发批，保留上下文集合及次序；不同调用即使共用错误对象也不合批。 */
+  #unconfirmedQuerySaveBatch: readonly QuerySaveBatchEntry[] | undefined
+
+  get domainSaveRevision(): number { return this.#domainSaveRevision }
+
+  /** 登记一次新的引用预检并返回其版本号。 */
+  nextDomainSaveRevision(): number { return ++this.#domainSaveRevision }
+
+  get unconfirmed(): DataViewQuerySaveCapture | undefined { return this.#unconfirmedQuerySave }
+
+  get failure(): QuerySaveUnconfirmedFailure | undefined { return this.#unconfirmedQuerySaveFailure }
+
+  get unverifiable(): boolean { return this.#unconfirmedQuerySaveUnverifiable }
+
+  get batch(): readonly QuerySaveBatchEntry[] | undefined { return this.#unconfirmedQuerySaveBatch }
+
+  /** 记录本次实际派发批；仅非恢复派发使用。 */
+  recordBatch(batch: readonly QuerySaveBatchEntry[]): void { this.#unconfirmedQuerySaveBatch = batch }
+
+  /** 仅清除派发批；来源明确证明未生效时使用。 */
+  clearBatch(): void { this.#unconfirmedQuerySaveBatch = undefined }
+
+  /** 原提交已接纳、已放弃或视图销毁：清除捕获、失败、不可核验标记与派发批。 */
+  clearUnconfirmed(): void {
+    this.#unconfirmedQuerySave = undefined
+    this.#unconfirmedQuerySaveFailure = undefined
+    this.#unconfirmedQuerySaveUnverifiable = false
+    this.#unconfirmedQuerySaveBatch = undefined
+  }
+
+  /** 派发失败后重新判定未确认捕获；不改写派发批。 */
+  replaceUnconfirmed(capture: DataViewQuerySaveCapture | undefined, update: QuerySaveUnconfirmedUpdate): void {
+    this.#unconfirmedQuerySave = capture
+    this.#unconfirmedQuerySaveUnverifiable = update.unverifiable
+    this.#unconfirmedQuerySaveFailure = update.failure
+  }
+}

@@ -21,34 +21,34 @@ import type {
   DataSource,
   AggregateResultRow,
   FlatTreeNode, TreePath, NestedTreeSearchResult, NestedTreeNode,
-  TreeConfig, TreeFieldSelector, AggregateColumnConfig, CrudApi,
+  TreeConfig, AggregateColumnConfig, CrudApi,
   CommitMode, RetrieveRecordOptions,
   SparkEventEmitter,
-  DataViewEditingFieldChangeEvent, DataViewApplyEditingRowsResult,
-  DataViewFieldProjection, DataViewQueryContext, DataColumnOptionSource, DataColumnOptionsView,
+  DataViewApplyEditingRowsResult,
+  DataViewFieldProjection, DataViewQueryContext, DataColumnOptionsView,
 } from './types'
-import { SaveRuleValidator } from './validation/save-rule-validator'
 
 import { DataViewFilter } from './query/filter/data-view-filter'
 import {DataViewParentResult} from './query/data-view-parent-result'
 import { DataViewQuery } from './query/data-view-query'
-import {DataViewSource, type DataViewSourceSnapshot, type DataViewSourceAdoptOptions,
-  type DataViewSourceVersion, type DataViewSourceHistoryStatus, type DataViewSourceWriteAttemptStatus} from './query/data-view-source'
+import type {
+  DataViewSourceSnapshot, DataViewSourceAdoptOptions,
+  DataViewSourceVersion, DataViewSourceHistoryStatus, DataViewSourceWriteAttemptStatus,
+} from './query/data-view-source'
 import {DataViewFilterLookup} from './query/filter/data-view-filter-lookup'
 import { DataViewQueryCascadeInputs } from './strategies/cascade/query-cascade-inputs'
 import { DataViewFilterLocal } from './query/filter/data-view-filter-local'
 import type { DataViewFilterTree } from './query/filter/data-view-filter-contract'
 import { RequestState } from './types'
-import { TreeManager } from './node-tree/tree-manager'
-import type { DataTable, DataTableQuerySaveRuleGroup } from './data-table'
+import type { TreeManager } from './node-tree/tree-manager'
+import type { DataTable } from './data-table'
 import type { DataSet } from './dataset'
 import type { CrudService } from './strategies/crud/crud-service'
 import type { DataValidator } from './validation/validation'
-import { Logger, toErrorMessage, toError, isRecord } from '@spark-appworks/spark-utils'
+import { Logger, toErrorMessage, toError } from '@spark-appworks/spark-utils'
 import { createEventEmitter } from './core/event-emitter'
-import { DataFieldMember, type DataFieldMemberEdit, type DataFieldMemberRef } from './core/data-field-member'
+import type { DataFieldMemberEdit, DataFieldMemberRef } from './core/data-field-member'
 import { isDataRow } from './core/data-row-guards'
-import { hasConfirmedFileDeletion, saveRecoveryDigest } from './core/save-recovery-evidence'
 import { assertNoSeparator } from './core/utils'
 import { CrudDelegate } from './strategies/crud/crud-delegate'
 import { CascadeDelegate } from './strategies/cascade/cascade-delegate'
@@ -58,27 +58,33 @@ import { PrimaryKeyDelegate } from './strategies/primary-key-delegate'
 import { ComputedColumnDelegate } from './strategies/computed-column-delegate'
 import { DirtyTrackingDelegate } from './strategies/crud/dirty-tracking-delegate'
 import { AggregateDelegate } from './strategies/aggregate-delegate'
+import { SourceLifecycleDelegate } from './strategies/query/source-lifecycle-delegate'
+import { OptionQueryDelegate } from './strategies/query/option-query-delegate'
+import { LocalFilterDelegate } from './strategies/query/local-filter-delegate'
+import { TreeDelegate } from './strategies/tree/tree-delegate'
+import { EditingRowsDelegate } from './strategies/editing/editing-rows-delegate'
+import { QueryFieldAccessDelegate } from './strategies/query/field-access-delegate'
+import { QueryReadResultDelegate } from './strategies/query/read-result-delegate'
+import { NewRowDelegate } from './strategies/query/new-row-delegate'
+import { QuerySaveDelegate } from './strategies/query-save/query-save-delegate'
+import { QuerySaveDispatchDelegate } from './strategies/query-save/query-save-dispatch-delegate'
 import type { RowDiff, SaveChangesData } from './strategies/crud/dirty-tracking-delegate'
 
-import { DENIED_FIELD_ACCESS } from './data-view-field-access'
 import type { DataViewActionState, DataViewFieldAccess } from './data-view-field-access'
 import type { DataViewEventMap } from './data-view-events'
 import type {
-  DataViewChildCreateProof, DataViewDomainDispatchCheck, DataViewDomainPreflight, DataViewDomainPreflightInput,
-  DataViewDomainReferenceGroup, DataViewIdentityCreateOptions, DataViewOptionQueryOptions, DataViewQueryBindingOptions,
-  DataViewQueryExecutor, DataViewQueryIdentity, DataViewQueryResult, DataViewQueryRow, DataViewQuerySaveAcceptance,
-  DataViewQuerySaveCapture, DataViewQuerySaveChange, DataViewQuerySavePreview,
-  DataViewQuerySaveRecovery, DataViewQuerySaveRecoveryEntry, DataViewQuerySaveRecoveryIdentity,
-  DataViewQuerySaveRow, DataViewQuerySaveTarget,
-  DataViewQuerySaveValidationInput, DataViewRefreshRequest, DataViewResourceIdentity, DataViewSaveDispatchState,
+  DataViewDomainPreflight, DataViewDomainPreflightInput,
+  DataViewOptionQueryOptions, DataViewQueryBindingOptions,
+  DataViewQueryExecutor, DataViewQueryIdentity, DataViewQueryResult, DataViewQueryRow,
+  DataViewQuerySaveTarget,
+  DataViewQuerySaveValidationInput, DataViewRefreshRequest, DataViewResourceIdentity,
 } from './data-view-query-save-types'
 import { sameQueryReplacementValue } from './data-view-query-replacement'
 import {
   dataRowFromPartial, dataViewRowFromRecord, normalizeServerRowsData, withoutPermissionWireFields,
 } from './data-view-rows'
-import { REQUEST_SUPERSEDED_MESSAGE } from './data-view-runtime-messages'
 import { DataViewUnsavedChangesError } from './data-view-unsaved-changes-error'
-import type { DataSetSaveResolution, DataViewSaveResolution } from './data-view-save-resolution'
+import type { DataSetSaveResolution } from './data-view-save-resolution'
 import type {
   DataViewChildRowInput, DataViewNewRowIdentity, DataViewRecomputeColumnsOptions, DataViewServerRowsPayload,
 } from './data-view-public-types'
@@ -245,15 +251,6 @@ rows: DataRow[] = []
   /** 与当前 rows 同一次查询登记的后端最终权限事实。 */
 
   #queryExecutor: DataViewQueryExecutor | undefined
-  /** 后发的同视图引用预检使旧票据失效，不能同时派发相同变更。 */
-  #domainSaveRevision = 0
-  #unconfirmedQuerySave: DataViewQuerySaveCapture | undefined
-  /** 将首次提交失败和最近核验诊断归到同一原捕获。 */
-  #unconfirmedQuerySaveFailure: Readonly<{ original: Error; latest: Error }> | undefined
-  /** 已返回回执但未接纳，且来源未提供原提交核验；只阻止重放，不推断远端未应用。 */
-  #unconfirmedQuerySaveUnverifiable = false
-  /** 原始实际派发批，保留上下文集合及次序；不同调用即使共用错误对象也不合批。 */
-  #unconfirmedQuerySaveBatch: ReadonlyArray<{view: DataView; capture: DataViewQuerySaveCapture}> | undefined
   /**
    * 本次查询结果接纳前的业务校验，可异步补查必要关联；不替换查询owner、结果或权限。
    * 抛错使本次请求失败并保留旧结果；校验期间若被新查询替代，旧结果及错误均不接纳。
@@ -267,9 +264,6 @@ rows: DataRow[] = []
   #queryResultRefreshIdentity: string | undefined
   #computedQueryToken: object | undefined
   #queryOriginalRows = new WeakMap<DataRow, DataViewQueryRow>()
-  /** 显式身份新增在保存回执前不得被owner换成其他主键。 */
-  readonly #explicitNewRowIds = new Set<string | number>()
-  readonly #childCreateParents = new Map<string | number, DataViewChildCreateProof>()
   #ingestingQueryResult = false
 
   /**
@@ -349,37 +343,37 @@ rows: DataRow[] = []
    * @returns 原文及本地基线版本；不存在的远端以content:null表达。
    * @throws 无显式来源适配、身份失效或远端读取失败时拒绝。
    */
-  async previewSource(): Promise<DataViewSourceSnapshot> {return this.sourceLifecycle().preview()}
+  async previewSource(): Promise<DataViewSourceSnapshot> { return this.sourceLifecycleDelegate.preview() }
 
   /** 列出原查询来源的真实历史版本，不读取业务行或改变当前草稿；来源须显式提供历史能力。 */
-  async listSourceVersions(): Promise<readonly DataViewSourceVersion[]> {return this.sourceLifecycle().listVersions()}
+  async listSourceVersions(): Promise<readonly DataViewSourceVersion[]> { return this.sourceLifecycleDelegate.listVersions() }
 
   /** 按存储版本身份预览历史原文；内容不替代当前查询结果，恢复须转为定义视图的变更再保存。 */
-  async previewSourceVersion(version: string | number): Promise<string> {return this.sourceLifecycle().previewVersion(version)}
+  async previewSourceVersion(version: string | number): Promise<string> { return this.sourceLifecycleDelegate.previewVersion(version) }
 
   /** 读取原来源适配器持有的快照提交状态；scope、文本和文件适配器状态不暴露给页面。 */
-  getSourceHistoryStatus(): DataViewSourceHistoryStatus {return this.sourceLifecycle().historyStatus()}
+  getSourceHistoryStatus(): DataViewSourceHistoryStatus { return this.sourceLifecycleDelegate.historyStatus() }
 
   /** 只读核验来源适配器捕获的原快照attempt；不提交、清理或覆盖当前DataView草稿。 */
   async verifySourceHistoryAttempt(): Promise<DataViewSourceHistoryStatus> {
-    return this.sourceLifecycle().verifyHistoryAttempt()
+    return this.sourceLifecycleDelegate.verifyHistoryAttempt()
   }
 
   /** 历史回执已被页面业务接收后清除适配器待交付标记；不影响来源版本本身。 */
-  acknowledgeSourceHistoryAttempt(): void {this.sourceLifecycle().acknowledgeHistoryAttempt()}
+  acknowledgeSourceHistoryAttempt(): void { this.sourceLifecycleDelegate.acknowledgeHistoryAttempt() }
 
   /** 核验由同一DataSet文件来源适配器持有的正文保存attempt；不会重放原上传。 */
-  async verifySourceWriteAttempt(): Promise<DataViewSourceWriteAttemptStatus> {return this.sourceLifecycle().verifyWriteAttempt()}
+  async verifySourceWriteAttempt(): Promise<DataViewSourceWriteAttemptStatus> { return this.sourceLifecycleDelegate.verifyWriteAttempt() }
 
   /** 用户显式执行来源声明支持的同目标同正文补偿；未核实 attempt 或非working replacement会拒绝。 */
-  async retrySourceWriteAttempt(): Promise<DataViewSourceWriteAttemptStatus> {return this.sourceLifecycle().retryWriteAttempt()}
+  async retrySourceWriteAttempt(): Promise<DataViewSourceWriteAttemptStatus> { return this.sourceLifecycleDelegate.retryWriteAttempt() }
 
   /** 领域结果交付完成后消费已核验的正文保存适配器attempt。 */
-  acknowledgeSourceWriteAttempt(): void {this.sourceLifecycle().acknowledgeWriteAttempt()}
+  acknowledgeSourceWriteAttempt(): void { this.sourceLifecycleDelegate.acknowledgeWriteAttempt() }
 
   /** 为已保存且同源视图均干净的资源创建快照并返回适配器回执；异步编辑、来源切换或释放均拒绝旧操作。 */
   async createSourceVersion(onAttempt?: (attempt: DataViewSourceHistoryStatus) => void): Promise<DataViewSourceHistoryStatus> {
-    return this.sourceLifecycle().createVersion(onAttempt)
+    return this.sourceLifecycleDelegate.createVersion(onAttempt)
   }
 
   /**
@@ -390,17 +384,7 @@ rows: DataRow[] = []
    * @throws 远端变化、读取失败、其他草稿、身份或异步状态改变时保留本地修改并拒绝。
    */
   async adoptSource(snapshot: DataViewSourceSnapshot, options: DataViewSourceAdoptOptions = {}): Promise<void> {
-    await this.sourceLifecycle().adopt(snapshot, options)
-  }
-
-  private sourceLifecycle(): DataViewSource {
-    const adapter = this.#queryExecutor?.source
-    if (!adapter) throw new Error('DATA_VIEW_SOURCE_UNSUPPORTED: 查询资源未提供来源生命周期')
-    return new DataViewSource(this, adapter, view => {
-      view.checkDestroyed()
-      view.queryIdentity()
-      if (view.#queryExecutor?.source !== adapter) throw new Error('DATA_VIEW_SOURCE_IDENTITY: 视图来源适配不一致')
-    })
+    await this.sourceLifecycleDelegate.adopt(snapshot, options)
   }
 
   /**
@@ -408,133 +392,7 @@ rows: DataRow[] = []
    * @throws 来源声明只允许原绑定实例时在捕获输入及查询前拒绝；选项结果不完整或不可读时拒绝。
    */
   async queryOptionRows(options: DataViewOptionQueryOptions): Promise<DataRow[]> {
-    this.checkDestroyed()
-    this.assertDerivedQueryAllowed('options')
-    const table = this._dataTable
-    const dataSet = table?.dataSet
-    const executor = this.#queryExecutor
-    if (!table || !dataSet || dataSet.destroyed || (!executor && !this._isLocalConfiguration())) {
-      throw new Error('DATA_VIEW_OPTIONS_UNBOUND: 选项查询需要存活的正式模型查询绑定')
-    }
-    const identity = executor ? this.queryIdentity() : undefined
-    const fields = [...options.fields]
-    if (fields.length === 0 || fields.some(field => typeof field !== 'string' || !field
-      || field === '_pk' || field.startsWith('lingma_sys_'))
-      || new Set(fields).size !== fields.length) {
-      throw new Error('DATA_VIEW_OPTIONS_FIELDS: 必须指定非空且唯一的输出字段')
-    }
-    const declared = new Set(this.columns.map(column => column.name))
-    for (const field of fields) {
-      if (!declared.has(field)) throw new Error(`DATA_VIEW_OPTIONS_FIELD: 字段未声明或未投影 ${field}`)
-    }
-    const config = structuredClone(this.toJson())
-    const memberFields = [config.treeConfig?.parentIdField, config.treeConfig?.orderField]
-      .filter((field): field is DataFieldMemberRef => typeof field === 'object')
-    const scalarFields = new Set([...this.effectivePkFields, ...(Array.isArray(config.valueField) ? config.valueField : config.valueField === undefined ? [] : [config.valueField]),
-      ...(config.labelField === undefined ? [] : [config.labelField]),
-      ...(config.treeConfig?[config.treeConfig.idField??this.primaryKey,config.treeConfig.textField??config.labelField??'label']:[])])
-    const optionFilter = this._mergeRemoteFilters(config.filterExpression, options.filter)
-    const computedDefinition = this._optionContextSignature(this._computedDelegate.context)
-    const computedContext = structuredClone(this._computedDelegate.context)
-    const mergedContext = structuredClone({ ...config.queryContext, ...options.context })
-    const tableDefinition = JSON.stringify({ modelBinding: table.modelBinding, columns: table.columns })
-    const configDefinition = JSON.stringify(config)
-    const requestId = this.currentLoadRequestId
-    const primaryKey = this.primaryKey
-    const isCurrent = () => !this.destroyed && !dataSet.destroyed && this._dataTable === table
-      && this.#queryExecutor === executor && this.currentLoadRequestId === requestId
-      && this.primaryKey === primaryKey && JSON.stringify(this.toJson()) === configDefinition
-      && this._optionContextSignature(this._computedDelegate.context) === computedDefinition
-      && JSON.stringify({ modelBinding: table.modelBinding, columns: table.columns }) === tableDefinition
-      && (identity === undefined || (this.queryIdentity().scenarioId === identity.scenarioId
-      && this.queryIdentity().metaName === identity.metaName))
-    const temporary = DataView.fromJson({ ...config, rows: [] }, this.tableName, this.viewId)
-    try {
-      temporary._attachOptionQueryTable(table, primaryKey)
-      temporary._computedDelegate.setContext(computedContext)
-      temporary.autoCurrentFirst = false
-      temporary.autoSelectFirst = false
-      temporary.treeMode = 'flat'
-      if (executor) {
-        temporary.bindQueryExecutor({ localAggregates: executor.localAggregates !== false,
-          executeQuery: (_view, params) => executor.executeQuery(this, params) },
-          this.#resourceIdentity ? {resource: this.#resourceIdentity} : undefined)
-        const result = await temporary.loadFromServer({ pagination: 'paged', page: 1, allPages: true, treeMode: 'flat',
-          ...(optionFilter === undefined ? {} : { filter: optionFilter }),
-          context: mergedContext })
-        if (!result.success || temporary.total !== temporary.rows.length) {
-          throw new Error('DATA_VIEW_OPTIONS_INCOMPLETE: 选项查询未返回完整结果')
-        }
-      } else {
-        const parsed = optionFilter === undefined ? undefined : DataViewFilter.parse(optionFilter)
-        if (parsed && !parsed.ok) throw new Error(parsed.issues.map(issue => issue.message).join('; '))
-        temporary._replaceLocalFilterRows(temporary._filteredLocalRows(parsed?.value, mergedContext))
-      }
-      if (!isCurrent()) throw new Error('DATA_VIEW_OPTIONS_STALE: 选项来源已改变')
-      return temporary.rows.map(row => {
-        const option: DataRow = {}
-        for (const field of fields) {
-          if (!Object.hasOwn(row, field) || temporary.fieldAccess(row, field).read !== 'visible') {
-            throw new Error(`DATA_VIEW_OPTIONS_FIELD: 字段缺失或不可读 ${field}`)
-          }
-          const value = row[field]
-          const members = memberFields.filter(member => member.field === field)
-          for (const member of members) DataTreeField.read(row, member)
-          if (value !== null && typeof value !== 'string' && typeof value !== 'boolean'
-            && !(typeof value === 'number' && Number.isFinite(value))
-            && (members.length === 0 || scalarFields.has(field))) {
-            throw new Error(`DATA_VIEW_OPTIONS_VALUE: 字段不是标量 ${field}`)
-          }
-          Object.defineProperty(option, field, { value: members.length ? structuredClone(value) : value, enumerable: true, writable: true, configurable: true })
-        }
-        return option
-      })
-    } finally {
-      temporary.destroy()
-    }
-  }
-
-  private _attachOptionQueryTable(table: DataTable, primaryKey: string): void {
-    this._dataTable = table
-    this._rebuildColumnMap()
-    if (primaryKey !== '_pk') this._primaryKeyDelegate.primaryKey = primaryKey
-    this._primaryKeyDelegate.ensurePkColumn()
-    this._computedDelegate.invalidateCache()
-    this._computedDelegate.syncFromConfig()
-  }
-
-  private _optionContextSignature(context: unknown): string {
-    const seen = new Set<object>()
-    const visit = (value: unknown): void => {
-      if (value === null || typeof value === 'string' || typeof value === 'boolean') return
-      if (typeof value === 'number' && Number.isFinite(value)) return
-      if (typeof value !== 'object' || seen.has(value)
-        || (Object.getPrototypeOf(value) !== Object.prototype && !Array.isArray(value))) {
-        throw new Error('DATA_VIEW_OPTIONS_CONTEXT: 计算上下文必须是可比较的 JSON 值')
-      }
-      seen.add(value)
-      if (Array.isArray(value)) {
-        if (Reflect.ownKeys(value).some(key => key !== 'length' && (typeof key !== 'string'
-          || !/^(0|[1-9]\d*)$/.test(key)))) {
-          throw new Error('DATA_VIEW_OPTIONS_CONTEXT: 计算上下文数组不能有附加字段')
-        }
-        for (let index = 0; index < value.length; index++) {
-          if (!Object.hasOwn(value, index)) throw new Error('DATA_VIEW_OPTIONS_CONTEXT: 计算上下文数组不能有空位')
-          visit(value[index])
-        }
-      } else {
-        for (const key of Reflect.ownKeys(value)) {
-          const descriptor = Object.getOwnPropertyDescriptor(value, key)
-          if (typeof key !== 'string' || !descriptor?.enumerable || !('value' in descriptor)) {
-            throw new Error('DATA_VIEW_OPTIONS_CONTEXT: 计算上下文不能有隐藏字段')
-          }
-          visit(descriptor.value)
-        }
-      }
-      seen.delete(value)
-    }
-    visit(context)
-    return JSON.stringify(context)
+    return this.optionQueryDelegate.queryOptionRows(options)
   }
 
   /**
@@ -545,119 +403,32 @@ rows: DataRow[] = []
    * @returns 该字段对当前查询新行的只读呈现/写入合同；未知或不可写字段返回拒绝结果。
    */
   newRowFieldAccess(field: string): DataViewFieldAccess {
-    if (this._resultStale) return DENIED_FIELD_ACCESS
-    const context = this.currentQueryResult()
-    if (!context || context.resultPrimaryKey === '' || context.prepareNewRow === undefined || this.queryParentPendingCreate()) {
-      return DENIED_FIELD_ACCESS
-    }
-    return this.queryNewRowFieldAccess(context, field)
+    return this.queryFieldAccessDelegate.newRowFieldAccess(field)
   }
 
 
   /** 当前有效查询owner是否明确支持独立正式身份新增；本地配置/数组视图返回 false。 */
   get supportsExplicitIdentityCreate(): boolean {
-    const context = this.currentQueryResult()
-    const keyField = context?.resultPrimaryKey
-    return context !== undefined && keyField !== undefined && keyField !== '' && !this._resultStale
-      && context.prepareNewRowWithIdentity !== undefined && this.effectivePkFields.includes(keyField)
+    return this.queryFieldAccessDelegate.supportsExplicitIdentityCreate()
   }
 
   /** 当前正式查询是否声明了结果主键；显式主键不得绕过 DataView identity API 或由外层批量 CRUD 直写。 */
   get requiresExplicitIdentitySubmission(): boolean {
-    const context = this.currentQueryResult()
-    return context !== undefined && !this._resultStale && context.resultPrimaryKey !== undefined
-      && context.resultPrimaryKey !== '' && this.effectivePkFields.includes(context.resultPrimaryKey)
+    return this.queryFieldAccessDelegate.requiresExplicitIdentitySubmission()
   }
 
   /** 返回字段双通道呈现；本视图新增草稿按当次新增可用性编辑声明字段，既有行仍消费原字段权限。查询失效暂停写入。 */
   fieldAccess(row: DataRow | null, field: string): DataViewFieldAccess {
-    const context = this.currentQueryResult()
-    if (!context && row && this._isLocalConfiguration()) {
-      const column = this.getColumn(field)
-      const key = this.getPkKey(row)
-      if (!column || key === undefined || !this.getEditingRow(key)) return DENIED_FIELD_ACCESS
-      // 文件所属配置草稿通过相同字段绑定编辑；此分支没有远端身份或保存权限。
-      const editable = this.commitMode === 'staged' && !this.effectivePkFields.includes(field)
-        && !column.isComputed && column.computeExpression === undefined
-      const required = column.required ?? column.allowDBNull === false
-      return {read: 'visible', write: editable ? 'allowed' : 'denied', required,
-        component: editable ? 'editable' : 'readonly', writeMode: editable ? required ? 'required' : 'editable' : 'readonly'}
-    }
-    if (!context || !row) return DENIED_FIELD_ACCESS
-    if (this.isPendingQueryCreation(row,context)) {
-      const key = this.getPkKey(row), child = key === undefined ? undefined : this.#childCreateParents.get(key)
-      if (child) {
-        if (child.context !== context) return DENIED_FIELD_ACCESS
-        const access = this.queryNewRowFieldAccess(context, field, child.parentKey)
-        return field === child.foreignKey ? {...access, write: 'denied', writeMode: 'readonly',
-          component: access.read === 'invisible' ? 'hidden' : 'readonly'} : access
-      }
-      return this.queryNewRowFieldAccess(context, field)
-    }
-    if (context.columns !== undefined && !this.getColumn(field)) return DENIED_FIELD_ACCESS
-    if (this._computedDelegate.isConfigured(field)) {
-      const read = this.#computedQueryToken && this._computedDelegate.configuredReadAccess(row, field, this.#computedQueryToken)
-        ? 'visible' : 'invisible'
-      return { ...DENIED_FIELD_ACCESS, read, component: read === 'visible' ? 'readonly' : 'hidden' }
-    }
-    if (this.primaryKey === '') {
-      const original = this.rows.includes(row) ? this.#queryOriginalRows.get(row) : undefined
-      const read = original ? context.readFieldAccess(original, field) : 'invisible'
-      return { ...DENIED_FIELD_ACCESS, read, component: read === 'invisible' ? 'hidden' : 'readonly' }
-    }
-    const access = context.fieldAccess(context.rowKey(row), field)
-    if (!this._resultStale && this.getColumn(field)?.immutable !== true) return access
-    return { ...access, write: 'denied', writeMode: 'readonly',
-      component: access.read === 'invisible' ? 'hidden' : 'readonly' }
+    return this.queryFieldAccessDelegate.fieldAccess(row, field)
   }
 
   private queryNewRowColumn(context: DataViewQueryResult, field: string): DataColumn | undefined {
-    if (this.newRowFields === undefined) return this.getColumn(field)
-    if (!this.newRowFields.includes(field) || !context.newRowFieldAccess) return undefined
-    return this.getColumn(field) ?? this._dataTable?.columns.find(column => column.name === field)
-  }
-
-  private queryNewRowFieldAccess(context: DataViewQueryResult, field: string, parentKey?: unknown): DataViewFieldAccess {
-    const column = parentKey === undefined ? this.queryNewRowColumn(context, field) : this.getColumn(field)
-    if (!column || this._computedDelegate.isConfigured(field) || column.isComputed) return DENIED_FIELD_ACCESS
-    // 新行只呈现正式查询新增输入；查询身份或输入变化时不得借用旧权限。
-    const sameQueryInputs = this.#queryResultRefreshIdentity === this.refreshIdentity()
-    const editable = sameQueryInputs && !this._resultStale
-      && (parentKey === undefined ? context.addActionState(!this._resultStale)
-        : context.createChildActionState(parentKey, !this._resultStale)) === 'enabled'
-      && !this.effectivePkFields.includes(field) && !column.autoIncrement && context.isFieldReadOnly?.(field) !== true
-    const required = column.required ?? column.allowDBNull === false
-    const owned = parentKey === undefined ? context.newRowFieldAccess?.(field)
-      : {...context.fieldAccess(parentKey, field), read: 'visible' as const}
-    if (owned) {
-      const writable = editable && owned.write === 'allowed'
-      const requiredInput = required || owned.required
-      return {...owned, required: requiredInput, write: writable ? 'allowed' : 'denied',
-        component: owned.read === 'invisible' ? 'hidden' : writable ? 'editable' : 'readonly',
-        writeMode: writable ? requiredInput ? 'required' : 'editable' : 'readonly'}
-    }
-    return {read: 'visible', write: editable ? 'allowed' : 'denied', required,
-      component: editable ? 'editable' : 'readonly', writeMode: editable ? required ? 'required' : 'editable' : 'readonly'}
-  }
-
-  /** 当前视图中确实尚未进入正式查询结果的本地新增，不以缺失行权限推导。 */
-  private isPendingQueryCreation(row:DataRow,context:DataViewQueryResult): boolean {
-    const key=this.getPkKey(row)
-    return key!==undefined&&this.dirtyTrackingDelegate.pendingCreateIds.has(key)&&this.getRowById(key)!==null
-      &&!context.rows.some(original=>context.rowKey(original)===key)
+    return this.queryFieldAccessDelegate.queryNewRowColumn(context, field)
   }
 
   /** @internal Configured calculations consume only fields visible in this view's current query. */
   computedInputIsVisible(row: DataRow, field: string): boolean {
-    const context = this.currentQueryResult()
-    if (!context || !this.columns.some(column => column.name === field && !column.computeExpression && !column.isComputed)) return false
-    if (!Object.hasOwn(row, field)) return false
-    if (this.primaryKey === '') {
-      const original = this.#queryOriginalRows.get(row)
-      return original !== undefined && context.readFieldAccess(original, field) === 'visible'
-    }
-    const key = context.rowKey(row)
-    return context.fieldAccess(key, field).read === 'visible'
+    return this.queryFieldAccessDelegate.computedInputIsVisible(row, field)
   }
 
   /** @internal Independent generation token for computed reads; never exposes the query owner context. */
@@ -665,65 +436,40 @@ rows: DataRow[] = []
 
   /** 新增呈现来自原查询模型权限，旧结果期间只保留展示。 */
   addActionState(available = true): DataViewActionState {
-    return this.currentQueryResult()?.addActionState(available && !this._resultStale && !this.queryParentPendingCreate()) ?? 'hidden'
+    return this.queryFieldAccessDelegate.addActionState(available)
   }
 
   /** 本视图待新增草稿沿同次A，其余记录沿E；只控制呈现，不授予保存权限。 */
   editActionState(row: DataRow | null, available = true): DataViewActionState {
-    const context = this.currentQueryResult()
-    if(context&&row&&this.isPendingQueryCreation(row,context))return this.addActionState(available&&this.#queryResultRefreshIdentity===this.refreshIdentity())
-    return context && row ? context.editActionState(context.rowKey(row), available && !this._resultStale) : 'disabled'
+    return this.queryFieldAccessDelegate.editActionState(row, available)
   }
 
   /** 删除呈现消费后端行权限。 */
   deleteActionState(row: DataRow | null, available = true): DataViewActionState {
-    const context = this.currentQueryResult()
-    return context && row ? context.deleteActionState(context.rowKey(row), available && !this._resultStale && this.allowDelete) : 'disabled'
+    return this.queryFieldAccessDelegate.deleteActionState(row, available)
   }
 
   /** 树行新增子行呈现消费后端 c，不由模型新增权限推测。 */
   createChildActionState(row: DataRow | null, available = true): DataViewActionState {
-    const context = this.currentQueryResult()
-    return context && row ? context.createChildActionState(context.rowKey(row), available && !this._resultStale) : 'disabled'
+    return this.queryFieldAccessDelegate.createChildActionState(row, available)
   }
 
   /** 查看只消费已登记返回行的身份。 */
   viewActionState(row: DataRow | null, available = true): DataViewActionState {
-    const context = this.currentQueryResult()
-    return context && row ? context.viewActionState(context.rowKey(row), available) : 'disabled'
+    return this.queryFieldAccessDelegate.viewActionState(row, available)
   }
 
   private queryIdentity(resource: DataViewResourceIdentity | undefined = this.#resourceIdentity): DataViewQueryIdentity {
-    const scenarioId = this.dataSet?.scenarioId
-    const table = this._dataTable
-    if (resource) {
-      if (!scenarioId || !table || table.modelBinding || !resource.resourceId.trim() || !resource.resourceType.trim()
-        || table.resourceId !== resource.resourceId || table.resourceType !== resource.resourceType) {
-        throw new Error('DATA_VIEW_QUERY_IDENTITY: 资源身份缺失、变化或与正式模型混用')
-      }
-      return {scenarioId, metaName: table.tableName, resource: {...resource}}
-    }
-    const metaName = table?.modelBinding?.modelName
-    if (!scenarioId || !metaName) throw new Error('DATA_VIEW_QUERY_IDENTITY: 查询必须绑定明确场景与模型')
-    return { scenarioId, metaName }
+    return this.queryReadResultDelegate.queryIdentity(resource)
   }
 
   private currentQueryResult(): DataViewQueryResult | undefined {
-    this.checkDestroyed()
-    this.#parentResultGuard?.()
-    this.#queryResult?.assertIdentity(this.queryIdentity())
-    return this.#queryResult
+    return this.queryReadResultDelegate.currentQueryResult()
   }
 
   /** 从本次已加载结果读取当前父行的正式子结果；不按业务主键回找，不发起第二次查询。 */
   readChildResult(modelName: string): DataViewQueryResult {
-    if (this._resultStale || this.requestState !== RequestState.Loaded
-      || this.#queryResultRefreshIdentity !== this.refreshIdentity()) throw new Error('DATA_VIEW_READ_RESULT: 父结果尚未加载或已失效')
-    const context = this.currentQueryResult()
-    if (!context?.childResult) throw new Error('DATA_VIEW_CHILD_RESULT: 当前结果没有正式子集合')
-    const parent = this.currentRow === null ? null : this.#queryOriginalRows.get(this.currentRow)
-    if (parent === undefined) throw new Error('DATA_VIEW_CHILD_PARENT: 当前父行不是本次查询行')
-    return context.childResult(parent, modelName)
+    return this.queryReadResultDelegate.readChildResult(modelName)
   }
 
   /** 捕获当前父行与原结果代次；仅保存引用和校验器，不复制业务行或权限。 */
@@ -737,22 +483,17 @@ rows: DataRow[] = []
     /** 复核当前父行、查询代次、结果与执行域仍然一致。 */
     assertCurrent: () => void
   }> {
-    const result = this.readChildResult(modelName), parentRow = this.currentRow
-    const version = this.currentLoadRequestId, context = this.#queryResult
-    return {result, parentRow, version, assertCurrent: () => {
-      if (this.destroyed || this.currentLoadRequestId !== version || this.#queryResult !== context
-        || this.currentRow !== parentRow || this.readChildResult(modelName) !== result) throw new Error('DATA_VIEW_PARENT_STALE: 父结果或当前行已变化')
-    }}
+    return this.queryReadResultDelegate.captureChildResult(modelName)
   }
 
   /** 当前查询结果的语义；未查询的视图不声明结果种类。 */
-  get resultKind(): DataViewQueryResult['resultKind'] { return this.currentQueryResult()?.resultKind }
+  get resultKind(): DataViewQueryResult['resultKind'] { return this.queryReadResultDelegate.resultKind() }
   /** 来源是否明确报告总数；false表示未知，undefined表示结果未声明此能力。 */
-  get countReported(): boolean | undefined { return this.currentQueryResult()?.countReported }
+  get countReported(): boolean | undefined { return this.queryReadResultDelegate.countReported() }
   /** 当次原查询结果已确认的下一页状态，不另外维护分页真源。 */
-  get nextPageAvailable(): boolean | undefined { return this.currentQueryResult()?.nextPageAvailable }
+  get nextPageAvailable(): boolean | undefined { return this.queryReadResultDelegate.nextPageAvailable() }
   /** 来源报告的实际键，仅作结果信息，不授予实体操作身份。 */
-  get reportedPrimaryKey(): string | undefined { return this.currentQueryResult()?.reportedPrimaryKey }
+  get reportedPrimaryKey(): string | undefined { return this.queryReadResultDelegate.reportedPrimaryKey() }
 
   /**
    * 捕获当前已加载的正式查询结果身份，包含空结果；不复制行、权限或查询凭据。
@@ -760,19 +501,7 @@ rows: DataRow[] = []
    * @remarks 仅证明查询身份，字段读取仍须消费fieldAccess或captureReadRow。
    */
   captureReadResult(): () => void {
-    const table = this._dataTable, dataSet = this.dataSet, version = this.currentLoadRequestId
-    const identity = this.refreshIdentity(), context = this.currentQueryResult()
-    const assertCurrent = () => {
-      this.checkDestroyed()
-      if (!context || !table || !dataSet || dataSet.destroyed || table.getView(this.viewId) !== this
-        || this._resultStale || this.requestState !== RequestState.Loaded || this.currentLoadRequestId !== version
-        || this._dataTable !== table || this.dataSet !== dataSet || this.refreshIdentity() !== identity
-        || this.#queryResultRefreshIdentity !== identity || this.currentQueryResult() !== context) {
-        throw new Error('DATA_VIEW_READ_RESULT: 原正式查询结果已失效')
-      }
-    }
-    assertCurrent()
-    return assertCurrent
+    return this.queryReadResultDelegate.captureReadResult()
   }
 
   /**
@@ -782,27 +511,7 @@ rows: DataRow[] = []
    * @returns 同步复核原查询/行/字段的函数，查询、作用域或原值变化时拒绝。
    */
   captureReadRow(row: DataRow, fields: readonly string[]): () => void {
-    const context=this.currentQueryResult(),original=this.#queryOriginalRows.get(row),table=this._dataTable,dataSet=this.dataSet
-    const requested=[...fields],identity=this.refreshIdentity()
-    if(!context||!original||!requested.length||new Set(requested).size!==requested.length)throw new Error('DATA_VIEW_READ_ROW: 缺少唯一原查询行或字段')
-    const assertScope=()=>{
-      this.checkDestroyed()
-      if(this._resultStale||this.requestState!==RequestState.Loaded||this.currentQueryResult()!==context
-        ||this.#queryResultRefreshIdentity!==identity||this.refreshIdentity()!==identity||this._dataTable!==table||this.dataSet!==dataSet
-        ||!this.rows.includes(row)||this.#queryOriginalRows.get(row)!==original)throw new Error('DATA_VIEW_READ_ROW: 原查询身份或行已变化')
-    }
-    const assertFields=()=>{
-      if(requested.some(field=>field==='_pk'||field.startsWith('lingma_sys_')||!this.getColumn(field)||this.computedColumnNames.has(field)
-        ||this.fieldAccess(row,field).read!=='visible'))throw new Error('DATA_VIEW_READ_ROW: 原正式字段不可读')
-    }
-    assertScope();assertFields()
-    const values=structuredClone(requested.map(field=>original[field])),presence=requested.map(field=>Object.hasOwn(original,field))
-    const assertCurrent=()=>{
-      assertScope();assertFields()
-      if(requested.some((field,index)=>Object.hasOwn(row,field)!==presence[index]||Object.hasOwn(original,field)!==presence[index]
-        ||!sameQueryReplacementValue(row[field],values[index])||!sameQueryReplacementValue(original[field],values[index])))throw new Error('DATA_VIEW_READ_ROW: 原正式字段已变化')
-    }
-    assertCurrent();return assertCurrent
+    return this.queryReadResultDelegate.captureReadRow(row, fields)
   }
 
   /**
@@ -811,18 +520,7 @@ rows: DataRow[] = []
    * 本地配置视图可以直接读取；此方法不授予保存权限，也不执行查询或序列化设计配置。
    */
   readSnapshot(): {fields: string[]; rows: DataRow[]; total: number; page: number; pageSize: number; countReported?: boolean; nextPageAvailable?: boolean} {
-    this.checkDestroyed()
-    if (this._resultStale || (!this._isLocalConfiguration() && this.requestState !== RequestState.Loaded)) {
-      throw new Error('DATA_VIEW_READ_RESULT: 尚未取得有效查询结果')
-    }
-    const fields = this.columns.map(column => column.name).filter(name => name !== '_pk' && !name.startsWith('lingma_sys_'))
-    const rows = this.rows.map(row => Object.fromEntries(fields.flatMap(field => {
-      const access = this.fieldAccess(row, field)
-      return access.read === 'visible' ? [[field, row[field]]] : access.read === 'masked' ? [[field, '••••']] : []
-    })))
-    return structuredClone({fields, rows, total: this.total, page: this.page, pageSize: this.pageSize,
-      ...(this.countReported === undefined ? {} : {countReported: this.countReported}),
-      ...(this.nextPageAvailable === undefined ? {} : {nextPageAvailable: this.nextPageAvailable})})
+    return this.queryReadResultDelegate.readSnapshot()
   }
 
   // ─────────────────────────────────────────────
@@ -1061,110 +759,39 @@ sortExpression?: SortExpression
   /** autoLoad 是否来自显式视图配置，而不是类默认值。 */
   autoLoadConfigured = false
 
-  private _shouldApplyStaticLocalFilter(): boolean {
-    const table = this._dataTable
-    if (!table) return false
-    if (this.#queryExecutor !== undefined) return false
-    return table.resourceType === 'static-data' || (table.api?.list === undefined && (this.rows.length > 0 || table.rows.length > 0))
-  }
+  private _shouldApplyStaticLocalFilter(): boolean { return this.localFilterDelegate.shouldApplyStaticLocalFilter() }
 
-  private _shouldApplySynchronousLocalFilter(): boolean {
-    return this._shouldApplyStaticLocalFilter() && !this.queryConfig.filterLookups?.length
-  }
+  private _shouldApplySynchronousLocalFilter(): boolean { return this.localFilterDelegate.shouldApplySynchronousLocalFilter() }
 
   /** Local configuration has no remote model, query owner or CRUD route; it grants no backend permission. */
-  private _isLocalConfiguration(): boolean {
-    const table = this._dataTable
-    return !this.destroyed && table?.dataSet?.destroyed === false && table.resourceType === 'static-data'
-      && table.modelBinding === undefined && this.#queryExecutor === undefined && this.#queryResult === undefined
-      && Object.keys(table.api ?? {}).length === 0 && Object.keys(table.crudConfig ?? {}).length === 0
-  }
+  private _isLocalConfiguration(): boolean { return this.localFilterDelegate.isLocalConfiguration() }
 
   /** 远端数据来源的行是查询结果，不属于配置，序列化时不写出。 */
-  private _holdsRemoteRows(): boolean {
-    const table = this._dataTable
-    if (this.#queryExecutor !== undefined) return true
-    if (table === null || table.resourceType === 'static-data') return false
-    return table.resourceType !== undefined || table.api?.list !== undefined
-  }
+  private _holdsRemoteRows(): boolean { return this.localFilterDelegate.holdsRemoteRows() }
 
-  private _getStaticLocalFilterSourceRows(): DataRow[] {
-    const sourceRows = this._dataTable?.rows ?? this.rows
-    const clonedRows = sourceRows.map(row => ({ ...row }))
-    if (clonedRows.length > 0) this._applyComputedColumns(clonedRows)
-    return clonedRows
-  }
+  private _getAvailableLocalFilterFields(): ReadonlySet<string> { return this.localFilterDelegate.getAvailableLocalFilterFields() }
 
-  private _getAvailableLocalFilterFields(): ReadonlySet<string> {
-    const fields = new Set<string>()
+  private _parseFilter(input: unknown): DataViewFilter { return this.localFilterDelegate.parseFilter(input) }
 
-    if (this._columnMap) {
-      for (const fieldName of this._columnMap.keys()) fields.add(fieldName)
-    }
-
-    const rows = this._getStaticLocalFilterSourceRows()
-    for (const row of rows) {
-      for (const fieldName of Object.keys(row)) fields.add(fieldName)
-    }
-
-    return fields
-  }
-
-  private _assertKnownFilterFieldExists(fieldName: string): void {
-    if ((this._columnMap?.size ?? 0) === 0) return
-    if (this.getColumn(fieldName) !== undefined) return
-    // 远端过滤由服务端执行，可引用不输出的资源字段；改名字段无法确定服务端名称，仍拒绝。
-    if (this.fieldProjection.some(field => !field.output && field.source === 'resource'
-      && field.viewField === fieldName && field.resourceField === fieldName)) return
-    throw new Error(`过滤表达式引用了不存在的字段 "${fieldName}"`)
-  }
-
-  private _parseFilter(input: unknown): DataViewFilter {
-    const result = DataViewFilter.parse(input)
-    if (!result.ok) throw new Error(result.issues.map(issue => `${issue.path}: ${issue.message}`).join('\n'))
-    return result.value
-  }
-
-  private _validateRemoteFilterFields(tree: DataViewFilterTree): void {
-    if ('logic' in tree) tree.filters.forEach(child => this._validateRemoteFilterFields(child))
-    else this._assertKnownFilterFieldExists(tree.field)
-  }
+  private _validateRemoteFilterFields(tree: DataViewFilterTree): void { this.localFilterDelegate.validateRemoteFilterFields(tree) }
 
   private _isSameFilterExpression(left: DataViewFilterTree | undefined, right: DataViewFilterTree | undefined): boolean {
-    return left === right || JSON.stringify(left) === JSON.stringify(right)
+    return this.localFilterDelegate.isSameFilterExpression(left, right)
   }
 
-  private _createRequestSupersededResult<T = unknown>(): CrudResult<T> {
-    return { success: false, message: REQUEST_SUPERSEDED_MESSAGE }
-  }
+  private _createRequestSupersededResult<T = unknown>(): CrudResult<T> { return this.localFilterDelegate.createRequestSupersededResult() }
 
   private _mergeRemoteFilters(cascadeFilter: DataViewFilterTree | undefined, userFilter: DataViewFilterTree | undefined): DataViewFilterTree | undefined {
-    if (!cascadeFilter) return userFilter
-    if (!userFilter) return cascadeFilter
-    return DataViewFilter.group({ logic: 'and', filters: [cascadeFilter, userFilter] }).toJSON()
+    return this.localFilterDelegate.mergeRemoteFilters(cascadeFilter, userFilter)
   }
 
   private _filteredLocalRows(input: DataViewFilter | undefined, context = this.queryContext): DataRow[] {
-    const sourceRows = this._getStaticLocalFilterSourceRows()
-    const scope = this.appliedScopeFilter
-    const filter = scope && input ? DataViewFilter.group({ logic: 'and', filters: [scope.toJSON(), input.toJSON()] }) : input ?? scope
-    if (filter === undefined) return sourceRows
-    const local = new DataViewFilterLocal(filter.bindInputParams(context))
-    local.validateFields(this._getAvailableLocalFilterFields())
-    return sourceRows.filter(row => local.matches(row))
+    return this.localFilterDelegate.filteredLocalRows(input, context)
   }
 
-  private _replaceLocalFilterRows(rows: DataRow[]): void {
-    this.localMutationDelegate.replaceRows(rows)
-    this.syncTreeManagerFromRows()
-    this.total = rows.length
-  }
+  private _replaceLocalFilterRows(rows: DataRow[]): void { this.localFilterDelegate.replaceLocalFilterRows(rows) }
 
-  private _syncStaticLocalFilterRows(): void {
-    if (!this._shouldApplySynchronousLocalFilter()) return
-    this.assertResultReplacementAllowed()
-    this._replaceLocalFilterRows(this._filteredLocalRows(this.appliedFilter))
-  }
+  private _syncStaticLocalFilterRows(): void { this.localFilterDelegate.syncStaticLocalFilterRows() }
 
   /**
    * 增删改提交模式（默认 `'immediate'`）。
@@ -1440,17 +1067,6 @@ treeManager?: TreeManager | undefined
   /** 整棵 rows 树的 ID → row 缓存（含 nested children） */
   private _rowByIdCache: { ver: number; rows: Map<string | number, DataRow> } = { ver: -1, rows: new Map() }
 
-  /** 编辑态 patch：UI 字段变化先进入这里，apply 后再进入 editRowById / dirtyTracking。 */
-  private _editingPatches = new Map<string | number, Partial<DataRow>>()
-  private _applyingEditingIds = new Map<string | number, {patch: Partial<DataRow>; appliedRow?: DataRow}>()
-
-  private assertEditingApplyIdle(ids?: ReadonlyArray<string | number>): void {
-    if (ids === undefined ? this._applyingEditingIds.size > 0 : ids.some(id => this._applyingEditingIds.has(id))) {
-      throw new Error('DATA_VIEW_EDITING_APPLY_BUSY: 正在应用的编辑不能重复应用或取消')
-    }
-  }
-  /** 首次进入编辑态前的行快照，用于 discard / diff / 诊断。 */
-  private _editingOriginalRows = new Map<string | number, DataRow>()
 
   /** 当前 loadFromServer 请求 ID（用于防止竞态） */
   private currentLoadRequestId = 0
@@ -1473,16 +1089,8 @@ treeManager?: TreeManager | undefined
   /** rowsChanged 防抖窗口内是否需要补发 selection/currentRow 领域事件 */
   private pendingRowsSelectionChanged = false
 
-  private emitEditingChanged(event?: DataViewEditingFieldChangeEvent): void {
-    if (event) this.events.emit('editingFieldChanged', event)
+  private emitEditingChanged(): void {
     this.events.emit('editingChanged')
-  }
-
-  private clearEditingState(): boolean {
-    if (this._editingPatches.size === 0 && this._editingOriginalRows.size === 0) return false
-    this._editingPatches.clear()
-    this._editingOriginalRows.clear()
-    return true
   }
 
   private setRequestState(nextState: RequestState): void {
@@ -1561,54 +1169,9 @@ treeManager?: TreeManager | undefined
     }
   }
 
-  private collectTreeSeedRowsFromRows(): FlatTreeNode[] {
-    const config = this.treeConfig
-    if (!config) return []
+  private syncTreeManagerFromRows(): void { this.treeDelegate.syncTreeManagerFromRows() }
 
-    const parentIdField = config.parentIdField ?? 'parentId'
-    const result: FlatTreeNode[] = []
-    const required = [typeof parentIdField === 'object' ? parentIdField : undefined, config.orderField]
-      .filter((field):field is TreeFieldSelector=>field!==undefined)
-
-    this.visitRowsDeep(row => {
-      if (required.some(field => this.fieldAccess(row, DataTreeField.source(field)).read !== 'visible')) return
-      const node = DataTreeField.project(row, config)
-      if (node) result.push(node)
-    })
-
-    return result
-  }
-
-  private syncTreeManagerFromRows(): void {
-    if (!this.treeConfig) return
-    if (this.rows.length === 0) {
-      this.treeManager?.clear()
-      return
-    }
-
-    const treeManager = this._ensureTreeManager()
-    treeManager.clear()
-    treeManager.addNodesToCache(this.collectTreeSeedRowsFromRows())
-  }
-
-  private replaceTreeConfig(treeConfig:TreeConfig):void {
-    const previousConfig=this.treeConfig,previousManager=this.treeManager
-    try {
-      this.treeConfig=structuredClone(treeConfig)
-      this.treeManager=undefined
-      if(previousManager||this.currentQueryResult())this.syncTreeManagerFromRows()
-    } catch(error) {
-      if(previousConfig===undefined)delete this.treeConfig
-      else this.treeConfig=previousConfig
-      this.treeManager=previousManager
-      throw error
-    }
-  }
-
-  private syncRowsFromTreeManager(): void {
-    if (!this.treeManager) return
-    this.replaceRows(this.treeManager.getAllNodes().map(dataViewRowFromRecord))
-  }
+  private replaceTreeConfig(treeConfig: TreeConfig): void { this.treeDelegate.replaceTreeConfig(treeConfig) }
 
   // ─────────────────────────────────────────────
   // 委托实例
@@ -1636,6 +1199,325 @@ treeManager?: TreeManager | undefined
   private _dirtyTrackingDelegate?: DirtyTrackingDelegate | undefined
   /** 聚合委托（懒初始化） */
   private _aggregateDelegate?: AggregateDelegate | undefined
+  /** 来源生命周期委托（懒初始化） */
+  private _sourceLifecycleDelegate?: SourceLifecycleDelegate | undefined
+  /** 选项查询委托（懒初始化） */
+  private _optionQueryDelegate?: OptionQueryDelegate | undefined
+  /** 本地过滤委托（懒初始化） */
+  private _localFilterDelegate?: LocalFilterDelegate | undefined
+  /** 树操作委托（懒初始化） */
+  private _treeDelegate?: TreeDelegate | undefined
+  /** 编辑行委托（懒初始化） */
+  private _editingRowsDelegate?: EditingRowsDelegate | undefined
+  /** 查询保存委托（懒初始化）；独占未确认提交状态与引用预检版本。 */
+  private _querySaveDelegate?: QuerySaveDelegate | undefined
+  /** 查询字段访问与动作状态委托（懒初始化）；不含状态。 */
+  private _queryFieldAccessDelegate?: QueryFieldAccessDelegate | undefined
+  /** 查询结果身份与读取证明委托（懒初始化）；不含状态。 */
+  private _queryReadResultDelegate?: QueryReadResultDelegate | undefined
+  /** 新行创建委托（懒初始化）；独占显式身份与子行父身份登记。 */
+  private _newRowDelegate?: NewRowDelegate | undefined
+
+  /** 获取新行创建委托（懒初始化） */
+  private get newRowDelegate(): NewRowDelegate {
+    this._newRowDelegate ??= new NewRowDelegate({
+      getTableName: () => this.tableName,
+      getViewId: () => this.viewId,
+      assertResultWritable: () => this.assertResultWritable(),
+      queryParentPendingCreate: () => this.queryParentPendingCreate(),
+      hasQueryExecutor: () => this.#queryExecutor !== undefined,
+      getQueryResult: () => this.#queryResult,
+      currentQueryResult: () => this.currentQueryResult(),
+      queryIdentity: () => this.queryIdentity(),
+      queryOwnershipDefaults: () => this.queryOwnershipDefaults(),
+      sameQuerySaveValue: (left, right) => this.sameQuerySaveValue(left, right),
+      requiresQuerySaveRowRecovery: () => this.requiresQuerySaveRowRecovery,
+      shouldDirectCommitCrud: (operation) => this.shouldDirectCommitCrud(operation),
+      createRecord: (row) => this.crudDelegate.createRecord(row),
+      deleteRecord: (id) => this.crudDelegate.deleteRecord(id),
+      ensurePrimaryKey: (data) => this._primaryKeyDelegate.ensurePrimaryKey(data),
+      getPrimaryKey: () => this.primaryKey,
+      getEffectivePkFields: () => this.effectivePkFields,
+      getColumn: (name) => this.getColumn(name),
+      getColumns: () => this.columns,
+      getRows: () => this.rows,
+      getPkKey: (row) => this.getPkKey(row),
+      getNewRowFields: () => this.newRowFields,
+      getAllowDelete: () => this.allowDelete,
+      isComputedConfigured: (field) => this._computedDelegate.isConfigured(field),
+      addActionState: () => this.addActionState(),
+      createChildActionState: (row) => this.createChildActionState(row),
+      newRowFieldAccess: (field) => this.newRowFieldAccess(field),
+      queryNewRowColumn: (context, field) => this.queryNewRowColumn(context, field),
+      appendRow: (row) => this.appendRow(row),
+      deleteRowById: (id) => this.deleteRowById(id),
+      isPendingCreate: (id) => this.dirtyTrackingDelegate.pendingCreateIds.has(id),
+      trackCreate: (id, row) => this.dirtyTrackingDelegate.trackCreate(id, row),
+      trackDelete: (id, snapshot) => this.dirtyTrackingDelegate.trackDelete(id, snapshot),
+      hasUnconfirmedSave: () => this.hasUnconfirmedSave,
+      discardEditingRows: (ids) => this.discardEditingRows(ids),
+    })
+    return this._newRowDelegate
+  }
+
+  /** 获取查询字段访问委托（懒初始化） */
+  private get queryFieldAccessDelegate(): QueryFieldAccessDelegate {
+    this._queryFieldAccessDelegate ??= new QueryFieldAccessDelegate({
+      currentQueryResult: () => this.currentQueryResult(),
+      isResultStale: () => this._resultStale,
+      queryParentPendingCreate: () => this.queryParentPendingCreate(),
+      getEffectivePkFields: () => this.effectivePkFields,
+      isLocalConfiguration: () => this._isLocalConfiguration(),
+      getCommitMode: () => this.commitMode,
+      getColumn: (name) => this.getColumn(name),
+      getColumns: () => this.columns,
+      getDataTable: () => this._dataTable,
+      getNewRowFields: () => this.newRowFields,
+      getPrimaryKey: () => this.primaryKey,
+      getRows: () => this.rows,
+      getPkKey: (row) => this.getPkKey(row),
+      getRowById: (id) => this.getRowById(id),
+      getEditingRow: (id) => this.getEditingRow(id),
+      isPendingCreate: (id) => this.dirtyTrackingDelegate.pendingCreateIds.has(id),
+      getAllowDelete: () => this.allowDelete,
+      getChildCreateParent: (id) => this.newRowDelegate.getChildCreateParent(id),
+      getQueryOriginalRow: (row) => this.#queryOriginalRows.get(row),
+      getComputedQueryToken: () => this.#computedQueryToken,
+      isComputedConfigured: (field) => this._computedDelegate.isConfigured(field),
+      configuredReadAccess: (row, field, token) => this._computedDelegate.configuredReadAccess(row, field, token),
+      getQueryResultRefreshIdentity: () => this.#queryResultRefreshIdentity,
+      refreshIdentity: () => this.refreshIdentity(),
+    })
+    return this._queryFieldAccessDelegate
+  }
+
+  /** 获取查询结果读取委托（懒初始化） */
+  private get queryReadResultDelegate(): QueryReadResultDelegate {
+    this._queryReadResultDelegate ??= new QueryReadResultDelegate({
+      getView: () => this,
+      getViewId: () => this.viewId,
+      checkDestroyed: () => this.checkDestroyed(),
+      isDestroyed: () => this.destroyed,
+      getDataSet: () => this.dataSet,
+      getDataTable: () => this._dataTable,
+      getResourceIdentity: () => this.#resourceIdentity,
+      runParentResultGuard: () => { this.#parentResultGuard?.() },
+      getQueryResult: () => this.#queryResult,
+      getQueryResultRefreshIdentity: () => this.#queryResultRefreshIdentity,
+      getQueryOriginalRow: (row) => this.#queryOriginalRows.get(row),
+      refreshIdentity: () => this.refreshIdentity(),
+      isResultStale: () => this._resultStale,
+      getRequestState: () => this.requestState,
+      getCurrentLoadRequestId: () => this.currentLoadRequestId,
+      getCurrentRow: () => this.currentRow,
+      isLocalConfiguration: () => this._isLocalConfiguration(),
+      getRows: () => this.rows,
+      getColumns: () => this.columns,
+      getColumn: (name) => this.getColumn(name),
+      getComputedColumnNames: () => this.computedColumnNames,
+      fieldAccess: (row, field) => this.fieldAccess(row, field),
+      getTotal: () => this.total,
+      getPage: () => this.page,
+      getPageSize: () => this.pageSize,
+    })
+    return this._queryReadResultDelegate
+  }
+
+  /** 获取查询保存委托（懒初始化） */
+  private get querySaveDelegate(): QuerySaveDelegate {
+    this._querySaveDelegate ??= new QuerySaveDelegate({
+      getView: () => this,
+      getTableName: () => this.tableName,
+      getViewId: () => this.viewId,
+      isDestroyed: () => this.destroyed,
+      logError: (message) => { this.logger.error(message) },
+      assertResultWritable: () => this.assertResultWritable(),
+      getMutating: () => this.mutating,
+      getMutatingCount: () => this._mutatingCount,
+      getMutatingError: () => this.mutatingError,
+      trackMutating: (delta, error) => this._trackMutating(delta, error),
+      getQueryExecutor: () => this.#queryExecutor,
+      getQueryResult: () => this.#queryResult,
+      currentQueryResult: () => this.currentQueryResult(),
+      queryIdentity: () => this.queryIdentity(),
+      isRefreshingSavedRowPermissions: () => this.#refreshingSavedRowPermissions,
+      hasExplicitNewRowId: (id) => this.newRowDelegate.hasExplicitNewRowId(id),
+      getChildCreateParent: (id) => this.newRowDelegate.getChildCreateParent(id),
+      acceptReceiptContext: (context) => { this.#queryResult = context },
+      forgetExplicitNewRowId: (id) => { this.newRowDelegate.forgetExplicitNewRowId(id) },
+      forgetChildCreateParent: (id) => { this.newRowDelegate.forgetChildCreateParent(id) },
+      setCurrentRowId: (id) => { this._currentRowId = id },
+      setSelectedRowIds: (ids) => { this._selectedRowIds = ids },
+      setTotal: (total) => { this.total = total },
+      getDataTable: () => this._dataTable,
+      getDataSet: () => this.dataSet,
+      getValidator: () => this.validator,
+      getQueryContext: () => this.queryContext,
+      getQueryConfig: () => this.queryConfig,
+      getNewRowFields: () => this.newRowFields,
+      getAllowDelete: () => this.allowDelete,
+      getScopeFilter: () => this.scopeFilter,
+      getFilterExpression: () => this.filterExpression,
+      getPrimaryKey: () => this.primaryKey,
+      getEffectivePkFields: () => this.effectivePkFields,
+      getComputedColumnNames: () => this.computedColumnNames,
+      getColumns: () => this.columns,
+      getColumn: (name) => this.getColumn(name),
+      getRows: () => this.rows,
+      getRowById: (id) => this.getRowById(id),
+      getPkKey: (row) => this.getPkKey(row),
+      getCurrentRowId: () => this._currentRowId,
+      getSelectedRowIds: () => this._selectedRowIds,
+      fieldAccess: (row, field) => this.fieldAccess(row, field),
+      stripComputedColumns: (data) => this.stripComputedColumns(data),
+      applyComputedColumns: (rows) => this._applyComputedColumns(rows),
+      queryNewRowColumn: (context, field) => this.queryNewRowColumn(context, field),
+      preflightNewRowFields: (context, data, parentKey) => this.preflightNewRowFields(context, data, parentKey),
+      dirtyTracking: () => this.dirtyTrackingDelegate,
+      editingRows: () => this.editingRowsDelegate,
+      hasEditingChanges: () => this.hasEditingChanges(),
+      getEditingRow: (id) => this.getEditingRow(id),
+      updateEditingValue: (id, field, value) => this.updateEditingValue(id, field, value),
+      editRowById: (id, data) => this.editRowById(id, data),
+      updateRowById: (id, data) => this.updateRowById(id, data),
+      deleteRowById: (id) => this.deleteRowById(id),
+      appendRow: (row) => this.appendRow(row),
+      rebuildColumnMap: () => this._rebuildColumnMap(),
+      emitRowsChanged: () => this.emitRowsChanged(),
+    })
+    return this._querySaveDelegate
+  }
+
+  /** 获取编辑行委托（懒初始化） */
+  private get editingRowsDelegate(): EditingRowsDelegate {
+    this._editingRowsDelegate ??= new EditingRowsDelegate({
+      checkDestroyed: () => this.checkDestroyed(),
+      assertResultWritable: () => this.assertResultWritable(),
+      getTableName: () => this.tableName,
+      getViewId: () => this.viewId,
+      getRowById: (id) => this.getRowById(id),
+      getEffectivePkFields: () => this.effectivePkFields,
+      getColumns: () => this.columns,
+      currentQueryResult: () => this.currentQueryResult(),
+      getQueryContext: () => this.queryContext,
+      isMutating: () => this.mutating,
+      getRequestState: () => this.requestState,
+      isPendingCreate: (id) => this.dirtyTracking.isPendingCreate(id),
+      hasDirtyPendingChanges: (id) => this.dirtyTracking.hasPendingChanges(id),
+      pendingDeleteHas: (id) => this.dirtyTracking.pendingDeleteIds.has(id),
+      applyComputedColumns: (rows) => this._applyComputedColumns(rows),
+      emitEditingFieldChanged: (event) => { this.events.emit('editingFieldChanged', event) },
+      emitEditingChanged: () => { this.events.emit('editingChanged') },
+      emitEditingDiscarded: (ids) => { this.events.emit('editingDiscarded', ids) },
+      editRowById: (id, patch) => this.editRowById(id, patch),
+      isDestroyed: () => this._isDestroyed,
+      isDisposing: () => this._isDisposing,
+      getRows: () => this.rows,
+      getPkKey: (row) => this.getPkKey(row),
+    })
+    return this._editingRowsDelegate
+  }
+
+  /** 获取树委托（懒初始化） */
+  private get treeDelegate(): TreeDelegate {
+    this._treeDelegate ??= new TreeDelegate({
+      isDestroyed: () => this.destroyed,
+      getTreeManager: () => this.treeManager,
+      setTreeManager: (manager) => { this.treeManager = manager },
+      getTreeConfig: () => this.treeConfig,
+      setTreeConfig: (config) => { this.treeConfig = config },
+      rollbackTreeConfig: (previous) => {
+        if (previous === undefined) delete this.treeConfig
+        else this.treeConfig = previous
+      },
+      getRowsLength: () => this.rows.length,
+      visitRowsDeep: (visit) => this.visitRowsDeep(visit),
+      fieldAccess: (row, field) => this.fieldAccess(row, field),
+      hasQueryResult: () => this.currentQueryResult() !== undefined,
+      getDataTable: () => this._dataTable,
+      replaceRows: (rows) => this.replaceRows(rows),
+      getRowById: (id) => this.getRowById(id),
+      assertResultWritable: () => this.assertResultWritable(),
+    })
+    return this._treeDelegate
+  }
+
+  /** 获取本地过滤委托（懒初始化） */
+  private get localFilterDelegate(): LocalFilterDelegate {
+    this._localFilterDelegate ??= new LocalFilterDelegate({
+      getDataTable: () => this._dataTable,
+      hasQueryExecutor: () => this.#queryExecutor !== undefined,
+      getViewRows: () => this.rows,
+      getTableRows: () => this._dataTable?.rows ?? [],
+      hasFilterLookups: () => (this.queryConfig.filterLookups?.length ?? 0) > 0,
+      isDestroyed: () => this.destroyed,
+      isDataSetAlive: () => this._dataTable?.dataSet?.destroyed === false,
+      hasQueryResult: () => this.#queryResult !== undefined,
+      getColumnMap: () => this._columnMap,
+      applyComputedColumns: (rows) => this._applyComputedColumns(rows),
+      getColumn: (name) => this.getColumn(name),
+      getFieldProjection: () => this.fieldProjection,
+      getAppliedScopeFilter: () => this.appliedScopeFilter,
+      getQueryContext: () => this.queryContext,
+      getAppliedFilter: () => this.appliedFilter,
+      replaceRows: (rows) => this.localMutationDelegate.replaceRows(rows),
+      syncTreeFromRows: () => this.syncTreeManagerFromRows(),
+      setTotal: (total) => { this.total = total },
+      assertResultReplacementAllowed: () => this.assertResultReplacementAllowed(),
+    })
+    return this._localFilterDelegate
+  }
+
+  /** 获取选项查询委托（懒初始化） */
+  private get optionQueryDelegate(): OptionQueryDelegate {
+    this._optionQueryDelegate ??= new OptionQueryDelegate({
+      getView: () => this,
+      checkDestroyed: () => this.checkDestroyed(),
+      assertDerivedQueryAllowed: (kind: 'options' | 'named-view') => this.assertDerivedQueryAllowed(kind),
+      getCurrentLoadRequestId: () => this.currentLoadRequestId,
+      getDataTable: () => this._dataTable,
+      getQueryExecutor: () => this.#queryExecutor,
+      isLocalConfiguration: () => this._isLocalConfiguration(),
+      queryIdentity: () => this.queryIdentity(),
+      mergeRemoteFilters: (cascade, user) => this._mergeRemoteFilters(cascade, user),
+      getComputedContext: () => this._computedDelegate.context,
+      applyTemporaryComputedContext: (view) => view._computedDelegate.setContext(structuredClone(this._computedDelegate.context)),
+      getResourceIdentity: () => this.#resourceIdentity,
+      attachOptionQueryTableOn: (view, table, primaryKey) => view.optionQueryDelegate.attachOptionQueryTable(table, primaryKey),
+      replaceLocalFilterRowsOn: (view, rows) => view._replaceLocalFilterRows(rows),
+      filteredLocalRowsOn: (view, filter, context) => view._filteredLocalRows(filter, context),
+      createTemporaryView: (config, tableName, viewId) => DataView.fromJson(config, tableName, viewId),
+      bindQueryExecutorOn: (temporary, executor, resource) => {
+        temporary.bindQueryExecutor({
+          localAggregates: executor.localAggregates !== false,
+          executeQuery: (_view, params) => executor.executeQuery(this, params),
+        }, resource === undefined ? undefined : { resource })
+      },
+      bindOptionQueryTable: (table, primaryKey) => {
+        this._dataTable = table
+        this._rebuildColumnMap()
+        if (primaryKey !== '_pk') this._primaryKeyDelegate.primaryKey = primaryKey
+        this._primaryKeyDelegate.ensurePkColumn()
+        this._computedDelegate.invalidateCache()
+        this._computedDelegate.syncFromConfig()
+      },
+    })
+    return this._optionQueryDelegate
+  }
+
+  /** 获取来源生命周期委托（懒初始化） */
+  private get sourceLifecycleDelegate(): SourceLifecycleDelegate {
+    this._sourceLifecycleDelegate ??= new SourceLifecycleDelegate({
+      getView: () => this,
+      getSourceAdapter: () => this.#queryExecutor?.source,
+      assertViewSourceIdentity: (view, adapter) => {
+        view.checkDestroyed()
+        view.queryIdentity()
+        if (this.#queryExecutor?.source !== adapter) throw new Error('DATA_VIEW_SOURCE_IDENTITY: 视图来源适配不一致')
+      },
+    })
+    return this._sourceLifecycleDelegate
+  }
 
   /** 获取 CRUD 委托（懒初始化） */
   private get crudDelegate(): CrudDelegate {
@@ -1723,11 +1605,12 @@ treeManager?: TreeManager | undefined
   /** Reuse the row's existing edit and staged snapshots as its in-memory draft identity. */
   [captureDataViewPendingDraft](id: string | number, includeEditing = true): () => boolean {
     const tracking = this.dirtyTrackingDelegate
-    const editing = includeEditing ? this._editingPatches.get(id) : undefined
+    const delegate = this.editingRowsDelegate
+    const editing = includeEditing ? delegate.getEditingPatchIdentity(id) : undefined
     const changed = tracking.getOriginal(id)
     const deleted = tracking.getPendingDeleteSnapshot(id)
     const created = tracking.isPendingCreate(id) ? this.getRowById(id) : undefined
-    return () => (!includeEditing || this._editingPatches.get(id) === editing)
+    return () => (!includeEditing || delegate.getEditingPatchIdentity(id) === editing)
       && tracking.getOriginal(id) === changed
       && tracking.getPendingDeleteSnapshot(id) === deleted
       && (tracking.isPendingCreate(id) ? this.getRowById(id) : undefined) === created
@@ -1735,24 +1618,7 @@ treeManager?: TreeManager | undefined
 
   /** 当前编辑态行集合（按 rows 顺序返回 overlay 后的浅拷贝，含重新求值的计算列）。 */
   get editingRows(): DataRow[] {
-    if (this._editingPatches.size === 0) return []
-    const result: DataRow[] = []
-    const included = new Set<string | number>()
-    for (const row of this.rows) {
-      const rowId = this.getPkKey(row)
-      if (rowId === undefined) continue
-      const patch = this._editingPatches.get(rowId)
-      if (!patch) continue
-      result.push({ ...row, ...patch })
-      included.add(rowId)
-    }
-    for (const [rowId, patch] of this._editingPatches) {
-      if (included.has(rowId)) continue
-      const original = this._editingOriginalRows.get(rowId)
-      if (original) result.push({ ...original, ...patch })
-    }
-    if (result.length > 0) this._computedDelegate.apply(result)
-    return result
+    return this.editingRowsDelegate.buildEditingRowsList()
   }
 
   /** 事件总线——独立事件模型（currentRowChanged / selectedRowsChanged / rowsChanged / cleared / configChanged / requestStateChanged / mutatingChanged） */
@@ -2522,7 +2388,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    * @param id 可选行主键值；省略时检查是否存在任意编辑态变更。
    */
   hasEditingChanges(id?: string | number): boolean {
-    return id === undefined ? this._editingPatches.size > 0 : this._editingPatches.has(id)
+    return this.editingRowsDelegate.hasEditingChanges(id)
   }
 
   /**
@@ -2531,8 +2397,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    * @param id 目标行主键值。
    */
   getEditingPatch(id: string | number): Partial<DataRow> | undefined {
-    const patch = this._editingPatches.get(id)
-    return patch ? { ...patch } : undefined
+    return this.editingRowsDelegate.getEditingPatch(id)
   }
 
   /**
@@ -2541,14 +2406,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    * @param id 目标行主键值。
    */
   getEditingRow(id: string | number): DataRow | null {
-    const row = this.getRowById(id) ?? this._editingOriginalRows.get(id) ?? null
-    if (!row) return null
-    const patch = this._editingPatches.get(id)
-    if (!patch) return row
-    // 合并编辑态变更后重新求值计算列，使依赖已编辑字段的计算列反映最新编辑状态
-    const merged = { ...row, ...patch }
-    this._computedDelegate.apply([merged])
-    return merged
+    return this.editingRowsDelegate.getEditingRow(id)
   }
 
   /**
@@ -2559,52 +2417,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    * @remarks 支持稳定的待新增行，取消仅恢复编辑覆盖，保留新增。不能回滚已应用或已提交数据，也不授予权限；查询身份、原行、待提交状态变化或视图销毁后不能恢复；不参与序列化。
    */
   createEditingCheckpoint(id: string | number, fields: readonly string[]): {restore(): void; release(): void} {
-    this.checkDestroyed()
-    const row = this.getRowById(id), names = [...new Set(fields)]
-    if (!row || !names.length || names.some(name => !this.columns.some(column => column.name === name) || this.effectivePkFields.includes(name))) {
-      throw new Error('DATA_VIEW_CHECKPOINT_SCOPE: 检查点需要真实行和非主键字段')
-    }
-    const query = this.currentQueryResult(), context = JSON.stringify(this.queryContext)
-    const baseline = {...row}, captured = {...this._editingPatches.get(id)}
-    const creating = this.dirtyTracking.isPendingCreate(id)
-    let closed = false
-    const assertCurrent = (): void => {
-      this.checkDestroyed()
-      if (closed) throw new Error('DATA_VIEW_CHECKPOINT_CLOSED: 编辑检查点已释放')
-      const current = this.getRowById(id)
-      if (this.mutating || this.requestState === RequestState.Loading || this.dirtyTracking.isPendingCreate(id) !== creating
-        || this.dirtyTracking.hasPendingChanges(id) && !creating
-        || this.currentQueryResult() !== query || JSON.stringify(this.queryContext) !== context || current !== row
-        || Object.keys(current).length !== Object.keys(baseline).length || Object.entries(baseline).some(([key, value]) => !Object.is(current[key], value))) {
-        throw new Error('DATA_VIEW_CHECKPOINT_STALE: 查询或原行已变化，不能恢复旧编辑')
-      }
-    }
-    assertCurrent()
-    return {
-      restore: () => {
-        this.assertEditingApplyIdle([id])
-        assertCurrent()
-        const previous = {...row, ...this._editingPatches.get(id)}
-        const patch = Object.fromEntries(Object.entries(this._editingPatches.get(id) ?? {}).filter(([field]) => !names.includes(field)))
-        for (const field of names) {
-          if (Object.hasOwn(captured, field)) patch[field] = captured[field]
-        }
-        if (Object.keys(patch).length) {
-          this._editingPatches.set(id, patch)
-          if (!this._editingOriginalRows.has(id)) this._editingOriginalRows.set(id, {...row})
-        } else {
-          this._editingPatches.delete(id)
-          this._editingOriginalRows.delete(id)
-        }
-        closed = true
-        const editingRow = this.getEditingRow(id) ?? row
-        for (const field of names) if (!Object.is(previous[field], editingRow[field])) {
-          this.emitEditingChanged({tableName: this.tableName, viewId: this.viewId, rowId: id, field,
-            previousValue: previous[field], nextValue: editingRow[field], editingRow, patch: {...patch}})
-        }
-      },
-      release: () => {closed = true},
-    }
+    return this.editingRowsDelegate.createEditingCheckpoint(id, fields)
   }
 
   /**
@@ -2615,61 +2428,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    * @param value 新字段值。
    */
   updateEditingValue(id: string | number, field: string, value: unknown): DataRow {
-    this.assertResultWritable()
-    const normalizedField = field.trim()
-    if (normalizedField.length === 0) {
-      throw new Error(`updateEditingValue: field 不能为空 [${this.tableName}@${this.viewId}]`)
-    }
-
-    const sourceRow = this.getRowById(id)
-    if (!sourceRow) {
-      throw new Error(`updateEditingValue: 行不存在 [${this.tableName}@${this.viewId}] id=${String(id)}`)
-    }
-
-    for (const pkField of this.effectivePkFields) {
-      if (normalizedField === pkField && !Object.is(sourceRow[pkField], value)) {
-        throw new Error(`updateEditingValue: 不允许修改主键字段 "${pkField}" [${this.tableName}@${this.viewId}]`)
-      }
-    }
-
-    const previousPatch = this._editingPatches.get(id) ?? {}
-    const previousEditingRow = { ...sourceRow, ...previousPatch }
-    const previousValue = previousEditingRow[normalizedField]
-    if (Object.is(previousValue, value)) return previousEditingRow
-
-    if (!this._editingOriginalRows.has(id)) {
-      this._editingOriginalRows.set(id, { ...sourceRow })
-    }
-
-    const originalRow = this._editingOriginalRows.get(id) ?? sourceRow
-    const nextPatch: Partial<DataRow> = {}
-    for (const [key, patchValue] of Object.entries(previousPatch)) {
-      if (key !== normalizedField) nextPatch[key] = patchValue
-    }
-    if (this._applyingEditingIds.has(id) || !Object.is(originalRow[normalizedField], value)) {
-      nextPatch[normalizedField] = value
-    }
-
-    if (Object.keys(nextPatch).length === 0) {
-      this._editingPatches.delete(id)
-      this._editingOriginalRows.delete(id)
-    } else {
-      this._editingPatches.set(id, nextPatch)
-    }
-
-    const editingRow = this.getEditingRow(id) ?? { ...sourceRow, [normalizedField]: value }
-    const event: DataViewEditingFieldChangeEvent = {
-      tableName: this.tableName,
-      viewId: this.viewId,
-      rowId: id,
-      field: normalizedField,
-      previousValue,
-      nextValue: value,
-      editingRow,
-      patch: { ...nextPatch },
-    }
-    this.emitEditingChanged(event)
-    return editingRow
+    return this.editingRowsDelegate.updateEditingValue(id, field, value)
   }
 
   /**
@@ -2682,7 +2441,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    * @remarks 只读取已返回的源字段值，不判断读取权限；隐藏或脱敏由调用方按源字段的 fieldAccess 处理。
    */
   readFieldMember(row: Readonly<DataRow>, member: DataFieldMemberRef): unknown {
-    return DataFieldMember.read(row[member.field], member)
+    return this.editingRowsDelegate.readFieldMember(row, member)
   }
 
   /**
@@ -2694,13 +2453,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    * @remarks 合并结果经 updateEditingValue 写入，编辑追踪、取消、字段权限与保存差异均沿源字段；不检查写权限，调用方须先核对源字段 fieldAccess。
    */
   updateEditingMember(id: string | number, edit: DataFieldMemberEdit): DataRow {
-    this.assertResultWritable()
-    const sourceRow = this.getRowById(id)
-    if (!sourceRow) throw new Error(`updateEditingMember: 行不存在 [${this.tableName}@${this.viewId}] id=${String(id)}`)
-    const current = (this.getEditingRow(id) ?? sourceRow)[edit.field]
-    const original = (this._editingOriginalRows.get(id) ?? sourceRow)[edit.field]
-    const next = DataFieldMember.merge(current, edit)
-    return this.updateEditingValue(id, edit.field, DataFieldMember.equivalent(next, original, edit.format) ? original : next)
+    return this.editingRowsDelegate.updateEditingMember(id, edit)
   }
 
   /**
@@ -2710,18 +2463,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    * @throws 正在应用的目标不能取消；混合范围在任何修改前整体拒绝。
    */
   discardEditingRows(ids?: Array<string | number>): number {
-    this.checkDestroyed()
-    this.assertEditingApplyIdle(ids)
-    const targets = ids ?? [...this._editingPatches.keys()]
-    let discardedCount = 0
-    for (const id of targets) {
-      const hadPatch = this._editingPatches.delete(id)
-      const hadOriginal = this._editingOriginalRows.delete(id)
-      if (hadPatch || hadOriginal) discardedCount++
-    }
-    if (ids === undefined || ids.length > 0) this.events.emit('editingDiscarded', ids === undefined ? undefined : [...new Set(ids)])
-    if (discardedCount > 0) this.emitEditingChanged()
-    return discardedCount
+    return this.editingRowsDelegate.discardEditingRows(ids)
   }
 
   /**
@@ -2731,7 +2473,8 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    */
   discardPendingChanges(ids?: ReadonlyArray<string | number>): number {
     this.checkDestroyed()
-    this.assertEditingApplyIdle(ids)
+    const editingDelegate = this.editingRowsDelegate
+    editingDelegate.assertEditingApplyIdle(ids)
     if (ids?.length === 0) return 0
     if (this.mutating || this.requestState === RequestState.Loading) {
       throw new Error('DATA_VIEW_DISCARD_BUSY: 保存或查询期间不能丢弃待处理变更')
@@ -2751,8 +2494,8 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
       ...tracking.pendingCreateIds,
       ...tracking.dirtyRowIds,
       ...tracking.pendingDeleteIds,
-      ...this._editingPatches.keys(),
-      ...this._editingOriginalRows.keys(),
+      ...editingDelegate.getEditingPatchKeys(),
+      ...editingDelegate.getEditingOriginalKeys(),
     ])
     const targets = ids === undefined
       ? [...pendingIds]
@@ -2805,8 +2548,8 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
         throw new Error(`DATA_VIEW_DISCARD_ROW: 待丢弃行 ${String(id)} 不能唯一定位`)
       }
       if (targetRow === undefined) {
-        const editingOriginal = this._editingOriginalRows.get(id)
-        const hasEditingOverlay = this._editingPatches.has(id) || editingOriginal !== undefined
+        const editingOriginal = editingDelegate.getEditingOriginalRow(id)
+        const hasEditingOverlay = editingDelegate.hasEditingOverlay(id)
         const hasPendingRowState = pendingCreate || pendingDelete || tracking.dirtyRowIds.has(id)
         const editingOwnerKey = editingOriginal === undefined ? undefined : context.rowKey(editingOriginal)
         const baselineHasEditingIdentity = editingOwnerKey === undefined || editingOwnerKey === null
@@ -2879,10 +2622,9 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
       tracking.cancelCreate(id)
       tracking.clearDirty(id)
       tracking.cancelDelete(id)
-      this.#explicitNewRowIds.delete(id)
-      if (!this.hasUnconfirmedSave) this.#childCreateParents.delete(id)
-      editingChanged = this._editingPatches.delete(id) || editingChanged
-      editingChanged = this._editingOriginalRows.delete(id) || editingChanged
+      this.newRowDelegate.forgetExplicitNewRowId(id)
+      if (!this.hasUnconfirmedSave) this.newRowDelegate.forgetChildCreateParent(id)
+      editingChanged = editingDelegate.removeEditingStateForId(id) || editingChanged
     }
     this.mutation.replaceRows(orderedRows)
     this.syncTreeManagerFromRows()
@@ -2906,66 +2648,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    * 仅消费本次原生修改产生的行中已应用的字段；部分失败不回滚已修改行，同目标重复应用及取消在修改前拒绝。
    */
   async applyEditingRows(ids?: Array<string | number>): Promise<CrudResult<DataViewApplyEditingRowsResult>> {
-    this.assertResultWritable()
-    const targets = [...new Set(ids ?? [...this._editingPatches.keys()])]
-    this.assertEditingApplyIdle(targets)
-    const query = this.currentQueryResult(), context = JSON.stringify(this.queryContext)
-    const captures = targets.flatMap(id => {
-      const patch = this._editingPatches.get(id)
-      return patch && Object.keys(patch).length ? [{id, patch: {...patch}, row: this.getRowById(id),
-        creating: this.dirtyTracking.isPendingCreate(id), deleting: this.dirtyTracking.pendingDeleteIds.has(id)}] : []
-    })
-    for (const {id, patch} of captures) this._applyingEditingIds.set(id, {patch})
-    let appliedCount = 0
-    const failedIds: Array<string | number> = []
-    const failedErrors: Record<string, string> = {}
-
-    for (const {id, patch, row, creating, deleting} of captures) {
-      const execution = this._applyingEditingIds.get(id)
-      try {
-        this.assertResultWritable()
-        if (this.currentQueryResult() !== query || JSON.stringify(this.queryContext) !== context || this.getRowById(id) !== row
-          || this.dirtyTracking.isPendingCreate(id) !== creating || this.dirtyTracking.pendingDeleteIds.has(id) !== deleting) {
-          throw new Error('DATA_VIEW_EDITING_APPLY_STALE: 原查询或目标行已变化')
-        }
-        const result = await this.editRowById(id, patch)
-        const success = typeof result === 'boolean' ? result : result.success
-        if (success) {
-          appliedCount++
-        } else {
-          failedIds.push(id)
-          failedErrors[String(id)] = typeof result === 'boolean' ? '编辑失败' : result.message ?? '编辑失败'
-        }
-      } catch (error) {
-        failedIds.push(id)
-        failedErrors[String(id)] = error instanceof Error ? error.message : String(error)
-      } finally {
-        this._applyingEditingIds.delete(id)
-        // Only consume values actually present in the same native row. Later input
-        // remains in the original overlay, including an explicit return to baseline.
-        const current = !this._isDestroyed && !this._isDisposing ? this.getRowById(id) : undefined
-        if (current && current === execution?.appliedRow && this.currentQueryResult() === query && JSON.stringify(this.queryContext) === context
-          && this.dirtyTracking.isPendingCreate(id) === creating && this.dirtyTracking.pendingDeleteIds.has(id) === deleting) {
-          const remaining = Object.fromEntries(Object.entries(this._editingPatches.get(id) ?? {})
-            .filter(([field, value]) => !Object.is(current[field], value)))
-          if (Object.keys(remaining).length) {
-            this._editingPatches.set(id, remaining)
-            this._editingOriginalRows.set(id, {...current})
-          } else {
-            this._editingPatches.delete(id)
-            this._editingOriginalRows.delete(id)
-          }
-        }
-      }
-    }
-
-    if (appliedCount > 0 && !this._isDestroyed && !this._isDisposing) this.emitEditingChanged()
-    const failedCount = failedIds.length
-    return {
-      success: failedCount === 0,
-      message: failedCount === 0 ? `应用 ${appliedCount} 行编辑态变更` : `应用 ${appliedCount} 行，失败 ${failedCount} 行`,
-      data: { appliedCount, failedCount, failedIds, failedErrors },
-    }
+    return this.editingRowsDelegate.applyEditingRows(ids)
   }
 
   // ─────────────────────────────────────────────
@@ -2978,23 +2661,8 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    *
    * @param data 新行数据。
    */
-  async addRow(data: Partial<DataRow>): Promise<DataRow | CrudResult<DataRow>> {
-    this.assertResultWritable()
-    let row: DataRow
-    if (this.queryParentPendingCreate()) throw new Error('DATA_VIEW_ADD_PARENT_PENDING: 请先保存父记录')
-    if (this.#queryExecutor !== undefined) {
-      const context = this.#queryResult
-      if (context?.prepareNewRow === undefined) throw new Error('DATA_VIEW_NEW_ROW_OWNER: 新增缺少原查询身份准备能力')
-      if (context.resultPrimaryKey !== undefined) {
-        const keyField = context.resultPrimaryKey
-        if (keyField !== '' && Object.hasOwn(data, keyField)) {
-          throw new Error('DATA_VIEW_NEW_ROW_IDENTITY_REQUIRED: 正式主键必须通过 addRowWithIdentity 独立提交')
-        }
-        this.preflightNewRowFields(context, data)
-      }
-      row = context.prepareNewRow({ ...this.queryOwnershipDefaults(), ...data })
-    } else row = this._primaryKeyDelegate.ensurePrimaryKey(data)
-    return this.acceptNewRow(row)
+  addRow(data: Partial<DataRow>): Promise<DataRow | CrudResult<DataRow>> {
+    return this.newRowDelegate.addRow(data)
   }
 
   /**
@@ -3005,51 +2673,11 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    * @param data 待写入的新行普通字段，不包含身份字段。
    * @returns 被同一DataView接受并进入新增脏追踪的完整行。
    */
-  async addRowWithIdentity(
+  addRowWithIdentity(
     identity: DataViewNewRowIdentity,
     data: Partial<DataRow>,
   ): Promise<DataRow | CrudResult<DataRow>> {
-    return this.addRowWithIdentityInternal(identity, data)
-  }
-
-  private async addRowWithIdentityInternal(identity: DataViewNewRowIdentity, data: Partial<DataRow>, options: DataViewIdentityCreateOptions = {mode: 'root'}): Promise<DataRow | CrudResult<DataRow>> {
-    this.assertResultWritable()
-    if (this.queryParentPendingCreate()) throw new Error('DATA_VIEW_ADD_PARENT_PENDING: 请先保存父记录')
-    const context = this.currentQueryResult()
-    if (context?.prepareNewRowWithIdentity === undefined) {
-      throw new Error('DATA_VIEW_NEW_ROW_IDENTITY_OWNER: 当前查询owner不支持显式正式身份新增')
-    }
-    const keyField = context.resultPrimaryKey
-    if (typeof identity.field !== 'string' || identity.field !== keyField || !this.effectivePkFields.includes(identity.field)
-      || (typeof identity.value !== 'string' && typeof identity.value !== 'number')
-      || (typeof identity.value === 'string' && identity.value.trim().length === 0)
-      || (typeof identity.value === 'number' && !Number.isFinite(identity.value))
-      || Object.hasOwn(data, identity.field)) {
-      throw new Error('DATA_VIEW_NEW_ROW_IDENTITY_MISMATCH: 显式身份必须是当前正式结果主键且与普通字段分离')
-    }
-    if (options.mode === 'root' && this.addActionState() !== 'enabled') throw new Error('DATA_VIEW_ADD_DISABLED: 当前正式查询不允许新增')
-    this.preflightNewRowFields(context, data, options.mode === 'child' ? options.parentKey : undefined)
-    const defaults = this.queryOwnershipDefaults()
-    for (const [field, value] of Object.entries(defaults)) {
-      if (Object.hasOwn(data, field) && !this.sameQuerySaveValue(data[field], value)) {
-        throw new Error(`DATA_VIEW_NEW_ROW_DEFAULT_CONFLICT: ${field} 与当前查询归属默认值冲突`)
-      }
-    }
-    if (this.rows.some(row => Object.is(row[identity.field], identity.value))) {
-      throw new Error('DATA_VIEW_NEW_ROW_IDENTITY_DUPLICATE: 当前DataView已存在该正式身份')
-    }
-    if (this.shouldDirectCommitCrud('create')) {
-      throw new Error('DATA_VIEW_NEW_ROW_IDENTITY_STAGED_ONLY: 显式正式身份必须沿原查询owner与DataSet保存')
-    }
-    this.assertResultWritable()
-    context.assertIdentity(this.queryIdentity())
-    const row = context.prepareNewRowWithIdentity({ ...defaults, ...data }, identity)
-    if (!Object.is(row[identity.field], identity.value)) {
-      throw new Error('DATA_VIEW_NEW_ROW_IDENTITY_MISMATCH: 查询owner未原样保留请求身份')
-    }
-    if (options.mode === 'child' && !this.sameQuerySaveValue(row[options.expectedField.field], options.expectedField.value)) throw new Error('DATA_VIEW_CHILD_FK_MISMATCH: 查询owner未保留映射的父身份')
-    return this.acceptNewRow(row, true, options.mode === 'child'
-      ? {context, parentKey: options.parentKey, parentField: options.parentField, foreignKey: options.expectedField.field} : undefined)
+    return this.newRowDelegate.addRowWithIdentity(identity, data)
   }
 
   /**
@@ -3057,87 +2685,12 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    * @param input Explicit parent identity mapping, optional child identity, and ordinary child values.
    * @returns The staged child row accepted by this DataView.
    */
-  async addChildRow(input: DataViewChildRowInput): Promise<DataRow | CrudResult<DataRow>> {
-    this.assertResultWritable()
-    const context = this.currentQueryResult()
-    if (!context) throw new Error('DATA_VIEW_CHILD_PARENT_STALE: 父行不属于当前查询结果')
-    const parentKey = this.getPkKey(input.parentRow)
-    const suppliedKey = input.parentRow[this.primaryKey]
-    if ((typeof parentKey !== 'string' && typeof parentKey !== 'number') || (typeof parentKey === 'string' && parentKey.trim() === '')
-      || !Object.is(suppliedKey, parentKey) || (typeof suppliedKey === 'string' && suppliedKey.trim() === '')) throw new Error('DATA_VIEW_CHILD_PARENT_IDENTITY: 父行正式主键缺失或无效')
-    const canonical = this.rows.find(row => Object.is(this.getPkKey(row), parentKey))
-    const source = context.rows.find(row => Object.is(context.rowKey(row), parentKey))
-    if (!canonical || !source) throw new Error('DATA_VIEW_CHILD_PARENT_STALE: 父行不属于当前查询结果')
-    if (this.createChildActionState(canonical) !== 'enabled') throw new Error('DATA_VIEW_CHILD_DISABLED: 当前查询不允许在该父行下新增')
-    if (!this.columns.some(column => column.name === input.parentField)) throw new Error('DATA_VIEW_CHILD_PARENT_FIELD_OUTPUT: 父身份字段不是正式输出字段')
-    if (context.resultPrimaryKey && Object.hasOwn(input.data, context.resultPrimaryKey)) throw new Error('DATA_VIEW_NEW_ROW_IDENTITY_REQUIRED: 子节点正式主键必须与普通字段分离')
-    if (canonical[input.parentField] === undefined || canonical[input.parentField] === null || context.readFieldAccess(source, input.parentField) !== 'visible') throw new Error('DATA_VIEW_CHILD_PARENT_IDENTITY: 父身份缺失或不可读')
-    const fk = this.getColumn(input.childForeignKey)
-    if (!fk || !this.columns.some(column => column.name === input.childForeignKey)) throw new Error('DATA_VIEW_CHILD_FK_OUTPUT: 子外键不是正式输出字段')
-    if (context.fieldAccess(parentKey, input.childForeignKey).write !== 'allowed') throw new Error(`DATA_VIEW_NEW_ROW_FIELD_DENIED: ${input.childForeignKey}`)
-    if (Object.hasOwn(input.data, input.childForeignKey)) throw new Error('DATA_VIEW_CHILD_FK_CONFLICT: 子外键由父身份映射提供')
-    for (const field of Object.keys(input.data)) {
-      const column = this.getColumn(field)
-      if (!column || column.isComputed || column.computeExpression !== undefined || this._computedDelegate.isConfigured(field)) throw new Error(`DATA_VIEW_NEW_ROW_FIELD_UNKNOWN: ${field}`)
-      if (context.fieldAccess(parentKey, field).write !== 'allowed' || context.isFieldReadOnly?.(field) === true) throw new Error(`DATA_VIEW_NEW_ROW_FIELD_DENIED: ${field}`)
-    }
-    const data = {...input.data, [input.childForeignKey]: canonical[input.parentField]}
-    this.preflightNewRowFields(context, data, parentKey)
-    if (this.shouldDirectCommitCrud('create')) throw new Error('DATA_VIEW_CHILD_STAGED_ONLY: 子记录必须沿DataSet保存')
-    this.assertResultWritable()
-    context.assertIdentity(this.queryIdentity())
-    const defaults = this.queryOwnershipDefaults()
-    for (const [field, value] of Object.entries(defaults)) if (Object.hasOwn(data, field) && !this.sameQuerySaveValue(data[field], value)) {
-      throw new Error(`DATA_VIEW_NEW_ROW_DEFAULT_CONFLICT: ${field} 与当前查询归属默认值冲突`)
-    }
-    if (input.identity) {
-      return this.addRowWithIdentityInternal(input.identity, data, {mode: 'child', parentKey, parentField: input.parentField,
-        expectedField: {field:input.childForeignKey,value:canonical[input.parentField]}})
-    }
-    if (!context.prepareNewRow) throw new Error('DATA_VIEW_NEW_ROW_OWNER: 当前查询owner不支持owner生成身份新增')
-    const row = context.prepareNewRow({...defaults, ...data})
-    if (!this.sameQuerySaveValue(row[input.childForeignKey], canonical[input.parentField])) throw new Error('DATA_VIEW_CHILD_FK_MISMATCH: 查询owner未保留映射的父身份')
-    const key = this.getPkKey(row)
-    if ((typeof key !== 'string' && typeof key !== 'number') || (typeof key === 'string' && key.trim() === '') || this.rows.some(item => Object.is(this.getPkKey(item), key))) {
-      throw new Error('DATA_VIEW_NEW_ROW_IDENTITY_MISMATCH: 查询owner未准备有效且唯一的子节点身份')
-    }
-    return this.acceptNewRow(row, false, {context, parentKey, parentField: input.parentField, foreignKey: input.childForeignKey})
+  addChildRow(input: DataViewChildRowInput): Promise<DataRow | CrudResult<DataRow>> {
+    return this.newRowDelegate.addChildRow(input)
   }
 
   private preflightNewRowFields(context: DataViewQueryResult, data: Partial<DataRow>, parentKey?: unknown): void {
-    context.assertIdentity(this.queryIdentity())
-    for (const field of Object.keys(data)) {
-      const column = parentKey === undefined ? this.queryNewRowColumn(context, field) : this.getColumn(field)
-      if (!column) throw new Error(`DATA_VIEW_NEW_ROW_FIELD_UNKNOWN: ${field} 不是当前DataTable正式列`)
-      if (this._computedDelegate.isConfigured(field) || column.isComputed || column.computeExpression !== undefined) {
-        throw new Error(`DATA_VIEW_NEW_ROW_FIELD_COMPUTED: ${field} 是计算字段，不能作为新增输入`)
-      }
-      if ((parentKey === undefined ? this.newRowFieldAccess(field).write : context.fieldAccess(parentKey, field).write) !== 'allowed' || context.isFieldReadOnly?.(field) === true) {
-        throw new Error(`DATA_VIEW_NEW_ROW_FIELD_DENIED: 当前正式查询不允许新增字段 ${field}`)
-      }
-    }
-  }
-
-  private async acceptNewRow(row: DataRow, preserveIdentity = false, child?: DataViewChildCreateProof): Promise<DataRow | CrudResult<DataRow>> {
-    if (this.shouldDirectCommitCrud('create')) {
-      return this.crudDelegate.createRecord(row)
-    }
-    if (this.#queryExecutor !== undefined && this.requiresQuerySaveRowRecovery) {
-      const context = this.currentQueryResult(), key = this.getPkKey(row)
-      if (context === undefined || (typeof key !== 'string' && typeof key !== 'number')
-        || (typeof key === 'string' && key.trim() === '') || context.rowKey(row) !== key) {
-        throw new Error(`SAVE_RECOVERY_KEY_REQUIRED: ${this.tableName}@${this.viewId} 新增缺少可精确恢复的正式主键`)
-      }
-    }
-    this.appendRow(row)
-    const pkKey = this.getPkKey(row)
-    if (pkKey !== undefined) {
-      this.dirtyTrackingDelegate.trackCreate(pkKey, row)
-      if (preserveIdentity) this.#explicitNewRowIds.add(pkKey)
-      if (child && this.newRowFields !== undefined) this.#childCreateParents.set(pkKey, child)
-      else this.#childCreateParents.delete(pkKey)
-    }
-    return row
+    this.newRowDelegate.preflightNewRowFields(context, data, parentKey)
   }
 
   /**
@@ -3146,24 +2699,8 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    *
    * @param id 目标行主键值。
    */
-  async removeRow(id: string | number): Promise<boolean | CrudResult<boolean>> {
-    this.assertResultWritable()
-    if (this.shouldDirectCommitCrud('delete')) {
-      return this.crudDelegate.deleteRecord(id)
-    }
-    const snapshot = this.rows.find(r => this.getPkKey(r) === id)
-    if (!snapshot) return false
-    if (!this.allowDelete && !this.dirtyTrackingDelegate.pendingCreateIds.has(id)) {
-      throw new Error(`DATA_VIEW_DELETE_DISABLED: ${this.tableName}@${this.viewId} 不允许删除记录`)
-    }
-    const result = this.deleteRowById(id)
-    if (result) {
-      this.dirtyTrackingDelegate.trackDelete(id, snapshot)
-      this.#explicitNewRowIds.delete(id)
-      if (!this.hasUnconfirmedSave) this.#childCreateParents.delete(id)
-      this.discardEditingRows([id])
-    }
-    return result
+  removeRow(id: string | number): Promise<boolean | CrudResult<boolean>> {
+    return this.newRowDelegate.removeRow(id)
   }
 
   /**
@@ -3179,19 +2716,19 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
     data: Partial<DataRow>,
   ): Promise<boolean | CrudResult<DataRow>> {
     this.assertResultWritable()
-    const execution = this._applyingEditingIds.get(id)
+    const editingDelegate = this.editingRowsDelegate
     const recordApplied = (row: DataRow): void => {
-      if (execution?.patch === data && !this._isDestroyed && !this._isDisposing) execution.appliedRow = row
+      editingDelegate.noteApplyingAppliedRow(id, data, row)
     }
     if (this.shouldDirectCommitCrud('update')) {
-      if (execution?.patch !== data) return this.crudDelegate.updateRecord(id, data)
+      if (!editingDelegate.isApplyingPatchMatch(id, data)) return this.crudDelegate.updateRecord(id, data)
       return this.crudDelegate.updateRecord(id, data, {applyRecord: row => {this.updateNativeRow(id, row, recordApplied)}})
     }
     // 先获取编辑前快照（updateRowById 会替换行对象，必须在之前取）
     const original = this.rows.find(r => this.getPkKey(r) === id)
     if (!original) return false
 
-    const result = execution?.patch === data ? this.updateNativeRow(id, data, recordApplied) : this.updateRowById(id, data)
+    const result = editingDelegate.isApplyingPatchMatch(id, data) ? this.updateNativeRow(id, data, recordApplied) : this.updateRowById(id, data)
     if (result) {
       this.dirtyTrackingDelegate.markDirty(id, original)
     }
@@ -3246,31 +2783,13 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    * 不撤销服务端可能已生效的写入。执行器未提供放弃能力时保持待核验并返回 false，仍须经原保存入口核验。
    */
   abandonUnconfirmedSave(): boolean {
-    const capture = this.#unconfirmedQuerySave
-    if (!capture) return true
-    if (this.#unconfirmedQuerySaveUnverifiable) return false
-    if (!capture.executor.abandonUnconfirmedSave) return false
-    capture.executor.abandonUnconfirmedSave(capture.context)
-    if (this.querySavePendingState(capture) !== false) return false
-    this.#unconfirmedQuerySave = undefined
-    this.#unconfirmedQuerySaveFailure = undefined
-    this.#unconfirmedQuerySaveUnverifiable = false
-    this.#unconfirmedQuerySaveBatch = undefined
-    return true
+    return this._querySaveDelegate?.abandonUnconfirmedSave() ?? true
   }
 
   /** 原来源待核验，或已返回回执未接纳且无核验入口；保留原捕获，不代表来源必然支持恢复。 */
   get hasUnconfirmedSave(): boolean {
-    const capture = this.#unconfirmedQuerySave
-    return capture !== undefined && (this.#unconfirmedQuerySaveUnverifiable || this.querySavePendingState(capture) !== false)
-  }
-
-  private querySavePendingState(capture: DataViewQuerySaveCapture): boolean | undefined {
-    try {return capture.executor.hasUnconfirmedSave?.(capture.context) ?? false}
-    catch {
-      this.logger.error('DATA_VIEW_SAVE_PENDING: 原来源待核验状态无法读取')
-      return undefined
-    }
+    // 未创建委托的视图从未登记过未确认提交；热路径查询不为此装配保存委托。
+    return this._querySaveDelegate?.hasUnconfirmedSave() ?? false
   }
 
   /**
@@ -3278,10 +2797,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    * 提供本次失败对象时，还须由原保存链证明其对应当前捕获；不返回身份、凭据或新提交能力。
    */
   hasUnconfirmedSaveFor(ids:ReadonlyArray<string|number>,failure?:Error): boolean {
-    const capture=this.#unconfirmedQuerySave
-    if(!capture||!this.hasUnconfirmedSave||failure!==undefined&&failure!==this.#unconfirmedQuerySaveFailure?.original&&failure!==this.#unconfirmedQuerySaveFailure?.latest)return false
-    const expected=new Set([...capture.added,...capture.changed,...capture.deleted].map(row=>row.id)),selected=new Set(ids)
-    return expected.size>0&&expected.size===selected.size&&[...selected].every(id=>expected.has(id))
+    return this._querySaveDelegate?.hasUnconfirmedSaveFor(ids,failure) ?? false
   }
 
   /** 已确认新增行正在等待原查询的行权限；与保存结果未知分别处理。 */
@@ -3328,7 +2844,9 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
           if (this.sameQuerySaveValue(current[field], baseline[field])) patch[field] = accepted[field]
         }
         this.applyNativeRowUpdate(id, structuredClone(patch))
-        if (this._editingPatches.has(id)) this._editingOriginalRows.set(id, structuredClone(accepted))
+        if (this.editingRowsDelegate.hasEditingPatch(id)) {
+          this.editingRowsDelegate.setEditingOriginalRow(id, structuredClone(accepted))
+        }
         this.rebaseQuerySaveDirty(id, accepted)
       }
       this.#queryResult = refreshed
@@ -3438,584 +2956,34 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
     }
   }
 
+  /** 跨视图保存派发委托；仅经各视图自己的懒委托读写其保存状态，静态入口不读取其他实例的 `#private`。 */
+  private static readonly querySaveDispatch = new QuerySaveDispatchDelegate({
+    resolve: view => view.querySaveDelegate,
+    notAppliedProof: (failure, change) => failure instanceof DataViewSaveNotAppliedError && failure.appliesTo(change) ? failure : undefined,
+  })
+
   /** 同一运行实例先捕获请求配置并校验全部变更，再按原查询owner串行提交；有未知提交时本轮仅核验原捕获，各来源独立确认。 */
-  static async saveQueryViews(targets: readonly DataViewQuerySaveTarget[]): Promise<Array<CrudResult<SaveChangesData>>> {
-    const captured = targets.map(target => ({ ...target, ...(target.ids === undefined ? {} : { ids: [...target.ids] }) }))
-    const checking=DataView.prepareQuerySaveDomainReferences({targets:captured,includeEditingRows:false})
-    if(checking!==undefined)return (await checking).save(captured)
-    return DataView.savePreparedQueryViews(captured)
+  static saveQueryViews(targets: readonly DataViewQuerySaveTarget[]): Promise<Array<CrudResult<SaveChangesData>>> {
+    return DataView.querySaveDispatch.saveQueryViews(targets)
   }
 
   /** @internal 按原派发批核验已有捕获；不提交后来编辑，不将来源失去pending当作未生效证明。 */
-  static async resolveQuerySaves(views: readonly DataView[], receipts?: Map<DataView, SaveChangesData>): Promise<DataSetSaveResolution> {
-    const expected = new Map(views.flatMap(view => view.hasUnconfirmedSave && view.#unconfirmedQuerySave
-      ? [[view, view.#unconfirmedQuerySave] as const] : []))
-    const settled = new Map<DataView, DataViewSaveResolution>()
-    let failure: Error | undefined
-    try {
-      const batches=[...new Set([...expected.keys()].map(view=>view.#unconfirmedQuerySaveBatch))]
-      for(const batch of batches){
-        if(!batch||batch.some(({view,capture})=>expected.get(view)!==capture))throw new Error('DATA_VIEW_SAVE_RECOVERY: 缺少原批次完整捕获')
-        await DataView.savePreparedQueryViews(batch.map(({view})=>({view})),undefined,
-          {expected,settle:(view,outcome,receipt)=>{
-            settled.set(view,outcome)
-            if(receipt)receipts?.set(view,receipt)
-          }})
-      }
-    } catch (error) {failure = toError(error)}
-    const outcomes = [...expected.keys()].map(view => {
-      const error=view.#unconfirmedQuerySaveFailure?.latest??failure
-      return settled.get(view)??{tableName:view.tableName,viewId:view.viewId,state:'unknown' as const,...(error?{error}:{})}
-    })
-    const states = new Set(outcomes.map(outcome => outcome.state))
-    return {state: states.size > 1 ? 'partial' : outcomes[0]?.state ?? 'none', views: outcomes}
+  static resolveQuerySaves(views: readonly DataView[], receipts?: Map<DataView, SaveChangesData>): Promise<DataSetSaveResolution> {
+    return DataView.querySaveDispatch.resolveQuerySaves(views, receipts)
   }
 
   /** @internal 在首次应用编辑之前按DataTable合并只读引用预检；恢复原捕获不重跑。 */
   static prepareQuerySaveDomainReferences(input: DataViewDomainPreflightInput): Promise<DataViewDomainPreflight> | undefined {
-    if(input.targets.some(target=>target.view.hasUnconfirmedSave)||!input.targets.some(target=>target.view.dataTable?.querySaveRule?.groups.some(group=>group.references)))return undefined
-    if(input.targets.some(target=>target.view.mutating))throw new Error('DATA_VIEW_SAVE_BUSY: 原视图保存仍在执行')
-    return DataView.prepareDomainReferenceBatch(input)
-  }
-
-  /** 预检与实际派发共用的原owner顺序；独立视图不被包装成事务。 */
-  private static querySaveDispatchBatches<T extends {view:DataView;executor:DataViewQueryExecutor}>(items:readonly T[]):T[][] {
-    const groups=new Map<DataViewQueryExecutor,T[]>()
-    for(const item of items){const group=groups.get(item.executor)??[];group.push(item);groups.set(item.executor,group)}
-    return [...groups.values()].flatMap(group=>group[0]?.executor.saveIndependently?group.map(item=>[item]):[group])
-  }
-
-  private static async prepareDomainReferenceBatch(input: DataViewDomainPreflightInput): Promise<DataViewDomainPreflight> {
-    const snapshots=input.targets.map(target=>{
-      const view=target.view,validation={...(target.ids===undefined?{}:{ids:[...target.ids]}),includeEditingRows:input.includeEditingRows}
-      const preview=view.getQuerySaveRowKeys(validation).length?view.previewQuerySave(validation):undefined
-      if(preview)view.assertQuerySaveColumns(validation)
-      return {target,validation,view,preview,version:++view.#domainSaveRevision,signature:preview?structuredClone(view.domainSaveSignature(preview)):[],context:view.currentQueryResult(),queryContext:JSON.stringify(view.queryContext),identity:view.#queryExecutor?structuredClone(view.queryIdentity()):undefined,table:view._dataTable,rule:view._dataTable?.querySaveRule,executor:view.#queryExecutor,save:view.#queryExecutor?.save,independent:Boolean(view.#queryExecutor?.saveIndependently)}
-    })
-    const activeSnapshots=snapshots.flatMap(snapshot=>{
-      if(!snapshot.signature.length)return []
-      if(!snapshot.executor)throw new Error('DATA_VIEW_SAVE_OWNER: 引用预检缺少原查询owner')
-      return [{...snapshot,executor:snapshot.executor}]
-    })
-    const partitions=DataView.querySaveDispatchBatches(activeSnapshots).map(batch=>{
-      const groups=new Map<DataTableQuerySaveRuleGroup,DataViewDomainReferenceGroup>()
-      for(const snapshot of batch){
-        if(!snapshot.preview||!snapshot.table)continue
-        for(const projected of snapshot.view.domainReferenceChanges(snapshot.preview)){
-          const group=groups.get(projected.rule)??{rule:projected.rule,changes:[]}
-          group.changes.push(...projected.changes);groups.set(projected.rule,group)
-        }
-      }
-      const ordered=new Map<DataTableQuerySaveRuleGroup,DataViewDomainReferenceGroup>()
-      for(const snapshot of batch)for(const rule of snapshot.rule?.groups??[]){
-        const group=groups.get(rule)
-        if(group)ordered.set(rule,group)
-      }
-      return ordered
-    })
-    const assertSnapshot=(includeEditingRows:boolean):void=>{
-      for(const snapshot of snapshots){
-        const {view,validation}=snapshot
-        if(view.#domainSaveRevision!==snapshot.version||view._dataTable!==snapshot.table||view._dataTable?.querySaveRule!==snapshot.rule||view.#queryExecutor!==snapshot.executor
-          ||view.#queryExecutor?.save!==snapshot.save||Boolean(view.#queryExecutor?.saveIndependently)!==snapshot.independent
-          ||JSON.stringify(view.queryContext)!==snapshot.queryContext||view.#queryExecutor&&!view.sameQuerySaveValue(view.queryIdentity(),snapshot.identity)
-          || !view.sameQuerySaveValue(snapshot.target.ids,validation.ids))throw new Error('DATA_VIEW_SAVE_STALE: 引用预检的目标或规则已变化')
-        const current=view.getQuerySaveRowKeys({...validation,includeEditingRows}).length?view.previewQuerySave({...validation,includeEditingRows}):undefined
-        if(view.currentQueryResult()!==snapshot.context||!view.sameQuerySaveValue(current?view.domainSaveSignature(current):[],snapshot.signature))throw new Error('DATA_VIEW_SAVE_STALE: 引用预检期间编辑或查询身份已变化')
-        if(current){view.assertQuerySaveColumns({...validation,includeEditingRows});view.domainReferenceChanges(current)}
-      }
-    }
-    const cumulative=new Map<DataTableQuerySaveRuleGroup,DataViewDomainReferenceGroup>()
-    for(const partition of partitions)for(const [rule,group]of partition){
-      const changes=[...cumulative.get(rule)?.changes??[],...group.changes]
-      cumulative.set(rule,{rule:group.rule,changes})
-      const isolated=changes.map(change=>Object.freeze({...change,values:Object.freeze(structuredClone(change.values)),
-        ...(change.originalValues===undefined?{}:{originalValues:Object.freeze(structuredClone(change.originalValues))})}))
-      await group.rule.references?.validate(Object.freeze({changes:Object.freeze(isolated)}))
-      assertSnapshot(input.includeEditingRows)
-    }
-    assertSnapshot(input.includeEditingRows)
-    let consumed=false
-    return {
-      assertCurrent:()=>assertSnapshot(input.includeEditingRows),
-      save:async targets=>{
-        if(consumed)throw new Error('DATA_VIEW_SAVE_STALE: 引用预检批次已消费')
-        consumed=true;assertSnapshot(false)
-        for(const target of targets)if(!snapshots.some(snapshot=>snapshot.view===target.view&&snapshot.view.sameQuerySaveValue(snapshot.validation.ids,target.ids)))throw new Error('DATA_VIEW_SAVE_STALE: 实际提交扩大了原引用预检范围')
-        for(const snapshot of snapshots)if(snapshot.signature.length&&!targets.some(target=>target.view===snapshot.view))throw new Error('DATA_VIEW_SAVE_STALE: 应用失败改变了原引用预检组合')
-        const ordered=targets.flatMap(target=>snapshots.filter(snapshot=>snapshot.view===target.view&&snapshot.signature.length>0))
-        if(ordered.length!==activeSnapshots.length||ordered.some((snapshot,index)=>snapshot.view!==activeSnapshots[index]?.view))throw new Error('DATA_VIEW_SAVE_STALE: 实际提交改变了原引用预检顺序')
-        return DataView.savePreparedQueryViews(targets,captures=>{
-          for(const {view,capture}of captures){
-            const snapshot=snapshots.find(candidate=>candidate.view===view)
-            if(snapshot===undefined)throw new Error('DATA_VIEW_SAVE_STALE: 实际捕获扩大了原引用预检范围')
-            if(view.#domainSaveRevision!==snapshot.version||view.currentQueryResult()!==snapshot.context||capture.context!==snapshot.context||view.#queryExecutor!==snapshot.executor||view.#queryExecutor?.save!==snapshot.save||Boolean(view.#queryExecutor?.saveIndependently)!==snapshot.independent||view._dataTable!==snapshot.table||view._dataTable?.querySaveRule!==snapshot.rule||JSON.stringify(view.queryContext)!==snapshot.queryContext||!view.sameQuerySaveValue(capture.identity,snapshot.identity))throw new Error('DATA_VIEW_SAVE_STALE: 实际捕获身份与已验证引用组合不一致')
-            if(!view.sameQuerySaveValue(view.domainSaveSignature(capture),snapshot.signature))throw new Error('DATA_VIEW_SAVE_STALE: 实际捕获变化与已验证引用组合不一致')
-            view.validateQuerySaveColumns(capture);view.domainReferenceChanges(capture)
-          }
-        })
-      },
-    }
-  }
-
-  private static async savePreparedQueryViews(targets: readonly DataViewQuerySaveTarget[], checkDomain?: DataViewDomainDispatchCheck,
-    resolution?: {expected: ReadonlyMap<DataView, DataViewQuerySaveCapture>; settle(view: DataView, outcome: DataViewSaveResolution, receipt?: SaveChangesData): void}): Promise<Array<CrudResult<SaveChangesData>>> {
-    if (resolution && targets.some(({view}) => !view.hasUnconfirmedSave || view.#unconfirmedQuerySave !== resolution.expected.get(view))) {
-      throw new Error('DATA_VIEW_SAVE_RECOVERY: 入口原提交捕获已接纳或替换，不能派发新提交')
-    }
-    const recovering = resolution !== undefined || targets.some(target => target.view.hasUnconfirmedSave)
-    const selected = recovering ? targets.filter(target => target.view.hasUnconfirmedSave) : targets
-    for (const target of selected) if (!recovering) target.view.assertQuerySaveColumns({ ...(target.ids === undefined ? {} : { ids: target.ids }),
-      includeEditingRows: false })
-    const captures = selected.map(target => {
-      const capture = recovering ? target.view.#unconfirmedQuerySave : target.view.captureQuerySave(target.ids)
-      if (!capture) throw new Error('DATA_VIEW_SAVE_RECOVERY: 原提交捕获已失效')
-      if (recovering && target.view.#unconfirmedQuerySaveUnverifiable && target.view.querySavePendingState(capture) !== true) {
-        throw target.view.#unconfirmedQuerySaveFailure?.latest ?? new Error('DATA_VIEW_SAVE_RECOVERY: 原回执未接纳且来源没有核验入口，不能重新派发')
-      }
-      const ids = target.ids
-      if (recovering && ids !== undefined && [...capture.added, ...capture.changed, ...capture.deleted].some(row => !ids.includes(row.id))) {
-        throw new Error('DATA_VIEW_SAVE_RECOVERY: 核验须包含原提交的全部记录')
-      }
-      return {view: target.view, capture}
-    })
-    for (const { view, capture } of captures) view.validateQuerySaveColumns(capture)
-    if (!recovering) for (const { view, capture } of captures) view.validateQuerySaveDomain(capture)
-    if (!recovering) for (const { view, capture } of captures) await view.validateQuerySaveReferences(capture)
-    if(!recovering)checkDomain?.(captures)
-    const active = captures.filter(({ capture }) => capture.added.length + capture.changed.length + capture.deleted.length > 0)
-    if(active.some(({view})=>view.mutating))throw new Error('DATA_VIEW_SAVE_BUSY: 原视图提交仍在执行')
-    const first = active[0]
-    if (first === undefined) return captures.map(() => ({ success: true, message: '没有待提交的变更',
-      data: { createdCount: 0, savedCount: 0, deletedCount: 0, failedCount: 0, failedIds: [], failedErrors: {} } }))
-    const models = new Map<string, {table: DataTable | null; keys: Set<string>}>()
-    for (const { view, capture } of active) {
-      if (view.dataSet !== first.view.dataSet || capture.identity.scenarioId !== first.capture.identity.scenarioId) {
-        throw new Error('DATA_VIEW_SAVE_OWNER: 批量保存必须属于同一场景运行实例')
-      }
-      const previous = models.get(capture.identity.metaName)
-      const keys = [...capture.added, ...capture.changed, ...capture.deleted]
-        .map(item => view.querySaveKey(capture.context, item.row)).filter(key => key !== '')
-      if (previous && (previous.table !== view.dataTable || keys.some(key => previous.keys.has(key)))) {
-        throw new Error('DATA_VIEW_SAVE_MODEL_CONFLICT: 同批模型身份不一致或记录重复')
-      }
-      models.set(capture.identity.metaName, {table: view.dataTable, keys: new Set([...previous?.keys ?? [], ...keys])})
-    }
-    const dispatchItems=active.map(item=>({...item,executor:item.capture.executor}))
-    const batches=recovering ? [...new Set(active.map(({view})=>view.#unconfirmedQuerySaveBatch))].map(original=>{
-      if(!original)throw new Error('DATA_VIEW_SAVE_RECOVERY: 缺少原派发批次')
-      return original.map(({view,capture})=>{
-        const item=dispatchItems.find(candidate=>candidate.view===view&&candidate.capture===capture)
-        if(!item)throw new Error('DATA_VIEW_SAVE_RECOVERY: 核验必须保留原批次全部上下文及顺序')
-        return item
-      })
-    }) : DataView.querySaveDispatchBatches(dispatchItems)
-    const dispatchObservers = new Map(targets.map(target => [target.view, target.recordDispatch]))
-    const previousErrors=new Map(active.map(({view})=>[view,view.mutatingError]))
-    const started = new Set<DataView>()
-    const results = new Map<DataView, CrudResult<SaveChangesData>>()
-    const dispatched = new Set<DataView>()
-    const returned = new Set<DataView>()
-    const dispatchedChanges = new Map<DataView,DataViewQuerySaveChange>()
-    const dispatchOutcomes = new Map<DataView, {state: DataViewSaveDispatchState; receipt?: SaveChangesData}>()
-    let failure: Error | null = null
-    try {
-      for (const {view} of active) {
-        const previousCount = view._mutatingCount
-        try {view._trackMutating(1)}
-        finally {if (view._mutatingCount > previousCount) started.add(view)}
-      }
-      for (const batch of batches) {
-        const executor=batch[0]?.executor
-        if(!executor)throw new Error('DATA_VIEW_SAVE_OWNER: 实际派发批次缺少原owner')
-        const save = executor.save
-        if (save === undefined) throw new Error('DATA_VIEW_SAVE_OWNER: 保存需要原查询 owner')
-          if(!recovering)checkDomain?.(batch)
-          for (const {view, capture} of batch) {
-            if(recovering&&(view.#unconfirmedQuerySave!==capture||view.querySavePendingState(capture)!==true))throw new Error('DATA_VIEW_SAVE_RECOVERY: 原未确认提交已结束，停止本次核验')
-            view.assertResultWritable()
-            if (view.currentQueryResult() !== capture.context || view.#queryExecutor !== capture.executor) {
-              throw new Error('DATA_VIEW_SAVE_OWNER: 保存期间查询身份已变化')
-            }
-          }
-          const changes = batch.map(({ view, capture }) => {
-            const recovery = view.captureQuerySaveRecovery(capture)
-            return { identity: structuredClone(capture.identity),
-            ...(capture.tableConfig === undefined ? {} : {tableConfig: {
-              ...(capture.tableConfig.api === undefined ? {} : {api: structuredClone(capture.tableConfig.api)}),
-              ...(capture.tableConfig.crudConfig === undefined ? {} : {crudConfig: { ...capture.tableConfig.crudConfig }}),
-            }}),
-            context: capture.context, ...(recovery === undefined ? {} : {recovery: structuredClone(recovery)}),
-            changes: { added: capture.added.map(item => structuredClone(item.row)),
-              changed: capture.changed.map(item => structuredClone(item.row)), deleted: capture.deleted.map(item => structuredClone(item.row)) } }
-          })
-          batch.forEach(({view},index)=>{
-            const change=changes[index]
-            if(!change)throw new Error('DATA_VIEW_SAVE_CAPTURE: 缺少本次派发输入')
-            dispatchedChanges.set(view,change)
-          })
-          for (const { view, capture } of batch) {
-            dispatched.add(view)
-            if (!recovering) view.#unconfirmedQuerySaveBatch = batch
-            const observer = dispatchObservers.get(view)
-            if (observer) {
-              const change = dispatchedChanges.get(view)
-              const status: {state: DataViewSaveDispatchState; receipt?: SaveChangesData} = {state: 'unknown'}
-              dispatchOutcomes.set(view, status)
-              observer({
-                matchesUnconfirmed: candidate => candidate === view && !view.destroyed
-                  && view.#unconfirmedQuerySave === capture && view.hasUnconfirmedSave,
-                outcome: () => status.state === 'unknown' && view.destroyed && change && hasConfirmedFileDeletion(change)
-                  ? 'applied' : status.state,
-                receipt: () => status.receipt,
-              })
-            }
-          }
-          const receipts = await save.call(executor,{changes})
-          batch.forEach(({view})=>returned.add(view))
-          if (receipts.length !== batch.length) throw new Error('DATA_VIEW_SAVE_RECEIPT: 模型回执不完整')
-          const acceptances = batch.map(({ view, capture }, index) => {
-            view.assertResultWritable()
-            if (view.#queryResult !== capture.context || view.#queryExecutor !== capture.executor) {
-              throw new Error('DATA_VIEW_SAVE_OWNER: 保存期间查询身份已变化')
-            }
-            const receipt = receipts[index]
-            if (receipt?.metaName !== capture.identity.metaName) throw new Error('DATA_VIEW_SAVE_RECEIPT: 缺少唯一模型回执')
-            const command = { ...capture, receipt, recovered: recovering }
-            view.validateQuerySaveReceipt(command)
-            return { view, command }
-          })
-          for (const {view, command} of acceptances) {
-            const accepted = view.acceptQuerySaveReceipt(command)
-            results.set(view, accepted)
-            const outcome = dispatchOutcomes.get(view)
-            if (outcome) {
-              outcome.state = 'applied'
-              if (accepted.data) outcome.receipt = accepted.data
-            }
-            resolution?.settle(view,{tableName:view.tableName,viewId:view.viewId,state:'confirmed'},accepted.data)
-            try {
-              const notify: ((context: DataViewQueryResult) => unknown) | undefined = command.executor.acknowledgeSave
-              const notification = notify?.call(command.executor, command.context)
-              if (notification !== undefined) {
-                view.logger.error('DATA_VIEW_SAVE_ACK: 接纳通知必须同步返回undefined')
-                void Promise.resolve(notification).catch(error => view.logger.error(`DATA_VIEW_SAVE_ACK: ${toErrorMessage(error)}`))
-              }
-            } catch (error) {
-              view.logger.error(`DATA_VIEW_SAVE_ACK: ${toErrorMessage(error)}`)
-            }
-            view.#unconfirmedQuerySave = undefined
-            view.#unconfirmedQuerySaveFailure = undefined
-            view.#unconfirmedQuerySaveUnverifiable = false
-            view.#unconfirmedQuerySaveBatch = undefined
-          }
-      }
-      return targets.map(({ view }) => results.get(view) ?? { success: true, message: recovering ? '本轮仅核验原提交，此视图未派发' : '没有待提交的变更',
-        data: { createdCount: 0, savedCount: 0, deletedCount: 0, failedCount: 0, failedIds: [], failedErrors: {} } })
-    } catch (error) {
-      failure = toError(error)
-      throw failure
-    } finally {
-      active.forEach(({ view, capture }) => {
-        if (view.destroyed || !started.has(view)) return
-        if(dispatched.has(view) && !results.has(view)){
-          const originalFailure = view.#unconfirmedQuerySave === capture
-            ? view.#unconfirmedQuerySaveFailure?.original
-            : undefined
-          const sourcePending = view.querySavePendingState(capture)
-          const change=dispatchedChanges.get(view)
-          const notApplied = failure instanceof DataViewSaveNotAppliedError && change!==undefined && failure.appliesTo(change) ? failure : undefined
-          view.#unconfirmedQuerySave = !notApplied && (sourcePending !== false || returned.has(view) || recovering) ? capture : undefined
-          view.#unconfirmedQuerySaveUnverifiable = view.#unconfirmedQuerySave !== undefined && sourcePending !== true
-          view.#unconfirmedQuerySaveFailure = view.#unconfirmedQuerySave !== undefined && failure !== null
-            ? { original: originalFailure ?? failure, latest: failure }
-            : undefined
-          const outcome = dispatchOutcomes.get(view)
-          if (outcome && view.#unconfirmedQuerySave === undefined) outcome.state = 'not-applied'
-          if(notApplied){view.#unconfirmedQuerySaveBatch=undefined
-            resolution?.settle(view,{tableName:view.tableName,viewId:view.viewId,state:'not-applied',error:notApplied})}
-        }
-        const sourceError = dispatched.has(view) ? failure : previousErrors.get(view)
-        view._trackMutating(-1, results.has(view) ? null : sourceError)
-      })
-    }
-  }
-
-  private captureQuerySave(ids?: Array<string | number>): DataViewQuerySaveCapture {
-    this.assertResultWritable()
-    const executor = this.#queryExecutor
-    const context = this.currentQueryResult()
-    if (executor?.save === undefined || context === undefined) throw new Error('DATA_VIEW_SAVE_OWNER: 保存需要原查询上下文及统一 owner')
-    const selected = ids === undefined ? undefined : new Set(ids)
-    const capture = (rowIds: ReadonlySet<string | number>, deleted = false): DataViewQuerySaveRow[] =>
-      [...rowIds].filter(id => selected === undefined || selected.has(id)).map(id => {
-        const row = deleted ? this.dirtyTrackingDelegate.getPendingDeleteSnapshot(id) : this.getRowById(id)
-        if (row === null || row === undefined) throw new Error(`DATA_VIEW_SAVE_ROW: 未找到待提交行 ${String(id)}`)
-        return { id, row: dataRowFromPartial(this.stripComputedColumns(structuredClone(row))) }
-      })
-    const added = capture(this.dirtyTrackingDelegate.pendingCreateIds)
-    const changed = capture(this.dirtyTrackingDelegate.dirtyRowIds).filter(item => {
-      const originals = context.rows.filter(row => this.querySaveKey(context, row) === this.querySaveKey(context, item.row))
-      const original = originals[0]
-      if (originals.length !== 1 || original === undefined || this.querySaveHasChanges(item.row, original, context)) return true
-      this.rebaseQuerySaveDirty(item.id, original)
-      return false
-    })
-    const deleted = capture(this.dirtyTrackingDelegate.pendingDeleteIds, true)
-    const table = this.dataTable
-    const tableConfig = table?.captureExecutionConfig()
-    return { executor, identity: this.queryIdentity(), context, added, changed, deleted,
-      ...(tableConfig === undefined ? {} : {tableConfig}),
-    }
+    return DataView.querySaveDispatch.prepareQuerySaveDomainReferences(input)
   }
 
   private get requiresQuerySaveRowRecovery(): boolean {
-    const resourceType = this.dataTable?.resourceType
-    return resourceType !== 'file' && resourceType !== 'command'
-  }
-
-  private captureQuerySaveRecovery(capture: DataViewQuerySavePreview): DataViewQuerySaveRecovery | undefined {
-    if (!this.requiresQuerySaveRowRecovery) return undefined
-    const primaryKey = capture.context.resultPrimaryKey ?? this.primaryKey
-    const primaryKeyFields = [...this.effectivePkFields]
-    if (capture.added.length + capture.changed.length + capture.deleted.length === 0) {
-      return Object.freeze({
-        primaryKey, primaryKeyFields: Object.freeze(primaryKeyFields),
-        expectedIdentities: Object.freeze({added: Object.freeze([]), changed: Object.freeze([]), deleted: Object.freeze([])}),
-        entries: Object.freeze([]), changeDigest: saveRecoveryDigest({primaryKey, primaryKeyFields, entries: []}),
-      })
-    }
-
-    if (!primaryKey || primaryKey === '_pk' || primaryKeyFields.length === 0
-      || primaryKeyFields.some(field => !field || field === '_pk')) {
-      throw new Error(`SAVE_RECOVERY_KEY_REQUIRED: ${this.tableName}@${this.viewId} 查询结果缺少可恢复正式主键`)
-    }
-    const rules = this.querySaveRuleRows(capture)
-    const changedFields = new Map(rules.filter(item => !item.created).map(item => [item.id, [...item.fields].sort()]))
-    const makeIdentity = (row: DataViewQueryRow, original: boolean): DataViewQuerySaveRecoveryIdentity => {
-      const baseline = original ? capture.context.rows.filter(candidate =>
-        this.querySaveKey(capture.context, candidate) === this.querySaveKey(capture.context, row)) : [row]
-      if (baseline.length !== 1 || baseline[0] === undefined) {
-        throw new Error(`SAVE_RECOVERY_KEY_REQUIRED: ${this.tableName}@${this.viewId} 缺少唯一原查询主键`)
-      }
-      const source = baseline[0]
-      const values = Object.freeze(Object.fromEntries(primaryKeyFields.map(field => [field, structuredClone(source[field])])))
-      const invalid = primaryKeyFields.some(field => {
-        const value = values[field]
-        return (typeof value !== 'string' && typeof value !== 'number')
-          || (typeof value === 'string' && value.trim() === '')
-          || (typeof value === 'number' && !Number.isFinite(value))
-      })
-      if (invalid) throw new Error(`SAVE_RECOVERY_KEY_REQUIRED: ${this.tableName}@${this.viewId} 新增或修改缺少可恢复正式主键`)
-      const key = this.querySaveKey(capture.context, source)
-      const onlyField = primaryKeyFields.length === 1 ? primaryKeyFields[0] : undefined
-      if (key === '' || onlyField !== undefined && !Object.is(String(values[onlyField] ?? '').trim(), key)) {
-        throw new Error(`SAVE_RECOVERY_KEY_REQUIRED: ${this.tableName}@${this.viewId} 行身份与正式主键不一致`)
-      }
-      return values
-    }
-    const entry = (action: DataViewQuerySaveRecoveryEntry['action'], item: DataViewQuerySaveRow): DataViewQuerySaveRecoveryEntry => {
-      const identity = makeIdentity(item.row, action !== 'added')
-      const fields = action === 'changed' ? changedFields.get(item.id) ?? []
-        : action === 'added' ? [...new Set(Object.keys(item.row).filter(field =>
-          !field.startsWith('lingma_sys_') && field !== '_pk' && !primaryKeyFields.includes(field)
-          && !this.computedColumnNames.has(field)))].sort()
-          : []
-      const values = Object.freeze(Object.fromEntries(fields.map(field => [field, structuredClone(item.row[field])])))
-      return Object.freeze({action, identity, changedFields: Object.freeze(fields),
-        changeDigest: saveRecoveryDigest({action, identity, changedFields: fields, values})})
-    }
-    const added = Object.freeze(capture.added.map(item => entry('added', item)))
-    const changed = Object.freeze(capture.changed.map(item => entry('changed', item)))
-    const deleted = Object.freeze(capture.deleted.map(item => entry('deleted', item)))
-    const entries = Object.freeze([...added, ...changed, ...deleted])
-    return Object.freeze({
-      primaryKey, primaryKeyFields: Object.freeze(primaryKeyFields),
-      expectedIdentities: Object.freeze({
-        added: Object.freeze(added.map(item => item.identity)),
-        changed: Object.freeze(changed.map(item => item.identity)),
-        deleted: Object.freeze(deleted.map(item => item.identity)),
-      }),
-      entries,
-      changeDigest: saveRecoveryDigest({primaryKey, primaryKeyFields, entries}),
-    })
-  }
-
-  private validateQuerySaveColumns(capture: DataViewQuerySavePreview, includeEditingRows = false): void {
-    this.captureQuerySaveRecovery(capture)
-    const validator = this.validator
-    const label = `${this.tableName}@${this.viewId}`
-    const check = (row: DataRow, fields?: ReadonlySet<string>): void => {
-      if (validator === undefined) return
-      const columns = dataRowFromPartial(Object.fromEntries(Object.entries(row).filter(([field]) => !field.startsWith('lingma_sys_'))))
-      const error = validator.validateColumns(columns, fields).errors[0]
-      if (error !== undefined) throw new Error(`DATA_VIEW_SAVE_VALIDATION: ${label}.${error.field}: ${error.message}`)
-    }
-    const addedFields = new Set(this._dataTable?.columns.filter(column => !column.name.startsWith('lingma_sys_'))
-      .map(column => column.name))
-    for (const item of capture.added) {
-      if (this.newRowFields !== undefined) {
-        const input = Object.fromEntries(Object.entries(item.row).filter(([field]) => !this.effectivePkFields.includes(field)
-          && field !== '_pk' && !field.startsWith('lingma_sys_') && !this.computedColumnNames.has(field)))
-        const child = this.#childCreateParents.get(item.id)
-        if (child) this.validateChildCreate(capture.context, input, child)
-        else this.preflightNewRowFields(capture.context, input)
-      }
-      check(item.row, addedFields)
-    }
-    const rules = this.querySaveRuleRows(capture)
-    for (const item of rules) if (!item.created) check(item.row, item.fields)
-    const submitted = new Map([...capture.added, ...capture.changed].map(item => [item.id, item.row]))
-    const deleted = this.dirtyTrackingDelegate.pendingDeleteIds
-    const retained = this.rows.flatMap(row => {
-      const id = this.getPkKey(row)
-      if (id === undefined) return [row]
-      if (deleted.has(id)) return []
-      return [submitted.get(id) ?? (includeEditingRows ? this.getEditingRow(id) ?? row : row)]
-    })
-    const declared = this.queryConfig.fields
-    const columns = [...new Map([...this.columns, ...(this.newRowFields ?? []).flatMap(field => {
-      const column = this.queryNewRowColumn(capture.context, field)
-      return column ? [column] : []
-    })].map(column => [column.name, column])).values()]
-    SaveRuleValidator.check({ label, columns, rows: rules, retained,
-      ...(declared === undefined ? {} : { allowedFields: new Set(declared) }),
-      createdExemptFields: new Set([...Object.keys(this.queryOwnershipDefaults()), ...this.newRowFields ?? []]),
-      deletes: capture.deleted.length, allowDelete: this.allowDelete })
-  }
-
-  private validateChildCreate(context: DataViewQueryResult, row: DataViewQueryRow, proof: DataViewChildCreateProof): void {
-    const parents = context.rows.filter(parent => Object.is(context.rowKey(parent), proof.parentKey)), parent = parents[0]
-    if (proof.context !== context || parents.length !== 1 || !parent
-      || context.createChildActionState(proof.parentKey) !== 'enabled'
-      || context.readFieldAccess(parent, proof.parentField) !== 'visible'
-      || !this.sameQuerySaveValue(row[proof.foreignKey], parent[proof.parentField])) {
-      throw new Error('DATA_VIEW_CHILD_PARENT_STALE: 子行创建的原父身份或映射已变化')
-    }
-    const defaults = this.queryOwnershipDefaults()
-    const input = Object.fromEntries(Object.entries(row).filter(([field, value]) => {
-      if (!Object.hasOwn(defaults, field)) return true
-      if (!this.sameQuerySaveValue(value, defaults[field])) throw new Error(`DATA_VIEW_NEW_ROW_DEFAULT_CONFLICT: ${field}`)
-      return false
-    }))
-    this.preflightNewRowFields(context, input, proof.parentKey)
-  }
-
-  /** 提交行及其修改字段；新增行取非空输入字段，既有行与唯一原查询行比较。 */
-  private querySaveRuleRows(capture: DataViewQuerySavePreview): Array<{ id: string | number; row: DataRow; created: boolean; fields: ReadonlySet<string> }> {
-    const internal = (field: string): boolean => field.startsWith('lingma_sys_') || field === '_pk' || this.effectivePkFields.includes(field)
-      || this.computedColumnNames.has(field)
-    const added = capture.added.map(item => ({ id: item.id, row: item.row, created: true,
-      fields: new Set(Object.entries(item.row).filter(([field, value]) => !internal(field)
-        && value !== undefined && value !== null && value !== '').map(([field]) => field)) }))
-    const changed = capture.changed.map(item => {
-      if (this.querySaveKey(capture.context, item.row) === '') {
-        throw new Error(`DATA_VIEW_SAVE_BASELINE: ${this.tableName}@${this.viewId} 缺少唯一原查询行`)
-      }
-      const originals = capture.context.rows.filter(row =>
-        this.querySaveKey(capture.context, row) === this.querySaveKey(capture.context, item.row))
-      const original = originals[0]
-      if (originals.length !== 1 || original === undefined) {
-        throw new Error(`DATA_VIEW_SAVE_BASELINE: ${this.tableName}@${this.viewId} 缺少唯一原查询行`)
-      }
-      const fields = new Set(Object.entries(item.row).filter(([field, value]) =>
-        !field.startsWith('lingma_sys_') && (value !== undefined || capture.context.undefinedChanges === 'clear') && !this.effectivePkFields.includes(field)
-        && !this.sameQuerySaveValue(value, original[field])).map(([field]) => field))
-      return { id: item.id, row: item.row, created: false, fields }
-    })
-    return [...added, ...changed]
-  }
-
-  /** 仅比较实际变化，允许编辑覆盖被原链应用为相同的暂存行。 */
-  private domainSaveSignature(capture:DataViewQuerySavePreview) {
-    const rows=this.querySaveRuleRows(capture)
-    return [
-      ...rows.filter(item=>item.created||item.fields.size>0).map(item=>({kind:item.created?'create':'update',id:item.id,row:this.stripComputedColumns(item.row),fields:[...item.fields].sort(),
-        ...(!item.created?{original:capture.context.rows.filter(row=>this.querySaveKey(capture.context,row)===this.querySaveKey(capture.context,item.row)).map(row=>this.stripComputedColumns(row))}:{})})),
-      ...capture.deleted.map(item=>({kind:'delete',id:item.id,row:this.stripComputedColumns(item.row)})),
-    ]
+    return this.querySaveDelegate.requiresQuerySaveRowRecovery
   }
 
   /** @internal 保留预检后本次捕获的实际变化，后置编辑覆盖不进入已有暂存派发。 */
   [captureDataViewSaveIntent](input: DataViewQuerySaveValidationInput): (includeEditingRows: boolean) => boolean {
-    const original = this.previewQuerySave(input)
-    const expected = new Map(this.domainSaveSignature(original).map(change => [change.id, change]))
-    return includeEditingRows => {
-      const current = this.previewQuerySave({...input, includeEditingRows})
-      return current.context === original.context && this.domainSaveSignature(current).every(change =>
-        this.sameQuerySaveValue(change, expected.get(change.id)))
-    }
-  }
-
-  /** 隔离投影本模型声明的可读依赖，不把主键、权限或DataRow交给领域回调。 */
-  private domainReferenceChanges(capture:DataViewQuerySavePreview): DataViewDomainReferenceGroup[] {
-    return (this._dataTable?.querySaveRule?.groups??[]).flatMap(rule=>{
-    const references=rule.references
-    if(!references)return []
-    const items=[...this.querySaveRuleRows(capture).map(item=>({...item,kind:item.created?'create' as const:'update' as const})),
-      ...capture.deleted.map(item=>({...item,created:false,kind:'delete' as const,fields:new Set<string>()}))]
-    const changes=items.flatMap(item=>{
-      if(references.operations&&!references.operations.includes(item.kind))return []
-      const changedFields=references.fields.filter(field=>item.fields.has(field))
-      if(item.kind==='update'&&!references.triggerFields.some(field=>item.fields.has(field)))return []
-      const original=item.created?undefined:capture.context.rows.filter(row=>this.querySaveKey(capture.context,row)===this.querySaveKey(capture.context,item.row))
-      if(original&&(original.length!==1||!original[0]))throw new Error('DATA_VIEW_SAVE_BASELINE: 引用检查缺少唯一原查询行')
-      const project=(row:DataRow,originalValue:boolean):Readonly<Record<string,unknown>>=>{
-        const values:Record<string,unknown>={}
-        for(const field of references.fields){
-          if(this.effectivePkFields.includes(field)||!this.columns.some(column=>column.name===field)||this.queryConfig.fields!==undefined&&!this.queryConfig.fields.includes(field)
-            ||this.fieldAccess(item.row,field).read!=='visible'||!item.created&&(!Object.hasOwn(row,field)||row[field]===undefined&&!(!originalValue&&item.kind==='update'&&item.fields.has(field)&&capture.context.undefinedChanges==='clear')))throw new Error(`DATA_VIEW_SAVE_VALIDATION: ${this.tableName}@${this.viewId}.${field}: 引用依赖不可读或缺失`)
-          values[field]=structuredClone(row[field])
-        }
-        return Object.freeze(values)
-      }
-      return [Object.freeze({kind:item.kind,values:project(item.kind==='delete'&&original?.[0]?original[0]:item.row,item.kind==='delete'),changedFields:Object.freeze(changedFields),
-        ...(original?.[0]===undefined?{}:{originalValues:project(original[0],true)}),matchesKey:(value:unknown)=>value===item.id})]
-    })
-    return changes.length?[{rule,changes}]:[]
-    })
-  }
-
-  /** 领域约束只消费本次精确提交行；依赖值隔离，不暴露原查询凭据或修改捕获。 */
-  private validateQuerySaveDomain(capture: DataViewQuerySavePreview): void {
-    for(const rule of this._dataTable?.querySaveRule?.groups??[]){
-    for (const item of this.querySaveRuleRows(capture)) {
-      const changedFields = rule.fields.filter(field => item.fields.has(field))
-      if (!item.created && !changedFields.length) continue
-      const values: Record<string, unknown> = {}
-      for (const field of rule.fields) {
-        if (this.effectivePkFields.includes(field)) throw new Error(`DATA_VIEW_SAVE_VALIDATION: ${this.tableName}@${this.viewId}.${field}: 领域约束不能读取行身份字段`)
-        if (!this.columns.some(column => column.name === field) || this.queryConfig.fields !== undefined && !this.queryConfig.fields.includes(field)
-          || this.fieldAccess(item.row, field).read !== 'visible') throw new Error(`DATA_VIEW_SAVE_VALIDATION: ${this.tableName}@${this.viewId}.${field}: 领域约束依赖不可读`)
-        if (!item.created && (!Object.hasOwn(item.row, field) || item.row[field] === undefined && !(item.fields.has(field) && capture.context.undefinedChanges === 'clear'))) {
-          throw new Error(`DATA_VIEW_SAVE_VALIDATION: ${this.tableName}@${this.viewId}.${field}: 领域约束依赖未返回正式值`)
-        }
-        values[field] = structuredClone(item.row[field])
-      }
-      const validate: (...args: Parameters<DataTableQuerySaveRuleGroup['validate']>) => unknown = rule.validate
-      const result: unknown = validate(Object.freeze({values: Object.freeze(values), changedFields: Object.freeze(changedFields), created: item.created}))
-      if (result !== undefined) {
-        void Promise.resolve(result).catch(() => undefined)
-        throw new Error('DATA_VIEW_SAVE_VALIDATION: 领域保存约束必须同步且不返回值')
-      }
-    }
-    }
-  }
-
-  /** 选项引用与值函数规则；只读来源视图正式查询，不改变提交捕获。 */
-  private async validateQuerySaveReferences(capture: DataViewQuerySavePreview): Promise<void> {
-    if (!this.columns.some(column => column.optionsView !== undefined || column.valueFunction !== undefined)) return
-    await SaveRuleValidator.checkReferences({ label: `${this.tableName}@${this.viewId}`, columns: this.columns,
-      rows: this.querySaveRuleRows(capture), query: this.saveRuleOptionQuery() })
-  }
-
-  private saveRuleOptionQuery(): (source: DataColumnOptionSource, fields: readonly string[], context?: DataViewQueryContext) => Promise<DataRow[]> {
-    return async (source, fields, context) => {
-      const viewId = source.viewId ?? 'default'
-      const view = this.dataSet?.resolveOptionView(source)
-      if (!view) throw new Error(`DATA_VIEW_SAVE_VALIDATION: ${this.tableName}@${this.viewId}: 选项来源视图不存在 ${source.scope === undefined ? '' : `${source.scope}@`}${source.tableName}@${viewId}`)
-      return view.queryOptionRows({ fields, ...(context === undefined ? {} : { context }) })
-    }
+    return this.querySaveDelegate.captureSaveIntent(input)
   }
 
   /**
@@ -4024,61 +2992,12 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    * @param input 限定选中行及写回目标是否为编辑覆盖。
    */
   prepareQuerySave(input: DataViewQuerySaveValidationInput): Promise<() => void> | undefined {
-    if (this.#queryExecutor === undefined || this.currentQueryResult() === undefined || this.hasUnconfirmedSave) return
-    this.captureQuerySaveRecovery(this.previewQuerySave(input))
-    if (!this.columns.some(column => column.trim === 'normalize' || column.optionsView?.fill !== undefined)) return
-    return this.prepareQuerySaveWrites(input)
-  }
-
-  private async prepareQuerySaveWrites(input: DataViewQuerySaveValidationInput): Promise<() => void> {
-    const preview = this.previewQuerySave(input)
-    const writes = await SaveRuleValidator.writes({ label: `${this.tableName}@${this.viewId}`, columns: this.columns,
-      rows: this.querySaveRuleRows(preview), query: this.saveRuleOptionQuery() })
-    const assertUnchanged = (expected: DataViewQuerySavePreview): void => {
-      const current = this.previewQuerySave(input)
-      if (current.context !== expected.context || !this.sameQuerySaveValue(
-        [current.added, current.changed, current.deleted], [expected.added, expected.changed, expected.deleted])) {
-        throw new Error('DATA_VIEW_SAVE_STALE: 保存校验期间编辑或查询身份已变化，请重新保存')
-      }
-    }
-    assertUnchanged(preview)
-    for (const write of writes) {
-      const row = input.includeEditingRows ? this.getEditingRow(write.id) : this.getRowById(write.id)
-      if (!row || this.fieldAccess(row, write.field).write !== 'allowed') {
-        throw new Error(`DATA_VIEW_SAVE_VALIDATION: ${this.tableName}@${this.viewId}.${write.field}: 当前查询不允许写回该字段`)
-      }
-      if (input.includeEditingRows) this.updateEditingValue(write.id, write.field, write.value)
-      else await this.editRowById(write.id, { [write.field]: write.value })
-    }
-    const prepared = this.previewQuerySave(input)
-    return () => assertUnchanged(prepared)
+    return this.querySaveDelegate.prepareQuerySave(input)
   }
 
   /** 视图范围唯一确定的非主键字段值：常驻范围、自身过滤与查询级联中 AND 连接的 eq（或单值 in）条件；GetInputParam 取本视图 queryContext。 */
   private queryOwnershipDefaults(): Record<string, unknown> {
-    const filters = [this.scopeFilter, this.filterExpression].filter(filter => filter !== undefined)
-    const ds = this.dataSet
-    for (const rel of ds?.getParentCascades(this.tableName, this.viewId) ?? []) {
-      let resolved: DataViewFilterTree | undefined | null
-      try { resolved = ds?.resolveCascadeFilter(rel) } catch { resolved = null }
-      if (resolved) filters.push(resolved)
-    }
-    const defaults: Record<string, unknown> = {}
-    const visit = (node: DataViewFilterTree): void => {
-      if ('logic' in node) {
-        if (node.logic === 'and') node.filters.forEach(visit)
-        return
-      }
-      const list = node.value
-      const raw: unknown = node.operator === 'eq' ? list : node.operator === 'in' && Array.isArray(list) && list.length === 1 ? list[0] : undefined
-      const value: unknown = isRecord(raw) && raw['Type'] === 'GetInputParam'
-        && typeof raw['ParamName'] === 'string' ? this.queryContext[raw['ParamName']] : raw
-      if (value === undefined || value === null || value === '' || typeof value === 'object' || !this.getColumn(node.field)
-        || this.effectivePkFields.includes(node.field)) return
-      defaults[node.field] = value
-    }
-    filters.forEach(visit)
-    return defaults
+    return this.querySaveDelegate.queryOwnershipDefaults()
   }
 
   /** 查询级联父视图的选中行仍是本地新增时，子视图不能新增依附记录。 */
@@ -4137,223 +3056,20 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    * @returns 待提交记录的规范化身份，不包含查询权限或行数据；无正式主键的新增不参与跨视图重复判定。
    */
   getQuerySaveRowKeys(input: DataViewQuerySaveValidationInput): readonly string[] {
-    const context = this.currentQueryResult(), tracking = this.dirtyTrackingDelegate
-    const selected = input.ids === undefined ? undefined : new Set(input.ids)
-    const ids = new Set([...tracking.pendingCreateIds, ...tracking.dirtyRowIds, ...tracking.pendingDeleteIds,
-      ...input.includeEditingRows ? this._editingPatches.keys() : []])
-    return [...ids].filter(id => selected === undefined || selected.has(id)).map(id => {
-      const row = tracking.pendingDeleteIds.has(id) ? tracking.getPendingDeleteSnapshot(id) : this.getRowById(id)
-      if (row === null || row === undefined) throw new Error(`DATA_VIEW_SAVE_ROW: 未找到待提交行 ${String(id)}`)
-      return context === undefined ? String(this.getPkKey(row) ?? '').trim() : this.querySaveKey(context, row)
-    }).filter(key => key !== '')
+    return this.querySaveDelegate.getQuerySaveRowKeys(input)
   }
 
   /** @internal DataSet 在应用任何编辑缓冲前复用原查询列校验，不改变保存状态。 */
   assertQuerySaveColumns(input: DataViewQuerySaveValidationInput): void {
-    if (this.#refreshingSavedRowPermissions) throw new Error('DATA_VIEW_SAVED_ROW_PERMISSIONS_BUSY: 新增行权限正在回读')
-    const preview = this.previewQuerySave(input)
-    this.validateQuerySaveColumns(preview, input.includeEditingRows)
-    this.validateQuerySaveDomain(preview)
-  }
-
-  /** 按当前待提交状态构造只读预览；可叠加编辑覆盖，不应用任何修改。 */
-  private previewQuerySave(input: DataViewQuerySaveValidationInput): DataViewQuerySavePreview {
-    this.assertResultWritable()
-    const executor = this.#queryExecutor
-    const context = this.currentQueryResult()
-    if (executor?.save === undefined || context === undefined) throw new Error('DATA_VIEW_SAVE_OWNER: 保存需要原查询上下文及统一 owner')
-    const selected = input.ids === undefined ? undefined : new Set(input.ids)
-    const accepts = (id: string | number): boolean => selected === undefined || selected.has(id)
-    const addedIds = [...this.dirtyTrackingDelegate.pendingCreateIds].filter(accepts)
-    const deletedIds = this.dirtyTrackingDelegate.pendingDeleteIds
-    const changedIds = new Set([...this.dirtyTrackingDelegate.dirtyRowIds].filter(accepts))
-    if (input.includeEditingRows) {
-      for (const id of this._editingPatches.keys()) if (accepts(id)) changedIds.add(id)
-    }
-    const rowFor = (id: string | number): DataRow => {
-      const current = this.getRowById(id)
-      if (current === null) throw new Error(`DATA_VIEW_SAVE_ROW: 未找到待提交行 ${String(id)}`)
-      const overlay = input.includeEditingRows ? this._editingPatches.get(id) : undefined
-      return dataRowFromPartial(this.stripComputedColumns(structuredClone({ ...current, ...overlay })))
-    }
-    const added = addedIds.map(id => ({ id, row: rowFor(id) }))
-    const changed = [...changedIds].filter(id => !this.dirtyTrackingDelegate.pendingCreateIds.has(id) && !deletedIds.has(id))
-      .map(id => ({ id, row: rowFor(id) }))
-    const deleted = [...deletedIds].filter(accepts).flatMap(id => {
-      const row = this.dirtyTrackingDelegate.getPendingDeleteSnapshot(id)
-      return row === undefined ? [] : [{ id, row: dataRowFromPartial(structuredClone(row)) }]
-    })
-    return { context, added, changed, deleted }
-  }
-
-  private validateQuerySaveReceipt(command: DataViewQuerySaveAcceptance): void {
-    const { identity, context, added, changed, deleted, receipt } = command
-    receipt.assertAcceptance?.()
-    receipt.context.assertIdentity(identity)
-    if (receipt.added.length !== added.length || receipt.changed.length !== changed.length
-      || receipt.deleted.length !== deleted.length || !Array.isArray(receipt.changedFields)
-      || receipt.changedFields.length !== changed.length
-      || receipt.deferredAddedFields!==undefined&&(receipt.deferredAddedFields.length!==added.length
-        ||receipt.deferredAddedFields.some(fields=>!Array.isArray(fields)))
-      || receipt.deferredChangedFields!==undefined&&(receipt.deferredChangedFields.length!==changed.length
-        ||receipt.deferredChangedFields.some(fields=>!Array.isArray(fields)))
-      || Array.from(receipt.changedFields).some(fields => !Array.isArray(fields)
-        || Array.from(fields).some(field => typeof field !== 'string'))) {
-      throw new Error('DATA_VIEW_SAVE_RECEIPT: 动作回执不完整')
-    }
-    for (const [rows, submitted] of [[receipt.changed, changed], [receipt.deleted, deleted]] as const) {
-      const expected = new Set(submitted.map(item => this.querySaveKey(context, item.row)))
-      const accepted = new Set<string>()
-      for (const row of rows) {
-        const key = this.querySaveKey(context, row)
-        if (!key || !expected.has(key) || accepted.has(key)) {
-          throw new Error('DATA_VIEW_SAVE_RECEIPT: 行身份重复或不属于提交')
-        }
-        accepted.add(key)
-      }
-      if (expected.size !== submitted.length || accepted.size !== expected.size) {
-        throw new Error('DATA_VIEW_SAVE_RECEIPT: 行身份未完整覆盖提交')
-      }
-    }
-    const addedIds = new Set<string | number>()
-    const deletedKeys = new Set(deleted.map(item => this.querySaveKey(context, item.row)))
-    const retainedKeys = new Set(context.rows.map(row => this.querySaveKey(context, row)).filter(key => !deletedKeys.has(key)))
-    for (const [index, accepted] of receipt.added.entries()) {
-      const row = dataViewRowFromRecord(structuredClone(accepted))
-      this._applyComputedColumns([row])
-      const acceptedId = this.getPkKey(row)
-      if (acceptedId === undefined) throw new Error('DATA_VIEW_SAVE_RECEIPT: 新增回执缺少本地可定位的正式主键')
-      if (addedIds.has(acceptedId)) throw new Error('DATA_VIEW_SAVE_RECEIPT: 新增回执正式主键重复')
-      addedIds.add(acceptedId)
-      const submitted = added[index]
-      if (retainedKeys.has(this.querySaveKey(context, row)) || this.rows.some(current =>
-        this.getPkKey(current) === acceptedId && this.getPkKey(current) !== submitted?.id)) {
-        throw new Error('DATA_VIEW_SAVE_RECEIPT: 新增回执正式主键与保留行或其他本地行冲突')
-      }
-      if (submitted !== undefined && this.#explicitNewRowIds.has(submitted.id) && acceptedId !== submitted.id) {
-        throw new Error('DATA_VIEW_SAVE_RECEIPT_IDENTITY: 显式正式身份不能被保存回执改写')
-      }
-      for(const field of receipt.deferredAddedFields?.[index]??[]){
-        if(typeof field!=='string'||field.startsWith('_')||!submitted||!this.getColumn(field)||!Object.hasOwn(accepted,field)){
-          throw new Error('DATA_VIEW_SAVE_RECEIPT: 新增延迟字段无效')
-        }
-      }
-    }
-    receipt.deferredChangedFields?.forEach((fields,index)=>{
-      const accepted=receipt.changed[index],submitted=changed[index]
-      const changedFields=new Set(receipt.changedFields[index])
-      for(const field of fields){
-        if(typeof field!=='string'||field.startsWith('_')||!this.getColumn(field)||!changedFields.has(field)||!submitted||!accepted){
-          throw new Error('DATA_VIEW_SAVE_RECEIPT: 更新延迟字段无效')
-        }
-      }
-    })
-    }
-
-  private acceptQuerySaveReceipt(command: DataViewQuerySaveAcceptance): CrudResult<SaveChangesData> {
-    const { context, added, changed, deleted, receipt } = command
-    receipt.assertAcceptance?.()
-    this.#queryResult = receipt.context
-    this._rebuildColumnMap()
-    receipt.changed.forEach((accepted, index) => {
-      const submitted = changed.find(item => this.querySaveKey(context, item.row) === this.querySaveKey(context, accepted))
-      if (submitted === undefined) throw new Error('DATA_VIEW_SAVE_RECEIPT: 更新身份不属于提交行')
-      const current = this.getRowById(submitted.id)
-      if (current === null) return
-      const deferredFields=receipt.deferredChangedFields?.[index]??[]
-      const effective=this.getEditingRow(submitted.id)??current
-      const deferred=deferredFields.flatMap(field=>!this.sameQuerySaveValue(effective[field],accepted[field])
-        ?[{field,value:structuredClone(effective[field])}]:[])
-      const patch: DataRow = {}
-      for (const field of receipt.changedFields[index] ?? []) {
-        if (field === '_pk' || this.computedColumnNames.has(field) || this.effectivePkFields.includes(field)) continue
-        if(deferredFields.includes(field)||this.sameQuerySaveValue(current[field],submitted.row[field]))patch[field]=accepted[field]
-      }
-      this.updateRowById(submitted.id, structuredClone(patch))
-      this.rebaseQuerySaveDirty(submitted.id, accepted)
-      if(deferred.length)this._editingOriginalRows.set(submitted.id,dataViewRowFromRecord(structuredClone(accepted)))
-      for(const item of deferred)this.updateEditingValue(submitted.id,item.field,item.value)
-    })
-    receipt.deleted.forEach(accepted => {
-      const submitted = deleted.find(item => this.querySaveKey(context, item.row) === this.querySaveKey(context, accepted))
-      if (submitted === undefined) throw new Error('DATA_VIEW_SAVE_RECEIPT: 删除身份不属于提交行')
-      this.dirtyTrackingDelegate.cancelDelete(submitted.id)
-      const restored = this.getRowById(submitted.id)
-      if (restored !== null) this.dirtyTrackingDelegate.trackCreate(submitted.id, restored)
-    })
-    const createdIdentities: Array<NonNullable<SaveChangesData['createdIdentities']>[number]> = []
-    receipt.added.forEach((accepted, index) => {
-      const submitted = added[index]
-      if (submitted === undefined) throw new Error('DATA_VIEW_SAVE_RECEIPT: 新增行未对应提交')
-      const current = this.getRowById(submitted.id)
-      const deferredFields=receipt.deferredAddedFields?.[index]??[]
-      const effective=current===null?submitted.row:this.getEditingRow(submitted.id)??current
-      const deferred=deferredFields.flatMap(field=>!this.sameQuerySaveValue(effective[field],accepted[field])
-        ?[{field,value:structuredClone(effective[field])}]:[])
-      const row = dataViewRowFromRecord(structuredClone(accepted))
-      this._applyComputedColumns([row])
-      const nextId = this.getPkKey(row)
-      if (nextId === undefined) throw new Error('DATA_VIEW_SAVE_RECEIPT: 新增回执缺少本地可定位的正式主键')
-      if (this.#explicitNewRowIds.has(submitted.id) && nextId !== submitted.id) {
-        throw new Error('DATA_VIEW_SAVE_RECEIPT_IDENTITY: 显式正式身份不能被保存回执改写')
-      }
-      createdIdentities.push({submittedId: submitted.id, savedId: nextId})
-      this.#explicitNewRowIds.delete(submitted.id)
-      this.#childCreateParents.delete(submitted.id)
-      this.dirtyTrackingDelegate.cancelCreate(submitted.id)
-      if (current === null) {
-        if (!command.recovered) this.dirtyTrackingDelegate.trackDelete(nextId, row)
-        return
-      }
-      for (const [field, value] of Object.entries(this.stripComputedColumns(current))) {
-        if (!this.effectivePkFields.includes(field) && !this.sameQuerySaveValue(value, submitted.row[field])) row[field] = value
-      }
-      const currentId = this._currentRowId
-      const selectedIds = [...this._selectedRowIds]
-      this.deleteRowById(submitted.id)
-      this.appendRow(row)
-      if (currentId === submitted.id) this._currentRowId = nextId
-      this._selectedRowIds = selectedIds.map(id => id === submitted.id ? nextId : id)
-      const editing = this._editingPatches.get(submitted.id)
-      if (editing !== undefined) {
-        this._editingPatches.delete(submitted.id)
-        this._editingPatches.set(nextId, editing)
-        this._editingOriginalRows.delete(submitted.id)
-        this._editingOriginalRows.set(nextId, structuredClone(accepted))
-      }
-      this.rebaseQuerySaveDirty(nextId, accepted)
-      if(deferred.length)this._editingOriginalRows.set(nextId,dataViewRowFromRecord(structuredClone(accepted)))
-      for(const item of deferred)this.updateEditingValue(nextId,item.field,item.value)
-    })
-    this.total = receipt.context.total
-    this.emitRowsChanged()
-    const data: SaveChangesData = { createdCount: receipt.added.length, createdIdentities, savedCount: receipt.changed.length,
-      deletedCount: receipt.deleted.length, failedCount: 0, failedIds: [], failedErrors: {} }
-    return { success: true, message: this.dirtyTrackingDelegate.hasPendingChanges() || this.hasEditingChanges()
-      ? '已接纳保存回执，仍有未保存变更' : '已接纳保存回执', data }
-  }
-
-  private querySaveKey(context: DataViewQueryResult, row: DataViewQueryRow): string {
-    const value = context.rowKey(row)
-    return value === undefined || value === null ? '' : String(value).trim()
+    this.querySaveDelegate.assertQuerySaveColumns(input)
   }
 
   private sameQuerySaveValue(left: unknown, right: unknown): boolean {
-    if (Object.is(left, right)) return true
-    try { return JSON.stringify(left) === JSON.stringify(right) } catch { return false }
+    return this.querySaveDelegate.sameQuerySaveValue(left, right)
   }
 
   private rebaseQuerySaveDirty(id: string | number, baseline: DataViewQueryRow): void {
-    const row = this.getRowById(id)
-    if (row === null) return
-    this.dirtyTrackingDelegate.clearDirty(id)
-    if (this.querySaveHasChanges(row, baseline)) this.dirtyTrackingDelegate.markDirty(id, structuredClone(baseline))
-  }
-
-  private querySaveHasChanges(row: DataViewQueryRow, baseline: DataViewQueryRow, context = this.#queryResult): boolean {
-    return Object.entries(this.stripComputedColumns(row)).some(([field, value]) =>
-      !field.startsWith('lingma_sys_') && (value !== undefined || context?.undefinedChanges === 'clear') && !this.effectivePkFields.includes(field)
-      && !this.sameQuerySaveValue(value, baseline[field]))
+    this.querySaveDelegate.rebaseQuerySaveDirty(id, baseline)
   }
 
 
@@ -4395,8 +3111,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
     this._primaryKeyDelegate.ensurePkColumn()
     this.#computedQueryToken = undefined
     this.#queryOriginalRows = new WeakMap<DataRow, DataViewQueryRow>()
-    this.#explicitNewRowIds.clear()
-    this.#childCreateParents.clear()
+    this._newRowDelegate?.clearRegistrations()
     const selectionChanged = this._currentRowId !== null || this._keylessCurrentRow !== null || this._selectedRowIds.length > 0 || this._keylessSelectedRows.length > 0
     this.rows = []
     this.total = 0
@@ -4409,7 +3124,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
     this.loadingError = null
     this.setRequestState(RequestState.Idle)
     this._dirtyTrackingDelegate?.clearAll()
-    const editingCleared = this.clearEditingState()
+    const editingCleared = this.editingRowsDelegate.clearEditingState()
     this.aggregateDelegate.recompute(this.rows, this.selectedRows, { emit: options.emitEvents })
     if (options.emitEvents) {
       if (editingCleared) this.emitEditingChanged()
@@ -4427,26 +3142,9 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
   // ─────────────────────────────────────────────
 
   /** 懒初始化 TreeManager（传入 treeConfig 字段映射 + DataTable 的 api 和 HTTP 客户端） */
-  private _ensureTreeManager(): TreeManager {
-    if (!this.treeManager) {
-      const cfg = this.treeConfig ?? {}
-      // S3: 将 CrudService 的 HTTP 客户端传递给 TreeManager，共享拦截器/认证/配置
-      const api = this._dataTable?.api
-      const httpClient = this._dataTable?.crudService?.getHttpClient()
-      const endpointContextProvider = () => this._dataTable?.dataSet?.getRequestTemplateParams() ?? {}
-      this.treeManager = new TreeManager({
-        config: cfg,
-        ...(api === undefined ? {} : { api }),
-        ...(httpClient === undefined ? {} : { httpClient }),
-        endpointContextProvider,
-      })
-    }
-    return this.treeManager
-  }
+  private _ensureTreeManager(): TreeManager { return this.treeDelegate.ensureTreeManager() }
 
-  private assertTreeManagerCurrent(manager:TreeManager):void {
-    if(this.destroyed||this.treeManager!==manager)throw new Error('TREE_RESULT_STALE: 树视图或配置已失效')
-  }
+  private assertTreeManagerCurrent(manager: TreeManager): void { this.treeDelegate.assertTreeManagerCurrent(manager) }
 
   /**
    * 拉取直接子节点并写入缓存（对应 /tree/children）。
@@ -4455,12 +3153,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    * @param limit 最大返回子节点数。
    */
   loadTreeChildren(parentId: string | number | null, limit?: number): Promise<FlatTreeNode[]> {
-    const manager=this._ensureTreeManager()
-    return manager.fetchChildren(parentId, limit).then(rows => {
-      this.assertTreeManagerCurrent(manager)
-      this.syncRowsFromTreeManager()
-      return rows
-    })
+    return this.treeDelegate.loadTreeChildren(parentId, limit)
   }
 
   /**
@@ -4468,34 +3161,19 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    *
    * @param id 目标节点 ID。
    */
-  loadTreePath(id: string | number): Promise<TreePath> {
-    const manager=this._ensureTreeManager()
-    return manager.fetchPath(id).then(path=>{this.assertTreeManagerCurrent(manager);return path})
-  }
+  loadTreePath(id: string | number): Promise<TreePath> { return this.treeDelegate.loadTreePath(id) }
 
   /**
    * 展开到目标节点，差量补齐缓存（对应 /tree/path + /tree/subtree）。
    *
    * @param targetId 目标节点 ID。
    */
-  expandTreeToNode(targetId: string | number): Promise<void> {
-    const manager=this._ensureTreeManager()
-    return manager.expandToNode(targetId).then(() => {
-      this.assertTreeManagerCurrent(manager)
-      this.syncRowsFromTreeManager()
-    })
-  }
+  expandTreeToNode(targetId: string | number): Promise<void> { return this.treeDelegate.expandTreeToNode(targetId) }
 
   // 内部树缓存写入入口；当前 ClassModel action 面不暴露该方法，避免和 SparkNodeTree.moveNode 混淆。
-    /** 执行 move Tree Node 操作。 */
-async moveTreeNode(nodeId: string | number, newParentId: string | number | null, index?: number): Promise<DataRow | null> {
-    this.assertResultWritable()
-    const manager=this._ensureTreeManager()
-    return manager.moveNode(nodeId, newParentId, index).then(() => {
-      this.assertTreeManagerCurrent(manager)
-      this.syncRowsFromTreeManager()
-      return this.getRowById(nodeId)
-    })
+  /** 执行 move Tree Node 操作。 */
+  async moveTreeNode(nodeId: string | number, newParentId: string | number | null, index?: number): Promise<DataRow | null> {
+    return this.treeDelegate.moveTreeNode(nodeId, newParentId, index)
   }
 
   /**
@@ -4505,8 +3183,7 @@ async moveTreeNode(nodeId: string | number, newParentId: string | number | null,
    * @param limit 最大返回匹配节点数。
    */
   searchTreeNested(keyword: string, limit?: number): Promise<NestedTreeSearchResult[]> {
-    const manager=this._ensureTreeManager()
-    return manager.fetchNestedSearch(keyword, limit).then(rows=>{this.assertTreeManagerCurrent(manager);return rows})
+    return this.treeDelegate.searchTreeNested(keyword, limit)
   }
 
   // ─────────────────────────────────────────────
@@ -4734,10 +3411,7 @@ async moveTreeNode(nodeId: string | number, newParentId: string | number | null,
     this.currentLoadRequestId++
     this.validateQueryResult = undefined
     this.#queryExecutor = undefined
-    this.#unconfirmedQuerySave = undefined
-    this.#unconfirmedQuerySaveFailure = undefined
-    this.#unconfirmedQuerySaveUnverifiable = false
-    this.#unconfirmedQuerySaveBatch = undefined
+    this._querySaveDelegate?.clearUnconfirmedSave()
     this.#resourceIdentity = undefined
 
     this.logger.debug(`销毁 DataView: ${this.tableName}:${this.viewId}`)

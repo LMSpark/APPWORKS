@@ -1,0 +1,436 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/editing/editing-rows-delegate
+ * 职责：编辑态 patch 缓冲、检查点、应用与丢弃；不替代 dirtyTracking 或查询保存回执编排。
+ * 边界：不直接改写 rows；apply 经宿主 editRowById 进入脏追踪管线。
+ */
+
+import { DataFieldMember, type DataFieldMemberEdit, type DataFieldMemberRef } from '../../core/data-field-member'
+import type {
+  CrudResult, DataColumn, DataRow, DataViewApplyEditingRowsResult,
+  DataViewEditingFieldChangeEvent,
+} from '../../types'
+import { RequestState } from '../../types'
+import type { DataViewQueryResult } from '../../data-view-query-save-types'
+
+/** 编辑行委托宿主。 */
+type EditingRowsHost = Readonly<{
+  readonly checkDestroyed: () => void
+  readonly assertResultWritable: () => void
+  readonly getTableName: () => string
+  readonly getViewId: () => string
+  readonly getRowById: (id: string | number) => DataRow | null
+  readonly getEffectivePkFields: () => readonly string[]
+  readonly getColumns: () => readonly DataColumn[]
+  readonly currentQueryResult: () => DataViewQueryResult | undefined
+  readonly getQueryContext: () => unknown
+  readonly isMutating: () => boolean
+  readonly getRequestState: () => RequestState
+  readonly isPendingCreate: (id: string | number) => boolean
+  readonly hasDirtyPendingChanges: (id: string | number) => boolean
+  readonly pendingDeleteHas: (id: string | number) => boolean
+  readonly applyComputedColumns: (rows: DataRow[]) => void
+  readonly emitEditingFieldChanged: (event: DataViewEditingFieldChangeEvent) => void
+  readonly emitEditingChanged: () => void
+  readonly emitEditingDiscarded: (ids?: Array<string | number>) => void
+  readonly editRowById: (id: string | number, patch: Partial<DataRow>) => Promise<boolean | CrudResult<DataRow>>
+  readonly isDestroyed: () => boolean
+  readonly isDisposing: () => boolean
+  readonly getRows: () => readonly DataRow[]
+  readonly getPkKey: (row: DataRow) => string | number | undefined
+}>
+
+/** 编辑态行缓冲委托。 */
+export class EditingRowsDelegate {
+  private readonly editingPatches = new Map<string | number, Partial<DataRow>>()
+  private readonly applyingEditingIds = new Map<string | number, {patch: Partial<DataRow>; appliedRow?: DataRow}>()
+  private readonly editingOriginalRows = new Map<string | number, DataRow>()
+
+  constructor(private readonly host: EditingRowsHost) {}
+
+  assertEditingApplyIdle(ids?: ReadonlyArray<string | number>): void {
+    if (ids === undefined ? this.applyingEditingIds.size > 0 : ids.some(id => this.applyingEditingIds.has(id))) {
+      throw new Error('DATA_VIEW_EDITING_APPLY_BUSY: 正在应用的编辑不能重复应用或取消')
+    }
+  }
+
+  private emitEditingChanged(event?: DataViewEditingFieldChangeEvent): void {
+    if (event) this.host.emitEditingFieldChanged(event)
+    this.host.emitEditingChanged()
+  }
+
+  clearEditingState(): boolean {
+    if (this.editingPatches.size === 0 && this.editingOriginalRows.size === 0) return false
+    this.editingPatches.clear()
+    this.editingOriginalRows.clear()
+    return true
+  }
+
+  getEditingPatchIdentity(id: string | number): Partial<DataRow> | undefined {
+    return this.editingPatches.get(id)
+  }
+
+  getEditingPatchKeys(): IterableIterator<string | number> {
+    return this.editingPatches.keys()
+  }
+
+  getEditingOriginalKeys(): IterableIterator<string | number> {
+    return this.editingOriginalRows.keys()
+  }
+
+  getEditingPatchForOverlay(id: string | number): Partial<DataRow> | undefined {
+    return this.editingPatches.get(id)
+  }
+
+  getEditingOriginalRow(id: string | number): DataRow | undefined {
+    return this.editingOriginalRows.get(id)
+  }
+
+  hasEditingPatch(id: string | number): boolean {
+    return this.editingPatches.has(id)
+  }
+
+  hasEditingOverlay(id: string | number): boolean {
+    return this.editingPatches.has(id) || this.editingOriginalRows.get(id) !== undefined
+  }
+
+  removeEditingStateForId(id: string | number): boolean {
+    const hadPatch = this.editingPatches.delete(id)
+    const hadOriginal = this.editingOriginalRows.delete(id)
+    return hadPatch || hadOriginal
+  }
+
+  setEditingOriginalRow(id: string | number, row: DataRow): void {
+    this.editingOriginalRows.set(id, row)
+  }
+
+  rekeyEditingState(fromId: string | number, toId: string | number, acceptedBaseline: DataRow): void {
+    const editing = this.editingPatches.get(fromId)
+    if (editing !== undefined) {
+      this.editingPatches.delete(fromId)
+      this.editingPatches.set(toId, editing)
+      this.editingOriginalRows.delete(fromId)
+      this.editingOriginalRows.set(toId, structuredClone(acceptedBaseline))
+    }
+  }
+
+  noteApplyingAppliedRow(id: string | number, data: Partial<DataRow>, row: DataRow): void {
+    const execution = this.applyingEditingIds.get(id)
+    if (execution?.patch === data && !this.host.isDestroyed() && !this.host.isDisposing()) {
+      execution.appliedRow = row
+    }
+  }
+
+  isApplyingPatchMatch(id: string | number, data: Partial<DataRow>): boolean {
+    return this.applyingEditingIds.get(id)?.patch === data
+  }
+
+  buildEditingRowsList(): DataRow[] {
+    if (this.editingPatches.size === 0) return []
+    const result: DataRow[] = []
+    const included = new Set<string | number>()
+    for (const row of this.host.getRows()) {
+      const rowId = this.host.getPkKey(row)
+      if (rowId === undefined) continue
+      const patch = this.editingPatches.get(rowId)
+      if (!patch) continue
+      result.push({ ...row, ...patch })
+      included.add(rowId)
+    }
+    for (const [rowId, patch] of this.editingPatches) {
+      if (included.has(rowId)) continue
+      const original = this.editingOriginalRows.get(rowId)
+      if (original) result.push({ ...original, ...patch })
+    }
+    if (result.length > 0) this.host.applyComputedColumns(result)
+    return result
+  }
+
+  /**
+   * 是否存在编辑态变更。
+   *
+   * @param id 可选行主键值；省略时检查是否存在任意编辑态变更。
+   */
+  hasEditingChanges(id?: string | number): boolean {
+    return id === undefined ? this.editingPatches.size > 0 : this.editingPatches.has(id)
+  }
+
+  /**
+   * 获取指定行当前编辑态 patch。
+   *
+   * @param id 目标行主键值。
+   */
+  getEditingPatch(id: string | number): Partial<DataRow> | undefined {
+    const patch = this.editingPatches.get(id)
+    return patch ? { ...patch } : undefined
+  }
+
+  /**
+   * 获取指定行的编辑态 overlay；未编辑时返回当前 DataView 行。
+   *
+   * @param id 目标行主键值。
+   */
+  getEditingRow(id: string | number): DataRow | null {
+    const row = this.host.getRowById(id) ?? this.editingOriginalRows.get(id) ?? null
+    if (!row) return null
+    const patch = this.editingPatches.get(id)
+    if (!patch) return row
+    // 合并编辑态变更后重新求值计算列，使依赖已编辑字段的计算列反映最新编辑状态
+    const merged = { ...row, ...patch }
+    this.host.applyComputedColumns([merged])
+    return merged
+  }
+
+  /**
+   * 捕获一行指定字段的编辑检查点，供局部弹窗确认/取消；值仍由本DataView持有。
+   * @param id 当前视图内的行主键，不移动当前行或选择。
+   * @param fields 本次交互负责的已声明字段；不能为空，也不能包含主键字段。
+   * @returns restore一次性恢复打开前的编辑覆盖，保留范围外修改，并在整体恢复后通知值变化；release仅释放检查点，保留编辑，不保存数据。
+   * @remarks 支持稳定的待新增行，取消仅恢复编辑覆盖，保留新增。不能回滚已应用或已提交数据，也不授予权限；查询身份、原行、待提交状态变化或视图销毁后不能恢复；不参与序列化。
+   */
+  createEditingCheckpoint(id: string | number, fields: readonly string[]): {restore(): void; release(): void} {
+    this.host.checkDestroyed()
+    const row = this.host.getRowById(id)
+    const names = [...new Set(fields)]
+    if (!row || !names.length || names.some(name => !this.host.getColumns().some(column => column.name === name)
+      || this.host.getEffectivePkFields().includes(name))) {
+      throw new Error('DATA_VIEW_CHECKPOINT_SCOPE: 检查点需要真实行和非主键字段')
+    }
+    const query = this.host.currentQueryResult()
+    const context = JSON.stringify(this.host.getQueryContext())
+    const baseline = {...row}
+    const captured = {...this.editingPatches.get(id)}
+    const creating = this.host.isPendingCreate(id)
+    let closed = false
+    const assertCurrent = (): void => {
+      this.host.checkDestroyed()
+      if (closed) throw new Error('DATA_VIEW_CHECKPOINT_CLOSED: 编辑检查点已释放')
+      const current = this.host.getRowById(id)
+      if (this.host.isMutating() || this.host.getRequestState() === RequestState.Loading
+        || this.host.isPendingCreate(id) !== creating
+        || this.host.hasDirtyPendingChanges(id) && !creating
+        || this.host.currentQueryResult() !== query || JSON.stringify(this.host.getQueryContext()) !== context || current !== row
+        || Object.keys(current).length !== Object.keys(baseline).length
+        || Object.entries(baseline).some(([key, value]) => !Object.is(current[key], value))) {
+        throw new Error('DATA_VIEW_CHECKPOINT_STALE: 查询或原行已变化，不能恢复旧编辑')
+      }
+    }
+    assertCurrent()
+    return {
+      restore: () => {
+        this.assertEditingApplyIdle([id])
+        assertCurrent()
+        const previous = {...row, ...this.editingPatches.get(id)}
+        const patch = Object.fromEntries(Object.entries(this.editingPatches.get(id) ?? {}).filter(([field]) => !names.includes(field)))
+        for (const field of names) {
+          if (Object.hasOwn(captured, field)) patch[field] = captured[field]
+        }
+        if (Object.keys(patch).length) {
+          this.editingPatches.set(id, patch)
+          if (!this.editingOriginalRows.has(id)) this.editingOriginalRows.set(id, {...row})
+        } else {
+          this.editingPatches.delete(id)
+          this.editingOriginalRows.delete(id)
+        }
+        closed = true
+        const editingRow = this.getEditingRow(id) ?? row
+        for (const field of names) if (!Object.is(previous[field], editingRow[field])) {
+          this.emitEditingChanged({tableName: this.host.getTableName(), viewId: this.host.getViewId(), rowId: id, field,
+            previousValue: previous[field], nextValue: editingRow[field], editingRow, patch: {...patch}})
+        }
+      },
+      release: () => {closed = true},
+    }
+  }
+
+  /**
+   * 将 UI 字段值写入编辑态，不直接污染 rows。
+   *
+   * @param id 目标行主键值。
+   * @param field 要编辑的字段名。
+   * @param value 新字段值。
+   */
+  updateEditingValue(id: string | number, field: string, value: unknown): DataRow {
+    this.host.assertResultWritable()
+    const normalizedField = field.trim()
+    const tableName = this.host.getTableName()
+    const viewId = this.host.getViewId()
+    if (normalizedField.length === 0) {
+      throw new Error(`updateEditingValue: field 不能为空 [${tableName}@${viewId}]`)
+    }
+
+    const sourceRow = this.host.getRowById(id)
+    if (!sourceRow) {
+      throw new Error(`updateEditingValue: 行不存在 [${tableName}@${viewId}] id=${String(id)}`)
+    }
+
+    for (const pkField of this.host.getEffectivePkFields()) {
+      if (normalizedField === pkField && !Object.is(sourceRow[pkField], value)) {
+        throw new Error(`updateEditingValue: 不允许修改主键字段 "${pkField}" [${tableName}@${viewId}]`)
+      }
+    }
+
+    const previousPatch = this.editingPatches.get(id) ?? {}
+    const previousEditingRow = { ...sourceRow, ...previousPatch }
+    const previousValue = previousEditingRow[normalizedField]
+    if (Object.is(previousValue, value)) return previousEditingRow
+
+    if (!this.editingOriginalRows.has(id)) {
+      this.editingOriginalRows.set(id, { ...sourceRow })
+    }
+
+    const originalRow = this.editingOriginalRows.get(id) ?? sourceRow
+    const nextPatch: Partial<DataRow> = {}
+    for (const [key, patchValue] of Object.entries(previousPatch)) {
+      if (key !== normalizedField) nextPatch[key] = patchValue
+    }
+    if (this.applyingEditingIds.has(id) || !Object.is(originalRow[normalizedField], value)) {
+      nextPatch[normalizedField] = value
+    }
+
+    if (Object.keys(nextPatch).length === 0) {
+      this.editingPatches.delete(id)
+      this.editingOriginalRows.delete(id)
+    } else {
+      this.editingPatches.set(id, nextPatch)
+    }
+
+    const editingRow = this.getEditingRow(id) ?? { ...sourceRow, [normalizedField]: value }
+    const event: DataViewEditingFieldChangeEvent = {
+      tableName,
+      viewId,
+      rowId: id,
+      field: normalizedField,
+      previousValue,
+      nextValue: value,
+      editingRow,
+      patch: { ...nextPatch },
+    }
+    this.emitEditingChanged(event)
+    return editingRow
+  }
+
+  /**
+   * 读取行内 JSON 源字段的一个成员；源字段为空时成员视为缺失。
+   *
+   * @param row 当前视图行或编辑态行。
+   * @param member 源字段、成员路径与存储格式。
+   * @returns 成员值；缺失的对象成员返回 undefined。
+   * @throws 源字段不是 JSON 容器或路径父级不存在时失败，不吞掉畸形原值。
+   * @remarks 只读取已返回的源字段值，不判断读取权限；隐藏或脱敏由调用方按源字段的 fieldAccess 处理。
+   */
+  readFieldMember(row: Readonly<DataRow>, member: DataFieldMemberRef): unknown {
+    return DataFieldMember.read(row[member.field], member)
+  }
+
+  /**
+   * 将一个 JSON 成员的修改合并回源字段的编辑态，保留源字段其它成员。
+   *
+   * @param id 目标行主键值。
+   * @param edit 源字段、成员路径、存储格式与新值；value 为 undefined 时移除对象成员。
+   * @returns 合并后的编辑态行。
+   * @remarks 合并结果经 updateEditingValue 写入，编辑追踪、取消、字段权限与保存差异均沿源字段；不检查写权限，调用方须先核对源字段 fieldAccess。
+   */
+  updateEditingMember(id: string | number, edit: DataFieldMemberEdit): DataRow {
+    this.host.assertResultWritable()
+    const sourceRow = this.host.getRowById(id)
+    const tableName = this.host.getTableName()
+    const viewId = this.host.getViewId()
+    if (!sourceRow) throw new Error(`updateEditingMember: 行不存在 [${tableName}@${viewId}] id=${String(id)}`)
+    const current = (this.getEditingRow(id) ?? sourceRow)[edit.field]
+    const original = (this.editingOriginalRows.get(id) ?? sourceRow)[edit.field]
+    const next = DataFieldMember.merge(current, edit)
+    return this.updateEditingValue(id, edit.field, DataFieldMember.equivalent(next, original, edit.format) ? original : next)
+  }
+
+  /**
+   * 丢弃指定行或全部编辑态变更。
+   *
+   * @param ids 可选行主键值列表；省略时丢弃全部编辑态变更。
+   * @throws 正在应用的目标不能取消；混合范围在任何修改前整体拒绝。
+   */
+  discardEditingRows(ids?: Array<string | number>): number {
+    this.host.checkDestroyed()
+    this.assertEditingApplyIdle(ids)
+    const targets = ids ?? [...this.editingPatches.keys()]
+    let discardedCount = 0
+    for (const id of targets) {
+      if (this.removeEditingStateForId(id)) discardedCount++
+    }
+    if (ids === undefined || ids.length > 0) this.host.emitEditingDiscarded(ids === undefined ? undefined : [...new Set(ids)])
+    if (discardedCount > 0) this.emitEditingChanged()
+    return discardedCount
+  }
+
+  /**
+   * 将编辑态 patch 应用到现有 editRowById 管线。
+   *
+   * @param ids 可选行主键值列表；省略时应用全部编辑态变更。
+   * @remarks 首轮同步捕获全部目标的覆盖与查询身份；等待期间的新输入留在原编辑域，不加入本次应用。
+   * 仅消费本次原生修改产生的行中已应用的字段；部分失败不回滚已修改行，同目标重复应用及取消在修改前拒绝。
+   */
+  async applyEditingRows(ids?: Array<string | number>): Promise<CrudResult<DataViewApplyEditingRowsResult>> {
+    this.host.assertResultWritable()
+    const targets = [...new Set(ids ?? [...this.editingPatches.keys()])]
+    this.assertEditingApplyIdle(targets)
+    const query = this.host.currentQueryResult()
+    const context = JSON.stringify(this.host.getQueryContext())
+    const captures = targets.flatMap(id => {
+      const patch = this.editingPatches.get(id)
+      return patch && Object.keys(patch).length ? [{id, patch: {...patch}, row: this.host.getRowById(id),
+        creating: this.host.isPendingCreate(id), deleting: this.host.pendingDeleteHas(id)}] : []
+    })
+    for (const {id, patch} of captures) this.applyingEditingIds.set(id, {patch})
+    let appliedCount = 0
+    const failedIds: Array<string | number> = []
+    const failedErrors: Record<string, string> = {}
+
+    for (const {id, patch, row, creating, deleting} of captures) {
+      const execution = this.applyingEditingIds.get(id)
+      try {
+        this.host.assertResultWritable()
+        if (this.host.currentQueryResult() !== query || JSON.stringify(this.host.getQueryContext()) !== context
+          || this.host.getRowById(id) !== row
+          || this.host.isPendingCreate(id) !== creating || this.host.pendingDeleteHas(id) !== deleting) {
+          throw new Error('DATA_VIEW_EDITING_APPLY_STALE: 原查询或目标行已变化')
+        }
+        const result = await this.host.editRowById(id, patch)
+        const success = typeof result === 'boolean' ? result : result.success
+        if (success) {
+          appliedCount++
+        } else {
+          failedIds.push(id)
+          failedErrors[String(id)] = typeof result === 'boolean' ? '编辑失败' : result.message ?? '编辑失败'
+        }
+      } catch (error) {
+        failedIds.push(id)
+        failedErrors[String(id)] = error instanceof Error ? error.message : String(error)
+      } finally {
+        this.applyingEditingIds.delete(id)
+        // Only consume values actually present in the same native row. Later input
+        // remains in the original overlay, including an explicit return to baseline.
+        const current = !this.host.isDestroyed() && !this.host.isDisposing() ? this.host.getRowById(id) : undefined
+        if (current && current === execution?.appliedRow && this.host.currentQueryResult() === query
+          && JSON.stringify(this.host.getQueryContext()) === context
+          && this.host.isPendingCreate(id) === creating && this.host.pendingDeleteHas(id) === deleting) {
+          const remaining = Object.fromEntries(Object.entries(this.editingPatches.get(id) ?? {})
+            .filter(([field, value]) => !Object.is(current[field], value)))
+          if (Object.keys(remaining).length) {
+            this.editingPatches.set(id, remaining)
+            this.editingOriginalRows.set(id, {...current})
+          } else {
+            this.editingPatches.delete(id)
+            this.editingOriginalRows.delete(id)
+          }
+        }
+      }
+    }
+
+    if (appliedCount > 0 && !this.host.isDestroyed() && !this.host.isDisposing()) this.emitEditingChanged()
+    const failedCount = failedIds.length
+    return {
+      success: failedCount === 0,
+      message: failedCount === 0 ? `应用 ${appliedCount} 行编辑态变更` : `应用 ${appliedCount} 行，失败 ${failedCount} 行`,
+      data: { appliedCount, failedCount, failedIds, failedErrors },
+    }
+  }
+}

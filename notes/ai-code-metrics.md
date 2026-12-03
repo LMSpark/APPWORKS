@@ -1,5 +1,13 @@
 # AI 编码效果度量台账 - 2026-06
 
+### 2026-12-03 架构收尾：DataView、DataSet、CrudTool、蓝图工作区与两个大页面
+
+- **复杂度为复杂。** 把 `data-view.ts`（4980 到 2993 行）、`dataset.ts`（2650 到 1024）、`dataset-crud-tool.ts`（1555 到 990）、`blueprint-workspace-dataview.ts`（1645 到 709）按职责拆成委托或协作类，把两个超限 `.vue` 页面的脚本抽成同目录 composable（1732 到 598、1788 到 373）。文件大小基线只剩 `data-view.ts` 一项。公共成员、保存合同与路由不变。耗时未单独统计。
+- **返工。** 一次。`dataset.ts` 拆分后委托绕过了 `DataSet.saveJournal` 公开 getter，根测试 `report-management-page.test.ts` 抓到回归；改为委托经宿主调用 `DataSet` 自己的成员后通过。包内测试没有抓到，根全量才抓到。
+- **审查与人工干预。** 子智能体自报不采信，每个迭代由我重跑 typecheck、包内测试、eslint、`verify:ai-codegen`、架构检查。方案中的 `page-thin` 命令状态机存量没有缩减：它要求 spark-data 先提供命令流状态的公共能力，属于新增公共 API，按方案停止条件留待单独方案。`data-view.ts` 达不到 1200 行，原因是宿主装配代码抵消迁出行数，且剩余簇与 `#queryResult`、`#queryExecutor` 强耦合。
+- **工程验证。** 见本次收尾汇报的实际命令与退出码；候选提交待用户确认后补。
+- **30 天存活待回填。** 2026-12-31 复核各委托仍持有其状态字段（保存日志、未确认提交、新增行登记、蓝图未确认账本），`DataSet` 与 `DataView` 公开成员未回退，两个页面仍由 composable 承载脚本。
+
 ### 2026-12-02 第 2 层 SmartBid 与 AI 对照
 
 - **复杂度为简单。** 只对照 `data-entry` 是否继续直接依赖 `spark-data`，以及两层运行 trace 是否收成一种 snapshot。结论是依赖留下、两层 snapshot 不合并。SmartBid 不抽包，业务 binding 不搬。零生产改动、零生产回滚、零实服请求。

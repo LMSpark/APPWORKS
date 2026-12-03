@@ -103,4 +103,6 @@ views  ->  services  ->  platform-adapters/resources  ->  platform-adapters/api 
 
 文件大小基线只剩一项：`packages/spark-data/src/data-view/data-view.ts`（2993 行）。它是 DataView 公开 API 的门面类，约 170 个公开成员，公开方法的 JSDoc 是 ClassModel 真源，必须留在类上；各职责的委托已拆到 `packages/spark-data/src/strategies/**`。再减行数只能改公开 API，而 1148 个文件提到 DataView，收益远小于成本，所以不再按行数拆分，作为已登记例外保留在基线里。若以后要动，按规约先写研读与方案并获批准。
 
+测试文件另有一条行数棘轮：单个 `*.test.*` 不超过 1500 行（基线 `tools/file-size-baseline.json` 的 `testFiles`，只减不增，扫描 `tests/` 与各 `src`）。拆测试按主题放在同目录，文件名 `<原名>.<主题>.test.ts`，共享夹具放 `<原名>.fixtures.ts`；`vi.mock` 与 `vi.hoisted` 在每个测试文件里各写一份。基线内尚有的存量见该文件。
+
 整治进度见 [计划](../../notes/plan-repo-architecture-reorg.md)。

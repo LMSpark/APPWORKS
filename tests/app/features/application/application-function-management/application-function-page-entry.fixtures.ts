@@ -1,0 +1,334 @@
+import {readFileSync} from 'node:fs'
+import {resolve} from 'node:path'
+import {computed, defineComponent, h, ref, shallowRef} from 'vue'
+import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
+import {flushPromises, mount} from '@vue/test-utils'
+import {afterEach, beforeEach, vi} from 'vitest'
+import ElementPlus from 'element-plus'
+import {DataSet, DataViewFilter, isDataRow, type DataRow, type DataView, type DataViewFilterTree, type DataViewNewRowIdentity} from '@spark-appworks/spark-data'
+import {PageRuntime} from '@spark-appworks/spark-project-model'
+import {LOWCODE_APPLICATION_CATALOG_FORM_KEY} from '@/platform-adapters/api'
+import {BlueprintWorkspaceDataView, type BlueprintModuleCreateCandidate} from '@/platform-adapters/project/blueprint-workspace-dataview'
+import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
+import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config/dictionary/resource'
+import {useApplicationFunctionPage} from '@/views/features/application/application-function-management/ui/use-application-function-page'
+import ApplicationFunctionPage from '@/views/features/application/application-function-management/ui/application-function-page.vue'
+import {aiRunner, fixtureState, pageCapture} from './application-function-page-entry.mock-state'
+
+export const CATALOG = LOWCODE_APPLICATION_CATALOG_FORM_KEY
+export const DIMENSION = '88A4D51B01702C3856F4632E234BF34B'
+export const LEDGER = '07D264520034366B1DA25CEE5358E502'
+export const TARGET = 'EXECUTION'
+const NAVIGATION = 'BLUEPRINT-PAGE'
+const HOST_FIELDS = ['rowid', 'prowid', 'dataSetId', 'DataName', 'ValParamName', 'TextParamName', 'selectValParam', 'selectTextParam', 'selectPid']
+const NODE_FIELDS = ['rowid', 'SysId', 'prowid', 'FunOrderValue', 'name', 'FunName', 'funCode', 'conType', 'NavigationUrl', 'memo', 'status',
+  'personCharge', 'NavigationImageWxz', 'MobileUrl', 'NavigationType', 'ChildItemLocation', 'NavigationShowType', 'HorizontalAlignment',
+  'IsShowAtNav', 'IsShowChildItem', 'BeginGroup', 'conid', 'htmlDesc']
+const VERSION_FIELDS = ['rowid', 'prowid', 'VersionName', 'desc']
+const datasets: DataSet[] = []
+let createdRows = 0
+export const disposals: Array<() => void> = []
+
+export function installFunctionPageLifecycle() {
+  afterEach(() => {
+    disposals.splice(0).forEach(dispose => dispose())
+    datasets.splice(0).forEach(dataSet => {if (!dataSet.destroyed) dataSet.destroy()})
+  })
+  beforeEach(() => {fixtureState.failVersionRead=false;fixtureState.loseVersionReply=false;fixtureState.remapVersionKey=false;fixtureState.desktopReceipt=undefined;fixtureState.execution = 'EXECUTION'; fixtureState.createChild = 'disabled'; fixtureState.patchRows = undefined; fixtureState.dimension = undefined; fixtureState.catalogModels = []; fixtureState.catalogFields = []; fixtureState.ledgerRows = []; fixtureState.applications = undefined; vi.mocked(loadLowcodeRuntimeScenario).mockReset(); aiRunner.run.mockReset()})
+}
+
+function readPageInstance(): ReturnType<typeof useApplicationFunctionPage> {
+  if (!pageCapture.page) throw new Error('page fixture did not mount')
+  return pageCapture.page
+}
+
+function matches(row: DataRow, filter: unknown, context: Readonly<Record<string, unknown>> = {}): boolean {
+  if (!isDataRow(filter)) return true
+  const conditions = filter['conditions'] ?? filter['filters']
+  if (Array.isArray(conditions)) return filter['logic'] === 'or'
+    ? conditions.some(condition => matches(row, condition, context))
+    : conditions.every(condition => matches(row, condition, context))
+  if (typeof filter['field'] !== 'string') return true
+  const raw = filter['value']
+  const actual = row[filter['field']], expected = isDataRow(raw) && raw['Type'] === 'GetInputParam' ? context[String(raw['ParamName'])]
+    : isDataRow(raw) && raw['Type'] === 'GetConstValue' ? raw['Value'] : raw
+  if (filter['operator'] === 'in') return Array.isArray(expected) && expected.includes(actual)
+  if (filter['operator'] === 'is-empty') return actual === undefined || actual === null || actual === ''
+  return actual === expected
+}
+
+type PagedataColumn = Readonly<{name: string; type?: string; pattern?: string; patternMessage?: string; computeExpression?: string}>
+type PagedataView = Readonly<{queryConfig?: {fields?: string[]}; filterExpression?: unknown; scopeFilter?: DataViewFilterTree}>
+type PagedataTable = Readonly<{modelBinding: {modelId: string; modelName: string}; columns?: PagedataColumn[]; views: Record<string, PagedataView>}>
+const readPagedata = (path: string): {tables: Record<string, PagedataTable>} => JSON.parse(readFileSync(resolve(process.cwd(), path), 'utf8'))
+const blueprintPagedata = readPagedata('config/pages/application/project-blueprint/pagedata.json')
+const applicationPagedata = readPagedata('config/pages/application/application-manager/pagedata.json')
+const ledgerPagedata = readPagedata('config/pages/structured-config/dimension-ledger/pagedata.json')
+const NUMBER_FIELDS = ['FunOrderValue', 'IsOutput', 'IsPKey', 'lingma_sys_is_delete']
+/** 正式 pagedata 表：视图投影与过滤引用的字段为模型列，pagedata 计算列追加其后。 */
+function pagedataTable(table: PagedataTable) {
+  const computed = (table.columns ?? []).filter(column => column.computeExpression)
+  const fields = new Set(['rowid'])
+  for (const view of Object.values(table.views)) {
+    view.queryConfig?.fields?.forEach(field => fields.add(field))
+    for (const match of JSON.stringify(view.filterExpression ?? {}).matchAll(/"field":"([^"]+)"/g)) if (match[1]) fields.add(match[1])
+  }
+  return {modelBinding: table.modelBinding, views: table.views, columns: [...[...fields].filter(name => !computed.some(column => column.name === name))
+    .map(name => ({name, type: NUMBER_FIELDS.includes(name) ? 'number' : 'string', isPrimaryKey: name === 'rowid'})), ...computed]}
+}
+function bindAllViews(dataSet: DataSet, source: Record<string, PagedataTable>, table: string, rows: DataRow[]) {
+  for (const viewId of Object.keys(source[table]!.views)) bindRows(dataSet.getView(table, viewId)!, rows)
+}
+const CATALOG_MODEL_TABLES = ['Base_DataModel', 'Base_DataModel_Field'] as const
+const NAVIGATION_URL_RULE = blueprintPagedata.tables['Base_NavigationInfo']?.columns?.find(column => column.name === 'NavigationUrl')
+const DICTIONARY_VIEWS = ['NavigationType', 'NavigationShowType_Content', 'NavChildrenLocation', 'Navigationposition', 'DataCatalogParamType',
+  'Dict_Page_Popup', 'Dict_Desktop_AppType', 'DesktopStyle']
+
+export function catalogDataSet(numericFlags = false) {
+  const tables: Record<string, unknown> = Object.fromEntries([
+    {model: 'Base_Navigation_DataRelation', fields: HOST_FIELDS},
+    {model: 'Base_AppSystemList', fields: ['rowid', 'AppName']},
+    {model: 'Base_NavigationInfo', fields: NODE_FIELDS},
+    {model: 'Base_Navigation_Desc_Version', fields: VERSION_FIELDS},
+  ].map(({model, fields}) => {
+    const navigation = model === 'Base_NavigationInfo'
+    return [model, {modelBinding: {modelId: `${model}-ID`, modelName: model},
+      columns: fields.map(name => ({name, type: name === 'FunOrderValue' || numericFlags && ['IsShowAtNav','IsShowChildItem','BeginGroup'].includes(name) ? 'number' : 'string', isPrimaryKey: name === 'rowid',
+        ...(navigation && name === 'NavigationUrl' ? NAVIGATION_URL_RULE : {})})),
+      views: {default: {autoLoad: false, ...(navigation
+        ? {treeConfig: {idField: 'rowid', parentIdField: 'prowid', textField: 'FunName', rootParentValue: '000000'}} : {})},
+      ...(navigation ? {savedProjectNodes: {autoLoad: false, queryConfig: {allPages: true, maxRows: 50000},
+        filterExpression: {field: 'SysId', operator: 'eq', value: {Type: 'GetInputParam', ParamName: 'projectId'}}}} : {})}}]
+  }))
+  for (const table of CATALOG_MODEL_TABLES) tables[table] = pagedataTable(blueprintPagedata.tables[table]!)
+  if(fixtureState.desktopReceipt){
+    for(const table of ['Base_Navigation_DataRelation','Base_Desktop_System','Base_DataSet'])
+      tables[table]=pagedataTable(blueprintPagedata.tables[table]!)
+    const host = tables['Base_Navigation_DataRelation']
+    if(isDataRow(host) && Array.isArray(host['columns']))host['columns'].push({name:'title',type:'string',isPrimaryKey:false})
+  }
+  const dataSet = DataSet.fromJson({scenarioId: CATALOG, tables})
+  datasets.push(dataSet)
+  return dataSet
+}
+
+export function bindRows(view: DataView, rows: DataRow[], options: Readonly<{hidden?: readonly string[]; crud?: boolean; omitOutput?: readonly string[]; readRows?:()=>DataRow[];remapAdded?:boolean|string;loseReply?:boolean}> = {}) {
+  const hidden = options.hidden ?? []
+  const crud = options.crud ? 'enabled' as const : 'disabled' as const
+  const result = (selected: DataRow[]) => ({
+    rows: selected.map(row => ({...row})), total: selected.length, countReported: true, resultPrimaryKey: 'rowid',
+    assertIdentity: () => undefined,
+    prepareNewRow: (data: DataRow) => ({...data, rowid: typeof data['rowid'] === 'string' && data['rowid'] ? data['rowid'] : `NEW-${++createdRows}`}),
+    prepareNewRowWithIdentity: (data: DataRow, identity: DataViewNewRowIdentity) => {
+      if (identity.field !== 'rowid' || Object.hasOwn(data, 'rowid')) throw new Error('fixture new-row identity mismatch')
+      return {...data, [identity.field]: identity.value}
+    },
+    rowKey: (row: Readonly<DataRow>) => row['rowid'],
+    fieldAccess: (_key: unknown, field: string) => ({
+      read: hidden.includes(field) ? 'invisible' as const : 'visible' as const,
+      write: hidden.includes(field) ? 'denied' as const : 'allowed' as const,
+      component: 'editable' as const, required: false, writeMode: 'editable' as const,
+    }),
+    readFieldAccess: (_row: Readonly<DataRow>, field: string) => hidden.includes(field) ? 'invisible' as const : 'visible' as const,
+    addActionState: () => crud, editActionState: () => 'enabled' as const,
+    deleteActionState: () => crud, createChildActionState: () => fixtureState.createChild,
+    viewActionState: () => 'enabled' as const,
+  })
+  type Save = NonNullable<Parameters<DataView['bindQueryExecutor']>[0]['save']>
+  let lostReply:Awaited<ReturnType<Save>>|undefined
+  let lostOnce=false
+  const save = vi.fn(async (command: Parameters<Save>[0]) =>
+    {
+    if(lostReply)return lostReply
+    const receipts=command.changes.map(change => {
+      const changed = change.changes.changed ?? [], deleted = change.changes.deleted ?? []
+      const added = (change.changes.added ?? []).map(row=>options.remapAdded?{...row,rowid:typeof options.remapAdded==='string'?options.remapAdded:'FORMAL-HOST'}:row)
+      for (const patch of changed) {
+        const row = rows.find(candidate => candidate['rowid'] === patch['rowid'])
+        if (!row) throw new Error('test save target missing')
+        Object.assign(row, patch)
+      }
+      for (const row of added) {
+        const existing=rows.find(candidate=>candidate['rowid']===row['rowid'])
+        if(existing)Object.assign(existing,row)
+        else rows.push({...row})
+      }
+      for (const row of deleted) {
+        const index = rows.findIndex(candidate => candidate['rowid'] === row['rowid'])
+        if (index >= 0) rows.splice(index, 1)
+      }
+      return {metaName: change.identity.metaName, changed, added, deleted,
+        changedFields: changed.map(row => Object.keys(row)), context: result(rows)}
+    })
+     if(options.loseReply&&!lostOnce){lostOnce=true;lostReply=receipts;throw Error('回执中断')}
+     return receipts
+    })
+  view.bindQueryExecutor({queryColumns: target => target.columns.filter(column => !options.omitOutput?.includes(column.name)),
+    executeQuery: async (_target, params) => {
+      const parsed = params.filter === undefined ? undefined : DataViewFilter.parse(params.filter)
+      if (parsed && !parsed.ok) throw new Error('fixture query filter is invalid')
+      const filter = parsed?.value.bindInputParams(params.context ?? {}).toJSON()
+      return result((options.readRows?.()??rows).filter(row => matches(row, filter, params.context ?? {})))
+    }, save,
+    hasUnconfirmedSave:()=>lostReply!==undefined,
+    acknowledgeSave:()=>{lostReply=undefined;return undefined},
+    appendQueryResult: (base, addition) => {
+      const keys = new Set(base.rows.map(row => row['rowid']))
+      return result([...base.rows, ...addition.rows.filter(row => !keys.has(row['rowid']))].map(row => ({...row})))
+    }})
+  return save
+}
+
+function optionDataSet(scenarioId: string, models: ReadonlyArray<{model: string; fields: readonly string[]; rows: DataRow[]; views?: Record<string, PagedataView>}>) {
+  const dataSet = DataSet.fromJson({scenarioId, tables: Object.fromEntries(models.map(({model, fields, views}) => [model, {
+    modelBinding: {modelId: `${model}-ID`, modelName: model},
+    columns: fields.map(name => ({name, type: 'string', isPrimaryKey: name === 'rowid'})),
+    views: views ?? {default: {autoLoad: false}}}]))})
+  datasets.push(dataSet)
+  for (const {model, rows} of models) bindRows(dataSet.getView(model)!, rows)
+  return dataSet
+}
+
+export async function setup(query: Record<string, string | string[] | undefined> = {}, hidden: readonly string[] = [],
+  candidateLoaded?: (dataSet: DataSet) => Promise<void>, memberUserIds = 'USER-1, USER-2') {
+  const ownerDataSet = catalogDataSet()
+  const node = (row: DataRow): DataRow => ({...Object.fromEntries(NODE_FIELDS.map(field => [field, ''])), ...row})
+  const rows: DataRow[] = [
+    node({rowid: 'NODE-1', SysId: TARGET, prowid: '000000', FunOrderValue: 0, name: 'Root', FunName: 'Root', conType: 'Model', funCode: 'ROOT', memo: '', NavigationUrl: ''}),
+    node({rowid: 'NODE-2', SysId: TARGET, prowid: 'NODE-1', FunOrderValue: 0, name: 'Child', FunName: 'Child', conType: 'Model', funCode: 'CHILD', memo: '', NavigationUrl: ''}),
+    node({rowid: 'NODE-3', SysId: TARGET, prowid: 'NODE-2', FunOrderValue: 0, name: 'Grandchild', FunName: 'Grandchild', conType: 'Model', funCode: 'GRAND', memo: '', NavigationUrl: ''}),
+    node({rowid: 'NODE-4', SysId: TARGET, prowid: 'NODE-3', FunOrderValue: 0, name: 'Leaf', FunName: 'Leaf', conType: 'Model', funCode: 'LEAF', memo: '', NavigationUrl: ''}),
+  ]
+  fixtureState.patchRows?.(rows)
+  const view = ownerDataSet.getView('Base_NavigationInfo')!
+  const save = bindRows(view, rows)
+  bindRows(ownerDataSet.getView('Base_NavigationInfo', 'savedProjectNodes')!, rows)
+  bindAllViews(ownerDataSet, blueprintPagedata.tables, 'Base_DataModel', fixtureState.catalogModels)
+  bindAllViews(ownerDataSet, blueprintPagedata.tables, 'Base_DataModel_Field', fixtureState.catalogFields)
+  const receiptFixture=fixtureState.desktopReceipt
+  const receiptSaves=receiptFixture?{
+    host:bindRows(ownerDataSet.getView('Base_Navigation_DataRelation','byNode')!,receiptFixture.hostRows,{crud:true,...(receiptFixture.remapHost?{remapAdded:true}:{})}),
+    desktop:bindRows(ownerDataSet.getView('Base_Desktop_System','byNode')!,receiptFixture.desktopRows,{
+      crud:true,...(receiptFixture.readDesktop?{readRows:receiptFixture.readDesktop}:{}),...(receiptFixture.loseDesktop?{loseReply:true}:{}),
+    }),
+  }:undefined
+  if(receiptFixture)bindRows(ownerDataSet.getView('Base_DataSet','navHostDataSets')!,[])
+  const versionRows: DataRow[] = [
+    {rowid: 'VER-1', prowid: 'NODE-1', VersionName: 'Tester[2024-01-01 00:00:00] first', desc: '<p>v1<script>x()</script></p>'},
+    {rowid: 'VER-OTHER', prowid: 'NODE-2', VersionName: 'other', desc: '<p>other</p>'},
+  ]
+  const versionSave = bindRows(ownerDataSet.getView('Base_Navigation_Desc_Version')!, versionRows, {
+    crud: true, loseReply: fixtureState.loseVersionReply, remapAdded: fixtureState.remapVersionKey ? 'FORMAL-VERSION' : false, readRows: () => {
+      if (fixtureState.failVersionRead) throw new Error('隔离版本列表回读故障')
+      return versionRows
+    },
+  })
+  const owner = new BlueprintWorkspaceDataView(ownerDataSet, TARGET, () => {
+    if (fixtureState.execution !== 'EXECUTION') throw new Error('owner执行应用已切换')
+  })
+  const statusScenario = 'FB291E325272007AEED8921C28B93CFD', memberScenario = '0C70F74793F9E858B71E0DBDEC784D57'
+  const runtime = new PageRuntime({pageId: NAVIGATION, scenarioIds: [CATALOG, LowcodeDictionary.editorScenarioId, statusScenario, memberScenario, DIMENSION, LEDGER],
+    deferredScenarioIds: [statusScenario, memberScenario, DIMENSION, LEDGER],
+    loadScenario: async scenarioId => {
+      if (scenarioId === LowcodeDictionary.editorScenarioId) {
+        const dictionary = DataSet.fromJson({scenarioId, tables: {_Base_DictData: {modelBinding: {modelId: 'DICT-ID', modelName: '_Base_DictData'},
+          columns: ['rowid', 'typeid', 'val', 'txt'].map(name => ({name, type: 'string', isPrimaryKey: name === 'rowid'})),
+          views: Object.fromEntries([['default', {autoLoad: false}], ...DICTIONARY_VIEWS.map(viewId => [viewId, {autoLoad: false, valueField: 'val', labelField: 'txt',
+            filterExpression: {field: 'typeid', operator: 'eq', value: viewId}}])])}}})
+        datasets.push(dictionary)
+        const dictionaryRows: DataRow[] = [{rowid: 'D1', typeid: 'NavigationType', val: '3', txt: '当前窗体'}]
+        for (const viewId of DICTIONARY_VIEWS) bindRows(dictionary.getView('_Base_DictData', viewId)!, dictionaryRows)
+        return dictionary
+      }
+      if (scenarioId === DIMENSION) {
+        if (!fixtureState.dimension) throw new Error('fixture dimension scenario missing')
+        return fixtureState.dimension()
+      }
+      if (scenarioId === LEDGER) {
+        const ledger = DataSet.fromJson({scenarioId, tables: {Bil_Dimension_Set: pagedataTable(ledgerPagedata.tables['Bil_Dimension_Set']!)}})
+        datasets.push(ledger)
+        bindAllViews(ledger, ledgerPagedata.tables, 'Bil_Dimension_Set', fixtureState.ledgerRows)
+        return ledger
+      }
+      if (scenarioId === statusScenario) return optionDataSet(statusScenario, [
+        {model: '功能导航状态字典', fields: ['rowid', 'val', 'txt'], rows: [{rowid: 'S0', val: '0', txt: '规划'}, {rowid: 'S1', val: '1', txt: '开发'}]},
+        {model: 'Base_UserInfo', fields: ['rowid', 'UserName'], rows: [
+          {rowid: 'USER-1', UserName: 'Alice'}, {rowid: 'USER-2', UserName: 'Bob'}, {rowid: 'USER-X', UserName: 'Outsider'}]},
+      ])
+      if (scenarioId === memberScenario) return optionDataSet(memberScenario, [
+        {model: 'Base_MainBody_RoleUser', fields: ['rowid', 'EntityPKValue', 'sysId', 'UserIdField', 'RoleIdField', 'CategoryID'],
+          views: applicationPagedata.tables['Base_MainBody_RoleUser']!.views,
+          rows: [
+            {rowid: 'M1', EntityPKValue: TARGET, UserIdField: memberUserIds, RoleIdField: 'C80FF642A38841FF91D2953C4103E917', CategoryID: '1'},
+            {rowid: 'M2', EntityPKValue: 'OTHER', UserIdField: 'USER-X', RoleIdField: 'C80FF642A38841FF91D2953C4103E917', CategoryID: '1'},
+            {rowid: 'M3', EntityPKValue: TARGET, UserIdField: 'USER-X', RoleIdField: 'OTHER', CategoryID: '1'},
+            {rowid: 'M4', EntityPKValue: TARGET, UserIdField: 'USER-X', RoleIdField: 'C80FF642A38841FF91D2953C4103E917', CategoryID: 'OTHER'},
+          ]},
+      ])
+      return ownerDataSet
+    }})
+  await runtime.load()
+  disposals.push(() => runtime.dispose())
+  const selectedNode = ref<{nodeId: string}>()
+  const revision = ref(0), editingProject = ref('EXECUTION')
+  // 与 useDevState 同口径：正式值取 DataView 原始行，覆盖与原始值不同即为待保存绑定。
+  const conidOf = (read: (field: string) => unknown): string | undefined => {
+    void revision.value
+    const node = selectedNode.value
+    if (!node || owner.nodeId !== node.nodeId || !owner.row || !owner.canRead('conid')) return undefined
+    const value = read('conid')
+    return typeof value === 'string' ? value.trim() : ''
+  }
+  const state = {
+    get projectId() {return editingProject.value},
+    blueprintWorkspaceDataView: shallowRef(owner), blueprintPageRuntime: shallowRef(runtime),
+    selectedNode, externalDataViewRevision: revision,
+    activePageId: ref(''), projectRevision: ref(0), aiToolApprovalPending: ref([]),
+    hasPendingBlueprintWrite: () => false, hasUnconfirmedBlueprintWrite: () => false, allSaving: ref(false), pageIoBusy: ref(false),
+    persistedDataSpaceId: computed(() => conidOf(field => owner.row?.[field]) ?? ''),
+    sceneBindingPending: computed(() => {
+      const raw = conidOf(field => owner.row?.[field])
+      const current = conidOf(field => owner.value(field) ?? owner.row?.[field])
+      return raw !== undefined && raw !== current
+    }),
+    blueprintNodeFieldAccess: (field: string) => ({read: owner.canRead(field), write: owner.canWrite(field)}),
+    hasAnyDirty: computed(() => {void revision.value; return owner.dirty}),
+    hasAnyFileDirty: ref(false), blueprintSaving: ref(false), editor: {dirtyScenarioIds: []}, project: {},
+    openEditingProject: vi.fn(async ({projectId}: {projectId: string}) => {editingProject.value = projectId; return true}),
+    loadBlueprintWorkspaceDataView: vi.fn(async () => owner),
+    loadBlueprintLazyTreeFromDataView: vi.fn(async () => owner.loadProjectTreeLazy()),
+    loadBlueprintChildrenFromDataView: vi.fn(async (nodeId: string) => {await owner.loadChildren(nodeId); revision.value++}),
+    locateBlueprintNodeFromDataView: vi.fn(async (nodeId: string) => owner.locateNode(nodeId)),
+    addBlueprintModuleNode: vi.fn(async (_parent: string | null, _fields?: Readonly<Record<string, string>>) => 'NODE-2'),
+    saveBlueprintModuleCandidate: vi.fn(async (candidate: BlueprintModuleCreateCandidate) => String(await owner.saveModuleCandidate(candidate))),
+    removeNodeByIdAndWait: vi.fn(async () => true),
+    statusMessages: ref<Array<{text: string}>>([]),
+    selectNodeById: vi.fn(async (nodeId: string) => {await owner.load(nodeId); selectedNode.value = {nodeId}}),
+    refreshBlueprintTreeProjection: vi.fn(),
+    notifyExternalDataViewChanged: () => {revision.value++},
+    childCreateActionState: () => 'disabled',
+    loadNavigationDictionaryOptions: vi.fn(async () => undefined),
+  }
+  fixtureState.current = state
+  let loadCount = 0
+  vi.mocked(loadLowcodeRuntimeScenario).mockImplementation(async () => {
+    const dataSet = catalogDataSet()
+    bindRows(dataSet.getView('Base_AppSystemList')!, fixtureState.applications ?? [{rowid: TARGET, AppName: 'Designed application'}], {hidden})
+    if (++loadCount === 1 && candidateLoaded) await candidateLoaded(dataSet)
+    return dataSet
+  })
+  pageCapture.page = undefined
+  const router = createRouter({history: createMemoryHistory(), routes: [{
+    path: '/apps/:projectId/:pathMatch(.*)*', component: ApplicationFunctionPage,
+    meta: {systemPageIdentityState: 'resolved', nodeId: NAVIGATION},
+  }]})
+  const path = '/apps/EXECUTION/features/application/application-function-management/ui/application-function-page'
+  await router.push({path, query: {__sparkNavigationId: NAVIGATION, ...query}})
+  await router.isReady()
+  const wrapper = mount(defineComponent({render: () => h(RouterView)}), {global: {
+    plugins: [router, ElementPlus],
+  }})
+  disposals.push(() => wrapper.unmount())
+  await flushPromises()
+  return {page: readPageInstance(), state, owner, view, rows, save, wrapper, router, path, versionRows, versionSave, receiptSaves}
+}

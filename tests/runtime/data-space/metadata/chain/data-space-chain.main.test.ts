@@ -1,17 +1,21 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
-import {DOMWrapper, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
+import {DOMWrapper, flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h, ref} from 'vue'
 import ElementPlus, {ElButton, ElCheckbox, ElTabs, ElSelect, ElRadioGroup, ElInputNumber, ElTable, ElTableColumn} from 'element-plus'
 import {FieldText, FieldNumber, FieldCheckbox, FieldJson, FilterExpressionEditor, FilterValueFunctionDialog, RendererSection, RendererTabs, RendererForm, Spark, PAGE_RUNTIME, useSparkComponent, registerAllRenderers} from '@spark-appworks/spark-component'
 import DataSpaceViewEditor from '@/views/features/data-platform/data-set-management/design/views/DataSpaceViewEditor.vue'
-import {PageRuntime, ProjectWorkspace, ScenarioDefinitionDocument, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
-import {RequestState, DataSet, DataView, parseRuntimeDataSetPlanFile} from '@spark-appworks/spark-data'
+import {PageRuntime, ProjectWorkspace, ScenarioDefinitionDocument} from '@spark-appworks/spark-project-model'
+import {RequestState, DataSet, DataView} from '@spark-appworks/spark-data'
 import {isRecord, type RequestConfig} from '@spark-appworks/spark-utils'
-import { DataSpaceDesignApi } from '@/platform-adapters/api'
-import type {LowcodeDataSpaceDesignSession} from '@/platform-adapters/data-space/view-design/view-design'
+import {DataSpaceDesignApi} from '@/platform-adapters/api'
 import {dataSpaceChainFixture} from './data-space-chain.fixture'
 import {sourceCases, sourceChainFixture} from './data-space-source-chain.fixture'
 import {LowcodeDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/model-source-reader'
+import {openLowcodeDataSpaceDesignSession} from '@/platform-adapters/data-space/design'
+import {assembleLowcodeRuntimeDataSetPlan, loadLowcodeRuntimeScenario, loadLowcodeScenarioDefinitions} from '@/platform-adapters/data-space/runtime'
+import {readRuntimeDataSetPlan} from '@/platform-adapters/data-space/runtime-data-set-plan-file'
+import {markFileMutationMayHaveApplied} from '@/platform-adapters/api/design/file-mutation-state'
+import {sessions, runtimes, wrappers, pageRuntimes, releaseChainResources, view, open} from './data-space-chain.fixtures'
 
 const transport = vi.hoisted(() => ({request: vi.fn(), scope: vi.fn(), workspace: vi.fn(), gateways: vi.fn()}))
 vi.mock('@/platform-adapters/page-delivery/file-transport', () => ({
@@ -52,33 +56,11 @@ vi.mock('@/platform-adapters/lowcode-http', async () => {
   }}
 })
 vi.mock('@/platform-adapters/project/project-shell', () => ({getAppProjectBlueprintWorkspace: transport.workspace}))
-import {openLowcodeDataSpaceDesignSession} from '@/platform-adapters/data-space/design'
-import {assembleLowcodeRuntimeDataSetPlan, loadLowcodeRuntimeScenario, loadLowcodeScenarioDefinitions} from '@/platform-adapters/data-space/runtime'
-import {readRuntimeDataSetPlan} from '@/platform-adapters/data-space/runtime-data-set-plan-file'
-import {markFileMutationMayHaveApplied} from '@/platform-adapters/api/design/file-mutation-state'
 
-const sessions: LowcodeDataSpaceDesignSession[] = []
-const runtimes: DataSet[] = []
-const wrappers: VueWrapper[] = []
-const pageRuntimes: PageRuntime[] = []
 afterEach(() => {
-  wrappers.splice(0).forEach(wrapper => wrapper.unmount())
-  pageRuntimes.splice(0).forEach(runtime => runtime.dispose())
-  sessions.splice(0).forEach(session => session.dispose())
-  runtimes.splice(0).forEach(dataSet => dataSet.destroy())
+  releaseChainResources()
   vi.clearAllMocks()
 })
-function view(dataSet: DataSet, tableName: string, viewId = 'default'): DataView {
-  const found = dataSet.getView(tableName, viewId)
-  if (!found) throw new Error(`missing view ${tableName}@${viewId}`)
-  return found
-}
-async function open(target: string) {
-  const session = await openLowcodeDataSpaceDesignSession(target)
-  sessions.push(session)
-  await session.loadDefinition()
-  return session
-}
 
 it.each([
   {
@@ -934,6 +916,7 @@ describe('one data space from metadata definitions through persistence to runtim
     expect(f.records.get('Base_DataSet')?.find(row => row['rowid'] === 'OTHER')?.['inputParams']).toBe('[]')
   })
 })
+<<<<<<<< HEAD:tests/runtime/data-space/metadata/chain/data-space-chain.test.ts
 
 describe('Runtime Dataset Plan follow-up', () => {
   it('checks the named text cascade before acquiring the Plan file view', async () => {
@@ -1245,3 +1228,5 @@ it.each(['default', 'modelFields'] as const)('Runtime Dataset Plan follow-up wai
   expect(f.planFileWrites.at(-1)).toContain('district')
   expect(f.requests.filter(request => request.url.includes('BatchTableOperate'))).toHaveLength(2)
 })
+========
+>>>>>>>> 74eef86 (test(runtime): split slow test files by topic and cap test files at 1500 lines):tests/runtime/data-space/metadata/chain/data-space-chain.main.test.ts

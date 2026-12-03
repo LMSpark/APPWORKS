@@ -1,0 +1,387 @@
+import {flushPromises} from '@vue/test-utils'
+import {describe, expect, it, vi} from 'vitest'
+import type {DataRow} from '@spark-appworks/spark-data'
+import {lowcodeApi} from '@/platform-adapters/lowcode-http'
+import * as BlueprintDocument from '@/platform-adapters/resources/application/project-blueprint-document'
+import {catalogField, createDimensionRuntime} from '../../../../runtime/application/dimension/dimension.fixture'
+import {getVuePageOptions} from '@/registries/vue-page-registry'
+import {installFunctionPageLifecycle, CATALOG, DIMENSION, LEDGER, TARGET, disposals, setup} from './application-function-page-entry.fixtures'
+import {fixtureState} from './application-function-page-entry.mock-state'
+
+vi.mock('@/services/sse-events', async importOriginal => ({
+  ...await importOriginal<typeof import('@/services/sse-events')>(),
+  onPageConfigChange: () => () => {},
+}))
+vi.mock('@/views/features/application/application-function-management/ui/use-application-function-page', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/views/features/application/application-function-management/ui/use-application-function-page')>()
+  const {pageCapture} = await import('./application-function-page-entry.mock-state')
+  return {...actual, useApplicationFunctionPage: () => {
+    pageCapture.page = actual.useApplicationFunctionPage()
+    return pageCapture.page
+  }}
+})
+vi.mock('@/platform-adapters/resources/shared/ai-data-entry-host', async () => {
+  const {aiRunner} = await import('./application-function-page-entry.mock-state')
+  return {AiDataEntryHost: class {
+    createDraftRunner() {return aiRunner}
+  }}
+})
+vi.mock('@/views/features/application/application-function-management/ui/blueprint-state/useDevState', async () => {
+  const {fixtureState} = await import('./application-function-page-entry.mock-state')
+  return {useDevState: () => fixtureState.current,
+    BLUEPRINT_NODE_STATUS_SCENARIO_ID: 'FB291E325272007AEED8921C28B93CFD',
+    BLUEPRINT_APPLICATION_MEMBER_SCENARIO_ID: '0C70F74793F9E858B71E0DBDEC784D57',
+    BLUEPRINT_DIMENSION_DESIGN_SCENARIO_ID: '88A4D51B01702C3856F4632E234BF34B',
+    BLUEPRINT_DIMENSION_LEDGER_SCENARIO_ID: '07D264520034366B1DA25CEE5358E502'}
+})
+vi.mock('@spark-appworks/spark-app', async importOriginal => {
+  const actual = await importOriginal<typeof import('@spark-appworks/spark-app')>()
+  return {...actual, useSystemPageDirtySource: vi.fn()}
+})
+// 共享的 dev-system 数据空间选择器与内容设计器另有专测；此处以替身复现其合同：暂存 conid 覆盖后发出 sceneChosen。
+vi.mock('@/views/features/application/application-function-management/ui/blueprint-data-space/NodeDataSpaceBinding.vue', async () => {
+  const {defineComponent: define, h: render} = await import('vue')
+  const {sceneChoice} = await import('./application-function-page-entry.mock-state')
+  return {default: define({
+    name: 'NodeDataSpaceBinding',
+    props: {state: {type: Object, required: true}},
+    emits: ['sceneChosen'],
+    setup(props, {emit}) {
+      return () => render('button', {class: 'node-basic-info-stub', onClick: () => {
+        const state = props.state
+        const owner = state['blueprintWorkspaceDataView'].value
+        owner.view.updateEditingValue(owner.nodeId, 'conid', sceneChoice.next)
+        emit('sceneChosen', sceneChoice.next)
+      }}, 'choose')
+    },
+  })}
+})
+vi.mock('@/views/features/application/application-function-management/ui/blueprint-data-space/DataPlanningPane.vue', async () => {
+  const {defineComponent: define, h: render} = await import('vue')
+  return {default: define({name: 'DataPlanningPane', props: {state: {type: Object, required: true}, fieldAccess: {type: Object, required: true}},
+    setup: () => () => render('div', {class: 'data-planning-pane-stub'})})}
+})
+vi.mock('@/platform-adapters/data-space/runtime', async () => {
+  const {fixtureState} = await import('./application-function-page-entry.mock-state')
+  return {
+    loadLowcodeRuntimeScenario: vi.fn(),
+    readLowcodeExecutionProject: () => {
+      const projectId = fixtureState.execution
+      return {projectId, assertCurrent: () => {
+        if (projectId !== fixtureState.execution) throw new Error('执行应用已切换')
+      }}
+    },
+  }
+})
+installFunctionPageLifecycle()
+
+describe('application function page dimension source design', () => {
+  async function dimension() {
+    const f = await createDimensionRuntime('R1', true, false)
+    disposals.push(() => f.runtime.dispose())
+    f.http.records['Bil_Dimension_Source_Mapping'] = []
+    f.http.records['Bil_Dimension_Definition'] = [{id: 'D1', definition_code: 'cost', definition_name: '成本', status: true}]
+    fixtureState.dimension = async () => f.dataSet
+    fixtureState.catalogModels = [{rowid: 'MODEL', dataSetId: 'SPACE-A', Name: 'Expense', MetaName: 'expense_table', Type: '数据库表'},
+      {rowid: 'OTHER', dataSetId: 'SPACE-B', Name: 'Other', MetaName: 'other_table', Type: '数据库表'}]
+    fixtureState.catalogFields = [catalogField('F-ROWID', 'MODEL', 'RowID', {IsPKey: 1}), catalogField('F-AMOUNT', 'MODEL', 'amount')]
+    return f
+  }
+  async function bound() {
+    fixtureState.patchRows = rows => {rows[1]!['conid'] = 'SPACE-A'}
+    const ctx = await setup({nodeId: 'NODE-2', blueprintTab: 'dataSpace'})
+    await flushPromises()
+    return ctx
+  }
+  function button(wrapper: Awaited<ReturnType<typeof setup>>['wrapper']) {
+    const found = wrapper.findAll('button').find(candidate => candidate.text() === '维度来源设计')
+    if (!found) throw new Error('维度来源设计按钮缺失')
+    return found
+  }
+
+  it('disables the entry with a visible reason until the node has a saved data space', async () => {
+    const {page, wrapper} = await setup({nodeId: 'NODE-1', blueprintTab: 'dataSpace'})
+    expect(page.dimensionSource.canOpen.value).toBe(false)
+    expect(page.dimensionSource.disabledReason.value).toBe('当前节点未绑定主数据空间，不能进行维度来源设计')
+    expect(button(wrapper).attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('当前节点未绑定主数据空间')
+    const {page: pending, view, state} = await bound()
+    view.updateEditingValue('NODE-2', 'conid', 'SPACE-B')
+    state.notifyExternalDataViewChanged()
+    expect(pending.dimensionSource.disabledReason.value).toBe('数据空间绑定尚未保存回读，不能进行维度来源设计')
+  })
+
+  it('loads the deferred dimension scenario on open and lists the saved space models from the catalog', async () => {
+    const f = await dimension()
+    const {page, state, wrapper} = await bound()
+    const runtime = state.blueprintPageRuntime.value
+    expect(runtime.getDataSet(DIMENSION)).toBeUndefined()
+    expect(button(wrapper).attributes('disabled')).toBeUndefined()
+    await page.dimensionSource.openEditor()
+    expect(page.dimensionSource.dialogError.value).toBe('')
+    expect(runtime.getDataSet(DIMENSION)).toBe(f.dataSet)
+    const models = runtime.resolveView(page.dimensionSource.modelViewKey.value)
+    expect(models?.rows.map(row => row['rowid'])).toEqual(['MODEL'])
+    expect(models?.dataSet).toBe(runtime.getDataSet(CATALOG))
+  })
+
+  it('drops a late model result when the selected node changes', async () => {
+    const f = await dimension()
+    let release!: () => void
+    const gate = new Promise<void>(resolve => {release = resolve})
+    fixtureState.dimension = async () => {await gate; return f.dataSet}
+    const {page} = await bound()
+    const pending = page.dimensionSource.openEditor()
+    expect(page.dimensionSource.open.value).toBe(true)
+    page.onNodeClick({rowid: 'NODE-1'})
+    await flushPromises()
+    expect(page.dimensionSource.open.value).toBe(false)
+    release()
+    await pending
+    expect(page.dimensionSource.open.value).toBe(false)
+    expect(page.dimensionSource.dialogError.value).toBe('')
+    expect(page.dimensionSource.modelViewKey.value).toBe('')
+  })
+
+  it('cancels a drafted binding without writing anything', async () => {
+    const f = await dimension()
+    const {page, state} = await bound()
+    await page.dimensionSource.openEditor()
+    await page.dimensionSource.selectModel({rowid: 'MODEL'})
+    expect(page.dimensionSource.dialogError.value).toBe('')
+    const binding = state.blueprintPageRuntime.value.resolveView(page.dimensionSource.bindingViewKey.value)!
+    binding.updateEditingValue(page.dimensionSource.bindingId.value!, 'binding_code', 'draft')
+    await page.dimensionSource.addMapping()
+    page.dimensionSource.close()
+    expect(page.dimensionSource.open.value).toBe(false)
+    expect(binding.rows.filter(row => row['binding_code'] === 'draft')).toEqual([])
+    expect(f.http.saves).toEqual([])
+  })
+
+  it('saves the binding and mappings once, fills names from the option views, and refuses protected changes once the ledger uses it', async () => {
+    const f = await dimension()
+    const {page, state} = await bound()
+    await page.dimensionSource.openEditor()
+    await page.dimensionSource.selectModel({rowid: 'MODEL'})
+    const runtime = state.blueprintPageRuntime.value
+    const binding = runtime.resolveView(page.dimensionSource.bindingViewKey.value)!
+    const id = page.dimensionSource.bindingId.value!
+    for (const [key, value] of Object.entries({binding_code: 'expense-source', event_code: 'expense', status: '1'})) {
+      binding.updateEditingValue(id, key, value)
+    }
+    await page.dimensionSource.addMapping()
+    const mapping = runtime.resolveView(page.dimensionSource.mappingViewKey.value)!
+    const mappingId = mapping.rows.map(row => mapping.getPkKey(row)).at(-1)!
+    mapping.updateEditingValue(mappingId, 'source_field_id', 'F-AMOUNT')
+    mapping.updateEditingValue(mappingId, 'target_definition_id', 'D1')
+    await vi.waitFor(() => expect(mapping.getEditingRow(mappingId)).toMatchObject({source_field_name: 'amount', target_definition_code: 'cost'}))
+    await page.dimensionSource.save()
+    expect(page.dimensionSource.dialogError.value).toBe('')
+    expect(page.notice.value).toBe('维度来源绑定已保存并回读确认')
+    expect(page.dimensionSource.open.value).toBe(true)
+    expect(page.dimensionSource.eventEntryReason.value).toBe('')
+    expect(page.dimensionSource.commitEntryReason.value).toBe('')
+    expect(f.http.records['Bil_Dimension_Source_Binding']).toEqual([expect.objectContaining({id, source_application_id: TARGET,
+      source_node_id: 'NODE-2', source_model_id: 'MODEL', binding_code: 'expense-source'})])
+    expect(f.http.records['Bil_Dimension_Source_Mapping']).toEqual([expect.objectContaining({binding_id: id, source_field_id: 'F-AMOUNT',
+      source_field_name: 'amount', target_definition_id: 'D1', target_definition_code: 'cost'})])
+
+    fixtureState.ledgerRows.push({rowid: 'S1', source_binding_id: String(id), lingma_sys_is_delete: 0})
+    binding.updateEditingValue(id, 'binding_version', 2)
+    const saves = f.http.saves.length
+    await page.dimensionSource.save()
+    expect(runtime.getDataSet(LEDGER)).toBeDefined()
+    expect(page.dimensionSource.dialogError.value).toBe('已有正式维度结果使用此来源绑定，不能变更角色、模型、关联字段或绑定版本')
+    expect(f.http.saves).toHaveLength(saves)
+  })
+
+  it('selects a registered platform event contract and forces its event code', async () => {
+    await dimension()
+    fixtureState.catalogModels = []
+    const {page, state} = await bound()
+    await page.dimensionSource.openEditor()
+    expect(page.dimensionSource.candidateKind.value).toBe('platform-event')
+    const contracts = state.blueprintPageRuntime.value.resolveView(page.dimensionSource.contractViewKey.value)!
+    await page.dimensionSource.selectContract(contracts.rows[0]!)
+    expect(page.dimensionSource.dialogError.value).toBe('')
+    expect(page.dimensionSource.sourceKind.value).toBe('platform-event')
+    const binding = state.blueprintPageRuntime.value.resolveView(page.dimensionSource.bindingViewKey.value)!
+    expect(binding.getEditingRow(page.dimensionSource.bindingId.value!)).toMatchObject({source_kind: 'platform-event',
+      event_code: 'enterprise.task.changed'})
+    expect(page.dimensionSource.bindingSpecs.value.map(spec => spec.field)).not.toContain('account_field_id')
+    expect(page.dimensionSource.bindingSpecs.value.find(spec => spec.field === 'event_code')?.readonly).toBe(true)
+    page.dimensionSource.close()
+  })
+})
+
+describe('application function page navigation and delivery', () => {
+  it('compares the submitted field value after editing moves into the original dirty row',async()=>{
+    const hosts:DataRow[]=[{rowid:'H1',prowid:'NODE-1',title:'旧值'}]
+    fixtureState.desktopReceipt={hostRows:hosts,desktopRows:[]}
+    const {page,receiptSaves}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    await vi.waitFor(()=>expect(page.navHost.view.value?.rows).toHaveLength(1))
+    const view=page.navHost.view.value!
+    await page.navHost.openEdit(view.rows[0]!)
+    view.updateEditingValue('H1','title','正式新值')
+    expect((await view.applyEditingRows(['H1'])).success).toBe(true)
+    await page.navHost.save()
+    expect(receiptSaves?.host).toHaveBeenCalledTimes(1)
+    expect(hosts[0]?.['title']).toBe('正式新值')
+    expect(page.navHost.dialogError.value).toBe('')
+    expect(page.notice.value).toBe('修改导航宿主成功')
+  })
+  it('can reopen the original desktop receipt after returning to its node',async()=>{
+    const rows:DataRow[]=[]
+    fixtureState.desktopReceipt={hostRows:[],desktopRows:rows,loseDesktop:true}
+    const {page,router,path}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    await vi.waitFor(()=>expect(page.desktop.view.value).toBeDefined())
+    const target=page.desktop.view.value!
+    await page.desktop.toggle()
+    await page.desktop.saveCreate()
+    expect(target.hasUnconfirmedSave).toBe(true)
+    expect(rows).toHaveLength(1)
+    const ordinary=vi.spyOn(target.dataSet!,'saveChanges')
+    try{
+      await router.push({path,query:{...router.currentRoute.value.query,nodeId:'NODE-2'}})
+      await vi.waitFor(()=>expect(page.selectedNodeId.value).toBe('NODE-2'))
+      expect(target.queryContext['nodeId']).toBe('NODE-1')
+      await router.push({path,query:{...router.currentRoute.value.query,nodeId:'NODE-1'}})
+      await vi.waitFor(()=>expect(page.desktop.dialogOpen.value).toBe(true))
+      await page.desktop.saveCreate()
+      expect(ordinary).not.toHaveBeenCalled()
+      expect(page.desktop.dialogError.value).toBe('')
+      expect(page.notice.value).toBe('桌面显示保存成功')
+      expect(rows).toHaveLength(1)
+    }finally{ordinary.mockRestore()}
+  })
+  it('uses the confirmed navigation host key when the service assigns another key',async()=>{
+    const hosts:DataRow[]=[{rowid:'OLDER',prowid:'NODE-1'}]
+    fixtureState.desktopReceipt={hostRows:hosts,desktopRows:[],remapHost:true}
+    const {page,receiptSaves}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    await vi.waitFor(()=>expect(page.navHost.view.value?.rows).toHaveLength(1))
+    await page.navHost.openCreate()
+    expect(page.navHost.editingId.value).toMatch(/^NEW-/)
+    await page.navHost.save()
+    expect(receiptSaves?.host).toHaveBeenCalledTimes(1)
+    expect(hosts.map(row=>row['rowid'])).toEqual(['OLDER','FORMAL-HOST'])
+    expect(page.navHost.dialogError.value).toBe('')
+    expect(page.notice.value).toBe('新增导航宿主成功')
+  })
+  it('does not feed a late desktop readback into a reselected instance of the same node',async()=>{
+    fixtureState.desktopReceipt={hostRows:[],desktopRows:[]}
+    const {page,receiptSaves,router,path}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    await vi.waitFor(()=>expect(page.desktop.view.value).toBeDefined())
+    const target=page.desktop.view.value!
+    const refresh=target.requestRefresh.bind(target)
+    let release!:()=>void
+    const held=new Promise<void>(resolve=>{release=resolve})
+    const read=vi.spyOn(target,'requestRefresh').mockImplementationOnce(async options=>{
+      const outcome=await refresh(options)
+      await held
+      return outcome
+    })
+    await page.desktop.toggle()
+    const save=page.desktop.saveCreate()
+    try{
+      await vi.waitFor(()=>expect(read).toHaveBeenCalledTimes(1))
+      await router.push({path,query:{...router.currentRoute.value.query,nodeId:'NODE-2'}})
+      await vi.waitFor(()=>expect(page.selectedNodeId.value).toBe('NODE-2'))
+      await router.push({path,query:{...router.currentRoute.value.query,nodeId:'NODE-1'}})
+      await vi.waitFor(()=>expect(page.selectedNodeId.value).toBe('NODE-1'))
+    }finally{release();await save;read.mockRestore()}
+    expect(page.notice.value).not.toContain('桌面显示保存成功')
+    expect(page.desktop.readbackPending.value).toBe(true)
+    expect(page.desktop.dialogOpen.value).toBe(true)
+    await page.desktop.saveCreate()
+    expect(page.notice.value).toBe('桌面显示保存成功')
+    expect(receiptSaves?.desktop).toHaveBeenCalledTimes(1)
+  })
+  it('does not announce a saved navigation host after an unchanged form',async()=>{
+    fixtureState.desktopReceipt={hostRows:[{rowid:'H1',prowid:'NODE-1'}],desktopRows:[]}
+    const {page,receiptSaves}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    await vi.waitFor(()=>expect(page.navHost.view.value?.rows).toHaveLength(1))
+    await page.navHost.openEdit(page.navHost.view.value!.rows[0]!)
+    await page.navHost.save()
+    expect(receiptSaves?.host).not.toHaveBeenCalled()
+    expect(page.notice.value).toContain('未提交')
+  })
+  it.each(['create','delete'] as const)('reports desktop %s as confirmed but readback not established',async operation=>{
+    const persisted:DataRow[]=operation==='delete'?[{rowid:'NODE-1'}]:[]
+    let alleged=structuredClone(persisted)
+    fixtureState.desktopReceipt={hostRows:[],desktopRows:persisted,readDesktop:()=>alleged}
+    const {page,receiptSaves}=await setup({nodeId:'NODE-1',blueprintTab:'navAttr'})
+    await vi.waitFor(()=>expect(page.desktop.view.value).toBeDefined())
+    await page.desktop.toggle()
+    if(operation==='create')await page.desktop.saveCreate()
+    else await page.desktop.confirmRemove()
+    expect(receiptSaves?.desktop).toHaveBeenCalledTimes(1)
+    expect(persisted).toHaveLength(operation==='create'?1:0)
+    expect(page.desktop.dialogError.value).toContain('已确认')
+    expect(page.desktop.dialogError.value).toContain('回读')
+    expect(page.notice.value).not.toContain('成功')
+    if(operation==='create')page.desktop.cancelCreate()
+    else page.desktop.cancelRemove()
+    expect(page.desktop.readbackPending.value).toBe(true)
+    await page.desktop.toggle()
+    alleged=structuredClone(persisted)
+    if(operation==='create')await page.desktop.saveCreate()
+    else await page.desktop.confirmRemove()
+    expect(receiptSaves?.desktop).toHaveBeenCalledTimes(1)
+    expect(page.desktop.dialogError.value).toBe('')
+    expect(page.notice.value).toContain('成功')
+  })
+
+  it('opens the navAttr deep link, loads navigation dictionaries and shows why desktop and host are unavailable', async () => {
+    const readModel = vi.spyOn(lowcodeApi.dataSpace.design, 'readModel').mockRejectedValue(new Error('模型不存在'))
+    const readSpace = vi.spyOn(lowcodeApi.dataSpace.design, 'readSpaceDefinition')
+      .mockImplementation(async ({dataSpaceId}) => ({dataSpaceId, name: 'Blueprint', raw: {}}))
+    const {page, state} = await setup({nodeId: 'NODE-1', blueprintTab: 'navAttr'})
+    await flushPromises()
+    expect(page.activeTab.value).toBe('navAttr')
+    expect(state.loadNavigationDictionaryOptions).toHaveBeenCalled()
+    expect(page.desktop.unavailable.value).toContain('蓝图运行时缺少桌面视图')
+    expect(page.navHost.error.value).toContain('导航宿主不可用')
+    readModel.mockRestore()
+    readSpace.mockRestore()
+  })
+
+  it('verifies the saved subtree against every registered Vue page and reports missing targets', async () => {
+    const delivered = `vue:${getVuePageOptions().find(option => option.path.endsWith('/application-function-page'))!.path}`
+    fixtureState.patchRows = rows => {
+      Object.assign(rows[1]!, {conType: 'Navitem', IsShowAtNav: '1', NavigationUrl: delivered})
+      Object.assign(rows[3]!, {conType: 'Navitem', IsShowAtNav: '1', NavigationUrl: 'vue:/not-delivered'})
+    }
+    const {page, owner} = await setup({nodeId: 'NODE-1', blueprintTab: 'navAttr'})
+    expect(owner.dirty).toBe(false)
+    await page.verifyCurrentNode()
+    expect(page.verifyError.value).toBe('')
+    expect(page.verifyResult.value?.visitedNodeIds).toEqual(['NODE-1', 'NODE-2', 'NODE-3', 'NODE-4'])
+    expect(page.verifyResult.value?.issues.map(issue => [issue.nodeId, issue.code])).toEqual([['NODE-4', 'TARGET_NOT_IN_DELIVERY']])
+    page.selectTab('basic')
+    await flushPromises()
+    expect(page.verifyResult.value).toBeUndefined()
+  })
+
+  it('blocks verification while navigation changes are pending', async () => {
+    const {page, view, state} = await setup({nodeId: 'NODE-1', blueprintTab: 'navAttr'})
+    view.updateEditingValue('NODE-1', 'NavigationUrl', 'vue:/draft')
+    state.notifyExternalDataViewChanged()
+    expect(page.verifyBlockedReason.value).toContain('请先保存当前导航地址')
+    await page.verifyCurrentNode()
+    expect(page.verifyResult.value).toBeUndefined()
+  })
+
+  it('reports the export receipt without claiming the document was generated', async () => {
+    const submit = vi.spyOn(BlueprintDocument, 'submitBlueprintDocument')
+      .mockResolvedValue({projectId: TARGET, kind: 'requirements-specification', status: 'submitted', coverage: 'legacy-menu-scope',
+        message: '任务提交请求已确认；文档生成状态未知'})
+    const {page} = await setup({nodeId: 'NODE-1'})
+    await page.exportRequirements()
+    expect(submit).toHaveBeenCalledWith(TARGET, 'requirements-specification')
+    expect(page.notice.value).toBe('需求说明书请求已收到提交回执；文件生成状态未知。')
+    submit.mockRejectedValueOnce(new Error('socket reset'))
+    await page.exportRequirements()
+    expect(page.error.value).toBe('导出需求说明书失败：socket reset')
+    submit.mockRestore()
+  })
+})

@@ -14,7 +14,7 @@
 - `verify-dependency-catalog.mjs`：pnpm catalog 版本与运行时归属校验。
 - `verify-docs.mjs`：文档命名与位置治理校验。
 - `verify-root-layout.mjs`：仓根条目白名单校验，阻止临时产物和未登记的顶层目录进入仓根。
-- `verify-file-size.mjs`：生产源文件行数棘轮（上限 1000，存量登记在 `file-size-baseline.json`，只减不增）。
+- `verify-file-size.mjs`：行数棘轮。生产源文件上限 1000，测试文件上限 1500，存量分别登记在 `file-size-baseline.json` 的 `files` 与 `testFiles`，只减不增。
 - `verify-placement.mjs`：代码归属门禁（views 顶层命名、services 不导入 views、smart-bid 领域层依赖方向与退役目录、目录深度与单目录文件数、views 不直连 `platform-adapters/api`、包内测试位置），存量登记在 `placement-baseline.json`，只减不增；规则见 [代码归属地图](../docs/architecture/code-placement.md)。
 - `verify-pages-config.mjs`：pages-config 命名、必需文件与 manifest 白名单校验。
 

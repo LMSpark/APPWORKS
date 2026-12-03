@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/request/query-record-delegate",
+    "sourcePath": "packages/spark-data/src/strategies/request/query-record-delegate.ts",
+    "sourceFile": "packages/spark-data/src/strategies/request/query-record-delegate.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/request/query-record-delegate",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/request/query-record-delegate\n职责：按服务端主键或本地主键值拉取单条记录，并按选项同步回本视图 rows。\n边界：无状态；记录读取经 CRUD 委托，行同步沿 DataView 既有同步入口，不读取查询 owner 与结果。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "QueryRecordDelegate"
+    ]
+  },
+  "$defs": {
+    "QueryRecordDelegate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "QueryRecordDelegate",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "$ref": "query-request-host.ts.json#/$defs/QueryRequestHost"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.retrieveRecord.params": {
+          "type": "object",
+          "properties": {
+            "pk": {
+              "type": "object",
+              "title": "Record<string, unknown>"
+            },
+            "options": {
+              "$ref": "../../types/column-and-table.ts.json#/$defs/RetrieveRecordOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.retrieveRecord.return": {
+          "type": "object",
+          "title": "Promise<CrudResult<DataRow>>"
+        },
+        "method.retrieveRecordById.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "options": {
+              "$ref": "../../types/column-and-table.ts.json#/$defs/RetrieveRecordOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.retrieveRecordById.return": {
+          "type": "object",
+          "title": "Promise<CrudResult<DataRow>>"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T03:00:00.669Z",
+  "models": {
+    "QueryRecordDelegate": {
+      "name": "QueryRecordDelegate",
+      "jsdoc": "单条记录拉取委托；不含状态。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(host: QueryRequestHost)",
+          "parameters": [
+            {
+              "name": "host",
+              "type": {
+                "type": "reference",
+                "name": "QueryRequestHost",
+                "sourcePath": "packages/spark-data/src/strategies/request/query-request-host.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "methods": [
+            {
+              "name": "retrieveRecord",
+              "jsdoc": "按服务端 PK 拉取单条记录。\n默认会将结果同步回本地 rows；可选设为当前行。\n@param pk 服务端主键 payload。\n@param options 单条记录拉取后的同步选项。",
+              "parameters": [
+                {
+                  "name": "pk",
+                  "type": {
+                    "type": "reference",
+                    "name": "Record",
+                    "typeArguments": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "unknown"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "RetrieveRecordOptions",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "CrudResult",
+                    "sourcePath": "packages/spark-data/src/types.ts",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "DataRow",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "name": "retrieveRecordById",
+              "jsdoc": "按本地主键值拉取单条记录。\n若本地已存在该行，会优先构造真实服务端 PK；否则回退到 `{ [primaryKey]: id }`。\n@param id 本地主键值。\n@param options 单条记录拉取后的同步选项。",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "RetrieveRecordOptions",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "CrudResult",
+                    "sourcePath": "packages/spark-data/src/types.ts",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "DataRow",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

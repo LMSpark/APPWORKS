@@ -1,0 +1,130 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/request/query-refresh-delegate
+ * 职责：沿原查询链刷新视图，并在有未保存修改、未确认提交或在途操作时合并延期、处理结束后自动执行一次；独占延期刷新登记。
+ * 边界：不持有请求代次与结果；读取与窄写入均经 QueryRequestHost。刷新与读取沿 DataView 的公开成员，监视它们的调用方仍然生效。
+ */
+
+import { toError } from '@spark-appworks/spark-utils'
+import type { DataView } from '../../data-view'
+import type { DataViewRefreshRequest } from '../../data-view-query-save-types'
+import { DataViewUnsavedChangesError } from '../../data-view-unsaved-changes-error'
+import { RequestState } from '../../types'
+import type { DataViewRefreshResult } from '../../types'
+import type { QueryRequestHost } from './query-request-host'
+import type { QueryScopeDelegate } from './query-scope-delegate'
+
+/** 延期刷新登记后需要监听的视图事件；任一事件触发即重新核对能否执行。 */
+const refreshEvents = ['editingChanged', 'rowsChanged', 'mutatingChanged', 'requestStateChanged', 'cleared'] as const
+
+/** 查询刷新调度委托；独占延期刷新登记与微任务排队标志。 */
+export class QueryRefreshDelegate {
+  #refreshRequest: DataViewRefreshRequest | undefined
+  #refreshScheduled = false
+
+  constructor(private readonly host: QueryRequestHost, private readonly scope: QueryScopeDelegate) {}
+
+  private get view(): DataView { return this.host.getView() }
+
+  /**
+   * 拒绝覆盖未保存变更或未确认提交的原查询；通过检查后置 Idle 并按当前视图输入重新查询。
+   * 使用当前queryConfig，不在调用点维护另一份查询模式。
+   */
+  async refresh(): Promise<void> {
+    this.prepareQueryReload(true)
+    return this.host.requestData()
+  }
+
+  async reloadQuery(): Promise<void> {
+    this.prepareQueryReload()
+    return this.host.requestData()
+  }
+
+  prepareQueryReload(invalidateCache = false): number {
+    const view = this.view
+    view.assertResultReplacementAllowed()
+    const previousId = this.host.getLoadRequestId()
+    if (invalidateCache && !view.queryConfig.parentResult) this.host.getQueryExecutor()?.invalidateQueryCache?.()
+    if (view.isDestroyed() || previousId !== this.host.getLoadRequestId()) return previousId
+    const requestId = this.host.advanceLoadRequestId()
+    this.host.setRequestState(RequestState.Idle)
+    return requestId
+  }
+
+  /** 是否存在等待本视图编辑、提交或查询结束的刷新请求；仅为运行状态，不序列化。 */
+  get refreshPending(): boolean {return this.#refreshRequest !== undefined}
+
+  /**
+   * 请求沿当前视图的原查询链刷新；有未保存修改、未确认提交或在途操作时合并延期，处理结束后自动执行一次。
+   * 延期请求在配置、输入、模型身份变化或销毁后取消；不取消用户编辑、不重放写入，查询失败不自动重试。
+   * 显式证据读取可传 defer=false。受阻时立即失败，保留已有延期请求，不登记本次请求。
+   * @returns 本次刷新已读、延期、失败或失效。延期登记返回 success=true，后续异步失败由 requestState 和 loadingError 报告。
+   */
+  async requestRefresh({defer = true}: Readonly<{defer?: boolean}> = {}): Promise<DataViewRefreshResult> {
+    const view = this.view
+    this.host.checkDestroyed()
+    const identity = this.scope.refreshIdentity(), table = this.host.getDataTable()
+    const blocked = this.scope.refreshBlocked()
+    if (!defer && (blocked || view.refreshPending)) {
+      return {success: false, refreshStatus: 'failed', message: '当前视图尚不能读取'}
+    }
+    if (blocked) {
+      this.#refreshRequest = {identity, table}
+      for (const event of refreshEvents) view.events.on(event, this.scheduleRefresh)
+      view.events.on('configChanged', this.clearRefreshRequest)
+      return {success: true, refreshStatus: 'deferred', message: '刷新已登记，等待当前修改或操作结束'}
+    }
+    this.clearRefreshRequest()
+    const filterRevision = this.host.getFilterRevision()
+    const isScopeCurrent = this.scope.captureQueryScope(identity)
+    const preparedId = this.prepareQueryReload(true)
+    const preparedState = view.requestState
+    if (!this.scope.ownsLoadRequest(preparedId, isScopeCurrent) || preparedState !== RequestState.Idle) {
+      return {...this.host.createRequestSupersededResult(), refreshStatus: 'invalidated'}
+    }
+    const requestId = await this.host.runRequestData()
+    if (view.isDestroyed() || table !== this.host.getDataTable()) {
+      return {success: false, refreshStatus: 'invalidated', message: '刷新视图已失效'}
+    }
+    // 加载完成的通知也可以修改筛选。级联已在加载中核对自己的输入。
+    if (!this.scope.ownsLoadRequest(requestId, () => filterRevision === this.host.getFilterRevision())) {
+      return {...this.host.createRequestSupersededResult(), refreshStatus: 'invalidated'}
+    }
+    // 请求发出后也可能产生编辑；接纳守卫会保留草稿，此时继续等待而不是丢掉刷新意图。
+    if (defer && view.loadingError instanceof DataViewUnsavedChangesError
+      && (view.hasUnconfirmedSave || view.hasEditingChanges() || this.host.hasPendingTrackedChanges()) && identity === this.scope.refreshIdentity()) {
+      return view.requestRefresh()
+    }
+    return view.requestState === RequestState.Loaded ? {success: true, refreshStatus: 'read', message: '视图已刷新'}
+      : {success: false, refreshStatus: 'failed', message: view.loadingError?.message ?? '视图刷新未完成'}
+  }
+
+  /** 取消延期刷新登记并解除全部事件监听；视图销毁时由 DataView.destroy 调用。 */
+  readonly clearRefreshRequest = (): void => {
+    this.#refreshRequest = undefined
+    for (const event of refreshEvents) this.view.events.off(event, this.scheduleRefresh)
+    this.view.events.off('configChanged', this.clearRefreshRequest)
+  }
+
+  private readonly scheduleRefresh = (): void => {
+    if (!this.#refreshRequest || this.#refreshScheduled) return
+    this.#refreshScheduled = true
+    queueMicrotask(() => {
+      this.#refreshScheduled = false
+      const request = this.#refreshRequest
+      if (!request) return
+      const view = this.view
+      try {
+        if (this.host.isDestroyedFlag() || request.table !== this.host.getDataTable()
+          || request.identity !== this.scope.refreshIdentity()) {this.clearRefreshRequest(); return}
+        if (this.scope.refreshBlocked()) return
+        this.clearRefreshRequest()
+        void view.requestRefresh().catch(cause => {
+          if (!this.host.isDestroyedFlag()) {view.loadingError = toError(cause); this.host.setRequestState(RequestState.Failed)}
+        })
+      } catch (cause) {
+        this.clearRefreshRequest()
+        if (!this.host.isDestroyedFlag()) {view.loadingError = toError(cause); this.host.setRequestState(RequestState.Failed)}
+      }
+    })
+  }
+}

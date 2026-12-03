@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/request/query-run-delegate",
+    "sourcePath": "packages/spark-data/src/strategies/request/query-run-delegate.ts",
+    "sourceFile": "packages/spark-data/src/strategies/request/query-run-delegate.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/request/query-run-delegate",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/request/query-run-delegate\n职责：视图级加载编排：解析父依赖与级联输入、合并过滤，再经 loadFromServer 读取；独占进行中的 requestData Promise。\n边界：不持有请求代次、结果与查询 owner；这些经 QueryRequestHost 读取，写入各走一个窄宿主方法。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "QueryRunDelegate"
+    ]
+  },
+  "$defs": {
+    "QueryRunDelegate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "QueryRunDelegate",
+      "properties": {
+        "pendingRequestData": {
+          "type": [
+            "null",
+            "object"
+          ],
+          "title": "Promise<number>"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "$ref": "query-request-host.ts.json#/$defs/QueryRequestHost"
+            },
+            "scope": {
+              "$ref": "query-scope-delegate.ts.json#/$defs/QueryScopeDelegate"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.runRequestData.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.runRequestData.return": {
+          "type": "object",
+          "title": "Promise<number>"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T02:58:49.600Z",
+  "models": {
+    "QueryRunDelegate": {
+      "name": "QueryRunDelegate",
+      "jsdoc": "视图级加载编排委托；独占 requestData 进行中的 Promise。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(host: QueryRequestHost, scope: QueryScopeDelegate)",
+          "parameters": [
+            {
+              "name": "host",
+              "type": {
+                "type": "reference",
+                "name": "QueryRequestHost",
+                "sourcePath": "packages/spark-data/src/strategies/request/query-request-host.ts"
+              }
+            },
+            {
+              "name": "scope",
+              "type": {
+                "type": "reference",
+                "name": "QueryScopeDelegate",
+                "sourcePath": "packages/spark-data/src/strategies/request/query-scope-delegate.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "attributes": [
+            {
+              "name": "pendingRequestData",
+              "jsdoc": "只读暴露进行中的加载，供子视图级联等待父视图；不提供写入入口。",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "runRequestData",
+              "jsdoc": "返回本次加载实际持有的代次，供调用方排除被后继查询替代的结果。",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "number"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

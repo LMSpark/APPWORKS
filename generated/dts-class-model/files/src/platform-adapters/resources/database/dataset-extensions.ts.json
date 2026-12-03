@@ -195,54 +195,6 @@
           "$ref": "../../../../packages/spark-data/src/types/request-and-data-source.ts.json#/$defs/DataSetAppServices"
         },
         "_pageRoute": true,
-        "_activeViewSubs": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "handlers": {
-                "$ref": "../../../../packages/spark-data/src/types/request-and-data-source.ts.json#/$defs/ViewChangeHandlers"
-              },
-              "unsubs": {
-                "type": "object",
-                "title": "Map<DataView, (() => void)[]>"
-              }
-            },
-            "required": [
-              "handlers",
-              "unsubs"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "_activeOnSubs": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "event": {
-                "enum": [
-                  "loadSuccess",
-                  "loadError"
-                ]
-              },
-              "handler": {
-                "type": "object",
-                "title": "(payload: { tableName: string; viewId: string; error?: Error; }) => void"
-              },
-              "unsubs": {
-                "type": "object",
-                "title": "Map<DataView, (() => void)[]>"
-              }
-            },
-            "required": [
-              "event",
-              "handler",
-              "unsubs"
-            ],
-            "additionalProperties": false
-          }
-        },
         "initAutoSelection": {
           "type": "object",
           "title": "() => void"
@@ -561,8 +513,6 @@
         "pageId",
         "saveChangesConfig",
         "layout",
-        "_activeViewSubs",
-        "_activeOnSubs",
         "initAutoSelection",
         "bindFormalQueryGuard",
         "formalQueryGuard",
@@ -1152,16 +1102,6 @@
               "name": "_pageRoute",
               "readable": true,
               "writable": false
-            },
-            {
-              "name": "_activeViewSubs",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "_activeOnSubs",
-              "readable": true,
-              "writable": true
             },
             {
               "name": "initAutoSelection",

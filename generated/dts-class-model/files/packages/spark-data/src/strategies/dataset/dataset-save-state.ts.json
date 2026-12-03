@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/dataset/dataset-save-state",
+    "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-save-state.ts",
+    "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-state.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/dataset/dataset-save-state",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset/dataset-save-state\n职责：持有单个 DataSet 的原保存批次日志、批次序号、预检/派发在途计数、派发所有权令牌与唯一保存后续动作登记；由 DataSetSaveDelegate 家族共享。\n边界：只维护状态，不判断批次是否可取消、放弃或续办；字段为真私有，仅经下列窄方法读写。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "DataSetSaveState"
+    ]
+  },
+  "$defs": {
+    "DataSetSaveState": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetSaveState",
+      "properties": {
+        "journal": {
+          "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalRecord"
+        },
+        "inFlight": {
+          "type": "number"
+        },
+        "dispatchOwner": true,
+        "completion": {
+          "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveCompletionRegistration"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.setJournal.params": {
+          "type": "object",
+          "properties": {
+            "journal": {
+              "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalRecord"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setJournal.return": true,
+        "method.nextBatchSequence.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.nextBatchSequence.return": {
+          "type": "number"
+        },
+        "method.beginInFlight.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.beginInFlight.return": true,
+        "method.endInFlight.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.endInFlight.return": true,
+        "method.setDispatchOwner.params": {
+          "type": "object",
+          "properties": {
+            "owner": true
+          },
+          "additionalProperties": false
+        },
+        "method.setDispatchOwner.return": true,
+        "method.setCompletion.params": {
+          "type": "object",
+          "properties": {
+            "completion": {
+              "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveCompletionRegistration"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setCompletion.return": true
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T01:25:50.431Z",
+  "models": {
+    "DataSetSaveState": {
+      "name": "DataSetSaveState",
+      "jsdoc": "DataSet 保存状态对象；日志指针、在途计数与派发所有权只能经显式方法改写。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "jsdoc": "DataSet 保存状态对象；日志指针、在途计数与派发所有权只能经显式方法改写。",
+          "signatureText": "constructor()",
+          "parameters": []
+        },
+        "members": {
+          "attributes": [
+            {
+              "name": "journal",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "inFlight",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "dispatchOwner",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "completion",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "setJournal",
+              "jsdoc": "设置或清除当前日志指针。",
+              "parameters": [
+                {
+                  "name": "journal",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataSetSaveJournalRecord",
+                      "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "nextBatchSequence",
+              "jsdoc": "领取下一批次序号。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "number"
+              }
+            },
+            {
+              "name": "beginInFlight",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "endInFlight",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "setDispatchOwner",
+              "parameters": [
+                {
+                  "name": "owner",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "intrinsic",
+                      "name": "symbol"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "setCompletion",
+              "parameters": [
+                {
+                  "name": "completion",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataSetSaveCompletionRegistration",
+                      "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

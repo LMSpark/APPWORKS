@@ -8,7 +8,7 @@
     "packageName": "@spark-appworks/spark-data",
     "modulePath": "dataset",
     "jsdoc": "@module @spark-appworks/spark-data:dataset\n职责：持有单场景或本地数据表、多视图、资源关系及输入级联，协调订阅和保存。\n边界：场景身份只读，场景保存使用既有查询 owner 且不保证事务，多空间由 PageRuntime 持有。\nAI用途：解析视图、组织级联或保存场景内多个模型时确认数据集的不变量。",
-    "jsdocSource": "source-file-jsdoc",
+    "jsdocSource": "leading-jsdoc",
     "symbols": [
       "DataSet"
     ]
@@ -61,54 +61,6 @@
           "$ref": "types/request-and-data-source.ts.json#/$defs/DataSetAppServices"
         },
         "_pageRoute": true,
-        "_activeViewSubs": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "handlers": {
-                "$ref": "types/request-and-data-source.ts.json#/$defs/ViewChangeHandlers"
-              },
-              "unsubs": {
-                "type": "object",
-                "title": "Map<DataView, Array<() => void>>"
-              }
-            },
-            "required": [
-              "handlers",
-              "unsubs"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "_activeOnSubs": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "event": {
-                "enum": [
-                  "loadSuccess",
-                  "loadError"
-                ]
-              },
-              "handler": {
-                "type": "object",
-                "title": "(payload: {\n            tableName: string;\n            viewId: string;\n            error?: Error;\n        }) => void"
-              },
-              "unsubs": {
-                "type": "object",
-                "title": "Map<DataView, Array<() => void>>"
-              }
-            },
-            "required": [
-              "event",
-              "handler",
-              "unsubs"
-            ],
-            "additionalProperties": false
-          }
-        },
         "formalQueryGuard": {
           "type": "object",
           "title": "() => void"
@@ -129,9 +81,7 @@
         "version",
         "pageId",
         "saveChangesConfig",
-        "layout",
-        "_activeViewSubs",
-        "_activeOnSubs"
+        "layout"
       ],
       "additionalProperties": false,
       "$defs": {
@@ -1039,7 +989,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T16:58:21.322Z",
+  "generatedAt": "2026-12-03T02:05:22.046Z",
   "models": {
     "DataSet": {
       "name": "DataSet",
@@ -1151,18 +1101,6 @@
               "jsdoc": "@internal 页面路由快照（页面运行时服务缺失时的作用域兜底）",
               "readable": true,
               "writable": false
-            },
-            {
-              "name": "_activeViewSubs",
-              "jsdoc": "活跃的 onAnyViewChange 订阅（handler + 每个视图的清理函数）。\n当 DataTable.getOrCreateView() 创建新视图时，\nDataSet._subscribeNewView() 自动为所有活跃订阅追加监听。\n@internal",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "_activeOnSubs",
-              "jsdoc": "活跃的 on('loadSuccess'|'loadError') 订阅追踪。\n@internal",
-              "readable": true,
-              "writable": true
             },
             {
               "name": "formalQueryGuard",

@@ -1,0 +1,493 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/dataset/dataset-save-host",
+    "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-save-host.ts",
+    "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-host.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/dataset/dataset-save-host",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset/dataset-save-host\n职责：声明保存委托家族从单个 DataSet 取得所需入口的窄宿主合同。\n边界：只暴露具名读取入口与两处必须回到 DataSet 公开方法的调用（saveChanges、日志）；不暴露 DataSet 私有字段，也不提供任何写入入口。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "DataSetSaveHost"
+    ]
+  },
+  "$defs": {
+    "DataSetSaveHost": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetSaveHost",
+      "$defs": {
+        "method.getDataSet.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getDataSet.return": {
+          "$ref": "../../dataset.ts.json#/$defs/DataSet"
+        },
+        "method.getScenarioId.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getScenarioId.return": {
+          "type": "string"
+        },
+        "method.getDataSetName.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getDataSetName.return": {
+          "type": "string"
+        },
+        "method.isDestroyed.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.isDestroyed.return": {
+          "type": "boolean"
+        },
+        "method.getTables.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getTables.return": {
+          "type": "object",
+          "title": "Record<string, DataTable>"
+        },
+        "method.getView.params": {
+          "type": "object",
+          "properties": {
+            "tableName": {
+              "type": "string"
+            },
+            "viewId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getView.return": {
+          "$ref": "../../data-view.ts.json#/$defs/DataView"
+        },
+        "method.getResourceRelations.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getResourceRelations.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
+          }
+        },
+        "method.getSaveChangesConfig.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getSaveChangesConfig.return": {
+          "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesConfig"
+        },
+        "method.getSharedHttpClient.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getSharedHttpClient.return": {
+          "$ref": "../../../../spark-utils/src/http/HttpClientBase.ts.json#/$defs/HttpClientBase"
+        },
+        "method.getRequestTemplateParams.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getRequestTemplateParams.return": {
+          "type": "object",
+          "title": "Record<string, unknown>"
+        },
+        "method.logError.params": {
+          "type": "object",
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.logError.return": true,
+        "method.settleOptionFill.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.settleOptionFill.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.saveChanges.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.saveChanges.return": {
+          "type": "object",
+          "title": "Promise<CrudResult<DataSetSaveChangesResult>>"
+        },
+        "method.readSaveJournal.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.readSaveJournal.return": {
+          "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
+        },
+        "method.prepareSaveJournal.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.prepareSaveJournal.return": {
+          "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
+        },
+        "method.releaseSettledSaveJournal.params": {
+          "type": "object",
+          "properties": {
+            "batchId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.releaseSettledSaveJournal.return": {
+          "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
+        },
+        "method.discardSaveJournalNotApplied.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.discardSaveJournalNotApplied.return": {
+          "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
+        },
+        "method.settleConfirmedDetachedSaves.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.settleConfirmedDetachedSaves.return": {
+          "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T02:05:20.086Z",
+  "models": {
+    "DataSetSaveHost": {
+      "name": "DataSetSaveHost",
+      "jsdoc": "保存宿主：由 DataSet 的懒 getter 以闭包对象构造，每个 DataSet 一份。\n所有读取均即时读取（`tables`、`resourceRelations` 会被整体替换）；本宿主不写入 DataSet 的任何共享状态，\n保存状态由 DataSetSaveState 独占。原实现中经 `this.` 调用 DataSet 公开成员之处（saveChanges、saveJournal、prepareSaveJournal、\nreleaseSettledSaveJournal、discardSaveJournalNotApplied、settleConfirmedDetachedSaves、getView、destroyed 等），委托均经本宿主回到同一公开成员，\n保证外部对这些成员的替换与监视仍然生效。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    /** DataSet 自身；仅作身份比较实参，委托不读取其私有状态。 */\n    readonly getDataSet: () => DataSet;\n    readonly getScenarioId: () => string | undefined;\n    readonly getDataSetName: () => string;\n    /** 对应 DataSet.destroyed。 */\n    readonly isDestroyed: () => boolean;\n    readonly getTables: () => Record<string, DataTable>;\n    /** 对应 DataSet.getView：只读取，不创建视图。 */\n    readonly getView: (tableName: string, viewId: string) => DataView | undefined;\n    readonly getResourceRelations: () => DataResourceRelation[] | undefined;\n    readonly getSaveChangesConfig: () => DataSetSaveChangesConfig | undefined;\n    readonly getSharedHttpClient: () => HttpClientBase | undefined;\n    readonly getRequestTemplateParams: () => Record<string, unknown>;\n    readonly logError: (message: string) => void;\n    /** 选项回填仍在途时返回其结算 Promise，否则 undefined；保存不得在无在途时插入额外异步步骤。 */\n    readonly settleOptionFill: () => Promise<void> | undefined;\n    /** 对应 DataSet.saveChanges 公开方法。 */\n    readonly saveChanges: (options: DataSetSaveChangesOptions) => Promise<CrudResult<DataSetSaveChangesResult>>;\n    /** 对应 DataSet.saveJournal 公开 getter；委托读取日志投影一律经此，DataSet 的 getter 是唯一从状态投影之处。 */\n    readonly readSaveJournal: () => DataSetSaveJournal;\n    /** 对应 DataSet.prepareSaveJournal 公开方法。 */\n    readonly prepareSaveJournal: (options: DataSetSaveChangesOptions) => DataSetSaveJournal;\n    /** 对应 DataSet.releaseSettledSaveJournal 公开方法。 */\n    readonly releaseSettledSaveJournal: (batchId: string) => DataSetSaveJournal;\n    /** 对应 DataSet.discardSaveJournalNotApplied 公开方法。 */\n    readonly discardSaveJournalNotApplied: () => DataSetSaveJournal;\n    /** 对应 DataSet.settleConfirmedDetachedSaves 公开方法。 */\n    readonly settleConfirmedDetachedSaves: () => DataSetSaveJournal;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    /** DataSet 自身；仅作身份比较实参，委托不读取其私有状态。 */\n    readonly getDataSet: () => DataSet;\n    readonly getScenarioId: () => string | undefined;\n    readonly getDataSetName: () => string;\n    /** 对应 DataSet.destroyed。 */\n    readonly isDestroyed: () => boolean;\n    readonly getTables: () => Record<string, DataTable>;\n    /** 对应 DataSet.getView：只读取，不创建视图。 */\n    readonly getView: (tableName: string, viewId: string) => DataView | undefined;\n    readonly getResourceRelations: () => DataResourceRelation[] | undefined;\n    readonly getSaveChangesConfig: () => DataSetSaveChangesConfig | undefined;\n    readonly getSharedHttpClient: () => HttpClientBase | undefined;\n    readonly getRequestTemplateParams: () => Record<string, unknown>;\n    readonly logError: (message: string) => void;\n    /** 选项回填仍在途时返回其结算 Promise，否则 undefined；保存不得在无在途时插入额外异步步骤。 */\n    readonly settleOptionFill: () => Promise<void> | undefined;\n    /** 对应 DataSet.saveChanges 公开方法。 */\n    readonly saveChanges: (options: DataSetSaveChangesOptions) => Promise<CrudResult<DataSetSaveChangesResult>>;\n    /** 对应 DataSet.saveJournal 公开 getter；委托读取日志投影一律经此，DataSet 的 getter 是唯一从状态投影之处。 */\n    readonly readSaveJournal: () => DataSetSaveJournal;\n    /** 对应 DataSet.prepareSaveJournal 公开方法。 */\n    readonly prepareSaveJournal: (options: DataSetSaveChangesOptions) => DataSetSaveJournal;\n    /** 对应 DataSet.releaseSettledSaveJournal 公开方法。 */\n    readonly releaseSettledSaveJournal: (batchId: string) => DataSetSaveJournal;\n    /** 对应 DataSet.discardSaveJournalNotApplied 公开方法。 */\n    readonly discardSaveJournalNotApplied: () => DataSetSaveJournal;\n    /** 对应 DataSet.settleConfirmedDetachedSaves 公开方法。 */\n    readonly settleConfirmedDetachedSaves: () => DataSetSaveJournal;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "methods": [
+            {
+              "name": "getDataSet",
+              "jsdoc": "DataSet 自身；仅作身份比较实参，委托不读取其私有状态。",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "DataSet",
+                "sourcePath": "packages/spark-data/src/dataset.ts"
+              }
+            },
+            {
+              "name": "getScenarioId",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "intrinsic",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "name": "getDataSetName",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "string"
+              }
+            },
+            {
+              "name": "isDestroyed",
+              "jsdoc": "对应 DataSet.destroyed。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "getTables",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Record",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "reference",
+                    "name": "DataTable",
+                    "sourcePath": "packages/spark-data/src/data-table.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getView",
+              "jsdoc": "对应 DataSet.getView：只读取，不创建视图。",
+              "parameters": [
+                {
+                  "name": "tableName",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "viewId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataView",
+                  "sourcePath": "packages/spark-data/src/data-view.ts"
+                }
+              }
+            },
+            {
+              "name": "getResourceRelations",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "array",
+                  "elementType": {
+                    "type": "reference",
+                    "name": "DataResourceRelation",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              }
+            },
+            {
+              "name": "getSaveChangesConfig",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataSetSaveChangesConfig",
+                  "sourcePath": "packages/spark-data/src/types.ts"
+                }
+              }
+            },
+            {
+              "name": "getSharedHttpClient",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "HttpClientBase"
+                }
+              }
+            },
+            {
+              "name": "getRequestTemplateParams",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Record",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "intrinsic",
+                    "name": "unknown"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "logError",
+              "parameters": [
+                {
+                  "name": "message",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "settleOptionFill",
+              "jsdoc": "选项回填仍在途时返回其结算 Promise，否则 undefined；保存不得在无在途时插入额外异步步骤。",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "Promise",
+                  "typeArguments": [
+                    {
+                      "type": "intrinsic",
+                      "name": "void"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "saveChanges",
+              "jsdoc": "对应 DataSet.saveChanges 公开方法。",
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetSaveChangesOptions",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "CrudResult",
+                    "sourcePath": "packages/spark-data/src/types.ts",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "DataSetSaveChangesResult",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "name": "readSaveJournal",
+              "jsdoc": "对应 DataSet.saveJournal 公开 getter；委托读取日志投影一律经此，DataSet 的 getter 是唯一从状态投影之处。",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveJournal",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "prepareSaveJournal",
+              "jsdoc": "对应 DataSet.prepareSaveJournal 公开方法。",
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetSaveChangesOptions",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveJournal",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "releaseSettledSaveJournal",
+              "jsdoc": "对应 DataSet.releaseSettledSaveJournal 公开方法。",
+              "parameters": [
+                {
+                  "name": "batchId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveJournal",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "discardSaveJournalNotApplied",
+              "jsdoc": "对应 DataSet.discardSaveJournalNotApplied 公开方法。",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveJournal",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "settleConfirmedDetachedSaves",
+              "jsdoc": "对应 DataSet.settleConfirmedDetachedSaves 公开方法。",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveJournal",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

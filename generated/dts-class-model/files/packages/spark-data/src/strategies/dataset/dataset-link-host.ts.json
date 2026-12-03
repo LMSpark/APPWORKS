@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/dataset/dataset-link-host",
+    "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-link-host.ts",
+    "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-link-host.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/dataset/dataset-link-host",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset/dataset-link-host\n职责：声明级联与资源关系委托从单个 DataSet 取得所需入口的窄宿主合同。\n边界：只暴露具名读取入口与两个定义字段的写入入口；不暴露 DataSet 私有字段，也不提供通用 setter。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "DataSetLinkHost"
+    ]
+  },
+  "$defs": {
+    "DataSetLinkHost": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetLinkHost",
+      "$defs": {
+        "method.getDataSet.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getDataSet.return": {
+          "$ref": "../../dataset.ts.json#/$defs/DataSet"
+        },
+        "method.assertNotDestroyed.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertNotDestroyed.return": true,
+        "method.getTables.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getTables.return": {
+          "type": "object",
+          "title": "Record<string, DataTable>"
+        },
+        "method.getTable.params": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getTable.return": {
+          "$ref": "../../data-table.ts.json#/$defs/DataTable"
+        },
+        "method.getResourceRelations.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getResourceRelations.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
+          }
+        },
+        "method.setResourceRelations.params": {
+          "type": "object",
+          "properties": {
+            "relations": {
+              "type": "array",
+              "items": {
+                "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setResourceRelations.return": true,
+        "method.getViewCascades.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getViewCascades.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascade"
+          }
+        },
+        "method.setViewCascades.params": {
+          "type": "object",
+          "properties": {
+            "cascades": {
+              "type": "array",
+              "items": {
+                "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascade"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setViewCascades.return": true
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T01:15:25.002Z",
+  "models": {
+    "DataSetLinkHost": {
+      "name": "DataSetLinkHost",
+      "jsdoc": "级联与资源关系宿主：由 DataSet 的懒 getter 以闭包对象构造，每个 DataSet 一份。\n读取均为每次调用即时读取（`tables` 会被整体替换）；写入共享状态只有 setResourceRelations、setViewCascades 两个入口，\n对应 DataSet 的公开字段 `resourceRelations`、`viewCascades`。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    /** DataSet 自身；仅作运行时与静态校验器的实参，委托不读取其私有状态。 */\n    readonly getDataSet: () => DataSet;\n    /** 已释放空间抛错，与 DataSet 结构变更入口一致。 */\n    readonly assertNotDestroyed: () => void;\n    readonly getTables: () => Record<string, DataTable>;\n    readonly getTable: (name: string) => DataTable | undefined;\n    readonly getResourceRelations: () => DataResourceRelation[] | undefined;\n    /** 写入 `resourceRelations`：仅资源关系的新增、更新与删除使用。 */\n    readonly setResourceRelations: (relations: DataResourceRelation[]) => void;\n    readonly getViewCascades: () => DataViewCascade[] | undefined;\n    /** 写入 `viewCascades`：仅级联的新增、更新与删除使用。 */\n    readonly setViewCascades: (cascades: DataViewCascade[]) => void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    /** DataSet 自身；仅作运行时与静态校验器的实参，委托不读取其私有状态。 */\n    readonly getDataSet: () => DataSet;\n    /** 已释放空间抛错，与 DataSet 结构变更入口一致。 */\n    readonly assertNotDestroyed: () => void;\n    readonly getTables: () => Record<string, DataTable>;\n    readonly getTable: (name: string) => DataTable | undefined;\n    readonly getResourceRelations: () => DataResourceRelation[] | undefined;\n    /** 写入 `resourceRelations`：仅资源关系的新增、更新与删除使用。 */\n    readonly setResourceRelations: (relations: DataResourceRelation[]) => void;\n    readonly getViewCascades: () => DataViewCascade[] | undefined;\n    /** 写入 `viewCascades`：仅级联的新增、更新与删除使用。 */\n    readonly setViewCascades: (cascades: DataViewCascade[]) => void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "methods": [
+            {
+              "name": "getDataSet",
+              "jsdoc": "DataSet 自身；仅作运行时与静态校验器的实参，委托不读取其私有状态。",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "DataSet",
+                "sourcePath": "packages/spark-data/src/dataset.ts"
+              }
+            },
+            {
+              "name": "assertNotDestroyed",
+              "jsdoc": "已释放空间抛错，与 DataSet 结构变更入口一致。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getTables",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Record",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "reference",
+                    "name": "DataTable",
+                    "sourcePath": "packages/spark-data/src/data-table.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getTable",
+              "parameters": [
+                {
+                  "name": "name",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataTable",
+                  "sourcePath": "packages/spark-data/src/data-table.ts"
+                }
+              }
+            },
+            {
+              "name": "getResourceRelations",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "array",
+                  "elementType": {
+                    "type": "reference",
+                    "name": "DataResourceRelation",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              }
+            },
+            {
+              "name": "setResourceRelations",
+              "jsdoc": "写入 `resourceRelations`：仅资源关系的新增、更新与删除使用。",
+              "parameters": [
+                {
+                  "name": "relations",
+                  "type": {
+                    "type": "array",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataResourceRelation",
+                      "sourcePath": "packages/spark-data/src/types.ts"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getViewCascades",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "array",
+                  "elementType": {
+                    "type": "reference",
+                    "name": "DataViewCascade",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              }
+            },
+            {
+              "name": "setViewCascades",
+              "jsdoc": "写入 `viewCascades`：仅级联的新增、更新与删除使用。",
+              "parameters": [
+                {
+                  "name": "cascades",
+                  "type": {
+                    "type": "array",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataViewCascade",
+                      "sourcePath": "packages/spark-data/src/types.ts"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

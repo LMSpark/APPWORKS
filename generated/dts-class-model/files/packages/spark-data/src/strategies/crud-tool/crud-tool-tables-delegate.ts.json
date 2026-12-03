@@ -1,0 +1,565 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/crud-tool/crud-tool-tables-delegate",
+    "sourcePath": "packages/spark-data/src/strategies/crud-tool/crud-tool-tables-delegate.ts",
+    "sourceFile": "packages/spark-data/src/strategies/crud-tool/crud-tool-tables-delegate.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/crud-tool/crud-tool-tables-delegate",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/crud-tool/crud-tool-tables-delegate\n职责：DataSetCrudTool 数据表结构 CRUD 与表级重命名。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "CrudToolTablesDelegate"
+    ]
+  },
+  "$defs": {
+    "CrudToolTablesHost": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "CrudToolTablesHost",
+      "$defs": {
+        "method.getDataSet.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getDataSet.return": {
+          "$ref": "../../dataset.ts.json#/$defs/DataSet"
+        },
+        "method.afterWrite.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.afterWrite.return": true,
+        "method.toJson.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.toJson.return": {
+          "$ref": "../../types/request-state-and-dataset-meta.ts.json#/$defs/DataSetMetadata"
+        },
+        "method.replaceFromJson.params": {
+          "type": "object",
+          "properties": {
+            "snapshot": {
+              "anyOf": [
+                {
+                  "$ref": "../../types/request-state-and-dataset-meta.ts.json#/$defs/DataSetMetadata"
+                },
+                {
+                  "type": "object",
+                  "title": "Record<string, unknown>"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "options": {
+              "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolReplaceFromJsonOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.replaceFromJson.return": true,
+        "method.getTableOrThrow.params": {
+          "type": "object",
+          "properties": {
+            "tableName": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getTableOrThrow.return": {
+          "$ref": "../../data-table.ts.json#/$defs/DataTable"
+        },
+        "method.getViewOrThrow.params": {
+          "type": "object",
+          "properties": {
+            "tableName": {
+              "type": "string"
+            },
+            "viewId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getViewOrThrow.return": {
+          "$ref": "../../data-view.ts.json#/$defs/DataView"
+        },
+        "method.requireNonEmptyString.params": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.requireNonEmptyString.return": {
+          "type": "string"
+        },
+        "method.normalizeTableNameArg.params": {
+          "type": "object",
+          "properties": {
+            "tableNameOrParams": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolTableNameParams"
+                }
+              ]
+            },
+            "methodName": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.normalizeTableNameArg.return": {
+          "type": "string"
+        },
+        "method.applyViewMetadata.params": {
+          "type": "object",
+          "properties": {
+            "table": {
+              "$ref": "../../data-table.ts.json#/$defs/DataTable"
+            },
+            "view": {
+              "$ref": "../../data-view.ts.json#/$defs/DataView"
+            },
+            "metadata": {
+              "$ref": "../../types/view-and-query.ts.json#/$defs/ViewMetadata"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.applyViewMetadata.return": true
+      }
+    },
+    "CrudToolTablesDelegate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "CrudToolTablesDelegate",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "$ref": "#/$defs/CrudToolTablesHost"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.createTable.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolCreateTableOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.createTable.return": {
+          "$ref": "../../data-table.ts.json#/$defs/DataTable"
+        },
+        "method.updateTable.params": {
+          "type": "object",
+          "properties": {
+            "params": {
+              "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolUpdateTableParams"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.updateTable.return": {
+          "$ref": "../../data-table.ts.json#/$defs/DataTable"
+        },
+        "method.renameTable.params": {
+          "type": "object",
+          "properties": {
+            "params": {
+              "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolRenameTableParams"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.renameTable.return": {
+          "$ref": "../../data-table.ts.json#/$defs/DataTable"
+        },
+        "method.deleteTable.params": {
+          "type": "object",
+          "properties": {
+            "tableNameOrParams": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolTableNameParams"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.deleteTable.return": true
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T01:06:40.666Z",
+  "models": {
+    "CrudToolTablesHost": {
+      "name": "CrudToolTablesHost",
+      "jsdoc": "表操作委托宿主。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    readonly getDataSet: () => DataSet;\n    readonly afterWrite: () => void;\n    readonly toJson: () => DataSetMetadata;\n    readonly replaceFromJson: (snapshot: DataSetMetadata | Record<string, unknown> | string, options?: DataSetCrudToolReplaceFromJsonOptions) => void;\n    readonly getTableOrThrow: (tableName: string) => DataTable;\n    readonly getViewOrThrow: (tableName: string, viewId?: string) => DataView;\n    readonly requireNonEmptyString: (value: string | undefined, label: string) => string;\n    readonly normalizeTableNameArg: (tableNameOrParams: string | DataSetCrudToolTableNameParams, methodName: string) => string;\n    readonly applyViewMetadata: (table: DataTable, view: DataView, metadata: Partial<ViewMetadata>) => void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    readonly getDataSet: () => DataSet;\n    readonly afterWrite: () => void;\n    readonly toJson: () => DataSetMetadata;\n    readonly replaceFromJson: (snapshot: DataSetMetadata | Record<string, unknown> | string, options?: DataSetCrudToolReplaceFromJsonOptions) => void;\n    readonly getTableOrThrow: (tableName: string) => DataTable;\n    readonly getViewOrThrow: (tableName: string, viewId?: string) => DataView;\n    readonly requireNonEmptyString: (value: string | undefined, label: string) => string;\n    readonly normalizeTableNameArg: (tableNameOrParams: string | DataSetCrudToolTableNameParams, methodName: string) => string;\n    readonly applyViewMetadata: (table: DataTable, view: DataView, metadata: Partial<ViewMetadata>) => void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "methods": [
+            {
+              "name": "getDataSet",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "DataSet",
+                "sourcePath": "packages/spark-data/src/dataset.ts"
+              }
+            },
+            {
+              "name": "afterWrite",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "toJson",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "DataSetMetadata",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "replaceFromJson",
+              "parameters": [
+                {
+                  "name": "snapshot",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "reference",
+                        "name": "DataSetMetadata",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      },
+                      {
+                        "type": "reference",
+                        "name": "Record",
+                        "typeArguments": [
+                          {
+                            "type": "intrinsic",
+                            "name": "string"
+                          },
+                          {
+                            "type": "intrinsic",
+                            "name": "unknown"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetCrudToolReplaceFromJsonOptions",
+                    "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getTableOrThrow",
+              "parameters": [
+                {
+                  "name": "tableName",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataTable",
+                "sourcePath": "packages/spark-data/src/data-table.ts"
+              }
+            },
+            {
+              "name": "getViewOrThrow",
+              "parameters": [
+                {
+                  "name": "tableName",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "viewId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataView",
+                "sourcePath": "packages/spark-data/src/data-view.ts"
+              }
+            },
+            {
+              "name": "requireNonEmptyString",
+              "parameters": [
+                {
+                  "name": "value",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "intrinsic",
+                      "name": "string"
+                    }
+                  }
+                },
+                {
+                  "name": "label",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "string"
+              }
+            },
+            {
+              "name": "normalizeTableNameArg",
+              "parameters": [
+                {
+                  "name": "tableNameOrParams",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "reference",
+                        "name": "DataSetCrudToolTableNameParams",
+                        "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "methodName",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "string"
+              }
+            },
+            {
+              "name": "applyViewMetadata",
+              "parameters": [
+                {
+                  "name": "table",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataTable",
+                    "sourcePath": "packages/spark-data/src/data-table.ts"
+                  }
+                },
+                {
+                  "name": "view",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataView",
+                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                  }
+                },
+                {
+                  "name": "metadata",
+                  "type": {
+                    "type": "reference",
+                    "name": "Partial",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "ViewMetadata",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "CrudToolTablesDelegate": {
+      "name": "CrudToolTablesDelegate",
+      "jsdoc": "DataSetCrudTool 表 CRUD 委托。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(host: CrudToolTablesHost)",
+          "parameters": [
+            {
+              "name": "host",
+              "type": {
+                "type": "reference",
+                "name": "CrudToolTablesHost",
+                "sourcePath": "packages/spark-data/src/strategies/crud-tool/crud-tool-tables-delegate.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "methods": [
+            {
+              "name": "createTable",
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetCrudToolCreateTableOptions",
+                    "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataTable",
+                "sourcePath": "packages/spark-data/src/data-table.ts"
+              }
+            },
+            {
+              "name": "updateTable",
+              "parameters": [
+                {
+                  "name": "params",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetCrudToolUpdateTableParams",
+                    "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataTable",
+                "sourcePath": "packages/spark-data/src/data-table.ts"
+              }
+            },
+            {
+              "name": "renameTable",
+              "parameters": [
+                {
+                  "name": "params",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetCrudToolRenameTableParams",
+                    "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataTable",
+                "sourcePath": "packages/spark-data/src/data-table.ts"
+              }
+            },
+            {
+              "name": "deleteTable",
+              "parameters": [
+                {
+                  "name": "tableNameOrParams",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "reference",
+                        "name": "DataSetCrudToolTableNameParams",
+                        "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -4,52 +4,30 @@
  * 边界：场景身份只读，场景保存使用既有查询 owner 且不保证事务，多空间由 PageRuntime 持有。
  * AI用途：解析视图、组织级联或保存场景内多个模型时确认数据集的不变量。
  */
-import { saveRecoveryDigest } from './core/save-recovery-evidence'
-import { DataViewFilter } from './query/filter/data-view-filter'
 import type { DataViewFilterTree } from './query/filter/data-view-filter-contract'
 
 import type {
   DataSetContract, DataSetMetadata, TableMetadata, DataResourceRelation, DataResourceRelationInput, DataViewCascade,
   DataViewQueryCascade, DataViewCascadeSelector, DataViewFieldCascadeAddress, DataViewFieldCascadeState, DataRow, DataColumn,
   ViewChangeHandlers, CrudResult,
-  DataSetSaveChangesOptions, DataSetSaveChangesResult, DataSetSaveChangesViewResult, DataSetPhasedSaveResult, DataSetDiscardAndReloadOptions,
-  DataSetSaveChangesConfig, DataSetTransactionOperation, DataSetTransactionRequest,
-  DataSetTransactionResponse, HttpEndpoint,
-  DataSetSaveJournal, DataSetSaveJournalPhase, DataSetSaveJournalView, DataSetSaveRecoverableAction,
+  DataSetSaveChangesOptions, DataSetSaveChangesResult, DataSetPhasedSaveResult, DataSetDiscardAndReloadOptions,
+  DataSetSaveChangesConfig,
+  DataSetSaveJournal,
   DataSetSaveJournalReadOptions, DataSetSaveJournalReadResult,
   DataSetSaveCompletionHandler,
   DataSetViewSaveOutcome,
 } from './types'
 import { RequestState } from './types'
 import type { DataSetAppServices } from './types'
-import { captureDataViewPendingDraft, captureDataViewReadbackScope, captureDataViewSaveIntent, DataView, type DataSetSaveResolution, type DataViewSaveDispatchProof } from './data-view'
-import type { SaveChangesData } from './strategies/crud/dirty-tracking-delegate'
+import type { DataView, DataSetSaveResolution } from './data-view'
 import type { HttpClientBase } from '@spark-appworks/spark-utils'
-import { deepClone, Logger, isRecord, SparkAIModel, toError } from '@spark-appworks/spark-utils'
+import { deepClone, Logger, isRecord, SparkAIModel } from '@spark-appworks/spark-utils'
 import { DataSetSavePreflightError } from './dataset-save-journal-types'
 export { DataSetSavePreflightError }
-import type {
-  DataSetSaveChangesTarget,
-  DataSetScenarioSavePlan,
-  DataSetTransactionOperationPlan,
-  DataSetTransactionViewPlan,
-  DataSetSaveJournalViewRecord,
-  DataSetSaveJournalPhaseRecord,
-  DataSetSaveJournalRecord,
-  DataSetSaveRecoveryHandler,
-  DataSetSaveCompletionRegistration,
-  DataSetSaveVerification,
-  DataSetSaveExecution,
-} from './dataset-save-journal-types'
+import type { DataSetSaveRecoveryHandler } from './dataset-save-journal-types'
 import {
-  emptyDataSetSaveChangesResult,
-  hasEditingChanges,
-  hasPendingChanges,
-  toUploadRecord,
   dataRowFromRecord,
   dataRowFromValue,
-  toFilterScalar,
-  mergeViewResult,
   buildDataSetHistoryScope,
 } from './dataset-save-journal-support'
 import {
@@ -73,16 +51,13 @@ import type {
   DataSetSnapshotSelector,
 } from './dataset-history'
 import { DataTable } from './data-table'
-import { createCrudService } from './strategies/crud/crud-service'
 import { normalizeDataSetMetadata, normalizeScenarioId } from './metadata'
 import { assertNoSeparator } from './core/utils'
 import { buildDataViewKey, resolveDataViewKey } from './core/data-view-key'
-import { DataViewCascadeValueBinding } from './strategies/cascade/cascade-value-binding'
 import { ResourceRelationDefinition } from './query/resource-relation-definition'
-import { DataViewFieldCascadeDefinition } from './strategies/cascade/field-cascade-definition'
-import { DataViewQueryCascadeInputs } from './strategies/cascade/query-cascade-inputs'
-import { DataViewFieldCascadeRuntime } from './strategies/cascade/field-cascade-runtime'
-import { DataViewOptionFillRuntime } from './strategies/cascade/option-fill-runtime'
+import { DataSetLinkDelegate } from './strategies/dataset/dataset-link-delegate'
+import { DataSetSaveDelegate } from './strategies/dataset/dataset-save-delegate'
+import { DataSetSubscriptionDelegate } from './strategies/dataset/dataset-subscription-delegate'
 import { compileRuntimeDataSetPlan, type CompileRuntimeDataSetPlanOptions } from './runtime-data-set-plan/compiler'
 import { parseRuntimeDataSetPlanFile } from './runtime-data-set-plan/parser'
 
@@ -119,7 +94,6 @@ export class DataSet extends SparkAIModel implements DataSetContract {
 
   /** DataSet.saveChanges 的默认提交策略。 */
   saveChangesConfig: DataSetSaveChangesConfig | undefined
-  private _saveCompletion: DataSetSaveCompletionRegistration | undefined
 
   /** 设计器布局信息（不参与运行时数据逻辑）。 */
   layout: DataSetMetadata['layout'] | undefined
@@ -137,48 +111,67 @@ export class DataSet extends SparkAIModel implements DataSetContract {
   /** @internal 页面路由快照（页面运行时服务缺失时的作用域兜底） */
   _pageRoute?: unknown
 
-  /** @internal DataView 级联索引：parentTable:parentViewId → target cascades */
-  private _childCascadeIdx = new Map<string, DataViewQueryCascade[]>()
-  /** @internal DataView 级联索引：childTable:childViewId → source cascades */
-  private _parentCascadeIdx = new Map<string, DataViewQueryCascade[]>()
-  private _fieldCascadeRuntime: DataViewFieldCascadeRuntime | undefined
-  private _optionFillRuntime: DataViewOptionFillRuntime | undefined
-  private _saveJournal: DataSetSaveJournalRecord | undefined
-  private _saveJournalBatchSequence = 0
-  private _saveChangesInFlight = 0
-  private _saveDispatchOwner: symbol | undefined
-  private _fieldCascadeListeners = new Map<
-    (address: DataViewFieldCascadeAddress, state: DataViewFieldCascadeState) => void, () => void>()
-
-  /** @internal 资源关系索引：parentTable → DataResourceRelation[]（聚合函数消费） */
-  private _resourceChildRelationIdx = new Map<string, DataResourceRelation[]>()
-  /** @internal 资源关系索引：childTable → DataResourceRelation[] */
-  private _resourceParentRelationIdx = new Map<string, DataResourceRelation[]>()
+  /** @internal 级联与资源关系协调委托（懒初始化）；索引、字段级联运行时与监听登记由其状态对象独占。 */
+  private _linkDelegate: DataSetLinkDelegate | undefined
+  /** @internal 保存协调委托（懒初始化）；保存日志、批次序号、在途计数、派发所有权与后续动作登记由其状态对象独占。 */
+  private _saveDelegate: DataSetSaveDelegate | undefined
 
   // ===== 动态视图订阅追踪 =====
 
   /**
-   * 活跃的 onAnyViewChange 订阅（handler + 每个视图的清理函数）。
-   * 当 DataTable.getOrCreateView() 创建新视图时，
-   * DataSet._subscribeNewView() 自动为所有活跃订阅追加监听。
+   * 视图订阅委托（懒初始化）：活跃的 onAnyViewChange / on('loadSuccess'|'loadError') 订阅登记由其独占。
+   * 当 DataTable.getOrCreateView() 创建新视图时，DataSet._subscribeNewView() 经它为所有活跃订阅追加监听。
    * @internal
    */
-  _activeViewSubs: Array<{
-    handlers: ViewChangeHandlers
-    unsubs: Map<DataView, Array<() => void>>
-  }> = []
+  private _subscriptionDelegate: DataSetSubscriptionDelegate | undefined
 
-  /**
-   * 活跃的 on('loadSuccess'|'loadError') 订阅追踪。
-   * @internal
-   */
-  _activeOnSubs: Array<{
-    event: 'loadSuccess' | 'loadError'
-    handler: (payload: { tableName: string; viewId: string; error?: Error }) => void
-    unsubs: Map<DataView, Array<() => void>>
-  }> = []
+  /** 获取视图订阅委托（懒初始化）；宿主即时读取 `tables`，不提供写入入口。 */
+  private get subscriptionDelegate(): DataSetSubscriptionDelegate {
+    this._subscriptionDelegate ??= new DataSetSubscriptionDelegate({
+      getTables: () => this.tables,
+    })
+    return this._subscriptionDelegate
+  }
 
+  /** 获取级联与资源关系委托（懒初始化）；宿主读取均为即时读取，写入仅限 `resourceRelations`、`viewCascades`。 */
+  private get linkDelegate(): DataSetLinkDelegate {
+    this._linkDelegate ??= new DataSetLinkDelegate({
+      getDataSet: () => this,
+      assertNotDestroyed: () => this._assertNotDestroyed(),
+      getTables: () => this.tables,
+      getTable: (name) => this.getTable(name),
+      getResourceRelations: () => this.resourceRelations,
+      setResourceRelations: (relations) => { this.resourceRelations = relations },
+      getViewCascades: () => this.viewCascades,
+      setViewCascades: (cascades) => { this.viewCascades = cascades },
+    })
+    return this._linkDelegate
+  }
 
+  /** 获取保存协调委托（懒初始化）；宿主均为即时读取且不写入共享状态，saveChanges 经本类公开方法转入。 */
+  private get saveDelegate(): DataSetSaveDelegate {
+    this._saveDelegate ??= new DataSetSaveDelegate({
+      getDataSet: () => this,
+      getScenarioId: () => this.scenarioId,
+      getDataSetName: () => this.dataSetName,
+      isDestroyed: () => this.destroyed,
+      getTables: () => this.tables,
+      getView: (tableName, viewId) => this.getView(tableName, viewId),
+      getResourceRelations: () => this.resourceRelations,
+      getSaveChangesConfig: () => this.saveChangesConfig,
+      getSharedHttpClient: () => this._sharedHttpClient,
+      getRequestTemplateParams: () => this.getRequestTemplateParams(),
+      logError: (message) => { dsLogger.error(message) },
+      settleOptionFill: () => this.linkDelegate.index.settleOptionFill(),
+      saveChanges: (options) => this.saveChanges(options),
+      readSaveJournal: () => this.saveJournal,
+      prepareSaveJournal: (options) => this.prepareSaveJournal(options),
+      releaseSettledSaveJournal: (batchId) => this.releaseSettledSaveJournal(batchId),
+      discardSaveJournalNotApplied: () => this.discardSaveJournalNotApplied(),
+      settleConfirmedDetachedSaves: () => this.settleConfirmedDetachedSaves(),
+    })
+    return this._saveDelegate
+  }
 
   // ===== 构造函数 =====
 
@@ -298,20 +291,7 @@ getRequestTemplateParams(): Record<string, unknown> {
     event: 'loadSuccess' | 'loadError',
     handler: (payload: { tableName: string; viewId: string; error?: Error }) => void
   ): () => void {
-    const entry: (typeof this._activeOnSubs)[number] = { event, handler, unsubs: new Map() }
-    this._activeOnSubs.push(entry)
-
-    // 订阅当前已存在的所有视图
-    for (const table of Object.values(this.tables)) {
-      table.forEachView(view => this._subscribeOnView(entry, view))
-    }
-
-    return () => {
-      for (const callbacks of entry.unsubs.values()) for (const unsubscribe of callbacks) unsubscribe()
-      entry.unsubs.clear()
-      const idx = this._activeOnSubs.indexOf(entry)
-      if (idx >= 0) this._activeOnSubs.splice(idx, 1)
-    }
+    return this.subscriptionDelegate.on(event, handler)
   }
 
   /**
@@ -331,123 +311,10 @@ getRequestTemplateParams(): Record<string, unknown> {
    * ```
    */
   onAnyViewChange(handlers: ViewChangeHandlers): () => void {
-    const entry: (typeof this._activeViewSubs)[number] = { handlers, unsubs: new Map() }
-    this._activeViewSubs.push(entry)
-
-    // 订阅当前已存在的所有视图
-    for (const table of Object.values(this.tables)) {
-      table.forEachView(view => this._subscribeViewChange(entry, view))
-    }
-
-    return () => {
-      for (const callbacks of entry.unsubs.values()) for (const unsubscribe of callbacks) unsubscribe()
-      entry.unsubs.clear()
-      const idx = this._activeViewSubs.indexOf(entry)
-      if (idx >= 0) this._activeViewSubs.splice(idx, 1)
-    }
+    return this.subscriptionDelegate.onAnyViewChange(handlers)
   }
 
   // ===== 动态视图订阅内部方法 =====
-
-  /** @internal 为单个视图订阅独立事件（onAnyViewChange 用） */
-  private _subscribeViewChange(
-    entry: (typeof this._activeViewSubs)[number],
-    view: DataView,
-  ): void {
-    if (view.isDestroyed() || entry.unsubs.has(view)) return
-    const unsubs: Array<() => void> = []
-    entry.unsubs.set(view, unsubs)
-    const tn = view.tableName
-    const vid = view.viewId
-    const h = entry.handlers
-
-    if (h.currentRowChanged !== undefined) {
-      const fn = (currentRow: DataRow | null, originatorId?: string) => h.currentRowChanged?.(tn, vid, currentRow, originatorId)
-      view.events.on('currentRowChanged', fn)
-      unsubs.push(() => view.events.off('currentRowChanged', fn))
-    }
-    if (h.selectedRowsChanged !== undefined) {
-      const fn = (selectedRows: DataRow[], originatorId?: string) => h.selectedRowsChanged?.(tn, vid, selectedRows, originatorId)
-      view.events.on('selectedRowsChanged', fn)
-      unsubs.push(() => view.events.off('selectedRowsChanged', fn))
-    }
-    if (h.rowsChanged !== undefined) {
-      const fn = () => h.rowsChanged?.(tn, vid)
-      view.events.on('rowsChanged', fn)
-      unsubs.push(() => view.events.off('rowsChanged', fn))
-    }
-    if (h.editingFieldChanged !== undefined) {
-      const fn = (event: Parameters<NonNullable<ViewChangeHandlers['editingFieldChanged']>>[2]) => h.editingFieldChanged?.(tn, vid, event)
-      view.events.on('editingFieldChanged', fn)
-      unsubs.push(() => view.events.off('editingFieldChanged', fn))
-    }
-    if (h.editingChanged !== undefined) {
-      const fn = () => h.editingChanged?.(tn, vid)
-      view.events.on('editingChanged', fn)
-      unsubs.push(() => view.events.off('editingChanged', fn))
-    }
-    if (h.editingDiscarded !== undefined) {
-      const fn = (ids: ReadonlyArray<string | number> | undefined) => h.editingDiscarded?.(tn, vid, ids)
-      view.events.on('editingDiscarded', fn)
-      unsubs.push(() => view.events.off('editingDiscarded', fn))
-    }
-    if (h.cleared !== undefined) {
-      const fn = () => h.cleared?.(tn, vid)
-      view.events.on('cleared', fn)
-      unsubs.push(() => view.events.off('cleared', fn))
-    }
-    if (h.configChanged !== undefined) {
-      const fn = () => h.configChanged?.(tn, vid)
-      view.events.on('configChanged', fn)
-      unsubs.push(() => view.events.off('configChanged', fn))
-    }
-    if (h.requestStateChanged !== undefined) {
-      const fn = (requestState: RequestState) => h.requestStateChanged?.(tn, vid, requestState)
-      view.events.on('requestStateChanged', fn)
-      unsubs.push(() => view.events.off('requestStateChanged', fn))
-    }
-    if (h.requestCompleted !== undefined) {
-      const fn = () => h.requestCompleted?.(tn, vid)
-      view.events.on('requestCompleted', fn)
-      unsubs.push(() => view.events.off('requestCompleted', fn))
-    }
-    if (h.mutatingChanged !== undefined) {
-      const fn = (mutating: boolean) => h.mutatingChanged?.(tn, vid, mutating)
-      view.events.on('mutatingChanged', fn)
-      unsubs.push(() => view.events.off('mutatingChanged', fn))
-    }
-    if (h.summaryChanged !== undefined) {
-      const fn = () => h.summaryChanged?.(tn, vid)
-      view.events.on('summaryChanged', fn)
-      unsubs.push(() => view.events.off('summaryChanged', fn))
-    }
-    if (h.selectionSummaryChanged !== undefined) {
-      const fn = () => h.selectionSummaryChanged?.(tn, vid)
-      view.events.on('selectionSummaryChanged', fn)
-      unsubs.push(() => view.events.off('selectionSummaryChanged', fn))
-    }
-  }
-
-  /** @internal 为单个视图订阅 loadSuccess/loadError（on() 用） */
-  private _subscribeOnView(
-    entry: (typeof this._activeOnSubs)[number],
-    view: DataView,
-  ): void {
-    if (view.isDestroyed() || entry.unsubs.has(view)) return
-    const unsubs: Array<() => void> = []
-    entry.unsubs.set(view, unsubs)
-    const h = (requestState: RequestState) => {
-      if (entry.event === 'loadSuccess' && requestState === RequestState.Loaded) {
-        entry.handler({ tableName: view.tableName, viewId: view.viewId })
-      } else if (entry.event === 'loadError'
-        && requestState === RequestState.Failed
-        && view.loadingError !== null) {
-        entry.handler({ tableName: view.tableName, viewId: view.viewId, error: view.loadingError })
-      }
-    }
-    view.events.on('requestStateChanged', h)
-    unsubs.push(() => view.events.off('requestStateChanged', h))
-  }
 
   /**
    * 将动态创建的视图注册到所有活跃订阅中。
@@ -455,41 +322,12 @@ getRequestTemplateParams(): Record<string, unknown> {
    * @internal
    */
   _subscribeNewView(view: DataView): void {
-    for (const entry of this._activeViewSubs) {
-      this._subscribeViewChange(entry, view)
-    }
-    for (const entry of this._activeOnSubs) {
-      this._subscribeOnView(entry, view)
-    }
+    this.subscriptionDelegate.subscribeNewView(view)
   }
 
   /** @internal 视图销毁时立即释放其订阅闭包，保留其他视图的原订阅。 */
   _unsubscribeView(view: DataView): void {
-    for (const entry of [...this._activeViewSubs, ...this._activeOnSubs]) {
-      const callbacks = entry.unsubs.get(view)
-      if (!callbacks) continue
-      entry.unsubs.delete(view)
-      for (const unsubscribe of callbacks) unsubscribe()
-    }
-  }
-
-  /** @internal 整体替换定义后，为新结构重绑活跃订阅。 */
-  private _rebindActiveSubscriptions(): void {
-    for (const entry of this._activeViewSubs) {
-      for (const callbacks of entry.unsubs.values()) for (const unsubscribe of callbacks) unsubscribe()
-      entry.unsubs.clear()
-      for (const table of Object.values(this.tables)) {
-        table.forEachView(view => this._subscribeViewChange(entry, view))
-      }
-    }
-
-    for (const entry of this._activeOnSubs) {
-      for (const callbacks of entry.unsubs.values()) for (const unsubscribe of callbacks) unsubscribe()
-      entry.unsubs.clear()
-      for (const table of Object.values(this.tables)) {
-        table.forEachView(view => this._subscribeOnView(entry, view))
-      }
-    }
+    this.subscriptionDelegate.unsubscribeView(view)
   }
 
   /**
@@ -520,7 +358,7 @@ getRequestTemplateParams(): Record<string, unknown> {
    * @param parentViewId 父视图ID
    */
   getChildCascades(parentTable: string, parentViewId: string): DataViewQueryCascade[] {
-    return this._childCascadeIdx.get(`${parentTable}:${parentViewId}`) ?? []
+    return this.linkDelegate.index.getChildCascades(parentTable, parentViewId)
   }
 
   /**
@@ -529,114 +367,26 @@ getRequestTemplateParams(): Record<string, unknown> {
    * @param childViewId 子视图ID
    */
   getParentCascades(childTable: string, childViewId: string): DataViewQueryCascade[] {
-    return this._parentCascadeIdx.get(`${childTable}:${childViewId}`) ?? []
+    return this.linkDelegate.index.getParentCascades(childTable, childViewId)
   }
 
   /** 将 DataView 输入级联解析为目标视图过滤表达式。 */
   resolveCascadeFilter(rel: DataViewQueryCascade): DataViewFilterTree | undefined | null {
-    if (!DataViewQueryCascadeInputs.enabled(this, rel)) return null
-    if (rel.filterBindings.length === 0) return undefined
-    const values = DataViewCascadeValueBinding.inputs(this, rel.filterBindings.map(binding => ({
-      tableName: rel.parentTable, viewId: rel.parentViewId,
-      ...(binding.sourceField === undefined ? {} : {field: binding.sourceField}),
-    })))
-    if (values === undefined) return null
-    const filters: DataViewFilterTree[] = []
-    for (const [index, binding] of rel.filterBindings.entries()) {
-      const value = values[index]
-      const empty = value === '' || value === null || (Array.isArray(value)
-        && value.filter(item => item !== undefined && item !== null && item !== '').length === 0)
-      if (binding.emptyValueMode === 'emptyResult' && empty) return null
-      if (binding.emptyValueMode === 'asNull' && empty) {
-        filters.push(DataViewFilter.condition({field: binding.targetField, operator: 'is-null'}).toJSON())
-        continue
-      }
-      if ((binding.emptyValueMode === 'omit' || binding.omitEmpty) && empty) continue
-      const operator = binding.operator ?? (Array.isArray(value) ? 'in' : 'eq')
-      if (operator === 'contains' && typeof value !== 'string') throw new Error('QUERY_CASCADE_INPUT: contains需要文本值')
-      if (operator === 'in' && !Array.isArray(value)) throw new Error('QUERY_CASCADE_INPUT: in需要数组值')
-      filters.push(operator === 'in' && Array.isArray(value)
-        ? DataViewFilter.condition({field: binding.targetField, operator: 'in',
-          value: value.map((item: unknown) => toFilterScalar(item, binding.targetField))}).toJSON()
-        : DataViewFilter.condition({field: binding.targetField, operator,
-          value: toFilterScalar(value, binding.targetField)}).toJSON())
-    }
-
-    if (filters.length === 0) return undefined
-    if (filters.length === 1) return filters[0]
-    return DataViewFilter.group({ logic: 'and', filters }).toJSON()
+    return this.linkDelegate.index.resolveCascadeFilter(rel)
   }
 
   /**
    * 查询以指定资源为父的所有资源关系（聚合函数消费）
    */
   getResourceChildRelations(parentTable: string): DataResourceRelation[] {
-    return this._resourceChildRelationIdx.get(parentTable) ?? []
+    return this.linkDelegate.index.getResourceChildRelations(parentTable)
   }
 
   /**
    * 查询以指定资源为子的所有资源关系
    */
   getResourceParentRelations(childTable: string): DataResourceRelation[] {
-    return this._resourceParentRelationIdx.get(childTable) ?? []
-  }
-
-  /** @internal 构建 DataView 输入级联双向索引。 */
-  private _buildViewCascadeIndex(): void {
-    this._childCascadeIdx.clear()
-    this._parentCascadeIdx.clear()
-    for (const r of this.viewCascades ?? []) {
-      if (r.kind === 'field') continue
-      const cKey = `${r.childTable}:${r.childViewId}`
-      let cArr = this._parentCascadeIdx.get(cKey)
-      if (!cArr) { cArr = []; this._parentCascadeIdx.set(cKey, cArr) }
-      cArr.push(r)
-
-      const pKey = `${r.parentTable}:${r.parentViewId}`
-      let pArr = this._childCascadeIdx.get(pKey)
-      if (!pArr) { pArr = []; this._childCascadeIdx.set(pKey, pArr) }
-      pArr.push(r)
-    }
-  }
-
-  /** @internal 构建数据资源关系双向索引。 */
-  private _buildResourceRelationIndex(): void {
-    this._resourceChildRelationIdx.clear()
-    this._resourceParentRelationIdx.clear()
-    for (const tr of this.resourceRelations ?? []) {
-      let pArr = this._resourceChildRelationIdx.get(tr.parentTable)
-      if (!pArr) { pArr = []; this._resourceChildRelationIdx.set(tr.parentTable, pArr) }
-      pArr.push(tr)
-      let cArr = this._resourceParentRelationIdx.get(tr.childTable)
-      if (!cArr) { cArr = []; this._resourceParentRelationIdx.set(tr.childTable, cArr) }
-      cArr.push(tr)
-    }
-  }
-
-  /** @internal 重建运行时关系图与索引，并通知各视图刷新级联订阅/聚合解析。 */
-  private _rebuildDataLinks(): void {
-    DataViewQueryCascadeInputs.validateAll(this.viewCascades ?? [])
-    for (const cascade of this.viewCascades ?? []) if (cascade.kind !== 'field' && cascade.inputBindings) this._assertCascadeShape(cascade)
-    const fields = DataViewFieldCascadeDefinition.validateAll(this.viewCascades ?? [])
-    DataViewFieldCascadeDefinition.validateRuntime(fields, this)
-    for (const unsubscribe of this._fieldCascadeListeners.values()) unsubscribe()
-    this._fieldCascadeRuntime?.destroy()
-    this._optionFillRuntime?.destroy()
-    this._buildResourceRelationIndex()
-    this._buildViewCascadeIndex()
-
-    this._fieldCascadeRuntime = new DataViewFieldCascadeRuntime(this, fields)
-    this._optionFillRuntime = new DataViewOptionFillRuntime(this)
-    for (const listener of this._fieldCascadeListeners.keys()) {
-      this._fieldCascadeListeners.set(listener, this._fieldCascadeRuntime.onChange(listener))
-    }
-
-    for (const table of Object.values(this.tables)) {
-      table.onDataSetStructureReady()
-    }
-    for (const table of Object.values(this.tables)) {
-      for (const view of Object.values(table.views)) view.events.emit('configChanged')
-    }
+    return this.linkDelegate.index.getResourceParentRelations(childTable)
   }
 
   private _createTablesFromMetadata(tableDefs: Record<string, TableMetadata>): void {
@@ -649,11 +399,7 @@ getRequestTemplateParams(): Record<string, unknown> {
   }
 
   private _applyNormalizedMetadata(normalized: DataSetMetadata): void {
-    for (const unsubscribe of this._fieldCascadeListeners.values()) unsubscribe()
-    this._fieldCascadeRuntime?.destroy()
-    this._fieldCascadeRuntime = undefined
-    this._optionFillRuntime?.destroy()
-    this._optionFillRuntime = undefined
+    this.linkDelegate.index.releaseForReplace()
     this.dataSetName = normalized.dataSetName
     this.schemaVersion = normalized.schemaVersion ?? 2
     this.resourceRelations = undefined
@@ -662,11 +408,10 @@ getRequestTemplateParams(): Record<string, unknown> {
     this.pageId = normalized.pageId
     this.saveChangesConfig = normalized.saveChanges
     this.layout = normalized.layout
-    this._childCascadeIdx.clear()
-    this._parentCascadeIdx.clear()
+    this.linkDelegate.index.clearCascadeIndex()
     this._createTablesFromMetadata(normalized.tables)
     this.resourceRelations = normalized.resourceRelations?.map(relation => ResourceRelationDefinition.normalize(relation, this.tables))
-    this._rebuildDataLinks()
+    this.linkDelegate.index.rebuildDataLinks()
   }
 
     /** 执行 replace From Json 操作。 */
@@ -685,7 +430,7 @@ replaceFromJson(json: DataSetMetadata | Record<string, unknown> | string): void 
     }
 
     this._applyNormalizedMetadata(normalized)
-    this._rebindActiveSubscriptions()
+    this.subscriptionDelegate.rebindActiveSubscriptions()
   }
 
     /** 执行 list Snapshots 操作。 */
@@ -838,66 +583,9 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     return ResourceRelationDefinition.referencesTable(relation.filterExpression, tableName)
   }
 
-  private _resolveResourceRelationIndex(selector: {
-    parentTable: string
-    childTable: string
-    relationId?: string
-    parentField?: string
-    childField?: string
-  }): number {
-    const matches = (this.resourceRelations ?? [])
-      .map((relation, index) => ({ relation, index }))
-      .filter(({ relation }) => {
-        if (relation.parentTable !== selector.parentTable || relation.childTable !== selector.childTable) return false
-        if (selector.relationId !== undefined && relation.relationId !== selector.relationId) return false
-        if (selector.parentField !== undefined && !this._relationHasField(relation, selector.parentField, 'parent')) return false
-        if (selector.childField !== undefined && !this._relationHasField(relation, selector.childField, 'child')) return false
-        return true
-      })
-
-    if (matches.length === 0) {
-      throw new Error(`Relation ${selector.parentTable}→${selector.childTable} not found`)
-    }
-    if (matches.length > 1) {
-      throw new Error(`Relation ${selector.parentTable}→${selector.childTable} is ambiguous, specify relationId`)
-    }
-    const match = matches[0]
-    if (!match) {
-      throw new Error(`Relation ${selector.parentTable}→${selector.childTable} not found`)
-    }
-    return match.index
-  }
-
-  private _relationHasField(relation: DataResourceRelation, fieldName: string, side: 'parent' | 'child'): boolean {
-    return ResourceRelationDefinition.referencesField({expression: relation.filterExpression,
-      parentTable: relation.parentTable, childTable: relation.childTable,
-      tableName: side === 'parent' ? relation.parentTable : relation.childTable, fieldName})
-  }
-
-  private _resolveCascadeIndex(selector: DataViewCascadeSelector, required = true): number {
-    if (!isRecord(selector)) throw new Error('Cascade selector must be an object')
-    const endpoints = [selector.parentTable, selector.parentViewId, selector.childTable, selector.childViewId]
-    const hasEndpoints = endpoints.some(value => value !== undefined)
-    if ((selector.cascadeId !== undefined && (typeof selector.cascadeId !== 'string' || !selector.cascadeId.trim()))
-      || (hasEndpoints && endpoints.some(value => typeof value !== 'string' || !value.trim()))
-      || (!hasEndpoints && selector.cascadeId === undefined)) throw new Error('Cascade selector requires an identity or complete endpoints')
-    const matches = (this.viewCascades ?? []).flatMap((cascade, index) => {
-      if (selector.cascadeId !== undefined && cascade.cascadeId !== selector.cascadeId) return []
-      if (hasEndpoints && (cascade.kind === 'field'
-        || cascade.parentTable !== selector.parentTable || cascade.parentViewId !== selector.parentViewId
-        || cascade.childTable !== selector.childTable || cascade.childViewId !== selector.childViewId)) return []
-      return [index]
-    })
-    if (matches.length > 1) throw new Error('Cascade selector is ambiguous; provide cascadeId')
-    const index = matches[0] ?? -1
-    if (required && index < 0) throw new Error('Cascade not found')
-    return index
-  }
-
   /** 按唯一身份读取级联；旧 query 也可使用完整端点，歧义会报错。 */
   getCascade(selector: DataViewCascadeSelector): DataViewCascade | undefined {
-    const index = this._resolveCascadeIndex(selector, false)
-    return this.viewCascades?.[index]
+    return this.linkDelegate.definition.getCascade(selector)
   }
 
   /**
@@ -905,20 +593,7 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
    * @throws 引用的表/字段不存在或关系已重复时抛 Error
    */
   addResourceRelation(params: DataResourceRelationInput): DataResourceRelation {
-    this._assertNotDestroyed()
-    const relation = ResourceRelationDefinition.normalize(params, this.tables)
-    const parentTable = this.getTable(relation.parentTable)
-    const childTable = this.getTable(relation.childTable)
-    if (!parentTable) throw new Error(`Parent table "${relation.parentTable}" not found`)
-    if (!childTable) throw new Error(`Child table "${relation.childTable}" not found`)
-    const duplicate = (this.resourceRelations ?? []).some(existing => relation.relationId !== undefined
-      ? existing.relationId === relation.relationId
-      : JSON.stringify(existing.filterExpression) === JSON.stringify(relation.filterExpression)
-        && existing.parentTable === relation.parentTable && existing.childTable === relation.childTable)
-    if (duplicate) throw new Error(`Relation ${relation.parentTable}→${relation.childTable} already exists`)
-    this.resourceRelations = [...(this.resourceRelations ?? []), relation]
-    this._rebuildDataLinks()
-    return relation
+    return this.linkDelegate.definition.addResourceRelation(params)
   }
 
   /**
@@ -935,28 +610,7 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     },
     updates: Partial<DataResourceRelation>,
   ): DataResourceRelation {
-    this._assertNotDestroyed()
-    const idx = this._resolveResourceRelationIndex(selector)
-    const current = this.resourceRelations?.[idx]
-    if (!current) {
-      throw new Error(`Relation ${selector.parentTable}→${selector.childTable} not found`)
-    }
-    const next = ResourceRelationDefinition.normalize({...current, ...updates}, this.tables)
-    if (!this.getTable(next.parentTable) || !this.getTable(next.childTable)) throw new Error('Relation endpoints must reference existing tables')
-
-    const duplicate = (this.resourceRelations ?? []).some((relation, relationIndex) => {
-      if (relationIndex === idx) return false
-      if (next.relationId !== undefined && relation.relationId === next.relationId) return true
-      return next.relationId === undefined && relation.parentTable === next.parentTable && relation.childTable === next.childTable
-        && JSON.stringify(relation.filterExpression) === JSON.stringify(next.filterExpression)
-    })
-    if (duplicate) {
-      throw new Error(`Relation ${next.parentTable}→${next.childTable} already exists`)
-    }
-
-    this.resourceRelations = (this.resourceRelations ?? []).map((relation, relationIndex) => relationIndex === idx ? next : relation)
-    this._rebuildDataLinks()
-    return next
+    return this.linkDelegate.definition.updateResourceRelation(selector, updates)
   }
 
   /**
@@ -977,57 +631,7 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     parentField?: string
     childField?: string
   }): void {
-    this._assertNotDestroyed()
-    const idx = this._resolveResourceRelationIndex(selector)
-    const relation = this.resourceRelations?.[idx]
-    if (!relation) {
-      throw new Error(`Relation ${selector.parentTable}→${selector.childTable} not found`)
-    }
-
-    this.resourceRelations = (this.resourceRelations ?? []).filter((_item, index) => index !== idx)
-    this._rebuildDataLinks()
-  }
-
-  private _assertCascadeShape(cascade: DataViewQueryCascade): void {
-    const input: unknown = cascade
-    const allowed = ['kind', 'cascadeId', 'sourceRelationId', 'parentTable', 'parentViewId',
-      'childTable', 'childViewId', 'filterBindings', 'inputBindings', 'when', 'autoLoad']
-    if (!isRecord(input) || Object.keys(input).some(key => !allowed.includes(key))
-      || (input['kind'] !== undefined && input['kind'] !== 'query')
-      || [input['parentTable'], input['parentViewId'], input['childTable'], input['childViewId']]
-        .some(value => typeof value !== 'string' || !value.trim())
-      || !Array.isArray(input['filterBindings'])) throw new Error('QUERY_CASCADE_CONFIG: invalid query definition')
-    const parentTable = this.getTable(cascade.parentTable)
-    if (!parentTable) throw new Error(`Parent table "${cascade.parentTable}" not found`)
-    const childTable = this.getTable(cascade.childTable)
-    if (!childTable) throw new Error(`Child table "${cascade.childTable}" not found`)
-    const parentView = parentTable.getView(cascade.parentViewId)
-    if (!parentView) throw new Error(`Parent view "${cascade.parentTable}:${cascade.parentViewId}" not found`)
-    const childView = childTable.getView(cascade.childViewId)
-    if (!childView) throw new Error(`Child view "${cascade.childTable}:${cascade.childViewId}" not found`)
-    const inputBindings = DataViewQueryCascadeInputs.parse(cascade.inputBindings)
-    DataViewQueryCascadeInputs.parseFilters(cascade.filterBindings)
-    for (const condition of DataViewQueryCascadeInputs.parseWhen(cascade.when)) {
-      if (!parentView.columns.some(column => column.name === condition.field)) throw new Error(`QUERY_CASCADE_INPUT: Source field ${condition.field} not found`)
-    }
-    if (cascade.filterBindings.length === 0 && inputBindings.length === 0) {
-      throw new Error(`Cascade ${cascade.parentTable}:${cascade.parentViewId}→${cascade.childTable}:${cascade.childViewId} requires filterBindings`)
-    }
-    for (const binding of inputBindings) {
-      for (const field of [binding.sourceField, binding.when?.field]) {
-        if (field !== undefined && !parentView.columns.some(column => column.name === field)) {
-          throw new Error(`QUERY_CASCADE_INPUT: Source field "${field}" not found in view "${cascade.parentTable}:${cascade.parentViewId}"`)
-        }
-      }
-    }
-    for (const binding of cascade.filterBindings) {
-      if (binding.sourceField !== undefined && !parentView.columns.some(column => column.name === binding.sourceField)) {
-        throw new Error(`Source field "${binding.sourceField}" not found in view "${cascade.parentTable}:${cascade.parentViewId}"`)
-      }
-      if (!childView.columns.some(column => column.name === binding.targetField)) {
-        throw new Error(`Target field "${binding.targetField}" not found in view "${cascade.childTable}:${cascade.childViewId}"`)
-      }
-    }
+    this.linkDelegate.definition.removeResourceRelation(selector)
   }
 
   /**
@@ -1035,38 +639,7 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
    * @throws 级联引用非法或重复时抛 Error
    */
   addCascade(cascade: DataViewCascade): DataViewCascade {
-    this._assertNotDestroyed()
-    if (cascade.kind === 'field') {
-      const next = DataViewFieldCascadeDefinition.parse(cascade)
-      DataViewFieldCascadeDefinition.validateAll([...(this.viewCascades ?? []), next])
-      DataViewFieldCascadeDefinition.validateRuntime([next], this)
-      this.viewCascades = [...(this.viewCascades ?? []), next]
-      this._rebuildDataLinks()
-      return next
-    }
-    this._assertCascadeShape(cascade)
-    const dup = (this.viewCascades ?? []).some(dep => {
-      if (dep.kind === 'field') return dep.cascadeId === cascade.cascadeId
-      if (cascade.cascadeId !== undefined && dep.cascadeId === cascade.cascadeId) return true
-      return dep.parentTable === cascade.parentTable
-        && dep.parentViewId === cascade.parentViewId
-        && dep.childTable === cascade.childTable
-        && dep.childViewId === cascade.childViewId
-        && JSON.stringify(dep.filterBindings) === JSON.stringify(cascade.filterBindings)
-        && JSON.stringify(dep.inputBindings) === JSON.stringify(cascade.inputBindings)
-    })
-    if (dup) {
-      throw new Error(`Cascade ${cascade.parentTable}:${cascade.parentViewId}→${cascade.childTable}:${cascade.childViewId} already exists`)
-    }
-
-    const next = deepClone(cascade)
-    const candidates = [...(this.viewCascades ?? []), next]
-    DataViewQueryCascadeInputs.validateAll(candidates)
-    const fields = DataViewFieldCascadeDefinition.validateAll(candidates)
-    DataViewFieldCascadeDefinition.validateRuntime(fields, this)
-    this.viewCascades = candidates
-    this._rebuildDataLinks()
-    return next
+    return this.linkDelegate.definition.addCascade(cascade)
   }
 
   /**
@@ -1077,38 +650,7 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     selector: DataViewCascadeSelector,
     updates: Partial<DataViewCascade>,
   ): DataViewCascade {
-    this._assertNotDestroyed()
-    const idx = this._resolveCascadeIndex(selector)
-    const current = this.viewCascades?.[idx]
-    if (!current) throw new Error('Cascade not found')
-    if (!isRecord(updates)) throw new Error('Cascade updates must be an object')
-    if (Object.hasOwn(updates, 'kind') && (updates.kind ?? 'query') !== (current.kind ?? 'query')) {
-      throw new Error('Cascade kind cannot be changed')
-    }
-    let next: DataViewCascade
-    if (current.kind === 'field') {
-      next = DataViewFieldCascadeDefinition.parse({...current, ...updates})
-    } else {
-      const {kind, ...queryUpdates} = updates
-      if (kind === 'field') throw new Error('Cascade kind cannot be changed')
-      const candidate = deepClone({...current, ...queryUpdates, ...(kind === undefined ? {} : {kind})})
-      this._assertCascadeShape(candidate)
-      if ((this.viewCascades ?? []).some((dep, index) => index !== idx && dep.kind !== 'field'
-        && dep.parentTable === candidate.parentTable && dep.parentViewId === candidate.parentViewId
-        && dep.childTable === candidate.childTable && dep.childViewId === candidate.childViewId
-        && JSON.stringify(dep.filterBindings) === JSON.stringify(candidate.filterBindings)
-        && JSON.stringify(dep.inputBindings) === JSON.stringify(candidate.inputBindings))) {
-        throw new Error('Cascade already exists')
-      }
-      next = candidate
-    }
-    const candidates = (this.viewCascades ?? []).map((item, index) => index === idx ? next : item)
-    DataViewQueryCascadeInputs.validateAll(candidates)
-    const fields = DataViewFieldCascadeDefinition.validateAll(candidates)
-    DataViewFieldCascadeDefinition.validateRuntime(fields, this)
-    this.viewCascades = candidates
-    this._rebuildDataLinks()
-    return next
+    return this.linkDelegate.definition.updateCascade(selector, updates)
   }
 
   /**
@@ -1116,30 +658,19 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
    * @throws 级联不存在时抛 Error
    */
   removeCascade(selector: DataViewCascadeSelector): void {
-    this._assertNotDestroyed()
-    const idx = this._resolveCascadeIndex(selector)
-    this.viewCascades = (this.viewCascades ?? []).filter((_item, index) => index !== idx)
-    this._rebuildDataLinks()
+    this.linkDelegate.definition.removeCascade(selector)
   }
 
   getFieldCascadeState(address: DataViewFieldCascadeAddress): DataViewFieldCascadeState {
-    if (!this._fieldCascadeRuntime) throw new Error('FIELD_CASCADE_RUNTIME: 未初始化')
-    return this._fieldCascadeRuntime.getState(address)
+    return this.linkDelegate.index.getFieldCascadeState(address)
   }
 
   refreshFieldCascade(address: DataViewFieldCascadeAddress): Promise<DataViewFieldCascadeState> {
-    if (!this._fieldCascadeRuntime) throw new Error('FIELD_CASCADE_RUNTIME: 未初始化')
-    return this._fieldCascadeRuntime.refresh(address)
+    return this.linkDelegate.index.refreshFieldCascade(address)
   }
 
   onFieldCascadeChange(listener: (address: DataViewFieldCascadeAddress, state: DataViewFieldCascadeState) => void): () => void {
-    if (!this._fieldCascadeRuntime) throw new Error('FIELD_CASCADE_RUNTIME: 未初始化')
-    this._fieldCascadeListeners.get(listener)?.()
-    this._fieldCascadeListeners.set(listener, this._fieldCascadeRuntime.onChange(listener))
-    return () => {
-      this._fieldCascadeListeners.get(listener)?.()
-      this._fieldCascadeListeners.delete(listener)
-    }
+    return this.linkDelegate.index.onFieldCascadeChange(listener)
   }
 
   // ===== 数据访问 =====
@@ -1158,24 +689,10 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
   destroy(): void {
     if (this._destroyed) return
     this._destroyed = true
-    this._fieldCascadeRuntime?.destroy()
-    this._fieldCascadeRuntime = undefined
-    this._optionFillRuntime?.destroy()
-    this._optionFillRuntime = undefined
-    this._fieldCascadeListeners.clear()
+    this.linkDelegate.index.releaseForDestroy()
 
     // 1. 清理 DataSet 级别的事件订阅
-    for (const entry of this._activeViewSubs) {
-      for (const callbacks of entry.unsubs.values()) for (const unsubscribe of callbacks) unsubscribe()
-      entry.unsubs.clear()
-    }
-    this._activeViewSubs.length = 0
-
-    for (const entry of this._activeOnSubs) {
-      for (const callbacks of entry.unsubs.values()) for (const unsubscribe of callbacks) unsubscribe()
-      entry.unsubs.clear()
-    }
-    this._activeOnSubs.length = 0
+    this.subscriptionDelegate.releaseAll()
 
     // 2. 销毁所有 DataTable 下的 DataView
     for (const table of Object.values(this.tables)) {
@@ -1238,549 +755,79 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     return resolveDataViewKey(buildDataViewKey(source.tableName, viewId, source.scope), peer)
   }
 
-  private saveJournalIds(view: DataView, selected?: Array<string | number>): Array<string | number> {
-    if (selected !== undefined) return [...new Set(selected)]
-    const ids = new Set<string | number>([
-      ...view.dirtyTracking.pendingCreateIds,
-      ...view.dirtyTracking.dirtyRowIds,
-      ...view.dirtyTracking.pendingDeleteIds,
-      ...view.editingRows.map(row => view.getPkKey(row)).filter((id): id is string | number => id !== undefined),
-    ])
-    return [...ids]
-  }
-
-  private saveJournalPendingSignature(view: DataView, ids: ReadonlyArray<string | number>, includeEditing = true): string {
-    return saveRecoveryDigest(JSON.stringify(ids.map(id => ({
-      id,
-      row: view.rows.find(candidate => view.getPkKey(candidate) === id),
-      ...(includeEditing ? {editing: view.getEditingRow(id)} : {}),
-      dirty: view.getDirtyChanges(id),
-      create: view.dirtyTracking.isPendingCreate(id),
-      change: view.dirtyTracking.hasPendingChanges(id),
-      delete: view.dirtyTracking.isPendingDelete(id),
-    }))))
-  }
-
-  private captureSaveJournalDraft(view: DataView, ids: ReadonlyArray<string | number>, includeEditing = true): (allowWithdrawn?: boolean) => boolean {
-    const captures = ids.map(id => ({
-      id,
-      matches: view[captureDataViewPendingDraft](id, includeEditing),
-      signature: this.saveJournalPendingSignature(view, [id], includeEditing),
-    }))
-    return (allowWithdrawn = false) => captures.every(({id, matches, signature}) => {
-      if (allowWithdrawn && (!includeEditing || !view.hasEditingChanges(id)) && !view.dirtyTracking.hasPendingChanges(id)) return true
-      return matches() && this.saveJournalPendingSignature(view, [id], includeEditing) === signature
-    })
-  }
-
-  private createSaveJournal(phases: readonly DataSetSaveChangesOptions[]): DataSetSaveJournalRecord {
-    const built = phases.map(options => ({
-      options: {
-        ...(options.views === undefined ? {} : {views: options.views.map(view => ({...view, ...(view.ids === undefined ? {} : {ids: [...view.ids]})}))}),
-        ...(options.applyEditingRows === undefined ? {} : {applyEditingRows: options.applyEditingRows}),
-        ...(options.mode === undefined ? {} : {mode: options.mode}),
-        ...(options.transaction === undefined ? {} : {transaction: {...options.transaction}}),
-      },
-      views: this.resolveSaveChangesTargets(options).flatMap(target => {
-        const ids = this.saveJournalIds(target.view, target.ids)
-        if (ids.length === 0 && !target.view.hasUnconfirmedSave) return []
-        const table = target.view.dataTable
-        if (this.scenarioId !== undefined && table?.dataSet !== this) {
-          throw new Error('DATA_SET_SAVE_IDENTITY: 保存视图不属于当前场景运行实例')
-        }
-        const owner: DataSetSaveJournalView['owner'] = table?.resourceType === 'command' ? 'command'
-          : table?.resourceType === 'file'
-            ? table.resourceId === 'pagedata.json' || table.resourceId?.startsWith('pagedata:') ? 'pagedata' : 'file'
-            : 'database'
-        return [{
-          view: target.view, tableName: target.view.tableName, viewId: target.view.viewId, ids,
-          resourceType: table?.modelBinding !== undefined && table.resourceType === undefined
-            ? 'database-table' : table?.resourceType, owner, state: 'pending' as const,
-          originalError: undefined, matchesPendingDraft: this.captureSaveJournalDraft(target.view, ids), draftDiscarded: false,
-          ...(options.applyEditingRows === false ? {matchesStagedDraft: this.captureSaveJournalDraft(target.view, ids, false)} : {}),
-        }]
-      }),
-    }))
-    return {
-      batchId: `${this.scenarioId ?? this.dataSetName}:${++this._saveJournalBatchSequence}`,
-      phases: built, prepared: false, completedPhases: 0, completed: false, retainedDraft: false,
-    }
-  }
-
-  private selectSaveJournal(phases: readonly DataSetSaveChangesOptions[], prepare = false): DataSetSaveJournalRecord {
-    const current = this._saveJournal
-    if (current && !current.completed) {
-      if (this.saveJournalMatches(phases, current)) return current
-      if (prepare || current.prepared) throw new Error('DATA_SET_SAVE_JOURNAL_CONFLICT: 原保存批次未结束或目标不匹配')
-    }
-    const journal = this.createSaveJournal(phases)
-    if (!current || current.completed) this._saveJournal = journal
-    return journal
-  }
+  // ===== 保存日志与保存执行 =====
 
   /** Capture the view instances and row selection before any asynchronous preflight. */
   prepareSaveJournal(options: DataSetSaveChangesOptions = {}): DataSetSaveJournal {
-    this.selectSaveJournal([options], true).prepared = true
-    return this.saveJournal
+    return this.saveDelegate.journal.prepareSaveJournal(options)
   }
 
   /** Capture the ordered phases under the same journal. */
   prepareSaveJournalPhases(phases: readonly DataSetSaveChangesOptions[]): DataSetSaveJournal {
-    if (phases.length === 0) throw new Error('DATA_SET_SAVE_JOURNAL_PHASE: 至少需要一个阶段')
-    this.selectSaveJournal(phases, true).prepared = true
-    return this.saveJournal
-  }
-
-  private saveJournalOptionSignature(options:DataSetSaveChangesOptions):string{
-    const canonical=(value:unknown):unknown=>{
-      if(Array.isArray(value))return value.map(canonical)
-      if(value!==null&&typeof value==='object')return Object.fromEntries(
-        Object.entries(value).sort(([left],[right])=>left.localeCompare(right)).map(([key,item])=>[key,canonical(item)]))
-      return value
-    }
-    const value={applyEditingRows:options.applyEditingRows,mode:options.mode,transaction:options.transaction,
-      views:options.views===undefined?'all':options.views.map(view=>({tableName:view.tableName,viewId:view.viewId,ids:view.ids}))}
-    return JSON.stringify(canonical(value))
-  }
-
-  private saveJournalMatches(
-    phases: readonly DataSetSaveChangesOptions[],
-    journal = this._saveJournal,
-  ): boolean {
-    return journal?.phases.length === phases.length && phases.every((phase, index) => {
-      const stored = journal.phases[index]
-      return stored !== undefined && this.saveJournalOptionSignature(phase) === this.saveJournalOptionSignature(stored.options)
-    })
-  }
-
-  private journalViewOptions(
-    options: DataSetSaveChangesOptions,
-    records: readonly DataSetSaveJournalViewRecord[],
-  ): DataSetSaveChangesOptions {
-    return { ...options, views: records.map(({ tableName, viewId, ids }) => ({ tableName, viewId, ids: [...ids] })) }
-  }
-
-  private assertJournalViews(records: readonly DataSetSaveJournalViewRecord[], checkDraft: boolean): void {
-    for (const record of records) {
-      const view = this.getView(record.tableName, record.viewId)
-      if (view !== record.view || view.destroyed
-        || (checkDraft && record.state !== 'unknown' && !record.matchesPendingDraft())) {
-        throw new Error('DATA_SET_SAVE_JOURNAL_CHANGED: 原待派发范围的视图或草稿已变化')
-      }
-    }
+    return this.saveDelegate.journal.prepareSaveJournalPhases(phases)
   }
 
   /** Cancel an explicitly prepared, never-dispatched save journal without touching view drafts. */
   cancelPreparedSaveJournal(options:DataSetSaveChangesOptions={},batchId?:string|null):DataSetSaveJournal{
-    const journal=this._saveJournal
-    if(!journal||batchId!==undefined&&journal.batchId!==batchId||!this.saveJournalMatches([options]))return this.saveJournal
-    if(journal.phases.some(phase=>phase.views.some(view=>view.state!=='pending'
-      &&!(view.state==='not-applied'&&view.originalError instanceof DataSetSavePreflightError)))){
-      throw new Error('DATA_SET_SAVE_JOURNAL_ACTIVE: 已派发或目标不匹配的保存不能取消')
-    }
-    if(journal.phases.some(phase=>phase.views.some(record=>{
-      const view=this.getView(record.tableName,record.viewId)
-      return view?.mutating===true||view?.hasUnconfirmedSave===true
-    })))throw new Error('DATA_SET_SAVE_JOURNAL_ACTIVE: 保存已派发，不能取消')
-    if(this._saveChangesInFlight>0)throw new Error('DATA_SET_SAVE_JOURNAL_ACTIVE: 保存预检仍在执行，不能取消')
-    this._saveJournal=undefined
-    return this.saveJournal
+    return this.saveDelegate.journal.cancelPreparedSaveJournal(options, batchId)
   }
 
   /** Explicitly abandon an unresolved journal after the owner has abandoned its source attempts. */
   abandonPreparedSaveJournal(batchId:string):DataSetSaveJournal{
-    const journal=this._saveJournal
-    if(!journal)return this.saveJournal
-    if(journal.batchId!==batchId)throw new Error('DATA_SET_SAVE_JOURNAL_BATCH: 原保存批次已变化')
-    if(journal.completed)throw new Error('DATA_SET_SAVE_JOURNAL_BATCH: 已完成批次不能放弃')
-    if(this._saveChangesInFlight>0)throw new Error('DATA_SET_SAVE_JOURNAL_ACTIVE: 保存仍在执行，不能放弃')
-    if(journal.phases.some(phase=>phase.views.some(record=>record.state==='unknown'
-      &&this.getView(record.tableName,record.viewId)?.hasUnconfirmedSave===true))){
-      throw new Error('DATA_SET_SAVE_JOURNAL_ACTIVE: 原来源仍持有未核验提交，不能放弃')
-    }
-    this._saveJournal=undefined
-    return this.saveJournal
+    return this.saveDelegate.journal.abandonPreparedSaveJournal(batchId)
   }
 
   /** Release a fully settled journal while preserving edits made after its original capture. */
   releaseSettledSaveJournal(batchId:string):DataSetSaveJournal{
-    const journal=this._saveJournal
-    if(!journal)return this.saveJournal
-    if(journal.batchId!==batchId)throw new Error('DATA_SET_SAVE_JOURNAL_BATCH: 原保存批次已变化')
-    if(this._saveChangesInFlight>0)throw new Error('DATA_SET_SAVE_JOURNAL_ACTIVE: 原保存仍在执行')
-    const views=journal.phases.flatMap(phase=>phase.views)
-    if(views.some(view=>view.state==='pending'||view.state==='unknown')){
-      throw new Error('DATA_SET_SAVE_JOURNAL_ACTIVE: 原保存仍有未结算来源')
-    }
-    if(!views.some(view=>view.state==='not-applied'||view.state==='applied'))return this.saveJournal
-    this._saveJournal=undefined
-    return this.saveJournal
-  }
-
-  private settleSaveJournal(
-    execution: DataSetSaveExecution,
-    error?: unknown,
-    result?: CrudResult<DataSetSaveChangesResult>,
-  ): void {
-    const failure = error === undefined ? undefined : error instanceof Error ? error : new Error(String(error))
-    for (const record of execution.records) {
-      if (record.state === 'applied' || record.draftDiscarded) continue
-      const dispatched = execution.dispatched.get(record.view)
-      if (dispatched !== undefined && dispatched !== true) {
-        record.state = dispatched.outcome()
-        if (record.state === 'unknown') record.dispatch = dispatched
-        else delete record.dispatch
-      } else if (record.state === 'unknown') {
-        continue
-      } else {
-        const receipt = result?.data?.viewResults.find(view => view.tableName === record.tableName && view.viewId === record.viewId)
-        if (receipt && receipt.failedCount + receipt.failedEditingRows > 0) {
-          record.state = 'not-applied'
-        } else if (receipt && receipt.createdCount + receipt.savedCount + receipt.deletedCount > 0) {
-          record.state = 'applied'
-        } else if (dispatched === true || failure instanceof DataSetSavePreflightError) {
-          record.state = 'not-applied'
-        } else if (result && !record.view.destroyed
-          && !record.ids.some(id => record.view.dirtyTracking.hasPendingChanges(id) || record.view.hasEditingChanges(id))) {
-          record.state = 'not-applied'
-          record.draftDiscarded = true
-        }
-      }
-      if (record.state === 'unknown' || record.state === 'not-applied' && !record.draftDiscarded) {
-        record.originalError ??= failure ?? result?.error ?? (result?.success === false ? new Error(result.message ?? '保存未完成') : undefined)
-      }
-    }
-  }
-
-  private refreshSaveJournalCompletion(journal = this._saveJournal): void {
-    if (!journal) return
-    let completed = 0
-    for (const phase of journal.phases) {
-      if (phase.views.every(view => view.state === 'applied' || view.draftDiscarded)) completed++
-      else break
-    }
-    journal.completedPhases = completed
-    journal.completed = completed === journal.phases.length
+    return this.saveDelegate.journal.releaseSettledSaveJournal(batchId)
   }
 
   /** Current immutable projection of the original save batch; later drafts never replace an unresolved journal. */
   get saveJournal(): DataSetSaveJournal {
-    const journal = this._saveJournal
-    if (!journal) return Object.freeze({
-      batchId: null, completed: false, completedPhases: 0, originalError: undefined,
-      currentRecoverableAction: 'none', retainedDraft: false, phases: Object.freeze([]), views: Object.freeze([]),
-    })
-    const project = (record: DataSetSaveJournalViewRecord): DataSetSaveJournalView => Object.freeze({
-      tableName: record.tableName, viewId: record.viewId, ids: Object.freeze([...record.ids]),
-      resourceType: record.resourceType, owner: record.owner,
-      completed: record.state === 'applied' || record.draftDiscarded,
-      state: record.state, originalError: record.originalError,
-    })
-    const phases: DataSetSaveJournalPhase[] = journal.phases.map((phase, index) => {
-      const views = phase.views.map(project)
-      const state: DataSetSaveJournalPhase['state'] = views.every(view => view.completed) ? 'completed'
-        : views.some(view => view.state === 'unknown') ? 'unknown'
-          : views.some(view => view.state === 'not-applied') ? 'not-applied' : 'pending'
-      return Object.freeze({index, completed: state === 'completed', state, views: Object.freeze(views)})
-    })
-    const views = Object.freeze(phases.flatMap(phase => phase.views))
-    const originalError = views.find(view => view.originalError)?.originalError
-    const hasUnknown = views.some(view => view.state === 'unknown')
-    const hasNotApplied = views.some(view => view.state === 'not-applied' && !view.completed)
-    const action: DataSetSaveRecoverableAction = journal.completed ? 'none'
-      : hasUnknown ? 'verify-original-receipt'
-        : hasNotApplied ? 'discard-not-applied'
-          : journal.retainedDraft ? 'retain-draft' : 'continue-phase'
-    return Object.freeze({
-      batchId: journal.batchId, completed: journal.completed, completedPhases: journal.completedPhases,
-      originalError, currentRecoverableAction: action, retainedDraft: journal.retainedDraft,
-      phases: Object.freeze(phases), views,
-    })
+    return this.saveDelegate.journal.projectSaveJournal()
   }
 
   /** 消费资源层已确认的原派发对象。只结算已释放视图，不调来源或重发。 */
   settleConfirmedDetachedSaves(): DataSetSaveJournal {
-    if (this.destroyed) throw new Error('DATA_SET_SAVE_JOURNAL_SCOPE: 原 DataSet 已释放')
-    const journal = this._saveJournal
-    if (!journal) return this.saveJournal
-    if (this._saveDispatchOwner) throw new Error('DATA_SET_SAVE_JOURNAL_ACTIVE: 原保存仍在执行')
-    for (const phase of journal.phases) {
-      for (const record of phase.views) {
-        if (record.state === 'unknown' && record.view.destroyed && record.dispatch?.outcome() === 'applied') {
-          record.state = 'applied'
-          delete record.dispatch
-        }
-      }
-    }
-    this.refreshSaveJournalCompletion(journal)
-    return this.saveJournal
+    return this.saveDelegate.verification.settleConfirmedDetachedSaves()
   }
 
   /** Verify only the original unknown captures and retain the first error for UI diagnosis. */
-  async verifySaveJournal(): Promise<DataSetSaveJournal> {
-    return (await this.verifyOriginalSaveJournal()).journal
-  }
-
-  private async verifyOriginalSaveJournal(): Promise<DataSetSaveVerification> {
-    const settled=this.settleConfirmedDetachedSaves()
-    const journal=this._saveJournal
-    if(!journal)return {journal: settled}
-    const originals = this.originalJournalRecords(journal)
-    if (originals.length === 0) return {journal: settled}
-
-    const completion = this._saveCompletion
-    this._saveDispatchOwner = Symbol()
-    this._saveChangesInFlight++
-    try {
-      const receipts = new Map<DataView, SaveChangesData>()
-      const resolution = await this.withCascadeSuspended(() => DataView.resolveQuerySaves(originals.map(record => record.view), receipts))
-      this.settleJournalRecovery(journal, originals, resolution)
-      if (this._saveCompletion === completion) this.notifyRecoveredSave(journal, originals, receipts)
-      const error = resolution.views.find(view => view.error !== undefined)?.error
-      return {journal: this.saveJournal, ...(error === undefined ? {} : {error})}
-    } finally {
-      this._saveDispatchOwner = undefined
-      this._saveChangesInFlight--
-    }
+  verifySaveJournal(): Promise<DataSetSaveJournal> {
+    return this.saveDelegate.verification.verifySaveJournal()
   }
 
   /**
    * 按原批次核验指定实例持有的回执。批次结算后独立读取指定视图，不重发写入。
    * 读取失效、延期、失败或草稿清理失败均保留已取得的回执。
    */
-  async verifySaveJournalAndRead(options: DataSetSaveJournalReadOptions): Promise<DataSetSaveJournalReadResult> {
-    const {batchId, discardNotApplied} = options
-    const permitted = new Set(options.receiptViews)
-    const original = this._saveJournal
-    if (original?.batchId !== batchId || this.destroyed
-      || [...permitted].some(view => !this.ownsSaveRecoveryView(view))) {
-      throw new Error('DATA_SET_SAVE_JOURNAL_SCOPE: 原保存批次或回执视图已失效')
-    }
-    const unknown = original.phases.flatMap(phase => phase.views).filter(view => view.state === 'unknown')
-    const active = new Set(this.originalJournalRecords(original))
-    if (unknown.length === 0 || unknown.some(record =>
-      !(permitted.has(record.view) && active.has(record))
-      && !(record.view.destroyed && record.dispatch?.outcome() === 'applied'))) {
-      throw new Error('DATA_SET_SAVE_JOURNAL_SCOPE: 原保存捕获不属于当前核验视图')
-    }
-
-    const readbackTargets = [...new Set(options.readbackViews)].map(view => ({
-      view, isOriginalScope: view[captureDataViewReadbackScope](),
-    }))
-    const verification = await this.verifyOriginalSaveJournal()
-    let journal = verification.journal
-    if (journal.batchId !== batchId) throw new Error('DATA_SET_SAVE_JOURNAL_BATCH: 原保存批次已变化')
-    const states = new Set(journal.views.map(item => item.state))
-    const settlement = states.has('unknown') ? 'unknown' : states.has('pending') ? 'pending'
-      : states.has('not-applied') ? states.has('applied') ? 'partial' : 'not-applied' : 'confirmed'
-    let draftCleanup: DataSetSaveJournalReadResult['draftCleanup'] = 'untouched'
-    let cleanupError: Error | undefined
-    let releaseError: Error | undefined
-    let journalReleased = false
-    if (discardNotApplied && journal.currentRecoverableAction === 'discard-not-applied' && this._saveJournal === original) {
-      try {
-        journal = this.discardSaveJournalNotApplied()
-        draftCleanup = 'discarded'
-      } catch (cause) {
-        cleanupError = toError(cause)
-        draftCleanup = 'retained'
-        if (!states.has('pending') && !states.has('unknown')) {
-          try {
-            this.releaseSettledSaveJournal(batchId)
-            journalReleased = true
-          } catch (releaseCause) {
-            releaseError = toError(releaseCause)
-          }
-        }
-      }
-    }
-    const readbacks = journal.currentRecoverableAction === 'none'
-      ? await Promise.all(readbackTargets.map(async ({view, isOriginalScope}): Promise<DataSetSaveJournalReadResult['readbacks'][number]> => {
-        const isCurrent = () => this._saveJournal === original && this.ownsSaveRecoveryView(view) && isOriginalScope()
-        const invalidated = {view, success: false, refreshStatus: 'invalidated'} as const
-        if (!isCurrent()) return invalidated
-        try {
-          const result = await view.requestRefresh()
-          return isCurrent() ? {view, ...result} : invalidated
-        } catch (cause) {
-          if (!isCurrent()) return invalidated
-          return {view, success: false, refreshStatus: 'failed', message: toError(cause).message}
-        }
-      })) : []
-    return {journal, settlement, draftCleanup, journalReleased, readbacks,
-      ...(verification.error === undefined ? {} : {verificationError: verification.error}),
-      ...(cleanupError === undefined ? {} : {cleanupError}), ...(releaseError === undefined ? {} : {releaseError})}
-  }
-
-  private ownsSaveRecoveryView(view: DataView): boolean {
-    return !this.destroyed && !view.destroyed && view.dataSet === this && this.getView(view.tableName, view.viewId) === view
+  verifySaveJournalAndRead(options: DataSetSaveJournalReadOptions): Promise<DataSetSaveJournalReadResult> {
+    return this.saveDelegate.verification.verifySaveJournalAndRead(options)
   }
 
   /** Resume only unfinished targets resolved by the original batch. */
-  async continueSaveJournal(): Promise<DataSetPhasedSaveResult> {
-    const journal = this._saveJournal
-    if (!journal) return {success: true, completedPhases: 0, results: []}
-    if (this.destroyed) throw new Error('DATA_SET_SAVE_JOURNAL_SCOPE: 原 DataSet 已释放')
-    if (journal.phases.some(phase => phase.views.some(view =>
-      view.state === 'unknown' || view.state === 'not-applied' && !view.draftDiscarded))) {
-      throw new Error('DATA_SET_SAVE_JOURNAL_RECOVERY: 请先核验未知提交并显式丢弃已证明未应用的草稿')
-    }
-    if (this._saveDispatchOwner) throw new Error('DATA_SET_SAVE_JOURNAL_ACTIVE: 原保存仍在执行')
-    return this.runSaveJournalPhases(journal)
-  }
-
-  private originalJournalRecords(journal: DataSetSaveJournalRecord): DataSetSaveJournalViewRecord[] {
-    return journal.phases.flatMap(phase => phase.views).filter(record =>
-      record.state === 'unknown' && this.getView(record.tableName, record.viewId) === record.view
-      && record.dispatch?.matchesUnconfirmed(record.view) === true)
-  }
-
-  private settleJournalRecovery(
-    journal: DataSetSaveJournalRecord,
-    originals: readonly DataSetSaveJournalViewRecord[],
-    resolution: DataSetSaveResolution,
-  ): void {
-    for (const record of originals) {
-      const outcome = resolution.views.find(view => view.tableName === record.tableName && view.viewId === record.viewId)
-      if (!outcome || record.state !== 'unknown') continue
-      record.state = outcome.state === 'confirmed' ? 'applied' : outcome.state === 'not-applied' ? 'not-applied' : 'unknown'
-      if (record.state !== 'unknown') delete record.dispatch
-      record.originalError ??= outcome.error
-    }
-    this.refreshSaveJournalCompletion(journal)
-  }
-
-  /** 通知设计会话已确认的原回执，由会话独立安排下游续办。 */
-  private notifyRecoveredSave(
-    journal: DataSetSaveJournalRecord,
-    originals: readonly DataSetSaveJournalViewRecord[],
-    receipts: ReadonlyMap<DataView, SaveChangesData>,
-  ): void {
-    const handler = this._saveCompletion?.onRecovered
-    if (!handler || this.destroyed || this._saveJournal !== journal) return
-    const confirmed = originals.flatMap(record => {
-      const receipt = receipts.get(record.view)
-      return record.state === 'applied' && receipt
-        ? [{...receipt, tableName: record.tableName, viewId: record.viewId, appliedEditingRows: 0, failedEditingRows: 0}] : []
-    })
-    if (confirmed.length === 0) return
-    const result = emptyDataSetSaveChangesResult(confirmed.length)
-    for (const view of confirmed) mergeViewResult(result, view)
-    const owner = this._saveDispatchOwner
-    this._saveDispatchOwner ??= Symbol()
-    try {
-      handler(result)
-    } catch (cause) {
-      dsLogger.error(`DATA_SET_SAVE_RECOVERY_HANDLER: ${toError(cause).message}`)
-    } finally {
-      this._saveDispatchOwner = owner
-    }
-  }
-
-  private notifyPartialSave(journal: DataSetSaveJournalRecord, execution: DataSetSaveExecution): void {
-    if (!this._saveCompletion?.onRecovered) return
-    const receipts = new Map<DataView, SaveChangesData>()
-    for (const [view, dispatched] of execution.dispatched) {
-      if (dispatched === true) continue
-      const receipt = dispatched.receipt()
-      if (receipt) receipts.set(view, receipt)
-    }
-    this.notifyRecoveredSave(journal, execution.records, receipts)
+  continueSaveJournal(): Promise<DataSetPhasedSaveResult> {
+    return this.saveDelegate.execution.continueSaveJournal()
   }
 
   /** Retain the original draft and journal without cancelling, replaying, or replacing it. */
   retainSaveJournalDraft(): DataSetSaveJournal {
-    if (this._saveJournal) this._saveJournal.retainedDraft = true
-    return this.saveJournal
+    return this.saveDelegate.journal.retainSaveJournalDraft()
   }
 
   /** Discard only a still-identical draft proven not applied; late edits force retention instead. */
   discardSaveJournalNotApplied(): DataSetSaveJournal {
-    if (this.destroyed) throw new Error('DATA_SET_SAVE_JOURNAL_SCOPE: 原 DataSet 已释放')
-    const journal = this._saveJournal
-    if (!journal || journal.phases.some(phase => phase.views.some(view => view.state === 'unknown'))) {
-      throw new Error('DATA_SET_SAVE_JOURNAL_UNKNOWN: 未确认提交不能丢弃')
-    }
-    const selected = journal.phases.flatMap(phase => phase.views)
-      .filter(view => view.state === 'not-applied' && !view.draftDiscarded)
-    if (selected.length === 0) return this.saveJournal
-    for (const record of selected) {
-      const view = this.getView(record.tableName, record.viewId)
-      if (!view || view !== record.view || view.hasUnconfirmedSave
-        || !record.matchesPendingDraft()) {
-        throw new Error('DATA_SET_SAVE_JOURNAL_CHANGED: 原未应用草稿已变化，请保留而非覆盖或丢弃')
-      }
-    }
-    for (const record of selected) {
-      const view = this.getView(record.tableName, record.viewId)
-      if (!view) throw new Error('DATA_SET_SAVE_JOURNAL_SCOPE: 原视图已释放')
-      view.discardPendingChanges(record.ids)
-      record.draftDiscarded = true
-    }
-    journal.retainedDraft = false
-    this.refreshSaveJournalCompletion()
-    return this.saveJournal
+    return this.saveDelegate.journal.discardSaveJournalNotApplied()
   }
 
   /** 保存当前实例的一条记录。原批次尚未结算时保留原状态、原草稿，拒绝新的独立保存。 */
-  async saveRecord(view: DataView, id: string | number): Promise<DataSetSaveChangesResult> {
-    if (!this.ownsSaveRecoveryView(view)) throw Error('DATA_SET_SAVE_IDENTITY: 保存视图不属于当前实例')
-    if (view.hasUnconfirmedSave) throw Error('DATA_SET_SAVE_UNCONFIRMED: 请核验原保存结果')
-    if (this._saveChangesInFlight > 0) throw Error('DATA_SET_SAVE_JOURNAL_ACTIVE: 保存正在派发或结算')
-    if (this._saveJournal && !this._saveJournal.completed) {
-      throw Error('DATA_SET_SAVE_JOURNAL_CONFLICT: 原保存批次尚未结算')
-    }
-    const selection = {views: [{tableName:view.tableName, viewId:view.viewId, ids:[id]}]}
-    const deleting = view.dirtyTracking.isPendingDelete(id)
-    const prepared = this.prepareSaveJournal(selection)
-    try {
-      const result = await this.saveChanges(selection)
-      const batch = result.data
-      const receipt = batch?.viewResults[0]
-      if (!result.success || receipt?.failedCount || receipt?.failedEditingRows) {
-        throw Error(receipt?.failedErrors[String(id)] ?? result.message ?? result.error?.message ?? '原记录保存失败')
-      }
-      if (batch?.viewCount !== 1 || batch.viewResults.length !== 1 || receipt?.tableName !== view.tableName || receipt.viewId !== view.viewId
-        || receipt.deletedCount !== (deleting ? 1 : 0) || receipt.createdCount + receipt.savedCount !== (deleting ? 0 : 1)) {
-        throw Error('原记录没有已确认的保存回执')
-      }
-      return batch
-    } catch (cause) {
-      const current = this.saveJournal
-      if (prepared.batchId && current.batchId === prepared.batchId && current.currentRecoverableAction === 'discard-not-applied') {
-        this.releaseSettledSaveJournal(prepared.batchId)
-      }
-      throw cause
-    }
+  saveRecord(view: DataView, id: string | number): Promise<DataSetSaveChangesResult> {
+    return this.saveDelegate.execution.saveRecord(view, id)
   }
 
   /** 提交本实例单视图的变更，按实际回执结算。未确认提交只经原批次核验。 */
-  async saveView(view: DataView): Promise<DataSetViewSaveOutcome> {
-    if (!this.ownsSaveRecoveryView(view)) throw Error('DATA_SET_SAVE_IDENTITY: 保存视图不属于当前实例')
-    const hasUnconfirmedSave = () => view.hasUnconfirmedSave
-    if (hasUnconfirmedSave()) return {state: 'unknown', error: Error('保存结果未知，请核验原提交')}
-
-    let result: CrudResult<DataSetSaveChangesResult>
-    try {
-      result = await this.saveChanges({views: [{tableName: view.tableName, viewId: view.viewId}]})
-    } catch (cause) {
-      const error = toError(cause)
-      const originalUnknown = this._saveJournal?.phases.some(phase => phase.views.some(record =>
-        record.view === view && record.state === 'unknown' && record.originalError === error))
-      const state = hasUnconfirmedSave() || originalUnknown ? 'unknown' : 'failed'
-      return {state, error}
-    }
-    const receipt = result.data
-    if (!receipt) return {state: 'failed', error: result.error ?? Error(result.message ?? '缺少保存回执')}
-
-    const confirmed = receipt.createdCount + receipt.savedCount + receipt.deletedCount
-    if (!result.success || receipt.failedCount > 0 || receipt.failedEditingRows > 0) {
-      const error = result.error ?? Error(result.message ?? '部分或全部变更保存失败')
-      return confirmed > 0 ? {state: 'partial', receipt, error} : {state: 'failed', error}
-    }
-    if (confirmed === 0) return {state: 'not-submitted'}
-    if (receipt.followUpError) return {state: 'follow-up-failed', receipt, error: receipt.followUpError}
-    return {state: 'confirmed', receipt}
+  saveView(view: DataView): Promise<DataSetViewSaveOutcome> {
+    return this.saveDelegate.execution.saveView(view)
   }
 
   /**
@@ -1791,86 +838,8 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
    * 中途抛错时已确认视图保留接纳结果，未确认视图保留变更，不返回汇总成功结果；本地 CRUD 视图按资源关系顺序提交。
    * 来源明确持有未知提交时，本轮仅核验所选视图的原捕获，不应用新编辑或派发其他视图；剩余修改须随后显式保存。
    */
-  async saveChanges(options: DataSetSaveChangesOptions = {}): Promise<CrudResult<DataSetSaveChangesResult>> {
-    if (this._saveDispatchOwner) throw new Error('DATA_SET_SAVE_JOURNAL_ACTIVE: 保存正在派发或结算')
-    const current = this._saveJournal
-    const currentPhase = current && !current.completed ? current.phases[current.completedPhases] : undefined
-    let journal = current && currentPhase
-      && this.saveJournalOptionSignature(currentPhase.options) === this.saveJournalOptionSignature(options)
-      ? current : this.selectSaveJournal([options])
-    if (journal === current && !journal.prepared && journal.phases.length === 1 && this._saveChangesInFlight === 0
-      && currentPhase?.views.every(record => record.state === 'not-applied')) {
-      journal = this.createSaveJournal([options])
-      this._saveJournal = journal
-    }
-    const phase = journal.phases[journal.completedPhases]
-    if (!phase) throw new Error('DATA_SET_SAVE_JOURNAL_PHASE: 原保存阶段缺失')
-    const records = phase.views.filter(record => record.state !== 'applied' && !record.draftDiscarded)
-    if (journal === current && (journal.completedPhases > 0 || records.length < phase.views.length)
-      && !records.some(record => record.state === 'unknown' || record.view.hasUnconfirmedSave)) {
-      this.assertJournalViews(records.filter(record => record.state === 'pending'), true)
-    }
-    const effective = journal.prepared || records.length !== phase.views.length
-      ? this.journalViewOptions(phase.options, records) : phase.options
-    return this.saveWithJournal(journal, phase, effective)
-  }
-
-  private async saveWithJournal(
-    journal: DataSetSaveJournalRecord,
-    phase: DataSetSaveJournalPhaseRecord,
-    options: DataSetSaveChangesOptions,
-  ): Promise<CrudResult<DataSetSaveChangesResult>> {
-    const completion = this._saveCompletion
-    const preflight = Symbol()
-    const records = phase.views.filter(record => record.state !== 'applied' && !record.draftDiscarded)
-    const includeEditing = options.applyEditingRows ?? true
-    const dispatchDraftMatches = new Map(records.map(record => {
-      const matches = journal.prepared ? record.matchesStagedDraft ?? record.matchesPendingDraft
-        : this.captureSaveJournalDraft(record.view, record.ids, includeEditing)
-      return [record.view, () => matches(true)] as const
-    }))
-    phase.preflight = preflight
-    this._saveChangesInFlight++
-    const execution: DataSetSaveExecution = {
-      options,
-      records,
-      dispatchDraftMatches,
-      dispatched: new Map(),
-      claimDispatch: () => {
-        if (phase.preflight !== preflight || this._saveDispatchOwner) {
-          throw new Error('DATA_SET_SAVE_JOURNAL_ACTIVE: 保存正在派发或结算，或预检已失效')
-        }
-        this.assertJournalViews(execution.records, false)
-        if (!this._saveJournal || this._saveJournal.completed) this._saveJournal = journal
-        this._saveDispatchOwner = preflight
-      },
-    }
-    let result: CrudResult<DataSetSaveChangesResult>
-    try {
-      this.assertJournalViews(execution.records, false)
-      result = await this.executeSaveChanges(execution)
-      this.settleSaveJournal(execution, undefined, result)
-      this.refreshSaveJournalCompletion(journal)
-    } catch (error) {
-      if (this._saveDispatchOwner === preflight || phase.preflight === preflight && !this._saveDispatchOwner) {
-        this.settleSaveJournal(execution, error)
-        this.refreshSaveJournalCompletion(journal)
-        if (this._saveCompletion === completion) this.notifyPartialSave(journal, execution)
-      }
-      throw error
-    } finally {
-      if (this._saveDispatchOwner === preflight) this._saveDispatchOwner = undefined
-      this._saveChangesInFlight--
-    }
-    if (this._saveCompletion !== completion || !completion) return result
-    if (result.success && result.data) {
-      try {
-        await completion.handler(result, options)
-      } catch (error) {
-        return { ...result, data: { ...result.data, followUpError: toError(error) } }
-      }
-    } else this.notifyPartialSave(journal, execution)
-    return result
+  saveChanges(options: DataSetSaveChangesOptions = {}): Promise<CrudResult<DataSetSaveChangesResult>> {
+    return this.saveDelegate.execution.saveChanges(options)
   }
 
   /**
@@ -1881,181 +850,7 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     handler?: DataSetSaveCompletionHandler,
     onRecovered?: DataSetSaveRecoveryHandler,
   ): () => void {
-    const previous = this._saveCompletion
-    if ((!handler && onRecovered) || (previous && (previous.handler !== handler || previous.onRecovered !== onRecovered))) {
-      throw new Error('DATA_SET_SAVE_COMPLETION_HANDLER: 已存在其他保存后续动作')
-    }
-    const registration = previous ?? (handler ? {handler, onRecovered} : undefined)
-    this._saveCompletion = registration
-    return () => {
-      if (this._saveCompletion === registration) this._saveCompletion = undefined
-    }
-  }
-
-  private async executeSaveChanges(execution: DataSetSaveExecution): Promise<CrudResult<DataSetSaveChangesResult>> {
-    let { options } = execution
-    const requested = this.resolveSaveChangesTargets(options).map(target => {
-      if (target.ids !== undefined) return target
-      const original = execution.records.find(record => record.view === target.view)
-      return { view: target.view, ids: original?.ids ?? [] }
-    })
-    if (this._optionFillRuntime?.pending === true) await this._optionFillRuntime.settled()
-    const recovering = requested.some(target => target.view.hasUnconfirmedSave)
-    const targets = recovering ? requested.filter(target => target.view.hasUnconfirmedSave) : requested
-    if (recovering) options = {...options, applyEditingRows: false}
-    const mode = options.mode ?? this.saveChangesConfig?.mode ?? 'perView'
-    let referenceCheck: Awaited<ReturnType<typeof DataView.prepareQuerySaveDomainReferences>>
-    const preparedWrites = new Set<DataView>()
-    const saveIntents = new Map<DataView, (includeEditing: boolean) => boolean>()
-    const assertDraftMatches = (matches: boolean | undefined): void => {
-      if (matches === false) {
-        throw new Error('DATA_SET_SAVE_JOURNAL_CHANGED: 原待派发草稿已变化，请重新确认保存')
-      }
-    }
-    try {
-      this.assertScenarioSaveTargets(targets, mode, options)
-      if (this.scenarioId !== undefined) {
-        const active = recovering ? [] : targets.filter(target => hasPendingChanges(target.view, target.ids)
-          || ((options.applyEditingRows ?? true) && hasEditingChanges(target.view, target.ids)))
-        const assertPrepared: Array<() => void> = []
-        for (const target of active) {
-          const preparation = target.view.prepareQuerySave({ ...(target.ids === undefined ? {} : { ids: target.ids }),
-            includeEditingRows: options.applyEditingRows ?? true })
-          if (preparation !== undefined) {
-            preparedWrites.add(target.view)
-            assertPrepared.push(await preparation)
-          }
-        }
-        for (const check of assertPrepared) check()
-        for (const target of active) {
-          target.view.assertQuerySaveColumns({ ...(target.ids === undefined ? {} : { ids: target.ids }),
-            includeEditingRows: options.applyEditingRows ?? true })
-        }
-        const checking=DataView.prepareQuerySaveDomainReferences({targets,includeEditingRows:options.applyEditingRows??true})
-        if (checking !== undefined) referenceCheck = await checking
-        else for (const {view, ids} of active) {
-          if (!preparedWrites.has(view)) assertDraftMatches(execution.dispatchDraftMatches.get(view)?.())
-          saveIntents.set(view, view[captureDataViewSaveIntent]({
-            ...(ids === undefined ? {} : {ids}),
-            includeEditingRows: options.applyEditingRows ?? true,
-          }))
-        }
-      }
-    } catch (cause) {
-      // A failed recovery preflight cannot certify the earlier unknown submission.
-      if (recovering) throw cause
-      throw new DataSetSavePreflightError(cause)
-    }
-    execution.claimDispatch()
-    if (mode === 'transaction') {
-      return this.withCascadeSuspended(() => this.saveChangesInTransaction(targets, options))
-    }
-
-    return this.withCascadeSuspended(async () => {
-      referenceCheck?.assertCurrent()
-      const result = emptyDataSetSaveChangesResult(targets.length)
-      const shouldApplyEditingRows = options.applyEditingRows ?? true
-      const querySaves: DataSetScenarioSavePlan[] = []
-
-      for (const target of targets) {
-        const view = target.view
-        const shouldApply = shouldApplyEditingRows && hasEditingChanges(view, target.ids)
-        const shouldSave = view.hasUnconfirmedSave || hasPendingChanges(view, target.ids)
-        if (!shouldApply && !shouldSave) continue
-        if (saveIntents.size > 0) {
-          try {
-            assertDraftMatches(saveIntents.get(view)?.(shouldApplyEditingRows))
-          } catch (error) {
-            throw new DataSetSavePreflightError(error)
-          }
-        }
-
-        const viewResult: DataSetSaveChangesViewResult = {
-          tableName: view.tableName,
-          viewId: view.viewId,
-          appliedEditingRows: 0,
-          failedEditingRows: 0,
-          createdCount: 0,
-          savedCount: 0,
-          deletedCount: 0,
-          failedCount: 0,
-          failedIds: [],
-          failedErrors: {},
-        }
-
-        if (shouldApply) {
-          const applyResult = await view.applyEditingRows(target.ids)
-          const applyData = applyResult.data
-          viewResult.appliedEditingRows = applyData?.appliedCount ?? 0
-          viewResult.failedEditingRows = applyData?.failedCount ?? 0
-          if (applyData) {
-            viewResult.failedIds.push(...applyData.failedIds)
-            Object.assign(viewResult.failedErrors, applyData.failedErrors)
-          }
-        }
-
-        if (viewResult.failedEditingRows === 0 && (shouldSave || viewResult.appliedEditingRows > 0)) {
-          if (this.scenarioId !== undefined) querySaves.push({ target, viewResult })
-          else {
-            execution.dispatched.set(view, true)
-            const record = execution.records.find(item => item.view === view)
-            if (record) record.matchesPendingDraft = this.captureSaveJournalDraft(view, record.ids)
-            const saveResult = await view.saveChanges(target.ids)
-            const saveData = saveResult.data
-            if (saveData) {
-              viewResult.createdCount = saveData.createdCount
-              viewResult.savedCount = saveData.savedCount
-              viewResult.deletedCount = saveData.deletedCount
-              viewResult.failedCount = saveData.failedCount
-              viewResult.failedIds.push(...saveData.failedIds)
-              for (const [id, message] of Object.entries(saveData.failedErrors)) {
-                viewResult.failedErrors[id] = message
-              }
-            } else if (!saveResult.success) {
-              viewResult.failedCount = 1
-              viewResult.failedErrors['*'] = saveResult.message ?? saveResult.error?.message ?? '保存失败'
-            }
-          }
-        }
-
-        mergeViewResult(result, viewResult)
-      }
-
-      if (querySaves.length > 0) {
-        try {
-          for (const {target} of querySaves) assertDraftMatches(saveIntents.get(target.view)?.(false))
-        } catch (error) {
-          throw new DataSetSavePreflightError(error)
-        }
-        const selected = querySaves.map(({ target }) => {
-          const record = execution.records.find(item => item.view === target.view)
-          if (!record || recovering && record.state === 'unknown' && record.dispatch?.matchesUnconfirmed(target.view) !== true) return target
-          if (!recovering) record.matchesPendingDraft = this.captureSaveJournalDraft(target.view, record.ids)
-          return { ...target, recordDispatch: (proof: DataViewSaveDispatchProof) => {
-            execution.dispatched.set(target.view, proof)
-          } }
-        })
-        const saved = await (referenceCheck===undefined?DataView.saveQueryViews(selected):referenceCheck.save(selected))
-        querySaves.forEach((plan, index) => {
-          const saveData = saved[index]?.data
-          if (saveData === undefined) throw new Error('DATA_SET_SAVE_RECEIPT: 缺少视图保存统计')
-          Object.assign(plan.viewResult, saveData)
-          result.createdCount += saveData.createdCount
-          result.savedCount += saveData.savedCount
-          result.deletedCount += saveData.deletedCount
-          result.failedCount += saveData.failedCount
-          if (saveData.failedCount > 0) result.failedViews.push({ tableName: plan.target.view.tableName, viewId: plan.target.view.viewId })
-        })
-      }
-
-      return {
-        success: result.failedCount === 0 && result.failedEditingRows === 0,
-        message: result.failedCount === 0 && result.failedEditingRows === 0
-          ? `保存 ${result.viewResults.length} 个视图：新增 ${result.createdCount}，更新 ${result.savedCount}，删除 ${result.deletedCount}`
-          : `保存 ${result.viewResults.length} 个视图存在失败：编辑态失败 ${result.failedEditingRows}，提交失败 ${result.failedCount}`,
-        data: result,
-      }
-    })
+    return this.saveDelegate.execution.setSaveCompletionHandler(handler, onRecovered)
   }
 
   /**
@@ -2064,32 +859,8 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
    * 失败或结果未确认时停止并返回已执行阶段的回执；再次调用从首个仍有未确认或待提交变更的阶段继续，
    * 未确认提交交原执行器核验，不重放已完成阶段。
    */
-  async saveChangesInPhases(phases: readonly DataSetSaveChangesOptions[]): Promise<DataSetPhasedSaveResult> {
-    if (this._saveDispatchOwner) throw new Error('DATA_SET_SAVE_JOURNAL_ACTIVE: 保存正在派发或结算')
-    if (phases.length === 0) throw new Error('DATA_SET_PHASED_SAVE: 至少需要一个阶段')
-    for (const [index, phase] of phases.entries()) {
-      if (!phase.views?.length) throw new Error(`DATA_SET_PHASED_SAVE: 第 ${index + 1} 阶段必须显式列出视图`)
-      if (phase.mode === 'transaction') throw new Error('DATA_SET_PHASED_SAVE: 分阶段提交不提供事务')
-    }
-    return this.runSaveJournalPhases(this.selectSaveJournal(phases))
-  }
-
-  private async runSaveJournalPhases(journal: DataSetSaveJournalRecord): Promise<DataSetPhasedSaveResult> {
-    const visible = this._saveJournal === journal
-    const results: Array<CrudResult<DataSetSaveChangesResult>> = []
-    for (const phase of journal.phases.slice(journal.completedPhases)) {
-      if (visible && this._saveJournal !== journal) {
-        throw new Error('DATA_SET_SAVE_JOURNAL_CHANGED: 原批次已退出')
-      }
-      const records = phase.views.filter(record => record.state !== 'applied' && !record.draftDiscarded)
-      if (records.length === 0) continue
-      this.assertJournalViews(records, true)
-      const result = await this.saveWithJournal(journal, phase, this.journalViewOptions(phase.options, records))
-      results.push(result)
-      if (!result.success || records.some(record => record.state !== 'applied' && !record.draftDiscarded)) break
-    }
-    this.refreshSaveJournalCompletion(journal)
-    return { success: journal.completed, completedPhases: journal.completedPhases, results }
+  saveChangesInPhases(phases: readonly DataSetSaveChangesOptions[]): Promise<DataSetPhasedSaveResult> {
+    return this.saveDelegate.execution.saveChangesInPhases(phases)
   }
 
   /**
@@ -2098,29 +869,8 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
    * 未知结果携带原错误并保留捕获，新编辑和未派发来源不参与本次核验。
    * @param selected 由本 DataSet 持有的原视图实例。省略时核验本实例全部待核验视图。
    */
-  async resolveUnconfirmedSaves(selected?: readonly DataView[]): Promise<DataSetSaveResolution> {
-    const views: DataView[] = []
-    if (selected === undefined) {
-      for (const table of Object.values(this.tables)) table.forEachView(view => {if (view.hasUnconfirmedSave) views.push(view)})
-    } else {
-      for (const view of new Set(selected)) {
-        if (view.destroyed || view.dataSet !== this || this.getView(view.tableName, view.viewId) !== view) {
-          throw new Error('DATA_SET_SAVE_IDENTITY: 核验视图不属于当前场景运行实例')
-        }
-        if (view.hasUnconfirmedSave) views.push(view)
-      }
-    }
-    if (views.length === 0) return { state: 'none', views: [] }
-    const journal = this._saveJournal
-    const originals = journal ? this.originalJournalRecords(journal) : []
-    const completion = this._saveCompletion
-    const receipts = new Map<DataView, SaveChangesData>()
-    const resolution = await this.withCascadeSuspended(() => DataView.resolveQuerySaves(views, receipts))
-    if (journal) {
-      this.settleJournalRecovery(journal, originals, resolution)
-      if (this._saveCompletion === completion) this.notifyRecoveredSave(journal, originals, receipts)
-    }
-    return resolution
+  resolveUnconfirmedSaves(selected?: readonly DataView[]): Promise<DataSetSaveResolution> {
+    return this.saveDelegate.verification.resolveUnconfirmedSaves(selected)
   }
 
   /**
@@ -2128,391 +878,15 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
    * 执行器不支持放弃的视图（如文件资源）保持待核验，仍经原保存入口核验。
    */
   abandonUnconfirmedSaves(): void {
-    for (const table of Object.values(this.tables)) table.forEachView(view => {view.abandonUnconfirmedSave()})
+    this.saveDelegate.verification.abandonUnconfirmedSaves()
   }
 
   /**
    * 明确丢弃指定视图的本地修改并放弃其未确认提交核验，再按给定顺序重新查询；不撤销服务端可能已生效的写入。
    * 查询级联子视图应一并列出，父视图在前。
    */
-  async discardAndReload(options: DataSetDiscardAndReloadOptions): Promise<void> {
-    const views = options.views.map(({tableName, viewId}) => {
-      const view = this.getView(tableName, viewId)
-      if (!view) throw new Error(`DATA_SET_DISCARD_VIEW: 视图不存在 ${tableName}@${viewId}`)
-      return view
-    })
-    for (const view of views) {
-      if (!view.abandonUnconfirmedSave()) throw new Error('DATA_VIEW_DISCARD_UNCONFIRMED: 未确认提交须经原保存入口核验')
-    }
-    for (const view of views) if (view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) view.discardPendingChanges()
-    for (const view of views) await view.refresh()
-  }
-
-  private assertScenarioSaveTargets(
-    targets: DataSetSaveChangesTarget[],
-    mode: NonNullable<DataSetSaveChangesOptions['mode']>,
-    options?: DataSetSaveChangesOptions,
-  ): void {
-    const active = targets.filter(target => hasPendingChanges(target.view, target.ids)
-      || ((options?.applyEditingRows ?? true) && hasEditingChanges(target.view, target.ids)))
-    if (this.scenarioId === undefined) {
-      if (active.some(target => target.view.dataTable?.modelBinding !== undefined)) {
-        throw new Error('DATA_SET_SAVE_IDENTITY: 模型保存必须绑定明确场景')
-      }
-      return
-    }
-    if (mode === 'transaction') {
-      throw new Error('DATA_SET_SAVE_TRANSACTION_UNSUPPORTED: SPARK save 不提供事务保证')
-    }
-    const modelIds = new Map<string, DataTable>()
-    const modelNames = new Map<string, DataTable>()
-    const records = new Map<DataTable, Set<string>>()
-    for (const {view, ids} of active) {
-      if (view.dataSet !== this) throw new Error('DATA_SET_SAVE_IDENTITY: 保存视图不属于当前场景运行实例')
-      const table = view.dataTable, binding = table?.modelBinding
-      if (!table || (binding === undefined && (table.resourceType === undefined || table.resourceId === undefined || table.resourceId === ''))) {
-        throw new Error(`DATA_SET_SAVE_IDENTITY: ${view.tableName}@${view.viewId} 缺少正式模型或显式资源绑定`)
-      }
-      const modelId = binding ? JSON.stringify(['model', binding.modelId]) : JSON.stringify(['resource', table.resourceType, table.resourceId])
-      const modelName = binding?.modelName ?? table.tableName
-      if ((modelIds.has(modelId) && modelIds.get(modelId) !== table)
-        || (modelNames.has(modelName) && modelNames.get(modelName) !== table)) {
-        throw new Error(`DATA_SET_SAVE_MODEL_CONFLICT: ${modelName} 对应不同 DataTable 身份`)
-      }
-      modelIds.set(modelId, table)
-      modelNames.set(modelName, table)
-      const previous = records.get(table) ?? new Set<string>()
-      const keys = view.getQuerySaveRowKeys({...(ids === undefined ? {} : {ids}), includeEditingRows: options?.applyEditingRows ?? true})
-      if (keys.some(key => key !== '' && previous.has(key))) {
-        throw new Error(`DATA_SET_SAVE_MODEL_CONFLICT: ${modelName} 的同一记录不能从多个视图一起保存`)
-      }
-      keys.forEach(key => previous.add(key))
-      records.set(table, previous)
-    }
-  }
-
-  private async withCascadeSuspended<T>(work: () => Promise<T>): Promise<T> {
-    const views: DataView[] = []
-    for (const table of Object.values(this.tables)) {
-      table.forEachView((view) => {
-        view.cascade.teardownCascade()
-        views.push(view)
-      })
-    }
-
-    try {
-      return await work()
-    } finally {
-      await Promise.resolve()
-      for (const view of views) {
-        if (!view.destroyed) view.cascade.setupCascade()
-      }
-    }
-  }
-
-  private async saveChangesInTransaction(
-    targets: DataSetSaveChangesTarget[],
-    options?: DataSetSaveChangesOptions,
-  ): Promise<CrudResult<DataSetSaveChangesResult>> {
-    const result = emptyDataSetSaveChangesResult(targets.length)
-    const shouldApplyEditingRows = options?.applyEditingRows ?? true
-    const viewPlans: DataSetTransactionViewPlan[] = []
-
-    for (const target of targets) {
-      const view = target.view
-      const shouldApply = shouldApplyEditingRows && hasEditingChanges(view, target.ids)
-      const shouldSave = hasPendingChanges(view, target.ids)
-      if (!shouldApply && !shouldSave) continue
-
-      const viewResult: DataSetSaveChangesViewResult = {
-        tableName: view.tableName,
-        viewId: view.viewId,
-        appliedEditingRows: 0,
-        failedEditingRows: 0,
-        createdCount: 0,
-        savedCount: 0,
-        deletedCount: 0,
-        failedCount: 0,
-        failedIds: [],
-        failedErrors: {},
-      }
-
-      if (shouldApply) {
-        const applyResult = await view.applyEditingRows(target.ids)
-        const applyData = applyResult.data
-        viewResult.appliedEditingRows = applyData?.appliedCount ?? 0
-        viewResult.failedEditingRows = applyData?.failedCount ?? 0
-        if (applyData) {
-          viewResult.failedIds.push(...applyData.failedIds)
-          Object.assign(viewResult.failedErrors, applyData.failedErrors)
-        }
-      }
-
-      if (viewResult.failedEditingRows > 0) {
-        mergeViewResult(result, viewResult)
-        continue
-      }
-
-      const operations = this.collectTransactionOperations(view, target.ids, viewResult)
-      if (operations.length === 0) {
-        mergeViewResult(result, viewResult)
-        continue
-      }
-      viewPlans.push({ viewResult, operations })
-    }
-
-    if (result.failedEditingRows > 0) {
-      return {
-        success: false,
-        message: `事务保存中止：编辑态失败 ${result.failedEditingRows}`,
-        data: result,
-      }
-    }
-
-    const operationPlans = viewPlans.flatMap(plan => plan.operations)
-    if (operationPlans.length === 0) {
-      return {
-        success: true,
-        message: `保存 ${result.viewResults.length} 个视图：新增 0，更新 0，删除 0`,
-        data: result,
-      }
-    }
-
-    const transaction = this.resolveSaveChangesTransaction(options)
-    const request: DataSetTransactionRequest = {
-      operations: operationPlans.map(plan => plan.operation),
-    }
-    if (transaction.requestId !== undefined) request.requestId = transaction.requestId
-
-    const service = createCrudService(
-      { transaction: transaction.endpoint },
-      this._sharedHttpClient,
-      () => this.getRequestTemplateParams(),
-    )
-    const transactionResult = await service.executeTransaction<DataSetTransactionResponse>(request)
-    if (!transactionResult.success || !transactionResult.data) {
-      const message = transactionResult.message ?? transactionResult.error?.message ?? '事务提交失败'
-      for (const plan of viewPlans) {
-        plan.viewResult.createdCount = 0
-        plan.viewResult.savedCount = 0
-        plan.viewResult.deletedCount = 0
-        plan.viewResult.failedCount = plan.operations.length
-        plan.viewResult.failedIds.push(...plan.operations.map(op => op.id))
-        plan.viewResult.failedErrors['*'] = message
-        mergeViewResult(result, plan.viewResult)
-      }
-      const failure: CrudResult<DataSetSaveChangesResult> = {
-        success: false,
-        message,
-        data: result,
-      }
-      if (transactionResult.error !== undefined) failure.error = transactionResult.error
-      return failure
-    }
-
-    this.applySuccessfulTransactionOperations(operationPlans, transactionResult.data)
-    for (const plan of viewPlans) mergeViewResult(result, plan.viewResult)
-    result.transaction = transactionResult.data
-
-    return {
-      success: true,
-      message: `事务保存 ${result.viewResults.length} 个视图：新增 ${result.createdCount}，更新 ${result.savedCount}，删除 ${result.deletedCount}`,
-      data: result,
-    }
-  }
-
-  private resolveSaveChangesTransaction(options?: DataSetSaveChangesOptions): {
-    endpoint: HttpEndpoint
-    requestId?: string
-  } {
-    const endpoint = options?.transaction?.endpoint ?? this.saveChangesConfig?.transaction?.endpoint
-    if (!endpoint) {
-      throw new Error('DataSet.saveChanges(transaction): transaction endpoint not configured')
-    }
-    const requestId = options?.transaction?.requestId ?? this.saveChangesConfig?.transaction?.requestId
-    return requestId === undefined ? { endpoint } : { endpoint, requestId }
-  }
-
-  private collectTransactionOperations(
-    view: DataView,
-    ids: Array<string | number> | undefined,
-    viewResult: DataSetSaveChangesViewResult,
-  ): DataSetTransactionOperationPlan[] {
-    const idFilter = ids !== undefined ? new Set<string | number>(ids) : undefined
-    const includesId = (id: string | number): boolean => idFilter === undefined || idFilter.has(id)
-    const plans: DataSetTransactionOperationPlan[] = []
-    const rowById = new Map<string | number, DataRow>()
-    for (const row of view.rows) {
-      const rowId = view.getPkKey(row)
-      if (rowId !== undefined) rowById.set(rowId, row)
-    }
-    const pendingCreateRows = new Map<string | number, DataRow>()
-    for (const row of view.dirtyTracking.pendingCreateRows) {
-      const rowId = view.getPkKey(row)
-      if (rowId !== undefined) pendingCreateRows.set(rowId, row)
-    }
-
-    for (const id of view.dirtyTracking.pendingCreateIds) {
-      if (!includesId(id)) continue
-      const row = pendingCreateRows.get(id) ?? rowById.get(id)
-      if (!row) throw new Error(`DataSet.saveChanges(transaction): pending create row not found ${view.tableName}@${view.viewId}:${String(id)}`)
-      const operation: DataSetTransactionOperation = {
-        operationId: this.buildTransactionOperationId('create', view, id),
-        tableName: view.tableName,
-        op: 'create',
-        data: toUploadRecord(view.stripComputedColumns({ ...row })),
-      }
-      plans.push({ operation, view, id, kind: 'create' })
-      viewResult.createdCount++
-    }
-
-    for (const id of view.dirtyTracking.dirtyRowIds) {
-      if (!includesId(id)) continue
-      const row = rowById.get(id)
-      if (!row) throw new Error(`DataSet.saveChanges(transaction): dirty row not found ${view.tableName}@${view.viewId}:${String(id)}`)
-      const operation: DataSetTransactionOperation = {
-        operationId: this.buildTransactionOperationId('update', view, id),
-        tableName: view.tableName,
-        op: 'update',
-        pk: view.buildServerPk(row),
-        data: toUploadRecord(view.stripComputedColumns({ ...row })),
-      }
-      plans.push({ operation, view, id, kind: 'update' })
-      viewResult.savedCount++
-    }
-
-    for (const id of view.dirtyTracking.pendingDeleteIds) {
-      if (!includesId(id)) continue
-      const snapshot = view.dirtyTracking.getPendingDeleteSnapshot(id)
-      if (!snapshot && view.primaryKey === '_pk') {
-        throw new Error('Cannot submit without the original business primary key fields')
-      }
-      const operation: DataSetTransactionOperation = {
-        operationId: this.buildTransactionOperationId('delete', view, id),
-        tableName: view.tableName,
-        op: 'delete',
-        pk: snapshot ? view.buildServerPk(snapshot) : { [view.primaryKey]: id },
-      }
-      plans.push({ operation, view, id, kind: 'delete' })
-      viewResult.deletedCount++
-    }
-
-    return plans
-  }
-
-  private buildTransactionOperationId(
-    kind: DataSetTransactionOperation['op'],
-    view: DataView,
-    id: string | number,
-  ): string {
-    return `${view.tableName}@${view.viewId}:${kind}:${String(id)}`
-  }
-
-  private applySuccessfulTransactionOperations(
-    plans: DataSetTransactionOperationPlan[],
-    response: DataSetTransactionResponse,
-  ): void {
-    const resultByOperationId = new Map<string, unknown>()
-    for (const item of response.results ?? []) {
-      if (typeof item.operationId === 'string') resultByOperationId.set(item.operationId, item.result)
-    }
-
-    for (const plan of plans) {
-      const operationId = plan.operation.operationId
-      const rawResult = operationId ? resultByOperationId.get(operationId) : undefined
-      const serverRow = dataSetAsRecord(rawResult)
-      if (plan.kind === 'create') {
-        plan.view.dirtyTracking.cancelCreate(plan.id)
-        if (serverRow) this.syncTransactionCreatedRow(plan.view, plan.id, dataRowFromRecord(serverRow))
-        continue
-      }
-      if (plan.kind === 'update') {
-        plan.view.dirtyTracking.clearDirty(plan.id)
-        if (serverRow) plan.view.updateRowById(plan.id, dataRowFromRecord(serverRow))
-        continue
-      }
-      plan.view.dirtyTracking.cancelDelete(plan.id)
-    }
-  }
-
-  private syncTransactionCreatedRow(view: DataView, localId: string | number, serverRow: DataRow): void {
-    const serverId = view.getPkKey(serverRow)
-    if (serverId !== undefined && serverId !== localId) {
-      view.deleteRowById(localId)
-      view.appendRow(serverRow)
-      return
-    }
-    view.updateRowById(localId, serverRow)
-  }
-
-  private resolveSaveChangesTargets(options?: DataSetSaveChangesOptions): DataSetSaveChangesTarget[] {
-    const targets: DataSetSaveChangesTarget[] = []
-    const seen = new Set<string>()
-
-    if (options?.views !== undefined) {
-      for (const selector of options.views) {
-        const viewId = selector.viewId ?? 'default'
-        const key = `${selector.tableName}@${viewId}`
-        if (seen.has(key)) throw new Error(`DataSet.saveChanges: duplicate view selector "${key}"`)
-        const view = this.getView(selector.tableName, viewId)
-        if (!view) throw new Error(`DataSet.saveChanges: view not found "${key}"`)
-        seen.add(key)
-        targets.push({ view, ...(selector.ids !== undefined ? { ids: selector.ids } : {}) })
-      }
-    } else {
-      for (const table of Object.values(this.tables)) {
-        table.forEachView(view => {
-          targets.push({ view })
-        })
-      }
-    }
-
-    const tableOrder = this.getSaveChangesTableOrder()
-    targets.sort((a, b) => {
-      const tableDiff = (tableOrder.get(a.view.tableName) ?? Number.MAX_SAFE_INTEGER)
-        - (tableOrder.get(b.view.tableName) ?? Number.MAX_SAFE_INTEGER)
-      if (tableDiff !== 0) return tableDiff
-      if (a.view.viewId === b.view.viewId) return 0
-      if (a.view.viewId === 'default') return -1
-      if (b.view.viewId === 'default') return 1
-      return a.view.viewId.localeCompare(b.view.viewId)
-    })
-    return targets
-  }
-
-  private getSaveChangesTableOrder(): Map<string, number> {
-    const tableNames = Object.keys(this.tables)
-    const children = new Map<string, Set<string>>()
-    const inDegree = new Map<string, number>()
-    for (const tableName of tableNames) {
-      children.set(tableName, new Set())
-      inDegree.set(tableName, 0)
-    }
-
-    for (const relation of this.resourceRelations ?? []) {
-      if (!children.has(relation.parentTable) || !children.has(relation.childTable)) continue
-      if (relation.parentTable === relation.childTable) continue
-      const childSet = children.get(relation.parentTable)
-      if (!childSet || childSet.has(relation.childTable)) continue
-      childSet.add(relation.childTable)
-      inDegree.set(relation.childTable, (inDegree.get(relation.childTable) ?? 0) + 1)
-    }
-
-    const queue = tableNames.filter(tableName => (inDegree.get(tableName) ?? 0) === 0)
-    const ordered: string[] = []
-    for (const tableName of queue) {
-      ordered.push(tableName)
-      for (const childTable of children.get(tableName) ?? []) {
-        const nextDegree = (inDegree.get(childTable) ?? 0) - 1
-        inDegree.set(childTable, nextDegree)
-        if (nextDegree === 0) queue.push(childTable)
-      }
-    }
-
-    for (const tableName of tableNames) {
-      if (!ordered.includes(tableName)) ordered.push(tableName)
-    }
-    return new Map(ordered.map((tableName, index) => [tableName, index]))
+  discardAndReload(options: DataSetDiscardAndReloadOptions): Promise<void> {
+    return this.saveDelegate.verification.discardAndReload(options)
   }
 
   // ===== 序列化 =====

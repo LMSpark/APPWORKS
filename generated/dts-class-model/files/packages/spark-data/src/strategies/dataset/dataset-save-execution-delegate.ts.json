@@ -1,0 +1,420 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/dataset/dataset-save-execution-delegate",
+    "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-save-execution-delegate.ts",
+    "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-execution-delegate.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/dataset/dataset-save-execution-delegate",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset/dataset-save-execution-delegate\n职责：DataSet 保存的执行入口——单记录/单视图/整体保存、分阶段保存、续办、日志内派发与预检、保存后续动作登记。\n边界：事务提交归 DataSetSaveTransactionDelegate；核验与回执通知归 DataSetSaveVerificationDelegate；日志、保存状态经共享委托读写，不自行改写其私有字段。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "DataSetSaveExecutionDelegateOptions",
+      "DataSetSaveExecutionDelegate"
+    ]
+  },
+  "$defs": {
+    "DataSetSaveExecutionDelegateOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetSaveExecutionDelegateOptions",
+      "properties": {
+        "host": {
+          "$ref": "dataset-save-host.ts.json#/$defs/DataSetSaveHost"
+        },
+        "state": {
+          "$ref": "dataset-save-state.ts.json#/$defs/DataSetSaveState"
+        },
+        "journal": {
+          "$ref": "dataset-save-journal-delegate.ts.json#/$defs/DataSetSaveJournalDelegate"
+        },
+        "scope": {
+          "$ref": "dataset-save-scope-delegate.ts.json#/$defs/DataSetSaveScopeDelegate"
+        },
+        "verification": {
+          "$ref": "dataset-save-verification-delegate.ts.json#/$defs/DataSetSaveVerificationDelegate"
+        },
+        "transaction": {
+          "$ref": "dataset-save-transaction-delegate.ts.json#/$defs/DataSetSaveTransactionDelegate"
+        }
+      },
+      "required": [
+        "host",
+        "state",
+        "journal",
+        "scope",
+        "verification",
+        "transaction"
+      ],
+      "additionalProperties": false
+    },
+    "DataSetSaveExecutionDelegate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetSaveExecutionDelegate",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "$ref": "#/$defs/DataSetSaveExecutionDelegateOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.saveRecord.params": {
+          "type": "object",
+          "properties": {
+            "view": {
+              "$ref": "../../data-view.ts.json#/$defs/DataView"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.saveRecord.return": {
+          "type": "object",
+          "title": "Promise<DataSetSaveChangesResult>"
+        },
+        "method.saveView.params": {
+          "type": "object",
+          "properties": {
+            "view": {
+              "$ref": "../../data-view.ts.json#/$defs/DataView"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.saveView.return": {
+          "type": "object",
+          "title": "Promise<DataSetViewSaveOutcome>"
+        },
+        "method.saveChanges.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.saveChanges.return": {
+          "type": "object",
+          "title": "Promise<CrudResult<DataSetSaveChangesResult>>"
+        },
+        "method.setSaveCompletionHandler.params": {
+          "type": "object",
+          "properties": {
+            "handler": {
+              "type": "object",
+              "title": "DataSetSaveCompletionHandler"
+            },
+            "onRecovered": {
+              "type": "object",
+              "title": "DataSetSaveRecoveryHandler"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setSaveCompletionHandler.return": {
+          "type": "object",
+          "title": "() => void"
+        },
+        "method.saveChangesInPhases.params": {
+          "type": "object",
+          "properties": {
+            "phases": {
+              "type": "array",
+              "items": {
+                "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.saveChangesInPhases.return": {
+          "type": "object",
+          "title": "Promise<DataSetPhasedSaveResult>"
+        },
+        "method.continueSaveJournal.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.continueSaveJournal.return": {
+          "type": "object",
+          "title": "Promise<DataSetPhasedSaveResult>"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T02:05:09.372Z",
+  "models": {
+    "DataSetSaveExecutionDelegateOptions": {
+      "name": "DataSetSaveExecutionDelegateOptions",
+      "jsdoc": "构造执行委托所需的协作者。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    host: DataSetSaveHost;\n    state: DataSetSaveState;\n    journal: DataSetSaveJournalDelegate;\n    scope: DataSetSaveScopeDelegate;\n    verification: DataSetSaveVerificationDelegate;\n    transaction: DataSetSaveTransactionDelegate;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    host: DataSetSaveHost;\n    state: DataSetSaveState;\n    journal: DataSetSaveJournalDelegate;\n    scope: DataSetSaveScopeDelegate;\n    verification: DataSetSaveVerificationDelegate;\n    transaction: DataSetSaveTransactionDelegate;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "host",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "state",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "journal",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "scope",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "verification",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "transaction",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataSetSaveExecutionDelegate": {
+      "name": "DataSetSaveExecutionDelegate",
+      "jsdoc": "保存执行委托。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(options: DataSetSaveExecutionDelegateOptions)",
+          "parameters": [
+            {
+              "name": "options",
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveExecutionDelegateOptions",
+                "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-save-execution-delegate.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "methods": [
+            {
+              "name": "saveRecord",
+              "jsdoc": "保存当前实例的一条记录。原批次尚未结算时保留原状态、原草稿，拒绝新的独立保存。",
+              "parameters": [
+                {
+                  "name": "view",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataView",
+                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                  }
+                },
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "DataSetSaveChangesResult",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "saveView",
+              "jsdoc": "提交本实例单视图的变更，按实际回执结算。未确认提交只经原批次核验。",
+              "parameters": [
+                {
+                  "name": "view",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataView",
+                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "DataSetViewSaveOutcome",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "saveChanges",
+              "jsdoc": "保存 DataSet 范围内的编辑态和 staged 变更。\n默认保存所有有变更视图；如果传入 views，则只保存指定视图/行。\n场景视图先捕获请求配置与变更，再按原查询 owner 串行分组保存；各来源独立确认，不提供跨来源事务。\n中途抛错时已确认视图保留接纳结果，未确认视图保留变更，不返回汇总成功结果；本地 CRUD 视图按资源关系顺序提交。\n来源明确持有未知提交时，本轮仅核验所选视图的原捕获，不应用新编辑或派发其他视图；剩余修改须随后显式保存。",
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetSaveChangesOptions",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "CrudResult",
+                    "sourcePath": "packages/spark-data/src/types.ts",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "DataSetSaveChangesResult",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "name": "setSaveCompletionHandler",
+              "jsdoc": "注册数据集保存的唯一后续动作。可选结算通知同步接收恢复或中断批次中实际确认的分项，\n只登记后续工作，不在原核验期间执行写入。取消函数同时释放两个回调。",
+              "parameters": [
+                {
+                  "name": "handler",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetSaveCompletionHandler",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                },
+                {
+                  "name": "onRecovered",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetSaveRecoveryHandler",
+                    "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reflection",
+                "declaration": {
+                  "signatures": [
+                    {
+                      "parameters": [],
+                      "type": {
+                        "type": "intrinsic",
+                        "name": "void"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "saveChangesInPhases",
+              "jsdoc": "按阶段顺序提交跨来源变更（如先数据库正式记录、再文件引用）；不提供事务。\n每阶段必须显式列出视图；前一阶段的视图全部确认且无待提交变更后才进入下一阶段。\n失败或结果未确认时停止并返回已执行阶段的回执；再次调用从首个仍有未确认或待提交变更的阶段继续，\n未确认提交交原执行器核验，不重放已完成阶段。",
+              "parameters": [
+                {
+                  "name": "phases",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly DataSetSaveChangesOptions[]"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "DataSetPhasedSaveResult",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "continueSaveJournal",
+              "jsdoc": "Resume only unfinished targets resolved by the original batch.",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "DataSetPhasedSaveResult",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

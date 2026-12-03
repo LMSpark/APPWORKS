@@ -1,0 +1,424 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/dataset/dataset-link-definition-delegate",
+    "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-link-definition-delegate.ts",
+    "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-link-definition-delegate.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/dataset/dataset-link-definition-delegate",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset/dataset-link-definition-delegate\n职责：DataSet 资源关系与 DataView 输入/字段级联定义的校验、查找、新增、更新与删除。\n边界：每次变更后经注入的 rebuild 回调重建索引与运行时；不持有索引状态，只经 DataSetLinkHost 读写 `resourceRelations`/`viewCascades`。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "DataSetResourceRelationSelector",
+      "DataSetLinkDefinitionDelegate"
+    ]
+  },
+  "$defs": {
+    "DataSetResourceRelationSelector": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetResourceRelationSelector",
+      "properties": {
+        "parentTable": {
+          "type": "string"
+        },
+        "childTable": {
+          "type": "string"
+        },
+        "relationId": {
+          "type": "string"
+        },
+        "parentField": {
+          "type": "string"
+        },
+        "childField": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "parentTable",
+        "childTable"
+      ],
+      "additionalProperties": false
+    },
+    "DataSetLinkDefinitionDelegate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetLinkDefinitionDelegate",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "$ref": "dataset-link-host.ts.json#/$defs/DataSetLinkHost"
+            },
+            "rebuildDataLinks": {
+              "type": "object",
+              "title": "() => void"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getCascade.params": {
+          "type": "object",
+          "properties": {
+            "selector": {
+              "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascadeSelector"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getCascade.return": {
+          "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascade"
+        },
+        "method.addResourceRelation.params": {
+          "type": "object",
+          "properties": {
+            "params": {
+              "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelationInput"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.addResourceRelation.return": {
+          "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
+        },
+        "method.updateResourceRelation.params": {
+          "type": "object",
+          "properties": {
+            "selector": {
+              "$ref": "#/$defs/DataSetResourceRelationSelector"
+            },
+            "updates": {
+              "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.updateResourceRelation.return": {
+          "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
+        },
+        "method.removeResourceRelation.params": {
+          "type": "object",
+          "properties": {
+            "selector": {
+              "$ref": "#/$defs/DataSetResourceRelationSelector"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.removeResourceRelation.return": true,
+        "method.assertCascadeShape.params": {
+          "type": "object",
+          "properties": {
+            "cascade": {
+              "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewQueryCascade"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.assertCascadeShape.return": true,
+        "method.addCascade.params": {
+          "type": "object",
+          "properties": {
+            "cascade": {
+              "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascade"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.addCascade.return": {
+          "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascade"
+        },
+        "method.updateCascade.params": {
+          "type": "object",
+          "properties": {
+            "selector": {
+              "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascadeSelector"
+            },
+            "updates": {
+              "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascade"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.updateCascade.return": {
+          "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascade"
+        },
+        "method.removeCascade.params": {
+          "type": "object",
+          "properties": {
+            "selector": {
+              "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascadeSelector"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.removeCascade.return": true
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T01:16:38.134Z",
+  "models": {
+    "DataSetResourceRelationSelector": {
+      "name": "DataSetResourceRelationSelector",
+      "jsdoc": "资源关系选择器；多个同端点关系时须以 relationId 或字段消歧。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    parentTable: string;\n    childTable: string;\n    relationId?: string;\n    parentField?: string;\n    childField?: string;\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "parentTable",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "childTable",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "relationId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "parentField",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "childField",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataSetLinkDefinitionDelegate": {
+      "name": "DataSetLinkDefinitionDelegate",
+      "jsdoc": "资源关系与级联定义委托。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "jsdoc": "@param host 本 DataSet 的窄宿主。\n@param rebuildDataLinks 定义变更后重建索引与运行时（由索引委托持有）。",
+          "signatureText": "constructor(host: DataSetLinkHost, rebuildDataLinks: () => void)",
+          "parameters": [
+            {
+              "name": "host",
+              "type": {
+                "type": "reference",
+                "name": "DataSetLinkHost",
+                "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-link-host.ts"
+              }
+            },
+            {
+              "name": "rebuildDataLinks",
+              "type": {
+                "type": "reflection",
+                "declaration": {
+                  "signatures": [
+                    {
+                      "parameters": [],
+                      "type": {
+                        "type": "intrinsic",
+                        "name": "void"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "members": {
+          "methods": [
+            {
+              "name": "getCascade",
+              "jsdoc": "按唯一身份读取级联；旧 query 也可使用完整端点，歧义会报错。",
+              "parameters": [
+                {
+                  "name": "selector",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewCascadeSelector",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataViewCascade",
+                  "sourcePath": "packages/spark-data/src/types.ts"
+                }
+              }
+            },
+            {
+              "name": "addResourceRelation",
+              "jsdoc": "添加 DataResourceRelation（数据资源字段关系）。\n@throws 引用的表/字段不存在或关系已重复时抛 Error",
+              "parameters": [
+                {
+                  "name": "params",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataResourceRelationInput",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataResourceRelation",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "updateResourceRelation",
+              "jsdoc": "更新 DataResourceRelation。\n若存在多个同 parentTable→childTable 的关系，必须显式指定 parentField/childField 消歧。",
+              "parameters": [
+                {
+                  "name": "selector",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetResourceRelationSelector",
+                    "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-link-definition-delegate.ts"
+                  }
+                },
+                {
+                  "name": "updates",
+                  "type": {
+                    "type": "reference",
+                    "name": "Partial",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "DataResourceRelation",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataResourceRelation",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "removeResourceRelation",
+              "jsdoc": "删除 DataResourceRelation。\n@throws 关系不存在时抛 Error",
+              "parameters": [
+                {
+                  "name": "selector",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetResourceRelationSelector",
+                    "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-link-definition-delegate.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertCascadeShape",
+              "jsdoc": "校验输入级联的端点、视图与字段绑定；只读，不改定义。",
+              "parameters": [
+                {
+                  "name": "cascade",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQueryCascade",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "addCascade",
+              "jsdoc": "添加 DataViewCascade（DataView 输入级联）。\n@throws 级联引用非法或重复时抛 Error",
+              "parameters": [
+                {
+                  "name": "cascade",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewCascade",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataViewCascade",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "updateCascade",
+              "jsdoc": "更新 DataViewCascade。\n资源关系与输入级联独立；这里只校验 DataView 端点和字段绑定。",
+              "parameters": [
+                {
+                  "name": "selector",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewCascadeSelector",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                },
+                {
+                  "name": "updates",
+                  "type": {
+                    "type": "reference",
+                    "name": "Partial",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "DataViewCascade",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataViewCascade",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "removeCascade",
+              "jsdoc": "删除 DataViewCascade。\n@throws 级联不存在时抛 Error",
+              "parameters": [
+                {
+                  "name": "selector",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewCascadeSelector",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

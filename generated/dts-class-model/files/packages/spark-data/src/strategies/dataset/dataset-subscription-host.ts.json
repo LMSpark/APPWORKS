@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/dataset/dataset-subscription-host",
+    "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-subscription-host.ts",
+    "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-subscription-host.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/dataset/dataset-subscription-host",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset/dataset-subscription-host\n职责：声明视图订阅委托从单个 DataSet 取得所需入口的窄宿主合同。\n边界：只读暴露当前 `tables`；不提供任何写入入口。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "DataSetSubscriptionHost"
+    ]
+  },
+  "$defs": {
+    "DataSetSubscriptionHost": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetSubscriptionHost",
+      "$defs": {
+        "method.getTables.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getTables.return": {
+          "type": "object",
+          "title": "Record<string, DataTable>"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T01:20:42.577Z",
+  "models": {
+    "DataSetSubscriptionHost": {
+      "name": "DataSetSubscriptionHost",
+      "jsdoc": "视图订阅宿主：由 DataSet 的懒 getter 以闭包对象构造；`tables` 会被整体替换，故每次调用即时读取。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    readonly getTables: () => Record<string, DataTable>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    readonly getTables: () => Record<string, DataTable>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "methods": [
+            {
+              "name": "getTables",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Record",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "reference",
+                    "name": "DataTable",
+                    "sourcePath": "packages/spark-data/src/data-table.ts"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

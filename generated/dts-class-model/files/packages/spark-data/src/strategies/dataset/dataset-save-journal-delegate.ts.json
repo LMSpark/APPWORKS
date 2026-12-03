@@ -1,0 +1,700 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/dataset/dataset-save-journal-delegate",
+    "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts",
+    "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/dataset/dataset-save-journal-delegate",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset/dataset-save-journal-delegate\n职责：DataSet 原保存批次日志——草稿捕获、批次创建/选择/预备、取消、放弃、释放、结算投影、保留与丢弃已证明未应用的草稿。\n边界：不派发保存、不核验未知提交；日志指针、批次序号与在途计数由共享的 DataSetSaveState 持有，只经其窄方法读写。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "DataSetSaveJournalDelegate"
+    ]
+  },
+  "$defs": {
+    "DataSetSaveJournalDelegate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetSaveJournalDelegate",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "$ref": "dataset-save-host.ts.json#/$defs/DataSetSaveHost"
+            },
+            "state": {
+              "$ref": "dataset-save-state.ts.json#/$defs/DataSetSaveState"
+            },
+            "scope": {
+              "$ref": "dataset-save-scope-delegate.ts.json#/$defs/DataSetSaveScopeDelegate"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.captureSaveJournalDraft.params": {
+          "type": "object",
+          "properties": {
+            "view": {
+              "$ref": "../../data-view.ts.json#/$defs/DataView"
+            },
+            "ids": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            },
+            "includeEditing": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.captureSaveJournalDraft.return": {
+          "type": "object",
+          "title": "(allowWithdrawn?: boolean) => boolean"
+        },
+        "method.createSaveJournal.params": {
+          "type": "object",
+          "properties": {
+            "phases": {
+              "type": "array",
+              "items": {
+                "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.createSaveJournal.return": {
+          "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalRecord"
+        },
+        "method.selectSaveJournal.params": {
+          "type": "object",
+          "properties": {
+            "phases": {
+              "type": "array",
+              "items": {
+                "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
+              }
+            },
+            "prepare": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.selectSaveJournal.return": {
+          "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalRecord"
+        },
+        "method.prepareSaveJournal.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.prepareSaveJournal.return": {
+          "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
+        },
+        "method.prepareSaveJournalPhases.params": {
+          "type": "object",
+          "properties": {
+            "phases": {
+              "type": "array",
+              "items": {
+                "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.prepareSaveJournalPhases.return": {
+          "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
+        },
+        "method.saveJournalOptionSignature.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.saveJournalOptionSignature.return": {
+          "type": "string"
+        },
+        "method.journalViewOptions.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
+            },
+            "records": {
+              "type": "array",
+              "items": {
+                "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalViewRecord"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.journalViewOptions.return": {
+          "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
+        },
+        "method.assertJournalViews.params": {
+          "type": "object",
+          "properties": {
+            "records": {
+              "type": "array",
+              "items": {
+                "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalViewRecord"
+              }
+            },
+            "checkDraft": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.assertJournalViews.return": true,
+        "method.cancelPreparedSaveJournal.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
+            },
+            "batchId": {
+              "type": [
+                "null",
+                "string"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.cancelPreparedSaveJournal.return": {
+          "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
+        },
+        "method.abandonPreparedSaveJournal.params": {
+          "type": "object",
+          "properties": {
+            "batchId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.abandonPreparedSaveJournal.return": {
+          "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
+        },
+        "method.releaseSettledSaveJournal.params": {
+          "type": "object",
+          "properties": {
+            "batchId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.releaseSettledSaveJournal.return": {
+          "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
+        },
+        "method.settleSaveJournal.params": {
+          "type": "object",
+          "properties": {
+            "execution": {
+              "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveExecution"
+            },
+            "error": true,
+            "result": {
+              "$ref": "../../types/view-and-query.ts.json#/$defs/CrudResult"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.settleSaveJournal.return": true,
+        "method.refreshSaveJournalCompletion.params": {
+          "type": "object",
+          "properties": {
+            "journal": {
+              "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalRecord"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.refreshSaveJournalCompletion.return": true,
+        "method.projectSaveJournal.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.projectSaveJournal.return": {
+          "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
+        },
+        "method.retainSaveJournalDraft.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.retainSaveJournalDraft.return": {
+          "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
+        },
+        "method.discardSaveJournalNotApplied.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.discardSaveJournalNotApplied.return": {
+          "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T02:05:09.359Z",
+  "models": {
+    "DataSetSaveJournalDelegate": {
+      "name": "DataSetSaveJournalDelegate",
+      "jsdoc": "保存日志委托。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "jsdoc": "@param host 本 DataSet 的窄宿主。\n@param state 共享保存状态。\n@param scope 保存范围委托；创建日志时解析目标视图。",
+          "signatureText": "constructor(host: DataSetSaveHost, state: DataSetSaveState, scope: DataSetSaveScopeDelegate)",
+          "parameters": [
+            {
+              "name": "host",
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveHost",
+                "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-save-host.ts"
+              }
+            },
+            {
+              "name": "state",
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveState",
+                "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-save-state.ts"
+              }
+            },
+            {
+              "name": "scope",
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveScopeDelegate",
+                "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-save-scope-delegate.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "methods": [
+            {
+              "name": "captureSaveJournalDraft",
+              "parameters": [
+                {
+                  "name": "view",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataView",
+                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                  }
+                },
+                {
+                  "name": "ids",
+                  "type": {
+                    "type": "array",
+                    "elementType": {
+                      "type": "union",
+                      "types": [
+                        {
+                          "type": "intrinsic",
+                          "name": "string"
+                        },
+                        {
+                          "type": "intrinsic",
+                          "name": "number"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "includeEditing",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reflection",
+                "declaration": {
+                  "signatures": [
+                    {
+                      "parameters": [
+                        {
+                          "name": "allowWithdrawn",
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "boolean"
+                          },
+                          "flags": {
+                            "isOptional": true
+                          }
+                        }
+                      ],
+                      "type": {
+                        "type": "intrinsic",
+                        "name": "boolean"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "createSaveJournal",
+              "parameters": [
+                {
+                  "name": "phases",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly DataSetSaveChangesOptions[]"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveJournalRecord",
+                "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
+              }
+            },
+            {
+              "name": "selectSaveJournal",
+              "parameters": [
+                {
+                  "name": "phases",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly DataSetSaveChangesOptions[]"
+                  }
+                },
+                {
+                  "name": "prepare",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveJournalRecord",
+                "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
+              }
+            },
+            {
+              "name": "prepareSaveJournal",
+              "jsdoc": "Capture the view instances and row selection before any asynchronous preflight.",
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetSaveChangesOptions",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveJournal",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "prepareSaveJournalPhases",
+              "jsdoc": "Capture the ordered phases under the same journal.",
+              "parameters": [
+                {
+                  "name": "phases",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly DataSetSaveChangesOptions[]"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveJournal",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "saveJournalOptionSignature",
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetSaveChangesOptions",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "string"
+              }
+            },
+            {
+              "name": "journalViewOptions",
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetSaveChangesOptions",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                },
+                {
+                  "name": "records",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly DataSetSaveJournalViewRecord[]"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveChangesOptions",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "assertJournalViews",
+              "parameters": [
+                {
+                  "name": "records",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly DataSetSaveJournalViewRecord[]"
+                  }
+                },
+                {
+                  "name": "checkDraft",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "cancelPreparedSaveJournal",
+              "jsdoc": "Cancel an explicitly prepared, never-dispatched save journal without touching view drafts.",
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetSaveChangesOptions",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                },
+                {
+                  "name": "batchId",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "literal",
+                        "value": null
+                      }
+                    ]
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveJournal",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "abandonPreparedSaveJournal",
+              "jsdoc": "Explicitly abandon an unresolved journal after the owner has abandoned its source attempts.",
+              "parameters": [
+                {
+                  "name": "batchId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveJournal",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "releaseSettledSaveJournal",
+              "jsdoc": "Release a fully settled journal while preserving edits made after its original capture.",
+              "parameters": [
+                {
+                  "name": "batchId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveJournal",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "settleSaveJournal",
+              "parameters": [
+                {
+                  "name": "execution",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetSaveExecution",
+                    "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
+                  }
+                },
+                {
+                  "name": "error",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "unknown"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                },
+                {
+                  "name": "result",
+                  "type": {
+                    "type": "reference",
+                    "name": "CrudResult",
+                    "sourcePath": "packages/spark-data/src/types.ts",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "DataSetSaveChangesResult",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      }
+                    ]
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "refreshSaveJournalCompletion",
+              "parameters": [
+                {
+                  "name": "journal",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataSetSaveJournalRecord",
+                      "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
+                    }
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "projectSaveJournal",
+              "jsdoc": "Current immutable projection of the original save batch; later drafts never replace an unresolved journal.",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveJournal",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "retainSaveJournalDraft",
+              "jsdoc": "Retain the original draft and journal without cancelling, replaying, or replacing it.",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveJournal",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "discardSaveJournalNotApplied",
+              "jsdoc": "Discard only a still-identical draft proven not applied; late edits force retention instead.",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveJournal",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

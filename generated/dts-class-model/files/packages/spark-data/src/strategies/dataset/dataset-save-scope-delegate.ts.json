@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/dataset/dataset-save-scope-delegate",
+    "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-save-scope-delegate.ts",
+    "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-scope-delegate.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/dataset/dataset-save-scope-delegate",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset/dataset-save-scope-delegate\n职责：保存范围的解析与前置校验——目标视图归属、按资源关系排序的目标集合、场景模型身份冲突检查，以及保存期间的级联挂起。\n边界：不持有保存状态、不派发保存；只经 DataSetSaveHost 读取 DataSet，场景外/内保存的实际写入归 DataSetSaveExecutionDelegate。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "DataSetSaveScopeDelegate"
+    ]
+  },
+  "$defs": {
+    "DataSetSaveScopeDelegate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetSaveScopeDelegate",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "$ref": "dataset-save-host.ts.json#/$defs/DataSetSaveHost"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.ownsSaveRecoveryView.params": {
+          "type": "object",
+          "properties": {
+            "view": {
+              "$ref": "../../data-view.ts.json#/$defs/DataView"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.ownsSaveRecoveryView.return": {
+          "type": "boolean"
+        },
+        "method.resolveSaveChangesTargets.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.resolveSaveChangesTargets.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveChangesTarget"
+          }
+        },
+        "method.assertScenarioSaveTargets.params": {
+          "type": "object",
+          "properties": {
+            "targets": {
+              "type": "array",
+              "items": {
+                "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveChangesTarget"
+              }
+            },
+            "mode": {
+              "type": "object",
+              "title": "NonNullable<DataSetSaveChangesOptions['mode']>"
+            },
+            "options": {
+              "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.assertScenarioSaveTargets.return": true,
+        "method.withCascadeSuspended.params": {
+          "type": "object",
+          "properties": {
+            "work": {
+              "type": "object",
+              "title": "() => Promise<T>"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.withCascadeSuspended.return": {
+          "type": "object",
+          "title": "Promise<T>"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T01:33:26.528Z",
+  "models": {
+    "DataSetSaveScopeDelegate": {
+      "name": "DataSetSaveScopeDelegate",
+      "jsdoc": "保存范围委托。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "jsdoc": "@param host 本 DataSet 的窄宿主。",
+          "signatureText": "constructor(host: DataSetSaveHost)",
+          "parameters": [
+            {
+              "name": "host",
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveHost",
+                "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-save-host.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "methods": [
+            {
+              "name": "ownsSaveRecoveryView",
+              "parameters": [
+                {
+                  "name": "view",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataView",
+                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "resolveSaveChangesTargets",
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetSaveChangesOptions",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "array",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataSetSaveChangesTarget",
+                  "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
+                }
+              }
+            },
+            {
+              "name": "assertScenarioSaveTargets",
+              "parameters": [
+                {
+                  "name": "targets",
+                  "type": {
+                    "type": "array",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataSetSaveChangesTarget",
+                      "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
+                    }
+                  }
+                },
+                {
+                  "name": "mode",
+                  "type": {
+                    "type": "reference",
+                    "name": "NonNullable",
+                    "typeArguments": [
+                      {
+                        "type": "unknown",
+                        "name": "DataSetSaveChangesOptions['mode']"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetSaveChangesOptions",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "withCascadeSuspended",
+              "parameters": [
+                {
+                  "name": "work",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "reference",
+                            "name": "Promise",
+                            "typeArguments": [
+                              {
+                                "type": "reference",
+                                "name": "T",
+                                "refersToTypeParameter": true
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "T",
+                    "refersToTypeParameter": true
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

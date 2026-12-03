@@ -1,0 +1,526 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/dataset/dataset-link-state",
+    "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-link-state.ts",
+    "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-link-state.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/dataset/dataset-link-state",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset/dataset-link-state\n职责：持有单个 DataSet 的级联与资源关系索引、字段级联运行时、选项回填运行时及字段级联监听登记；由 DataSetLinkDelegate 独占。\n边界：只维护状态与运行时生命周期，不校验定义、不改写 `viewCascades`/`resourceRelations`；字段为真私有，仅经下列窄方法读写。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "DataSetFieldCascadeListener",
+      "DataSetLinkState"
+    ]
+  },
+  "$defs": {
+    "DataSetLinkState": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetLinkState",
+      "properties": {
+        "fieldCascade": {
+          "$ref": "../cascade/field-cascade-runtime.ts.json#/$defs/DataViewFieldCascadeRuntime"
+        },
+        "optionFill": {
+          "$ref": "../cascade/option-fill-runtime.ts.json#/$defs/DataViewOptionFillRuntime"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.childCascades.params": {
+          "type": "object",
+          "properties": {
+            "parentTable": {
+              "type": "string"
+            },
+            "parentViewId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.childCascades.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewQueryCascade"
+          }
+        },
+        "method.parentCascades.params": {
+          "type": "object",
+          "properties": {
+            "childTable": {
+              "type": "string"
+            },
+            "childViewId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.parentCascades.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewQueryCascade"
+          }
+        },
+        "method.resourceChildRelations.params": {
+          "type": "object",
+          "properties": {
+            "parentTable": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.resourceChildRelations.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
+          }
+        },
+        "method.resourceParentRelations.params": {
+          "type": "object",
+          "properties": {
+            "childTable": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.resourceParentRelations.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
+          }
+        },
+        "method.clearCascadeIndex.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.clearCascadeIndex.return": true,
+        "method.rebuildCascadeIndex.params": {
+          "type": "object",
+          "properties": {
+            "cascades": {
+              "type": "array",
+              "items": {
+                "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascade"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.rebuildCascadeIndex.return": true,
+        "method.rebuildResourceIndex.params": {
+          "type": "object",
+          "properties": {
+            "relations": {
+              "type": "array",
+              "items": {
+                "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.rebuildResourceIndex.return": true,
+        "method.unsubscribeListeners.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.unsubscribeListeners.return": true,
+        "method.destroyRuntimes.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.destroyRuntimes.return": true,
+        "method.releaseRuntimes.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.releaseRuntimes.return": true,
+        "method.installFieldCascade.params": {
+          "type": "object",
+          "properties": {
+            "runtime": {
+              "$ref": "../cascade/field-cascade-runtime.ts.json#/$defs/DataViewFieldCascadeRuntime"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.installFieldCascade.return": true,
+        "method.installOptionFill.params": {
+          "type": "object",
+          "properties": {
+            "runtime": {
+              "$ref": "../cascade/option-fill-runtime.ts.json#/$defs/DataViewOptionFillRuntime"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.installOptionFill.return": true,
+        "method.rebindListeners.params": {
+          "type": "object",
+          "properties": {
+            "runtime": {
+              "$ref": "../cascade/field-cascade-runtime.ts.json#/$defs/DataViewFieldCascadeRuntime"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.rebindListeners.return": true,
+        "method.subscribeListener.params": {
+          "type": "object",
+          "properties": {
+            "runtime": {
+              "$ref": "../cascade/field-cascade-runtime.ts.json#/$defs/DataViewFieldCascadeRuntime"
+            },
+            "listener": {
+              "type": "object",
+              "title": "DataSetFieldCascadeListener"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.subscribeListener.return": true,
+        "method.unsubscribeListener.params": {
+          "type": "object",
+          "properties": {
+            "listener": {
+              "type": "object",
+              "title": "DataSetFieldCascadeListener"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.unsubscribeListener.return": true,
+        "method.forgetListeners.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.forgetListeners.return": true
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T01:15:59.085Z",
+  "models": {
+    "DataSetFieldCascadeListener": {
+      "name": "DataSetFieldCascadeListener",
+      "jsdoc": "字段级联状态监听函数。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "(address: DataViewFieldCascadeAddress, state: DataViewFieldCascadeState) => void",
+        "members": {}
+      }
+    },
+    "DataSetLinkState": {
+      "name": "DataSetLinkState",
+      "jsdoc": "DataSet 关系索引与级联运行时状态对象。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "jsdoc": "DataSet 关系索引与级联运行时状态对象。",
+          "signatureText": "constructor()",
+          "parameters": []
+        },
+        "members": {
+          "attributes": [
+            {
+              "name": "fieldCascade",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "optionFill",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "childCascades",
+              "parameters": [
+                {
+                  "name": "parentTable",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "parentViewId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "array",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataViewQueryCascade",
+                  "sourcePath": "packages/spark-data/src/types.ts"
+                }
+              }
+            },
+            {
+              "name": "parentCascades",
+              "parameters": [
+                {
+                  "name": "childTable",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "childViewId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "array",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataViewQueryCascade",
+                  "sourcePath": "packages/spark-data/src/types.ts"
+                }
+              }
+            },
+            {
+              "name": "resourceChildRelations",
+              "parameters": [
+                {
+                  "name": "parentTable",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "array",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataResourceRelation",
+                  "sourcePath": "packages/spark-data/src/types.ts"
+                }
+              }
+            },
+            {
+              "name": "resourceParentRelations",
+              "parameters": [
+                {
+                  "name": "childTable",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "array",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataResourceRelation",
+                  "sourcePath": "packages/spark-data/src/types.ts"
+                }
+              }
+            },
+            {
+              "name": "clearCascadeIndex",
+              "jsdoc": "仅清空 DataView 输入级联双向索引（整体替换定义前使用）。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "rebuildCascadeIndex",
+              "jsdoc": "构建 DataView 输入级联双向索引；字段级联不入索引。",
+              "parameters": [
+                {
+                  "name": "cascades",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly DataViewCascade[]"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "rebuildResourceIndex",
+              "jsdoc": "构建数据资源关系双向索引。",
+              "parameters": [
+                {
+                  "name": "relations",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly DataResourceRelation[]"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "unsubscribeListeners",
+              "jsdoc": "逐个调用既有监听的取消函数，不清空登记（重建运行时前使用）。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "destroyRuntimes",
+              "jsdoc": "销毁当前运行时但保留引用，直到新运行时装入；重建运行时前使用。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "releaseRuntimes",
+              "jsdoc": "销毁并清除两个运行时引用。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "installFieldCascade",
+              "jsdoc": "装入新字段级联运行时；选项回填运行时随后构造时即可见它，与重建前的装入次序一致。",
+              "parameters": [
+                {
+                  "name": "runtime",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewFieldCascadeRuntime",
+                    "sourcePath": "packages/spark-data/src/strategies/cascade/field-cascade-runtime.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "installOptionFill",
+              "parameters": [
+                {
+                  "name": "runtime",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewOptionFillRuntime",
+                    "sourcePath": "packages/spark-data/src/strategies/cascade/option-fill-runtime.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "rebindListeners",
+              "jsdoc": "让所有已登记监听重新订阅到新字段级联运行时。",
+              "parameters": [
+                {
+                  "name": "runtime",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewFieldCascadeRuntime",
+                    "sourcePath": "packages/spark-data/src/strategies/cascade/field-cascade-runtime.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "subscribeListener",
+              "jsdoc": "登记监听；同一监听重复登记时先取消旧订阅。",
+              "parameters": [
+                {
+                  "name": "runtime",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewFieldCascadeRuntime",
+                    "sourcePath": "packages/spark-data/src/strategies/cascade/field-cascade-runtime.ts"
+                  }
+                },
+                {
+                  "name": "listener",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetFieldCascadeListener",
+                    "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-link-state.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "unsubscribeListener",
+              "parameters": [
+                {
+                  "name": "listener",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetFieldCascadeListener",
+                    "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-link-state.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "forgetListeners",
+              "jsdoc": "仅清空监听登记，不调用取消函数（DataSet 释放时随运行时销毁）。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

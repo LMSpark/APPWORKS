@@ -5,10 +5,12 @@
  * AI用途：生成页面数据绑定、DataViewKey 或数据策略调用时，用本模块确认 dataset-crud-tool 的数据语义。
  */
 import { DataSet } from './dataset'
-import { SnapshotHistory, deepClone, isRecord } from '@spark-appworks/spark-utils'
-import { isDataRow } from './core/data-row-guards'
-import { ResourceRelationDefinition } from './query/resource-relation-definition'
-import { DataSetCrudToolIsCrudResult as isCrudResult } from './dataset-crud-tool-support'
+import { SnapshotHistory, isRecord } from '@spark-appworks/spark-utils'
+import { CrudToolColumnsDelegate } from './strategies/crud-tool/crud-tool-columns-delegate'
+import { CrudToolRelationsDelegate } from './strategies/crud-tool/crud-tool-relations-delegate'
+import { CrudToolRowsDelegate } from './strategies/crud-tool/crud-tool-rows-delegate'
+import { CrudToolTablesDelegate } from './strategies/crud-tool/crud-tool-tables-delegate'
+import { CrudToolViewsDelegate } from './strategies/crud-tool/crud-tool-views-delegate'
 import type { DataTable } from './data-table'
 import type { DataView } from './data-view'
 import type {
@@ -18,12 +20,10 @@ import type {
   DataColumn,
   DataSetMetadata,
   DataRow,
-  TableMetadata,
   ViewMetadata,
   DataResourceRelation,
   DataResourceRelationInput,
   DataViewCascade,
-  DataViewFieldCascade,
   DataViewCascadeSelector,
 } from './types'
 import type {
@@ -51,7 +51,6 @@ import type {
   DataSetCrudToolUpdateResourceRelationParams,
   DataSetCrudToolUpdateRowParams,
   DataSetCrudToolUpdateRowsParams,
-  DataSetCrudToolUpdateTableOptions,
   DataSetCrudToolUpdateTableParams,
   DataSetCrudToolUpdateViewParams,
   DataSetCrudToolViewSelectorParams,
@@ -110,6 +109,11 @@ export class DataSetCrudTool {
    */
   private _dataSet: DataSet
   private _history!: SnapshotHistory<DataSetMetadata>
+  private _columnsDelegate?: CrudToolColumnsDelegate | undefined
+  private _tablesDelegate?: CrudToolTablesDelegate | undefined
+  private _viewsDelegate?: CrudToolViewsDelegate | undefined
+  private _rowsDelegate?: CrudToolRowsDelegate | undefined
+  private _relationsDelegate?: CrudToolRelationsDelegate | undefined
 
   /**
    * 创建一个绑定到指定 dataSetName 的统一 CRUD 工具。
@@ -317,6 +321,71 @@ export class DataSetCrudTool {
     this._history.push(this._dataSet.toJson())
   }
 
+  private get columnsDelegate(): CrudToolColumnsDelegate {
+    this._columnsDelegate ??= new CrudToolColumnsDelegate({
+      getDataSet: () => this._dataSet,
+      afterWrite: () => this._afterWrite(),
+      toJson: () => this.toJson(),
+      replaceFromJson: (snapshot, options) => this.replaceFromJson(snapshot, options),
+      getTableOrThrow: (tableName) => this.getTableOrThrow(tableName),
+      requireNonEmptyString: (value, label) => this.requireNonEmptyString(value, label),
+      requireObjectArg: (value, label) => this.requireObjectArg(value, label),
+      normalizeTableNameArg: (tableNameOrParams, methodName) => this.normalizeTableNameArg(tableNameOrParams, methodName),
+    })
+    return this._columnsDelegate
+  }
+
+  private get tablesDelegate(): CrudToolTablesDelegate {
+    this._tablesDelegate ??= new CrudToolTablesDelegate({
+      getDataSet: () => this._dataSet,
+      afterWrite: () => this._afterWrite(),
+      toJson: () => this.toJson(),
+      replaceFromJson: (snapshot, options) => this.replaceFromJson(snapshot, options),
+      getTableOrThrow: (tableName) => this.getTableOrThrow(tableName),
+      getViewOrThrow: (tableName, viewId) => this.getViewOrThrow(tableName, viewId),
+      requireNonEmptyString: (value, label) => this.requireNonEmptyString(value, label),
+      normalizeTableNameArg: (tableNameOrParams, methodName) => this.normalizeTableNameArg(tableNameOrParams, methodName),
+      applyViewMetadata: (table, view, metadata) => this.applyViewMetadata(table, view, metadata),
+    })
+    return this._tablesDelegate
+  }
+
+  private get viewsDelegate(): CrudToolViewsDelegate {
+    this._viewsDelegate ??= new CrudToolViewsDelegate({
+      getDataSet: () => this._dataSet,
+      afterWrite: () => this._afterWrite(),
+      getTableOrThrow: (tableName) => this.getTableOrThrow(tableName),
+      getViewOrThrow: (tableName, viewId) => this.getViewOrThrow(tableName, viewId),
+      requireNonEmptyString: (value, label) => this.requireNonEmptyString(value, label),
+      requireObjectArg: (value, label) => this.requireObjectArg(value, label),
+      normalizeTableNameArg: (tableNameOrParams, methodName) => this.normalizeTableNameArg(tableNameOrParams, methodName),
+      applyViewMetadata: (table, view, metadata) => this.applyViewMetadata(table, view, metadata),
+      getColumn: (params) => this.getColumn(params),
+      updateColumn: (params) => this.updateColumn(params),
+    })
+    return this._viewsDelegate
+  }
+
+  private get rowsDelegate(): CrudToolRowsDelegate {
+    this._rowsDelegate ??= new CrudToolRowsDelegate({
+      getTableOrThrow: (tableName) => this.getTableOrThrow(tableName),
+      getViewOrThrow: (tableName, viewId) => this.getViewOrThrow(tableName, viewId),
+      requireNonEmptyString: (value, label) => this.requireNonEmptyString(value, label),
+      requireObjectArg: (value, label) => this.requireObjectArg(value, label),
+      requireNonEmptyArray: (value, label) => this.requireNonEmptyArray(value, label),
+    })
+    return this._rowsDelegate
+  }
+
+  private get relationsDelegate(): CrudToolRelationsDelegate {
+    this._relationsDelegate ??= new CrudToolRelationsDelegate({
+      getDataSet: () => this._dataSet,
+      afterWrite: () => this._afterWrite(),
+      requireObjectArg: (value, label) => this.requireObjectArg(value, label),
+    })
+    return this._relationsDelegate
+  }
+
   // ====================
   // 表与列结构 CRUD
   // ====================
@@ -357,7 +426,7 @@ export class DataSetCrudTool {
    * @throws 当表不存在时抛错。
    */
   listColumns(tableNameOrParams: string | DataSetCrudToolTableNameParams): DataColumn[] {
-    return [...this.getTableOrThrow(this.normalizeTableNameArg(tableNameOrParams, 'listColumns')).columns]
+    return this.columnsDelegate.listColumns(tableNameOrParams)
   }
 
   /**
@@ -370,9 +439,7 @@ export class DataSetCrudTool {
    * @throws 当表不存在时抛错。
    */
   getColumn(params: DataSetCrudToolColumnSelectorParams): DataColumn | undefined {
-    const tableName = this.requireNonEmptyString(params.tableName, 'getColumn.tableName')
-    const columnName = this.requireNonEmptyString(params.columnName, 'getColumn.columnName')
-    return this.getTableOrThrow(tableName).columns.find(column => column.name === columnName)
+    return this.columnsDelegate.getColumn(params)
   }
 
   /**
@@ -385,13 +452,7 @@ export class DataSetCrudTool {
    * @throws 当表不存在或列定义非法时抛错。
    */
   createColumn(params: DataSetCrudToolCreateColumnParams): DataTable {
-    const tableName = this.requireNonEmptyString(params.tableName, 'createColumn.tableName')
-    const column = this.requireObjectArg(params.column, 'createColumn.column')
-    const table = this.getTableOrThrow(tableName)
-    // 必须走 DataTable.addColumns，不能直接改 metadata，否则 validator / view 列缓存会失效。
-    table.addColumns([column])
-    this._afterWrite()
-    return table
+    return this.columnsDelegate.createColumn(params)
   }
 
   /**
@@ -405,14 +466,7 @@ export class DataSetCrudTool {
    * @throws 当表或列不存在时抛错。
    */
   updateColumn(params: DataSetCrudToolUpdateColumnParams): DataTable {
-    const tableName = this.requireNonEmptyString(params.tableName, 'updateColumn.tableName')
-    const columnName = this.requireNonEmptyString(params.columnName, 'updateColumn.columnName')
-    const updates = this.requireObjectArg(params.updates, 'updateColumn.updates')
-    const table = this.getTableOrThrow(tableName)
-    // 列更新后会触发 DataTable 内部运行时刷新链，保证 DataView.getColumn 与 schema 保持一致。
-    table.updateColumn(columnName, updates)
-    this._afterWrite()
-    return table
+    return this.columnsDelegate.updateColumn(params)
   }
 
   /**
@@ -422,123 +476,7 @@ export class DataSetCrudTool {
    * @returns 重命名后的 DataTable。
    */
   renameColumn(params: DataSetCrudToolRenameColumnParams): DataTable {
-    const tableName = params.tableName.trim()
-    const columnName = params.columnName.trim()
-    const newColumnName = params.newColumnName.trim()
-
-    if (!tableName) throw new Error('renameColumn: tableName 不能为空')
-    if (!columnName) throw new Error('renameColumn: columnName 不能为空')
-    if (!newColumnName) throw new Error('renameColumn: newColumnName 不能为空')
-    if (columnName === newColumnName) return this.getTableOrThrow(tableName)
-
-    const snapshot = deepClone(this.toJson())
-    const table = snapshot.tables[tableName]
-    if (!table) throw new Error(`renameColumn: table ${tableName} 不存在`)
-    if (table.columns.some((column) => column.name === newColumnName)) {
-      throw new Error(`renameColumn: 列 ${newColumnName} 已存在于表 ${tableName}`)
-    }
-
-    const column = table.columns.find((entry) => entry.name === columnName)
-    if (!column) throw new Error(`renameColumn: column ${columnName} 不存在于表 ${tableName}`)
-    column.name = newColumnName
-
-    const renameRowField = (row: Record<string, unknown>): Record<string, unknown> => {
-      if (!Object.prototype.hasOwnProperty.call(row, columnName)) return row
-      const nextRow: Record<string, unknown> = {}
-      for (const [key, value] of Object.entries(row)) {
-        nextRow[key === columnName ? newColumnName : key] = value
-      }
-      return nextRow
-    }
-
-    const renameFieldRefsInPlace = (value: unknown): void => {
-      if (Array.isArray(value)) {
-        for (const item of value) renameFieldRefsInPlace(item)
-        return
-      }
-      if (!isRecord(value)) return
-
-      for (const [key, child] of Object.entries(value)) {
-        if (key === 'field' && child === columnName) {
-          value[key] = newColumnName
-          continue
-        }
-        if (key === 'valueField') {
-          if (child === columnName) {
-            value[key] = newColumnName
-            continue
-          }
-          if (Array.isArray(child)) {
-            value[key] = child.map((item: unknown): unknown => item === columnName ? newColumnName : item)
-            continue
-          }
-        }
-        if (key === 'labelField' && child === columnName) {
-          value[key] = newColumnName
-          continue
-        }
-        if ((key === 'sourceField' || key === 'targetField' || key === 'matchField') && child === columnName) {
-          value[key] = newColumnName
-          continue
-        }
-        if ((key === 'resourceField' || key === 'viewField') && child === columnName) {
-          value[key] = newColumnName
-          continue
-        }
-        renameFieldRefsInPlace(child)
-      }
-    }
-
-    for (const view of Object.values(table.views)) {
-      renameFieldRefsInPlace(view)
-      if (Array.isArray(view.rows)) {
-        view.rows = view.rows.map(row => renameRowField(row))
-      }
-    }
-
-    if (snapshot.resourceRelations) {
-      snapshot.resourceRelations = snapshot.resourceRelations.map(relation => {
-        try {
-          return {...relation, filterExpression: ResourceRelationDefinition.renameField({
-            expression: relation.filterExpression, parentTable: relation.parentTable, childTable: relation.childTable,
-            tableName, fieldName: columnName, newFieldName: newColumnName,
-          })}
-        } catch (error) {
-          throw new Error(`renameColumn: ${error instanceof Error ? error.message : String(error)}`)
-        }
-      })
-    }
-
-    if (snapshot.viewCascades) {
-      snapshot.viewCascades = snapshot.viewCascades.map((cascade) => cascade.kind === 'field' ? ({
-        ...cascade,
-        ...(cascade.tableName === tableName ? {
-          targetField: cascade.targetField === columnName ? newColumnName : cascade.targetField,
-        } : {}),
-        parents: cascade.parents.map(parent => parent.tableName === tableName && parent.field === columnName
-          ? { ...parent, field: newColumnName } : parent),
-      }) : ({ ...cascade,
-        ...(cascade.when ? {when: cascade.when.map(condition => cascade.parentTable === tableName && condition.field === columnName
-          ? {...condition, field: newColumnName} : condition)} : {}),
-        ...(cascade.inputBindings ? {inputBindings: cascade.inputBindings.map(binding => ({...binding,
-          ...(cascade.parentTable === tableName && binding.sourceField === columnName ? {sourceField: newColumnName} : {}),
-          ...(cascade.parentTable === tableName && binding.when?.field === columnName
-            ? {when: {...binding.when, field: newColumnName}} : {}),
-        }))} : {}),
-        filterBindings: cascade.filterBindings.map((binding) => ({
-          ...binding,
-          ...(binding.sourceField === undefined ? {} : {sourceField: cascade.parentTable === tableName && binding.sourceField === columnName
-            ? newColumnName
-            : binding.sourceField}),
-          targetField: cascade.childTable === tableName && binding.targetField === columnName
-            ? newColumnName
-            : binding.targetField,
-        })),
-      }))
-    }
-
-    this.replaceFromJson(snapshot, { commitHistory: true })
-    return this.getTableOrThrow(tableName)
+    return this.columnsDelegate.renameColumn(params)
   }
 
   /**
@@ -550,48 +488,7 @@ export class DataSetCrudTool {
    * @throws 当表或列不存在时抛错。
    */
   deleteColumn(params: DataSetCrudToolColumnSelectorParams): void {
-    const tableName = this.requireNonEmptyString(params.tableName, 'deleteColumn.tableName')
-    const columnName = this.requireNonEmptyString(params.columnName, 'deleteColumn.columnName')
-    const resourceRelation = (this.dataSet.resourceRelations ?? []).find((relation) => (
-      this.relationReferencesField(relation, tableName, columnName)
-    ))
-    if (resourceRelation !== undefined) {
-      throw new Error(`deleteColumn: ${tableName}.${columnName} is referenced by resourceRelations`)
-    }
-    const viewCascade = (this.dataSet.viewCascades ?? []).find((cascade) => (
-      cascade.kind === 'field'
-        ? (cascade.tableName === tableName && cascade.targetField === columnName)
-          || cascade.parents.some(parent => parent.tableName === tableName && (parent.field === columnName
-            || (parent.field === undefined && this.dataSet.getView(parent.tableName, parent.viewId)?.effectivePkFields.includes(columnName))))
-          || (cascade.optionsView.scope === undefined && cascade.optionsView.tableName === tableName && this.cascadeOptionsReferenceField(cascade, columnName))
-        : (cascade.parentTable === tableName && cascade.when?.some(condition => condition.field === columnName) === true)
-          || (cascade.parentTable === tableName
-          && cascade.inputBindings?.some(binding => binding.sourceField === columnName || binding.when?.field === columnName
-            || (binding.sourceField === undefined && this.dataSet.getView(cascade.parentTable, cascade.parentViewId)?.effectivePkFields.includes(columnName))) === true)
-          || (cascade.parentTable === tableName
-          && cascade.filterBindings.some(binding => binding.sourceField === columnName
-            || (binding.sourceField === undefined && this.dataSet.getView(cascade.parentTable, cascade.parentViewId)?.effectivePkFields.includes(columnName))))
-          || (cascade.childTable === tableName
-            && cascade.filterBindings.some(binding => binding.targetField === columnName))
-    ))
-    if (viewCascade !== undefined) {
-      throw new Error(`deleteColumn: ${tableName}.${columnName} is referenced by viewCascades`)
-    }
-    this.getTableOrThrow(tableName).removeColumn(columnName)
-    this._afterWrite()
-  }
-
-  private cascadeOptionsReferenceField(cascade: DataViewFieldCascade, field: string): boolean {
-    const view = this.dataSet.getView(cascade.optionsView.tableName, cascade.optionsView.viewId)
-    if (!view) throw new Error('FIELD_CASCADE_VIEW: 选项视图不存在')
-    const values = view.valueField ?? view.effectivePkFields
-    return view.labelField === field || (typeof values === 'string' ? values === field : values.includes(field))
-  }
-
-  private relationReferencesField(relation: DataResourceRelation, tableName: string, fieldName: string): boolean {
-    return ResourceRelationDefinition.referencesField({
-      expression: relation.filterExpression, parentTable: relation.parentTable, childTable: relation.childTable, tableName, fieldName,
-    })
+    this.columnsDelegate.deleteColumn(params)
   }
 
   /**
@@ -602,28 +499,7 @@ export class DataSetCrudTool {
    * @throws 当表已存在或配置非法时抛错。
    */
   createTable(options: DataSetCrudToolCreateTableOptions): DataTable {
-    const table = this.dataSet.addTable(options.tableName, options.columns)
-
-    this.applyTableSemanticMetadata(table, options)
-
-    if (options.api !== undefined) {
-      table.setApi(options.api)
-    }
-    if (options.crudConfig !== undefined) {
-      table.setCrudConfig(options.crudConfig)
-    }
-
-    if (options.views) {
-      for (const [viewId, viewConfig] of Object.entries(options.views)) {
-        const view = viewId === 'default'
-          ? this.getViewOrThrow(options.tableName, 'default')
-          : table.addView(viewId)
-        this.applyViewMetadata(table, view, viewConfig)
-      }
-    }
-
-    this._afterWrite()
-    return table
+    return this.tablesDelegate.createTable(options)
   }
 
   /**
@@ -636,41 +512,7 @@ export class DataSetCrudTool {
    * @throws 当表不存在或某项结构更新非法时抛错。
    */
   updateTable(params: DataSetCrudToolUpdateTableParams): DataTable {
-    const tableName = this.requireNonEmptyString(params.tableName, 'updateTable.tableName')
-    const table = this.getTableOrThrow(tableName)
-
-    // 结构变更优先执行，避免后续 rows / api / crudConfig 更新面对旧 schema。
-    if (params.columnsToAdd?.length) {
-      table.addColumns(params.columnsToAdd)
-    }
-    if (params.columnUpdates?.length) {
-      for (const entry of params.columnUpdates) {
-        table.updateColumn(entry.columnName, entry.updates)
-      }
-    }
-    if (params.columnsToRemove?.length) {
-      for (const columnName of params.columnsToRemove) {
-        table.removeColumn(columnName)
-      }
-    }
-    if (params.api !== undefined) {
-      table.setApi(params.api)
-    }
-    if (params.crudConfig !== undefined) {
-      if (params.crudConfig === null) {
-        table.clearCrudConfig()
-      } else {
-        table.setCrudConfig(params.crudConfig)
-      }
-    }
-    this.applyTableSemanticMetadata(table, params, true)
-    if (params.defaultRows !== undefined) {
-      table.rows = [...params.defaultRows]
-      table.getView('default')?.replaceRows([...params.defaultRows])
-    }
-
-    this._afterWrite()
-    return table
+    return this.tablesDelegate.updateTable(params)
   }
 
   /**
@@ -680,85 +522,7 @@ export class DataSetCrudTool {
    * @returns 重命名后的 DataTable。
    */
   renameTable(params: DataSetCrudToolRenameTableParams): DataTable {
-    const tableName = params.tableName.trim()
-    const newTableName = params.newTableName.trim()
-
-    if (!tableName) throw new Error('renameTable: tableName 不能为空')
-    if (!newTableName) throw new Error('renameTable: newTableName 不能为空')
-    if (tableName === newTableName) return this.getTableOrThrow(tableName)
-
-    const snapshot = deepClone(this.toJson())
-    const table = snapshot.tables[tableName]
-    if (!table) throw new Error(`renameTable: table ${tableName} 不存在`)
-    if (snapshot.tables[newTableName]) {
-      throw new Error(`renameTable: table ${newTableName} 已存在`)
-    }
-
-    const nextTables: Record<string, TableMetadata> = {}
-    for (const [key, value] of Object.entries(snapshot.tables)) {
-      if (key !== tableName) {
-        nextTables[key] = value
-        continue
-      }
-
-      const views: TableMetadata['views'] = {
-        default: { ...value.views.default, tableName: newTableName },
-      }
-      for (const [viewId, view] of Object.entries(value.views)) {
-        if (viewId === 'default') continue
-        views[viewId] = { ...view, tableName: newTableName }
-      }
-      nextTables[newTableName] = {
-        ...value,
-        tableName: newTableName,
-        views,
-      }
-    }
-    snapshot.tables = nextTables
-
-    if (snapshot.resourceRelations) {
-      snapshot.resourceRelations = snapshot.resourceRelations.map(relation => {
-        const filterExpression = ResourceRelationDefinition.renameTable({
-          expression: relation.filterExpression, parentTable: relation.parentTable, childTable: relation.childTable,
-          tableName, newTableName,
-        })
-        return {...relation,
-          ...(relation.parentTable === tableName ? {parentTable: newTableName} : {}),
-          ...(relation.childTable === tableName ? {childTable: newTableName} : {}),
-          filterExpression,
-        }
-      })
-    }
-
-    if (snapshot.viewCascades) {
-      snapshot.viewCascades = snapshot.viewCascades.map((cascade) => cascade.kind === 'field'
-        ? { ...cascade,
-          ...(cascade.tableName === tableName ? { tableName: newTableName } : {}),
-          parents: cascade.parents.map(parent => parent.tableName === tableName ? { ...parent, tableName: newTableName } : parent),
-          ...(cascade.optionsView.scope === undefined && cascade.optionsView.tableName === tableName ? {
-            optionsView: { ...cascade.optionsView, tableName: newTableName },
-          } : {}),
-        }
-        : { ...cascade,
-          ...(cascade.parentTable === tableName ? { parentTable: newTableName } : {}),
-          ...(cascade.childTable === tableName ? { childTable: newTableName } : {}),
-        })
-    }
-
-    const currentTablePositions = snapshot.layout?.tablePositions
-    const nextLayoutEntry = currentTablePositions?.[tableName]
-    if (nextLayoutEntry !== undefined && currentTablePositions !== undefined) {
-      const { [tableName]: _removedLayoutEntry, ...rest } = currentTablePositions
-      snapshot.layout = {
-        tablePositions: {
-          ...rest,
-          [newTableName]: nextLayoutEntry,
-        },
-      }
-    }
-
-    this.replaceFromJson(snapshot, { commitHistory: true })
-    return this.getTableOrThrow(newTableName)
+    return this.tablesDelegate.renameTable(params)
   }
 
   /**
@@ -769,8 +533,7 @@ export class DataSetCrudTool {
    * @throws 当表不存在，或仍被 resource relation / view cascade 引用时抛错。
    */
   deleteTable(tableNameOrParams: string | DataSetCrudToolTableNameParams): void {
-    this.dataSet.removeTable(this.normalizeTableNameArg(tableNameOrParams, 'deleteTable'))
-    this._afterWrite()
+    this.tablesDelegate.deleteTable(tableNameOrParams)
   }
 
   // ====================
@@ -786,7 +549,7 @@ export class DataSetCrudTool {
    * @throws 当表不存在时抛错。
    */
   listViews(tableNameOrParams: string | DataSetCrudToolTableNameParams): DataView[] {
-    return Object.values(this.getTableOrThrow(this.normalizeTableNameArg(tableNameOrParams, 'listViews')).views)
+    return this.viewsDelegate.listViews(tableNameOrParams)
   }
 
   /**
@@ -798,8 +561,7 @@ export class DataSetCrudTool {
    * @returns 视图实例；不存在时返回 undefined。
    */
   getView(params: DataSetCrudToolViewSelectorParams): DataView | undefined {
-    const tableName = this.requireNonEmptyString(params.tableName, 'getView.tableName')
-    return this.dataSet.getView(tableName, params.viewId ?? 'default')
+    return this.viewsDelegate.getView(params)
   }
 
   /**
@@ -813,19 +575,7 @@ export class DataSetCrudTool {
    * @throws 当表不存在，或试图创建 default 视图时抛错。
    */
   createView(params: DataSetCrudToolCreateViewParams): DataView {
-    const tableName = this.requireNonEmptyString(params.tableName, 'createView.tableName')
-    const viewId = this.requireNonEmptyString(params.viewId, 'createView.viewId')
-    // default 视图在建表时就存在，单独创建会破坏约定，因此强制改走 updateView。
-    if (viewId === 'default') {
-      throw new Error('Default view already exists, use updateView instead')
-    }
-    const table = this.getTableOrThrow(tableName)
-    const view = table.addView(viewId)
-    if (params.config) {
-      this.applyViewMetadata(table, view, params.config)
-    }
-    this._afterWrite()
-    return view
+    return this.viewsDelegate.createView(params)
   }
 
   /**
@@ -839,14 +589,7 @@ export class DataSetCrudTool {
    * @throws 当表或视图不存在时抛错。
    */
   updateView(params: DataSetCrudToolUpdateViewParams): DataView {
-    const tableName = this.requireNonEmptyString(params.tableName, 'updateView.tableName')
-    const viewId = params.viewId ?? 'default'
-    const updates = this.requireObjectArg(params.updates, 'updateView.updates')
-    const table = this.getTableOrThrow(tableName)
-    const view = this.getViewOrThrow(tableName, viewId)
-    this.applyViewMetadata(table, view, updates)
-    this._afterWrite()
-    return view
+    return this.viewsDelegate.updateView(params)
   }
 
   /**
@@ -858,20 +601,7 @@ export class DataSetCrudTool {
    * @throws 当表不存在，或试图删除 default 视图时抛错。
    */
   deleteView(params: DataSetCrudToolDeleteViewParams): void {
-    const tableName = this.requireNonEmptyString(params.tableName, 'deleteView.tableName')
-    const viewId = this.requireNonEmptyString(params.viewId, 'deleteView.viewId')
-    // default 视图是 DataTable 基础组成部分，不允许删除。
-    if (viewId === 'default') {
-      throw new Error('Default view cannot be deleted')
-    }
-    if ((this.dataSet.viewCascades ?? []).some(cascade => cascade.kind === 'field'
-      && ((cascade.tableName === tableName && cascade.viewId === viewId)
-        || (cascade.optionsView.scope === undefined && cascade.optionsView.tableName === tableName && cascade.optionsView.viewId === viewId)
-        || cascade.parents.some(parent => parent.tableName === tableName && parent.viewId === viewId)))) {
-      throw new Error(`deleteView: ${tableName}@${viewId} is referenced by viewCascades`)
-    }
-    this.getTableOrThrow(tableName).destroyView(viewId)
-    this._afterWrite()
+    this.viewsDelegate.deleteView(params)
   }
 
   /**
@@ -881,9 +611,7 @@ export class DataSetCrudTool {
    * @returns 聚合 key 到聚合配置的映射。
    */
   listAggregates(params: DataSetCrudToolViewSelectorParams): Record<string, AggregateColumnConfig> {
-    const tableName = this.requireNonEmptyString(params.tableName, 'listAggregates.tableName')
-    const view = this.getViewOrThrow(tableName, params.viewId ?? 'default')
-    return { ...view.aggregates }
+    return this.viewsDelegate.listAggregates(params)
   }
 
   /**
@@ -893,10 +621,7 @@ export class DataSetCrudTool {
    * @returns 命中的聚合配置；不存在时返回 undefined。
    */
   getAggregate(params: DataSetCrudToolAggregateSelectorParams): AggregateColumnConfig | undefined {
-    const tableName = this.requireNonEmptyString(params.tableName, 'getAggregate.tableName')
-    const key = this.requireNonEmptyString(params.key, 'getAggregate.key')
-    const view = this.getViewOrThrow(tableName, params.viewId ?? 'default')
-    return view.aggregates[key]
+    return this.viewsDelegate.getAggregate(params)
   }
 
   /**
@@ -905,15 +630,7 @@ export class DataSetCrudTool {
    * @param params 聚合创建参数。
    */
   addAggregate(params: DataSetCrudToolAddAggregateParams): void {
-    const tableName = this.requireNonEmptyString(params.tableName, 'addAggregate.tableName')
-    const key = this.requireNonEmptyString(params.key, 'addAggregate.key')
-    const config = this.requireObjectArg(params.config, 'addAggregate.config')
-    const view = this.getViewOrThrow(tableName, params.viewId ?? 'default')
-    if (view.aggregates[key] !== undefined) {
-      throw new Error(`Aggregate key "${key}" already exists`)
-    }
-    view.setAggregates({ ...view.aggregates, [key]: config })
-    this._afterWrite()
+    this.viewsDelegate.addAggregate(params)
   }
 
   /**
@@ -924,22 +641,7 @@ export class DataSetCrudTool {
   updateAggregate(
     params: DataSetCrudToolUpdateAggregateParams,
   ): void {
-    const tableName = this.requireNonEmptyString(params.tableName, 'updateAggregate.tableName')
-    const key = this.requireNonEmptyString(params.key, 'updateAggregate.key')
-    const updates = this.requireObjectArg(params.updates, 'updateAggregate.updates')
-    const view = this.getViewOrThrow(tableName, params.viewId ?? 'default')
-    const current = view.aggregates[key]
-    if (current === undefined) {
-      throw new Error(`Aggregate key "${key}" not found`)
-    }
-    view.setAggregates({
-      ...view.aggregates,
-      [key]: {
-        ...current,
-        ...updates,
-      },
-    })
-    this._afterWrite()
+    this.viewsDelegate.updateAggregate(params)
   }
 
   /**
@@ -948,15 +650,7 @@ export class DataSetCrudTool {
    * @param params 聚合删除参数。
    */
   removeAggregate(params: DataSetCrudToolAggregateSelectorParams): void {
-    const tableName = this.requireNonEmptyString(params.tableName, 'removeAggregate.tableName')
-    const key = this.requireNonEmptyString(params.key, 'removeAggregate.key')
-    const view = this.getViewOrThrow(tableName, params.viewId ?? 'default')
-    if (view.aggregates[key] === undefined) {
-      throw new Error(`Aggregate key "${key}" not found`)
-    }
-    const { [key]: _removedAggregate, ...nextAggregates } = view.aggregates
-    view.setAggregates(nextAggregates)
-    this._afterWrite()
+    this.viewsDelegate.removeAggregate(params)
   }
 
   /**
@@ -966,7 +660,7 @@ export class DataSetCrudTool {
    * @returns 字段计算表达式；未设置时返回 undefined。
    */
   getComputeExpression(params: DataSetCrudToolColumnSelectorParams): string | undefined {
-    return this.getColumn(params)?.computeExpression
+    return this.viewsDelegate.getComputeExpression(params)
   }
 
   /**
@@ -976,12 +670,7 @@ export class DataSetCrudTool {
    * @returns 更新后的 DataTable。
    */
   setComputeExpression(params: DataSetCrudToolSetComputeExpressionParams): DataTable {
-    const expression = this.requireNonEmptyString(params.expression, 'setComputeExpression.expression')
-    return this.updateColumn({
-      tableName: params.tableName,
-      columnName: params.columnName,
-      updates: { computeExpression: expression },
-    })
+    return this.viewsDelegate.setComputeExpression(params)
   }
 
   /**
@@ -991,18 +680,7 @@ export class DataSetCrudTool {
    * @returns 更新后的 DataTable。
    */
   clearComputeExpression(params: DataSetCrudToolColumnSelectorParams): DataTable {
-    const tableName = this.requireNonEmptyString(params.tableName, 'clearComputeExpression.tableName')
-    const columnName = this.requireNonEmptyString(params.columnName, 'clearComputeExpression.columnName')
-    const table = this.getTableOrThrow(tableName)
-    const column = this.getColumn({ tableName, columnName })
-    if (!column) {
-      throw new Error(`Column "${columnName}" not found in table "${tableName}"`)
-    }
-
-    const { computeExpression: _removedComputeExpression, ...nextColumn } = column
-    table.updateColumn(columnName, nextColumn)
-    this._afterWrite()
-    return table
+    return this.viewsDelegate.clearComputeExpression(params)
   }
 
   // ====================
@@ -1019,8 +697,7 @@ export class DataSetCrudTool {
    * @throws 当表或视图不存在时抛错。
    */
   listRows(params: DataSetCrudToolViewSelectorParams): DataRow[] {
-    const tableName = this.requireNonEmptyString(params.tableName, 'listRows.tableName')
-    return [...this.getViewOrThrow(tableName, params.viewId ?? 'default').rows]
+    return this.rowsDelegate.listRows(params)
   }
 
   /**
@@ -1034,11 +711,7 @@ export class DataSetCrudTool {
    * @throws 当表或视图不存在时抛错。
    */
   getRow(params: DataSetCrudToolRowSelectorParams): DataRow | undefined {
-    const tableName = this.requireNonEmptyString(params.tableName, 'getRow.tableName')
-    const viewId = params.viewId ?? 'default'
-    const view = this.getViewOrThrow(tableName, viewId)
-    // 行查找支持树形 children 递归扫描，避免调用方区分平铺表和树表。
-    return this.findRowById(view.rows, params.id, row => view.getPkKey(row))
+    return this.rowsDelegate.getRow(params)
   }
 
   /**
@@ -1052,15 +725,7 @@ export class DataSetCrudTool {
    * @throws 当表或视图不存在，或创建失败时抛错。
    */
   async createRow(params: DataSetCrudToolCreateRowParams): Promise<DataRow | CrudResult<DataRow>> {
-    const tableName = this.requireNonEmptyString(params.tableName, 'createRow.tableName')
-    const data = this.requireObjectArg(params.data, 'createRow.data')
-    const viewId = params.viewId ?? 'default'
-    const table = this.getTableOrThrow(tableName)
-    const view = this.getViewOrThrow(tableName, viewId)
-    const result = await this.addRowToView(view, data)
-    // 无远端 API 的 default view 同时承担 DataTable.rows 的静态源数据，需要双向保持一致。
-    this.syncInlineDefaultRows(table, viewId)
-    return result
+    return this.rowsDelegate.createRow(params)
   }
 
   /**
@@ -1072,18 +737,7 @@ export class DataSetCrudTool {
    * @param params 批量新增行参数。
    */
   async createRows(params: DataSetCrudToolCreateRowsParams): Promise<CrudResult<BatchResult>> {
-    const tableName = this.requireNonEmptyString(params.tableName, 'createRows.tableName')
-    const items = this.requireNonEmptyArray(params.items, 'createRows.items')
-    const viewId = params.viewId ?? 'default'
-    const table = this.getTableOrThrow(tableName)
-    const view = this.getViewOrThrow(tableName, viewId)
-    const hasFormalExplicitIdentity = view.requiresExplicitIdentitySubmission
-      && items.some(item => Object.hasOwn(item, view.primaryKey))
-    const result = this.shouldUseRemoteBatch(table, view) && !hasFormalExplicitIdentity
-      ? await view.crud.batchCreateRecords(items)
-      : await this.executeBatchLocal(items, item => this.addRowToView(view, item))
-    this.syncInlineDefaultRows(table, viewId)
-    return result
+    return this.rowsDelegate.createRows(params)
   }
 
   /**
@@ -1098,15 +752,7 @@ export class DataSetCrudTool {
    * @throws 当表或视图不存在，或更新失败时抛错。
    */
   async updateRow(params: DataSetCrudToolUpdateRowParams): Promise<boolean | CrudResult<DataRow>> {
-    const tableName = this.requireNonEmptyString(params.tableName, 'updateRow.tableName')
-    const data = this.requireObjectArg(params.data, 'updateRow.data')
-    const viewId = params.viewId ?? 'default'
-    const table = this.getTableOrThrow(tableName)
-    const view = this.getViewOrThrow(tableName, viewId)
-    const result = await view.editRowById(params.id, data)
-    // 仅同步内联 default view，避免误把远端视图状态反写成静态源数据。
-    this.syncInlineDefaultRows(table, viewId)
-    return result
+    return this.rowsDelegate.updateRow(params)
   }
 
   /**
@@ -1117,19 +763,7 @@ export class DataSetCrudTool {
    * @param params 批量更新行参数。
    */
   async updateRows(params: DataSetCrudToolUpdateRowsParams): Promise<CrudResult<BatchResult>> {
-    const tableName = this.requireNonEmptyString(params.tableName, 'updateRows.tableName')
-    const items = this.requireNonEmptyArray(params.items, 'updateRows.items')
-    const viewId = params.viewId ?? 'default'
-    const table = this.getTableOrThrow(tableName)
-    const view = this.getViewOrThrow(tableName, viewId)
-    const result = this.shouldUseRemoteBatch(table, view)
-      ? await view.crud.batchUpdateRecords(items.map((item) => ({
-        ...item.data,
-        [view.primaryKey]: item.id,
-      })))
-      : await this.executeBatchLocal(items, (item) => view.editRowById(item.id, item.data))
-    this.syncInlineDefaultRows(table, viewId)
-    return result
+    return this.rowsDelegate.updateRows(params)
   }
 
   /**
@@ -1143,13 +777,7 @@ export class DataSetCrudTool {
    * @throws 当表或视图不存在，或删除失败时抛错。
    */
   async deleteRow(params: DataSetCrudToolRowSelectorParams): Promise<boolean | CrudResult<boolean>> {
-    const tableName = this.requireNonEmptyString(params.tableName, 'deleteRow.tableName')
-    const viewId = params.viewId ?? 'default'
-    const table = this.getTableOrThrow(tableName)
-    const view = this.getViewOrThrow(tableName, viewId)
-    const result = await view.removeRow(params.id)
-    this.syncInlineDefaultRows(table, viewId)
-    return result
+    return this.rowsDelegate.deleteRow(params)
   }
 
   /**
@@ -1158,16 +786,7 @@ export class DataSetCrudTool {
    * @param params 批量删除行参数。
    */
   async deleteRows(params: DataSetCrudToolDeleteRowsParams): Promise<CrudResult<BatchResult>> {
-    const tableName = this.requireNonEmptyString(params.tableName, 'deleteRows.tableName')
-    const ids = this.requireNonEmptyArray(params.ids, 'deleteRows.ids')
-    const viewId = params.viewId ?? 'default'
-    const table = this.getTableOrThrow(tableName)
-    const view = this.getViewOrThrow(tableName, viewId)
-    const result = this.shouldUseRemoteBatch(table, view)
-      ? await view.crud.batchDeleteRecords(ids)
-      : await this.executeBatchLocal(ids, (id) => view.removeRow(id))
-    this.syncInlineDefaultRows(table, viewId)
-    return result
+    return this.rowsDelegate.deleteRows(params)
   }
 
   // ====================
@@ -1181,11 +800,7 @@ export class DataSetCrudTool {
    * @returns 关系列表。
    */
   listResourceRelations(filter?: Partial<Pick<DataResourceRelation, 'parentTable' | 'childTable'>>): DataResourceRelation[] {
-    return (this.dataSet.resourceRelations ?? []).filter((relation) => {
-      if (filter?.parentTable !== undefined && relation.parentTable !== filter.parentTable) return false
-      if (filter?.childTable !== undefined && relation.childTable !== filter.childTable) return false
-      return true
-    })
+    return this.relationsDelegate.listResourceRelations(filter)
   }
 
   /**
@@ -1196,23 +811,7 @@ export class DataSetCrudTool {
    * @throws 当 selector 命中多条关系且未通过 relationId 消歧时抛错。
    */
   getResourceRelation(selector: ResourceRelationSelector): DataResourceRelation | undefined {
-    const matches = (this.dataSet.resourceRelations ?? []).filter((relation) => {
-      if (relation.parentTable !== selector.parentTable || relation.childTable !== selector.childTable) return false
-      if (selector.relationId !== undefined && relation.relationId !== selector.relationId) return false
-      if (selector.parentField !== undefined && !ResourceRelationDefinition.referencesField({
-        expression: relation.filterExpression, parentTable: relation.parentTable, childTable: relation.childTable,
-        tableName: relation.parentTable, fieldName: selector.parentField,
-      })) return false
-      if (selector.childField !== undefined && !ResourceRelationDefinition.referencesField({
-        expression: relation.filterExpression, parentTable: relation.parentTable, childTable: relation.childTable,
-        tableName: relation.childTable, fieldName: selector.childField,
-      })) return false
-      return true
-    })
-    if (matches.length > 1) {
-      throw new Error(`Relation ${selector.parentTable}→${selector.childTable} is ambiguous, specify relationId`)
-    }
-    return matches[0]
+    return this.relationsDelegate.getResourceRelation(selector)
   }
 
   /**
@@ -1223,9 +822,7 @@ export class DataSetCrudTool {
    * @throws 当父表、子表、字段不存在或关系重复时抛错。
    */
   createResourceRelation(params: DataResourceRelationInput): DataResourceRelation {
-    const relation = this.dataSet.addResourceRelation(params)
-    this._afterWrite()
-    return relation
+    return this.relationsDelegate.createResourceRelation(params)
   }
 
   /**
@@ -1238,10 +835,7 @@ export class DataSetCrudTool {
    * @throws 当关系不存在、选择器不唯一或更新后关系非法时抛错。
    */
   updateResourceRelation(params: DataSetCrudToolUpdateResourceRelationParams): DataResourceRelation {
-    const updates = this.requireObjectArg(params.updates, 'updateResourceRelation.updates')
-    const result = this.dataSet.updateResourceRelation(params.selector, updates)
-    this._afterWrite()
-    return result
+    return this.relationsDelegate.updateResourceRelation(params)
   }
 
   /**
@@ -1251,8 +845,7 @@ export class DataSetCrudTool {
    * @throws 当关系不存在，或定位到多条关系时抛错。
    */
   deleteResourceRelation(selector: ResourceRelationSelector): void {
-    this.dataSet.removeResourceRelation(selector)
-    this._afterWrite()
+    this.relationsDelegate.deleteResourceRelation(selector)
   }
 
   // ====================
@@ -1266,16 +859,7 @@ export class DataSetCrudTool {
    * @returns 级联列表。
    */
   listCascades(filter?: DataSetCrudToolCascadeFilter): DataViewCascade[] {
-    return (this.dataSet.viewCascades ?? []).filter(cascade => {
-      if (filter?.kind !== undefined && (cascade.kind ?? 'query') !== filter.kind) return false
-      if (cascade.kind === 'field') {
-        return (filter?.parentTable === undefined || cascade.parents.some(parent => parent.tableName === filter.parentTable))
-          && (filter?.childTable === undefined || (cascade.optionsView.scope === undefined && cascade.optionsView.tableName === filter.childTable))
-      }
-      if (filter?.parentTable !== undefined && cascade.parentTable !== filter.parentTable) return false
-      if (filter?.childTable !== undefined && cascade.childTable !== filter.childTable) return false
-      return true
-    })
+    return this.relationsDelegate.listCascades(filter)
   }
 
   /**
@@ -1285,7 +869,7 @@ export class DataSetCrudTool {
    * @returns 命中的级联；不存在时返回 undefined。
    */
   getCascade(params: DataViewCascadeSelector): DataViewCascade | undefined {
-    return this.dataSet.getCascade(params)
+    return this.relationsDelegate.getCascade(params)
   }
 
   /**
@@ -1296,10 +880,7 @@ export class DataSetCrudTool {
    * @throws 当级联引用非法时抛错。
    */
   createCascade(params: DataSetCrudToolCreateCascadeParams): DataViewCascade {
-    const cascadeInput = this.requireObjectArg(params.cascade, 'createCascade.cascade')
-    const cascade = this.dataSet.addCascade(cascadeInput)
-    this._afterWrite()
-    return cascade
+    return this.relationsDelegate.createCascade(params)
   }
 
   /**
@@ -1310,10 +891,7 @@ export class DataSetCrudTool {
    * @throws 当级联不存在或更新目标非法时抛错。
    */
   updateCascade(params: DataSetCrudToolUpdateCascadeParams): DataViewCascade {
-    const {updates, ...selector} = params
-    const result = this.dataSet.updateCascade(selector, updates)
-    this._afterWrite()
-    return result
+    return this.relationsDelegate.updateCascade(params)
   }
 
   /**
@@ -1323,8 +901,7 @@ export class DataSetCrudTool {
    * @throws 当级联不存在时抛错。
    */
   deleteCascade(params: DataViewCascadeSelector): void {
-    this.dataSet.removeCascade(params)
-    this._afterWrite()
+    this.relationsDelegate.deleteCascade(params)
   }
 
   // ====================
@@ -1409,147 +986,5 @@ export class DataSetCrudTool {
       }
     }
     view.applyViewConfig(metadata)
-  }
-
-  /**
-   * 将 default 视图的当前行集同步回 DataTable.rows。
-   * 仅内联数据模式需要这样做；远端 API 模式下不应回写静态 rows。
-   *
-   * @param table 数据表。
-   * @param viewId 当前操作的视图 ID。
-   */
-  private syncInlineDefaultRows(table: DataTable, viewId: string): void {
-    if (viewId !== 'default' || table.api !== undefined) return
-    const defaultView = table.getView('default')
-    table.rows = [...(defaultView?.rows ?? [])]
-  }
-
-  private shouldUseRemoteBatch(table: DataTable, view: DataView): boolean {
-    return table.api !== undefined && view.commitMode === 'immediate'
-  }
-
-  /** 显式正式主键只通过当前正式查询owner的独立身份入口提交；本地/命令视图保留原 addRow 合同。 */
-  private addRowToView(view: DataView, data: DataRow): Promise<DataRow | CrudResult<DataRow>> {
-    if (!view.requiresExplicitIdentitySubmission || !Object.hasOwn(data, view.primaryKey)) return view.addRow(data)
-    if (!view.supportsExplicitIdentityCreate) return view.addRow(data)
-    const field = view.primaryKey
-    const value = data[field]
-    if ((typeof value !== 'string' && typeof value !== 'number')
-      || (typeof value === 'string' && value.trim().length === 0)
-      || (typeof value === 'number' && !Number.isFinite(value))) {
-      throw new Error(`DATA_SET_CRUD_IDENTITY: ${field} 必须是非空字符串或有限数字`)
-    }
-    const ordinary = Object.fromEntries(Object.entries(data).filter(([name]) => name !== field))
-    return view.addRowWithIdentity({field, value}, ordinary)
-  }
-
-  private async executeBatchLocal<T>(
-    items: T[],
-    executor: (item: T) => Promise<unknown>,
-  ): Promise<CrudResult<BatchResult>> {
-    const results: CrudResult[] = []
-    for (const item of items) {
-      try {
-        const result = await executor(item)
-        if (result === false) {
-          results.push({ success: false, message: `Item "${String(item)}" not found` })
-        } else {
-          results.push(this.toCrudResult(result, true))
-        }
-      } catch (error) {
-        results.push(this.toCrudResult(error, false))
-      }
-    }
-    return this.toBatchCrudResult(results)
-  }
-
-  private toCrudResult(result: unknown, defaultSuccess: boolean): CrudResult {
-    if (isCrudResult(result)) {
-      return result
-    }
-
-    if (result instanceof Error) {
-      return {
-        success: false,
-        error: result,
-        message: result.message,
-      }
-    }
-
-    return {
-      success: defaultSuccess,
-      ...(result !== undefined ? { data: result } : {}),
-    }
-  }
-
-  private toBatchCrudResult(results: CrudResult[]): CrudResult<BatchResult> {
-    const errors = results
-      .map((result) => result.error)
-      .filter((error): error is Error => error instanceof Error)
-    const failureCount = results.filter((result) => result.success === false).length
-
-    return {
-      success: true,
-      data: {
-        successCount: results.length - failureCount,
-        failureCount,
-        results,
-        errors,
-      },
-      ...(failureCount > 0 ? { message: `Batch completed with ${failureCount} failure(s)` } : {}),
-    }
-  }
-
-
-  /**
-   * 给数据表写入资源语义元数据。
-   *
-   * 这些字段只描述“资源身份”和“业务角色”，不参与运行时行为判断。
-   */
-  private applyTableSemanticMetadata(
-    table: DataTable,
-    metadata: Pick<DataSetCrudToolUpdateTableOptions, 'resourceType' | 'resourceId' | 'businessCategory'>,
-    allowNull = false,
-  ): void {
-    if (metadata.resourceType !== undefined) {
-      if (allowNull && metadata.resourceType === null) delete table.resourceType
-      else if (metadata.resourceType !== null) table.resourceType = metadata.resourceType
-    }
-    if (metadata.resourceId !== undefined) {
-      if (allowNull && metadata.resourceId === null) delete table.resourceId
-      else if (metadata.resourceId !== null) table.resourceId = metadata.resourceId
-    }
-    if (metadata.businessCategory !== undefined) {
-      if (allowNull && metadata.businessCategory === null) delete table.businessCategory
-      else if (metadata.businessCategory !== null) table.businessCategory = metadata.businessCategory
-    }
-  }
-
-  /**
-   * 按主键在 rows 中查找单条记录。
-   * 支持递归扫描树形 children 节点。
-   *
-   * @param rows 起始行集合。
-   * @param id 主键值。
-   * @param getPkKey 从单行数据中提取主键值的函数。
-   * @returns 命中的行；不存在时返回 undefined。
-   */
-  private findRowById(
-    rows: readonly DataRow[],
-    id: string | number,
-    getPkKey: (row: DataRow) => string | number | undefined,
-  ): DataRow | undefined {
-    // 使用显式队列遍历 children，避免树形结构场景遗漏深层节点。
-    const stack = [...rows]
-    while (stack.length > 0) {
-      const row = stack.shift()
-      if (!row) continue
-      if (getPkKey(row) === id) return row
-      const children = row['children']
-      if (Array.isArray(children)) {
-        stack.unshift(...children.filter(isDataRow))
-      }
-    }
-    return undefined
   }
 }

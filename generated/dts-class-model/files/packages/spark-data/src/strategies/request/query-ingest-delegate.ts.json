@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/request/query-ingest-delegate",
+    "sourcePath": "packages/spark-data/src/strategies/request/query-ingest-delegate.ts",
+    "sourceFile": "packages/spark-data/src/strategies/request/query-ingest-delegate.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/request/query-ingest-delegate",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/request/query-ingest-delegate\n职责：校验并接纳 owner 返回的查询结果：登记结果、刷新身份、原行并替换视图行，失败时原样恢复。\n边界：无状态；结果与登记归 DataView，只经 QueryRequestHost 的三个窄写入方法接纳、恢复与结束摄取。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "QueryIngestDelegate"
+    ]
+  },
+  "$defs": {
+    "QueryIngestDelegate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "QueryIngestDelegate",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "$ref": "query-request-host.ts.json#/$defs/QueryRequestHost"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.ingestQueryResult.params": {
+          "type": "object",
+          "properties": {
+            "context": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
+            },
+            "refreshIdentity": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.ingestQueryResult.return": true
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T02:59:44.901Z",
+  "models": {
+    "QueryIngestDelegate": {
+      "name": "QueryIngestDelegate",
+      "jsdoc": "查询结果摄取委托；不含状态。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(host: QueryRequestHost)",
+          "parameters": [
+            {
+              "name": "host",
+              "type": {
+                "type": "reference",
+                "name": "QueryRequestHost",
+                "sourcePath": "packages/spark-data/src/strategies/request/query-request-host.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "methods": [
+            {
+              "name": "ingestQueryResult",
+              "parameters": [
+                {
+                  "name": "context",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQueryResult",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                },
+                {
+                  "name": "refreshIdentity",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

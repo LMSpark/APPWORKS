@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/request/query-refresh-delegate",
+    "sourcePath": "packages/spark-data/src/strategies/request/query-refresh-delegate.ts",
+    "sourceFile": "packages/spark-data/src/strategies/request/query-refresh-delegate.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/request/query-refresh-delegate",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/request/query-refresh-delegate\n职责：沿原查询链刷新视图，并在有未保存修改、未确认提交或在途操作时合并延期、处理结束后自动执行一次；独占延期刷新登记。\n边界：不持有请求代次与结果；读取与窄写入均经 QueryRequestHost。刷新与读取沿 DataView 的公开成员，监视它们的调用方仍然生效。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "QueryRefreshDelegate"
+    ]
+  },
+  "$defs": {
+    "QueryRefreshDelegate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "QueryRefreshDelegate",
+      "properties": {
+        "refreshPending": {
+          "type": "boolean"
+        },
+        "clearRefreshRequest": {
+          "type": "object",
+          "title": "() => void"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "$ref": "query-request-host.ts.json#/$defs/QueryRequestHost"
+            },
+            "scope": {
+              "$ref": "query-scope-delegate.ts.json#/$defs/QueryScopeDelegate"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.refresh.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.refresh.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.reloadQuery.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.reloadQuery.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.prepareQueryReload.params": {
+          "type": "object",
+          "properties": {
+            "invalidateCache": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.prepareQueryReload.return": {
+          "type": "number"
+        },
+        "method.requestRefresh.params": {
+          "type": "object",
+          "properties": {
+            "defer": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.requestRefresh.return": {
+          "type": "object",
+          "title": "Promise<DataViewRefreshResult>"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T03:00:24.648Z",
+  "models": {
+    "QueryRefreshDelegate": {
+      "name": "QueryRefreshDelegate",
+      "jsdoc": "查询刷新调度委托；独占延期刷新登记与微任务排队标志。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(host: QueryRequestHost, scope: QueryScopeDelegate)",
+          "parameters": [
+            {
+              "name": "host",
+              "type": {
+                "type": "reference",
+                "name": "QueryRequestHost",
+                "sourcePath": "packages/spark-data/src/strategies/request/query-request-host.ts"
+              }
+            },
+            {
+              "name": "scope",
+              "type": {
+                "type": "reference",
+                "name": "QueryScopeDelegate",
+                "sourcePath": "packages/spark-data/src/strategies/request/query-scope-delegate.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "attributes": [
+            {
+              "name": "refreshPending",
+              "jsdoc": "是否存在等待本视图编辑、提交或查询结束的刷新请求；仅为运行状态，不序列化。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "clearRefreshRequest",
+              "jsdoc": "取消延期刷新登记并解除全部事件监听；视图销毁时由 DataView.destroy 调用。",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "refresh",
+              "jsdoc": "拒绝覆盖未保存变更或未确认提交的原查询；通过检查后置 Idle 并按当前视图输入重新查询。\n使用当前queryConfig，不在调用点维护另一份查询模式。",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "reloadQuery",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "prepareQueryReload",
+              "parameters": [
+                {
+                  "name": "invalidateCache",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "number"
+              }
+            },
+            {
+              "name": "requestRefresh",
+              "jsdoc": "请求沿当前视图的原查询链刷新；有未保存修改、未确认提交或在途操作时合并延期，处理结束后自动执行一次。\n延期请求在配置、输入、模型身份变化或销毁后取消；不取消用户编辑、不重放写入，查询失败不自动重试。\n显式证据读取可传 defer=false。受阻时立即失败，保留已有延期请求，不登记本次请求。\n@returns 本次刷新已读、延期、失败或失效。延期登记返回 success=true，后续异步失败由 requestState 和 loadingError 报告。",
+              "parameterStyle": "named",
+              "parameters": [
+                {
+                  "name": "{ defer }",
+                  "type": {
+                    "type": "reference",
+                    "name": "Readonly",
+                    "typeArguments": [
+                      {
+                        "type": "unknown",
+                        "name": "{\n        defer?: boolean;\n    }"
+                      }
+                    ]
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "DataViewRefreshResult",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

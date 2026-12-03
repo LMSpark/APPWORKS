@@ -1,0 +1,341 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/dataset/dataset-save-verification-delegate",
+    "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-save-verification-delegate.ts",
+    "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-verification-delegate.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/dataset/dataset-save-verification-delegate",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset/dataset-save-verification-delegate\n职责：未确认提交的核验与回执通知——原批次未知项的只读核验、核验后读取、已释放视图的派发结算、批次内外未确认保存的核验、放弃与丢弃重载。\n边界：只回读、不重放写入；日志与派发所有权由共享的 DataSetSaveState 持有；续办未完成阶段归 DataSetSaveExecutionDelegate。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "DataSetSaveVerificationDelegateOptions",
+      "DataSetSaveVerificationDelegate"
+    ]
+  },
+  "$defs": {
+    "DataSetSaveVerificationDelegateOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetSaveVerificationDelegateOptions",
+      "properties": {
+        "host": {
+          "$ref": "dataset-save-host.ts.json#/$defs/DataSetSaveHost"
+        },
+        "state": {
+          "$ref": "dataset-save-state.ts.json#/$defs/DataSetSaveState"
+        },
+        "journal": {
+          "$ref": "dataset-save-journal-delegate.ts.json#/$defs/DataSetSaveJournalDelegate"
+        },
+        "scope": {
+          "$ref": "dataset-save-scope-delegate.ts.json#/$defs/DataSetSaveScopeDelegate"
+        }
+      },
+      "required": [
+        "host",
+        "state",
+        "journal",
+        "scope"
+      ],
+      "additionalProperties": false
+    },
+    "DataSetSaveVerificationDelegate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetSaveVerificationDelegate",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "$ref": "#/$defs/DataSetSaveVerificationDelegateOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.settleConfirmedDetachedSaves.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.settleConfirmedDetachedSaves.return": {
+          "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
+        },
+        "method.verifySaveJournal.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.verifySaveJournal.return": {
+          "type": "object",
+          "title": "Promise<DataSetSaveJournal>"
+        },
+        "method.verifySaveJournalAndRead.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournalReadOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.verifySaveJournalAndRead.return": {
+          "type": "object",
+          "title": "Promise<DataSetSaveJournalReadResult>"
+        },
+        "method.notifyPartialSave.params": {
+          "type": "object",
+          "properties": {
+            "journal": {
+              "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalRecord"
+            },
+            "execution": {
+              "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveExecution"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.notifyPartialSave.return": true,
+        "method.resolveUnconfirmedSaves.params": {
+          "type": "object",
+          "properties": {
+            "selected": {
+              "type": "array",
+              "items": {
+                "$ref": "../../data-view.ts.json#/$defs/DataView"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.resolveUnconfirmedSaves.return": {
+          "type": "object",
+          "title": "Promise<DataSetSaveResolution>"
+        },
+        "method.abandonUnconfirmedSaves.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.abandonUnconfirmedSaves.return": true,
+        "method.discardAndReload.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetDiscardAndReloadOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.discardAndReload.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T02:05:09.368Z",
+  "models": {
+    "DataSetSaveVerificationDelegateOptions": {
+      "name": "DataSetSaveVerificationDelegateOptions",
+      "jsdoc": "构造核验委托所需的协作者。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    host: DataSetSaveHost;\n    state: DataSetSaveState;\n    journal: DataSetSaveJournalDelegate;\n    scope: DataSetSaveScopeDelegate;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    host: DataSetSaveHost;\n    state: DataSetSaveState;\n    journal: DataSetSaveJournalDelegate;\n    scope: DataSetSaveScopeDelegate;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "host",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "state",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "journal",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "scope",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataSetSaveVerificationDelegate": {
+      "name": "DataSetSaveVerificationDelegate",
+      "jsdoc": "保存核验委托。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(options: DataSetSaveVerificationDelegateOptions)",
+          "parameters": [
+            {
+              "name": "options",
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveVerificationDelegateOptions",
+                "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-save-verification-delegate.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "methods": [
+            {
+              "name": "settleConfirmedDetachedSaves",
+              "jsdoc": "消费资源层已确认的原派发对象。只结算已释放视图，不调来源或重发。",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveJournal",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "verifySaveJournal",
+              "jsdoc": "Verify only the original unknown captures and retain the first error for UI diagnosis.",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "DataSetSaveJournal",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "verifySaveJournalAndRead",
+              "jsdoc": "按原批次核验指定实例持有的回执。批次结算后独立读取指定视图，不重发写入。\n读取失效、延期、失败或草稿清理失败均保留已取得的回执。",
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetSaveJournalReadOptions",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "DataSetSaveJournalReadResult",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "notifyPartialSave",
+              "parameters": [
+                {
+                  "name": "journal",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetSaveJournalRecord",
+                    "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
+                  }
+                },
+                {
+                  "name": "execution",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetSaveExecution",
+                    "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "resolveUnconfirmedSaves",
+              "jsdoc": "经原保存入口核验本实例在选择范围内的未确认提交（执行器只回读、不重放）。\n按视图报告已接纳、来源证实未生效或仍未知，保留原批次；partial不能解释为整体未生效。\n未知结果携带原错误并保留捕获，新编辑和未派发来源不参与本次核验。\n@param selected 由本 DataSet 持有的原视图实例。省略时核验本实例全部待核验视图。",
+              "parameters": [
+                {
+                  "name": "selected",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly DataView[]"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "DataSetSaveResolution",
+                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "abandonUnconfirmedSaves",
+              "jsdoc": "调用方已自行回读比对时，明确放弃本实例未确认提交的核验；不撤销服务端写入，不丢弃草稿。\n执行器不支持放弃的视图（如文件资源）保持待核验，仍经原保存入口核验。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "discardAndReload",
+              "jsdoc": "明确丢弃指定视图的本地修改并放弃其未确认提交核验，再按给定顺序重新查询；不撤销服务端可能已生效的写入。\n查询级联子视图应一并列出，父视图在前。",
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetDiscardAndReloadOptions",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

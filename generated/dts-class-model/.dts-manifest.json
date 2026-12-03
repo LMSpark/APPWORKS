@@ -1392,7 +1392,7 @@
       "sourceFile": "packages/spark-component/src/components/containers/filter/expression/FilterExpressionEditor/FilterExpressionEditor.vue",
       "shardFile": "files/packages/spark-component/src/components/containers/filter/expression/FilterExpressionEditor/FilterExpressionEditor.vue.json",
       "sourceModifiedAt": "2026-11-20T20:59:31.627Z",
-      "declarationFingerprint": "c09e45e5bd4c0047983f8d8d973e2c836b2c7261e7e44df8c6964b04fdf6b733"
+      "declarationFingerprint": "91c21c1b87dcedd478a7ce4170eac24c08ccf1304f7d84d2aa818b01fcff6c3c"
     },
     "packages/spark-component/src/components/containers/filter/expression/FilterExpressionGroup/FilterExpressionGroup.props.ts": {
       "sourceFile": "packages/spark-component/src/components/containers/filter/expression/FilterExpressionGroup/FilterExpressionGroup.props.ts",
@@ -3461,8 +3461,8 @@
     "packages/spark-data/src/data-view.ts": {
       "sourceFile": "packages/spark-data/src/data-view.ts",
       "shardFile": "files/packages/spark-data/src/data-view.ts.json",
-      "sourceModifiedAt": "2026-12-02T23:55:14.001Z",
-      "declarationFingerprint": "e8ae9d6c1bcfb8f9820c0feee2fec7d5f5cb02efcb5d8b07c612c9ac875837a0"
+      "sourceModifiedAt": "2026-12-03T03:09:51.999Z",
+      "declarationFingerprint": "54ca10cbf17ab4b4e27ea65f91b883aa4f2daa4166557c862058829040209dfd"
     },
     "packages/spark-data/src/dataset-config-from-json.ts": {
       "sourceFile": "packages/spark-data/src/dataset-config-from-json.ts",
@@ -3485,8 +3485,8 @@
     "packages/spark-data/src/dataset-crud-tool.ts": {
       "sourceFile": "packages/spark-data/src/dataset-crud-tool.ts",
       "shardFile": "files/packages/spark-data/src/dataset-crud-tool.ts.json",
-      "sourceModifiedAt": "2026-12-02T16:57:49.995Z",
-      "declarationFingerprint": "6c43fd4e72901a069a38e2bb0cd70c1d8529f072e6bbcaf4e5a1e4de31febb0b"
+      "sourceModifiedAt": "2026-12-03T01:04:47.808Z",
+      "declarationFingerprint": "5cb3c0a7fbbb86d158753764c3d3d36be6a5175660ca3ca3e866bfcbe377213a"
     },
     "packages/spark-data/src/dataset-history.ts": {
       "sourceFile": "packages/spark-data/src/dataset-history.ts",
@@ -3509,8 +3509,8 @@
     "packages/spark-data/src/dataset.ts": {
       "sourceFile": "packages/spark-data/src/dataset.ts",
       "shardFile": "files/packages/spark-data/src/dataset.ts.json",
-      "sourceModifiedAt": "2026-12-02T16:58:21.322Z",
-      "declarationFingerprint": "b426d3aafd40a116978d25ad4c762728c957afb42a8aa2c66cd48f07b1aab35c"
+      "sourceModifiedAt": "2026-12-03T02:05:22.046Z",
+      "declarationFingerprint": "5addcc07cddfdd6265222aa4f46161db702cd6e4bf04a0efae14d0e1a4672059"
     },
     "packages/spark-data/src/index.ts": {
       "sourceFile": "packages/spark-data/src/index.ts",
@@ -3926,6 +3926,36 @@
       "sourceModifiedAt": "2026-11-20T20:59:32.048Z",
       "declarationFingerprint": "ab06f194d50b9e410fc93eeb4427a48f42d054be8e6b65142ee4c8b17c1e0d3a"
     },
+    "packages/spark-data/src/strategies/crud-tool/crud-tool-columns-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/crud-tool/crud-tool-columns-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/crud-tool/crud-tool-columns-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T01:06:40.510Z",
+      "declarationFingerprint": "b7bd7bdbdbe50cb62165c0475736ff022449ff106aba4d5ac3869c18bfd97868"
+    },
+    "packages/spark-data/src/strategies/crud-tool/crud-tool-relations-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/crud-tool/crud-tool-relations-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/crud-tool/crud-tool-relations-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T01:04:11.031Z",
+      "declarationFingerprint": "898ec3bda8c24db7322c7e2c48ee6589a6b9ae4a0fb6603192f892e923f901d0"
+    },
+    "packages/spark-data/src/strategies/crud-tool/crud-tool-rows-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/crud-tool/crud-tool-rows-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/crud-tool/crud-tool-rows-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T01:06:40.746Z",
+      "declarationFingerprint": "af215b1bf3c61fa23d43603d485bec7779c5ec6a2ad704e117888c2a7290a586"
+    },
+    "packages/spark-data/src/strategies/crud-tool/crud-tool-tables-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/crud-tool/crud-tool-tables-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/crud-tool/crud-tool-tables-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T01:06:40.666Z",
+      "declarationFingerprint": "10a6445e6b2bd9e56c8c0e3148ae12420743249b3c9e2c4265f62c5d0dd4b9e9"
+    },
+    "packages/spark-data/src/strategies/crud-tool/crud-tool-views-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/crud-tool/crud-tool-views-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/crud-tool/crud-tool-views-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T01:06:40.664Z",
+      "declarationFingerprint": "17ec9a450b849425c6b7784f99a747f0d25328c3e8662c52e8041bd7f0c449e8"
+    },
     "packages/spark-data/src/strategies/crud/crud-delegate.ts": {
       "sourceFile": "packages/spark-data/src/strategies/crud/crud-delegate.ts",
       "shardFile": "files/packages/spark-data/src/strategies/crud/crud-delegate.ts.json",
@@ -3955,6 +3985,96 @@
       "shardFile": "files/packages/spark-data/src/strategies/crud/types.ts.json",
       "sourceModifiedAt": "2026-11-20T20:59:32.052Z",
       "declarationFingerprint": "f506ffb53d6840ab0bf76ff71276f149ceaeba2f85a459b0faf443f5145a316d"
+    },
+    "packages/spark-data/src/strategies/dataset/dataset-link-definition-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-link-definition-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/dataset/dataset-link-definition-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T01:16:38.134Z",
+      "declarationFingerprint": "8b484a303e76128c1c104f24370a1404b3c6eb4f3e0e4d623317f566c14ec404"
+    },
+    "packages/spark-data/src/strategies/dataset/dataset-link-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-link-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/dataset/dataset-link-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T01:16:44.913Z",
+      "declarationFingerprint": "c374cdb7e56dc2cbcf6b098025e2074144f07a6f4162ca984c9153d032a538aa"
+    },
+    "packages/spark-data/src/strategies/dataset/dataset-link-host.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-link-host.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/dataset/dataset-link-host.ts.json",
+      "sourceModifiedAt": "2026-12-03T01:15:25.002Z",
+      "declarationFingerprint": "50ef8666ad0418984f527cfe7354b917953852c4295be76c3ca2670e3e8ddf9d"
+    },
+    "packages/spark-data/src/strategies/dataset/dataset-link-index-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-link-index-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/dataset/dataset-link-index-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T01:16:07.603Z",
+      "declarationFingerprint": "e827a46dc27e84af332673d406deb16df0ec5c8969ffe58f7cdfc554d5608fd6"
+    },
+    "packages/spark-data/src/strategies/dataset/dataset-link-state.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-link-state.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/dataset/dataset-link-state.ts.json",
+      "sourceModifiedAt": "2026-12-03T01:15:59.085Z",
+      "declarationFingerprint": "b5b50d67deafdde14dd47d2f5fdb187921d8d4a7478a53e5d3ca81dd868d9f8b"
+    },
+    "packages/spark-data/src/strategies/dataset/dataset-save-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/dataset/dataset-save-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T01:27:01.744Z",
+      "declarationFingerprint": "43ed8a1785ea84a360fe33a63fb5a52425dbd2b06baf8defe256221be2e823b0"
+    },
+    "packages/spark-data/src/strategies/dataset/dataset-save-execution-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-execution-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/dataset/dataset-save-execution-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T02:05:09.372Z",
+      "declarationFingerprint": "488bd26b9204c1f4077faf0134cbb444ed6f779c6ed0f94856813d6e74c0711a"
+    },
+    "packages/spark-data/src/strategies/dataset/dataset-save-host.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-host.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/dataset/dataset-save-host.ts.json",
+      "sourceModifiedAt": "2026-12-03T02:05:20.086Z",
+      "declarationFingerprint": "73909da4cdf474112f34e0bad95cbec8009f30d0e9234c7b32d00e2138a76f02"
+    },
+    "packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T02:05:09.359Z",
+      "declarationFingerprint": "a8044bb24c539ef30c02fe7e9996852d77b1c202225f76d55a8a3b094373ade6"
+    },
+    "packages/spark-data/src/strategies/dataset/dataset-save-scope-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-scope-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/dataset/dataset-save-scope-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T01:33:26.528Z",
+      "declarationFingerprint": "4922f3987ee9461789814b76a9f6fa1eb7f5f423706af90b25fee82f9ae10d4f"
+    },
+    "packages/spark-data/src/strategies/dataset/dataset-save-state.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-state.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/dataset/dataset-save-state.ts.json",
+      "sourceModifiedAt": "2026-12-03T01:25:50.431Z",
+      "declarationFingerprint": "e57e8deeffa1fada9253ad96fc96a15c1b6ec49c06ce007634975dfc0d7c9582"
+    },
+    "packages/spark-data/src/strategies/dataset/dataset-save-transaction-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-transaction-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/dataset/dataset-save-transaction-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T01:33:26.529Z",
+      "declarationFingerprint": "294fa664edc0a78a8089bcdda69f72b954f9877bf2cf4478fa90502f995dd880"
+    },
+    "packages/spark-data/src/strategies/dataset/dataset-save-verification-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-verification-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/dataset/dataset-save-verification-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T02:05:09.368Z",
+      "declarationFingerprint": "7f9114523ccc38223602ae021e3db25921318f20866e54fa9c9d3ce06482975f"
+    },
+    "packages/spark-data/src/strategies/dataset/dataset-subscription-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-subscription-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/dataset/dataset-subscription-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T01:21:03.946Z",
+      "declarationFingerprint": "98cbb3040bc2213c0ac4532bb73e52bf88613851791b678459622dc4c4142083"
+    },
+    "packages/spark-data/src/strategies/dataset/dataset-subscription-host.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-subscription-host.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/dataset/dataset-subscription-host.ts.json",
+      "sourceModifiedAt": "2026-12-03T01:20:42.577Z",
+      "declarationFingerprint": "b5a70c305b23ba04aceb201c421e0e4b799afc36819ea9bf454e5e9ecba6f0e5"
     },
     "packages/spark-data/src/strategies/editing/editing-rows-delegate.ts": {
       "sourceFile": "packages/spark-data/src/strategies/editing/editing-rows-delegate.ts",
@@ -4051,6 +4171,72 @@
       "shardFile": "files/packages/spark-data/src/strategies/query/source-lifecycle-delegate.ts.json",
       "sourceModifiedAt": "2026-12-02T22:46:25.765Z",
       "declarationFingerprint": "c23eeccd2e41b4bf4b80a53439fdb194a5b82e8ae4b52b2f43e28a22c23183d4"
+    },
+    "packages/spark-data/src/strategies/request/discard-pending-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/request/discard-pending-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/request/discard-pending-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T03:06:57.574Z",
+      "declarationFingerprint": "bba62be4b15e6cad72f3ca9e655e27e93c85c0df2616a5f26036f07573c8568a"
+    },
+    "packages/spark-data/src/strategies/request/query-ingest-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/request/query-ingest-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/request/query-ingest-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T02:59:44.901Z",
+      "declarationFingerprint": "02be04323187f093e5bd5ea3456322a721fdf3a1885ed3c7c68e8fbf67882796"
+    },
+    "packages/spark-data/src/strategies/request/query-load-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/request/query-load-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/request/query-load-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T02:59:29.190Z",
+      "declarationFingerprint": "2a8620f93fe710ed98aaee7d61f289e22b650e69d3bdefdbc700fc79ba1be5d7"
+    },
+    "packages/spark-data/src/strategies/request/query-record-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/request/query-record-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/request/query-record-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T03:00:00.669Z",
+      "declarationFingerprint": "c80791002b367a5f0e5f32b37c802ae394f39a320badcb10427878bf1d61d344"
+    },
+    "packages/spark-data/src/strategies/request/query-refresh-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/request/query-refresh-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/request/query-refresh-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T03:00:24.648Z",
+      "declarationFingerprint": "68e33b43681c8499ed0bdbb780bfdbd8d4551dc41cdb6f77021c594a9f734e14"
+    },
+    "packages/spark-data/src/strategies/request/query-request-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/request/query-request-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/request/query-request-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T03:00:34.361Z",
+      "declarationFingerprint": "6f1e99821a614e89fe8a08cd2c5507c0b40b539dee1f3c29c44f2979ebc247c5"
+    },
+    "packages/spark-data/src/strategies/request/query-request-host.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/request/query-request-host.ts.json",
+      "sourceModifiedAt": "2026-12-03T03:00:02.796Z",
+      "declarationFingerprint": "36e5a0242b2d469c5d370a1a111a7fcc0ef25f7554c9a9d8cab675b698a52fb4"
+    },
+    "packages/spark-data/src/strategies/request/query-run-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/request/query-run-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/request/query-run-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T02:58:49.600Z",
+      "declarationFingerprint": "56f2fcf6355335343d342310e5da6dbd62b79a33b21a5c5ab41bee95ff76d766"
+    },
+    "packages/spark-data/src/strategies/request/query-scope-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/request/query-scope-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/request/query-scope-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T02:58:24.087Z",
+      "declarationFingerprint": "58be60d0b943f27570c83e87db1e4fc0acd1cdc80c09ac58b6fb29f1c1b13627"
+    },
+    "packages/spark-data/src/strategies/request/saved-rows-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/request/saved-rows-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/request/saved-rows-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T03:06:26.973Z",
+      "declarationFingerprint": "11b9d8ee5a873fd8bcb27f447944e87fcf99817829893e4f26eb9939cb84cc83"
+    },
+    "packages/spark-data/src/strategies/request/view-config-delegate.ts": {
+      "sourceFile": "packages/spark-data/src/strategies/request/view-config-delegate.ts",
+      "shardFile": "files/packages/spark-data/src/strategies/request/view-config-delegate.ts.json",
+      "sourceModifiedAt": "2026-12-03T03:09:34.259Z",
+      "declarationFingerprint": "8a998762582b9441be4101e304e87881b24cf0019f94df36388954a374c11e76"
     },
     "packages/spark-data/src/strategies/selection/data-view-selection-value.ts": {
       "sourceFile": "packages/spark-data/src/strategies/selection/data-view-selection-value.ts",

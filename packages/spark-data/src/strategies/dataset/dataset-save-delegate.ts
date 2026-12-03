@@ -1,0 +1,34 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/dataset/dataset-save-delegate
+ * 职责：单个 DataSet 的保存协调者——独占 DataSetSaveState，装配范围、日志、核验、事务与执行五个子委托并连接它们的协作关系。
+ * 边界：不实现保存语义本身；依赖方向固定为 scope ← journal ← verification ← execution，事务委托只被执行委托使用，无环。
+ */
+
+import { DataSetSaveExecutionDelegate } from './dataset-save-execution-delegate'
+import type { DataSetSaveHost } from './dataset-save-host'
+import { DataSetSaveJournalDelegate } from './dataset-save-journal-delegate'
+import { DataSetSaveScopeDelegate } from './dataset-save-scope-delegate'
+import { DataSetSaveState } from './dataset-save-state'
+import { DataSetSaveTransactionDelegate } from './dataset-save-transaction-delegate'
+import { DataSetSaveVerificationDelegate } from './dataset-save-verification-delegate'
+
+/** 单 DataSet 保存协调委托。 */
+export class DataSetSaveDelegate {
+  readonly scope: DataSetSaveScopeDelegate
+  readonly journal: DataSetSaveJournalDelegate
+  readonly verification: DataSetSaveVerificationDelegate
+  readonly transaction: DataSetSaveTransactionDelegate
+  readonly execution: DataSetSaveExecutionDelegate
+
+  /** @param host 本 DataSet 的窄宿主。 */
+  constructor(host: DataSetSaveHost) {
+    const state = new DataSetSaveState()
+    this.scope = new DataSetSaveScopeDelegate(host)
+    this.journal = new DataSetSaveJournalDelegate(host, state, this.scope)
+    this.verification = new DataSetSaveVerificationDelegate({host, state, journal: this.journal, scope: this.scope})
+    this.transaction = new DataSetSaveTransactionDelegate(host)
+    this.execution = new DataSetSaveExecutionDelegate({
+      host, state, journal: this.journal, scope: this.scope, verification: this.verification, transaction: this.transaction,
+    })
+  }
+}

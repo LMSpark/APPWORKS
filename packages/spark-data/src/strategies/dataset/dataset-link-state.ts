@@ -1,0 +1,136 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/dataset/dataset-link-state
+ * 职责：持有单个 DataSet 的级联与资源关系索引、字段级联运行时、选项回填运行时及字段级联监听登记；由 DataSetLinkDelegate 独占。
+ * 边界：只维护状态与运行时生命周期，不校验定义、不改写 `viewCascades`/`resourceRelations`；字段为真私有，仅经下列窄方法读写。
+ */
+
+import type { DataResourceRelation, DataViewCascade, DataViewFieldCascadeAddress, DataViewFieldCascadeState, DataViewQueryCascade } from '../../types'
+import type { DataViewFieldCascadeRuntime } from '../cascade/field-cascade-runtime'
+import type { DataViewOptionFillRuntime } from '../cascade/option-fill-runtime'
+
+/** 字段级联状态监听函数。 */
+export type DataSetFieldCascadeListener = (address: DataViewFieldCascadeAddress, state: DataViewFieldCascadeState) => void
+
+/** DataSet 关系索引与级联运行时状态对象。 */
+export class DataSetLinkState {
+  /** @internal DataView 级联索引：parentTable:parentViewId → target cascades */
+  #childCascadeIdx = new Map<string, DataViewQueryCascade[]>()
+  /** @internal DataView 级联索引：childTable:childViewId → source cascades */
+  #parentCascadeIdx = new Map<string, DataViewQueryCascade[]>()
+  /** @internal 资源关系索引：parentTable → DataResourceRelation[]（聚合函数消费） */
+  #resourceChildRelationIdx = new Map<string, DataResourceRelation[]>()
+  /** @internal 资源关系索引：childTable → DataResourceRelation[] */
+  #resourceParentRelationIdx = new Map<string, DataResourceRelation[]>()
+  #fieldCascadeRuntime: DataViewFieldCascadeRuntime | undefined
+  #optionFillRuntime: DataViewOptionFillRuntime | undefined
+  #fieldCascadeListeners = new Map<DataSetFieldCascadeListener, () => void>()
+
+  childCascades(parentTable: string, parentViewId: string): DataViewQueryCascade[] {
+    return this.#childCascadeIdx.get(`${parentTable}:${parentViewId}`) ?? []
+  }
+
+  parentCascades(childTable: string, childViewId: string): DataViewQueryCascade[] {
+    return this.#parentCascadeIdx.get(`${childTable}:${childViewId}`) ?? []
+  }
+
+  resourceChildRelations(parentTable: string): DataResourceRelation[] {
+    return this.#resourceChildRelationIdx.get(parentTable) ?? []
+  }
+
+  resourceParentRelations(childTable: string): DataResourceRelation[] {
+    return this.#resourceParentRelationIdx.get(childTable) ?? []
+  }
+
+  /** 仅清空 DataView 输入级联双向索引（整体替换定义前使用）。 */
+  clearCascadeIndex(): void {
+    this.#childCascadeIdx.clear()
+    this.#parentCascadeIdx.clear()
+  }
+
+  /** 构建 DataView 输入级联双向索引；字段级联不入索引。 */
+  rebuildCascadeIndex(cascades: readonly DataViewCascade[]): void {
+    this.#childCascadeIdx.clear()
+    this.#parentCascadeIdx.clear()
+    for (const r of cascades) {
+      if (r.kind === 'field') continue
+      const cKey = `${r.childTable}:${r.childViewId}`
+      let cArr = this.#parentCascadeIdx.get(cKey)
+      if (!cArr) { cArr = []; this.#parentCascadeIdx.set(cKey, cArr) }
+      cArr.push(r)
+
+      const pKey = `${r.parentTable}:${r.parentViewId}`
+      let pArr = this.#childCascadeIdx.get(pKey)
+      if (!pArr) { pArr = []; this.#childCascadeIdx.set(pKey, pArr) }
+      pArr.push(r)
+    }
+  }
+
+  /** 构建数据资源关系双向索引。 */
+  rebuildResourceIndex(relations: readonly DataResourceRelation[]): void {
+    this.#resourceChildRelationIdx.clear()
+    this.#resourceParentRelationIdx.clear()
+    for (const tr of relations) {
+      let pArr = this.#resourceChildRelationIdx.get(tr.parentTable)
+      if (!pArr) { pArr = []; this.#resourceChildRelationIdx.set(tr.parentTable, pArr) }
+      pArr.push(tr)
+      let cArr = this.#resourceParentRelationIdx.get(tr.childTable)
+      if (!cArr) { cArr = []; this.#resourceParentRelationIdx.set(tr.childTable, cArr) }
+      cArr.push(tr)
+    }
+  }
+
+  get fieldCascade(): DataViewFieldCascadeRuntime | undefined { return this.#fieldCascadeRuntime }
+
+  get optionFill(): DataViewOptionFillRuntime | undefined { return this.#optionFillRuntime }
+
+  /** 逐个调用既有监听的取消函数，不清空登记（重建运行时前使用）。 */
+  unsubscribeListeners(): void {
+    for (const unsubscribe of this.#fieldCascadeListeners.values()) unsubscribe()
+  }
+
+  /** 销毁当前运行时但保留引用，直到新运行时装入；重建运行时前使用。 */
+  destroyRuntimes(): void {
+    this.#fieldCascadeRuntime?.destroy()
+    this.#optionFillRuntime?.destroy()
+  }
+
+  /** 销毁并清除两个运行时引用。 */
+  releaseRuntimes(): void {
+    this.#fieldCascadeRuntime?.destroy()
+    this.#fieldCascadeRuntime = undefined
+    this.#optionFillRuntime?.destroy()
+    this.#optionFillRuntime = undefined
+  }
+
+  /** 装入新字段级联运行时；选项回填运行时随后构造时即可见它，与重建前的装入次序一致。 */
+  installFieldCascade(runtime: DataViewFieldCascadeRuntime): void {
+    this.#fieldCascadeRuntime = runtime
+  }
+
+  installOptionFill(runtime: DataViewOptionFillRuntime): void {
+    this.#optionFillRuntime = runtime
+  }
+
+  /** 让所有已登记监听重新订阅到新字段级联运行时。 */
+  rebindListeners(runtime: DataViewFieldCascadeRuntime): void {
+    for (const listener of this.#fieldCascadeListeners.keys()) {
+      this.#fieldCascadeListeners.set(listener, runtime.onChange(listener))
+    }
+  }
+
+  /** 登记监听；同一监听重复登记时先取消旧订阅。 */
+  subscribeListener(runtime: DataViewFieldCascadeRuntime, listener: DataSetFieldCascadeListener): void {
+    this.#fieldCascadeListeners.get(listener)?.()
+    this.#fieldCascadeListeners.set(listener, runtime.onChange(listener))
+  }
+
+  unsubscribeListener(listener: DataSetFieldCascadeListener): void {
+    this.#fieldCascadeListeners.get(listener)?.()
+    this.#fieldCascadeListeners.delete(listener)
+  }
+
+  /** 仅清空监听登记，不调用取消函数（DataSet 释放时随运行时销毁）。 */
+  forgetListeners(): void {
+    this.#fieldCascadeListeners.clear()
+  }
+}

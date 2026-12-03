@@ -31,7 +31,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({lowcodeApi:{
  session:{get:()=>auth.userId ? {identity:{userId:auth.userId}} : null},
  readRequestScope:()=>({token:auth.token,headers:{'X-AppId':auth.appId}}),
 }}))
-vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime', () => ({loadLowcodeRuntimeScenario:load}))
+vi.mock('@/platform-adapters/data-space/runtime', () => ({loadLowcodeRuntimeScenario:load}))
 
 const target = {applicationId:'APP',pageId:'PAGE',scenarioId:'SPACE',projectId:'P',draftId:'D'}
 const param = (name:string) => ({Type:'GetInputParam',ParamName:name})

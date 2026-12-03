@@ -9,7 +9,7 @@ import {buildDataViewKey, type DataView, type DataViewFilterTree} from '@spark-a
 import type {PageRuntime,PageTool} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
-import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
+import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {hasCompleteSingleContentResult,readContentRevisions,type ContentRevisionSelection,type ContentRevisionReadBinding} from './content-revision-reader'
 import {readContentNodeVersion,type ContentNodeVersionSelection,type ContentNodeVersionBinding} from './content-node-version-reader'
 import {readContentSnapshotIndex,type ContentSnapshotSelection,type ContentSnapshotIndexBinding} from './hashes/content-snapshot-reader'

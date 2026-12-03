@@ -99,3 +99,12 @@
 - 验证：pnpm run verify 退出 0；根 	est:run 820 文件 13,701 项通过；spark-ai 包 35 文件 310 项通过。
 - 未验证：拆后的负载耗时没有在同一条件下与拆前对照。全量并行下最大单文件为未拆的 excel-import-formal-editor（约 204 秒）和 design-page 各块（最大约 164 秒，拆前该文件 600 秒）。
 - 未处理：dev-state-page-file-closed-loop 等仍超过 1500 行的测试文件已登记基线，未拆。
+
+## 9. 追加：excel-import-formal-editor 拆分（2026-12-04）
+
+- 原文件 922 行、61 例，单独运行约 48 秒，全量并行下约 204 秒。按主题拆成 4 个测试文件（layout-and-host 19 例、eference-selector 10 例、	argets-and-nodes 19 例、scheme-and-rules 13 例）加 .fixtures.ts 与 .state.ts。用例全名与拆前基线逐一一致（61/61，缺失、多出、失败均为 0）。
+- 偏差：i.mock 工厂依赖的 state 与初始化探针放在不导入页面的 .state.ts，测试文件静态导入它，避免夹具与被 mock 模块互相等待；4 个 i.mock 工厂在每个文件各写一份。
+- 验证：同目录 semi-structured 34 文件 429 项通过；pnpm run verify 退出 0；
+oUnusedLocals 复查发现 eference-selector 多一个未用导入并已删除，新文件无其他未用项。
+- 根 	est:run 823 文件 13701 项，3 项在满载下失败：pi-pages.providers-and-receipts 的 Timed out in waitFor!（1 项）和 data-space-design-page.entry-source-binding 的单例超时（2 项，约 10.3~11 秒）。这两个文件不是本轮改的，单独重跑 2 文件 61 项全部通过。结论：满载下这批重用例仍会因超时波动，拆分没有消除这一点。
+- 耗时：本轮全量并行里最大文件是 design-page 各块（约 169~192 秒），excel-import 4 个新文件都不再进最大的四项；与拆前同条件对照没有做，拆分的并行收益未被证明。

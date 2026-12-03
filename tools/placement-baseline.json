@@ -1,0 +1,9 @@
+{
+  "description": "代码归属存量，只允许缩小；规则见 docs/architecture/code-placement.md。目录深度上限 8，单目录源文件上限 20。整理完成后用 node tools/verify-placement.mjs --update 收紧。",
+  "rules": {
+    "directoryDepth": {},
+    "directoryFiles": {},
+    "viewsApiImports": {},
+    "packageTestLocation": {}
+  }
+}

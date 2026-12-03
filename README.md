@@ -91,7 +91,7 @@ packages/
 
 ```text
 SPARK_AppWorks/
-├── src/                              # 应用入口、平台适配、服务与业务页
+├── src/                              # 应用入口、平台适配、服务与业务页（归属见 docs/architecture/code-placement.md）
 ├── packages/                         # 8 个正式 workspace 包
 ├── tests/                            # 应用、运行时、脚本、组件与治理回归
 │   └── support/fixtures/             # 长期测试夹具
@@ -228,6 +228,7 @@ SPARK 不直接把原始 JSON 丢给组件，而是通过 DataSet、DataTable、
 - [项目整体认知](docs/SPARK_APPWORKS_PROJECT_DEEP_DIVE_ZH.md)
 - [spark-project-model 架构](docs/architecture/SPARK_PAGE_CONFIG_ARCHITECTURE.md)
 - [数据流架构](docs/architecture/DATAFLOW_ARCHITECTURE.md)
+- [代码归属与目录规则](docs/architecture/code-placement.md)（新文件放哪、谁能依赖谁，pnpm run verify:placement）
 - [全仓 Agent 入口](AGENTS.md)
 - [通用 AI 编码规程](ai-coding-kit/AGENTS.md)
 

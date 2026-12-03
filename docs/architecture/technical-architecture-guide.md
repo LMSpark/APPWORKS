@@ -395,7 +395,7 @@ sequenceDiagram
 | SmartBid 草稿保存和版本比较 | 原回执单独确认原版本，当前正式查询用已保存版本和规范内容比较。本地编辑单独保留，缺可读版本时只返回原回执 | 按原请求独立取得权威回执，按原版本读取正文，再核下游实际制件。 [Page11 对照](../../notes/archive/ledger/ledger-history-part-02.md#d849-page11-draft-version-readback-20261125) |
 | SmartBid 原试次交接与回读 | Page18 原派发宿主可核对本次留下的实参与已确认回执。独立重开显示待正式来源复核，保留试次线索并暂停返工准备 | 服务提供当前人可读的原试次资源及正式键，独立会话精确核原实参、命令回执和下游返工。 [Page18 对照](../../notes/archive/ledger/ledger-history-part-03.md#smartbid-page18-original-request-continuity-20261125) |
 | 迁移业务包 | 台账记录局部源码和历史烟测 | 各包按正式资源、授权、回执、重开逐个验收 |
-| 第 14、18 包新增入口 | 申请管理、模板目录、视频号渠道和我的小程序已登记。实际加载器按 D99 应用、正式节点、主场景、路径及模型集合校验来源，并从 FileResource DataView 读取独立工作 Dataset Plan。四个入口均有各自的留存只读证据 | 四页继续核当前授权、命名视图、适用动作及下游消费。渠道概览须取得正式模型与阶段投影，日志查看须取得场景及日志、链路、队列的授权查询身份。 [逐页证据与责任](../../notes/archive/ledger/ledger-history-part-03.md#d99-added-entry-reference-20261125) [工作 Plan 装配](../../src/platform-adapters/data-space/lowcode-data-space-runtime.ts#L254) |
+| 第 14、18 包新增入口 | 申请管理、模板目录、视频号渠道和我的小程序已登记。实际加载器按 D99 应用、正式节点、主场景、路径及模型集合校验来源，并从 FileResource DataView 读取独立工作 Dataset Plan。四个入口均有各自的留存只读证据 | 四页继续核当前授权、命名视图、适用动作及下游消费。渠道概览须取得正式模型与阶段投影，日志查看须取得场景及日志、链路、队列的授权查询身份。 [逐页证据与责任](../../notes/archive/ledger/ledger-history-part-03.md#d99-added-entry-reference-20261125) [工作 Plan 装配](../../src/platform-adapters/data-space/runtime.ts#L254) |
 
 台账记录各子方案的当前阻断及 20 包完整交付条件。参考仓的 152 个测试套件与 2 份支持文件均已映射，仍待补验的断言写入对应项。部署结论沿用对应证据的环境、身份、版本和范围。 [当前实施入口](../../notes/archive/ledger/ledger-history-part-01.md#appworks-current-implementation-review-20261125) [20 包验收表](../../notes/archive/ledger/ledger-history-part-10.md#appworks-20-package-acceptance) [参考测试映射](../../notes/archive/ledger/ledger-history-part-10.md#reference-test-mapping-20261126) [现有架构审计](project-architecture-audit.md)
 

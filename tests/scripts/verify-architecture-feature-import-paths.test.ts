@@ -38,7 +38,7 @@ describe('architecture feature import paths', () => {
     const root = createTempRoot()
     writeFile(root, 'src/views/DataBaseManage/DataBaseManage/index.vue', [
       '<script setup lang="ts">',
-      "import RegisterDatabaseDialog from '@/views/features/data-platform/database-management/table-and-view/ui/register-database-dialog.vue'",
+      "import RegisterDatabaseDialog from '@/views/features/data-platform/database-management/table-and-view/ui/dialogs/register-database-dialog.vue'",
       'void RegisterDatabaseDialog',
       '</script>',
     ].join('\n'))

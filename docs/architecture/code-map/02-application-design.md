@@ -18,7 +18,7 @@
 | `src/platform-adapters/project/blueprint-saved-data-set.ts` | 从目录登记装配唯一的已保存蓝图模型，供配置页、原生入口和项目引用读取并释放数据集。引用按目标项目过滤，保持原工作区的请求域。 |
 | `src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts` | `BlueprintWorkspaceDataView` 持有 `Base_NavigationInfo` 的 DataView |
 | `src/views/features/application/application-function-management/ui/blueprint-state/useDevState.ts` | 持有目录场景的 `PageRuntime` 和 `DataSet`，组合蓝图、页面文件和两套 AI |
-| `src/platform-adapters/data-space/view-design/lowcode-data-space-view-design.ts` | `LowcodeDataSpaceDesignSession` |
+| `src/platform-adapters/data-space/view-design/view-design.ts` | `LowcodeDataSpaceDesignSession` |
 | `src/views/features/data-platform/data-set-management/design/ui/data-set-design-page.vue` | 设计页。页面脚本里有两处直接调用 `metadataDataSet.saveChanges`（约第 519、869 行），也调用会话的 `saveMetadata` 和 `saveInputParameters` |
 
 设计子会话按动作拆在 `model-source/` 的 `model/`、`field/`、`source/`、`array/`、`rename/`、`removal/`。门面再用 Map 取回。

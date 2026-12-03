@@ -6,6 +6,7 @@
 
 - [technical-architecture-guide.md](technical-architecture-guide.md)：五个代码层、治理关系、开发阶段和六个运行检查点。说法以本文为准。
 - [源码落点](code-map/README.md)：按上述名称核对的类、函数和调用点。
+- [code-placement.md](code-placement.md)：代码归属地图：新文件放哪、谁能依赖谁，以及对应的 `verify:placement` 门禁。
 - [system-architecture.md](system-architecture.md)：系统定位、启动、包分层、路由与 AI。
 - [project-architecture-audit.md](project-architecture-audit.md)：当前项目架构、四文件运行、数据链、断点与实施顺序。
 - [SPARK_PAGE_CONFIG_ARCHITECTURE.md](SPARK_PAGE_CONFIG_ARCHITECTURE.md)：蓝图、页面工具、场景文件和运行实例。

@@ -8,7 +8,7 @@ import {
 } from './verifier-common.mjs'
 
 /** 单个源文件的行数上限。超限的存量文件登记在基线，只允许缩小，不允许增长。 */
-export const FILE_SIZE_LIMIT = 1200
+export const FILE_SIZE_LIMIT = 1000
 export const FILE_SIZE_BASELINE_PATH = 'tools/file-size-baseline.json'
 
 const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist', 'generated', '.git'])

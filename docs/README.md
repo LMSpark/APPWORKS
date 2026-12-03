@@ -50,6 +50,7 @@ PageRuntime -> PageTool + 多个独立场景 DataSet -> SparkPageRenderer
 | 平台、应用与路由 | [platform-application-routing.md](architecture/platform-application-routing.md) |
 | 蓝图、页面工具、场景与调用 | [SPARK_PAGE_CONFIG_ARCHITECTURE.md](architecture/SPARK_PAGE_CONFIG_ARCHITECTURE.md)、[模型层级](../packages/spark-project-model/src/MODEL-HIERARCHY.md) |
 | 系统分层与启动 | [system-architecture.md](architecture/system-architecture.md) |
+| 代码归属：新文件放哪、依赖方向 | [code-placement.md](architecture/code-placement.md) |
 | ClassModel 与 Workflow | [spark-ai 文档](../packages/spark-ai/docs) |
 | 文档分类与命名 | [DOCUMENT-GOVERNANCE.dm](DOCUMENT-GOVERNANCE.dm) |
 

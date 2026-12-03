@@ -36,10 +36,10 @@ function run(root: string): CommandResult {
 describe('verify-file-size', () => {
   it('ignores tests, declarations, dependencies and files outside source roots', () => {
     const root = createRoot({
-      'src/ok.ts': 1200,
+      'src/ok.ts': 1000,
       'src/big.test.ts': 2000,
       'src/types.d.ts': 2000,
-      'packages/demo/src/within.vue': 1100,
+      'packages/demo/src/within.vue': 900,
       'packages/demo/node_modules/dep/index.ts': 5000,
       'tools/outside.mjs': 5000,
     }, {})

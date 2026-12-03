@@ -35,7 +35,7 @@
           ]
         },
         "sources": {
-          "$ref": "../../../../data-space/model-source/lowcode-data-space-source-catalog.ts.json#/$defs/PageDataSpaceModelSourceReader"
+          "$ref": "../../../../data-space/model-source/source-catalog.ts.json#/$defs/PageDataSpaceModelSourceReader"
         }
       },
       "additionalProperties": false,
@@ -57,7 +57,7 @@
           "type": "boolean"
         },
         "source": {
-          "$ref": "../../../../data-space/model-source/source/lowcode-data-space-model-source-edit-session.ts.json#/$defs/ModelSourceEditHandle"
+          "$ref": "../../../../data-space/model-source/source/model-source-edit-session.ts.json#/$defs/ModelSourceEditHandle"
         }
       },
       "additionalProperties": false,
@@ -199,7 +199,7 @@
                   "type": "object",
                   "properties": {
                     "status": {
-                      "$ref": "../../../../data-space/model-source/model/lowcode-data-space-model-create-session.ts.json#/$defs/ModelCreateStatus"
+                      "$ref": "../../../../data-space/model-source/model/model-create-session.ts.json#/$defs/ModelCreateStatus"
                     },
                     "pending": {
                       "type": "boolean"
@@ -229,7 +229,7 @@
                           "type": "object",
                           "properties": {
                             "source": {
-                              "$ref": "../../../../data-space/model-source/lowcode-data-space-source-catalog.ts.json#/$defs/PageDataSpaceModelSource"
+                              "$ref": "../../../../data-space/model-source/source-catalog.ts.json#/$defs/PageDataSpaceModelSource"
                             },
                             "model": {
                               "type": "object",
@@ -278,7 +278,7 @@
                             "fields": {
                               "type": "array",
                               "items": {
-                                "$ref": "../../../../data-space/model-source/lowcode-data-space-source-catalog.ts.json#/$defs/PageDataSpaceModelSourceField"
+                                "$ref": "../../../../data-space/model-source/source-catalog.ts.json#/$defs/PageDataSpaceModelSourceField"
                               }
                             }
                           },
@@ -386,7 +386,7 @@
                   "type": "object",
                   "properties": {
                     "status": {
-                      "$ref": "../../../../data-space/model-source/model/lowcode-data-space-model-create-session.ts.json#/$defs/ModelCreateStatus"
+                      "$ref": "../../../../data-space/model-source/model/model-create-session.ts.json#/$defs/ModelCreateStatus"
                     },
                     "pending": {
                       "type": "boolean"
@@ -542,7 +542,7 @@
                 "preview": {
                   "anyOf": [
                     {
-                      "$ref": "../../../../data-space/model-source/source/lowcode-data-space-model-source-edit-session-types.ts.json#/$defs/ModelSourceEditPreview"
+                      "$ref": "../../../../data-space/model-source/source/model-source-edit-session-types.ts.json#/$defs/ModelSourceEditPreview"
                     },
                     {
                       "type": "null"
@@ -892,7 +892,7 @@
               "parameters": [],
               "type": {
                 "type": "unknown",
-                "name": "{\n        shared: boolean;\n        modelId: string;\n        isolation: {\n            status: import(\"@/platform-adapters/data-space/model-source/model/lowcode-data-space-model-create-session\").ModelCreateStatus;\n            pending: boolean;\n            modelId: string | null;\n            canAbandonNotApplied: boolean;\n            canDiscardLocalChanges: boolean;\n            preview: {\n                name: string;\n                prepared: Readonly<{\n                    source: import(\"@/platform-adapters/data-space/model-source/lowcode-data-space-source-catalog\").PageDataSpaceModelSource;\n                    model: Readonly<{\n                        Type: string;\n                        MetaName: string;\n                        description: string;\n                        DbId: string;\n                        DbName: string;\n                        JoinType: string;\n                        ForeignKeyFields: string;\n                        JoinFilter: string;\n                        PId: string;\n                    }>;\n                    fields: readonly import(\"@/platform-adapters/data-space/model-source/lowcode-data-space-source-catalog\").PageDataSpaceModelSourceField[];\n                }>;\n            } | null;\n            fork: {\n                sourceModelId: string;\n                modelId: string | null;\n                fieldIds: Array<{\n                    from: string;\n                    to: string;\n                }>;\n                confirmed: boolean;\n            } | null;\n            nameError: string;\n            verification: {\n                table: string;\n                id: string;\n                result: string;\n            }[];\n        } | {\n            status: import(\"@/platform-adapters/data-space/model-source/model/lowcode-data-space-model-create-session\").ModelCreateStatus;\n            pending: boolean;\n            modelId: string | null;\n            canAbandonNotApplied: boolean;\n            canDiscardLocalChanges: boolean;\n            verification: {\n                table: string;\n                id: string;\n                result: string;\n            }[];\n            fork: {\n                sourceModelId: string;\n                modelId: string;\n                fieldIds: {\n                    from: string;\n                    to: string;\n                }[];\n                confirmed: boolean;\n                models: {\n                    from: string;\n                    to: string;\n                    name: string;\n                }[];\n                relationIds: {\n                    from: string;\n                    to: string;\n                }[];\n            } | null;\n        } | undefined;\n        source: {\n            status: string;\n            inputTarget: boolean;\n            pending: boolean;\n            preview: import(\"../../../../data-space/model-source/source/lowcode-data-space-model-source-edit-session-types\").ModelSourceEditPreview | null;\n            verification: {\n                table: string;\n                id: string;\n                result: string;\n            }[];\n            discardRecovered: boolean;\n            abandonNotApplied: boolean;\n            canAcceptCurrent: boolean;\n        } | undefined;\n        node: {\n            complete: boolean;\n            notApplied: boolean;\n            dispatched: boolean;\n            canAcceptCurrent: boolean;\n            canDiscardLocalChanges: boolean;\n            nodeId: string;\n            modelId: string;\n        } | undefined;\n        complete: boolean;\n        pending: boolean;\n    }"
+                "name": "{\n        shared: boolean;\n        modelId: string;\n        isolation: {\n            status: import(\"@/platform-adapters/data-space/model-source/model/model-create-session\").ModelCreateStatus;\n            pending: boolean;\n            modelId: string | null;\n            canAbandonNotApplied: boolean;\n            canDiscardLocalChanges: boolean;\n            preview: {\n                name: string;\n                prepared: Readonly<{\n                    source: import(\"@/platform-adapters/data-space/model-source/source-catalog\").PageDataSpaceModelSource;\n                    model: Readonly<{\n                        Type: string;\n                        MetaName: string;\n                        description: string;\n                        DbId: string;\n                        DbName: string;\n                        JoinType: string;\n                        ForeignKeyFields: string;\n                        JoinFilter: string;\n                        PId: string;\n                    }>;\n                    fields: readonly import(\"@/platform-adapters/data-space/model-source/source-catalog\").PageDataSpaceModelSourceField[];\n                }>;\n            } | null;\n            fork: {\n                sourceModelId: string;\n                modelId: string | null;\n                fieldIds: Array<{\n                    from: string;\n                    to: string;\n                }>;\n                confirmed: boolean;\n            } | null;\n            nameError: string;\n            verification: {\n                table: string;\n                id: string;\n                result: string;\n            }[];\n        } | {\n            status: import(\"@/platform-adapters/data-space/model-source/model/model-create-session\").ModelCreateStatus;\n            pending: boolean;\n            modelId: string | null;\n            canAbandonNotApplied: boolean;\n            canDiscardLocalChanges: boolean;\n            verification: {\n                table: string;\n                id: string;\n                result: string;\n            }[];\n            fork: {\n                sourceModelId: string;\n                modelId: string;\n                fieldIds: {\n                    from: string;\n                    to: string;\n                }[];\n                confirmed: boolean;\n                models: {\n                    from: string;\n                    to: string;\n                    name: string;\n                }[];\n                relationIds: {\n                    from: string;\n                    to: string;\n                }[];\n            } | null;\n        } | undefined;\n        source: {\n            status: string;\n            inputTarget: boolean;\n            pending: boolean;\n            preview: import(\"../../../../data-space/model-source/source/model-source-edit-session-types\").ModelSourceEditPreview | null;\n            verification: {\n                table: string;\n                id: string;\n                result: string;\n            }[];\n            discardRecovered: boolean;\n            abandonNotApplied: boolean;\n            canAcceptCurrent: boolean;\n        } | undefined;\n        node: {\n            complete: boolean;\n            notApplied: boolean;\n            dispatched: boolean;\n            canAcceptCurrent: boolean;\n            canDiscardLocalChanges: boolean;\n            nodeId: string;\n            modelId: string;\n        } | undefined;\n        complete: boolean;\n        pending: boolean;\n    }"
               }
             },
             {

@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:dataset/dataset-table-removal",
+    "sourcePath": "packages/spark-data/src/dataset/dataset-table-removal.ts",
+    "sourceFile": "packages/spark-data/src/dataset/dataset-table-removal.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "dataset/dataset-table-removal",
+    "jsdoc": "@module @spark-appworks/spark-data:dataset-table-removal\n职责：对 DataSet 删表做完整无副作用预检，校验目标表未被 resourceRelations（含 filterExpression）及 viewCascades 引用。\n边界：只读入参，不删除表、不改关系或级联；调用方负责销毁表与更新 DataSet。\nAI用途：确认 assertCanRemoveTable / removeTable 拒绝删除的引用判定范围时阅读本模块。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "DataSetTableRemovalCheckOptions"
+    ]
+  },
+  "$defs": {
+    "DataSetTableRemovalCheckOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetTableRemovalCheckOptions",
+      "properties": {
+        "tableName": {
+          "type": "string"
+        },
+        "dataSetName": {
+          "type": "string"
+        },
+        "table": {
+          "$ref": "../data-table.ts.json#/$defs/DataTable"
+        },
+        "resourceRelations": {
+          "type": "array",
+          "items": {
+            "$ref": "../types/resource-relation-and-cascade.ts.json#/$defs/DataResourceRelation"
+          }
+        },
+        "viewCascades": {
+          "type": "array",
+          "items": {
+            "$ref": "../types/resource-relation-and-cascade.ts.json#/$defs/DataViewCascade"
+          }
+        }
+      },
+      "required": [
+        "tableName",
+        "dataSetName",
+        "table",
+        "resourceRelations",
+        "viewCascades"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-03T10:41:49.918Z",
+  "models": {
+    "DataSetTableRemovalCheckOptions": {
+      "name": "DataSetTableRemovalCheckOptions",
+      "jsdoc": "删表预检入参；table 为 DataSet 中按 tableName 取到的实例（不存在时为 undefined）。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    tableName: string;\n    dataSetName: string;\n    table: DataTable | undefined;\n    resourceRelations: readonly DataResourceRelation[] | undefined;\n    viewCascades: readonly DataViewCascade[] | undefined;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    tableName: string;\n    dataSetName: string;\n    table: DataTable | undefined;\n    resourceRelations: readonly DataResourceRelation[] | undefined;\n    viewCascades: readonly DataViewCascade[] | undefined;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "tableName",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "dataSetName",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "table",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "resourceRelations",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "viewCascades",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

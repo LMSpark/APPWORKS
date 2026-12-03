@@ -365,6 +365,18 @@
 - **返工、审查与人工干预** 调整旧夹具中以行值结算的预期并精确断言删除的原键读取，首次门禁检测到的消费者台账用正式生成修正。零新增人工干预、零实服业务写入，未新增知识库条目。
 - **30 天存活待回填** 2027-01-05 核对匹配行保持待核验、无重发、普通正式回执和下一条实际业务链来源。 [本批日志](plan-spark-data-save-batch-recovery.md#2026-12-06-第-15-包报表原提交终态)
 
+### 2026-12-03 全仓架构梳理与收敛（第二轮）
+
+- **复杂度为复杂。** 七个迭代：研读与计划；新增 `verify:placement` 与代码归属文档；包内测试统一进 `src/tests`，`spark-data` 根目录与 formal-owner 分组；`services/smart-bid`（136 个文件）并入 `views/features/application/smart-bid/domain`；views 不再直连 `platform-adapters/api`（5 个合同入口）、压低目录深度与单目录文件数、去掉 `data-space` 下 `lowcode-data-space-` 前缀（84 个文件）；`verify:file-size` 上限 1200 收紧到 1000 并拆出 11 个新文件；仓库外层收口。移动由 `scripts/move-source-files.mjs` 完成，拆分交子智能体做、主线逐项复核。耗时未单独统计。
+- **返工。** 三次。计划里“services 不得导入 platform-adapters”与事实不符（10 个文件依赖），改成只禁 `services -> views`；计划里 `spark-data` 根目录与 formal-owner 超 30 个文件的判断不成立（24、23），上限改为 20；子智能体把新类型取成 `DataSetSnapshotCommitOptions`，与 `dataset-history.ts` 重名，被 `verify:class-model` 拦下后改名。
+- **审查与人工干预。** 子智能体自报不采信，每个迭代由我重跑 typecheck、lint、各 `verify:*` 与根 `test:run`（796 文件 13699 项）。`design-session.ts` 压不到 1000 行，只能改设计（共享状态对象或放宽 `private`），按停止条件登记进基线而不扩范围。notes 归档需用户确认清单，未执行。
+- **工程验证。** 见本次收尾汇报的实际命令与退出码；候选提交待用户确认后补。
+- **30 天存活待回填。** 2026-12-31 复核 `placement-baseline.json` 四条规则仍为空、`file-size-baseline.json` 只剩 `data-view.ts` 与 `design-session.ts`、`smart-bid/domain` 没有 `platform-adapters` 导入。
+
+### 2026-12-03 架构收尾：剩余大文件与度量
+
+- **复杂度为中等。** 把 `spark-data` 的 DataView 委托、蓝图工作区协作类和 Vue 页面脚本 composable 按职责继续拆开，补度量与台账。分四个提交：`b5c19f788`（spark-data 委托）、`5aa790a72`（蓝图工作区协作类）、`6fe883e5b`（Vue composables）、`9cda6a945`（notes）。已推送到 `origin/main`。耗时与返工未单独统计。
+- **30 天存活待回填。** 2026-12-31 复核委托与协作类仍持有各自状态，公共成员未回退。
 ### 2026-12-03 架构收尾：DataView、DataSet、CrudTool、蓝图工作区与两个大页面
 
 - **复杂度为复杂。** 把 `data-view.ts`（4980 到 2993 行）、`dataset.ts`（2650 到 1024）、`dataset-crud-tool.ts`（1555 到 990）、`blueprint-workspace-dataview.ts`（1645 到 709）按职责拆成委托或协作类，把两个超限 `.vue` 页面的脚本抽成同目录 composable（1732 到 598、1788 到 373）。文件大小基线只剩 `data-view.ts` 一项。公共成员、保存合同与路由不变。耗时未单独统计。

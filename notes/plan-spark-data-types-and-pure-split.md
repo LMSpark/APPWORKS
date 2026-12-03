@@ -1,4 +1,4 @@
-状态：implementing
+状态：完成
 
 # spark-data 类型与纯函数外移（仓库架构梳理 迭代 6 延后项）
 

@@ -1,0 +1,324 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/data-space/runtime",
+    "sourcePath": "src/platform-adapters/data-space/runtime.ts",
+    "sourceFile": "src/platform-adapters/data-space/runtime.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/data-space/lowcode-data-space-runtime",
+    "jsdoc": "@module app:lowcode/data-space/runtime\n职责：读取场景绑定的正式模型与关系后装配独立运行空间。边界：应用身份由既有请求 scope 提供，异步返回检查调用代次；AI 可用此入口实现 PageRuntime 的 loadScenario。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": [
+      "AssembleLowcodeRuntimeScenarioInput",
+      "RuntimeDataSetPlanModelBindingChangedError"
+    ]
+  },
+  "$defs": {
+    "AssembleLowcodeRuntimeScenarioInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "AssembleLowcodeRuntimeScenarioInput",
+      "properties": {
+        "projectId": {
+          "type": "string"
+        },
+        "scenarioId": {
+          "type": "string"
+        },
+        "config": {
+          "$ref": "../../../packages/spark-project-model/src/scenario/scenario-view-config.ts.json#/$defs/ScenarioViewConfig"
+        },
+        "getPage": {
+          "type": "object",
+          "title": "() => PageRuntime | undefined"
+        },
+        "owner": {
+          "$ref": "../../../packages/spark-project-model/src/project/project-workspace.ts.json#/$defs/ProjectWorkspace"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.assertCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertCurrent.return": true,
+        "method.blueprintTreeProjection.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.blueprintTreeProjection.return": {
+          "anyOf": [
+            {
+              "$ref": "../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/ProjectBlueprintTreeData"
+            },
+            {
+              "type": "object",
+              "title": "Promise<ProjectBlueprintTreeData>"
+            }
+          ]
+        }
+      }
+    },
+    "NativeWorkingPlanSource": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "NativeWorkingPlanSource",
+      "properties": {
+        "nodeId": {
+          "type": "string"
+        },
+        "routePath": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.assertCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertCurrent.return": true
+      }
+    },
+    "RuntimeDataSetPlanModelBindingChangedError": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "RuntimeDataSetPlanModelBindingChangedError",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "scenarioId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "RuntimeDataSetPlanModelBinding": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "RuntimeDataSetPlanModelBinding",
+      "properties": {
+        "version": {
+          "const": 2
+        },
+        "expectedSha256": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.capture.params": {
+          "type": "object",
+          "properties": {
+            "sha256": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.capture.return": true
+      }
+    }
+  },
+  "generatedAt": "2026-12-06T17:31:48.085Z",
+  "models": {
+    "AssembleLowcodeRuntimeScenarioInput": {
+      "name": "AssembleLowcodeRuntimeScenarioInput",
+      "jsdoc": "用已解析的场景配置装配运行 DataSet。预览传入未保存定义，正式入口先读已保存文件再调用。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    projectId: string;\n    scenarioId: string;\n    config: ScenarioViewConfig;\n    assertCurrent: () => void;\n    getPage?: ApiModelRuleHost['getPage'];\n    owner?: ProjectWorkspace;\n    blueprintTreeProjection?: () => ProjectBlueprintTreeData | Promise<ProjectBlueprintTreeData>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    projectId: string;\n    scenarioId: string;\n    config: ScenarioViewConfig;\n    assertCurrent: () => void;\n    getPage?: ApiModelRuleHost['getPage'];\n    owner?: ProjectWorkspace;\n    blueprintTreeProjection?: () => ProjectBlueprintTreeData | Promise<ProjectBlueprintTreeData>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "projectId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "scenarioId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "config",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "getPage",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "owner",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "assertCurrent",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "blueprintTreeProjection",
+              "parameters": [],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "ProjectBlueprintTreeData"
+                  },
+                  {
+                    "type": "reference",
+                    "name": "Promise",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "ProjectBlueprintTreeData"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "NativeWorkingPlanSource": {
+      "name": "NativeWorkingPlanSource",
+      "jsdoc": "原生页明确选用已知应用工作 Plan，实例 guard 约束导航变更期间迟到的已派发读取。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    nodeId: string;\n    routePath: string;\n    assertCurrent: () => void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    nodeId: string;\n    routePath: string;\n    assertCurrent: () => void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "nodeId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "routePath",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "assertCurrent",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "RuntimeDataSetPlanModelBindingChangedError": {
+      "name": "RuntimeDataSetPlanModelBindingChangedError",
+      "jsdoc": "正式 Dataset 模型与发布捕获的绑定证明不再一致。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(scenarioId: string)",
+          "parameters": [
+            {
+              "name": "scenarioId",
+              "type": {
+                "type": "intrinsic",
+                "name": "string"
+              }
+            }
+          ]
+        },
+        "declarationRelations": [
+          {
+            "kind": "extends",
+            "typeText": "Error",
+            "targetName": "Error"
+          }
+        ],
+        "members": {}
+      }
+    },
+    "RuntimeDataSetPlanModelBinding": {
+      "name": "RuntimeDataSetPlanModelBinding",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    version?: 2;\n    expectedSha256?: string;\n    capture?: (sha256: string) => void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    version?: 2;\n    expectedSha256?: string;\n    capture?: (sha256: string) => void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "version",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "expectedSha256",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "capture",
+              "parameters": [
+                {
+                  "name": "sha256",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

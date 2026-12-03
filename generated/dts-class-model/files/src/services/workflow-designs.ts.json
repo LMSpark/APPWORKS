@@ -7,7 +7,7 @@
     "sourceFile": "src/services/workflow-designs.ts",
     "packageName": "app",
     "modulePath": "services/workflow-designs",
-    "jsdoc": "@module app:services/workflow-designs\n职责：解析 workflow design.json、由设计稿派生 AgentWorkflowDefinition、生成新节点/连线的默认数据，并只读 definition.json。\n边界：设计稿与 definition 的编辑和保存走 AgentWorkflowFiles 投影 DataView，本模块不写文件、不执行 Agent workflow 运行时。\nAI用途：排查 workflow design、业务节点、ClassModel model context 或边投影时，用本模块确认前端接线。",
+    "jsdoc": "@module app:services/workflow-designs\n职责：解析 workflow design.json、声明设计稿类型与占位常量、检查设计稿的发布就绪问题、生成新节点/连线的默认数据，并只读 definition.json。\n边界：由设计稿派生 AgentWorkflowDefinition 在 `workflow-design-definition.ts`；设计稿与 definition 的编辑和保存走 AgentWorkflowFiles 投影 DataView，本模块不写文件、不执行 Agent workflow 运行时。\nAI用途：排查 workflow design、业务节点、ClassModel model context 或边投影时，用本模块确认前端接线；definition 派生问题转到 `workflow-design-definition.ts`。",
     "jsdocSource": "source-file-jsdoc",
     "symbols": [
       "JsonRecord",
@@ -27,8 +27,7 @@
       "WorkflowDesignNestedGraphCarrier",
       "WorkflowDesignSparkNodeMeta",
       "WorkflowDesignNodeCreateKind",
-      "WorkflowDesignNodeCreateInput",
-      "CreateAgentWorkflowDefinitionFromDesignOptions"
+      "WorkflowDesignNodeCreateInput"
     ]
   },
   "$defs": {
@@ -531,20 +530,9 @@
         "nodeKind"
       ],
       "additionalProperties": false
-    },
-    "CreateAgentWorkflowDefinitionFromDesignOptions": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "CreateAgentWorkflowDefinitionFromDesignOptions",
-      "properties": {
-        "publishedAt": {
-          "type": "string"
-        }
-      },
-      "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-23T08:02:15.183Z",
+  "generatedAt": "2026-12-03T10:45:30.577Z",
   "models": {
     "JsonRecord": {
       "name": "JsonRecord",
@@ -1128,23 +1116,6 @@
             },
             {
               "name": "position",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "CreateAgentWorkflowDefinitionFromDesignOptions": {
-      "name": "CreateAgentWorkflowDefinitionFromDesignOptions",
-      "jsdoc": "",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "{\n    publishedAt?: string;\n}",
-        "members": {
-          "attributes": [
-            {
-              "name": "publishedAt",
               "readable": true,
               "writable": false
             }

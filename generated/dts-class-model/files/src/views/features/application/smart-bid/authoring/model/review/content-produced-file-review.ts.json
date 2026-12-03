@@ -101,7 +101,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.091Z",
+  "generatedAt": "2026-12-03T09:34:02.162Z",
   "models": {
     "FileSelection": {
       "name": "FileSelection",

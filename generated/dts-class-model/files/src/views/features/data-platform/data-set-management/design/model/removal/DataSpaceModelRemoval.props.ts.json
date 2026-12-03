@@ -20,7 +20,7 @@
       "title": "DataSpaceModelRemovalProps",
       "properties": {
         "session": {
-          "$ref": "../../../../../../../platform-adapters/data-space/view-design/lowcode-data-space-design-session.ts.json#/$defs/LowcodeDataSpaceDesignSession"
+          "$ref": "../../../../../../../platform-adapters/data-space/view-design/design-session.ts.json#/$defs/LowcodeDataSpaceDesignSession"
         },
         "modelId": {
           "type": "string"
@@ -43,7 +43,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-23T08:02:15.290Z",
+  "generatedAt": "2026-12-03T10:22:11.623Z",
   "models": {
     "DataSpaceModelRemovalProps": {
       "name": "DataSpaceModelRemovalProps",

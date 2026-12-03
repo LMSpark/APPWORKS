@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { buildPageDesignToolLoopNudge, formatPageDesignSystemPrompt } from '@/services/page-design/page-design-agent-workflow-binding'
-import { createAgentWorkflowDefinitionFromDesign, parseWorkflowDesignJson } from '@/services/workflow-designs'
+import { createAgentWorkflowDefinitionFromDesign } from '@/services/workflow-design-definition'
+import { parseWorkflowDesignJson } from '@/services/workflow-designs'
 import { PageTool, ProjectBlueprint, ProjectWorkspace, ScenarioViewFile } from '@spark-appworks/spark-project-model'
 import { createAppAgentWorkflowRuntimeBindings } from '@/services/ai/agent-workflow-bindings'
 

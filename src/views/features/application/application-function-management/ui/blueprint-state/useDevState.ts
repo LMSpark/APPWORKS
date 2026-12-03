@@ -16,18 +16,16 @@
  * - 本模块只编排：Vue ref、localStorage 活动页、SSE、状态消息
  */
 import { ref, shallowRef, reactive, computed, getCurrentScope, onScopeDispose } from 'vue'
-import { createAiRunAdapter, createAiToolApprovalBridge } from '@spark-appworks/spark-app'
-import type { AiRunTimelineEvent, NativePageRuntimeSession } from '@spark-appworks/spark-app'
+import type { NativePageRuntimeSession } from '@spark-appworks/spark-app'
 import * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
 import type { PageRuntime } from '@spark-appworks/spark-project-model'
 
-import type { ToolApprovalDisplayItem } from '@spark-appworks/spark-component'
 import { getAppProjectBlueprintWorkspace, reloadAndSyncNavigation } from '@/platform-adapters/project/project-shell'
 import type { ProjectWorkspaceScope } from '@/platform-adapters/project/project-shell'
 import { lowcodeApi, readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
 import { APPLICATION_CATALOG_PROJECT_ID } from '@/platform-adapters/application-access/application-scope'
 import { hasPendingPageFileViews, hasUnconfirmedPageFileViews } from '@/platform-adapters/page-delivery/page-tool-file-dataview'
-import type { BlueprintWorkspaceDataView, BlueprintNodeFormData } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
+import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
 import { BlueprintOwnerSession } from '@/services/project/blueprint-owner-session'
 import {
   PAGE_FILE_TABLE,
@@ -44,8 +42,8 @@ import { createDevStateScenarioDocumentApi } from './dev-state-scenario-document
 import { createDevStateAiWorkflows } from './dev-state-ai-workflows'
 import { createDevStateBlueprintLoadSave } from './dev-state-blueprint-load-save'
 import { scenarioHistoryViews } from './dev-state-scenario-helpers'
-import { toToolApprovalDisplayItem } from './dev-state-ai-tool-display'
-import { NODE_FORM_GROUP_FIELDS, nodeFormGroup } from './dev-state-node-form-fields'
+import { createDevStateNodeForm } from './dev-state-node-form'
+import { createDevStateAiRunState } from './dev-state-ai-run-state'
 import { readPersistedActivePageId as readPersistedActivePageIdForProject, persistActivePageId as persistActivePageIdForProject } from './dev-state-active-page-persistence'
 
 export {
@@ -250,63 +248,21 @@ export function useDevState() {
     blueprintDraftRevision.value++
   }
 
-  const emptyDraft: BlueprintNodeFormData = { nodeId: '', parentNodeId: '', projectId: projectId.value, kind: 'unknown', capability: {}, source: {} }
-
-  function readNodeFormTarget():BlueprintNodeFormData{
-    void blueprintDraftRevision.value
-    const session=blueprintWorkspaceDataView.value
-    if(session?.nodeId&&session.nodeId===selectedNode.value?.nodeId){try{return session.nodeData()}catch{/* no node form values until the selected DataView row is valid */}}
-    return emptyDraft
-  }
-  function writeNodeFormSection(section:string,value:unknown):void{
-    const session=blueprintWorkspaceDataView.value,node=readNodeFormTarget()
-    if(!session?.nodeId||session.nodeId!==node.nodeId||session.projectId!==projectId.value)throw new Error('当前节点 DataView 尚未就绪，不能编辑蓝图字段')
-    const next={...node}
-    Object.defineProperty(next,section,{value,configurable:true,enumerable:true,writable:true})
-    session.updateNodeData(next)
-    blueprintDraftRevision.value++;externalDataViewRevision.value++
-    refreshBlueprintTreeProjection()
-  }
-  const nestedFormProxies=new Map<string,object>()
-  function nodeFormSectionProxy(section:string):object{
-    const existing=nestedFormProxies.get(section);if(existing)return existing
-    const proxy=new Proxy({}, {
-      get(_target,property){const group=nodeFormGroup(readNodeFormTarget(),section);if(group===undefined)return undefined;const value:unknown=Object.getOwnPropertyDescriptor(group,property)?.value;return value},
-      set(_target:object,property:PropertyKey,value:unknown){const group=nodeFormGroup(readNodeFormTarget(),section);if(!group)throw new Error(`当前蓝图节点没有 ${section} 配置`);const next=Object.assign({},group,{[property]:value});writeNodeFormSection(section,next);return true},
-      deleteProperty(){throw new Error('蓝图节点字段不能直接删除')},
-      has(_target,property){const group=nodeFormGroup(readNodeFormTarget(),section);return group!==undefined&&Reflect.has(group,property)},
-      ownKeys(){const group=nodeFormGroup(readNodeFormTarget(),section);return group===undefined?[]:Reflect.ownKeys(group)},
-      getOwnPropertyDescriptor(_target,property){const group=nodeFormGroup(readNodeFormTarget(),section);const descriptor=group===undefined?undefined:Reflect.getOwnPropertyDescriptor(group,property);return descriptor?{...descriptor,configurable:true}:undefined},
-    })
-    nestedFormProxies.set(section,proxy);return proxy
-  }
-  const blueprintDraft=reactive(new Proxy(emptyDraft,{
-    get(_target,property){const node=readNodeFormTarget(),value:unknown=Reflect.get(node,property,node);return typeof property==='string'&&['capability','navigation','dataSpace','prototype'].includes(property)&&value!==undefined?nodeFormSectionProxy(property):value},
-    set(_target,property,value){if(typeof property!=='string'||!['kind','capability','navigation','dataSpace','prototype'].includes(property))throw new Error('蓝图节点身份字段只读');writeNodeFormSection(property,value);return true},
-    deleteProperty(_target,property){if(typeof property!=='string'||!['navigation','dataSpace','prototype'].includes(property))throw new Error('蓝图节点身份字段不能删除');writeNodeFormSection(property,undefined);return true},
-    has(_target,property){return property in readNodeFormTarget()},
-    ownKeys(){return Reflect.ownKeys(readNodeFormTarget())},
-    getOwnPropertyDescriptor(_target,property){const node=readNodeFormTarget();const descriptor=Reflect.getOwnPropertyDescriptor(node,property);return descriptor?{...descriptor,configurable:true}:undefined},
-  }))
-  function blueprintNodeFieldAccess(field:string):Readonly<{read:boolean;write:boolean}>{
-    const session=blueprintWorkspaceDataView.value
-    if(session!==undefined&&session.nodeId===selectedNode.value?.nodeId)return {read:session.canRead(field),write:session.canWrite(field)}
-    return {read:false,write:false}
-  }
-  const dataSpaceBinding = computed(() => {
-    void externalDataViewRevision.value
-    const owner = blueprintWorkspaceDataView.value
-    const node = selectedNode.value
-    if (!node || owner?.nodeId !== node.nodeId || owner.projectId !== projectId.value) return undefined
-    return owner.dataSpaceBinding
+  const {
+    blueprintDraft,
+    blueprintNodeFieldAccess,
+    persistedDataSpaceId,
+    sceneBindingPending,
+    blueprintNodeFieldsWritable,
+    blueprintNodeSectionWritable,
+  } = createDevStateNodeForm({
+    projectId,
+    selectedNode,
+    blueprintWorkspaceDataView,
+    blueprintDraftRevision,
+    externalDataViewRevision,
+    refreshBlueprintTreeProjection: () => refreshBlueprintTreeProjection(),
   })
-  const persistedDataSpaceId = computed(() => dataSpaceBinding.value?.persistedId ?? '')
-  const sceneBindingPending = computed(() => dataSpaceBinding.value?.pending ?? false)
-  function blueprintNodeFieldsWritable(fields:readonly string[]):boolean{
-    const session=blueprintWorkspaceDataView.value
-    return session!==undefined&&session.nodeId===selectedNode.value?.nodeId?session.canWriteFields(fields):false
-  }
-  function blueprintNodeSectionWritable(section:string):boolean{return blueprintNodeFieldsWritable(NODE_FORM_GROUP_FIELDS[section]??[])}
 
   // ── 页面文件状态（经 ProjectWorkspace 加载/保存）──
   const pageIoBusy = ref(false)
@@ -324,40 +280,24 @@ export function useDevState() {
 
   const nodeSelectionRevisionSlot = { value: 0 }
 
-  // ── SPARK AI tool approval bridge + pageDesign entry ──
-  const pageDesignAiAdapter = createAiRunAdapter()
-  const pageDesignAiRunRevision = ref(0)
-  const aiToolApprovals = createAiToolApprovalBridge()
-  const aiToolApprovalRevision = ref(0)
-  const pageDesignAiRunning = computed(() => {
-    void pageDesignAiRunRevision.value
-    return pageDesignAiAdapter.isRunning()
-  })
-  const aiToolApprovalPending = computed<readonly ToolApprovalDisplayItem[]>(() => {
-    void aiToolApprovalRevision.value
-    return aiToolApprovals.listPending().map(toToolApprovalDisplayItem)
-  })
-
-  aiToolApprovals.subscribe(() => {
-    aiToolApprovalRevision.value += 1
-  })
-
-  // ── SPARK AI project planning document import ──
-  const projectPlanningDocumentImportDialogVisible = ref(false)
-  const projectPlanningDocumentUploading = ref(false)
-  const projectPlanningAiRunning = ref(false)
-  const projectPlanningDocumentFileName = ref('')
-  const projectPlanningAttachmentRef = ref('')
-  const projectPlanningAdapter = createAiRunAdapter()
-  const projectPlanningAiRunRevision = ref(0)
-  const projectPlanningAiTimeline = computed<readonly AiRunTimelineEvent[]>(() => {
-    void projectPlanningAiRunRevision.value
-    return projectPlanningAdapter.snapshot().timeline.slice(-8).reverse()
-  })
-
-  projectPlanningAdapter.subscribe(() => {
-    projectPlanningAiRunRevision.value += 1
-  })
+  const {
+    pageDesignAiAdapter,
+    pageDesignAiRunRevision,
+    aiToolApprovals,
+    pageDesignAiRunning,
+    aiToolApprovalPending,
+    projectPlanningDocumentImportDialogVisible,
+    projectPlanningDocumentUploading,
+    projectPlanningAiRunning,
+    projectPlanningDocumentFileName,
+    projectPlanningAttachmentRef,
+    projectPlanningAdapter,
+    projectPlanningAiRunRevision,
+    projectPlanningAiTimeline,
+    approveAiTool,
+    rejectAiTool,
+    abortAiTool,
+  } = createDevStateAiRunState({ addStatus })
 
   // ═══════════════════════════════════════════════════════════
   // 计算属性
@@ -754,30 +694,6 @@ export function useDevState() {
       installScenarioDocument(null)
       releaseBlueprintWorkspaceDataView()
     })
-  }
-
-  function approveAiTool(requestId: string): void {
-    if (!aiToolApprovals.decide(requestId, { status: 'allow' })) return
-    addStatus('AI 工具调用已允许', 'info')
-  }
-
-  function rejectAiTool(requestId: string, reason: string): void {
-    const normalizedReason = reason.trim()
-    if (!aiToolApprovals.decide(requestId, {
-      status: 'reject',
-      reason: normalizedReason || '用户拒绝工具调用',
-      fix: '请根据用户拒绝原因调整方案；必要时先询问用户。',
-    })) return
-    addStatus('AI 工具调用已拒绝', 'warning')
-  }
-
-  function abortAiTool(requestId: string, reason: string): void {
-    const normalizedReason = reason.trim()
-    if (!aiToolApprovals.decide(requestId, {
-      status: 'abort',
-      reason: normalizedReason || '用户中止工具调用',
-    })) return
-    addStatus('AI 工具调用已中止', 'warning')
   }
 
   // ═══════════════════════════════════════════════════════════

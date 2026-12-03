@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/application/application-function-management/ui/blueprint-state/dev-state-node-form",
+    "sourcePath": "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-node-form.ts",
+    "sourceFile": "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-node-form.ts",
+    "packageName": "app",
+    "modulePath": "views/features/application/application-function-management/ui/blueprint-state/dev-state-node-form",
+    "jsdoc": "@module app:views/features/application/application-function-management/ui/blueprint-state/dev-state-node-form\n职责：项目蓝图页选中节点的表单读写门面：以正式节点 DataView 为读取/覆盖来源，提供 blueprintDraft 代理、字段读写许可、已持久化数据空间 ID 与场景绑定待提交状态。\n边界：不持有节点数据，不保存、不绕过 BlueprintWorkspaceDataView；字段许可只转述当前 DataView 的 canRead/canWrite 结果。\nAI用途：排查蓝图节点表单读不到、字段不可写、conid 绑定待保存或 blueprintDraft 代理行为时，用本模块定位。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": [
+      "DevStateNodeFormOptions"
+    ]
+  },
+  "$defs": {
+    "DevStateNodeFormOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DevStateNodeFormOptions",
+      "properties": {
+        "projectId": {
+          "type": "object",
+          "title": "ComputedRef<string>"
+        },
+        "selectedNode": {
+          "type": "object",
+          "title": "ComputedRef<ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null>"
+        },
+        "blueprintWorkspaceDataView": {
+          "type": "object",
+          "title": "ShallowRef<BlueprintWorkspaceDataView | undefined>"
+        },
+        "blueprintDraftRevision": {
+          "type": "object",
+          "title": "Ref<number, number>"
+        },
+        "externalDataViewRevision": {
+          "type": "object",
+          "title": "Ref<number, number>"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.refreshBlueprintTreeProjection.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.refreshBlueprintTreeProjection.return": true
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T10:48:34.399Z",
+  "models": {
+    "DevStateNodeFormOptions": {
+      "name": "DevStateNodeFormOptions",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    projectId: ComputedRef<string>;\n    selectedNode: ComputedRef<ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null>;\n    blueprintWorkspaceDataView: ShallowRef<BlueprintWorkspaceDataView | undefined>;\n    blueprintDraftRevision: Ref<number>;\n    externalDataViewRevision: Ref<number>;\n    refreshBlueprintTreeProjection: () => void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    projectId: ComputedRef<string>;\n    selectedNode: ComputedRef<ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null>;\n    blueprintWorkspaceDataView: ShallowRef<BlueprintWorkspaceDataView | undefined>;\n    blueprintDraftRevision: Ref<number>;\n    externalDataViewRevision: Ref<number>;\n    refreshBlueprintTreeProjection: () => void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "projectId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "selectedNode",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "blueprintWorkspaceDataView",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "blueprintDraftRevision",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "externalDataViewRevision",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "refreshBlueprintTreeProjection",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

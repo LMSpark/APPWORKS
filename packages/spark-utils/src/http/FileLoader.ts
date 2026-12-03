@@ -36,6 +36,7 @@ import { Logger } from '../logger'
 import { toErrorMessage } from '../error-utils'
 import { isRecord, readNumberProperty } from '../internal/guards.js'
 import { createRequest } from './Request'
+import { FileLoaderStorageBudget } from './FileLoaderStorageBudget'
 import type { HttpClientBase } from './HttpClientBase'
 import type {
   FileLoadOptions,
@@ -94,14 +95,6 @@ type FileLoaderWriteInput = Readonly<{
   data: unknown
   sourceTimestamp: string
   expirationLevel: number
-}>
-
-type StorageScopedBudgetCommand = Readonly<{
-  protectedKey: string
-  protectedPayload: string
-  evictionPrefix: string
-  maxBytes: number
-  countAllStorageKeys: boolean
 }>
 
 /** Json Load Options 的调用配置。 */
@@ -227,6 +220,7 @@ export class FileLoader {
   private request: HttpClientBase
   private readonly usesExternalRequest: boolean
   private storage: Storage | null
+  private readonly storageBudget: FileLoaderStorageBudget
   private listeners: FileLoaderListeners = {
     'file-loaded': [],
     'file-missing': [],
@@ -271,9 +265,16 @@ constructor(options: FileLoadOptions) {
       : this.opts.storage === 'sessionStorage'
         ? sessionStorage
         : null
+    this.storageBudget = new FileLoaderStorageBudget({
+      config: this.opts,
+      storage: this.storage,
+      memCache: this.memCache,
+      parseCacheEntry: (raw) => this.parseCacheEntry(raw),
+      getMaxAgeForLevel: (level) => this.getMaxAgeForLevel(level),
+    })
 
     // 启动时清理一次过期缓存
-    this.cleanupExpiredCache()
+    this.storageBudget.cleanupExpiredCache()
   }
 
   /** 获取指定级别的过期时间（毫秒） */
@@ -483,16 +484,16 @@ constructor(options: FileLoadOptions) {
     if (key) {
       const k = this.opts.cachePrefix + key
       this.memCache.delete(k)
-      this.storageRemove(k)
+      this.storageBudget.storageRemove(k)
       // 同时清理 transform 路径产生的派生键（:raw 存 localStorage，:transform 存内存）
       const rawK   = `${this.opts.cachePrefix + key  }:raw`
       const xformK = `${this.opts.cachePrefix + key  }:transform`
       this.memCache.delete(rawK)
-      this.storageRemove(rawK)
+      this.storageBudget.storageRemove(rawK)
       this.memCache.delete(xformK)
     } else {
       this.memCache.clear()
-      this.storageClearPrefix()
+      this.storageBudget.storageClearPrefix()
     }
   }
 
@@ -622,7 +623,7 @@ constructor(options: FileLoadOptions) {
         if (raw) {
           entry = this.parseCacheEntry(raw)
           if (entry === null) {
-            this.storageRemove(k)
+            this.storageBudget.storageRemove(k)
             logger.debug('缓存项格式无效，已从本地存储删除', { key })
             return null
           }
@@ -722,7 +723,7 @@ constructor(options: FileLoadOptions) {
     const k = this.opts.cachePrefix + key
 
     // 检查缓存数量限制，超限时执行 LRU 清理
-    this.enforceMaxCacheSize()
+    this.storageBudget.enforceMaxCacheSize()
 
     this.writeEntryDirect(k, entry)
   }
@@ -739,9 +740,9 @@ constructor(options: FileLoadOptions) {
     const recoverQuota = options.recoverQuota ?? true
     const reportFailureAsError = options.reportFailureAsError ?? true
     const payload = JSON.stringify(entry)
-    if (this.shouldSkipPersistentWrite(key, payload)) return
+    if (this.storageBudget.shouldSkipPersistentWrite(key, payload)) return
     if (recoverQuota) {
-      this.enforceStorageByteBudget(key, payload)
+      this.storageBudget.enforceStorageByteBudget(key, payload)
     }
     let attempt = 0
 
@@ -762,16 +763,16 @@ constructor(options: FileLoadOptions) {
 
         if (attempt === 0) {
           // 先清理过期项（当前 prefix + 全局），避免无谓驱逐有效缓存。
-          this.cleanupExpiredCache()
-          this.cleanupExpiredCacheGlobal()
+          this.storageBudget.cleanupExpiredCache()
+          this.storageBudget.cleanupExpiredCacheGlobal()
           attempt++
           continue
         }
 
         // 先尝试当前 prefix 内按本次写入大小批量驱逐，失败则升级为跨租户全局驱逐。
-        let eviction = this.evictLeastRecentlyUsedStorageEntriesForWrite(key, payload, false)
+        let eviction = this.storageBudget.evictLeastRecentlyUsedStorageEntriesForWrite(key, payload, false)
         if (eviction.count === 0) {
-          eviction = this.evictLeastRecentlyUsedStorageEntriesForWrite(key, payload, true)
+          eviction = this.storageBudget.evictLeastRecentlyUsedStorageEntriesForWrite(key, payload, true)
         }
         if (eviction.count === 0) {
           logger.error('缓存写入失败（配额已满且无可驱逐项）', { key, error: e })
@@ -806,298 +807,6 @@ constructor(options: FileLoadOptions) {
     }
     if (!isRecord(error)) return false
     return error['name'] === 'QuotaExceededError' || error['code'] === 22 || error['code'] === 1014
-  }
-
-  private estimateStorageBytes(key: string, value: string): number {
-    return (key.length + value.length) * 2
-  }
-
-  private shouldSkipPersistentWrite(key: string, payload: string): boolean {
-    if (this.opts.storage === 'memory' || !Number.isFinite(this.opts.maxEntryStorageBytes)) return false
-    const bytes = this.estimateStorageBytes(key, payload)
-    if (bytes <= this.opts.maxEntryStorageBytes) return false
-    return true
-  }
-
-  private enforceStorageByteBudget(protectedKey: string, protectedPayload: string): void {
-    if (this.opts.storage === 'memory') return
-    const prefix = this.resolveStorageBudgetPrefix(protectedKey)
-    this.enforceStorageScopedBudget({
-      protectedKey,
-      protectedPayload,
-      evictionPrefix: prefix,
-      maxBytes: this.opts.maxStorageBytes,
-      countAllStorageKeys: false,
-    })
-    this.enforceStorageScopedBudget({
-      protectedKey,
-      protectedPayload,
-      evictionPrefix: prefix,
-      maxBytes: this.opts.maxStorageTotalBytes,
-      countAllStorageKeys: true,
-    })
-  }
-
-  private enforceStorageScopedBudget(command: StorageScopedBudgetCommand): void {
-    const {
-      protectedKey,
-      protectedPayload,
-      evictionPrefix,
-      maxBytes,
-      countAllStorageKeys,
-    } = command
-    if (!Number.isFinite(maxBytes)) return
-    const storage = this.storage
-    if (!storage) return
-
-    const protectedBytes = this.estimateStorageBytes(protectedKey, protectedPayload)
-    const entries: Array<{ key: string; lastAccess: number; bytes: number }> = []
-    let totalBytes = 0
-
-    for (let i = 0; i < storage.length; i++) {
-      const key = storage.key(i)
-      if (key === null || key === protectedKey) continue
-      try {
-        const raw = storage.getItem(key)
-        if (!raw) continue
-        const bytes = this.estimateStorageBytes(key, raw)
-        const isEvictionCandidate = key.startsWith(evictionPrefix)
-        if (countAllStorageKeys || isEvictionCandidate) totalBytes += bytes
-        if (!isEvictionCandidate) continue
-        const entry = this.parseCacheEntry(raw)
-        entries.push({ key, bytes, lastAccess: entry?.lastAccess ?? entry?.cachedAt ?? 0 })
-      } catch {
-        const raw = storage.getItem(key) ?? ''
-        const bytes = this.estimateStorageBytes(key, raw)
-        const isEvictionCandidate = key.startsWith(evictionPrefix)
-        if (countAllStorageKeys || isEvictionCandidate) totalBytes += bytes
-        if (isEvictionCandidate) entries.push({ key, bytes, lastAccess: 0 })
-      }
-    }
-
-    let bytesToFree = totalBytes + protectedBytes - maxBytes
-    if (bytesToFree <= 0) return
-    bytesToFree += Math.min(maxBytes * 0.2, 512 * 1024)
-
-    entries.sort((a, b) => a.lastAccess - b.lastAccess)
-    for (const entry of entries) {
-      if (bytesToFree <= 0) break
-      try {
-        storage.removeItem(entry.key)
-        bytesToFree -= entry.bytes
-      } catch {
-        // ignore individual remove failures; quota recovery can still try later.
-      }
-    }
-  }
-
-  private resolveStorageBudgetPrefix(protectedKey: string): string {
-    return protectedKey.startsWith('spark_page_') ? 'spark_page_' : this.opts.cachePrefix
-  }
-
-  private evictLeastRecentlyUsedStorageEntriesForWrite(
-    protectedKey: string,
-    protectedPayload: string,
-    global: boolean,
-  ): { firstKey: string | null; count: number; freedBytes: number } {
-    if (this.opts.storage === 'memory') return { firstKey: null, count: 0, freedBytes: 0 }
-    const storage = this.storage
-    if (!storage) return { firstKey: null, count: 0, freedBytes: 0 }
-
-    const prefix = global ? 'spark_page_' : this.opts.cachePrefix
-    const minBytes = Math.max(this.estimateStorageBytes(protectedKey, protectedPayload), 256 * 1024)
-    // 配额不足时按本地 LRU 驱逐。
-    // 页面四文件的 sourceTimestamp 可能很旧但仍被频繁访问，不能因此优先清掉。
-    const entries: Array<{ key: string; lastAccess: number; bytes: number }> = []
-
-    for (let i = 0; i < storage.length; i++) {
-      const key = storage.key(i)
-      if (!key?.startsWith(prefix) || key === protectedKey) continue
-      try {
-        const raw = storage.getItem(key)
-        if (!raw) continue
-        const bytes = this.estimateStorageBytes(key, raw)
-        const entry = this.parseCacheEntry(raw)
-        if (entry === null) {
-          entries.push({ key, lastAccess: 0, bytes })
-          continue
-        }
-        entries.push({ key, lastAccess: entry.lastAccess, bytes })
-      } catch {
-        const raw = storage.getItem(key) ?? ''
-        entries.push({ key, lastAccess: 0, bytes: this.estimateStorageBytes(key, raw) })
-      }
-    }
-
-    if (entries.length === 0) return { firstKey: null, count: 0, freedBytes: 0 }
-
-    entries.sort((a, b) => a.lastAccess - b.lastAccess)
-    let firstKey: string | null = null
-    let count = 0
-    let freedBytes = 0
-    for (const entry of entries) {
-      if (freedBytes >= minBytes) break
-      try {
-        storage.removeItem(entry.key)
-        firstKey ??= entry.key
-        count++
-        freedBytes += entry.bytes
-      } catch {
-        // ignore individual remove failures
-      }
-    }
-    return { firstKey, count, freedBytes }
-  }
-
-  /** 跨租户全局过期清理：清理所有 spark_page_ 前缀下的闲置过期缓存 */
-  private cleanupExpiredCacheGlobal(): void {
-    const storage = this.storage
-    if (!storage) return
-    const now = Date.now()
-    const globalPrefix = 'spark_page_'
-    let cleaned = 0
-
-    for (let i = storage.length - 1; i >= 0; i--) {
-      const key = storage.key(i)
-      if (!key?.startsWith(globalPrefix)) continue
-      try {
-        const raw = storage.getItem(key)
-        if (!raw) continue
-        const entry = this.parseCacheEntry(raw)
-        if (entry === null) {
-          storage.removeItem(key)
-          cleaned++
-          continue
-        }
-        const idleTime = now - (entry.lastAccess || entry.cachedAt || 0)
-        const maxAge = this.getMaxAgeForLevel(entry.expirationLevel)
-        if (maxAge !== Infinity && idleTime > maxAge) {
-          storage.removeItem(key)
-          cleaned++
-        }
-      } catch {
-        storage.removeItem(key)
-        cleaned++
-      }
-    }
-
-    if (cleaned > 0) {
-      logger.info('全局清理闲置缓存完成', { cleaned })
-    }
-  }
-
-  private storageRemove(key: string): void {
-    if (this.opts.storage !== 'memory') {
-      try { this.storage?.removeItem(key) } catch (e) { logger.debug('缓存移除失败', { key, error: e }) }
-    }
-  }
-
-  /** 清理过期缓存（基于前端闲置时间 + 分级过期策略） */
-  private cleanupExpiredCache(): void {
-    const now = Date.now()
-    const prefix = this.opts.cachePrefix
-    let cleaned = 0
-
-    if (this.opts.storage === 'memory') {
-      for (const [key, entry] of this.memCache.entries()) {
-        if (!key.startsWith(prefix)) continue
-        const idleTime = now - (entry.lastAccess || entry.cachedAt || 0)
-        const maxAge = this.getMaxAgeForLevel(entry.expirationLevel)
-        if (maxAge !== Infinity && idleTime > maxAge) {
-          this.memCache.delete(key)
-          cleaned++
-        }
-      }
-    } else {
-      const storage = this.storage
-      if (!storage) return
-      for (let i = storage.length - 1; i >= 0; i--) {
-        const key = storage.key(i)
-        if (!key?.startsWith(prefix)) continue
-        try {
-          const raw = storage.getItem(key)
-          if (!raw) continue
-          const entry = this.parseCacheEntry(raw)
-          if (entry === null) {
-            storage.removeItem(key)
-            cleaned++
-            continue
-          }
-          const idleTime = now - (entry.lastAccess || entry.cachedAt || 0)
-          const maxAge = this.getMaxAgeForLevel(entry.expirationLevel)
-          if (maxAge !== Infinity && idleTime > maxAge) {
-            storage.removeItem(key)
-            cleaned++
-          }
-        } catch (err) {
-          logger.warn('缓存项损坏，已从本地存储驱逐', {
-            key,
-            error: toErrorMessage(err),
-          })
-          storage.removeItem(key)
-        }
-      }
-    }
-
-    if (cleaned > 0) {
-      logger.info('清理闲置缓存完成', { cleaned, defaultLevel: this.opts.defaultExpirationLevel })
-    }
-  }
-
-  /** 强制执行缓存数量限制（前端 LRU 策略，禁止按 sourceTimestamp 驱逐） */
-  private enforceMaxCacheSize(): void {
-    const prefix = this.opts.cachePrefix
-    const entries: Array<{ key: string; lastAccess: number }> = []
-
-    if (this.opts.storage === 'memory') {
-      for (const [key, entry] of this.memCache.entries()) {
-        if (key.startsWith(prefix)) {
-          entries.push({ key, lastAccess: entry.lastAccess || 0 })
-        }
-      }
-    } else {
-      const storage = this.storage
-      if (!storage) return
-      for (let i = 0; i < storage.length; i++) {
-        const key = storage.key(i)
-        if (!key?.startsWith(prefix)) continue
-        try {
-          const raw = storage.getItem(key)
-          if (!raw) continue
-          const entry = this.parseCacheEntry(raw)
-          if (entry === null) continue
-          entries.push({ key, lastAccess: entry.lastAccess || 0 })
-        } catch { /* ignore */ }
-      }
-    }
-
-    // 超出 maxCacheSize 时删除最旧的项。预留一个空位给即将写入的新条目，
-    // 避免写后超限触发 QuotaExceededError 重试循环。
-    const limit = Math.max(0, this.opts.maxCacheSize - 1)
-    const excess = entries.length - limit
-    if (excess > 0) {
-      entries.sort((a, b) => a.lastAccess - b.lastAccess)
-      const toRemove = entries.slice(0, excess)
-      for (const item of toRemove) {
-        if (this.opts.storage === 'memory') {
-          this.memCache.delete(item.key)
-        } else {
-          this.storage?.removeItem(item.key)
-        }
-      }
-      logger.info('LRU 清理缓存', { removed: toRemove.length, totalEntries: entries.length })
-    }
-  }
-
-  private storageClearPrefix(): void {
-    if (this.opts.storage === 'memory') return
-    const s = this.storage
-    if (!s) return
-    // 倒序遍历，避免删除后索引偏移
-    for (let i = s.length - 1; i >= 0; i--) {
-      const k = s.key(i)
-      if (k?.startsWith(this.opts.cachePrefix)) s.removeItem(k)
-    }
   }
 }
 

@@ -1,0 +1,359 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/data-space/view-design/view-design-facade",
+    "sourcePath": "src/platform-adapters/data-space/view-design/view-design-facade.ts",
+    "sourceFile": "src/platform-adapters/data-space/view-design/view-design-facade.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/data-space/view-design/view-design-facade",
+    "jsdoc": "app 的 platform-adapters/data-space/view-design/view-design-facade 模块。\n导出 DtsTypeDeclarationModel symbol: LowcodeDataSpaceViewDesign（共 1 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "LowcodeDataSpaceViewDesign"
+    ]
+  },
+  "$defs": {
+    "LowcodeDataSpaceViewDesign": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "LowcodeDataSpaceViewDesign",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "$ref": "view-design-types.ts.json#/$defs/ViewDesignOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.openDesignSession.params": {
+          "type": "object",
+          "properties": {
+            "targetId": {
+              "type": "string"
+            },
+            "options": {
+              "$ref": "view-design-types.ts.json#/$defs/SessionLoadOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.openDesignSession.return": {
+          "type": "object",
+          "title": "Promise<LowcodeDataSpaceDesignSession>"
+        },
+        "method.openPreview.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "allOf": [
+                {
+                  "$ref": "view-design-types.ts.json#/$defs/NativeViewSelection"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "scenarioId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "scenarioId"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "options": {
+              "type": "object",
+              "properties": {
+                "assertCurrent": {
+                  "type": "object",
+                  "title": "() => void"
+                },
+                "configOverride": {
+                  "$ref": "../../../../packages/spark-project-model/src/scenario/scenario-view-config.ts.json#/$defs/ScenarioViewConfig"
+                },
+                "subscribe": {
+                  "type": "object",
+                  "title": "(listener: () => void) => () => void"
+                },
+                "blueprintTreeProjection": true
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.openPreview.return": {
+          "type": "object",
+          "title": "Promise<LowcodeDataSpaceQueryPreview>"
+        },
+        "method.openModelPreview.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "view-design-types.ts.json#/$defs/PageDataSpaceViewModelInput"
+            },
+            "assertCurrent": {
+              "type": "object",
+              "title": "() => void"
+            },
+            "subscribe": {
+              "type": "object",
+              "title": "(listener: () => void) => () => void"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.openModelPreview.return": {
+          "type": "object",
+          "title": "Promise<LowcodeDataSpaceQueryPreview>"
+        },
+        "method.preview.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "view-design-types.ts.json#/$defs/PageDataSpaceViewSelection"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.preview.return": {
+          "type": "object",
+          "title": "Promise<{\n        total: number;\n        countReported: boolean | undefined;\n        fields: string[];\n        rows: SparkData.DataRow[];\n    }>"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T10:22:11.580Z",
+  "models": {
+    "LowcodeDataSpaceViewDesign": {
+      "name": "LowcodeDataSpaceViewDesign",
+      "jsdoc": "",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(options: ViewDesignOptions)",
+          "parameters": [
+            {
+              "name": "options",
+              "type": {
+                "type": "reference",
+                "name": "ViewDesignOptions",
+                "sourcePath": "src/platform-adapters/data-space/view-design/view-design-types.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "methods": [
+            {
+              "name": "openDesignSession",
+              "jsdoc": "打开正式元数据与文件定义；deferDefinition由分层页面使用，目标装配仍由同一会话承接。",
+              "parameters": [
+                {
+                  "name": "targetId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "SessionLoadOptions",
+                    "sourcePath": "src/platform-adapters/data-space/view-design/view-design-types.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "LowcodeDataSpaceDesignSession",
+                    "sourcePath": "src/platform-adapters/data-space/view-design/design-session.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "openPreview",
+              "jsdoc": "装配可供标准组件绑定的独立预览实例；调用方关闭时必须dispose。\n@param subscribe 调用方定义/会话失效订阅；与文件订阅共同释放已绑定的SparkData.DataView，预览关闭时解除。",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "intersection",
+                    "types": [
+                      {
+                        "type": "reference",
+                        "name": "NativeViewSelection",
+                        "sourcePath": "src/platform-adapters/data-space/view-design/view-design-types.ts"
+                      },
+                      {
+                        "type": "unknown",
+                        "name": "{\n        scenarioId: string;\n    }"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "Readonly",
+                    "typeArguments": [
+                      {
+                        "type": "unknown",
+                        "name": "{\n        assertCurrent?: () => void;\n        configOverride?: ScenarioViewConfig;\n        subscribe?: (listener: () => void) => () => void;\n        blueprintTreeProjection?: SessionLoadOptions['blueprintTreeProjection'];\n    }"
+                      }
+                    ]
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "LowcodeDataSpaceQueryPreview",
+                    "sourcePath": "src/platform-adapters/data-space/view-design/preview/query-preview.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "openModelPreview",
+              "jsdoc": "独立装配正式模型的临时默认视图；不注册场景文件，不叠加已有命名视图规则。",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "PageDataSpaceViewModelInput",
+                    "sourcePath": "src/platform-adapters/data-space/view-design/view-design-types.ts"
+                  }
+                },
+                {
+                  "name": "assertCurrent",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                },
+                {
+                  "name": "subscribe",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [
+                            {
+                              "name": "listener",
+                              "type": {
+                                "type": "reflection",
+                                "declaration": {
+                                  "signatures": [
+                                    {
+                                      "parameters": [],
+                                      "type": {
+                                        "type": "intrinsic",
+                                        "name": "void"
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ],
+                          "type": {
+                            "type": "reflection",
+                            "declaration": {
+                              "signatures": [
+                                {
+                                  "parameters": [],
+                                  "type": {
+                                    "type": "intrinsic",
+                                    "name": "void"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "LowcodeDataSpaceQueryPreview",
+                    "sourcePath": "src/platform-adapters/data-space/view-design/preview/query-preview.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "preview",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "PageDataSpaceViewSelection",
+                    "sourcePath": "src/platform-adapters/data-space/view-design/view-design-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "unknown",
+                    "name": "{\n        total: number;\n        countReported: boolean | undefined;\n        fields: string[];\n        rows: SparkData.DataRow[];\n    }"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -25,24 +25,6 @@
         "pageDesign"
       ]
     },
-    "NodeOption": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "NodeOption",
-      "properties": {
-        "label": {
-          "type": "string"
-        },
-        "value": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "label",
-        "value"
-      ],
-      "additionalProperties": false
-    },
     "BlueprintTreeContext": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -101,35 +83,6 @@
           }
         ],
         "members": {}
-      }
-    },
-    "NodeOption": {
-      "name": "NodeOption",
-      "jsdoc": "",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    label: string;\n    value: string;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    label: string;\n    value: string;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "label",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "value",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
       }
     },
     "BlueprintTreeContext": {

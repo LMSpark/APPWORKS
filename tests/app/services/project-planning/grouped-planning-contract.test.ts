@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { createAppAgentWorkflowRuntimeBindings } from '@/services/ai/agent-workflow-bindings'
-import { createAgentWorkflowDefinitionFromDesign } from '@/services/workflow-designs'
+import { createAgentWorkflowDefinitionFromDesign } from '@/services/workflow-design-definition'
 import { evaluateProjectPlanningToolGate, resolveProjectPlanningDomainRoot } from '@/services/project-planning/project-planning-agent-workflow-binding'
 import { ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import type { ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'

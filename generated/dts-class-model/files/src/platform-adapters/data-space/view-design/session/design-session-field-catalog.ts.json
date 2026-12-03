@@ -1,0 +1,352 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/data-space/view-design/session/design-session-field-catalog",
+    "sourcePath": "src/platform-adapters/data-space/view-design/session/design-session-field-catalog.ts",
+    "sourceFile": "src/platform-adapters/data-space/view-design/session/design-session-field-catalog.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/data-space/view-design/session/design-session-field-catalog",
+    "jsdoc": "app 的 platform-adapters/data-space/view-design/session/design-session-field-catalog 模块。\n导出 DtsTypeDeclarationModel symbol: DesignSessionFieldCatalogHost, DesignSessionFieldCatalogReadHost, DesignSessionReadFilterContextCommand（共 3 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "DesignSessionFieldCatalogHost",
+      "DesignSessionFieldCatalogReadHost",
+      "DesignSessionReadFilterContextCommand"
+    ]
+  },
+  "$defs": {
+    "DesignSessionFieldCatalogHost": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DesignSessionFieldCatalogHost",
+      "properties": {
+        "targetId": {
+          "type": "string"
+        },
+        "metadataDataSet": {
+          "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+        },
+        "metadata": {
+          "$ref": "../../metadata.ts.json#/$defs/LowcodeDataSpaceMetadata"
+        },
+        "modelFieldReads": {
+          "type": "object",
+          "title": "Map<string, { key: string; model?: DesignSessionFormalModel; columns?: readonly SparkData.DataColumn[]; task: Promise<readonly SparkData.DataColumn[]>; }>"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.assertOwner.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertOwner.return": true,
+        "method.getFile.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getFile.return": {
+          "anyOf": [
+            {
+              "$ref": "../../../../../packages/spark-project-model/src/scenario/scenario-view-file.ts.json#/$defs/ScenarioViewFile"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method.readModel.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "../view-design-types.ts.json#/$defs/PageDataSpaceViewModelInput"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.readModel.return": {
+          "type": "object",
+          "title": "Promise<DesignSessionFormalModel>"
+        }
+      }
+    },
+    "DesignSessionFieldCatalogReadHost": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DesignSessionFieldCatalogReadHost",
+      "$defs": {
+        "method.readModelColumns.params": {
+          "type": "object",
+          "properties": {
+            "tableName": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.readModelColumns.return": {
+          "type": "object",
+          "title": "Promise<readonly SparkData.DataColumn[]>"
+        }
+      },
+      "properties": {
+        "targetId": {
+          "type": "string"
+        },
+        "metadataDataSet": {
+          "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+        },
+        "metadata": {
+          "$ref": "../../metadata.ts.json#/$defs/LowcodeDataSpaceMetadata"
+        },
+        "modelFieldReads": {
+          "type": "object",
+          "title": "Map<string, { key: string; model?: DesignSessionFormalModel; columns?: readonly SparkData.DataColumn[]; task: Promise<readonly SparkData.DataColumn[]>; }>"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesignSessionReadFilterContextCommand": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DesignSessionReadFilterContextCommand",
+      "properties": {
+        "input": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "modelId": {
+                  "type": "string"
+                },
+                "modelName": {
+                  "type": "string"
+                },
+                "tableName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "modelId",
+                "modelName"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "tableName": {
+                  "type": "string"
+                },
+                "fileResourceId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tableName",
+                "fileResourceId"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "currentColumns": {
+          "type": "array",
+          "items": {
+            "$ref": "../../../../../packages/spark-data/src/types/column-and-table.ts.json#/$defs/DataColumn"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.assertCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertCurrent.return": true
+      }
+    }
+  },
+  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "models": {
+    "DesignSessionFieldCatalogHost": {
+      "name": "DesignSessionFieldCatalogHost",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    assertOwner(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    getFile(): ScenarioViewFile | null;\n    metadata: LowcodeDataSpaceMetadata;\n    modelFieldReads: Map<string, {\n        key: string;\n        model?: DesignSessionFormalModel;\n        columns?: readonly SparkData.DataColumn[];\n        task: Promise<readonly SparkData.DataColumn[]>;\n    }>;\n    readModel(input: PageDataSpaceViewModelInput): Promise<DesignSessionFormalModel>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    assertOwner(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    getFile(): ScenarioViewFile | null;\n    metadata: LowcodeDataSpaceMetadata;\n    modelFieldReads: Map<string, {\n        key: string;\n        model?: DesignSessionFormalModel;\n        columns?: readonly SparkData.DataColumn[];\n        task: Promise<readonly SparkData.DataColumn[]>;\n    }>;\n    readModel(input: PageDataSpaceViewModelInput): Promise<DesignSessionFormalModel>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "targetId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "metadataDataSet",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "metadata",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "modelFieldReads",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "assertOwner",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getFile",
+              "parameters": [],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "ScenarioViewFile"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "readModel",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "PageDataSpaceViewModelInput",
+                    "sourcePath": "src/platform-adapters/data-space/view-design/view-design-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "DesignSessionFormalModel",
+                    "sourcePath": "src/platform-adapters/data-space/view-design/view-design-types.ts"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "DesignSessionFieldCatalogReadHost": {
+      "name": "DesignSessionFieldCatalogReadHost",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "DesignSessionFieldCatalogHost & Readonly<{\n    readModelColumns(tableName: string): Promise<readonly SparkData.DataColumn[]>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "intersection",
+            "typeText": "DesignSessionFieldCatalogHost",
+            "targetName": "DesignSessionFieldCatalogHost"
+          },
+          {
+            "kind": "intersection",
+            "typeText": "Readonly<{\n    readModelColumns(tableName: string): Promise<readonly SparkData.DataColumn[]>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "methods": [
+            {
+              "name": "readModelColumns",
+              "parameters": [
+                {
+                  "name": "tableName",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "unknown",
+                    "name": "readonly SparkData.DataColumn[]"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "DesignSessionReadFilterContextCommand": {
+      "name": "DesignSessionReadFilterContextCommand",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    input: Pick<SessionSelection, 'modelId' | 'modelName'> & {\n        tableName?: string;\n    } | Readonly<{\n        tableName: string;\n        fileResourceId: string;\n    }>;\n    assertCurrent(): void;\n    currentColumns?: readonly SparkData.DataColumn[];\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    input: Pick<SessionSelection, 'modelId' | 'modelName'> & {\n        tableName?: string;\n    } | Readonly<{\n        tableName: string;\n        fileResourceId: string;\n    }>;\n    assertCurrent(): void;\n    currentColumns?: readonly SparkData.DataColumn[];\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "input",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "currentColumns",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "assertCurrent",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

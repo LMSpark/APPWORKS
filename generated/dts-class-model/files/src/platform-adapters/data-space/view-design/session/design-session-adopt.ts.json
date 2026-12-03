@@ -1,0 +1,309 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/data-space/view-design/session/design-session-adopt",
+    "sourcePath": "src/platform-adapters/data-space/view-design/session/design-session-adopt.ts",
+    "sourceFile": "src/platform-adapters/data-space/view-design/session/design-session-adopt.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/data-space/view-design/session/design-session-adopt",
+    "jsdoc": "app 的 platform-adapters/data-space/view-design/session/design-session-adopt 模块。\n导出 DtsTypeDeclarationModel symbol: DesignSessionAdoptHost（共 1 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "DesignSessionAdoptHost"
+    ]
+  },
+  "$defs": {
+    "DesignSessionAdoptHost": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DesignSessionAdoptHost",
+      "properties": {
+        "targetId": {
+          "type": "string"
+        },
+        "metadataDataSet": {
+          "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+        },
+        "options": {
+          "$ref": "../view-design-types.ts.json#/$defs/ViewDesignOptions"
+        },
+        "viewMetadata": {
+          "$ref": "../view-metadata.ts.json#/$defs/LowcodeDataSpaceViewMetadata"
+        },
+        "relationMetadata": {
+          "$ref": "../relation-metadata.ts.json#/$defs/LowcodeDataSpaceRelationMetadata"
+        },
+        "cascadeMetadata": {
+          "$ref": "../cascade-metadata.ts.json#/$defs/LowcodeDataSpaceCascadeMetadata"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.assertOwner.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertOwner.return": true,
+        "method.assertLive.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertLive.return": true,
+        "method.getFile.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getFile.return": {
+          "anyOf": [
+            {
+              "$ref": "../../../../../packages/spark-project-model/src/scenario/scenario-view-file.ts.json#/$defs/ScenarioViewFile"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method.attach.params": {
+          "type": "object",
+          "properties": {
+            "file": {
+              "anyOf": [
+                {
+                  "$ref": "../../../../../packages/spark-project-model/src/scenario/scenario-view-file.ts.json#/$defs/ScenarioViewFile"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.attach.return": true,
+        "method.invalidate.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "type": "object",
+              "properties": {
+                "preserveModelInputs": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.invalidate.return": true,
+        "method.loadGraphRelations.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.loadGraphRelations.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.definitionSourceView.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.definitionSourceView.return": {
+          "$ref": "../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+        },
+        "method.getViewState.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getViewState.return": {
+          "anyOf": [
+            {
+              "$ref": "../view-design-types.ts.json#/$defs/PageDataSpaceViewState"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "models": {
+    "DesignSessionAdoptHost": {
+      "name": "DesignSessionAdoptHost",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    assertOwner(): void;\n    assertLive(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    getFile(): ScenarioViewFile | null;\n    options: ViewDesignOptions;\n    attach(file: ScenarioViewFile | null): void;\n    invalidate(options?: {\n        preserveModelInputs?: boolean;\n    }): void;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n    relationMetadata: LowcodeDataSpaceRelationMetadata;\n    cascadeMetadata: LowcodeDataSpaceCascadeMetadata;\n    loadGraphRelations(): Promise<void>;\n    definitionSourceView(): SparkData.DataView;\n    getViewState(): PageDataSpaceViewState | null;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    assertOwner(): void;\n    assertLive(): void;\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    getFile(): ScenarioViewFile | null;\n    options: ViewDesignOptions;\n    attach(file: ScenarioViewFile | null): void;\n    invalidate(options?: {\n        preserveModelInputs?: boolean;\n    }): void;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n    relationMetadata: LowcodeDataSpaceRelationMetadata;\n    cascadeMetadata: LowcodeDataSpaceCascadeMetadata;\n    loadGraphRelations(): Promise<void>;\n    definitionSourceView(): SparkData.DataView;\n    getViewState(): PageDataSpaceViewState | null;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "targetId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "metadataDataSet",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "options",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "viewMetadata",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "relationMetadata",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "cascadeMetadata",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "assertOwner",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertLive",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getFile",
+              "parameters": [],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "ScenarioViewFile"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "attach",
+              "parameters": [
+                {
+                  "name": "file",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "reference",
+                        "name": "ScenarioViewFile"
+                      },
+                      {
+                        "type": "literal",
+                        "value": null
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "invalidate",
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "unknown",
+                    "name": "{\n        preserveModelInputs?: boolean;\n    }"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "loadGraphRelations",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "definitionSourceView",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "SparkData.DataView"
+              }
+            },
+            {
+              "name": "getViewState",
+              "parameters": [],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "PageDataSpaceViewState",
+                    "sourcePath": "src/platform-adapters/data-space/view-design/view-design-types.ts"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

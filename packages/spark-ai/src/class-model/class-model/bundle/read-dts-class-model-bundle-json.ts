@@ -4,7 +4,7 @@
  * 边界：只做 JSON 协议解析和 fail-fast 校验，不生成 bundle、不访问网络，也不修复缺失语义。
  * AI用途：运行时或测试加载 generated/dts-class-model 失败时，用本模块确认是哪一层 JSON 字段不符合协议。
  */
-import type { JsonSchema, JsonSchemaObject } from '@spark-appworks/spark-json-document'
+import type { JsonSchemaObject } from '@spark-appworks/spark-json-document'
 import { assertDraft2020Schema } from '@spark-appworks/spark-json-document'
 import type {
   AttributeMeta,
@@ -14,10 +14,7 @@ import type {
   ComponentClassModelLayer,
   ComponentClassModelLevel,
   ConstructorMeta,
-  DtsReflectionSignature,
-  DtsTypeMeta,
   MethodMeta,
-  MethodParameterMeta,
   MethodParameterStyle,
   SourceProvenanceMeta,
   ComponentProfileMeta,
@@ -38,6 +35,24 @@ import {
   DTS_CLASS_MODEL_BUNDLE_VERSION,
   DTS_FILE_PROJECTION_VERSION,
 } from './dts-bundle-types'
+import {
+  parseJsonSchemaObject,
+  readOptionalArray,
+  readOptionalBoolean,
+  readOptionalDeclarationKind,
+  readOptionalJsonSchema,
+  readOptionalJsonSchemaObject,
+  readOptionalString,
+  readRequiredBoolean,
+  readRequiredDeclarationKind,
+  readRequiredNumber,
+  readRequiredRecord,
+  readRequiredString,
+  readRequiredStringArray,
+  readRequiredStringKeyedRecord,
+  requireJsonRecord,
+} from './dts-bundle-json-primitives'
+import { parseMethodParameterMeta, readOptionalDtsTypeMeta } from './dts-bundle-type-meta-reader'
 import { hydrateModelSchemasFromJsonSchema } from '../schema/class-model-schema-projection'
 import { canRenderMethodSignatureFromTypeTree } from '../declaration/dts-type-meta-ops'
 import { renderMethodSignatureFromMeta } from '../signature-renderer'
@@ -99,27 +114,6 @@ const METHOD_PARAMETER_STYLES = new Set<MethodParameterStyle>([
   'positional',
   'named',
 ])
-
-type DeclarationKindReadCommand<T extends string> = Readonly<{
-  record: Record<string, unknown>
-  field: string
-  path: string
-  allowed: ReadonlySet<T>
-}>
-
-type StringKeyedRecordReadCommand<T> = Readonly<{
-  record: Record<string, unknown>
-  field: string
-  path: string
-  parseEntry: (value: unknown, entryPath: string) => T
-}>
-
-type ArrayReadCommand<T> = Readonly<{
-  record: Record<string, unknown>
-  field: string
-  path: string
-  parseEntry: (value: unknown, entryPath: string) => T
-}>
 
 export function readDtsClassModelBundleManifest(value: unknown): DtsClassModelBundleManifest {
   const record = requireJsonRecord(value, 'DTS class-model manifest')
@@ -529,15 +523,6 @@ function readPayloadMethods(payload: Record<string, unknown>, path: string): rea
   }) ?? []
 }
 
-function readRequiredRecord(
-  record: Record<string, unknown>,
-  field: string,
-  path: string,
-): Record<string, unknown> {
-  if (!Object.hasOwn(record, field)) throw new Error(`${path} is required.`)
-  return requireJsonRecord(record[field], path)
-}
-
 function parseDeclarationRelation(value: unknown, path: string): ClassModelDeclarationRelation {
   const record = requireJsonRecord(value, path)
   const targetName = readOptionalString(record, 'targetName', `${path}.targetName`)
@@ -601,168 +586,6 @@ function parseMethodMeta(value: unknown, path: string): MethodMeta {
     throw new Error(`Missing required field signatureText at ${path}`)
   }
   return { ...core, signatureText }
-}
-
-function parseMethodParameterMeta(value: unknown, path: string): MethodParameterMeta {
-  const record = requireJsonRecord(value, path)
-  const flags = readOptionalParameterFlags(record, `${path}.flags`)
-  const defaultValue = readOptionalDtsLiteralField(record, 'defaultValue', `${path}.defaultValue`)
-  return {
-    name: readRequiredString(record, 'name', `${path}.name`),
-    type: readRequiredDtsTypeMeta(record, 'type', `${path}.type`),
-    ...(flags === undefined ? {} : { flags }),
-    ...(defaultValue === undefined ? {} : { defaultValue }),
-  }
-}
-
-function readOptionalParameterFlags(
-  record: Record<string, unknown>,
-  path: string,
-): MethodParameterMeta['flags'] | undefined {
-  if (!Object.hasOwn(record, 'flags')) return undefined
-  const flagsRecord = requireJsonRecord(record['flags'], path)
-  const isOptional = readOptionalBoolean(flagsRecord, 'isOptional', `${path}.isOptional`)
-  if (isOptional === undefined) return undefined
-  return { isOptional }
-}
-
-function readOptionalDtsTypeMeta(
-  record: Record<string, unknown>,
-  field: string,
-  path: string,
-): DtsTypeMeta | undefined {
-  if (!Object.hasOwn(record, field)) return undefined
-  return parseDtsTypeMeta(record[field], path)
-}
-
-function readRequiredDtsTypeMeta(
-  record: Record<string, unknown>,
-  field: string,
-  path: string,
-): DtsTypeMeta {
-  if (!Object.hasOwn(record, field)) {
-    throw new Error(`Missing required field ${path}`)
-  }
-  return parseDtsTypeMeta(record[field], path)
-}
-
-function parseDtsTypeMeta(value: unknown, path: string): DtsTypeMeta {
-  const record = requireJsonRecord(value, path)
-  const type = readRequiredString(record, 'type', `${path}.type`)
-  if (type === 'intrinsic') {
-    return { type, name: readRequiredString(record, 'name', `${path}.name`) }
-  }
-  if (type === 'reference') {
-    const sourcePath = readOptionalString(record, 'sourcePath', `${path}.sourcePath`)
-    const refersToTypeParameter = readOptionalBoolean(record, 'refersToTypeParameter', `${path}.refersToTypeParameter`)
-    const typeArguments = readOptionalArray({
-      record,
-      field: 'typeArguments',
-      path: `${path}.typeArguments`,
-      parseEntry: parseDtsTypeMeta,
-    })
-    return {
-      type,
-      name: readRequiredString(record, 'name', `${path}.name`),
-      ...(sourcePath === undefined ? {} : { sourcePath }),
-      ...(refersToTypeParameter === undefined ? {} : { refersToTypeParameter }),
-      ...(typeArguments === undefined ? {} : { typeArguments }),
-    }
-  }
-  if (type === 'array') {
-    return { type, elementType: readRequiredDtsTypeMeta(record, 'elementType', `${path}.elementType`) }
-  }
-  if (type === 'union' || type === 'intersection') {
-    return {
-      type,
-      types: readRequiredArray({
-        record,
-        field: 'types',
-        path: `${path}.types`,
-        parseEntry: parseDtsTypeMeta,
-      }),
-    }
-  }
-  if (type === 'literal') {
-    return { type, value: readRequiredDtsLiteralValue(record, 'value', `${path}.value`) }
-  }
-  if (type === 'optional') {
-    return { type, elementType: readRequiredDtsTypeMeta(record, 'elementType', `${path}.elementType`) }
-  }
-  if (type === 'rest') {
-    return { type, elementType: readRequiredDtsTypeMeta(record, 'elementType', `${path}.elementType`) }
-  }
-  if (type === 'tuple') {
-    return {
-      type,
-      elements: readRequiredArray({
-        record,
-        field: 'elements',
-        path: `${path}.elements`,
-        parseEntry: parseDtsTypeMeta,
-      }),
-    }
-  }
-  if (type === 'reflection') {
-    const declarationRecord = requireJsonRecord(record['declaration'], `${path}.declaration`)
-    return {
-      type,
-      declaration: {
-        signatures: readRequiredArray({
-          record: declarationRecord,
-          field: 'signatures',
-          path: `${path}.declaration.signatures`,
-          parseEntry: parseDtsReflectionSignature,
-        }),
-      },
-    }
-  }
-  if (type === 'unknown') {
-    return { type, name: readRequiredString(record, 'name', `${path}.name`) }
-  }
-  throw new Error(`Invalid DTS type discriminator at ${path}.type: ${type}`)
-}
-
-function parseDtsReflectionSignature(value: unknown, path: string): DtsReflectionSignature {
-  const record = requireJsonRecord(value, path)
-  return {
-    parameters: readRequiredArray({
-      record,
-      field: 'parameters',
-      path: `${path}.parameters`,
-      parseEntry: parseMethodParameterMeta,
-    }),
-    type: readRequiredDtsTypeMeta(record, 'type', `${path}.type`),
-  }
-}
-
-function readOptionalDtsLiteralField(
-  record: Record<string, unknown>,
-  field: string,
-  path: string,
-): string | number | boolean | null | undefined {
-  if (!Object.hasOwn(record, field)) return undefined
-  return readRequiredDtsLiteralValue(record, field, path)
-}
-
-function readRequiredDtsLiteralValue(
-  record: Record<string, unknown>,
-  field: string,
-  path: string,
-): string | number | boolean | null {
-  if (!Object.hasOwn(record, field)) throw new Error(`Missing required field ${path}`)
-  const value = record[field]
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || value === null) return value
-  throw new Error(`Expected ${path} to be a string, number, boolean, or null`)
-}
-
-function readOptionalJsonSchemaObject(
-  record: Record<string, unknown>,
-  field: string,
-  path: string,
-): JsonSchemaObject | undefined {
-  if (!Object.hasOwn(record, field)) return undefined
-  return parseJsonSchemaObject(record[field], path)
 }
 
 function readOptionalConstructorMeta(
@@ -901,182 +724,4 @@ function parseSourceProvenance(value: unknown, path: string): SourceProvenanceMe
     ...(componentDirectory === undefined ? {} : { componentDirectory }),
     ...(declarationKind === undefined ? {} : { declarationKind }),
   }
-}
-
-function readOptionalDeclarationKind<T extends string>(
-  command: DeclarationKindReadCommand<T>,
-): T | undefined {
-  const { record, field } = command
-  if (!Object.hasOwn(record, field)) return undefined
-  return readRequiredDeclarationKind(command)
-}
-
-function readRequiredDeclarationKind<T extends string>(
-  command: DeclarationKindReadCommand<T>,
-): T {
-  const { record, field, path, allowed } = command
-  const value = record[field]
-  if (typeof value !== 'string') {
-    throw new Error(`${path} must be a string.`)
-  }
-  for (const candidate of allowed) {
-    if (candidate === value) return candidate
-  }
-  throw new Error(`${path} must be one of: ${[...allowed].join(', ')}`)
-}
-
-function readOptionalJsonSchema(
-  record: Record<string, unknown>,
-  field: string,
-  path: string,
-): JsonSchema | undefined {
-  if (!Object.hasOwn(record, field)) return undefined
-  return parseJsonSchema(record[field], path)
-}
-
-function parseJsonSchema(value: unknown, path: string): JsonSchema {
-  if (value === true || value === false) return value
-  if (isJsonRecord(value)) return value
-  throw new Error(`${path} must be a JSON Schema object or boolean.`)
-}
-
-function parseJsonSchemaObject(value: unknown, path: string): JsonSchemaObject {
-  if (!isJsonRecord(value)) {
-    throw new Error(`${path} must be a JSON Schema object.`)
-  }
-  return value
-}
-
-function readRequiredStringKeyedRecord<T>(
-  command: StringKeyedRecordReadCommand<T>,
-): Record<string, T> {
-  const { record, field, path, parseEntry } = command
-  if (!Object.hasOwn(record, field)) {
-    throw new Error(`${path} is required.`)
-  }
-  const raw = record[field]
-  if (!isJsonRecord(raw)) {
-    throw new Error(`${path} must be an object.`)
-  }
-  const result: Record<string, T> = {}
-  for (const [key, entry] of Object.entries(raw)) {
-    result[key] = parseEntry(entry, `${path}.${key}`)
-  }
-  return result
-}
-
-function readRequiredArray<T>(command: ArrayReadCommand<T>): readonly T[] {
-  const { record, field, path, parseEntry } = command
-  if (!Object.hasOwn(record, field)) {
-    throw new Error(`${path} is required.`)
-  }
-  const raw = record[field]
-  if (!Array.isArray(raw)) {
-    throw new Error(`${path} must be an array.`)
-  }
-  return raw.map((entry, index) => parseEntry(entry, `${path}[${String(index)}]`))
-}
-
-function readOptionalArray<T>(command: ArrayReadCommand<T>): readonly T[] | undefined {
-  const { record, field } = command
-  if (!Object.hasOwn(record, field)) return undefined
-  return readRequiredArray(command)
-}
-
-function readRequiredStringArray(
-  record: Record<string, unknown>,
-  field: string,
-  path: string,
-): readonly string[] {
-  if (!Object.hasOwn(record, field)) {
-    throw new Error(`${path} is required.`)
-  }
-  const raw = record[field]
-  if (!Array.isArray(raw)) {
-    throw new Error(`${path} must be an array.`)
-  }
-  return raw.map((entry, index) => {
-    if (typeof entry !== 'string') {
-      throw new Error(`${path}[${String(index)}] must be a string.`)
-    }
-    return entry
-  })
-}
-
-function readRequiredString(
-  record: Record<string, unknown>,
-  field: string,
-  path: string,
-): string {
-  if (!Object.hasOwn(record, field)) {
-    throw new Error(`${path} is required.`)
-  }
-  const value = record[field]
-  if (typeof value !== 'string') {
-    throw new Error(`${path} must be a string.`)
-  }
-  return value
-}
-
-function readOptionalString(
-  record: Record<string, unknown>,
-  field: string,
-  path: string,
-): string | undefined {
-  if (!Object.hasOwn(record, field)) return undefined
-  const value = record[field]
-  if (typeof value !== 'string') {
-    throw new Error(`${path} must be a string.`)
-  }
-  return value
-}
-
-function readRequiredNumber(
-  record: Record<string, unknown>,
-  field: string,
-  path: string,
-): number {
-  if (!Object.hasOwn(record, field)) {
-    throw new Error(`${path} is required.`)
-  }
-  const value = record[field]
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new Error(`${path} must be a finite number.`)
-  }
-  return value
-}
-
-function readRequiredBoolean(
-  record: Record<string, unknown>,
-  field: string,
-  path: string,
-): boolean {
-  if (!Object.hasOwn(record, field)) {
-    throw new Error(`${path} is required.`)
-  }
-  const value = record[field]
-  if (typeof value !== 'boolean') {
-    throw new Error(`${path} must be a boolean.`)
-  }
-  return value
-}
-
-function readOptionalBoolean(
-  record: Record<string, unknown>,
-  field: string,
-  path: string,
-): boolean | undefined {
-  if (!Object.hasOwn(record, field)) return undefined
-  return readRequiredBoolean(record, field, path)
-}
-
-function requireJsonRecord(value: unknown, label: string): Record<string, unknown> {
-  if (!isJsonRecord(value)) {
-    throw new Error(`${label} must be an object.`)
-  }
-  return value
-}
-
-function isJsonRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }

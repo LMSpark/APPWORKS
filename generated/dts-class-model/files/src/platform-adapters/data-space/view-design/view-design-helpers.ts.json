@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/data-space/view-design/view-design-helpers",
+    "sourcePath": "src/platform-adapters/data-space/view-design/view-design-helpers.ts",
+    "sourceFile": "src/platform-adapters/data-space/view-design/view-design-helpers.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/data-space/view-design/view-design-helpers",
+    "jsdoc": "app 的 platform-adapters/data-space/view-design/view-design-helpers 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+    "jsdocSource": "inferred",
+    "symbols": []
+  },
+  "$defs": {
+    "DataViewExecutor": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataViewExecutor",
+      "properties": {
+        "derivedQueries": {
+          "const": "bound-view-only"
+        },
+        "parentResults": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "localAggregates": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "saveIndependently": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "invalidateQueryCache": {
+          "type": "object",
+          "title": "() => void"
+        },
+        "releaseQueryCache": {
+          "type": "object",
+          "title": "(page: object) => void"
+        },
+        "queryColumns": {
+          "type": "object",
+          "title": "(view: SparkData.DataView) => readonly SparkData.DataColumn[]"
+        },
+        "executeQuery": {
+          "type": "object",
+          "title": "(view: SparkData.DataView, params: SparkData.QueryParams, isInvocationCurrent?: () => boolean) => Promise<DataViewQueryResult>"
+        },
+        "save": {
+          "type": "object",
+          "title": "(command: DataViewQuerySaveCommand) => Promise<DataViewQuerySaveReceipt[]>"
+        },
+        "verifyPendingSave": {
+          "type": "object",
+          "title": "(command: DataViewQuerySaveCommand) => Promise<DataViewQuerySaveReceipt[]>"
+        },
+        "hasUnconfirmedSave": {
+          "type": "object",
+          "title": "(context: DataViewQueryResult) => boolean"
+        },
+        "acknowledgeSave": {
+          "type": "object",
+          "title": "(context: DataViewQueryResult) => undefined"
+        },
+        "refreshSavedRowPermissions": {
+          "type": "object",
+          "title": "(context: DataViewQueryResult) => Promise<DataViewQueryResult>"
+        },
+        "appendQueryResult": {
+          "type": "object",
+          "title": "(base: DataViewQueryResult, addition: DataViewQueryResult) => DataViewQueryResult"
+        },
+        "abandonUnconfirmedSave": {
+          "type": "object",
+          "title": "(context: DataViewQueryResult) => void"
+        },
+        "source": {
+          "$ref": "../../../../packages/spark-data/src/query/data-view-source.ts.json#/$defs/DataViewSourceAdapter"
+        }
+      },
+      "required": [
+        "executeQuery"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-06T10:46:20.000Z",
+  "models": {
+    "DataViewExecutor": {
+      "name": "DataViewExecutor",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Parameters<SparkData.DataView['bindQueryExecutor']>[0]",
+        "members": {
+          "attributes": [
+            {
+              "name": "derivedQueries",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "parentResults",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "localAggregates",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "saveIndependently",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "invalidateQueryCache",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "releaseQueryCache",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "queryColumns",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "executeQuery",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "save",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "verifyPendingSave",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "hasUnconfirmedSave",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "acknowledgeSave",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "refreshSavedRowPermissions",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "appendQueryResult",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "abandonUnconfirmedSave",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "source",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

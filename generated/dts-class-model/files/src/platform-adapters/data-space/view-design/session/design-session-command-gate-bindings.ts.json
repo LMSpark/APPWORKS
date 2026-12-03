@@ -1,0 +1,722 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/data-space/view-design/session/design-session-command-gate-bindings",
+    "sourcePath": "src/platform-adapters/data-space/view-design/session/design-session-command-gate-bindings.ts",
+    "sourceFile": "src/platform-adapters/data-space/view-design/session/design-session-command-gate-bindings.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/data-space/view-design/session/design-session-command-gate-bindings",
+    "jsdoc": "app 的 platform-adapters/data-space/view-design/session/design-session-command-gate-bindings 模块。\n导出 DtsTypeDeclarationModel symbol: DesignSessionCommandGateBindingHost（共 1 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "DesignSessionCommandGateBindingHost"
+    ]
+  },
+  "$defs": {
+    "DesignSessionCommandGateBindingHost": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DesignSessionCommandGateBindingHost",
+      "$defs": {
+        "method.getDisposed.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getDisposed.return": {
+          "type": "boolean"
+        },
+        "method.getFile.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getFile.return": {
+          "anyOf": [
+            {
+              "$ref": "../../../../../packages/spark-project-model/src/scenario/scenario-view-file.ts.json#/$defs/ScenarioViewFile"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method.getGeneration.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getGeneration.return": {
+          "type": "number"
+        },
+        "method.getDefinition.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getDefinition.return": {
+          "anyOf": [
+            {
+              "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method.getDefinitionError.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getDefinitionError.return": {
+          "type": [
+            "null",
+            "object"
+          ],
+          "title": "Error"
+        },
+        "method.setDefinitionError.params": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": [
+                "null",
+                "object"
+              ],
+              "title": "Error"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setDefinitionError.return": true,
+        "method.getDiagnostics.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getDiagnostics.return": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "method.setDiagnostics.params": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setDiagnostics.return": true,
+        "method.getRelationDefinitionKey.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getRelationDefinitionKey.return": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "method.setRelationDefinitionKey.params": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": [
+                "null",
+                "string"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setRelationDefinitionKey.return": true,
+        "method.getRelationDefinitionReadVersion.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getRelationDefinitionReadVersion.return": {
+          "type": "number"
+        },
+        "method.setRelationDefinitionReadVersion.params": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setRelationDefinitionReadVersion.return": true,
+        "method.getInputParameterHost.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getInputParameterHost.return": {
+          "anyOf": [
+            {
+              "$ref": "../../input-parameters/input-parameter-session.ts.json#/$defs/InputParameterEditHost"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method.setInputParameterHost.params": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "../../input-parameters/input-parameter-session.ts.json#/$defs/InputParameterEditHost"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setInputParameterHost.return": true,
+        "method.getRuntimePlanConfirmed.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getRuntimePlanConfirmed.return": {
+          "type": "number"
+        },
+        "method.setRuntimePlanConfirmed.params": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setRuntimePlanConfirmed.return": true,
+        "method.getRuntimePlanPending.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getRuntimePlanPending.return": {
+          "type": "boolean"
+        },
+        "method.setRuntimePlanPending.params": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setRuntimePlanPending.return": true,
+        "method.getRuntimePlanError.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getRuntimePlanError.return": {
+          "type": "string"
+        },
+        "method.setRuntimePlanError.params": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setRuntimePlanError.return": true,
+        "method.getRuntimePlanFileRevision.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getRuntimePlanFileRevision.return": {
+          "type": "number"
+        },
+        "method.setRuntimePlanFileRevision.params": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setRuntimePlanFileRevision.return": true,
+        "method.getMetadataSave.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getMetadataSave.return": {
+          "type": "object",
+          "properties": {
+            "intent": true,
+            "batchId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "intent",
+            "batchId"
+          ],
+          "additionalProperties": false
+        },
+        "method.setMetadataSave.params": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "object",
+              "properties": {
+                "intent": true,
+                "batchId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "intent",
+                "batchId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setMetadataSave.return": true,
+        "method.commandGateRefs.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.commandGateRefs.return": {
+          "$ref": "design-session-command-gate-access.ts.json#/$defs/DesignSessionCommandGateRefs"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "models": {
+    "DesignSessionCommandGateBindingHost": {
+      "name": "DesignSessionCommandGateBindingHost",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    getDisposed(): boolean;\n    getFile(): ScenarioViewFile | null;\n    getGeneration(): number;\n    getDefinition(): SparkData.DataSet | null;\n    getDefinitionError(): Error | null;\n    setDefinitionError(value: Error | null): void;\n    getDiagnostics(): readonly string[];\n    setDiagnostics(value: readonly string[]): void;\n    getRelationDefinitionKey(): string | null;\n    setRelationDefinitionKey(value: string | null): void;\n    getRelationDefinitionReadVersion(): number;\n    setRelationDefinitionReadVersion(value: number): void;\n    getInputParameterHost(): InputParameterEditHost | null;\n    setInputParameterHost(value: InputParameterEditHost | null): void;\n    getRuntimePlanConfirmed(): number;\n    setRuntimePlanConfirmed(value: number): void;\n    getRuntimePlanPending(): boolean;\n    setRuntimePlanPending(value: boolean): void;\n    getRuntimePlanError(): string | undefined;\n    setRuntimePlanError(value: string | undefined): void;\n    getRuntimePlanFileRevision(): number | undefined;\n    setRuntimePlanFileRevision(value: number | undefined): void;\n    getMetadataSave(): Readonly<{\n        intent: symbol;\n        batchId: string;\n    }> | undefined;\n    setMetadataSave(value: Readonly<{\n        intent: symbol;\n        batchId: string;\n    }> | undefined): void;\n    commandGateRefs(): DesignSessionCommandGateRefs;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    getDisposed(): boolean;\n    getFile(): ScenarioViewFile | null;\n    getGeneration(): number;\n    getDefinition(): SparkData.DataSet | null;\n    getDefinitionError(): Error | null;\n    setDefinitionError(value: Error | null): void;\n    getDiagnostics(): readonly string[];\n    setDiagnostics(value: readonly string[]): void;\n    getRelationDefinitionKey(): string | null;\n    setRelationDefinitionKey(value: string | null): void;\n    getRelationDefinitionReadVersion(): number;\n    setRelationDefinitionReadVersion(value: number): void;\n    getInputParameterHost(): InputParameterEditHost | null;\n    setInputParameterHost(value: InputParameterEditHost | null): void;\n    getRuntimePlanConfirmed(): number;\n    setRuntimePlanConfirmed(value: number): void;\n    getRuntimePlanPending(): boolean;\n    setRuntimePlanPending(value: boolean): void;\n    getRuntimePlanError(): string | undefined;\n    setRuntimePlanError(value: string | undefined): void;\n    getRuntimePlanFileRevision(): number | undefined;\n    setRuntimePlanFileRevision(value: number | undefined): void;\n    getMetadataSave(): Readonly<{\n        intent: symbol;\n        batchId: string;\n    }> | undefined;\n    setMetadataSave(value: Readonly<{\n        intent: symbol;\n        batchId: string;\n    }> | undefined): void;\n    commandGateRefs(): DesignSessionCommandGateRefs;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "methods": [
+            {
+              "name": "getDisposed",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "getFile",
+              "parameters": [],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "ScenarioViewFile"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getGeneration",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "number"
+              }
+            },
+            {
+              "name": "getDefinition",
+              "parameters": [],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "SparkData.DataSet"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getDefinitionError",
+              "parameters": [],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "Error"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "setDefinitionError",
+              "parameters": [
+                {
+                  "name": "value",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "reference",
+                        "name": "Error"
+                      },
+                      {
+                        "type": "literal",
+                        "value": null
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getDiagnostics",
+              "parameters": [],
+              "type": {
+                "type": "unknown",
+                "name": "readonly string[]"
+              }
+            },
+            {
+              "name": "setDiagnostics",
+              "parameters": [
+                {
+                  "name": "value",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly string[]"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getRelationDefinitionKey",
+              "parameters": [],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "setRelationDefinitionKey",
+              "parameters": [
+                {
+                  "name": "value",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "literal",
+                        "value": null
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getRelationDefinitionReadVersion",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "number"
+              }
+            },
+            {
+              "name": "setRelationDefinitionReadVersion",
+              "parameters": [
+                {
+                  "name": "value",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "number"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getInputParameterHost",
+              "parameters": [],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "InputParameterEditHost",
+                    "sourcePath": "src/platform-adapters/data-space/input-parameters/input-parameter-session.ts"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "setInputParameterHost",
+              "parameters": [
+                {
+                  "name": "value",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "reference",
+                        "name": "InputParameterEditHost",
+                        "sourcePath": "src/platform-adapters/data-space/input-parameters/input-parameter-session.ts"
+                      },
+                      {
+                        "type": "literal",
+                        "value": null
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getRuntimePlanConfirmed",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "number"
+              }
+            },
+            {
+              "name": "setRuntimePlanConfirmed",
+              "parameters": [
+                {
+                  "name": "value",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "number"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getRuntimePlanPending",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "setRuntimePlanPending",
+              "parameters": [
+                {
+                  "name": "value",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getRuntimePlanError",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "intrinsic",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "name": "setRuntimePlanError",
+              "parameters": [
+                {
+                  "name": "value",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "intrinsic",
+                      "name": "string"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getRuntimePlanFileRevision",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "intrinsic",
+                  "name": "number"
+                }
+              }
+            },
+            {
+              "name": "setRuntimePlanFileRevision",
+              "parameters": [
+                {
+                  "name": "value",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "intrinsic",
+                      "name": "number"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "getMetadataSave",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "Readonly",
+                  "typeArguments": [
+                    {
+                      "type": "unknown",
+                      "name": "{\n        intent: symbol;\n        batchId: string;\n    }"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "setMetadataSave",
+              "parameters": [
+                {
+                  "name": "value",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "Readonly",
+                      "typeArguments": [
+                        {
+                          "type": "unknown",
+                          "name": "{\n        intent: symbol;\n        batchId: string;\n    }"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "commandGateRefs",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "DesignSessionCommandGateRefs",
+                "sourcePath": "src/platform-adapters/data-space/view-design/session/design-session-command-gate-access.ts"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

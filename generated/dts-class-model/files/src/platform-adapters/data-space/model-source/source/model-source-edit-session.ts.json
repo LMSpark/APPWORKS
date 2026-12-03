@@ -1,0 +1,503 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/data-space/model-source/source/model-source-edit-session",
+    "sourcePath": "src/platform-adapters/data-space/model-source/source/model-source-edit-session.ts",
+    "sourceFile": "src/platform-adapters/data-space/model-source/source/model-source-edit-session.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/data-space/model-source/source/model-source-edit-session",
+    "jsdoc": "@module lowcode/data-space/model-source/source/model-source-edit-session\n职责：预览来源替换或当前来源字段同步，保留同名定义及派生字段配置（无独立命令类 FSM）。\n边界：正式记录归原DataView；删除须检查引用，来源合同变化须明确确认并校验最终模型。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": [
+      "ModelSourceEditHandle"
+    ]
+  },
+  "$defs": {
+    "ModelSourceEditHandle": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "ModelSourceEditHandle",
+      "$defs": {
+        "method.setInputTargetFilterReset.params": {
+          "type": "object",
+          "properties": {
+            "clear": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setInputTargetFilterReset.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.getState.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getState.return": {
+          "type": "object",
+          "title": "ReturnType<typeof modelSourceEditGetState>"
+        },
+        "method.confirmFieldContract.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "type": "object",
+              "properties": {
+                "fieldId": {
+                  "type": "string"
+                },
+                "accepted": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "fieldId",
+                "accepted"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.confirmFieldContract.return": true,
+        "method.previewBoundSource.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.previewBoundSource.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.mapField.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "type": "object",
+              "properties": {
+                "fieldId": {
+                  "type": "string"
+                },
+                "sourceName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "fieldId",
+                "sourceName"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.mapField.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.includeField.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "type": "object",
+              "properties": {
+                "sourceName": {
+                  "type": "string"
+                },
+                "included": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "sourceName",
+                "included"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.includeField.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.removeField.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "type": "object",
+              "properties": {
+                "fieldId": {
+                  "type": "string"
+                },
+                "removed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "fieldId",
+                "removed"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.removeField.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.configureInput.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "type": "object",
+              "properties": {
+                "sourceName": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sourceName",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.configureInput.return": true,
+        "method.preview.params": {
+          "type": "object",
+          "properties": {
+            "source": true
+          },
+          "additionalProperties": false
+        },
+        "method.preview.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.discard.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.discard.return": true,
+        "method.save.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.save.return": {
+          "type": "object",
+          "title": "Promise<string>"
+        },
+        "method.verify.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "$ref": "model-source-edit-session-types.ts.json#/$defs/ModelSourceEditRecoveryOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.verify.return": {
+          "type": "object",
+          "title": "Promise<Readonly<{\n        confirmed: boolean;\n        modelId: string | null;\n    }>>"
+        },
+        "method.acceptCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.acceptCurrent.return": true
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T10:22:31.842Z",
+  "models": {
+    "ModelSourceEditHandle": {
+      "name": "ModelSourceEditHandle",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    /** 操作目标专用：明确随目标变更清空旧Filter，重新选择来源或取消会撤销此选择。 */\n    setInputTargetFilterReset?(clear: boolean): Promise<void>;\n    getState(): ReturnType<typeof modelSourceEditGetState>;\n    confirmFieldContract(input: Readonly<{\n        fieldId: string;\n        accepted: boolean;\n    }>): void;\n    previewBoundSource(): Promise<void>;\n    mapField(input: Readonly<{\n        fieldId: string;\n        sourceName: string;\n    }>): Promise<void>;\n    includeField(input: Readonly<{\n        sourceName: string;\n        included: boolean;\n    }>): Promise<void>;\n    removeField(input: Readonly<{\n        fieldId: string;\n        removed: boolean;\n    }>): Promise<void>;\n    configureInput(input: Readonly<{\n        sourceName: string;\n        value: string;\n    }>): void;\n    preview(source: Parameters<Reader['prepare']>[0]): Promise<void>;\n    discard(): void;\n    save(): Promise<string>;\n    verify(options?: ModelSourceEditRecoveryOptions): Promise<Readonly<{\n        confirmed: boolean;\n        modelId: string | null;\n    }>>;\n    acceptCurrent(): void;\n}",
+        "members": {
+          "methods": [
+            {
+              "name": "setInputTargetFilterReset",
+              "jsdoc": "操作目标专用：明确随目标变更清空旧Filter，重新选择来源或取消会撤销此选择。",
+              "parameters": [
+                {
+                  "name": "clear",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getState",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "ReturnType",
+                "typeArguments": [
+                  {
+                    "type": "unknown",
+                    "name": "typeof modelSourceEditGetState"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "confirmFieldContract",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "Readonly",
+                    "typeArguments": [
+                      {
+                        "type": "unknown",
+                        "name": "{\n        fieldId: string;\n        accepted: boolean;\n    }"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "previewBoundSource",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "mapField",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "Readonly",
+                    "typeArguments": [
+                      {
+                        "type": "unknown",
+                        "name": "{\n        fieldId: string;\n        sourceName: string;\n    }"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "includeField",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "Readonly",
+                    "typeArguments": [
+                      {
+                        "type": "unknown",
+                        "name": "{\n        sourceName: string;\n        included: boolean;\n    }"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "removeField",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "Readonly",
+                    "typeArguments": [
+                      {
+                        "type": "unknown",
+                        "name": "{\n        fieldId: string;\n        removed: boolean;\n    }"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "configureInput",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "Readonly",
+                    "typeArguments": [
+                      {
+                        "type": "unknown",
+                        "name": "{\n        sourceName: string;\n        value: string;\n    }"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "preview",
+              "parameters": [
+                {
+                  "name": "source",
+                  "type": {
+                    "type": "unknown",
+                    "name": "Parameters<Reader['prepare']>[0]"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "discard",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "save",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "verify",
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "ModelSourceEditRecoveryOptions",
+                    "sourcePath": "src/platform-adapters/data-space/model-source/source/model-source-edit-session-types.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "Readonly",
+                    "typeArguments": [
+                      {
+                        "type": "unknown",
+                        "name": "{\n        confirmed: boolean;\n        modelId: string | null;\n    }"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "name": "acceptCurrent",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

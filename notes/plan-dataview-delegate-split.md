@@ -1,4 +1,4 @@
-状态：implementing
+状态：完成
 
 # DataView 委托拆分（仓库架构梳理 延后项）
 

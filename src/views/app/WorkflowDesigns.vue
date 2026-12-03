@@ -170,7 +170,8 @@ import {AGENT_WORKFLOW_CREATE_TABLE} from '@/platform-adapters/resources/reposit
 import {AGENT_WORKFLOW_DELETION_TABLE} from '@/platform-adapters/resources/repository/agent-workflow/deletion'
 import {AGENT_WORKFLOW_PUBLICATION_TABLE} from '@/platform-adapters/resources/repository/agent-workflow/publication'
 import {AGENT_WORKFLOW_FILE_TABLE} from '@/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource'
-import {createAgentWorkflowDefinitionFromDesign, formatJson, parseWorkflowDesignJson, type WorkflowDesignNodeCreateKind} from '@/services/workflow-designs'
+import {createAgentWorkflowDefinitionFromDesign} from '@/services/workflow-design-definition'
+import {formatJson, parseWorkflowDesignJson, type WorkflowDesignNodeCreateKind} from '@/services/workflow-designs'
 import {classModelDocText, createClassModelKnowledgeProvider, readClassModelOptions, type ClassModelOption} from './workflow-designs/workflow-design-class-model'
 import {WORKFLOW_NODE_HANDLES, workflowChildGraphPath, workflowEdgeNodeKeys, workflowLineRow, workflowNodeCorner, workflowNodePositions,
   workflowNodeRow} from './workflow-designs/workflow-design-graph'

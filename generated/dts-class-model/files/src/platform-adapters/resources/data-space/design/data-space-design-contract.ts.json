@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/resources/data-space/design/data-space-design-contract",
+    "sourcePath": "src/platform-adapters/resources/data-space/design/data-space-design-contract.ts",
+    "sourceFile": "src/platform-adapters/resources/data-space/design/data-space-design-contract.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/resources/data-space/design/data-space-design-contract",
+    "jsdoc": "数据空间设计合同（场景身份与参数/过滤编解码）；views 经此读取，不直连 platform-adapters/api。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-03T10:21:22.882Z",
+  "models": {}
+}

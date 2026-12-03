@@ -101,7 +101,7 @@
                   ]
                 },
                 "prepared": {
-                  "$ref": "../../../data-space/model-source/lowcode-data-space-source-catalog.ts.json#/$defs/PageDataSpaceModelSourcePrepared"
+                  "$ref": "../../../data-space/model-source/source-catalog.ts.json#/$defs/PageDataSpaceModelSourcePrepared"
                 }
               },
               "required": [

@@ -1,0 +1,835 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/data-space/view-design/session/design-session-field-workspace",
+    "sourcePath": "src/platform-adapters/data-space/view-design/session/design-session-field-workspace.ts",
+    "sourceFile": "src/platform-adapters/data-space/view-design/session/design-session-field-workspace.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/data-space/view-design/session/design-session-field-workspace",
+    "jsdoc": "app 的 platform-adapters/data-space/view-design/session/design-session-field-workspace 模块。\n导出 DtsTypeDeclarationModel symbol: DesignSessionFieldWorkspaceHost（共 1 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "DesignSessionFieldWorkspaceHost"
+    ]
+  },
+  "$defs": {
+    "DesignSessionFieldWorkspaceHost": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DesignSessionFieldWorkspaceHost",
+      "properties": {
+        "targetId": {
+          "type": "string"
+        },
+        "metadataDataSet": {
+          "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.getDisposed.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getDisposed.return": {
+          "type": "boolean"
+        },
+        "method.assertLive.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertLive.return": true,
+        "method.assertOwner.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertOwner.return": true,
+        "method.assertMetadataClean.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertMetadataClean.return": true,
+        "method.invalidate.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.invalidate.return": true,
+        "method.commandGate.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.commandGate.return": {
+          "$ref": "../../model-source/data-space-definition-save.ts.json#/$defs/DesignSessionCommandGate"
+        },
+        "method.getSourceInputs.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getSourceInputs.return": {
+          "type": "object",
+          "title": "Map<string, SourceInputHandle>"
+        },
+        "method.getFieldEdits.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getFieldEdits.return": {
+          "type": "object",
+          "title": "Map<string, FieldEditSession>"
+        },
+        "method.getFieldCreates.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getFieldCreates.return": {
+          "type": "object",
+          "title": "Map<string, FieldCreateHandle>"
+        },
+        "method.getFieldRemovals.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getFieldRemovals.return": {
+          "type": "object",
+          "title": "Map<string, FieldRemoveHandle>"
+        },
+        "method.getModelEdits.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getModelEdits.return": {
+          "type": "object",
+          "title": "Map<string, ModelEditSession>"
+        },
+        "method.assertFieldViewEditable.params": {
+          "type": "object",
+          "properties": {
+            "fieldId": {
+              "type": "string"
+            },
+            "viewId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.assertFieldViewEditable.return": true,
+        "method.refreshFieldDirectory.params": {
+          "type": "object",
+          "properties": {
+            "viewId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.refreshFieldDirectory.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.readModel.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "../view-design-types.ts.json#/$defs/PageDataSpaceViewModelInput"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.readModel.return": {
+          "type": "object",
+          "title": "Promise<DesignSessionFormalModel>"
+        },
+        "method.readFunctionDefinition.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.readFunctionDefinition.return": {
+          "anyOf": [
+            {
+              "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+            },
+            {
+              "$ref": "../../../../../packages/spark-project-model/src/scenario/scenario-view-config.ts.json#/$defs/ScenarioViewConfig"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method.validateFieldOutputs.params": {
+          "type": "object",
+          "properties": {
+            "changes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "original": {
+                    "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
+                  },
+                  "patch": {
+                    "type": "object",
+                    "title": "Record<string, unknown>"
+                  },
+                  "creating": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "original",
+                  "patch"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "modelPatch": {
+              "type": "object",
+              "title": "Record<string, unknown>"
+            },
+            "viewId": {
+              "enum": [
+                "default",
+                "modelFields"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.validateFieldOutputs.return": {
+          "type": "object",
+          "title": "Promise<() => void>"
+        },
+        "method.assertModelFieldDrafts.params": {
+          "type": "object",
+          "properties": {
+            "modelId": {
+              "type": "string"
+            },
+            "viewId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.assertModelFieldDrafts.return": true,
+        "method.validateFieldCreation.params": {
+          "type": "object",
+          "properties": {
+            "modelId": {
+              "type": "string"
+            },
+            "values": {
+              "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.validateFieldCreation.return": {
+          "type": "object",
+          "title": "Promise<() => void>"
+        },
+        "method.validateFieldRemoval.params": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
+            },
+            "views": {
+              "type": "array",
+              "items": {
+                "$ref": "../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+              }
+            },
+            "ownerKey": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.validateFieldRemoval.return": {
+          "type": "object",
+          "title": "Promise<() => void>"
+        },
+        "method.getModelEdit.params": {
+          "type": "object",
+          "properties": {
+            "modelId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getModelEdit.return": {
+          "$ref": "../../model-source/model/model-edit-session.ts.json#/$defs/ModelEditSession"
+        },
+        "method.getModelSourceInputs.params": {
+          "type": "object",
+          "properties": {
+            "modelId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getModelSourceInputs.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../model-source/source/source-input-session.ts.json#/$defs/SourceInputHandle"
+          }
+        },
+        "method.hasPendingModelRemovals.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.hasPendingModelRemovals.return": {
+          "type": "boolean"
+        },
+        "method.hasPendingModelCreate.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.hasPendingModelCreate.return": {
+          "type": "boolean"
+        },
+        "method.hasPendingModelSourceEdits.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.hasPendingModelSourceEdits.return": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "models": {
+    "DesignSessionFieldWorkspaceHost": {
+      "name": "DesignSessionFieldWorkspaceHost",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    getDisposed(): boolean;\n    assertLive(): void;\n    assertOwner(): void;\n    assertMetadataClean(): void;\n    invalidate(): void;\n    commandGate(): DesignSessionCommandGate;\n    getSourceInputs(): Map<string, SourceInputHandle>;\n    getFieldEdits(): Map<string, FieldEditSession>;\n    getFieldCreates(): Map<string, FieldCreateHandle>;\n    getFieldRemovals(): Map<string, FieldRemoveHandle>;\n    getModelEdits(): Map<string, ModelEditSession>;\n    assertFieldViewEditable(fieldId: string, viewId: string): void;\n    refreshFieldDirectory(viewId: string): Promise<void>;\n    readModel(input: PageDataSpaceViewModelInput): Promise<DesignSessionFormalModel>;\n    readFunctionDefinition(): SparkData.DataSet | ScenarioViewConfig | null;\n    validateFieldOutputs(changes: ReadonlyArray<{\n        original: SparkData.DataRow;\n        patch: Readonly<Record<string, unknown>>;\n        creating?: boolean;\n    }>, modelPatch: Readonly<Record<string, unknown>> | undefined, viewId: 'default' | 'modelFields'): Promise<() => void>;\n    assertModelFieldDrafts(modelId: string, viewId: string): void;\n    validateFieldCreation(modelId: string, values: SparkData.DataRow): Promise<() => void>;\n    validateFieldRemoval(row: SparkData.DataRow, views: readonly SparkData.DataView[], ownerKey: string): Promise<() => void>;\n    getModelEdit(modelId: string): ModelEditSession;\n    getModelSourceInputs(modelId: string): SourceInputHandle[];\n    hasPendingModelRemovals(): boolean;\n    hasPendingModelCreate(): boolean;\n    hasPendingModelSourceEdits(): boolean;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    targetId: string;\n    metadataDataSet: SparkData.DataSet;\n    getDisposed(): boolean;\n    assertLive(): void;\n    assertOwner(): void;\n    assertMetadataClean(): void;\n    invalidate(): void;\n    commandGate(): DesignSessionCommandGate;\n    getSourceInputs(): Map<string, SourceInputHandle>;\n    getFieldEdits(): Map<string, FieldEditSession>;\n    getFieldCreates(): Map<string, FieldCreateHandle>;\n    getFieldRemovals(): Map<string, FieldRemoveHandle>;\n    getModelEdits(): Map<string, ModelEditSession>;\n    assertFieldViewEditable(fieldId: string, viewId: string): void;\n    refreshFieldDirectory(viewId: string): Promise<void>;\n    readModel(input: PageDataSpaceViewModelInput): Promise<DesignSessionFormalModel>;\n    readFunctionDefinition(): SparkData.DataSet | ScenarioViewConfig | null;\n    validateFieldOutputs(changes: ReadonlyArray<{\n        original: SparkData.DataRow;\n        patch: Readonly<Record<string, unknown>>;\n        creating?: boolean;\n    }>, modelPatch: Readonly<Record<string, unknown>> | undefined, viewId: 'default' | 'modelFields'): Promise<() => void>;\n    assertModelFieldDrafts(modelId: string, viewId: string): void;\n    validateFieldCreation(modelId: string, values: SparkData.DataRow): Promise<() => void>;\n    validateFieldRemoval(row: SparkData.DataRow, views: readonly SparkData.DataView[], ownerKey: string): Promise<() => void>;\n    getModelEdit(modelId: string): ModelEditSession;\n    getModelSourceInputs(modelId: string): SourceInputHandle[];\n    hasPendingModelRemovals(): boolean;\n    hasPendingModelCreate(): boolean;\n    hasPendingModelSourceEdits(): boolean;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "targetId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "metadataDataSet",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "getDisposed",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "assertLive",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertOwner",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertMetadataClean",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "invalidate",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "commandGate",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "DesignSessionCommandGate",
+                "sourcePath": "src/platform-adapters/data-space/model-source/data-space-definition-save.ts"
+              }
+            },
+            {
+              "name": "getSourceInputs",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Map",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "reference",
+                    "name": "SourceInputHandle",
+                    "sourcePath": "src/platform-adapters/data-space/model-source/source/source-input-session.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getFieldEdits",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Map",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "reference",
+                    "name": "FieldEditSession",
+                    "sourcePath": "src/platform-adapters/data-space/model-source/field/field-edit-session.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getFieldCreates",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Map",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "reference",
+                    "name": "FieldCreateHandle",
+                    "sourcePath": "src/platform-adapters/data-space/model-source/field/field-create-session.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getFieldRemovals",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Map",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "reference",
+                    "name": "FieldRemoveHandle",
+                    "sourcePath": "src/platform-adapters/data-space/model-source/removal/field-remove-session.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getModelEdits",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Map",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "reference",
+                    "name": "ModelEditSession",
+                    "sourcePath": "src/platform-adapters/data-space/model-source/model/model-edit-session.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "assertFieldViewEditable",
+              "parameters": [
+                {
+                  "name": "fieldId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "viewId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "refreshFieldDirectory",
+              "parameters": [
+                {
+                  "name": "viewId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "readModel",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "PageDataSpaceViewModelInput",
+                    "sourcePath": "src/platform-adapters/data-space/view-design/view-design-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "DesignSessionFormalModel",
+                    "sourcePath": "src/platform-adapters/data-space/view-design/view-design-types.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "readFunctionDefinition",
+              "parameters": [],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "SparkData.DataSet"
+                  },
+                  {
+                    "type": "reference",
+                    "name": "ScenarioViewConfig"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "validateFieldOutputs",
+              "parameters": [
+                {
+                  "name": "changes",
+                  "type": {
+                    "type": "array",
+                    "elementType": {
+                      "type": "unknown",
+                      "name": "{\n        original: SparkData.DataRow;\n        patch: Readonly<Record<string, unknown>>;\n        creating?: boolean;\n    }"
+                    }
+                  }
+                },
+                {
+                  "name": "modelPatch",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "Readonly",
+                      "typeArguments": [
+                        {
+                          "type": "reference",
+                          "name": "Record",
+                          "typeArguments": [
+                            {
+                              "type": "intrinsic",
+                              "name": "string"
+                            },
+                            {
+                              "type": "intrinsic",
+                              "name": "unknown"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "viewId",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "literal",
+                        "value": "default"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "modelFields"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "assertModelFieldDrafts",
+              "parameters": [
+                {
+                  "name": "modelId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "viewId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "validateFieldCreation",
+              "parameters": [
+                {
+                  "name": "modelId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "values",
+                  "type": {
+                    "type": "reference",
+                    "name": "SparkData.DataRow"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "validateFieldRemoval",
+              "parameters": [
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "reference",
+                    "name": "SparkData.DataRow"
+                  }
+                },
+                {
+                  "name": "views",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly SparkData.DataView[]"
+                  }
+                },
+                {
+                  "name": "ownerKey",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getModelEdit",
+              "parameters": [
+                {
+                  "name": "modelId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "ModelEditSession",
+                "sourcePath": "src/platform-adapters/data-space/model-source/model/model-edit-session.ts"
+              }
+            },
+            {
+              "name": "getModelSourceInputs",
+              "parameters": [
+                {
+                  "name": "modelId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "array",
+                "elementType": {
+                  "type": "reference",
+                  "name": "SourceInputHandle",
+                  "sourcePath": "src/platform-adapters/data-space/model-source/source/source-input-session.ts"
+                }
+              }
+            },
+            {
+              "name": "hasPendingModelRemovals",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "hasPendingModelCreate",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "hasPendingModelSourceEdits",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

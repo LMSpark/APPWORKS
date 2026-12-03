@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-ai:agent/business/class-model-agent-complete-result",
+    "sourcePath": "packages/spark-ai/src/agent/business/class-model-agent-complete-result.ts",
+    "sourceFile": "packages/spark-ai/src/agent/business/class-model-agent-complete-result.ts",
+    "packageName": "@spark-appworks/spark-ai",
+    "modulePath": "agent/business/class-model-agent-complete-result",
+    "jsdoc": "@module @spark-appworks/spark-ai:agent/business/class-model-agent-complete-result\n职责：解析 agent_complete 参数、定位并调用领域完成方法，把领域返回值归一化为通过/拒绝的 AiAgentToolResult，并生成知识恢复提示。\n边界：只处理 agent_complete 一个工具的结果协议，不注册 Agent、不执行 model_script，也不决定业务是否真正完成。\nAI用途：agent_complete 被拒绝或返回值无法识别时，用本模块确认 ok/completed/checks/requiredCapabilities 的归一化规则。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "AgentCompleteKnowledgeRecoveryContext"
+    ]
+  },
+  "$defs": {
+    "ParsedAgentCompleteArgs": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "ParsedAgentCompleteArgs",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "summary": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "ok",
+            "summary"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "result": {
+              "$ref": "../tool-runtime/tool-runtime-types.ts.json#/$defs/AiAgentToolResult"
+            }
+          },
+          "required": [
+            "ok",
+            "result"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "CallAgentCompleteMethodCommand": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "CallAgentCompleteMethodCommand",
+      "properties": {
+        "instance": true,
+        "method": {
+          "type": "object",
+          "title": "AgentCompleteMethod"
+        },
+        "context": {
+          "$ref": "scope-types.ts.json#/$defs/AiAgentRuntimeContext"
+        },
+        "args": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "$ref": "../../../../spark-json-document/src/core/json-types.ts.json#/$defs/JsonValue"
+          }
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "instance",
+        "method",
+        "context",
+        "args",
+        "summary"
+      ],
+      "additionalProperties": false
+    },
+    "AgentCompleteKnowledgeRecoveryContext": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "AgentCompleteKnowledgeRecoveryContext",
+      "properties": {
+        "rootKind": {
+          "type": "string"
+        },
+        "metadata": {
+          "$ref": "../../class-model/metadata/ai-api-object-metadata-schema.ts.json#/$defs/AiRuntimeApiMetadataJson"
+        }
+      },
+      "required": [
+        "rootKind"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-03T10:43:03.919Z",
+  "models": {
+    "ParsedAgentCompleteArgs": {
+      "name": "ParsedAgentCompleteArgs",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    ok: true;\n    summary: string;\n}> | Readonly<{\n    ok: false;\n    result: AiAgentToolResult<JsonValue>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "union",
+            "typeText": "Readonly<{\n    ok: true;\n    summary: string;\n}>",
+            "targetName": "Readonly"
+          },
+          {
+            "kind": "union",
+            "typeText": "Readonly<{\n    ok: false;\n    result: AiAgentToolResult<JsonValue>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "ok",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "AgentCompleteMethod": {
+      "name": "AgentCompleteMethod",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "(...args: readonly unknown[]) => unknown",
+        "members": {}
+      }
+    },
+    "CallAgentCompleteMethodCommand": {
+      "name": "CallAgentCompleteMethodCommand",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    instance: T;\n    method: AgentCompleteMethod;\n    context: AiAgentRuntimeContext;\n    args: Readonly<Record<string, JsonValue>>;\n    summary: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    instance: T;\n    method: AgentCompleteMethod;\n    context: AiAgentRuntimeContext;\n    args: Readonly<Record<string, JsonValue>>;\n    summary: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "instance",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "method",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "context",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "args",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "summary",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "AgentCompleteKnowledgeRecoveryContext": {
+      "name": "AgentCompleteKnowledgeRecoveryContext",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    rootKind: string;\n    metadata?: AiRuntimeApiMetadataJson;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    rootKind: string;\n    metadata?: AiRuntimeApiMetadataJson;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "rootKind",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "metadata",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

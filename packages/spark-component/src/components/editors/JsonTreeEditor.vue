@@ -201,42 +201,13 @@ AI用途：需要理解 json tree editor 的实际渲染结构、slot/toolbar/�
  * @category internal
  */
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { deepClone, isRecord } from '@spark-appworks/spark-utils'
+import { deepClone } from '@spark-appworks/spark-utils'
 import type { VxeTableInstance, VxeTablePropTypes } from 'vxe-table'
 import { useBasicFieldState } from '../fields/data-components/composables/state/useBasicFieldState'
 import { coerceStringValue } from '../fields/data-components/composables/value/fieldValueCoercion'
 import * as Sjd from '@spark-appworks/spark-json-document'
-
-type DisplayRow = Sjd.TreeDisplayNode & {
-  displayKey: string
-    valuePreview: string
-    stringValue: string
-    numberValue: number | null
-    booleanValue: boolean
-    _searchText: string
-    _schemaTitle: string
-    _schemaDescription: string
-    _schemaRequired: boolean
-    _schemaEnumValues: string[]
-    _schemaEnumLabels: Record<string, string>}
-
-function isJsonValue(value: unknown): value is Sjd.JsonValue {
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || value === null) return true
-  if (Array.isArray(value)) return value.every(isJsonValue)
-  if (!isRecord(value)) return false
-  return Object.values(value).every(isJsonValue)
-}
-
-function isJsonDocument(value: unknown): value is Sjd.JsonDocument {
-  if (Array.isArray(value)) return value.every(isJsonValue)
-  return isRecord(value) && Object.values(value).every(isJsonValue)
-}
-
-function isDisplayRow(value: unknown): value is DisplayRow {
-  return isRecord(value)
-    && typeof value['id'] === 'string'
-    && Array.isArray(value['path'])
-}
+import { enrichRow, isDisplayRow, isJsonDocument, serializePath } from './JsonTreeEditor.rows'
+import type { DisplayRow } from './JsonTreeEditor.rows'
 
 // ── Props ─────────────────────────────────────────────────────
 
@@ -442,7 +413,7 @@ const allRows = computed<DisplayRow[]>(() => {
   const schemaCache = new Map<string, ReturnType<typeof Sjd.resolveSchemaInfoForPath>>()
   const rootLabel = mergedPolicy.value.rootLabel ?? '$'
   const policy = mergedPolicy.value
-  return rawRows.map(row => enrichRow(row, { schemaCache, rootLabel, policy }))
+  return rawRows.map(row => enrichRow(row, { schemaCache, rootLabel, policy, schema: props.schema }))
 })
 
 const filteredRows = computed<DisplayRow[]>(() => {
@@ -497,10 +468,6 @@ onBeforeUnmount(() => {
 
 // ── 树状态捕获与恢复 ────────────────────────────────────────
 
-function serializePath(path: Sjd.JsonPath): string {
-  return path.map(s => typeof s === 'number' ? `[${s}]` : s).join('/')
-}
-
 /**
  * 在模型整体重建前捕获展开/选中状态（按路径，不依赖 ID）。
  * syncTableState 会在下一 tick 检测并恢复。
@@ -547,83 +514,6 @@ function syncDocumentValue(value: Sjd.JsonDocument): void {
   captureTreeState()
   treeModelRef.value = Sjd.buildTreeModel(nextDocument, mergedPolicy.value)
   parseError.value = null
-}
-
-// ── 行增强（schema + 搜索文本）──────────────────────────────
-
-type EnrichRowContext = Readonly<{
-  schemaCache: Map<string, ReturnType<typeof Sjd.resolveSchemaInfoForPath>>,
-  rootLabel: string,
-  policy: Partial<Sjd.JsonTreePolicy>
-}>
-
-function enrichRow(
-  row: Sjd.TreeDisplayNode,
-  context: EnrichRowContext,
-): DisplayRow {
-  const { schemaCache, rootLabel, policy } = context
-  const isContainer = row.type === 'object' || row.type === 'array'
-  const displayKey = row.depth === 0 ? rootLabel
-    : (typeof row.segment === 'number' ? `[${row.segment}]` : row.segment)
-  const valuePreview = Sjd.formatValuePreview(row.type, isContainer ? null : row.value, row.childCount)
-  const stringValue = typeof row.value === 'string' ? row.value : ''
-  const numberValue = typeof row.value === 'number' ? row.value : null
-  const booleanValue = row.value === true
-
-  const cacheKey = row.id
-  const schemaInfo = schemaCache.get(cacheKey) ?? Sjd.resolveSchemaInfoForPath(props.schema, row.path)
-  schemaCache.set(cacheKey, schemaInfo)
-
-  // Policy 提供的值选项（仅当 Schema 无 enum 时使用）
-  const policyOptions = schemaInfo.enumValues.length === 0
-    ? policy.getValueOptions?.(row.path)
-    : undefined
-
-  const searchText = [
-    displayKey,
-    row.id,
-    valuePreview,
-    stringValue,
-    schemaInfo.title,
-    schemaInfo.description,
-    schemaInfo.enumValues.join(' '),
-  ].join(' ').toLowerCase()
-
-  let schemaEnumValues: string[]
-  let schemaEnumLabels: Record<string, string>
-  // 优先级：getValueLabels > Schema enum > getValueOptions
-  const labeledOptions = policy.getValueLabels?.(row.path)
-  if (labeledOptions !== undefined && labeledOptions.length > 0) {
-    const labels: Record<string, string> = {}
-    for (const o of labeledOptions) labels[o.value] = o.label
-    schemaEnumValues = labeledOptions.map(o => o.value)
-    schemaEnumLabels = labels
-  } else {
-    schemaEnumValues = schemaInfo.enumValues.length > 0
-      ? schemaInfo.enumValues
-      : (policyOptions ?? [])
-    schemaEnumLabels = {}
-  }
-  // 确保当前值始终在选项中（处理目录外的自定义类型如 div、el-card）
-  if (row.type === 'string' && schemaEnumValues.length > 0 && typeof row.value === 'string') {
-    if (row.value.length > 0 && !schemaEnumValues.includes(row.value)) {
-      schemaEnumValues = [row.value, ...schemaEnumValues]
-    }
-  }
-  return {
-    ...row,
-    displayKey,
-    valuePreview,
-    stringValue,
-    numberValue,
-    booleanValue,
-    _searchText: searchText,
-    _schemaTitle: schemaInfo.title,
-    _schemaDescription: schemaInfo.description,
-    _schemaRequired: schemaInfo.required,
-    _schemaEnumValues: schemaEnumValues,
-    _schemaEnumLabels: schemaEnumLabels,
-  }
 }
 
 // ── 工具栏交互 ──────────────────────────────────────────────

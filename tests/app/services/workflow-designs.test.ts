@@ -9,9 +9,9 @@ vi.mock('@/platform-adapters/resources/repository/agent-workflow/agent-workflow-
   createAgentWorkflowFileDataViewOwner: lowcodeRuntimeMock.createFileOwner,
 }))
 
+import {createAgentWorkflowDefinitionFromDesign} from '@/services/workflow-design-definition'
 import {
   addWorkflowDesignLine,
-  createAgentWorkflowDefinitionFromDesign,
   createWorkflowDesignNode,
   readWorkflowDefinition,
   type WorkflowDesignDocument,

@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:dataset/dataset-snapshot-commit",
+    "sourcePath": "packages/spark-data/src/dataset/dataset-snapshot-commit.ts",
+    "sourceFile": "packages/spark-data/src/dataset/dataset-snapshot-commit.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "dataset/dataset-snapshot-commit",
+    "jsdoc": "@module @spark-appworks/spark-data:dataset-snapshot-commit\n职责：为 DataSet.commitSnapshot 计算下一个快照版本、写回 DataSet.version，并在历史存储未落盘时回退为内存快照记录。\n边界：版本只用于快照历史，不是后端数据写入的乐观锁；只经 DataSet 公开成员读写，不触碰业务数据保存。\nAI用途：确认 commitSnapshot 的版本递增、bumpVersion 和回退快照语义时阅读本模块。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": [
+      "DataSetVersionedSnapshotCommand"
+    ]
+  },
+  "$defs": {
+    "DataSetVersionedSnapshotCommand": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetVersionedSnapshotCommand",
+      "properties": {
+        "dataSet": {
+          "$ref": "dataset.ts.json#/$defs/DataSet"
+        },
+        "commitOptions": {
+          "$ref": "dataset-history.ts.json#/$defs/DataSetCommitSnapshotOptions"
+        }
+      },
+      "required": [
+        "dataSet",
+        "commitOptions"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-03T10:58:57.091Z",
+  "models": {
+    "DataSetVersionedSnapshotCommand": {
+      "name": "DataSetVersionedSnapshotCommand",
+      "jsdoc": "提交快照入参；commitOptions 与 DataSet.commitSnapshot 的 options 一致。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    dataSet: DataSet;\n    commitOptions: DataSetCommitSnapshotOptions | undefined;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    dataSet: DataSet;\n    commitOptions: DataSetCommitSnapshotOptions | undefined;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "dataSet",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "commitOptions",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

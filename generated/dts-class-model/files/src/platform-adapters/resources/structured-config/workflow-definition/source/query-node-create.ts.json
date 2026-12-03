@@ -26,7 +26,7 @@
           "type": "string"
         },
         "sources": {
-          "$ref": "../../../../data-space/model-source/lowcode-data-space-source-catalog.ts.json#/$defs/PageDataSpaceModelSourceReader"
+          "$ref": "../../../../data-space/model-source/source-catalog.ts.json#/$defs/PageDataSpaceModelSourceReader"
         },
         "assertCurrent": {
           "type": "object",

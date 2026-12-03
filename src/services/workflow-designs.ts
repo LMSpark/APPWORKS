@@ -1,13 +1,10 @@
 /**
  * @module app:services/workflow-designs
- * 职责：解析 workflow design.json、由设计稿派生 AgentWorkflowDefinition、生成新节点/连线的默认数据，并只读 definition.json。
- * 边界：设计稿与 definition 的编辑和保存走 AgentWorkflowFiles 投影 DataView，本模块不写文件、不执行 Agent workflow 运行时。
- * AI用途：排查 workflow design、业务节点、ClassModel model context 或边投影时，用本模块确认前端接线。
+ * 职责：解析 workflow design.json、声明设计稿类型与占位常量、检查设计稿的发布就绪问题、生成新节点/连线的默认数据，并只读 definition.json。
+ * 边界：由设计稿派生 AgentWorkflowDefinition 在 `workflow-design-definition.ts`；设计稿与 definition 的编辑和保存走 AgentWorkflowFiles 投影 DataView，本模块不写文件、不执行 Agent workflow 运行时。
+ * AI用途：排查 workflow design、业务节点、ClassModel model context 或边投影时，用本模块确认前端接线；definition 派生问题转到 `workflow-design-definition.ts`。
  */
-import {
-  assertAgentWorkflowDefinition,
-  createAgentWorkflowDefinitionValidation,
-} from '@spark-appworks/spark-ai/agent'
+import {assertAgentWorkflowDefinition} from '@spark-appworks/spark-ai/agent'
 import type * as SparkAgent from '@spark-appworks/spark-ai/agent'
 import {createAgentWorkflowFileDataViewOwner} from '@/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-owner'
 
@@ -169,27 +166,13 @@ export type WorkflowDesignNodeCreateInput = {
   }
 }
 
-export type CreateAgentWorkflowDefinitionFromDesignOptions = {
-  publishedAt?: string
-}
-
-type CreateWorkflowDefinitionNodeCommand<
-  TType extends SparkAgent.AgentWorkflowGraphNodeType,
-  TData extends SparkAgent.AgentWorkflowJsonRecord,
-> = Readonly<{
-  id: string
-  type: TType
-  data: TData
-  position: WorkflowDesignGraphNode['position']
-}>
-
 type PublishNodeView = Readonly<{id: string; scopePath: string; node: WorkflowDesignGraphNode}>
 
-const PLACEHOLDER_MODEL_ROOT_CLASS_NAME = 'spark.placeholder.RootModel'
-const PLACEHOLDER_MODEL_CLASS_NAME = 'spark.placeholder.Model'
-const PLACEHOLDER_MODEL_ID = 'spark.placeholder.model'
-const PLACEHOLDER_VALIDATION_ACTION_NAME = 'spark.placeholder.validate'
-const PLACEHOLDER_RUNTIME_ID = 'spark.placeholder.workflow'
+export const PLACEHOLDER_MODEL_ROOT_CLASS_NAME = 'spark.placeholder.RootModel'
+export const PLACEHOLDER_MODEL_CLASS_NAME = 'spark.placeholder.Model'
+export const PLACEHOLDER_MODEL_ID = 'spark.placeholder.model'
+export const PLACEHOLDER_VALIDATION_ACTION_NAME = 'spark.placeholder.validate'
+export const PLACEHOLDER_RUNTIME_ID = 'spark.placeholder.workflow'
 
 export async function readWorkflowDefinition(workflowId: string): Promise<WorkflowDefinitionReadResult> {
   const owner = await createAgentWorkflowFileDataViewOwner()
@@ -199,40 +182,6 @@ export async function readWorkflowDefinition(workflowId: string): Promise<Workfl
     assertAgentWorkflowDefinition(definition)
     return {workflowId, filename: 'definition.json', timestamp: '', definition}
   } finally {owner.dispose()}
-}
-
-export function createAgentWorkflowDefinitionFromDesign(
-  document: WorkflowDesignDocument,
-  options: CreateAgentWorkflowDefinitionFromDesignOptions = {},
-): SparkAgent.AgentWorkflowDefinition {
-  const issues = collectDefinitionPublishIssues(document)
-  const validation = createAgentWorkflowDefinitionValidation(issues)
-  const workflowExtras = normalizeDefinitionWorkflowExtras(document.workflow)
-  return {
-    kind: 'agent.workflow',
-    version: 1,
-    workflowId: document.workflow.id,
-    source: {
-      designKind: document.kind,
-      designId: document.id,
-      designVersion: document.version,
-    },
-    workflow: {
-      ...workflowExtras,
-      variables: normalizeDefinitionVariables(document.workflow.variables),
-      capabilities: normalizeDefinitionCapabilities(document.workflow.capabilities),
-      runtimeBinding: normalizeWorkflowRuntimeBinding(document.workflow.runtimeBinding),
-      graph: {
-        nodes: document.workflow.graph.nodes.map(toDefinitionNode),
-        lines: document.workflow.graph.lines.map(toDefinitionLine),
-      },
-    },
-    x_spark: {
-      schema: 'spark.agent.workflow.definition.v1',
-      publishedAt: options.publishedAt ?? new Date().toISOString(),
-      validation,
-    },
-  }
 }
 
 export function parseWorkflowDesignJson(text: string): WorkflowDesignDocument {
@@ -287,7 +236,7 @@ export function formatJson(value: unknown): string {
   return JSON.stringify(value ?? {}, null, 2)
 }
 
-function collectDefinitionPublishIssues(document: WorkflowDesignDocument): SparkAgent.AgentWorkflowDefinitionValidationIssue[] {
+export function collectDefinitionPublishIssues(document: WorkflowDesignDocument): SparkAgent.AgentWorkflowDefinitionValidationIssue[] {
   const issues: SparkAgent.AgentWorkflowDefinitionValidationIssue[] = []
   const record: JsonRecord = document
   for (const field of ['app', 'factory', 'process'] as const) {
@@ -469,325 +418,13 @@ function validateBusinessNodePublishReadiness(
   }
 }
 
-function normalizeDefinitionWorkflowExtras(workflow: WorkflowDesignDocument['workflow']): JsonRecord {
-  const extras: JsonRecord = {}
-  for (const [key, value] of Object.entries(workflow)) {
-    if (
-      key === 'id'
-      || key === 'version'
-      || key === 'variables'
-      || key === 'capabilities'
-      || key === 'runtimeBinding'
-      || key === 'graph'
-    ) continue
-    extras[key] = value
-  }
-  return extras
-}
-
-function normalizeDefinitionVariables(value: WorkflowDesignVariable[] | undefined): readonly SparkAgent.AgentWorkflowVariable[] {
-  if (!Array.isArray(value)) return []
-  return value
-    .filter(variable => typeof variable.name === 'string' && variable.name.trim().length > 0)
-    .map((variable): SparkAgent.AgentWorkflowVariable => ({
-      name: variable.name.trim(),
-      ...(typeof variable.title === 'string' && variable.title.trim().length > 0
-        ? { title: variable.title.trim() }
-        : {}),
-      ...(typeof variable.required === 'boolean' ? { required: variable.required } : {}),
-      ...(isJsonRecord(variable.schema) ? { schema: variable.schema } : {}),
-      ...(Object.prototype.hasOwnProperty.call(variable, 'defaultValue') ? { defaultValue: variable.defaultValue } : {}),
-    }))
-}
-
-function normalizeDefinitionCapabilities(value: WorkflowDesignCapability[] | undefined): readonly SparkAgent.AgentWorkflowCapability[] {
-  return normalizeCapabilities(value, 'workflow')
-}
-
-function toDefinitionNode(node: WorkflowDesignGraphNode): SparkAgent.AgentWorkflowGraphNode {
-  const type = resolveDefinitionNodeType(node)
-  if (type === 'start') {
-    return createWorkflowDefinitionNode({
-      id: node.id,
-      type,
-      data: normalizeNodeDataForDefinition(type, node.data),
-      position: node.position,
-    })
-  }
-  if (type === 'output') {
-    return createWorkflowDefinitionNode({
-      id: node.id,
-      type,
-      data: normalizeNodeDataForDefinition(type, node.data),
-      position: node.position,
-    })
-  }
-  return createWorkflowDefinitionNode({
-    id: node.id,
-    type: 'node',
-    data: normalizeNodeDataForDefinition('node', node.data),
-    position: node.position,
-  })
-}
-
-function toDefinitionLine(line: WorkflowDesignGraphLine): SparkAgent.AgentWorkflowGraphLine {
-  const data = definitionWorkflowDesignLineData(line.data)
-  return {
-    id: line.id ?? `${line.from.nodeId}-${line.to.nodeId}`,
-    from: line.from,
-    to: line.to,
-    ...(line.type === undefined ? {} : { type: line.type }),
-    ...(data === undefined ? {} : { data }),
-  }
-}
-
-function normalizeWorkflowRuntimeBinding(
-  value: SparkAgent.AgentWorkflowNodeRuntimeBinding | undefined,
-): SparkAgent.AgentWorkflowNodeRuntimeBinding {
-  if (value !== undefined) return value
-  return {
-    registration: {
-      alias: PLACEHOLDER_RUNTIME_ID,
-      moduleId: PLACEHOLDER_RUNTIME_ID,
-      businessId: PLACEHOLDER_RUNTIME_ID,
-    },
-    inputContract: {
-      identityField: 'input',
-      messageField: 'input',
-      paramsSchema: {
-        type: 'object',
-        properties: {},
-        additionalProperties: false,
-      },
-      readonlySteps: [],
-    },
-    systemPrompt: {
-      template: 'spark.placeholder.prompt',
-      conditionalHints: [],
-    },
-    modelProjectionRef: {
-      kind: 'dts-class-model',
-      rootClassName: PLACEHOLDER_MODEL_ROOT_CLASS_NAME,
-      manifestUrlRef: 'dts-class-model',
-    },
-    executableRef: {
-      kind: 'js-module',
-      moduleSpecifier: 'spark.placeholder.module',
-      exportName: PLACEHOLDER_MODEL_CLASS_NAME,
-    },
-    resolveInstance: {
-      editorSource: PLACEHOLDER_RUNTIME_ID,
-      identityField: 'input',
-    },
-  }
-}
-
-function normalizeDefinitionNodePosition(
-  position: WorkflowDesignGraphNode['position'],
-): SparkAgent.AgentWorkflowNodePosition | undefined {
-  const x = position?.x
-  const y = position?.y
-  if (typeof x !== 'number' || typeof y !== 'number') return undefined
-  return { x, y }
-}
-
-function createWorkflowDefinitionNode<
-  TType extends SparkAgent.AgentWorkflowGraphNodeType,
-  TData extends SparkAgent.AgentWorkflowJsonRecord,
->(
-  command: CreateWorkflowDefinitionNodeCommand<TType, TData>,
-): SparkAgent.AgentWorkflowGraphNodeBase<TType, TData> {
-  const position = normalizeDefinitionNodePosition(command.position)
-  if (position === undefined) {
-    return {
-      id: command.id,
-      type: command.type,
-      data: command.data,
-    }
-  }
-  return {
-    id: command.id,
-    type: command.type,
-    data: command.data,
-    position,
-  }
-}
-
-function normalizeNodeDataForDefinition(
-  type: 'start',
-  value: WorkflowDesignNodeData | undefined,
-): SparkAgent.AgentWorkflowStartNodeData
-function normalizeNodeDataForDefinition(
-  type: 'node',
-  value: WorkflowDesignNodeData | undefined,
-): SparkAgent.AgentWorkflowBusinessNodeData
-function normalizeNodeDataForDefinition(
-  type: 'output',
-  value: WorkflowDesignNodeData | undefined,
-): SparkAgent.AgentWorkflowOutputNodeData
-function normalizeNodeDataForDefinition(
-  type: SparkAgent.AgentWorkflowGraphNodeType,
-  value: WorkflowDesignNodeData | undefined,
-): SparkAgent.AgentWorkflowGraphNode['data'] {
-  const data = value === undefined ? {} : { ...value }
-  delete data.loop
-  delete data.iteration
-  delete data['toolParameters']
-  delete data['inputMapping']
-  delete data['outputMapping']
-  delete data['provider']
-  delete data['toolName']
-  delete data['workflowRef']
-  delete data.x_spark
-  const title = readTitle(data, defaultNodeTitleForType(type))
-  const optionalCapabilities = normalizeOptionalCapabilities(data['capabilities'], 'node')
-  if (type === 'start') {
-    return {
-      type,
-      title,
-      ...(isJsonRecord(data['inputs']) ? { inputs: data['inputs'] } : {}),
-      ...(isJsonRecord(data['projection']) ? { projection: data['projection'] } : {}),
-      ...(isJsonRecord(data['validation']) ? { validation: data['validation'] } : {}),
-      ...(isJsonRecord(data['state']) ? { state: data['state'] } : {}),
-      ...(optionalCapabilities === undefined ? {} : { capabilities: optionalCapabilities }),
-    }
-  }
-  if (type === 'node') {
-    const models = normalizeBusinessNodeModels(data['models'])
-    const primaryModel = models[0] ?? createPlaceholderBusinessNodeModel()
-    return {
-      type,
-      title,
-      models,
-      inputs: isJsonRecord(data['inputs']) ? data['inputs'] : {},
-      outputs: isJsonRecord(data['outputs']) ? data['outputs'] : {},
-      llm: normalizeBusinessNodeLlm(data['llm'], primaryModel),
-      validation: normalizeBusinessNodeValidation(data['validation'], primaryModel.className),
-      ...(isJsonRecord(data['state']) ? { state: data['state'] } : {}),
-      ...(isJsonRecord(data['result']) ? { result: data['result'] } : {}),
-      ...(optionalCapabilities === undefined ? {} : { capabilities: optionalCapabilities }),
-    }
-  }
-  return {
-    type,
-    title,
-    outputs: isJsonRecord(data['outputs']) ? data['outputs'] : {},
-    ...(isJsonRecord(data['upstreamValidation']) ? { upstreamValidation: data['upstreamValidation'] } : {}),
-    ...(isJsonRecord(data['validation']) ? { validation: data['validation'] } : {}),
-    ...(isJsonRecord(data['state']) ? { state: data['state'] } : {}),
-    ...(isJsonRecord(data['result']) ? { result: data['result'] } : {}),
-    ...(optionalCapabilities === undefined ? {} : { capabilities: optionalCapabilities }),
-  }
-}
-
-function normalizeBusinessNodeModels(value: unknown): readonly SparkAgent.AgentWorkflowModelContext[] {
-  if (!Array.isArray(value)) return [createPlaceholderBusinessNodeModel()]
-  const models = value
-    .filter(isJsonRecord)
-    .map(normalizeBusinessNodeModel)
-  return models.length === 0 ? [createPlaceholderBusinessNodeModel()] : models
-}
-
-function normalizeBusinessNodeModel(model: JsonRecord): SparkAgent.AgentWorkflowModelContext {
-  const id = readNonBlankText(model['id']) ?? PLACEHOLDER_MODEL_ID
-  const sourceRef = readNonBlankText(model['sourceRef'])
-  const role = readNonBlankText(model['role'])
-  const completion = isJsonRecord(model['completion']) ? model['completion'] : undefined
-  const completionMemberName = readNonBlankText(completion?.['memberName'])
-  return {
-    id,
-    rootClassName: readNonBlankText(model['rootClassName']) ?? PLACEHOLDER_MODEL_ROOT_CLASS_NAME,
-    className: readNonBlankText(model['className']) ?? PLACEHOLDER_MODEL_CLASS_NAME,
-    ...(sourceRef === undefined ? {} : { sourceRef }),
-    ...(Array.isArray(model['via'])
-      ? { via: model['via'].filter(isJsonRecord).map(normalizeBusinessNodeModelVia) }
-      : {}),
-    ...(role === undefined ? {} : { role }),
-    ...(completionMemberName === undefined
-      ? {}
-      : {
-        completion: {
-          memberName: completionMemberName,
-          ...(completion?.['returnContract'] === 'boolean-or-reason'
-            ? { returnContract: 'boolean-or-reason' as const }
-            : {}),
-        },
-      }),
-  }
-}
-
-function createPlaceholderBusinessNodeModel(): SparkAgent.AgentWorkflowModelContext {
+export function createPlaceholderBusinessNodeModel(): SparkAgent.AgentWorkflowModelContext {
   return {
     id: PLACEHOLDER_MODEL_ID,
     rootClassName: PLACEHOLDER_MODEL_ROOT_CLASS_NAME,
     className: PLACEHOLDER_MODEL_CLASS_NAME,
     sourceRef: '$',
   }
-}
-
-function normalizeBusinessNodeModelVia(value: JsonRecord): SparkAgent.AgentWorkflowModelVia {
-  const sourceRef = readNonBlankText(value['sourceRef'])
-  return {
-    memberName: readNonBlankText(value['memberName']) ?? '',
-    ...(value['kind'] === 'attribute' || value['kind'] === 'method' ? { kind: value['kind'] } : {}),
-    ...(sourceRef === undefined ? {} : { sourceRef }),
-  }
-}
-
-function normalizeBusinessNodeLlm(
-  value: unknown,
-  model: SparkAgent.AgentWorkflowModelContext,
-): SparkAgent.AgentWorkflowLlmWork {
-  const llm = isJsonRecord(value) ? value : {}
-  return {
-    task: isJsonRecord(llm['task']) ? llm['task'] : {
-      goal: '',
-      requirements: {},
-      contextInputs: {},
-    },
-    knowledge: isJsonRecord(llm['knowledge']) ? llm['knowledge'] : {
-      rootClassName: model.rootClassName,
-      className: model.className,
-      allowedActions: [],
-      readableAttributes: [],
-    },
-    functionCalling: isJsonRecord(llm['functionCalling']) ? llm['functionCalling'] : {
-      mode: 'freeWithinModelContext',
-      constraints: [],
-    },
-    output: isJsonRecord(llm['output']) ? llm['output'] : {
-      structuredResult: {},
-      handoffToValidation: true,
-    },
-  }
-}
-
-function normalizeBusinessNodeValidation(
-  value: unknown,
-  fallbackClassName: string,
-): SparkAgent.AgentWorkflowNodeValidation {
-  const validation = isJsonRecord(value) ? value : {}
-  const action = isJsonRecord(validation['action']) ? validation['action'] : {}
-  const status = readNonBlankText(validation['status'])
-  return {
-    action: {
-      className: readNonBlankText(action['className']) ?? fallbackClassName,
-      actionName: readNonBlankText(action['actionName']) ?? PLACEHOLDER_VALIDATION_ACTION_NAME,
-      inputProjection: isJsonRecord(action['inputProjection']) ? action['inputProjection'] : {},
-      expectedResult: isJsonRecord(action['expectedResult']) ? action['expectedResult'] : {},
-    },
-    ...(status === undefined ? {} : { status }),
-    ...(Array.isArray(validation['issues'])
-      ? { issues: validation['issues'].filter(isJsonRecord) }
-      : {}),
-  }
-}
-
-function resolveDefinitionNodeType(node: WorkflowDesignGraphNode): SparkAgent.AgentWorkflowGraphNodeType {
-  const dataType = node.data?.type
-  if (isDefinitionNodeType(dataType)) return dataType
-  if (isDefinitionNodeType(node.type)) return node.type
-  return 'node'
 }
 
 function resolveCreatedGraphNodeType(kind: WorkflowDesignNodeCreateKind): string {
@@ -901,12 +538,6 @@ function createDefaultLineEndpoint(nodeId: string, memberName: string): Workflow
   }
 }
 
-function definitionWorkflowDesignLineData(data: WorkflowDesignLineData | undefined): JsonRecord | undefined {
-  if (data === undefined) return undefined
-  const { visual: _visual, ...definitionData } = data
-  return Object.keys(definitionData).length === 0 ? undefined : definitionData
-}
-
 function defaultNodeId(kind: WorkflowDesignNodeCreateKind): string {
   switch (kind) {
     case 'node':
@@ -929,11 +560,6 @@ function defaultNodeTitle(kind: WorkflowDesignNodeCreateKind): string {
   }
 }
 
-function defaultNodeTitleForType(type: SparkAgent.AgentWorkflowGraphNodeType): string {
-  if (type === 'node') return 'Business Node'
-  return type.charAt(0).toUpperCase() + type.slice(1)
-}
-
 function normalizePosition(
   input: WorkflowDesignNodeCreateInput['position'],
   index: number,
@@ -944,42 +570,7 @@ function normalizePosition(
   }
 }
 
-function readTitle(data: JsonRecord, fallback: string): string {
-  const title = readNonBlankText(data['title'])
-  return title ?? fallback
-}
-
-function normalizeOptionalCapabilities(value: unknown, fallbackScope: string): readonly SparkAgent.AgentWorkflowCapability[] | undefined {
-  if (value === undefined) return undefined
-  return normalizeCapabilities(value, fallbackScope)
-}
-
-function normalizeCapabilities(value: unknown, fallbackScope: string): readonly SparkAgent.AgentWorkflowCapability[] {
-  if (!Array.isArray(value)) return []
-  return value
-    .filter(isJsonRecord)
-    .map((capability): SparkAgent.AgentWorkflowCapability | null => {
-      const id = readNonBlankText(capability['id'])
-      const title = readNonBlankText(capability['title'])
-      const description = readNonBlankText(capability['description'])
-      if (id === undefined || title === undefined || description === undefined) return null
-      const scope = readNonBlankText(capability['scope']) ?? fallbackScope
-      return {
-        id,
-        title,
-        scope,
-        description,
-        ...(isJsonRecord(capability['inputs']) ? { inputs: capability['inputs'] } : {}),
-        ...(isJsonRecord(capability['outputs']) ? { outputs: capability['outputs'] } : {}),
-        ...(Array.isArray(capability['constraints'])
-          ? { constraints: capability['constraints'].filter((item): item is string => typeof item === 'string' && item.trim().length > 0) }
-          : {}),
-      }
-    })
-    .filter((capability): capability is SparkAgent.AgentWorkflowCapability => capability !== null)
-}
-
-function readNonBlankText(value: unknown): string | undefined {
+export function readNonBlankText(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
   const normalized = value.trim()
   return normalized.length > 0 ? normalized : undefined
@@ -1006,12 +597,12 @@ function assertWorkflowDesignDocument(value: unknown): asserts value is Workflow
   }
 }
 
-function isDefinitionNodeType(value: unknown): value is SparkAgent.AgentWorkflowGraphNodeType {
+export function isDefinitionNodeType(value: unknown): value is SparkAgent.AgentWorkflowGraphNodeType {
   return value === 'start'
     || value === 'node'
     || value === 'output'
 }
 
-function isJsonRecord(value: unknown): value is JsonRecord {
+export function isJsonRecord(value: unknown): value is JsonRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

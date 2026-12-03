@@ -618,16 +618,16 @@
           "type": "number"
         },
         "metadata": {
-          "$ref": "../lowcode-data-space-metadata.ts.json#/$defs/LowcodeDataSpaceMetadata"
+          "$ref": "../metadata.ts.json#/$defs/LowcodeDataSpaceMetadata"
         },
         "viewMetadata": {
-          "$ref": "../view-design/lowcode-data-space-view-metadata.ts.json#/$defs/LowcodeDataSpaceViewMetadata"
+          "$ref": "../view-design/view-metadata.ts.json#/$defs/LowcodeDataSpaceViewMetadata"
         },
         "relationMetadata": {
-          "$ref": "../view-design/lowcode-data-space-relation-metadata.ts.json#/$defs/LowcodeDataSpaceRelationMetadata"
+          "$ref": "../view-design/relation-metadata.ts.json#/$defs/LowcodeDataSpaceRelationMetadata"
         },
         "cascadeMetadata": {
-          "$ref": "../view-design/lowcode-data-space-cascade-metadata.ts.json#/$defs/LowcodeDataSpaceCascadeMetadata"
+          "$ref": "../view-design/cascade-metadata.ts.json#/$defs/LowcodeDataSpaceCascadeMetadata"
         },
         "inputParameterBaseline": true,
         "inputParameterHost": {
@@ -636,7 +636,7 @@
               "type": "null"
             },
             {
-              "$ref": "../input-parameters/lowcode-data-space-input-parameter-session.ts.json#/$defs/InputParameterEditHost"
+              "$ref": "../input-parameters/input-parameter-session.ts.json#/$defs/InputParameterEditHost"
             }
           ]
         },
@@ -1013,7 +1013,7 @@
           "additionalProperties": false
         },
         "method.getFieldEdit.return": {
-          "$ref": "field/lowcode-data-space-field-edit-session.ts.json#/$defs/FieldEditSession"
+          "$ref": "field/field-edit-session.ts.json#/$defs/FieldEditSession"
         },
         "method.getModelEdit.params": {
           "type": "object",
@@ -1025,7 +1025,7 @@
           "additionalProperties": false
         },
         "method.getModelEdit.return": {
-          "$ref": "model/lowcode-data-space-model-edit-session.ts.json#/$defs/ModelEditSession"
+          "$ref": "model/model-edit-session.ts.json#/$defs/ModelEditSession"
         },
         "method.getModelSourceInputs.params": {
           "type": "object",
@@ -1039,7 +1039,7 @@
         "method.getModelSourceInputs.return": {
           "type": "array",
           "items": {
-            "$ref": "source/lowcode-data-space-source-input-session.ts.json#/$defs/SourceInputHandle"
+            "$ref": "source/source-input-session.ts.json#/$defs/SourceInputHandle"
           }
         },
         "method.validateModelViewConfiguration.params": {
@@ -1074,7 +1074,7 @@
           "type": "object",
           "properties": {
             "options": {
-              "$ref": "../view-design/lowcode-data-space-view-design-types.ts.json#/$defs/SessionLoadOptions"
+              "$ref": "../view-design/view-design-types.ts.json#/$defs/SessionLoadOptions"
             }
           },
           "additionalProperties": false
@@ -2297,7 +2297,7 @@
               "type": {
                 "type": "reference",
                 "name": "FieldEditSession",
-                "sourcePath": "src/platform-adapters/data-space/model-source/field/lowcode-data-space-field-edit-session.ts"
+                "sourcePath": "src/platform-adapters/data-space/model-source/field/field-edit-session.ts"
               }
             },
             {
@@ -2314,7 +2314,7 @@
               "type": {
                 "type": "reference",
                 "name": "ModelEditSession",
-                "sourcePath": "src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-edit-session.ts"
+                "sourcePath": "src/platform-adapters/data-space/model-source/model/model-edit-session.ts"
               }
             },
             {
@@ -2333,7 +2333,7 @@
                 "elementType": {
                   "type": "reference",
                   "name": "SourceInputHandle",
-                  "sourcePath": "src/platform-adapters/data-space/model-source/source/lowcode-data-space-source-input-session.ts"
+                  "sourcePath": "src/platform-adapters/data-space/model-source/source/source-input-session.ts"
                 }
               }
             },
@@ -2422,7 +2422,7 @@
                   "type": {
                     "type": "reference",
                     "name": "SessionLoadOptions",
-                    "sourcePath": "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design.ts"
+                    "sourcePath": "src/platform-adapters/data-space/view-design/view-design.ts"
                   },
                   "flags": {
                     "isOptional": true

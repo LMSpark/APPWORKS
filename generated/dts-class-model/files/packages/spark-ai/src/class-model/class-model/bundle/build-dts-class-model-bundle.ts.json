@@ -139,7 +139,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-27T02:31:40.570Z",
+  "generatedAt": "2026-12-03T10:43:21.592Z",
   "models": {
     "BuildDtsClassModelBundleProgressPhase": {
       "name": "BuildDtsClassModelBundleProgressPhase",

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/resources/repository/file-snapshot-name",
+    "sourcePath": "src/platform-adapters/resources/repository/file-snapshot-name.ts",
+    "sourceFile": "src/platform-adapters/resources/repository/file-snapshot-name.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/resources/repository/file-snapshot-name",
+    "jsdoc": "设计文件快照命名；views 经此读取，不直连 platform-adapters/api。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-03T10:21:22.884Z",
+  "models": {}
+}

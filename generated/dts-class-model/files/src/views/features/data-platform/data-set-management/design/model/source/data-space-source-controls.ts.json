@@ -22,7 +22,7 @@
           "type": "object",
           "properties": {
             "status": {
-              "$ref": "../../../../../../../platform-adapters/data-space/model-source/model/lowcode-data-space-model-create-session.ts.json#/$defs/ModelCreateStatus"
+              "$ref": "../../../../../../../platform-adapters/data-space/model-source/model/model-create-session.ts.json#/$defs/ModelCreateStatus"
             },
             "pending": {
               "enum": [
@@ -54,7 +54,7 @@
                   "type": "null"
                 },
                 {
-                  "$ref": "../../../../../../../platform-adapters/data-space/model-source/model/lowcode-data-space-model-create-session.ts.json#/$defs/Candidate"
+                  "$ref": "../../../../../../../platform-adapters/data-space/model-source/model/model-create-session.ts.json#/$defs/Candidate"
                 }
               ]
             },
@@ -171,7 +171,7 @@
                   "type": "null"
                 },
                 {
-                  "$ref": "../../../../../../../platform-adapters/data-space/model-source/source/lowcode-data-space-model-source-edit-session-types.ts.json#/$defs/ModelSourceEditPreview"
+                  "$ref": "../../../../../../../platform-adapters/data-space/model-source/source/model-source-edit-session-types.ts.json#/$defs/ModelSourceEditPreview"
                 }
               ]
             },
@@ -359,7 +359,7 @@
           "type": "object",
           "properties": {
             "type": {
-              "$ref": "../../../../../../../platform-adapters/data-space/model-source/lowcode-data-space-source-catalog.ts.json#/$defs/PageDataSpaceModelSourceType"
+              "$ref": "../../../../../../../platform-adapters/data-space/model-source/source-catalog.ts.json#/$defs/PageDataSpaceModelSourceType"
             },
             "id": {
               "type": "string"
@@ -652,7 +652,7 @@
                 "typeArguments": [
                   {
                     "type": "unknown",
-                    "name": "{\n        type: import(\"@/platform-adapters/data-space/model-source/lowcode-data-space-source-catalog\").PageDataSpaceModelSourceType;\n        id: string;\n        name: string;\n        description: string;\n        dbid: string;\n        databaseName: string;\n        providerId: string;\n        routeSpec?: unknown;\n        outputPath?: string;\n    }"
+                    "name": "{\n        type: import(\"@/platform-adapters/data-space/model-source/source-catalog\").PageDataSpaceModelSourceType;\n        id: string;\n        name: string;\n        description: string;\n        dbid: string;\n        databaseName: string;\n        providerId: string;\n        routeSpec?: unknown;\n        outputPath?: string;\n    }"
                   }
                 ]
               }

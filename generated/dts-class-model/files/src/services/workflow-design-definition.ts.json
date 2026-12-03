@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:services/workflow-design-definition",
+    "sourcePath": "src/services/workflow-design-definition.ts",
+    "sourceFile": "src/services/workflow-design-definition.ts",
+    "packageName": "app",
+    "modulePath": "services/workflow-design-definition",
+    "jsdoc": "@module app:services/workflow-design-definition\n职责：由 workflow 设计稿派生 AgentWorkflowDefinition：规范化变量、能力、运行时绑定、节点与连线，并附带发布就绪校验结果。\n边界：设计稿类型、占位常量与发布就绪问题检查归 `workflow-designs.ts`；本模块不读写文件、不执行 Agent workflow 运行时，定义的保存走 AgentWorkflowFiles 投影 DataView。\nAI用途：排查 definition.json 的节点/连线/runtimeBinding 与设计稿不一致，或 ClassModel model context 规范化问题时，用本模块定位。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": [
+      "CreateAgentWorkflowDefinitionFromDesignOptions"
+    ]
+  },
+  "$defs": {
+    "CreateAgentWorkflowDefinitionFromDesignOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "CreateAgentWorkflowDefinitionFromDesignOptions",
+      "properties": {
+        "publishedAt": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-03T10:45:30.579Z",
+  "models": {
+    "CreateAgentWorkflowDefinitionFromDesignOptions": {
+      "name": "CreateAgentWorkflowDefinitionFromDesignOptions",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    publishedAt?: string;\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "publishedAt",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

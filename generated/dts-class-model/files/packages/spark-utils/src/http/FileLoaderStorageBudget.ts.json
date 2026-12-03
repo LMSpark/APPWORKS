@@ -1,0 +1,543 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-utils:http/FileLoaderStorageBudget",
+    "sourcePath": "packages/spark-utils/src/http/FileLoaderStorageBudget.ts",
+    "sourceFile": "packages/spark-utils/src/http/FileLoaderStorageBudget.ts",
+    "packageName": "@spark-appworks/spark-utils",
+    "modulePath": "http/FileLoaderStorageBudget",
+    "jsdoc": "@module @spark-appworks/spark-utils:http/FileLoaderStorageBudget\n职责：为 FileLoader 提供缓存存储预算、LRU 驱逐、过期清理和前缀清除，只操作传入的 Web Storage 或内存缓存。\n边界：必须保持纯 TypeScript 基础层，不依赖 Vue、spark-data、spark-component 或应用运行时；不负责缓存读写、网络请求和事件。\nAI用途：排查缓存配额、驱逐顺序、过期清理或存储键前缀问题时，用本模块确认存储预算语义。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "FileLoaderStorageBudgetConfig",
+      "FileLoaderStorageBudgetOptions",
+      "FileLoaderStorageBudget"
+    ]
+  },
+  "$defs": {
+    "FileLoaderStorageBudgetConfig": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "FileLoaderStorageBudgetConfig",
+      "properties": {
+        "storage": {
+          "enum": [
+            "localStorage",
+            "sessionStorage",
+            "memory"
+          ]
+        },
+        "cachePrefix": {
+          "type": "string"
+        },
+        "expirationTiers": {
+          "type": "array",
+          "items": {
+            "$ref": "types.ts.json#/$defs/CacheExpirationTier"
+          }
+        },
+        "defaultExpirationLevel": {
+          "type": "number"
+        },
+        "maxCacheSize": {
+          "type": "number"
+        },
+        "maxStorageBytes": {
+          "type": "number"
+        },
+        "maxStorageTotalBytes": {
+          "type": "number"
+        },
+        "maxEntryStorageBytes": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "storage",
+        "cachePrefix",
+        "expirationTiers",
+        "defaultExpirationLevel",
+        "maxCacheSize",
+        "maxStorageBytes",
+        "maxStorageTotalBytes",
+        "maxEntryStorageBytes"
+      ],
+      "additionalProperties": false
+    },
+    "FileLoaderStorageBudgetOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "FileLoaderStorageBudgetOptions",
+      "properties": {
+        "config": {
+          "$ref": "#/$defs/FileLoaderStorageBudgetConfig"
+        },
+        "storage": {
+          "type": [
+            "null",
+            "object"
+          ],
+          "title": "Storage"
+        },
+        "memCache": {
+          "type": "object",
+          "title": "Map<string, CacheEntry<unknown>>"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.parseCacheEntry.params": {
+          "type": "object",
+          "properties": {
+            "raw": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.parseCacheEntry.return": {
+          "anyOf": [
+            {
+              "$ref": "types.ts.json#/$defs/CacheEntry"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method.getMaxAgeForLevel.params": {
+          "type": "object",
+          "properties": {
+            "level": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getMaxAgeForLevel.return": {
+          "type": "number"
+        }
+      }
+    },
+    "FileLoaderStorageBudget": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "FileLoaderStorageBudget",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "options": {
+              "$ref": "#/$defs/FileLoaderStorageBudgetOptions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.shouldSkipPersistentWrite.params": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "payload": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.shouldSkipPersistentWrite.return": {
+          "type": "boolean"
+        },
+        "method.enforceStorageByteBudget.params": {
+          "type": "object",
+          "properties": {
+            "protectedKey": {
+              "type": "string"
+            },
+            "protectedPayload": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.enforceStorageByteBudget.return": true,
+        "method.evictLeastRecentlyUsedStorageEntriesForWrite.params": {
+          "type": "object",
+          "properties": {
+            "protectedKey": {
+              "type": "string"
+            },
+            "protectedPayload": {
+              "type": "string"
+            },
+            "global": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.evictLeastRecentlyUsedStorageEntriesForWrite.return": {
+          "type": "object",
+          "properties": {
+            "firstKey": {
+              "type": [
+                "null",
+                "string"
+              ]
+            },
+            "count": {
+              "type": "number"
+            },
+            "freedBytes": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "firstKey",
+            "count",
+            "freedBytes"
+          ],
+          "additionalProperties": false
+        },
+        "method.cleanupExpiredCacheGlobal.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.cleanupExpiredCacheGlobal.return": true,
+        "method.storageRemove.params": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.storageRemove.return": true,
+        "method.cleanupExpiredCache.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.cleanupExpiredCache.return": true,
+        "method.enforceMaxCacheSize.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.enforceMaxCacheSize.return": true,
+        "method.storageClearPrefix.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.storageClearPrefix.return": true
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T10:41:49.307Z",
+  "models": {
+    "FileLoaderStorageBudgetConfig": {
+      "name": "FileLoaderStorageBudgetConfig",
+      "jsdoc": "File Loader Storage Budget 读取的存储与过期配置；与 FileLoader 共享同一份已归一化选项。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<Pick<Required<FileLoadOptions>, 'storage' | 'cachePrefix' | 'expirationTiers' | 'defaultExpirationLevel' | 'maxCacheSize' | 'maxStorageBytes' | 'maxStorageTotalBytes' | 'maxEntryStorageBytes'>>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<Pick<Required<FileLoadOptions>, 'storage' | 'cachePrefix' | 'expirationTiers' | 'defaultExpirationLevel' | 'maxCacheSize' | 'maxStorageBytes' | 'maxStorageTotalBytes' | 'maxEntryStorageBytes'>>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "storage",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "cachePrefix",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "expirationTiers",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "defaultExpirationLevel",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "maxCacheSize",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "maxStorageBytes",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "maxStorageTotalBytes",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "maxEntryStorageBytes",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    },
+    "FileLoaderStorageBudgetOptions": {
+      "name": "FileLoaderStorageBudgetOptions",
+      "jsdoc": "File Loader Storage Budget 的构造参数。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    /** 已归一化的存储与过期配置。 */\n    config: FileLoaderStorageBudgetConfig;\n    /** 持久化缓存使用的 Web Storage；memory 模式或无可用存储时为 null。 */\n    storage: Storage | null;\n    /** 内存缓存映射；memory 模式下清理与 LRU 直接作用于它。 */\n    memCache: Map<string, CacheEntry<unknown>>;\n    /** 将存储原文解析为缓存条目，格式无效时返回 null。 */\n    parseCacheEntry: (raw: string) => CacheEntry<unknown> | null;\n    /** 获取指定过期级别的最大闲置毫秒数。 */\n    getMaxAgeForLevel: (level: number) => number;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    /** 已归一化的存储与过期配置。 */\n    config: FileLoaderStorageBudgetConfig;\n    /** 持久化缓存使用的 Web Storage；memory 模式或无可用存储时为 null。 */\n    storage: Storage | null;\n    /** 内存缓存映射；memory 模式下清理与 LRU 直接作用于它。 */\n    memCache: Map<string, CacheEntry<unknown>>;\n    /** 将存储原文解析为缓存条目，格式无效时返回 null。 */\n    parseCacheEntry: (raw: string) => CacheEntry<unknown> | null;\n    /** 获取指定过期级别的最大闲置毫秒数。 */\n    getMaxAgeForLevel: (level: number) => number;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "config",
+              "jsdoc": "已归一化的存储与过期配置。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "storage",
+              "jsdoc": "持久化缓存使用的 Web Storage；memory 模式或无可用存储时为 null。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "memCache",
+              "jsdoc": "内存缓存映射；memory 模式下清理与 LRU 直接作用于它。",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "parseCacheEntry",
+              "jsdoc": "将存储原文解析为缓存条目，格式无效时返回 null。",
+              "parameters": [
+                {
+                  "name": "raw",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "reference",
+                    "name": "CacheEntry",
+                    "sourcePath": "packages/spark-utils/src/http/types.ts",
+                    "typeArguments": [
+                      {
+                        "type": "intrinsic",
+                        "name": "unknown"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "name": "getMaxAgeForLevel",
+              "jsdoc": "获取指定过期级别的最大闲置毫秒数。",
+              "parameters": [
+                {
+                  "name": "level",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "number"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "number"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "FileLoaderStorageBudget": {
+      "name": "FileLoaderStorageBudget",
+      "jsdoc": "File Loader Storage Budget 的缓存存储预算与清理协作者。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "jsdoc": "创建存储预算协作者。",
+          "signatureText": "constructor(options: FileLoaderStorageBudgetOptions)",
+          "parameters": [
+            {
+              "name": "options",
+              "type": {
+                "type": "reference",
+                "name": "FileLoaderStorageBudgetOptions",
+                "sourcePath": "packages/spark-utils/src/http/FileLoaderStorageBudget.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "methods": [
+            {
+              "name": "shouldSkipPersistentWrite",
+              "parameters": [
+                {
+                  "name": "key",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "payload",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "enforceStorageByteBudget",
+              "parameters": [
+                {
+                  "name": "protectedKey",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "protectedPayload",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "evictLeastRecentlyUsedStorageEntriesForWrite",
+              "parameters": [
+                {
+                  "name": "protectedKey",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "protectedPayload",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "global",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  }
+                }
+              ],
+              "type": {
+                "type": "unknown",
+                "name": "{\n        firstKey: string | null;\n        count: number;\n        freedBytes: number;\n    }"
+              }
+            },
+            {
+              "name": "cleanupExpiredCacheGlobal",
+              "jsdoc": "跨租户全局过期清理：清理所有 spark_page_ 前缀下的闲置过期缓存",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "storageRemove",
+              "parameters": [
+                {
+                  "name": "key",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "cleanupExpiredCache",
+              "jsdoc": "清理过期缓存（基于前端闲置时间 + 分级过期策略）",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "enforceMaxCacheSize",
+              "jsdoc": "强制执行缓存数量限制（前端 LRU 策略，禁止按 sourceTimestamp 驱逐）",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "storageClearPrefix",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

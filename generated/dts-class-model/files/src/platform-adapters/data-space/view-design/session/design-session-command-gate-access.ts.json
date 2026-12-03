@@ -1,0 +1,815 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/data-space/view-design/session/design-session-command-gate-access",
+    "sourcePath": "src/platform-adapters/data-space/view-design/session/design-session-command-gate-access.ts",
+    "sourceFile": "src/platform-adapters/data-space/view-design/session/design-session-command-gate-access.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/data-space/view-design/session/design-session-command-gate-access",
+    "jsdoc": "app 的 platform-adapters/data-space/view-design/session/design-session-command-gate-access 模块。\n导出 DtsTypeDeclarationModel symbol: DesignSessionCommandGateState, DesignSessionCommandGateRefs, DesignSessionCommandGateAccess（共 3 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "DesignSessionCommandGateState",
+      "DesignSessionCommandGateRefs",
+      "DesignSessionCommandGateAccess"
+    ]
+  },
+  "$defs": {
+    "DesignSessionCommandGateState": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DesignSessionCommandGateState",
+      "properties": {
+        "disposed": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "file": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "../../../../../packages/spark-project-model/src/scenario/scenario-view-file.ts.json#/$defs/ScenarioViewFile"
+            }
+          ]
+        },
+        "generation": {
+          "type": "number"
+        },
+        "definition": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+            }
+          ]
+        },
+        "definitionError": {
+          "type": [
+            "null",
+            "object"
+          ],
+          "title": "Error"
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "relationDefinitionKey": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "relationDefinitionReadVersion": {
+          "type": "number"
+        },
+        "inputParameterHost": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "../../input-parameters/input-parameter-session.ts.json#/$defs/InputParameterEditHost"
+            }
+          ]
+        },
+        "runtimePlanConfirmed": {
+          "type": "number"
+        },
+        "runtimePlanPending": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "runtimePlanError": {
+          "type": "string"
+        },
+        "runtimePlanFileRevision": {
+          "type": "number"
+        },
+        "metadataSave": {
+          "type": "object",
+          "properties": {
+            "intent": true,
+            "batchId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "intent",
+            "batchId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "disposed",
+        "file",
+        "generation",
+        "definition",
+        "definitionError",
+        "diagnostics",
+        "relationDefinitionKey",
+        "relationDefinitionReadVersion",
+        "inputParameterHost",
+        "runtimePlanConfirmed",
+        "runtimePlanPending",
+        "runtimePlanError",
+        "runtimePlanFileRevision",
+        "metadataSave"
+      ],
+      "additionalProperties": false
+    },
+    "DesignSessionCommandGateRefs": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DesignSessionCommandGateRefs",
+      "properties": {
+        "metadata": {
+          "$ref": "../../metadata.ts.json#/$defs/LowcodeDataSpaceMetadata"
+        },
+        "viewMetadata": {
+          "$ref": "../view-metadata.ts.json#/$defs/LowcodeDataSpaceViewMetadata"
+        },
+        "relationMetadata": {
+          "$ref": "../relation-metadata.ts.json#/$defs/LowcodeDataSpaceRelationMetadata"
+        },
+        "cascadeMetadata": {
+          "$ref": "../cascade-metadata.ts.json#/$defs/LowcodeDataSpaceCascadeMetadata"
+        },
+        "inputParameterBaseline": true,
+        "sourceInputs": {
+          "type": "object",
+          "title": "Map<string, SourceInputHandle>"
+        },
+        "modelEdits": {
+          "type": "object",
+          "title": "Map<string, ModelEditSession>"
+        },
+        "arrayEdits": {
+          "type": "object",
+          "title": "Map<string, ArrayEditHandle>"
+        },
+        "modelRenames": {
+          "type": "object",
+          "title": "Map<string, ModelRenameHandle>"
+        },
+        "fieldEdits": {
+          "type": "object",
+          "title": "Map<string, FieldEditSession>"
+        },
+        "fieldCreates": {
+          "type": "object",
+          "title": "Map<string, FieldCreateHandle>"
+        },
+        "fieldRemovals": {
+          "type": "object",
+          "title": "Map<string, FieldRemoveHandle>"
+        },
+        "modelSources": {
+          "type": "object",
+          "title": "Map<string, ModelSourceEditHandle>"
+        },
+        "sourceRemovalDependencies": {
+          "type": "object",
+          "title": "Map<string, LowcodeDataSpaceModelDependencies>"
+        },
+        "fieldOutputDependencies": {
+          "type": "object",
+          "title": "Map<string, LowcodeDataSpaceModelDependencies>"
+        },
+        "modelFieldReads": {
+          "type": "object",
+          "title": "Map<string, { key: string; model?: DesignSessionFormalModel; columns?: readonly DataColumn[]; task: Promise<readonly DataColumn[]>; }>"
+        },
+        "previewInvalidationListeners": {
+          "type": "object",
+          "title": "Set<() => void>"
+        },
+        "blueprintTreeProjection": {
+          "type": "object",
+          "title": "() => ProjectBlueprintTreeData | Promise<ProjectBlueprintTreeData>"
+        },
+        "runtimePlanRequested": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "metadata",
+        "viewMetadata",
+        "relationMetadata",
+        "cascadeMetadata",
+        "inputParameterBaseline",
+        "sourceInputs",
+        "modelEdits",
+        "arrayEdits",
+        "modelRenames",
+        "fieldEdits",
+        "fieldCreates",
+        "fieldRemovals",
+        "modelSources",
+        "sourceRemovalDependencies",
+        "fieldOutputDependencies",
+        "modelFieldReads",
+        "previewInvalidationListeners",
+        "blueprintTreeProjection",
+        "runtimePlanRequested"
+      ],
+      "additionalProperties": false
+    },
+    "DesignSessionCommandGateAccess": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DesignSessionCommandGateAccess",
+      "properties": {
+        "disposed": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "file": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "../../../../../packages/spark-project-model/src/scenario/scenario-view-file.ts.json#/$defs/ScenarioViewFile"
+            }
+          ]
+        },
+        "generation": {
+          "type": "number"
+        },
+        "definition": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+            }
+          ]
+        },
+        "definitionError": {
+          "type": [
+            "null",
+            "object"
+          ],
+          "title": "Error"
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "relationDefinitionKey": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "relationDefinitionReadVersion": {
+          "type": "number"
+        },
+        "metadata": {
+          "$ref": "../../metadata.ts.json#/$defs/LowcodeDataSpaceMetadata"
+        },
+        "viewMetadata": {
+          "$ref": "../view-metadata.ts.json#/$defs/LowcodeDataSpaceViewMetadata"
+        },
+        "relationMetadata": {
+          "$ref": "../relation-metadata.ts.json#/$defs/LowcodeDataSpaceRelationMetadata"
+        },
+        "cascadeMetadata": {
+          "$ref": "../cascade-metadata.ts.json#/$defs/LowcodeDataSpaceCascadeMetadata"
+        },
+        "inputParameterBaseline": true,
+        "inputParameterHost": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "../../input-parameters/input-parameter-session.ts.json#/$defs/InputParameterEditHost"
+            }
+          ]
+        },
+        "sourceInputs": {
+          "type": "object",
+          "title": "Map<string, SourceInputHandle>"
+        },
+        "modelEdits": {
+          "type": "object",
+          "title": "Map<string, ModelEditSession>"
+        },
+        "arrayEdits": {
+          "type": "object",
+          "title": "Map<string, ArrayEditHandle>"
+        },
+        "modelRenames": {
+          "type": "object",
+          "title": "Map<string, ModelRenameHandle>"
+        },
+        "fieldEdits": {
+          "type": "object",
+          "title": "Map<string, FieldEditSession>"
+        },
+        "fieldCreates": {
+          "type": "object",
+          "title": "Map<string, FieldCreateHandle>"
+        },
+        "fieldRemovals": {
+          "type": "object",
+          "title": "Map<string, FieldRemoveHandle>"
+        },
+        "modelSources": {
+          "type": "object",
+          "title": "Map<string, ModelSourceEditHandle>"
+        },
+        "sourceRemovalDependencies": {
+          "type": "object",
+          "title": "Map<string, LowcodeDataSpaceModelDependencies>"
+        },
+        "fieldOutputDependencies": {
+          "type": "object",
+          "title": "Map<string, LowcodeDataSpaceModelDependencies>"
+        },
+        "modelFieldReads": {
+          "type": "object",
+          "title": "Map<string, { key: string; model?: DesignSessionFormalModel; columns?: readonly DataColumn[]; task: Promise<readonly DataColumn[]>; }>"
+        },
+        "previewInvalidationListeners": {
+          "type": "object",
+          "title": "Set<() => void>"
+        },
+        "blueprintTreeProjection": {
+          "type": "object",
+          "title": "() => import(\"@spark-appworks/spark-project-model\").ProjectBlueprintTreeData | Promise<import(\"@spark-appworks/spark-project-model\").ProjectBlueprintTreeData>"
+        },
+        "runtimePlanRequested": {
+          "type": "number"
+        },
+        "runtimePlanConfirmed": {
+          "type": "number"
+        },
+        "runtimePlanPending": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "runtimePlanError": {
+          "type": "string"
+        },
+        "runtimePlanFileRevision": {
+          "type": "number"
+        },
+        "metadataSave": {
+          "type": "object",
+          "properties": {
+            "intent": true,
+            "batchId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "intent",
+            "batchId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "disposed",
+        "file",
+        "generation",
+        "definition",
+        "definitionError",
+        "diagnostics",
+        "relationDefinitionKey",
+        "relationDefinitionReadVersion",
+        "metadata",
+        "viewMetadata",
+        "relationMetadata",
+        "cascadeMetadata",
+        "inputParameterBaseline",
+        "inputParameterHost",
+        "sourceInputs",
+        "modelEdits",
+        "arrayEdits",
+        "modelRenames",
+        "fieldEdits",
+        "fieldCreates",
+        "fieldRemovals",
+        "modelSources",
+        "sourceRemovalDependencies",
+        "fieldOutputDependencies",
+        "modelFieldReads",
+        "previewInvalidationListeners",
+        "blueprintTreeProjection",
+        "runtimePlanRequested",
+        "runtimePlanConfirmed",
+        "runtimePlanPending",
+        "runtimePlanError",
+        "runtimePlanFileRevision",
+        "metadataSave"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "models": {
+    "DesignSessionCommandGateState": {
+      "name": "DesignSessionCommandGateState",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    get disposed(): boolean;\n    get file(): ScenarioViewFile | null;\n    get generation(): number;\n    get definition(): DataSet | null;\n    get definitionError(): Error | null;\n    set definitionError(value: Error | null);\n    get diagnostics(): readonly string[];\n    set diagnostics(value: readonly string[]);\n    get relationDefinitionKey(): string | null;\n    set relationDefinitionKey(value: string | null);\n    get relationDefinitionReadVersion(): number;\n    set relationDefinitionReadVersion(value: number);\n    get inputParameterHost(): InputParameterEditHost | null;\n    set inputParameterHost(value: InputParameterEditHost | null);\n    get runtimePlanConfirmed(): number;\n    set runtimePlanConfirmed(value: number);\n    get runtimePlanPending(): boolean;\n    set runtimePlanPending(value: boolean);\n    get runtimePlanError(): string | undefined;\n    set runtimePlanError(value: string | undefined);\n    get runtimePlanFileRevision(): number | undefined;\n    set runtimePlanFileRevision(value: number | undefined);\n    get metadataSave(): Readonly<{\n        intent: symbol;\n        batchId: string;\n    }> | undefined;\n    set metadataSave(value: Readonly<{\n        intent: symbol;\n        batchId: string;\n    }> | undefined);\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "disposed",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "file",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "generation",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "definition",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "definitionError",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "diagnostics",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "relationDefinitionKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "relationDefinitionReadVersion",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "inputParameterHost",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "runtimePlanConfirmed",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "runtimePlanPending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "runtimePlanError",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "runtimePlanFileRevision",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "metadataSave",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    },
+    "DesignSessionCommandGateRefs": {
+      "name": "DesignSessionCommandGateRefs",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    metadata: LowcodeDataSpaceMetadata;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n    relationMetadata: LowcodeDataSpaceRelationMetadata;\n    cascadeMetadata: LowcodeDataSpaceCascadeMetadata;\n    inputParameterBaseline: unknown;\n    sourceInputs: Map<string, SourceInputHandle>;\n    modelEdits: Map<string, ModelEditSession>;\n    arrayEdits: Map<string, ArrayEditHandle>;\n    modelRenames: Map<string, ModelRenameHandle>;\n    fieldEdits: Map<string, FieldEditSession>;\n    fieldCreates: Map<string, FieldCreateHandle>;\n    fieldRemovals: Map<string, FieldRemoveHandle>;\n    modelSources: Map<string, ModelSourceEditHandle>;\n    sourceRemovalDependencies: Map<string, LowcodeDataSpaceModelDependencies>;\n    fieldOutputDependencies: Map<string, LowcodeDataSpaceModelDependencies>;\n    modelFieldReads: Map<string, {\n        key: string;\n        model?: DesignSessionFormalModel;\n        columns?: readonly DataColumn[];\n        task: Promise<readonly DataColumn[]>;\n    }>;\n    previewInvalidationListeners: Set<() => void>;\n    blueprintTreeProjection: SessionLoadOptions['blueprintTreeProjection'];\n    runtimePlanRequested: number;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    metadata: LowcodeDataSpaceMetadata;\n    viewMetadata: LowcodeDataSpaceViewMetadata;\n    relationMetadata: LowcodeDataSpaceRelationMetadata;\n    cascadeMetadata: LowcodeDataSpaceCascadeMetadata;\n    inputParameterBaseline: unknown;\n    sourceInputs: Map<string, SourceInputHandle>;\n    modelEdits: Map<string, ModelEditSession>;\n    arrayEdits: Map<string, ArrayEditHandle>;\n    modelRenames: Map<string, ModelRenameHandle>;\n    fieldEdits: Map<string, FieldEditSession>;\n    fieldCreates: Map<string, FieldCreateHandle>;\n    fieldRemovals: Map<string, FieldRemoveHandle>;\n    modelSources: Map<string, ModelSourceEditHandle>;\n    sourceRemovalDependencies: Map<string, LowcodeDataSpaceModelDependencies>;\n    fieldOutputDependencies: Map<string, LowcodeDataSpaceModelDependencies>;\n    modelFieldReads: Map<string, {\n        key: string;\n        model?: DesignSessionFormalModel;\n        columns?: readonly DataColumn[];\n        task: Promise<readonly DataColumn[]>;\n    }>;\n    previewInvalidationListeners: Set<() => void>;\n    blueprintTreeProjection: SessionLoadOptions['blueprintTreeProjection'];\n    runtimePlanRequested: number;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "metadata",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "viewMetadata",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "relationMetadata",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "cascadeMetadata",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "inputParameterBaseline",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "sourceInputs",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "modelEdits",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "arrayEdits",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "modelRenames",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "fieldEdits",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "fieldCreates",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "fieldRemovals",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "modelSources",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "sourceRemovalDependencies",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "fieldOutputDependencies",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "modelFieldReads",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "previewInvalidationListeners",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "blueprintTreeProjection",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "runtimePlanRequested",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DesignSessionCommandGateAccess": {
+      "name": "DesignSessionCommandGateAccess",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "ReturnType<typeof createDesignSessionCommandGateAccess>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "ReturnType<typeof createDesignSessionCommandGateAccess>",
+            "targetName": "ReturnType"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "disposed",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "file",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "generation",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "definition",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "definitionError",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "diagnostics",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "relationDefinitionKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "relationDefinitionReadVersion",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "metadata",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "viewMetadata",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "relationMetadata",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "cascadeMetadata",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "inputParameterBaseline",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "inputParameterHost",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "sourceInputs",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "modelEdits",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "arrayEdits",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "modelRenames",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "fieldEdits",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "fieldCreates",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "fieldRemovals",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "modelSources",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "sourceRemovalDependencies",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "fieldOutputDependencies",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "modelFieldReads",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "previewInvalidationListeners",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "blueprintTreeProjection",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "runtimePlanRequested",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "runtimePlanConfirmed",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "runtimePlanPending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "runtimePlanError",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "runtimePlanFileRevision",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "metadataSave",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}

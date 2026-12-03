@@ -54,7 +54,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-27T10:35:16.217Z",
+  "generatedAt": "2026-12-03T09:34:02.129Z",
   "models": {
     "Request": {
       "name": "Request",

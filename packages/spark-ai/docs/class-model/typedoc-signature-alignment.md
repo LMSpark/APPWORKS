@@ -233,7 +233,7 @@ PR-5  MethodMeta.type 定稿；signatureText 改派生  ← 已完成
 | [`class-model/read-dts-class-model-bundle-json.ts`](../../src/class-model/class-model/bundle/read-dts-class-model-bundle-json.ts) | 解析 |
 | [`class-model/dts-class-model-bundle-loader.ts`](../../src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts) | ref 闭包 |
 | [`knowledge/class-model-knowledge-service.ts`](../../src/class-model/knowledge/class-model-knowledge-service.ts) | guide + mutator 边 |
-| [`tests/read-dts-class-model-bundle-json.test.ts`](../../src/class-model/tests/read-dts-class-model-bundle-json.test.ts) | golden |
+| [`tests/class-model/read-dts-class-model-bundle-json.test.ts`](../../src/tests/class-model/read-dts-class-model-bundle-json.test.ts) | golden |
 
 ---
 

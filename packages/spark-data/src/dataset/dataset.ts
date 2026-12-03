@@ -8,7 +8,7 @@ import type { DataViewFilterTree } from '../query/filter/data-view-filter-contra
 
 import type {
   DataSetContract, DataSetMetadata, TableMetadata, DataResourceRelation, DataResourceRelationInput, DataViewCascade,
-  DataViewQueryCascade, DataViewCascadeSelector, DataViewFieldCascadeAddress, DataViewFieldCascadeState, DataRow, DataColumn,
+  DataViewQueryCascade, DataViewCascadeSelector, DataViewFieldCascadeAddress, DataViewFieldCascadeState, DataColumn,
   ViewChangeHandlers, CrudResult,
   DataSetSaveChangesOptions, DataSetSaveChangesResult, DataSetSaveRecordOptions, DataSetPhasedSaveResult, DataSetDiscardAndReloadOptions,
   DataSetSaveChangesConfig,
@@ -21,26 +21,22 @@ import { RequestState } from '../types'
 import type { DataSetAppServices } from '../types'
 import type { DataView, DataSetSaveResolution } from '../data-view/data-view'
 import type { HttpClientBase } from '@spark-appworks/spark-utils'
-import { deepClone, Logger, isRecord, SparkAIModel } from '@spark-appworks/spark-utils'
+import { Logger, isRecord, SparkAIModel } from '@spark-appworks/spark-utils'
 import { DataSetSavePreflightError } from './dataset-save-journal-types'
 export { DataSetSavePreflightError }
 import type { DataSetSaveRecoveryHandler } from './dataset-save-journal-types'
-import {
-  dataRowFromRecord,
-  dataRowFromValue,
-  buildDataSetHistoryScope,
-} from './dataset-save-journal-support'
+import { buildDataSetHistoryScope } from './dataset-save-journal-support'
 import {
   buildCanonicalDataSetConfig,
   dataSetAsRecord,
   dataSetPickFirstString,
-  inferColumnType,
-  inferColumnsFromRecord,
   resolveRouteTemplateParams,
   type DataSetConfig,
 } from './dataset-config-from-json'
+import { buildTablesFromPageData } from './dataset-page-data-tables'
+import { commitDataSetVersionedSnapshot } from './dataset-snapshot-commit'
+import { assertDataSetTableRemovable } from './dataset-table-removal'
 import {
-  commitDataSetSnapshot,
   getDataSetSnapshot,
   listDataSetSnapshots,
 } from './dataset-history'
@@ -445,41 +441,7 @@ getSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListOptio
 
     /** 执行 commit Snapshot 操作。 */
 commitSnapshot(options?: DataSetCommitSnapshotOptions): DataSetHistorySnapshot {
-    const latestHistoryVersion = this.listSnapshots(options)[0]?.version ?? 0
-    const timestamp = options?.timestamp ?? Date.now()
-    const nextVersion = options?.bumpVersion === false
-      ? Math.max(this.version ?? 0, latestHistoryVersion)
-      : Math.max(this.version ?? 0, latestHistoryVersion) + 1
-
-    this.version = nextVersion
-
-    const committed = commitDataSetSnapshot(this, {
-      ...options,
-      dataSetName: this.dataSetName,
-      ...(options?.pageId !== undefined
-        ? { pageId: options.pageId }
-        : this.pageId !== undefined
-          ? { pageId: this.pageId }
-          : {}),
-      version: nextVersion,
-      timestamp,
-    })
-
-    if (committed) {
-      return committed
-    }
-
-    return {
-      id: `${nextVersion}-${timestamp}`,
-      version: nextVersion,
-      timestamp,
-      dataSetName: this.dataSetName,
-      ...(this.pageId !== undefined ? { pageId: this.pageId } : {}),
-      ...(options?.label ? { label: options.label } : {}),
-      ...(options?.summary ? { summary: options.summary } : {}),
-      snapshot: this.toJson(),
-      ...(options?.sourceData ? { sourceData: deepClone(options.sourceData) } : {}),
-    }
+    return commitDataSetVersionedSnapshot({ dataSet: this, commitOptions: options })
   }
 
     /** 执行 restore Snapshot 操作。 */
@@ -557,30 +519,13 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
 
   /** 执行表删除的完整无副作用预检并返回通过校验的表实例。 */
   private assertRemovableTable(tableName: string): DataTable {
-    const table = this.tables[tableName]
-    if (!table) throw new Error(`Table "${tableName}" not found in DataSet "${this.dataSetName}"`)
-
-    const relatedRelation = (this.resourceRelations ?? []).find(
-      rel => rel.parentTable === tableName || rel.childTable === tableName || this._relationReferencesTable(rel, tableName),
-    )
-    if (relatedRelation) {
-      throw new Error(`Table "${tableName}" is referenced by resourceRelations, remove resource relation first`)
-    }
-
-    const relatedCascade = (this.viewCascades ?? []).find(
-      dep => dep.kind === 'field'
-        ? dep.tableName === tableName || (dep.optionsView.scope === undefined && dep.optionsView.tableName === tableName)
-          || dep.parents.some(parent => parent.tableName === tableName)
-        : dep.parentTable === tableName || dep.childTable === tableName,
-    )
-    if (relatedCascade) {
-      throw new Error(`Table "${tableName}" is referenced by viewCascades, remove cascade first`)
-    }
-    return table
-  }
-
-  private _relationReferencesTable(relation: DataResourceRelation, tableName: string): boolean {
-    return ResourceRelationDefinition.referencesTable(relation.filterExpression, tableName)
+    return assertDataSetTableRemovable({
+      tableName,
+      dataSetName: this.dataSetName,
+      table: this.tables[tableName],
+      resourceRelations: this.resourceRelations,
+      viewCascades: this.viewCascades,
+    })
   }
 
   /** 按唯一身份读取级联；旧 query 也可使用完整端点，歧义会报错。 */
@@ -973,49 +918,7 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     const rawPageData = rawJson
 
     // 情形 2：将整个 pagedata 的每个 key 归一化为一张表
-    const tables: Record<string, Omit<TableMetadata, 'tableName'> & { tableName: string }> = {}
-
-    for (const [key, val] of Object.entries(rawPageData)) {
-      // 数组 → 表格行
-      if (Array.isArray(val)) {
-        const rows: DataRow[] = []
-        let columns: DataColumn[] = []
-
-        if (val.length === 0) {
-          columns = []
-        } else if (isRecord(val[0])) {
-          // 对象数组：以第一个元素的键推断列
-          const sample = dataRowFromRecord(val[0])
-          columns = inferColumnsFromRecord(sample)
-          for (const r of val) {
-            if (isRecord(r)) rows.push(dataRowFromRecord(r))
-          }
-        } else {
-          // 基础类型数组：单列 value
-          columns = [{ name: 'value', type: inferColumnType(val[0]), label: 'value' }]
-          for (const r of val) rows.push(dataRowFromValue(r))
-        }
-
-        tables[key] = { tableName: key, columns, views: { default: { rows } } }
-        continue
-      }
-
-      // 对象 → 单行表
-      const obj = dataSetAsRecord(val)
-      if (obj !== null) {
-        const columns = inferColumnsFromRecord(obj)
-        const row = dataRowFromRecord(obj)
-        tables[key] = { tableName: key, columns, views: { default: { rows: [row] } } }
-        continue
-      }
-
-      // 基础类型 → 单列单行表
-      tables[key] = {
-        tableName: key,
-        columns: [{ name: 'value', type: inferColumnType(val), label: 'value' }],
-        views: { default: { rows: [dataRowFromValue(val)] } },
-      }
-    }
+    const tables = buildTablesFromPageData(rawPageData)
 
     // 构造函数会自动设置单行表的 currentRow
     return new DataSet({ dataSetName: 'PageDataSet', tables })

@@ -93,9 +93,10 @@ AI用途：需要理解应用入口、平台视图或业务服务接线时，用
           <component v-if="!contextGuard && activeManagedView" :is="activeManagedView" :key="activeManagedInstanceId" ref="runtimeRenderer" />
         </keep-alive>
         <keep-alive v-if="mode === 'multi'">
-          <component v-if="!contextGuard && !activeManagedView" :is="Component" :key="route.fullPath" />
+          <component v-if="!contextGuard && !activeManagedView && !isSystemPageIdentityHost" :is="Component" :key="route.fullPath" />
         </keep-alive>
-        <transition v-else name="fade" mode="out-in">
+        <component v-if="mode === 'multi' && !contextGuard && !activeManagedView && isSystemPageIdentityHost" :is="Component" :key="route.fullPath" />
+        <transition v-if="mode === 'single'" name="fade" mode="out-in">
           <component v-if="!contextGuard && !activeManagedView" :is="Component" :key="route.fullPath" />
         </transition>
       </router-view>
@@ -181,6 +182,7 @@ const route = useRoute()
 const router = useRouter()
 const pageService = buildPageService(router, { pageService: appPageUiService })
 const isLoginPage = computed(() => route.path === '/login' || route.path === '/')
+const isSystemPageIdentityHost = computed(() => route.meta['systemPageIdentityHost'] === true)
 const publicPaths = getPublicPaths()
 const currentUsername = computed(() => {
   const principal = readLowcodePrincipal()

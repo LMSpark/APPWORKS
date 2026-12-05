@@ -32,6 +32,7 @@ const ThemeConfiguratorBothModesProbe = defineComponent({
 })
 const mountedWrappers: Array<{ exists: () => boolean; unmount: () => void }> = []
 const devSystemLifecycle = { mounted: 0, unmounted: 0 }
+const principal = vi.hoisted(() => ({ enterpriseName: 'acme', applicationId: 'project', username: 'tester' }))
 
 function deferred<T>(): Readonly<{
   promise: Promise<T>
@@ -59,6 +60,7 @@ afterEach(() => {
   }
   vi.restoreAllMocks()
   vi.mocked(activateLowcodeApplication).mockReset()
+  principal.applicationId = 'project'
 })
 
 vi.mock('@/platform-adapters/lowcode-http', () => ({
@@ -66,7 +68,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeApi: { platform: { logout: vi.fn(() => new Promise<void>(() => undefined)),
     cancelPendingApplicationSelection: vi.fn(), captureAuthenticationScope: () => () => true } },
   lowcodeRequestHeaders: () => ({}),
-  readLowcodePrincipal: () => ({ enterpriseName: 'acme', applicationId: 'project', username: 'tester' }),
+  readLowcodePrincipal: () => principal,
 }))
 vi.mock('@/platform-adapters/application-access/lowcode-application-entry', () => ({
   activateLowcodeApplication: vi.fn(),
@@ -138,6 +140,66 @@ async function setupIdentity(component = page) {
 }
 
 describe('system page identity pool', () => {
+  it('mounts just one native page per project after switching and keeps ordinary tab state', async () => {
+    const liveProjects: string[] = []
+    const native = defineComponent({
+      name: 'ProjectSwitchNativeProbe',
+      setup() {
+        const projectId = String(useRoute().params['projectId'])
+        liveProjects.push(projectId)
+        onUnmounted(() => { liveProjects.splice(liveProjects.indexOf(projectId), 1) })
+        return () => h('span', { 'data-native-project': true }, projectId)
+      },
+    })
+    const ordinaryTab = defineComponent({
+      name: 'OrdinaryTabProbe',
+      setup() {
+        const count = ref(0)
+        return () => h('button', { 'data-ordinary-tab': true, onClick: () => { count.value++ } }, count.value)
+      },
+    })
+    const { router, dynamic, setNavigation } = await setupIdentity(native)
+    setDynamicRouter(dynamic)
+    router.addRoute({ path: '/apps/:projectId/ordinary', component: ordinaryTab })
+    await router.push('/apps/project/dashboard?__sparkNavigationId=system-node')
+    const wrapper = mountApp({ global: {
+      plugins: [router],
+      stubs: {
+        AppLayout: AppLayoutProbe, AppHeader: AppHeaderProbe, AppBreadcrumb: true, AppFooter: true,
+        AppSidebar: true, AppTabBar: true, NavHeaderBar: true, NavContextSelector: true,
+        ThemeConfigurator: ThemeConfiguratorBothModesProbe, AppPageUiHost: true,
+      },
+    } })
+    await flushPromises()
+    await wrapper.get('[data-mode-switch="multi"]').trigger('click')
+    expect(liveProjects).toEqual(['project'])
+
+    for (const projectId of ['other', 'project']) {
+      dynamic.resetSystemPageInstances()
+      await flushPromises()
+      expect(wrapper.get('.system-page-identity-switching').text()).toContain('正在切换应用')
+      expect(liveProjects).toEqual([])
+      setNavigation({ id: 'root', title: 'Root', childPlacement: 'header', projectId,
+        items: [{ id: 'system-node', title: 'Dashboard', itemKind: 'system-page', path: '/dashboard' }] })
+      await dynamic.refreshRoutes({ projectId, assertCurrent: () => undefined })
+      principal.applicationId = projectId
+      await router.push(`/apps/${projectId}/dashboard?__sparkNavigationId=system-node`)
+      await flushPromises()
+      expect(wrapper.get('[data-native-project]').text()).toBe(projectId)
+      expect(liveProjects).toEqual([projectId])
+    }
+
+    await router.push('/apps/project/ordinary?tab=first')
+    await flushPromises()
+    await wrapper.get('[data-ordinary-tab]').trigger('click')
+    await router.push('/apps/project/ordinary?tab=second')
+    await flushPromises()
+    expect(wrapper.get('[data-ordinary-tab]').text()).toBe('0')
+    await router.push('/apps/project/ordinary?tab=first')
+    await flushPromises()
+    expect(wrapper.get('[data-ordinary-tab]').text()).toBe('1')
+  })
+
   it('provides the real shell page service to native system pages', async () => {
     const services: PageServiceCapability[] = []
     const consumer = defineComponent({

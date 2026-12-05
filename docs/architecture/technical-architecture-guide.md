@@ -188,7 +188,7 @@ Page05 的验收需要同时覆盖场景、宿主和原件。补齐资料历史�
 
 **当前证据边界**。宿主以 `hasLowcodeSession` 启用平台菜单，系统菜单来自本地登记。个人平台管理授权和部署委派需要正式服务证明。
 
-入口：[main.ts](../../src/main.ts)、[应用 scope](../../src/platform-adapters/application-scope.ts)、[路由守卫](../../src/services/project/navigation/project-navigation-guard.ts)、[系统菜单登记](../../config/navigation/vue-pages.json)、[Lowcode 应用入口](../../src/platform-adapters/lowcode-application-entry.ts)、[Lowcode 导航](../../src/platform-adapters/lowcode-navigation.ts)、[路由合同](platform-application-routing.md)。
+入口：[main.ts](../../src/main.ts)、[应用 scope](../../src/platform-adapters/application-access/application-scope.ts)、[路由守卫](../../src/services/project/navigation/project-navigation-guard.ts)、[系统菜单登记](../../config/navigation/vue-pages.json)、[Lowcode 应用入口](../../src/platform-adapters/application-access/lowcode-application-entry.ts)、[Lowcode 导航](../../src/platform-adapters/application-access/lowcode-navigation.ts)、[路由合同](platform-application-routing.md)。
 
 ### 4.3 应用、页面与数据身份
 

@@ -1,0 +1,517 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation",
+    "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
+    "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
+    "packageName": "app",
+    "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation",
+    "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation\n职责：表关系保存前的预检：编辑会话与目标一致性、校验快照比对、端点与物理字段的正式目录读取、原关系表达式的字段引用核对。\n边界：预检只读正式命名视图并以快照比对发现目标漂移；任何不一致、缺失、不可读或迟到返回都抛出明确错误，保留当前草稿，不自动修正或重发。\nAI用途：保存关系时报“关系端点…已变化/不一致/不可读”、表达式被判定无法安全编辑或预检期间目标切换时从这里入手。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": [
+      "TableAndViewRelationValidationOptions",
+      "TableAndViewRelationValidation"
+    ]
+  },
+  "$defs": {
+    "TableAndViewRelationValidationOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "TableAndViewRelationValidationOptions",
+      "properties": {
+        "state": {
+          "$ref": "use-table-and-view-state.ts.json#/$defs/TableAndViewState"
+        },
+        "projection": {
+          "$ref": "use-table-and-view-projection.ts.json#/$defs/TableAndViewProjection"
+        }
+      },
+      "required": [
+        "state",
+        "projection"
+      ],
+      "additionalProperties": false
+    },
+    "RelationSessionMatchOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "RelationSessionMatchOptions",
+      "properties": {
+        "session": {
+          "$ref": "../../../../../../platform-adapters/resources/database/catalog/relation/form-ops.ts.json#/$defs/DatabaseCatalogRelationSession"
+        },
+        "dataSet": {
+          "$ref": "../../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+        },
+        "view": {
+          "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+        },
+        "context": {
+          "$ref": "../../../../../../platform-adapters/resources/database/catalog/relation/form-ops.ts.json#/$defs/DatabaseCatalogTableContext"
+        }
+      },
+      "required": [
+        "session",
+        "dataSet",
+        "view",
+        "context"
+      ],
+      "additionalProperties": false
+    },
+    "RelationSnapshotOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "RelationSnapshotOptions",
+      "properties": {
+        "view": {
+          "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+        },
+        "session": {
+          "$ref": "../../../../../../platform-adapters/resources/database/catalog/relation/form-ops.ts.json#/$defs/DatabaseCatalogRelationSession"
+        },
+        "context": {
+          "$ref": "../../../../../../platform-adapters/resources/database/catalog/relation/form-ops.ts.json#/$defs/DatabaseCatalogTableContext"
+        },
+        "selection": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "view",
+        "session",
+        "context",
+        "selection"
+      ],
+      "additionalProperties": false
+    },
+    "RelationSnapshotAssertOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "RelationSnapshotAssertOptions",
+      "properties": {
+        "view": {
+          "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+        },
+        "session": {
+          "$ref": "../../../../../../platform-adapters/resources/database/catalog/relation/form-ops.ts.json#/$defs/DatabaseCatalogRelationSession"
+        },
+        "context": {
+          "$ref": "../../../../../../platform-adapters/resources/database/catalog/relation/form-ops.ts.json#/$defs/DatabaseCatalogTableContext"
+        },
+        "selection": {
+          "type": "number"
+        },
+        "expected": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "view",
+        "session",
+        "context",
+        "selection",
+        "expected"
+      ],
+      "additionalProperties": false
+    },
+    "RelationValidateOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "RelationValidateOptions",
+      "properties": {
+        "dataSet": {
+          "$ref": "../../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+        },
+        "view": {
+          "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+        },
+        "session": {
+          "$ref": "../../../../../../platform-adapters/resources/database/catalog/relation/form-ops.ts.json#/$defs/DatabaseCatalogRelationSession"
+        },
+        "context": {
+          "$ref": "../../../../../../platform-adapters/resources/database/catalog/relation/form-ops.ts.json#/$defs/DatabaseCatalogTableContext"
+        },
+        "selection": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "dataSet",
+        "view",
+        "session",
+        "context",
+        "selection"
+      ],
+      "additionalProperties": false
+    },
+    "RelationExpressionReferenceOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "RelationExpressionReferenceOptions",
+      "properties": {
+        "expression": {
+          "type": "string"
+        },
+        "childTable": {
+          "type": "string"
+        },
+        "parentTable": {
+          "type": "string"
+        },
+        "childNames": {
+          "type": "object",
+          "title": "ReadonlySet<string>"
+        },
+        "mappedChildNames": {
+          "type": "object",
+          "title": "ReadonlySet<string>"
+        },
+        "parentNames": {
+          "type": "object",
+          "title": "ReadonlySet<string>"
+        }
+      },
+      "required": [
+        "expression",
+        "childTable",
+        "parentTable",
+        "childNames",
+        "mappedChildNames",
+        "parentNames"
+      ],
+      "additionalProperties": false
+    },
+    "TableAndViewRelationValidation": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "TableAndViewRelationValidation",
+      "properties": {
+        "sameTableContext": {
+          "type": "object",
+          "title": "(left: DatabaseCatalogTableContext | undefined, right: DatabaseCatalogTableContext) => boolean"
+        },
+        "relationText": {
+          "type": "object",
+          "title": "(value: unknown) => string"
+        },
+        "relationExpressionColumnType": {
+          "type": "object",
+          "title": "(value: unknown) => DataColumn[\"type\"] | undefined"
+        },
+        "expressionReferenceError": {
+          "type": "object",
+          "title": "(options: RelationExpressionReferenceOptions) => string"
+        },
+        "relationSessionMatches": {
+          "type": "object",
+          "title": "(matchOptions: RelationSessionMatchOptions) => boolean"
+        },
+        "assertRelationValidationSnapshot": {
+          "type": "object",
+          "title": "(assertOptions: RelationSnapshotAssertOptions) => DataRow"
+        },
+        "validateRelationBeforeSave": {
+          "type": "object",
+          "title": "(validateOptions: RelationValidateOptions) => Promise<string>"
+        }
+      },
+      "required": [
+        "sameTableContext",
+        "relationText",
+        "relationExpressionColumnType",
+        "expressionReferenceError",
+        "relationSessionMatches",
+        "assertRelationValidationSnapshot",
+        "validateRelationBeforeSave"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "models": {
+    "TableAndViewRelationValidationOptions": {
+      "name": "TableAndViewRelationValidationOptions",
+      "jsdoc": "关系预检输入：共享页面状态与投影。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    state: TableAndViewState;\n    projection: TableAndViewProjection;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    state: TableAndViewState;\n    projection: TableAndViewProjection;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "state",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "projection",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "RelationSessionMatchOptions": {
+      "name": "RelationSessionMatchOptions",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    session: DatabaseCatalogRelationSession;\n    dataSet: DataSet;\n    view: DataView;\n    context: DatabaseCatalogTableContext;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    session: DatabaseCatalogRelationSession;\n    dataSet: DataSet;\n    view: DataView;\n    context: DatabaseCatalogTableContext;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "session",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "dataSet",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "view",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "context",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "RelationSnapshotOptions": {
+      "name": "RelationSnapshotOptions",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    view: DataView;\n    session: DatabaseCatalogRelationSession;\n    context: DatabaseCatalogTableContext;\n    selection: number;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    view: DataView;\n    session: DatabaseCatalogRelationSession;\n    context: DatabaseCatalogTableContext;\n    selection: number;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "view",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "session",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "context",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "selection",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "RelationSnapshotAssertOptions": {
+      "name": "RelationSnapshotAssertOptions",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "RelationSnapshotOptions & Readonly<{\n    expected: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "intersection",
+            "typeText": "RelationSnapshotOptions",
+            "targetName": "RelationSnapshotOptions"
+          },
+          {
+            "kind": "intersection",
+            "typeText": "Readonly<{\n    expected: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "expected",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "RelationValidateOptions": {
+      "name": "RelationValidateOptions",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    dataSet: DataSet;\n    view: DataView;\n    session: DatabaseCatalogRelationSession;\n    context: DatabaseCatalogTableContext;\n    selection: number;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    dataSet: DataSet;\n    view: DataView;\n    session: DatabaseCatalogRelationSession;\n    context: DatabaseCatalogTableContext;\n    selection: number;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "dataSet",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "view",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "session",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "context",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "selection",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "RelationExpressionReferenceOptions": {
+      "name": "RelationExpressionReferenceOptions",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    expression: string;\n    childTable: string;\n    parentTable: string;\n    childNames: ReadonlySet<string>;\n    mappedChildNames: ReadonlySet<string>;\n    parentNames: ReadonlySet<string>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    expression: string;\n    childTable: string;\n    parentTable: string;\n    childNames: ReadonlySet<string>;\n    mappedChildNames: ReadonlySet<string>;\n    parentNames: ReadonlySet<string>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "expression",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "childTable",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "parentTable",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "childNames",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "mappedChildNames",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "parentNames",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "TableAndViewRelationValidation": {
+      "name": "TableAndViewRelationValidation",
+      "jsdoc": "关系预检簇的返回形状。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "ReturnType<typeof useTableAndViewRelationValidation>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "ReturnType<typeof useTableAndViewRelationValidation>",
+            "targetName": "ReturnType"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "sameTableContext",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "relationText",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "relationExpressionColumnType",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "expressionReferenceError",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "relationSessionMatches",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "assertRelationValidationSnapshot",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "validateRelationBeforeSave",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}

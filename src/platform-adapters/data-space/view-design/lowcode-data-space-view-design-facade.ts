@@ -2,7 +2,7 @@ import {ScenarioDefinitionResource, ScenarioDefinitionRecords, DataSpaceReferenc
 import type * as SparkData from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
 import { LowcodeDataSpaceViewLayout } from './lowcode-data-space-view-layout'
-import {createPageToolFileResourceExecutor} from '@/platform-adapters/project/page-tool-file-dataview'
+import {createPageToolFileResourceExecutor} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import type {
   ViewDesignAssembleInput,
   ViewDesignOptions,

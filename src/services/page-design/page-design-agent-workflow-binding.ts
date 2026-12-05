@@ -29,7 +29,7 @@ import {
   type PageDesignAllowedOperations,
   type PageDesignRunMode,
 } from '@/services/page-design/page-design-gates'
-import { APPLICATION_CATALOG_PROJECT_ID } from '@/platform-adapters/application-scope'
+import { APPLICATION_CATALOG_PROJECT_ID } from '@/platform-adapters/application-access/application-scope'
 
 export type { PageDesignAllowedOperations, PageDesignRunMode }
 

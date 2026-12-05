@@ -227,7 +227,7 @@
           "type": "string"
         },
         "fileCreation": {
-          "$ref": "../../../../../../platform-adapters/page-tool-file-operations.ts.json#/$defs/PageToolFileCreation"
+          "$ref": "../../../../../../platform-adapters/page-delivery/page-tool-file-operations.ts.json#/$defs/PageToolFileCreation"
         },
         "stage": {
           "enum": [
@@ -277,7 +277,7 @@
           "additionalProperties": true
         },
         "fileCreation": {
-          "$ref": "../../../../../../platform-adapters/page-tool-file-operations.ts.json#/$defs/PageToolFileCreation"
+          "$ref": "../../../../../../platform-adapters/page-delivery/page-tool-file-operations.ts.json#/$defs/PageToolFileCreation"
         },
         "stage": {
           "enum": [
@@ -379,7 +379,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T15:19:38.165Z",
+  "generatedAt": "2026-12-05T22:42:32.011Z",
   "models": {
     "StatusMessage": {
       "name": "StatusMessage",

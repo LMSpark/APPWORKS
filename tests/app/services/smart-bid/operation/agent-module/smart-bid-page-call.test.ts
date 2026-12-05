@@ -14,7 +14,7 @@ import {preparePublishedSmartBidPageCall} from '@/views/features/application/sma
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/services/smart-bid/content/revision-snapshot-hash'
 import {contentSubmissionScenarioViews} from '@/views/features/application/smart-bid/authoring/model/review/submission/content-submission-scenario-views'
 import {bidFindingsScenarioViews} from '@/views/features/application/smart-bid/collaboration/tasks/bid-findings-scenario-views'
-import {createPageToolPublicationManifest} from '@/platform-adapters/page-tool-publication'
+import {createPageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
 import type {AiAgentTurnBridgeOptions} from '@/services/ai/ai-turn-bridge'
 import type {AiAgentTurnCallbacks} from '@spark-appworks/spark-ai/agent'
 import * as page19Target from '@/views/features/application/smart-bid/authoring/ui/entry/content-review-target'

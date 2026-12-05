@@ -3,13 +3,13 @@ import {DataSet} from '@spark-appworks/spark-data'
 import {ProjectToolResource} from '@spark-appworks/spark-project-model'
 import appConfig from '../../../../config/pages/application/project-blueprint/pagedata.json'
 import dataSpaceDesignConfig from '../../../../config/pages/data-platform/data-space-design/pagedata.json'
-import {createPageFileResourceView,createPageToolFileResourceExecutor} from '@/platform-adapters/project/page-tool-file-dataview'
+import {createPageFileResourceView,createPageToolFileResourceExecutor} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import {ProjectWorkspace} from '@spark-appworks/spark-project-model'
-import type {createPageToolFilesIo} from '@/platform-adapters/lowcode-page-files'
-import {readPageToolFileText} from '@/platform-adapters/page-tool-file-operations'
+import type {createPageToolFilesIo} from '@/platform-adapters/page-delivery/file-transport'
+import {readPageToolFileText} from '@/platform-adapters/page-delivery/page-tool-file-operations'
 
 const storage=vi.hoisted(()=>({io:undefined as unknown}))
-vi.mock('@/platform-adapters/lowcode-page-files',async importOriginal=>({...await importOriginal<typeof import('@/platform-adapters/lowcode-page-files')>(),createPageToolFilesIo:()=>storage.io}))
+vi.mock('@/platform-adapters/page-delivery/file-transport',async importOriginal=>({...await importOriginal<typeof import('@/platform-adapters/page-delivery/file-transport')>(),createPageToolFilesIo:()=>storage.io}))
 
 describe('formal ProjectToolFile DataView',()=>{
   it('reads released runtime text without falling back to the working file', async () => {

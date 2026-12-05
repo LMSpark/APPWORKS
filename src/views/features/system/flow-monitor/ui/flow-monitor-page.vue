@@ -18,7 +18,7 @@ import {DataViewFilter, isDataRow, RequestState, type DataRow} from '@spark-appw
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {RendererSection, SparkPageRenderer, consumeRequiredPageService, useSparkComponent} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
-import {parseApplicationPathScope} from '@/platform-adapters/application-scope'
+import {parseApplicationPathScope} from '@/platform-adapters/application-access/application-scope'
 import {buildFlowRunDetailRoute, buildFlowRunPageRoute} from '@/platform-adapters/resources/system/workflow/manage'
 
 import rule from './tool/rule.json?raw'

@@ -1,0 +1,228 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-parameters",
+    "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-parameters.ts",
+    "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-parameters.ts",
+    "packageName": "app",
+    "modulePath": "views/features/data-platform/data-set-management/design/ui/use-data-set-design-parameters",
+    "jsdoc": "@module app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-parameters\n职责：输入参数设置窗口、运行 Plan 状态与续发布，以及参数引用检查。\n边界：参数保存、重读与引用检查均经设计会话/元数据视图；本簇只组织窗口状态与结果呈现，未知提交不自动重发。\nAI用途：输入参数保存/核验提示、运行 Plan 状态条或参数窗口无法关闭时从这里入手。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": [
+      "DataSetDesignParametersOptions",
+      "DataSetDesignParameters"
+    ]
+  },
+  "$defs": {
+    "DataSetDesignParametersOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetDesignParametersOptions",
+      "properties": {
+        "state": {
+          "$ref": "use-data-set-design-state.ts.json#/$defs/DataSetDesignState"
+        },
+        "pending": {
+          "$ref": "use-data-set-design-pending.ts.json#/$defs/DataSetDesignPending"
+        }
+      },
+      "required": [
+        "state",
+        "pending"
+      ],
+      "additionalProperties": false
+    },
+    "DataSetDesignParameters": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetDesignParameters",
+      "properties": {
+        "canCloseParameters": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<boolean>"
+        },
+        "parameterVisible": {
+          "type": "object",
+          "title": "import(\"vue\").WritableComputedRef<boolean, boolean>"
+        },
+        "parameterViewKey": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string | undefined>"
+        },
+        "runtimePlanLabels": {
+          "type": "object",
+          "properties": {
+            "pending": {
+              "type": "string"
+            },
+            "deferred": {
+              "type": "string"
+            },
+            "retry": {
+              "type": "string"
+            },
+            "unknown": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "pending",
+            "deferred",
+            "retry",
+            "unknown"
+          ],
+          "additionalProperties": false
+        },
+        "runtimePlanState": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<Readonly<{ status: import(\"../../../../../../platform-adapters/data-space/view-design/lowcode-data-space-view-design-types\").RuntimeDataSetPlanStatus; message?: string; }> | { readonly status: \"idle\"; readonly message: undefined; }>"
+        },
+        "parameterState": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<{ status: string; pending: boolean; writable: boolean; error: string; }>"
+        },
+        "inspection": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<{ result: import(\"../../../../../../platform-adapters/data-space/input-parameters/lowcode-data-space-input-parameter-references\").InputParameterInspection | null; error: string; }>"
+        },
+        "resumeRuntimeDataSetPlan": {
+          "type": "object",
+          "title": "() => Promise<void>"
+        },
+        "saveParameters": {
+          "type": "object",
+          "title": "() => Promise<void>"
+        },
+        "verifyParameters": {
+          "type": "object",
+          "title": "() => Promise<void>"
+        },
+        "closeParameters": {
+          "type": "object",
+          "title": "() => void"
+        }
+      },
+      "required": [
+        "canCloseParameters",
+        "parameterVisible",
+        "parameterViewKey",
+        "runtimePlanLabels",
+        "runtimePlanState",
+        "parameterState",
+        "inspection",
+        "resumeRuntimeDataSetPlan",
+        "saveParameters",
+        "verifyParameters",
+        "closeParameters"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "models": {
+    "DataSetDesignParametersOptions": {
+      "name": "DataSetDesignParametersOptions",
+      "jsdoc": "参数簇输入：共享页面状态与待处理判定。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    state: DataSetDesignState;\n    pending: DataSetDesignPending;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    state: DataSetDesignState;\n    pending: DataSetDesignPending;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "state",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "pending",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataSetDesignParameters": {
+      "name": "DataSetDesignParameters",
+      "jsdoc": "参数簇的返回形状。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "ReturnType<typeof useDataSetDesignParameters>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "ReturnType<typeof useDataSetDesignParameters>",
+            "targetName": "ReturnType"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "canCloseParameters",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "parameterVisible",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "parameterViewKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "runtimePlanLabels",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "runtimePlanState",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "parameterState",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "inspection",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "resumeRuntimeDataSetPlan",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "saveParameters",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "verifyParameters",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "closeParameters",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}

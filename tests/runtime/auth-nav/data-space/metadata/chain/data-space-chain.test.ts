@@ -14,13 +14,15 @@ import {sourceCases, sourceChainFixture} from './data-space-source-chain.fixture
 import {LowcodeDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/lowcode-data-space-model-source-reader'
 
 const transport = vi.hoisted(() => ({request: vi.fn(), scope: vi.fn(), workspace: vi.fn(), gateways: vi.fn()}))
-vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+vi.mock('@/platform-adapters/page-delivery/file-transport', () => ({
   createPageToolFilesIo: () => ({list: async () => [], read: async () => null,
     upload: async () => {throw new Error('unexpected ProjectToolFile upload')},
     remove: async () => {throw new Error('unexpected ProjectToolFile remove')},
     restoreWorkingFile: async () => {throw new Error('unexpected ProjectToolFile restore')},
     listVersions: async () => [], uploadVersion: async () => {throw new Error('unexpected ProjectToolFile version upload')},
     readVersion: async () => null}),
+}))
+vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: transport.gateways,
 }))
 vi.mock('@/platform-adapters/lowcode-http', async () => {

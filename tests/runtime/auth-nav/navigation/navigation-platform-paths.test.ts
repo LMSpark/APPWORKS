@@ -4,7 +4,7 @@ import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { Router } from 'vue-router'
 import { SYSTEM_PAGE_NAVIGATION_ID_QUERY, type RuntimeNavigation } from '@spark-appworks/spark-app'
-import { buildConfigPageNavigationPath } from '@/platform-adapters/application-scope'
+import { buildConfigPageNavigationPath } from '@/platform-adapters/application-access/application-scope'
 import { useNavigation } from '../../../../packages/spark-app/src/navigation/useNavigation'
 import { CROSS_PROJECT_REF_HOST_ROUTE_NAME } from '../../../../packages/spark-app/src/router/cross-project-ref-route'
 

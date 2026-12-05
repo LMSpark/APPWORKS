@@ -33,7 +33,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   },
   readLowcodePrincipal: () => ({applicationId: 'APP'}),
 }))
-vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {
     readScope: () => 'scope',
     readText: async (id: string) => pagedataText[id] ?? null,

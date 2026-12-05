@@ -42,13 +42,14 @@ AI用途：需要理解应用入口、平台视图或业务服务接线时，用
 import { ref, shallowRef, onMounted, computed, onBeforeUnmount } from 'vue'
 import { isNavigationFailure, NavigationFailureType, useRouter } from 'vue-router'
 import { lowcodeApi, readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
-import { buildApplicationRootPath, APPLICATION_CATALOG_PROJECT_ID } from '@/platform-adapters/application-scope'
+import { buildApplicationRootPath, APPLICATION_CATALOG_PROJECT_ID } from '@/platform-adapters/application-access/application-scope'
 import { isCommittedApplicationPage } from '@/platform-adapters/project/project-shell'
 import { NativePageRuntimeSession } from '@spark-appworks/spark-app'
 import {PAGE_RUNTIME, RendererList, RendererPageHeader, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import type { DataRow, DataView, SparkNode } from '@spark-appworks/spark-data'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
-import {getFormalModelView, loadLowcodeApplicationCatalog} from '@/platform-adapters/lowcode-application-catalog'
+import { getFormalModelView } from '@/platform-adapters/data-space/catalog-dataview'
+import { loadLowcodeApplicationCatalog } from '@/platform-adapters/application-access/lowcode-application-catalog'
 
 type ProjectItem = {
   projectId: string

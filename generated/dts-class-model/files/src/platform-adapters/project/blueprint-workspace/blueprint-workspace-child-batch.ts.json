@@ -1,0 +1,638 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch",
+    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch.ts",
+    "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch",
+    "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-workspace-child-batch\n职责：多个叶节点新增、新增加更新的单批 DataSet 提交，以及未知/未应用/阻断回执的原批核验；独占原批命令快照 `#pendingChildBatch`。\n边界：只经同一蓝图 DataView 与 DataSet 保存；共享状态经 BlueprintChildBatchHost 与未确认账本读写；\nunknown 只核验原提交且不自动重发，not-applied 仅在原快照与权限未变时重放同一批，blocked 不放行任何重放。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "BlueprintChildBatchHost",
+      "BlueprintWorkspaceChildBatch"
+    ]
+  },
+  "$defs": {
+    "BlueprintChildBatchHost": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "BlueprintChildBatchHost",
+      "$defs": {
+        "method.requireCurrentParent.params": {
+          "type": "object",
+          "properties": {
+            "parentNodeId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.requireCurrentParent.return": {
+          "$ref": "../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
+        },
+        "method.currentRow.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.currentRow.return": {
+          "$ref": "../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
+        },
+        "method.requireRowKey.params": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "$ref": "../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.requireRowKey.return": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "method.queryProjectRows.params": {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "number"
+            },
+            "selectedNodeId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.queryProjectRows.return": {
+          "type": "object",
+          "title": "Promise<DataRow[]>"
+        },
+        "method.hasPendingChildNode.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.hasPendingChildNode.return": {
+          "type": "boolean"
+        },
+        "method.preflightChildNode.params": {
+          "type": "object",
+          "properties": {
+            "parentNodeId": {
+              "type": "string"
+            },
+            "input": {
+              "type": "object",
+              "title": "Record<string, unknown>"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.preflightChildNode.return": {
+          "type": "object",
+          "title": "Record<string, unknown>"
+        },
+        "method.load.params": {
+          "type": "object",
+          "properties": {
+            "nodeId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.load.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.preflightNodeData.params": {
+          "type": "object",
+          "properties": {
+            "next": {
+              "$ref": "../blueprint-node-form.ts.json#/$defs/BlueprintNodeFormData"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.preflightNodeData.return": {
+          "type": "object",
+          "title": "Record<string, unknown>"
+        },
+        "method.preflightNodeDataBatch.params": {
+          "type": "object",
+          "properties": {
+            "nodes": {
+              "type": "array",
+              "items": {
+                "$ref": "../blueprint-node-form.ts.json#/$defs/BlueprintNodeFormData"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.preflightNodeDataBatch.return": {
+          "type": "object",
+          "title": "Promise<readonly BlueprintNodeDataBatchItem[]>"
+        },
+        "method.updateNodeDataBatch.params": {
+          "type": "object",
+          "properties": {
+            "prepared": {
+              "type": "array",
+              "items": {
+                "$ref": "../blueprint-node-form.ts.json#/$defs/BlueprintNodeDataBatchItem"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.updateNodeDataBatch.return": true
+      }
+    },
+    "BlueprintWorkspaceChildBatch": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "BlueprintWorkspaceChildBatch",
+      "properties": {
+        "hasPendingBatch": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "$ref": "#/$defs/BlueprintChildBatchHost"
+            },
+            "ledger": {
+              "$ref": "blueprint-workspace-ledger.ts.json#/$defs/BlueprintUnconfirmedLedger"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.addChildNodesAcrossParents.params": {
+          "type": "object",
+          "properties": {
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "../blueprint-child-node.ts.json#/$defs/BlueprintChildNodeCreateAtParent"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.addChildNodesAcrossParents.return": {
+          "type": "object",
+          "title": "Promise<ReadonlyArray<string | number>>"
+        },
+        "method.addAndUpdateChildNodes.params": {
+          "type": "object",
+          "properties": {
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "../blueprint-child-node.ts.json#/$defs/BlueprintChildNodeCreateAtParent"
+              }
+            },
+            "updates": {
+              "type": "array",
+              "items": {
+                "$ref": "../blueprint-node-form.ts.json#/$defs/BlueprintNodeFormData"
+              }
+            },
+            "beforeStage": {
+              "type": "object",
+              "title": "() => boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.addAndUpdateChildNodes.return": {
+          "type": "object",
+          "title": "Promise<ReadonlyArray<string | number>>"
+        },
+        "method.verifyPendingChildBatch.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.verifyPendingChildBatch.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "models": {
+    "BlueprintChildBatchHost": {
+      "name": "BlueprintChildBatchHost",
+      "jsdoc": "批量协作者的宿主：单节点预检、已有节点更新暂存与树重读仍经主类及其他协作者调用，保证覆盖与间谍有效。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "BlueprintWorkspaceHost & Readonly<{\n    requireCurrentParent: (parentNodeId: string) => DataRow;\n    currentRow: () => DataRow;\n    requireRowKey: (row: DataRow) => string | number;\n    queryProjectRows: (revision: number, selectedNodeId: string) => Promise<DataRow[]>;\n    /** 单节点新增的回执或回读尚未确认。 */\n    hasPendingChildNode: () => boolean;\n    /** 对应公开 `preflightChildNode()`。 */\n    preflightChildNode: (parentNodeId: string, input: Record<string, unknown>) => Record<string, unknown>;\n    /** 对应公开 `load()`。 */\n    load: (nodeId: string) => Promise<void>;\n    /** 对应公开 `preflightNodeData()`。 */\n    preflightNodeData: (next: BlueprintNodeFormData) => Record<string, unknown>;\n    /** 对应公开 `preflightNodeDataBatch()`。 */\n    preflightNodeDataBatch: (nodes: readonly BlueprintNodeFormData[]) => Promise<readonly BlueprintNodeDataBatchItem[]>;\n    /** 对应公开 `updateNodeDataBatch()`。 */\n    updateNodeDataBatch: (prepared: readonly BlueprintNodeDataBatchItem[]) => void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "intersection",
+            "typeText": "BlueprintWorkspaceHost",
+            "targetName": "BlueprintWorkspaceHost"
+          },
+          {
+            "kind": "intersection",
+            "typeText": "Readonly<{\n    requireCurrentParent: (parentNodeId: string) => DataRow;\n    currentRow: () => DataRow;\n    requireRowKey: (row: DataRow) => string | number;\n    queryProjectRows: (revision: number, selectedNodeId: string) => Promise<DataRow[]>;\n    /** 单节点新增的回执或回读尚未确认。 */\n    hasPendingChildNode: () => boolean;\n    /** 对应公开 `preflightChildNode()`。 */\n    preflightChildNode: (parentNodeId: string, input: Record<string, unknown>) => Record<string, unknown>;\n    /** 对应公开 `load()`。 */\n    load: (nodeId: string) => Promise<void>;\n    /** 对应公开 `preflightNodeData()`。 */\n    preflightNodeData: (next: BlueprintNodeFormData) => Record<string, unknown>;\n    /** 对应公开 `preflightNodeDataBatch()`。 */\n    preflightNodeDataBatch: (nodes: readonly BlueprintNodeFormData[]) => Promise<readonly BlueprintNodeDataBatchItem[]>;\n    /** 对应公开 `updateNodeDataBatch()`。 */\n    updateNodeDataBatch: (prepared: readonly BlueprintNodeDataBatchItem[]) => void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "methods": [
+            {
+              "name": "requireCurrentParent",
+              "parameters": [
+                {
+                  "name": "parentNodeId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataRow"
+              }
+            },
+            {
+              "name": "currentRow",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "DataRow"
+              }
+            },
+            {
+              "name": "requireRowKey",
+              "parameters": [
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataRow"
+                  }
+                }
+              ],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "intrinsic",
+                    "name": "number"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "queryProjectRows",
+              "parameters": [
+                {
+                  "name": "revision",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "number"
+                  }
+                },
+                {
+                  "name": "selectedNodeId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "array",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataRow"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "hasPendingChildNode",
+              "jsdoc": "单节点新增的回执或回读尚未确认。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "preflightChildNode",
+              "jsdoc": "对应公开 `preflightChildNode()`。",
+              "parameters": [
+                {
+                  "name": "parentNodeId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "Record",
+                    "typeArguments": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "unknown"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Record",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "intrinsic",
+                    "name": "unknown"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "load",
+              "jsdoc": "对应公开 `load()`。",
+              "parameters": [
+                {
+                  "name": "nodeId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "preflightNodeData",
+              "jsdoc": "对应公开 `preflightNodeData()`。",
+              "parameters": [
+                {
+                  "name": "next",
+                  "type": {
+                    "type": "reference",
+                    "name": "BlueprintNodeFormData"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Record",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "intrinsic",
+                    "name": "unknown"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "preflightNodeDataBatch",
+              "jsdoc": "对应公开 `preflightNodeDataBatch()`。",
+              "parameters": [
+                {
+                  "name": "nodes",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly BlueprintNodeFormData[]"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "unknown",
+                    "name": "readonly BlueprintNodeDataBatchItem[]"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "updateNodeDataBatch",
+              "jsdoc": "对应公开 `updateNodeDataBatch()`。",
+              "parameters": [
+                {
+                  "name": "prepared",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly BlueprintNodeDataBatchItem[]"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "BlueprintWorkspaceChildBatch": {
+      "name": "BlueprintWorkspaceChildBatch",
+      "jsdoc": "蓝图多节点批量新增/更新协作者。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(host: BlueprintChildBatchHost, ledger: BlueprintUnconfirmedLedger)",
+          "parameters": [
+            {
+              "name": "host",
+              "type": {
+                "type": "reference",
+                "name": "BlueprintChildBatchHost",
+                "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch.ts"
+              }
+            },
+            {
+              "name": "ledger",
+              "type": {
+                "type": "reference",
+                "name": "BlueprintUnconfirmedLedger"
+              }
+            }
+          ]
+        },
+        "members": {
+          "attributes": [
+            {
+              "name": "hasPendingBatch",
+              "jsdoc": "存在尚未核验完成的批量原命令。",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "addChildNodesAcrossParents",
+              "jsdoc": "Preflight and submit stable leaf IDs under multiple existing parents in one DataSet batch.",
+              "parameters": [
+                {
+                  "name": "children",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly BlueprintChildNodeCreateAtParent[]"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "array",
+                    "elementType": {
+                      "type": "union",
+                      "types": [
+                        {
+                          "type": "intrinsic",
+                          "name": "string"
+                        },
+                        {
+                          "type": "intrinsic",
+                          "name": "number"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "addAndUpdateChildNodes",
+              "jsdoc": "Preflight, stage, and save creates plus existing leaf updates as one DataSet view batch.",
+              "parameters": [
+                {
+                  "name": "children",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly BlueprintChildNodeCreateAtParent[]"
+                  }
+                },
+                {
+                  "name": "updates",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly BlueprintNodeFormData[]"
+                  }
+                },
+                {
+                  "name": "beforeStage",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "boolean"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "array",
+                    "elementType": {
+                      "type": "union",
+                      "types": [
+                        {
+                          "type": "intrinsic",
+                          "name": "string"
+                        },
+                        {
+                          "type": "intrinsic",
+                          "name": "number"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "verifyPendingChildBatch",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

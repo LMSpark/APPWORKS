@@ -39,7 +39,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
     },
   }},
 }))
-vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {readText: async (id: string) => topicTexts[id] ?? null}}),
 }))
 const ruleText=(value:string)=>JSON.stringify({version:'1.0',rules:[{id:'title',type:'TEXT_COMPARE',source:{locator:{type:'KEYWORD',keywords:['名称'],relativePosition:'RIGHT'}},target:{type:'CONSTANT',value},compare:{operator:'EQUAL'}}]})

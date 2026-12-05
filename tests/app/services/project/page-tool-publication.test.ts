@@ -4,7 +4,7 @@ import {
   createPageToolDatasetPublicationManifest,
   parsePageToolPublicationManifest,
   withPageToolPublication,
-} from '@/platform-adapters/page-tool-publication'
+} from '@/platform-adapters/page-delivery/page-tool-publication'
 
 const owner = ['enterprise', 'tenant', 'actor', 'app', 'node']
 const call = 'a'.repeat(64), digest = 'b'.repeat(64)

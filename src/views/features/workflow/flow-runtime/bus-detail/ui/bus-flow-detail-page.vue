@@ -27,7 +27,7 @@ import {
   type FlowRunPreparedPage,
 } from '@/platform-adapters/resources/system/workflow/manage'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
-import {parseApplicationPathScope} from '@/platform-adapters/application-scope'
+import {parseApplicationPathScope} from '@/platform-adapters/application-access/application-scope'
 import {
   createFlowBusinessPageRegistry,
   createFlowBusinessTabBuilder,

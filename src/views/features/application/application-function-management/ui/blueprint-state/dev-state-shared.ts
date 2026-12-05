@@ -3,7 +3,7 @@ import { getSystemScenarioResource } from '@/registries/system-scenario-registry
 import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
 import type { ProjectWorkspaceScope } from '@/platform-adapters/project/project-shell'
 import type { BlueprintOwnerLease } from '@/platform-adapters/project/blueprint-owner-lease'
-import type { PageToolFileCreation } from '@/platform-adapters/page-tool-file-operations'
+import type { PageToolFileCreation } from '@/platform-adapters/page-delivery/page-tool-file-operations'
 
 export const PAGE_FILE_TABLE = 'ProjectToolFile'
 

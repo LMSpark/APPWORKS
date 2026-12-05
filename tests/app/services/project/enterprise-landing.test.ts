@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
-import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath} from '@/platform-adapters/application-scope'
-import {EnterpriseDefaultApplication, enterEnterpriseLanding} from '@/services/project/enterprise-landing'
+import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath} from '@/platform-adapters/application-access/application-scope'
+import {EnterpriseDefaultApplication, enterEnterpriseLanding} from '@/services/tenant/enterprise-landing'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {defineComponent} from 'vue'
 
@@ -64,9 +64,13 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeApi: {session: {get: () => ({enterprise: {shortName: 'acme'}})}, platform: {captureAuthenticationScope: () => () => true}},
   readLowcodePrincipal: () => ({applicationId: state.currentProjectId}),
 }))
-vi.mock('@/platform-adapters/lowcode-application-catalog', () => ({
+vi.mock('@/platform-adapters/tenant/enterprise-catalog', () => ({
   loadLowcodeEnterpriseCatalog: vi.fn(async () => dataSet),
+}))
+vi.mock('@/platform-adapters/data-space/catalog-dataview', () => ({
   getFormalModelView: vi.fn(() => view),
+}))
+vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', () => ({
   readLowcodeApplications: vi.fn(async () => state.applications),
 }))
 
@@ -209,7 +213,8 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
   'keeps actual enterprise default receipts distinct (%s)', async mode => {
   const {DataSet,DataSpaceRuntimeApi}=await import('@spark-appworks/spark-data')
   const {ApiBackend}=await import('../../../runtime/page/api-provider/api-provider.fixture')
-  const {loadLowcodeEnterpriseCatalog,getFormalModelView}=await import('@/platform-adapters/lowcode-application-catalog')
+  const {loadLowcodeEnterpriseCatalog}=await import('@/platform-adapters/tenant/enterprise-catalog')
+  const {getFormalModelView}=await import('@/platform-adapters/data-space/catalog-dataview')
   const backend=new ApiBackend()
   const model='Base_Enterprise_Info', id='ENT-1'
   backend.records[model]=[{rowid:id,ent_config:'{}'}]

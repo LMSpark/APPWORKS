@@ -18,7 +18,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
     uploadTextVersion: async () => {throw new Error('人员页不写场景版本')},
   },
 }))
-vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {
     readScope: () => 'scope',
     readText: async (id: string) => id === ORGANIZATION_SCENARIO

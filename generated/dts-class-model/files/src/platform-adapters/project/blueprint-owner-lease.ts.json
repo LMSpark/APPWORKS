@@ -299,12 +299,12 @@
           "additionalProperties": false
         },
         "method.pageFileScope.return": {
-          "$ref": "page-tool-file-dataview.ts.json#/$defs/PageToolFileBindingScope"
+          "$ref": "../page-delivery/page-tool-file-dataview.ts.json#/$defs/PageToolFileBindingScope"
         }
       }
     }
   },
-  "generatedAt": "2026-12-02T13:28:56.793Z",
+  "generatedAt": "2026-12-05T22:42:32.001Z",
   "models": {
     "BlueprintOwnerLease": {
       "name": "BlueprintOwnerLease",

@@ -9,7 +9,7 @@ import { ProjectWorkspace } from '@spark-appworks/spark-project-model'
 
 const transport = { request: vi.fn() }
 const originalTransport = Object.getOwnPropertyDescriptor(Request.prototype, 'executeRequest')
-let runtime: typeof import('../../../../src/platform-adapters/lowcode-http') & typeof import('../../../../src/platform-adapters/lowcode-page-files')
+let runtime: typeof import('../../../../src/platform-adapters/lowcode-http') & typeof import('../../../../src/platform-adapters/project/project-gateways') & typeof import('../../../../src/platform-adapters/page-delivery/file-transport')
 
 import { ScenarioViewConfig } from '../../../../packages/spark-project-model/src/scenario/scenario-view-config'
 import { LowcodeDataSpaceAssembler, type LowcodeDataSpaceAssemblerInput } from '../../../../src/platform-adapters/data-space/lowcode-data-space-assembler'
@@ -91,7 +91,7 @@ describe('host scenario file request wiring', () => {
         return response
       },
     })
-    runtime = {...await import('../../../../src/platform-adapters/lowcode-http'), ...await import('../../../../src/platform-adapters/lowcode-page-files')}
+    runtime = {...await import('../../../../src/platform-adapters/lowcode-http'), ...await import('../../../../src/platform-adapters/project/project-gateways'), ...await import('../../../../src/platform-adapters/page-delivery/file-transport')}
   })
 
   it('reads tool snapshot text with fatal UTF-8 decoding while preserving a BOM', async () => {

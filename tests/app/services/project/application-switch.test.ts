@@ -6,7 +6,7 @@ import { PAGE_SERVICE, useSparkComponent, type PageServiceCapability } from '@sp
 import { createDynamicRouter } from '../../../../packages/spark-app/src/router/dynamic'
 import { setDynamicRouter } from '../../../../packages/spark-app/src/navigation/nav-access'
 import { NAVIGATION_ACTION_REGISTRY_KEY, type NavigationActionRegistry } from '../../../../packages/spark-app/src/navigation/action-registry'
-import { activateLowcodeApplication } from '@/platform-adapters/lowcode-application-entry'
+import { activateLowcodeApplication } from '@/platform-adapters/application-access/lowcode-application-entry'
 import { ProjectNavigationGuard } from '@/services/project/navigation/project-navigation-guard'
 import type { RuntimeNavigation } from '@spark-appworks/spark-app'
 import App from '@/App.vue'
@@ -18,7 +18,7 @@ const shellState = vi.hoisted(() => ({ reload: vi.fn(async (_receipt?: { assertC
 const mixedNavigation: { rejectB?: (cause: unknown) => void; finishB?: (nav: RuntimeNavigation) => void; revokeOld?: boolean } = {}
 const appListData = vi.hoisted(() => ({rows: [{rowid: 'APP-A', AppName: 'app-a', AppDesc: 'App A'}], refresh: vi.fn(async () => ({success: true}))}))
 
-vi.mock('@/platform-adapters/lowcode-application-entry', () => {
+vi.mock('@/platform-adapters/application-access/lowcode-application-entry', () => {
   const receipt = (intent: number) => ({
     assertCurrent() {
       if (intent !== lowcodeState.ownerIntent) throw new Error('platform selection stale')
@@ -67,8 +67,10 @@ vi.mock('@spark-appworks/spark-project-model', async importOriginal => {
     dispose() {this.destroyed = true}
   }}
 })
-vi.mock('@/platform-adapters/lowcode-application-catalog', () => ({
+vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', () => ({
   loadLowcodeApplicationCatalog: vi.fn(async () => ({scenarioId: '7AB874097A1E8711A42FD845939A6E05'})),
+}))
+vi.mock('@/platform-adapters/data-space/catalog-dataview', () => ({
   getFormalModelView: () => ({primaryKey: 'rowid', queryConfig: {allPages: true},
     dataTable: {modelBinding: {modelName: 'Base_AppSystemList'}}, rows: appListData.rows,
     fieldAccess: () => ({read: 'visible'}), requestRefresh: appListData.refresh}),
@@ -81,7 +83,7 @@ vi.mock('@/platform-adapters/project/project-shell', async importOriginal => ({
   reloadAndSyncNavigation: shellState.reload,
   syncCommittedNavigationFromRouter: vi.fn(),
 }))
-vi.mock('@/platform-adapters/system-navigation', () => ({ lowcodePlatformNavigation: () => ({homePath: '/audit'}) }))
+vi.mock('@/platform-adapters/application-access/system-navigation', () => ({ lowcodePlatformNavigation: () => ({homePath: '/audit'}) }))
 vi.mock('@/services/sse-events', () => ({ onPageConfigChange: () => () => undefined, onNotificationEvent: () => () => undefined }))
 vi.mock('@/registries/vue-page-registry', () => ({ getPublicPaths: () => new Set(['/login', '/']) }))
 

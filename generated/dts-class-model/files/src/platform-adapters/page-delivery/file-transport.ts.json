@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/page-delivery/file-transport",
+    "sourcePath": "src/platform-adapters/page-delivery/file-transport.ts",
+    "sourceFile": "src/platform-adapters/page-delivery/file-transport.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/page-delivery/file-transport",
+    "jsdoc": "@module app:lowcode/page-delivery/file-transport\n职责：在已选项目的正式文件范围内提供工具文件的基础传输。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-05T22:42:31.961Z",
+  "models": {}
+}

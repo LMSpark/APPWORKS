@@ -12,7 +12,7 @@ import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 const {executeQuery,loadScenario,loadApps,readRequestScope,openDesign}=vi.hoisted(()=>({executeQuery:vi.fn(),loadScenario:vi.fn(),loadApps:vi.fn(),openDesign:vi.fn(),
   readRequestScope:vi.fn(()=>({token:'scope-a',headers:{'X-AppId':'app-a'}}))}))
 // 应用选项来自租户应用目录（独立 DataSet，无 X-AppId 范围），与目录跨应用列表同范围。
-vi.mock('@/platform-adapters/lowcode-application-catalog',async importOriginal=>({...await importOriginal<Record<string,unknown>>(),loadLowcodeApplicationCatalog:loadApps}))
+vi.mock('@/platform-adapters/application-access/lowcode-application-catalog',async importOriginal=>({...await importOriginal<Record<string,unknown>>(),loadLowcodeApplicationCatalog:loadApps}))
 vi.mock('@/platform-adapters/lowcode-http',()=>({lowcodeApi:{readRequestScope,dataSpace:{runtime:{executeQuery,save:vi.fn()}}}}))
 vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime',()=>({loadLowcodeRuntimeScenario:loadScenario}))
 vi.mock('@/platform-adapters/data-space/lowcode-data-space-design',()=>({openLowcodeDataSpaceDesignSession:openDesign}))

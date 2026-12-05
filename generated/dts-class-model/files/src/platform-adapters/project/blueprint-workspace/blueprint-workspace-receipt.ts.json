@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/project/blueprint-workspace/blueprint-workspace-receipt",
+    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-receipt.ts",
+    "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-receipt.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-workspace-receipt",
+    "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-workspace-receipt\n职责：蓝图工作区保存回执的无状态核对——批次回执计数完整性与被明确拒绝的原保存日志丢弃。\n边界：不持有状态；只读回执与保存日志，唯一写入是丢弃“明确未应用”的原日志。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {
+    "BlueprintSaveResult": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "BlueprintSaveResult",
+      "properties": {
+        "success": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "data": {
+          "$ref": "../../../../packages/spark-data/src/types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesResult"
+        },
+        "error": {
+          "type": "object",
+          "title": "Error"
+        },
+        "message": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "success"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "models": {
+    "BlueprintSaveResult": {
+      "name": "BlueprintSaveResult",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Awaited<ReturnType<DataSet['saveChanges']>>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Awaited<ReturnType<DataSet['saveChanges']>>",
+            "targetName": "Awaited"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "success",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "data",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "error",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "message",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "code",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "timestamp",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

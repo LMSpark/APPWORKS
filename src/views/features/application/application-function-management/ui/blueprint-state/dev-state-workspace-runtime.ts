@@ -18,8 +18,8 @@ import type { BlueprintNodeFormData } from '@/platform-adapters/project/blueprin
 import { fingerprintBlueprintOwnerScope } from '@/platform-adapters/project/blueprint-owner-lease'
 import type { BlueprintOwnerSession } from '@/services/project/blueprint-owner-session'
 import type { ProjectWorkspaceScope } from '@/platform-adapters/project/project-shell'
-import { blueprintPageFileOperationScope, createPagePublicationManifestFileView, hasPendingPageFileViews, hasUnconfirmedPageFileViews, loadedBlueprintPageFileView, openBlueprintPageFileView } from '@/platform-adapters/project/page-tool-file-dataview'
-import { createPageToolFiles, compensatePageToolFiles, deletePageToolFiles, preparePageToolFileDeletion, retainSharedPageToolFiles, assertPageToolFileDeletionReady, findPendingPageToolFileHistory } from '@/platform-adapters/page-tool-file-operations'
+import { blueprintPageFileOperationScope, createPagePublicationManifestFileView, hasPendingPageFileViews, hasUnconfirmedPageFileViews, loadedBlueprintPageFileView, openBlueprintPageFileView } from '@/platform-adapters/page-delivery/page-tool-file-dataview'
+import { createPageToolFiles, compensatePageToolFiles, deletePageToolFiles, preparePageToolFileDeletion, retainSharedPageToolFiles, assertPageToolFileDeletionReady, findPendingPageToolFileHistory } from '@/platform-adapters/page-delivery/page-tool-file-operations'
 import { findPageNodeByPageId } from '@spark-appworks/spark-project-model'
 import {
   PAGE_FILE_TABLE,

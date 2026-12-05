@@ -8,7 +8,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeApi:{readRequestScope:()=>api.current.service.readRequestScope(),dataSpace:{get design(){return api.current.service},get runtime(){return api.current.state.runtime}}},
   lowcodeDesignFileUpload:async()=>{throw Error('No uploads')},
 }))
-vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways:()=>({scenarioViews:{readScope:()=> 'scope',readText:async(id:string)=>pagedata[id]??null,writeText:async()=>{throw Error('No file writes')}}}),
 }))
 const {loadLowcodeRuntimeScenario,loadScenarioDataSet}=await import('@/platform-adapters/data-space/lowcode-data-space-runtime')

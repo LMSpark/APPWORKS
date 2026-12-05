@@ -16,7 +16,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeDesignFileUpload: async () => {throw new Error('unexpected file upload')},
   lowcodeApi: {readRequestScope: service.readRequestScope, dataSpace: {design: {...service, readRelations: async () => [], readModelBatch: async (input: {dataSpaceId: string; metaNames: string[]}) => input.dataSpaceId === WORKFLOW ? topicModels(WORKFLOW) : Promise.all(input.metaNames.map(metaName => service.readModel({...input, metaName})))}, get runtime() {return runtime}}},
 }))
-vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {readText: async (id: string) => id===LowcodeLogicView.navigationScenarioId?JSON.stringify(logicCatalog):topicTexts[id] ?? catalogText}}),
 }))
 

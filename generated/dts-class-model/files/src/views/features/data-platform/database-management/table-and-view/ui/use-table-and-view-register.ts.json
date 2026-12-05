@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-register",
+    "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-register.ts",
+    "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-register.ts",
+    "packageName": "app",
+    "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-register",
+    "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-register\n职责：未登记物理表/视图的批量注册：打开批次、读取未注册名单、提交注册命令、核验未知结果、取消未提交项与关闭对话框。\n边界：命令、选项与进度均经正式 DataView/平台适配；提交后只在仍是同一目录、数据库、类型与操作代次时刷新并关闭；未知结果只核验原命令，不自动重发。\nAI用途：注册对话框打不开/关不掉、注册后列表未刷新、提示“本批命令尚未完成”或核验按钮行为异常时从这里入手。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": [
+      "TableAndViewRegisterOptions",
+      "TableAndViewRegister"
+    ]
+  },
+  "$defs": {
+    "TableAndViewRegisterOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "TableAndViewRegisterOptions",
+      "properties": {
+        "state": {
+          "$ref": "use-table-and-view-state.ts.json#/$defs/TableAndViewState"
+        },
+        "action": {
+          "$ref": "use-table-and-view-action.ts.json#/$defs/TableAndViewAction"
+        },
+        "projection": {
+          "$ref": "use-table-and-view-projection.ts.json#/$defs/TableAndViewProjection"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.isActive.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.isActive.return": {
+          "type": "boolean"
+        }
+      }
+    },
+    "TableAndViewRegister": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "TableAndViewRegister",
+      "properties": {
+        "openObjectRegister": {
+          "type": "object",
+          "title": "(type: TableAndViewObjectKind) => Promise<void>"
+        },
+        "closeObjectRegister": {
+          "type": "object",
+          "title": "() => Promise<void>"
+        },
+        "loadObjectRegisterList": {
+          "type": "object",
+          "title": "(type: TableAndViewObjectKind) => Promise<void>"
+        },
+        "confirmObjectRegister": {
+          "type": "object",
+          "title": "() => Promise<void>"
+        },
+        "verifyObjectRegister": {
+          "type": "object",
+          "title": "() => Promise<void>"
+        },
+        "discardPendingObjectRegister": {
+          "type": "object",
+          "title": "() => Promise<void>"
+        }
+      },
+      "required": [
+        "openObjectRegister",
+        "closeObjectRegister",
+        "loadObjectRegisterList",
+        "confirmObjectRegister",
+        "verifyObjectRegister",
+        "discardPendingObjectRegister"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "models": {
+    "TableAndViewRegisterOptions": {
+      "name": "TableAndViewRegisterOptions",
+      "jsdoc": "注册簇输入：共享页面状态、操作包装、投影与页面存活读取（卸载后迟到结果不得再写入）。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    state: TableAndViewState;\n    action: TableAndViewAction;\n    projection: TableAndViewProjection;\n    isActive: () => boolean;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    state: TableAndViewState;\n    action: TableAndViewAction;\n    projection: TableAndViewProjection;\n    isActive: () => boolean;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "state",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "action",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "projection",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "isActive",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "TableAndViewRegister": {
+      "name": "TableAndViewRegister",
+      "jsdoc": "注册簇的返回形状。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "ReturnType<typeof useTableAndViewRegister>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "ReturnType<typeof useTableAndViewRegister>",
+            "targetName": "ReturnType"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "openObjectRegister",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "closeObjectRegister",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "loadObjectRegisterList",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "confirmObjectRegister",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "verifyObjectRegister",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "discardPendingObjectRegister",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}

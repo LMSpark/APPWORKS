@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1676,
+  "scannedFileCount": 1716,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -14811,19 +14811,86 @@
         ]
       }
     },
-    "src/platform-adapters/application-scope.ts": {
-      "file": "files/src/platform-adapters/application-scope.ts.json",
+    "src/platform-adapters/application-access/application-scope.ts": {
+      "file": "files/src/platform-adapters/application-access/application-scope.ts.json",
       "module": {
-        "name": "app:platform-adapters/application-scope",
-        "sourcePath": "src/platform-adapters/application-scope.ts",
-        "sourceFile": "src/platform-adapters/application-scope.ts",
+        "name": "app:platform-adapters/application-access/application-scope",
+        "sourcePath": "src/platform-adapters/application-access/application-scope.ts",
+        "sourceFile": "src/platform-adapters/application-access/application-scope.ts",
         "packageName": "app",
-        "modulePath": "platform-adapters/application-scope",
-        "jsdoc": "app 的 platform-adapters/application-scope 模块。\n导出 DtsTypeDeclarationModel symbol: ApplicationPathScope（共 1 个 symbol）。",
+        "modulePath": "platform-adapters/application-access/application-scope",
+        "jsdoc": "app 的 platform-adapters/application-access/application-scope 模块。\n导出 DtsTypeDeclarationModel symbol: ApplicationPathScope（共 1 个 symbol）。",
         "jsdocSource": "inferred",
         "symbols": [
           "ApplicationPathScope"
         ]
+      }
+    },
+    "src/platform-adapters/application-access/lowcode-application-catalog.ts": {
+      "file": "files/src/platform-adapters/application-access/lowcode-application-catalog.ts.json",
+      "module": {
+        "name": "app:platform-adapters/application-access/lowcode-application-catalog",
+        "sourcePath": "src/platform-adapters/application-access/lowcode-application-catalog.ts",
+        "sourceFile": "src/platform-adapters/application-access/lowcode-application-catalog.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/application-access/lowcode-application-catalog",
+        "jsdoc": "@module app:lowcode/application-access/lowcode-application-catalog\n职责：读取正式应用目录及项目导航的唯一根节点。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/platform-adapters/application-access/lowcode-application-entry.ts": {
+      "file": "files/src/platform-adapters/application-access/lowcode-application-entry.ts.json",
+      "module": {
+        "name": "app:platform-adapters/application-access/lowcode-application-entry",
+        "sourcePath": "src/platform-adapters/application-access/lowcode-application-entry.ts",
+        "sourceFile": "src/platform-adapters/application-access/lowcode-application-entry.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/application-access/lowcode-application-entry",
+        "jsdoc": "@module app:lowcode/application-access/lowcode-application-entry\n职责：选择应用或回到目录，并登记正式目录 DataView 读取器。\n边界：登记只发生一次；目录模块被测试替换时，读取器就是替换后的函数。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/platform-adapters/application-access/lowcode-navigation.ts": {
+      "file": "files/src/platform-adapters/application-access/lowcode-navigation.ts.json",
+      "module": {
+        "name": "app:platform-adapters/application-access/lowcode-navigation",
+        "sourcePath": "src/platform-adapters/application-access/lowcode-navigation.ts",
+        "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/application-access/lowcode-navigation",
+        "jsdoc": "@module app:lowcode/application-access/lowcode-navigation\n职责：把正式蓝图记录与授权菜单装配为运行导航，并核对发布 proof。\n边界：授权结果只经 DataView；导航不直接读取 wire。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "LowcodeRuntimeNavigationAssemblyInput"
+        ]
+      }
+    },
+    "src/platform-adapters/application-access/system-navigation.ts": {
+      "file": "files/src/platform-adapters/application-access/system-navigation.ts.json",
+      "module": {
+        "name": "app:platform-adapters/application-access/system-navigation",
+        "sourcePath": "src/platform-adapters/application-access/system-navigation.ts",
+        "sourceFile": "src/platform-adapters/application-access/system-navigation.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/application-access/system-navigation",
+        "jsdoc": "@module app:lowcode/application-access/system-navigation\n职责：由 Vue 系统页登记生成平台级、企业级菜单及每个应用末尾的“应用设计”分组。\n边界：只投影登记的页面身份与分组，不读取后端菜单授权；页面数据权限仍由各页查询结果决定。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/platform-adapters/data-space/catalog-dataview.ts": {
+      "file": "files/src/platform-adapters/data-space/catalog-dataview.ts.json",
+      "module": {
+        "name": "app:platform-adapters/data-space/catalog-dataview",
+        "sourcePath": "src/platform-adapters/data-space/catalog-dataview.ts",
+        "sourceFile": "src/platform-adapters/data-space/catalog-dataview.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/data-space/catalog-dataview",
+        "jsdoc": "@module app:lowcode/data-space/catalog-dataview\n职责：在正式认证目录范围装配指定的模型及命名 DataView。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
       }
     },
     "src/platform-adapters/data-space/input-parameters/lowcode-data-space-input-parameter-references.ts": {
@@ -16050,32 +16117,6 @@
         ]
       }
     },
-    "src/platform-adapters/lowcode-application-catalog.ts": {
-      "file": "files/src/platform-adapters/lowcode-application-catalog.ts.json",
-      "module": {
-        "name": "app:platform-adapters/lowcode-application-catalog",
-        "sourcePath": "src/platform-adapters/lowcode-application-catalog.ts",
-        "sourceFile": "src/platform-adapters/lowcode-application-catalog.ts",
-        "packageName": "app",
-        "modulePath": "platform-adapters/lowcode-application-catalog",
-        "jsdoc": "@module app:lowcode/lowcode-application-catalog\n职责：从正式目录场景配置装配应用目录和导航根 DataView。\n边界：查询字段、分页和排序由仓内场景 DataView 声明；正式应用与导航数据仍由 SPARK data 查询。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": []
-      }
-    },
-    "src/platform-adapters/lowcode-application-entry.ts": {
-      "file": "files/src/platform-adapters/lowcode-application-entry.ts.json",
-      "module": {
-        "name": "app:platform-adapters/lowcode-application-entry",
-        "sourcePath": "src/platform-adapters/lowcode-application-entry.ts",
-        "sourceFile": "src/platform-adapters/lowcode-application-entry.ts",
-        "packageName": "app",
-        "modulePath": "platform-adapters/lowcode-application-entry",
-        "jsdoc": "@module app:lowcode/lowcode-application-entry\n职责：选择应用或回到目录，并登记正式目录 DataView 读取器。\n边界：登记只发生一次；目录模块被测试替换时，读取器就是替换后的函数。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": []
-      }
-    },
     "src/platform-adapters/lowcode-http.ts": {
       "file": "files/src/platform-adapters/lowcode-http.ts.json",
       "module": {
@@ -16091,45 +16132,45 @@
         ]
       }
     },
-    "src/platform-adapters/lowcode-navigation.ts": {
-      "file": "files/src/platform-adapters/lowcode-navigation.ts.json",
+    "src/platform-adapters/page-delivery/file-transport.ts": {
+      "file": "files/src/platform-adapters/page-delivery/file-transport.ts.json",
       "module": {
-        "name": "app:platform-adapters/lowcode-navigation",
-        "sourcePath": "src/platform-adapters/lowcode-navigation.ts",
-        "sourceFile": "src/platform-adapters/lowcode-navigation.ts",
+        "name": "app:platform-adapters/page-delivery/file-transport",
+        "sourcePath": "src/platform-adapters/page-delivery/file-transport.ts",
+        "sourceFile": "src/platform-adapters/page-delivery/file-transport.ts",
         "packageName": "app",
-        "modulePath": "platform-adapters/lowcode-navigation",
-        "jsdoc": "@module app:lowcode/lowcode-navigation\n职责：把正式蓝图记录与授权菜单装配为运行导航，并核对发布 proof。\n边界：授权结果只经 DataView；导航不直接读取 wire。",
+        "modulePath": "platform-adapters/page-delivery/file-transport",
+        "jsdoc": "@module app:lowcode/page-delivery/file-transport\n职责：在已选项目的正式文件范围内提供工具文件的基础传输。",
         "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/platform-adapters/page-delivery/page-tool-file-dataview.ts": {
+      "file": "files/src/platform-adapters/page-delivery/page-tool-file-dataview.ts.json",
+      "module": {
+        "name": "app:platform-adapters/page-delivery/page-tool-file-dataview",
+        "sourcePath": "src/platform-adapters/page-delivery/page-tool-file-dataview.ts",
+        "sourceFile": "src/platform-adapters/page-delivery/page-tool-file-dataview.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/page-delivery/page-tool-file-dataview",
+        "jsdoc": "@module app:lowcode/page-delivery/page-tool-file-dataview\n职责：将正式 ProjectToolFile DataTable 绑定到工作文件存储适配器。\n边界：只提供 SPARK data 的 FileResource 适配，不提供页面级读写或保存入口。",
+        "jsdocSource": "leading-jsdoc",
         "symbols": [
-          "LowcodeRuntimeNavigationAssemblyInput"
+          "PageToolFileBindingScope",
+          "PagePublicationFileName",
+          "PendingPageToolFileTarget"
         ]
       }
     },
-    "src/platform-adapters/lowcode-page-files.ts": {
-      "file": "files/src/platform-adapters/lowcode-page-files.ts.json",
+    "src/platform-adapters/page-delivery/page-tool-file-operations.ts": {
+      "file": "files/src/platform-adapters/page-delivery/page-tool-file-operations.ts.json",
       "module": {
-        "name": "app:platform-adapters/lowcode-page-files",
-        "sourcePath": "src/platform-adapters/lowcode-page-files.ts",
-        "sourceFile": "src/platform-adapters/lowcode-page-files.ts",
+        "name": "app:platform-adapters/page-delivery/page-tool-file-operations",
+        "sourcePath": "src/platform-adapters/page-delivery/page-tool-file-operations.ts",
+        "sourceFile": "src/platform-adapters/page-delivery/page-tool-file-operations.ts",
         "packageName": "app",
-        "modulePath": "platform-adapters/lowcode-page-files",
-        "jsdoc": "@module app:lowcode/lowcode-page-files\n职责：工具文件、发布清单与项目工作区网关。\n边界：文件确认不等于发布；运行时仍核对当前请求 scope。",
-        "jsdocSource": "source-file-jsdoc",
-        "symbols": [
-          "LowcodeProjectGateways"
-        ]
-      }
-    },
-    "src/platform-adapters/page-tool-file-operations.ts": {
-      "file": "files/src/platform-adapters/page-tool-file-operations.ts.json",
-      "module": {
-        "name": "app:platform-adapters/page-tool-file-operations",
-        "sourcePath": "src/platform-adapters/page-tool-file-operations.ts",
-        "sourceFile": "src/platform-adapters/page-tool-file-operations.ts",
-        "packageName": "app",
-        "modulePath": "platform-adapters/page-tool-file-operations",
-        "jsdoc": "app 的 platform-adapters/page-tool-file-operations 模块。\n导出 DtsTypeDeclarationModel symbol: PageFileOperationScope, PageToolFileCreation（共 2 个 symbol）。",
+        "modulePath": "platform-adapters/page-delivery/page-tool-file-operations",
+        "jsdoc": "app 的 platform-adapters/page-delivery/page-tool-file-operations 模块。\n导出 DtsTypeDeclarationModel symbol: PageFileOperationScope, PageToolFileCreation（共 2 个 symbol）。",
         "jsdocSource": "inferred",
         "symbols": [
           "PageFileOperationScope",
@@ -16137,15 +16178,15 @@
         ]
       }
     },
-    "src/platform-adapters/page-tool-publication.ts": {
-      "file": "files/src/platform-adapters/page-tool-publication.ts.json",
+    "src/platform-adapters/page-delivery/page-tool-publication.ts": {
+      "file": "files/src/platform-adapters/page-delivery/page-tool-publication.ts.json",
       "module": {
-        "name": "app:platform-adapters/page-tool-publication",
-        "sourcePath": "src/platform-adapters/page-tool-publication.ts",
-        "sourceFile": "src/platform-adapters/page-tool-publication.ts",
+        "name": "app:platform-adapters/page-delivery/page-tool-publication",
+        "sourcePath": "src/platform-adapters/page-delivery/page-tool-publication.ts",
+        "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
         "packageName": "app",
-        "modulePath": "platform-adapters/page-tool-publication",
-        "jsdoc": "@module app:lowcode/page-tool-publication\n职责：在原浏览器保存三文件发布的恢复定位，跨工作区重开时按原节点和版本核对。\n边界：仅记录摘要、编号和已接纳回执的进度。文件内容、正式指针和数据权限均由原 DataView 读取。",
+        "modulePath": "platform-adapters/page-delivery/page-tool-publication",
+        "jsdoc": "@module app:lowcode/page-delivery/page-tool-publication\n职责：在原浏览器保存三文件发布的恢复定位，跨工作区重开时按原节点和版本核对。\n边界：仅记录摘要、编号和已接纳回执的进度。文件内容、正式指针和数据权限均由原 DataView 读取。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
           "PageToolPublicationIntent",
@@ -16156,6 +16197,19 @@
           "PageToolPublicationManifest",
           "PageToolPublication"
         ]
+      }
+    },
+    "src/platform-adapters/page-delivery/runtime-read.ts": {
+      "file": "files/src/platform-adapters/page-delivery/runtime-read.ts.json",
+      "module": {
+        "name": "app:platform-adapters/page-delivery/runtime-read",
+        "sourcePath": "src/platform-adapters/page-delivery/runtime-read.ts",
+        "sourceFile": "src/platform-adapters/page-delivery/runtime-read.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/page-delivery/runtime-read",
+        "jsdoc": "@module app:lowcode/page-delivery/runtime-read\n职责：在正式页面实例范围内读取工具文件与已发布证明。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
       }
     },
     "src/platform-adapters/project/blueprint-child-node.ts": {
@@ -16257,6 +16311,19 @@
         ]
       }
     },
+    "src/platform-adapters/project/blueprint-record-tree.ts": {
+      "file": "files/src/platform-adapters/project/blueprint-record-tree.ts.json",
+      "module": {
+        "name": "app:platform-adapters/project/blueprint-record-tree",
+        "sourcePath": "src/platform-adapters/project/blueprint-record-tree.ts",
+        "sourceFile": "src/platform-adapters/project/blueprint-record-tree.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/project/blueprint-record-tree",
+        "jsdoc": "@module app:lowcode/project/blueprint-record-tree\n职责：从正式蓝图记录投影工作区树，并复用根与排序规则。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
     "src/platform-adapters/project/blueprint-workspace-dataview.ts": {
       "file": "files/src/platform-adapters/project/blueprint-workspace-dataview.ts.json",
       "module": {
@@ -16265,27 +16332,196 @@
         "sourceFile": "src/platform-adapters/project/blueprint-workspace-dataview.ts",
         "packageName": "app",
         "modulePath": "platform-adapters/project/blueprint-workspace-dataview",
-        "jsdoc": "@module app:lowcode/project/blueprint-workspace-dataview\n职责：通过当前项目的蓝图 DataView 统一查询、编辑覆盖、取消和 DataSet 保存，并提供同源树投影。\n蓝图 DataView owner 租约只由本类签发。\n边界：项目蓝图绑定正式 Base_NavigationInfo；不复制业务草稿。页面运行时不进入本类主体。\n字段读写只依据当前 DataView 查询结果，不将仓内只读资源解释为数据库权限。",
-        "jsdocSource": "source-file-jsdoc",
+        "jsdoc": "@module app:lowcode/project/blueprint-workspace-dataview\n职责：通过当前项目的蓝图 DataView 统一查询、编辑覆盖、取消和 DataSet 保存，并提供同源树投影。\n蓝图 DataView owner 租约只由本类签发。\n边界：项目蓝图绑定正式 Base_NavigationInfo；不复制业务草稿。页面运行时不进入本类主体。\n字段读写只依据当前 DataView 查询结果，不将仓内只读资源解释为数据库权限。\n树读取、叶子删除与移动、模块新增、子节点新增、批量新增与保存回读分别由 `blueprint-workspace/` 下的协作者承担；\n本类持有共享状态（代次、选中节点、树已加载标记、未确认账本），协作者只经具名宿主读取，并各自独占本簇私有状态。",
+        "jsdocSource": "leading-jsdoc",
         "symbols": [
           "BlueprintWorkspaceDataView"
         ]
       }
     },
-    "src/platform-adapters/project/page-tool-file-dataview.ts": {
-      "file": "files/src/platform-adapters/project/page-tool-file-dataview.ts.json",
+    "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch.ts": {
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch.ts.json",
       "module": {
-        "name": "app:platform-adapters/project/page-tool-file-dataview",
-        "sourcePath": "src/platform-adapters/project/page-tool-file-dataview.ts",
-        "sourceFile": "src/platform-adapters/project/page-tool-file-dataview.ts",
+        "name": "app:platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch",
+        "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch.ts",
+        "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch.ts",
         "packageName": "app",
-        "modulePath": "platform-adapters/project/page-tool-file-dataview",
-        "jsdoc": "@module app:lowcode/project/page-tool-file-dataview\n职责：将正式 ProjectToolFile DataTable 绑定到工作文件存储适配器。\n边界：只提供 SPARK data 的 FileResource 适配，不提供页面级读写或保存入口。",
+        "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch",
+        "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-workspace-child-batch\n职责：多个叶节点新增、新增加更新的单批 DataSet 提交，以及未知/未应用/阻断回执的原批核验；独占原批命令快照 `#pendingChildBatch`。\n边界：只经同一蓝图 DataView 与 DataSet 保存；共享状态经 BlueprintChildBatchHost 与未确认账本读写；\nunknown 只核验原提交且不自动重发，not-applied 仅在原快照与权限未变时重放同一批，blocked 不放行任何重放。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
-          "PageToolFileBindingScope",
-          "PagePublicationFileName",
-          "PendingPageToolFileTarget"
+          "BlueprintChildBatchHost",
+          "BlueprintWorkspaceChildBatch"
+        ]
+      }
+    },
+    "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-nodes.ts": {
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-nodes.ts.json",
+      "module": {
+        "name": "app:platform-adapters/project/blueprint-workspace/blueprint-workspace-child-nodes",
+        "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-nodes.ts",
+        "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-nodes.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-workspace-child-nodes",
+        "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-workspace-child-nodes\n职责：在已存在父节点下新增单个子节点（含默认模块节点）、预检与未知回执恢复；独占单节点新增的待核验身份与回执阶段。\n边界：只经同一蓝图 DataView 新增并保存；共享状态经 BlueprintChildNodesHost 与未确认账本读写；未知回执只核验原新增，不创建第二条。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "BlueprintChildNodesHost",
+          "BlueprintWorkspaceChildNodes"
+        ]
+      }
+    },
+    "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt.ts": {
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt.ts.json",
+      "module": {
+        "name": "app:platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt",
+        "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt.ts",
+        "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt",
+        "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-workspace-child-receipt\n职责：声明子节点新增的未确认回执状态与批量新增/更新原命令的冻结快照形状。\n边界：只有类型，不持有状态；状态本身分别由单节点与批量协作者独占。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "BlueprintChildReceiptState",
+          "PendingChildCreateBatch"
+        ]
+      }
+    },
+    "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-host.ts": {
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-host.ts.json",
+      "module": {
+        "name": "app:platform-adapters/project/blueprint-workspace/blueprint-workspace-host",
+        "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-host.ts",
+        "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-host.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-workspace-host",
+        "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-workspace-host\n职责：声明蓝图工作区协作者从主类 BlueprintWorkspaceDataView 取得共享入口的窄宿主合同。\n边界：只暴露具名读取入口与逐项写入入口；不暴露 `#private` 字段本身，也不提供通用 setter。\n共享私有状态的写入各只有一个窄方法：advanceRevision、setTreeQueryLoaded、clearNodeId。\n原先经 `this.` 调用公开成员的路径（load、save、hasUnconfirmedSave 等）仍经宿主闭包调用该公开成员，覆盖与间谍保持有效。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "BlueprintWorkspaceHost"
+        ]
+      }
+    },
+    "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-leaf-commands.ts": {
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-leaf-commands.ts.json",
+      "module": {
+        "name": "app:platform-adapters/project/blueprint-workspace/blueprint-workspace-leaf-commands",
+        "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-leaf-commands.ts",
+        "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-leaf-commands.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-workspace-leaf-commands",
+        "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-workspace-leaf-commands\n职责：蓝图普通叶子的删除（保存并回读确认）与节点移动/重排（暂存与 AI 纯移动批次）；独占删除待核验目标的登记。\n边界：只经同一蓝图 DataView 与 DataSet 保存；共享状态经 BlueprintLeafCommandsHost 与未确认账本读写；已有删除待核验时只核验原目标，不创建第二次删除。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "BlueprintLeafDeleteCommand",
+          "BlueprintLeafCommandsHost",
+          "BlueprintWorkspaceLeafCommands"
+        ]
+      }
+    },
+    "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger.ts": {
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger.ts.json",
+      "module": {
+        "name": "app:platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger",
+        "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger.ts",
+        "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger",
+        "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-workspace-ledger\n职责：持有蓝图工作区一次原提交的未确认行身份、原字段快照与批量暂存阻断标记；由 BlueprintWorkspaceDataView 独占，并只交给声明过的协作者。\n边界：只维护状态，不判断提交是否已确认、不派发保存；字段为真私有，仅经下列窄方法读写。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "BlueprintLedgerRowId",
+          "BlueprintUnconfirmedLedger"
+        ]
+      }
+    },
+    "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-module-creation.ts": {
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-module-creation.ts.json",
+      "module": {
+        "name": "app:platform-adapters/project/blueprint-workspace/blueprint-workspace-module-creation",
+        "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-module-creation.ts",
+        "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-module-creation.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-workspace-module-creation",
+        "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-workspace-module-creation\n职责：未挂载根模块的新增与未知回执恢复，以及 AI 候选行的稳定身份分配、提交与已确认候选登记；独占根模块待核验身份与候选登记。\n边界：只经同一蓝图 DataView 新增并保存；共享状态经 BlueprintModuleCreationHost 与未确认账本读写；未知回执只核验原提交，不重复新增。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "BlueprintModuleCreationHost",
+          "BlueprintWorkspaceModuleCreation"
+        ]
+      }
+    },
+    "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-receipt.ts": {
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-receipt.ts.json",
+      "module": {
+        "name": "app:platform-adapters/project/blueprint-workspace/blueprint-workspace-receipt",
+        "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-receipt.ts",
+        "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-receipt.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-workspace-receipt",
+        "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-workspace-receipt\n职责：蓝图工作区保存回执的无状态核对——批次回执计数完整性与被明确拒绝的原保存日志丢弃。\n边界：不持有状态；只读回执与保存日志，唯一写入是丢弃“明确未应用”的原日志。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts": {
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts.json",
+      "module": {
+        "name": "app:platform-adapters/project/blueprint-workspace/blueprint-workspace-save",
+        "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts",
+        "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-workspace-save",
+        "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-workspace-save\n职责：已选节点与多节点编辑的 DataSet 保存、未确认提交的原请求核验与逐字段正式回读，以及已保存节点的只读读取与当前节点重读；\n独占“已收到回执但回读未完成”与“发布指针等待权威回执”两个标记。\n边界：只经同一蓝图 DataView 与 DataSet 保存；共享状态经 BlueprintSaveHost 与未确认账本读写；unknown 只核验原提交，不自动重发。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "SelectedNodeSaveProgress",
+          "BlueprintSaveHost",
+          "BlueprintWorkspaceSave"
+        ]
+      }
+    },
+    "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-shared.ts": {
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-shared.ts.json",
+      "module": {
+        "name": "app:platform-adapters/project/blueprint-workspace/blueprint-workspace-shared",
+        "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-shared.ts",
+        "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-shared.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-workspace-shared",
+        "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-workspace-shared\n职责：蓝图工作区主类与各协作者共用的正式模型常量与无状态判定。\n边界：不持有状态，不读写 DataView。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-tree-loader.ts": {
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-tree-loader.ts.json",
+      "module": {
+        "name": "app:platform-adapters/project/blueprint-workspace/blueprint-workspace-tree-loader",
+        "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-tree-loader.ts",
+        "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-tree-loader.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-workspace-tree-loader",
+        "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-workspace-tree-loader\n职责：蓝图项目树的完整/懒加载读取、按父节点增量装载、节点定位、数据空间影响范围与刷新；独占懒加载父节点登记与排队状态。\n边界：只经同一蓝图 DataView 读取；共享状态（代次、树已加载标记、选中节点）只经 BlueprintWorkspaceTreeHost 读写。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "BlueprintWorkspaceTreeHost",
+          "BlueprintWorkspaceTreeLoader"
+        ]
+      }
+    },
+    "src/platform-adapters/project/project-gateways.ts": {
+      "file": "files/src/platform-adapters/project/project-gateways.ts.json",
+      "module": {
+        "name": "app:platform-adapters/project/project-gateways",
+        "sourcePath": "src/platform-adapters/project/project-gateways.ts",
+        "sourceFile": "src/platform-adapters/project/project-gateways.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/project/project-gateways",
+        "jsdoc": "@module app:lowcode/project/project-gateways\n职责：装配项目工作区的蓝图、正式引用和场景文件与历史网关。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "LowcodeProjectGateways"
         ]
       }
     },
@@ -16303,6 +16539,19 @@
           "ProjectWorkspaceScope",
           "ShellNavRootListener"
         ]
+      }
+    },
+    "src/platform-adapters/project/scoped-file-read.ts": {
+      "file": "files/src/platform-adapters/project/scoped-file-read.ts.json",
+      "module": {
+        "name": "app:platform-adapters/project/scoped-file-read",
+        "sourcePath": "src/platform-adapters/project/scoped-file-read.ts",
+        "sourceFile": "src/platform-adapters/project/scoped-file-read.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/project/scoped-file-read",
+        "jsdoc": "@module app:lowcode/project/scoped-file-read\n职责：范围内文件读取在等待前后复核原请求身份。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
       }
     },
     "src/platform-adapters/resources/application/project-blueprint-document.ts": {
@@ -19158,15 +19407,15 @@
         "symbols": []
       }
     },
-    "src/platform-adapters/system-navigation.ts": {
-      "file": "files/src/platform-adapters/system-navigation.ts.json",
+    "src/platform-adapters/tenant/enterprise-catalog.ts": {
+      "file": "files/src/platform-adapters/tenant/enterprise-catalog.ts.json",
       "module": {
-        "name": "app:platform-adapters/system-navigation",
-        "sourcePath": "src/platform-adapters/system-navigation.ts",
-        "sourceFile": "src/platform-adapters/system-navigation.ts",
+        "name": "app:platform-adapters/tenant/enterprise-catalog",
+        "sourcePath": "src/platform-adapters/tenant/enterprise-catalog.ts",
+        "sourceFile": "src/platform-adapters/tenant/enterprise-catalog.ts",
         "packageName": "app",
-        "modulePath": "platform-adapters/system-navigation",
-        "jsdoc": "@module app:lowcode/system-navigation\n职责：由 Vue 系统页登记生成平台级、企业级菜单及每个应用末尾的“应用设计”分组。\n边界：只投影登记的页面身份与分组，不读取后端菜单授权；页面数据权限仍由各页查询结果决定。",
+        "modulePath": "platform-adapters/tenant/enterprise-catalog",
+        "jsdoc": "@module app:lowcode/tenant/enterprise-catalog\n职责：在无应用的认证目录中装配企业配置正式模型。",
         "jsdocSource": "leading-jsdoc",
         "symbols": []
       }
@@ -19495,21 +19744,6 @@
         "symbols": [
           "BlueprintOwnerRequestScope",
           "BlueprintOwnerSession"
-        ]
-      }
-    },
-    "src/services/project/enterprise-landing.ts": {
-      "file": "files/src/services/project/enterprise-landing.ts.json",
-      "module": {
-        "name": "app:services/project/enterprise-landing",
-        "sourcePath": "src/services/project/enterprise-landing.ts",
-        "sourceFile": "src/services/project/enterprise-landing.ts",
-        "packageName": "app",
-        "modulePath": "services/project/enterprise-landing",
-        "jsdoc": "@module app:services/project/enterprise-landing\n职责：按本企业 ent_config.defaultApplicationId 解析登录落点，并为应用目录提供设为/取消默认应用。\n边界：企业配置经入驻场景 tenantEnterprise 视图的 JSON 成员读写，只提交本企业行的 ent_config；\n默认应用须在当前可见应用目录中才进入；未设置、不可见或读取失败均提示后进入应用列表，不静默。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": [
-          "EnterpriseDefaultApplication"
         ]
       }
     },
@@ -21511,6 +21745,21 @@
           "DataBatchJobEvent",
           "DataChangeEvent",
           "AppSseConnectionLease"
+        ]
+      }
+    },
+    "src/services/tenant/enterprise-landing.ts": {
+      "file": "files/src/services/tenant/enterprise-landing.ts.json",
+      "module": {
+        "name": "app:services/tenant/enterprise-landing",
+        "sourcePath": "src/services/tenant/enterprise-landing.ts",
+        "sourceFile": "src/services/tenant/enterprise-landing.ts",
+        "packageName": "app",
+        "modulePath": "services/tenant/enterprise-landing",
+        "jsdoc": "@module app:services/tenant/enterprise-landing\n职责：按本企业 ent_config.defaultApplicationId 解析登录落点，并为应用目录提供设为/取消默认应用。\n边界：企业配置经入驻场景 tenantEnterprise 视图的 JSON 成员读写，只提交本企业行的 ent_config；\n默认应用须在当前可见应用目录中才进入；未设置、不可见或读取失败均提示后进入应用列表，不静默。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "EnterpriseDefaultApplication"
         ]
       }
     },
@@ -24441,6 +24690,174 @@
         "symbols": []
       }
     },
+    "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-file-model.ts": {
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-file-model.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-file-model",
+        "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-file-model.ts",
+        "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-file-model.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/data-set-management/design/ui/use-data-set-design-file-model",
+        "jsdoc": "@module app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-file-model\n职责：文件资源模型的新增绑定、当前文件上下文、模型配置保存/核验/放弃与字段/数据视图分区选择。\n边界：新增与保存只经元数据 DataSet/DataView 的 saveChanges 与精确回读；回执缺失或仅部分确认按失败呈现，不跨来源回滚。\nAI用途：文件模型新增、保存未确认或回读失败提示异常时从这里入手。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "DataSetDesignFileModelOptions",
+          "DataSetDesignFileModel"
+        ]
+      }
+    },
+    "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-graph.ts": {
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-graph.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-graph",
+        "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-graph.ts",
+        "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-graph.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/data-set-management/design/ui/use-data-set-design-graph",
+        "jsdoc": "@module app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-graph\n职责：关系画布的绑定投影、当前选择、连线新建/打开、删除入口与工具栏，以及 API 信息复制。\n边界：画布节点与关系来自元数据 DataView；连线新建只写原生关系定义视图草稿，失败时撤回本次草稿；不直连 HTTP。\nAI用途：画布节点缺失、连线无法新建、删除按钮禁用或工具栏行为异常时从这里入手。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "DataSetDesignGraphEditors",
+          "DataSetDesignGraphOptions",
+          "DataSetDesignGraph"
+        ]
+      }
+    },
+    "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-hierarchy.ts": {
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-hierarchy.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-hierarchy",
+        "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-hierarchy.ts",
+        "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-hierarchy.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/data-set-management/design/ui/use-data-set-design-hierarchy",
+        "jsdoc": "@module app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-hierarchy\n职责：把已授权的元数据视图投影为设计层次树、未归类记录、导航视图行与定义状态提示。\n边界：只读投影；定义、编辑与保存仍在原元数据视图；记录序号只定位本次读取，不是正式身份。\nAI用途：目录树缺项、未归类提示或定义状态文案异常时从这里入手。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "DataSetDesignCell",
+          "DataSetDesignNode",
+          "DataSetDesignHierarchyOptions",
+          "DataSetDesignHierarchy"
+        ]
+      }
+    },
+    "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-history.ts": {
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-history.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-history",
+        "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-history.ts",
+        "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-history.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/data-set-management/design/ui/use-data-set-design-history",
+        "jsdoc": "@module app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-history\n职责：空间级场景历史的定义草稿恢复、保存、撤销/重做与草稿脏判定。\n边界：历史文档与保存仍走元数据 DataSet/DataView；本簇不直连 HTTP，不复制历史快照。\nAI用途：排查历史面板恢复、保存回读或“草稿未处理”阻断时从这里入手。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "DataSetDesignHistoryOptions",
+          "DataSetDesignHistory"
+        ]
+      }
+    },
+    "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-layout.ts": {
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-layout.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-layout",
+        "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-layout.ts",
+        "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-layout.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/data-set-management/design/ui/use-data-set-design-layout",
+        "jsdoc": "@module app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-layout\n职责：关系画布的本地布局编辑：未绑定节点/连线、拖动与对齐、布局保存/核验/预览/采用、重建预览与新建模型后的节点绑定。\n边界：布局状态由 DataSpaceLayoutEdit 持有；本簇只转发动作并呈现错误，不自行提交布局文件，也不决定模型保存。\nAI用途：画布拖动、布局保存未确认、重建预览或新建模型后位置未落盘时从这里入手。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "DataSetDesignLayoutOptions",
+          "DataSetDesignLayout"
+        ]
+      }
+    },
+    "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts": {
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace",
+        "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts",
+        "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace",
+        "jsdoc": "@module app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace\n职责：模型工作区：当前模型/视图/字段上下文、分区切换、保存与预览工具栏、模型与字段删除入口及定义详情投影。\n边界：上下文从层次选择与元数据视图只读推导；保存由各子编辑器自身的 owner 执行，此处只转发当前分区的保存动作。\nAI用途：模型分区切换、工具栏保存按钮禁用原因或删除入口异常时从这里入手。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "DataSetDesignSavableHandle",
+          "DataSetDesignModelEditorHandle",
+          "DataSetDesignModelFieldsHandle",
+          "DataSetDesignTableConfigurationHandle",
+          "DataSetDesignWorkspaceEditors",
+          "DataSetDesignModelWorkspaceOptions",
+          "DataSetDesignModelWorkspace"
+        ]
+      }
+    },
+    "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-parameters.ts": {
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-parameters.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-parameters",
+        "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-parameters.ts",
+        "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-parameters.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/data-set-management/design/ui/use-data-set-design-parameters",
+        "jsdoc": "@module app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-parameters\n职责：输入参数设置窗口、运行 Plan 状态与续发布，以及参数引用检查。\n边界：参数保存、重读与引用检查均经设计会话/元数据视图；本簇只组织窗口状态与结果呈现，未知提交不自动重发。\nAI用途：输入参数保存/核验提示、运行 Plan 状态条或参数窗口无法关闭时从这里入手。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "DataSetDesignParametersOptions",
+          "DataSetDesignParameters"
+        ]
+      }
+    },
+    "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-pending.ts": {
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-pending.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-pending",
+        "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-pending.ts",
+        "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-pending.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/data-set-management/design/ui/use-data-set-design-pending",
+        "jsdoc": "@module app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-pending\n职责：汇总设计页各编辑簇、元数据视图与输入参数的待处理/未确认状态。\n边界：只读判定；不决定保存、不替代各 DataView 的 dirty/pending 来源；会话已释放时按释放语义放行。\nAI用途：关闭保护、切换阻断与“请先处理本地修改”提示的统一判定入口。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "DataSetDesignPendingOptions",
+          "DataSetDesignPending"
+        ]
+      }
+    },
+    "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-selection.ts": {
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-selection.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-selection",
+        "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-selection.ts",
+        "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-selection.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/data-set-management/design/ui/use-data-set-design-selection",
+        "jsdoc": "@module app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-selection\n职责：设计层次的选择与定义窗口：切换前的未处理阻断、按需读取定义视图、打开/关闭定义窗口与当前选中节点。\n边界：选择只寻址；不授予权限，不把层次节点当正式身份；读取失败呈现为错误而非空结果。\nAI用途：目录点击无反应、“请先处理…再切换定义”提示或定义窗口无法关闭时从这里入手。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "DataSetDesignSelectionOptions",
+          "DataSetDesignSelection"
+        ]
+      }
+    },
+    "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-state.ts": {
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-state.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-state",
+        "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-state.ts",
+        "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-state.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/data-set-management/design/ui/use-data-set-design-state",
+        "jsdoc": "@module app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-state\n职责：数据空间设计页的共享页面状态（ref、选择、待处理标志与视图读取入口），供各簇组合函数显式接收。\n边界：只持有本次页面实例的 UI 状态与只读投影；不读取数据、不保存，也不创建全局单例。\nAI用途：新增设计页状态时先判断是否被多个簇共用；仅单簇使用的状态留在该簇内。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "DataSetDesignStateOptions",
+          "DataSetDesignState"
+        ]
+      }
+    },
     "src/views/features/data-platform/data-set-management/design/views/DataSpaceViewEditor.props.ts": {
       "file": "files/src/views/features/data-platform/data-set-management/design/views/DataSpaceViewEditor.props.ts.json",
       "module": {
@@ -24642,6 +25059,216 @@
         "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/table-relation-dialog\n职责：表关系窄编辑工作区；所有字段均绑定原 Base_TblRln DataView。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": []
+      }
+    },
+    "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-action.ts": {
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-action.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-action",
+        "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-action.ts",
+        "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-action.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-action",
+        "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-action\n职责：目录页单次操作的统一包装：忙碌互斥、操作代次校验、错误与成功提示、完成后使 revision 失效。\n边界：只包装调用方传入的操作；不决定保存语义、不重试、不吞掉迟到结果之外的错误；换空间或换库后丢弃旧操作的提示。\nAI用途：按钮点击无反应（忙碌/未就绪）、成功提示不出现或错误提示串到新目录时从这里入手。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "TableAndViewActionOptions",
+          "TableAndViewAction"
+        ]
+      }
+    },
+    "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts": {
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design",
+        "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
+        "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design",
+        "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design\n职责：表/视图设计对话框：字段设计保存与元数据同步、关闭设计窗口、应用选择确认，以及表工作流设计子窗口的选择、打开与关闭保护。\n边界：保存经 databaseCatalogDesignSavePending（正式 DataView 提交，结果由其回执表达）；工作流编辑器有未提交/忙碌/未确认状态时不得关闭；关系会话或工作流窗口打开期间不关闭表设计。\nAI用途：设计保存无反应、同步元数据报“请先选择…”、工作流设计窗口关不掉或应用选择未写入视图时从这里入手。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "TableAndViewDesignEditors",
+          "TableAndViewDesignOptions",
+          "TableAndViewDesign"
+        ]
+      }
+    },
+    "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts": {
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys",
+        "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
+        "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys",
+        "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys\n职责：表和视图管理页各标准组件消费的 DataView 绑定键与列表过滤配置。\n边界：键只由当前数据空间 ID 与命名视图是否已装配推导；不读取数据、不授予权限，也不把键当正式行身份。\nAI用途：组件提示找不到 DataView、键与场景不一致或过滤条件缺失时从这里入手。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "TableAndViewKeysOptions",
+          "TableAndViewKeys"
+        ]
+      }
+    },
+    "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-objects.ts": {
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-objects.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-objects",
+        "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-objects.ts",
+        "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-objects.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-objects",
+        "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-objects\n职责：单个表/视图对象的新增登记、复制与删除：新增表草稿的开始/取消/保存、未登记物理表名提示、复制表对话框与删除确认。\n边界：保存、复制与删除均经 platform-adapters 的正式 DataView 操作；删除成功后清除选择并刷新字段，失败保留确认框与错误；不自行判定删除许可。\nAI用途：新增表保存无反应、复制对话框状态异常或删除确认后目录未更新时从这里入手。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "TableAndViewObjectsOptions",
+          "TableAndViewObjects"
+        ]
+      }
+    },
+    "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts": {
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection",
+        "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
+        "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection",
+        "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection\n职责：目录页的只读投影：当前选择与展示名、各视图加载错误、对话框门控、字段网格、预览列、注册批次状态与设计保存可用性。\n边界：全部由 DataView 当前状态派生并随 revision 失效；不写状态、不判定权限（动作许可来自原查询 owner），读取失败原样呈现。\nAI用途：按钮禁用、选择标签为空、错误条不出现或设计提示列出“未装配”时从这里入手。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "TableAndViewProjectionOptions",
+          "TableAndViewProjection"
+        ]
+      }
+    },
+    "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-refresh.ts": {
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-refresh.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-refresh",
+        "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-refresh.ts",
+        "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-refresh.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-refresh",
+        "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-refresh\n职责：目录页各命名 DataView 的刷新入口：子目录（表/视图）、字段、表关系、表工作流、表/视图数据预览与设计页字段刷新。\n边界：只调用正式 DataView/platform-adapters 刷新与读取能力；读取失败抛出原错误而不显示为空结果；预览失败仅呈现固定提示并清空预览行。\nAI用途：刷新后列表为空/不更新、预览提示“加载数据预览失败”或“请先选择物理表”时从这里入手。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "TableAndViewRefreshOptions",
+          "TableAndViewRefresh"
+        ]
+      }
+    },
+    "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-register.ts": {
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-register.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-register",
+        "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-register.ts",
+        "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-register.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-register",
+        "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-register\n职责：未登记物理表/视图的批量注册：打开批次、读取未注册名单、提交注册命令、核验未知结果、取消未提交项与关闭对话框。\n边界：命令、选项与进度均经正式 DataView/平台适配；提交后只在仍是同一目录、数据库、类型与操作代次时刷新并关闭；未知结果只核验原命令，不自动重发。\nAI用途：注册对话框打不开/关不掉、注册后列表未刷新、提示“本批命令尚未完成”或核验按钮行为异常时从这里入手。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "TableAndViewRegisterOptions",
+          "TableAndViewRegister"
+        ]
+      }
+    },
+    "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-expression.ts": {
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-expression.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-expression",
+        "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-expression.ts",
+        "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-expression.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-expression",
+        "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-expression\n职责：关系编辑对话框的表达式目录：端点字段列、关联字段候选、读取代次、加载/错误/警告状态，以及端点签名变化后的重新读取。\n边界：只读正式关系端点字段命名视图；端点或会话变化后丢弃迟到结果，权限受限、字段缺失或类型未映射时保留原表达式并呈现原因，不自动改写。\nAI用途：表达式编辑器无候选字段、提示“原关系表达式保留”或切换端点后候选未刷新时从这里入手。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "TableAndViewRelationExpressionOptions",
+          "TableAndViewRelationExpression"
+        ]
+      }
+    },
+    "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts": {
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation",
+        "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
+        "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation",
+        "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation\n职责：表关系保存前的预检：编辑会话与目标一致性、校验快照比对、端点与物理字段的正式目录读取、原关系表达式的字段引用核对。\n边界：预检只读正式命名视图并以快照比对发现目标漂移；任何不一致、缺失、不可读或迟到返回都抛出明确错误，保留当前草稿，不自动修正或重发。\nAI用途：保存关系时报“关系端点…已变化/不一致/不可读”、表达式被判定无法安全编辑或预检期间目标切换时从这里入手。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "TableAndViewRelationValidationOptions",
+          "TableAndViewRelationValidation"
+        ]
+      }
+    },
+    "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation.ts": {
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation",
+        "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation.ts",
+        "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation",
+        "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation\n职责：表设计中的表关系编辑会话：对端候选读取、新增/编辑入口、对端与主从端点切换、取消、保存与删除选中关系。\n边界：只经 platform-adapters 的关系 DataView 操作；保存先预检再 saveChanges，目标在中途变化时释放会话并明确报错，不自动重发或改写新目标；结果以 success 与回读为准。\nAI用途：关系对话框无法打开/保存、提示“关系…目标已变化”或保存后关系列表未更新时从这里入手。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "TableAndViewRelationOptions",
+          "TableAndViewRelation"
+        ]
+      }
+    },
+    "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts": {
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection",
+        "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
+        "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection",
+        "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection\n职责：目录页的行选择：切换数据库/表/视图/应用/关系前的可替换性校验、选择写入 DataView、选择代次与随后的字段/关系刷新。\n边界：选择只寻址当前已加载行（按原行身份比较）；不授予权限、不改写行键；表关系编辑期间或有未提交变更时取消切换并呈现原因。\nAI用途：点击行无反应、提示“表关系编辑期间不能切换…”、选择后字段不刷新或迟到结果覆盖新选择时从这里入手。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "TableAndViewSelectionOptions",
+          "TableAndViewSelection"
+        ]
+      }
+    },
+    "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts": {
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state",
+        "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
+        "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state",
+        "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state\n职责：表和视图管理页的共享页面状态（DataSet 与各命名 DataView 句柄、对话框开关、忙碌/错误/提示与操作代次），供各簇组合函数显式接收。\n边界：只持有本次页面实例的 UI 状态；不读取目录、不保存，也不创建全局单例；页面级重新打开代次与存活标志留在页面。\nAI用途：新增页面状态时先判断是否被多个簇共用；仅单簇使用的状态留在该簇内。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "TableAndViewObjectKind",
+          "TableAndViewStateOptions",
+          "TableAndViewState"
+        ]
+      }
+    },
+    "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts": {
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars",
+        "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
+        "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars",
+        "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars\n职责：目录页各标准表格/对话框的工具栏声明：库/表/视图/字段列表、表关系、表工作流、视图预览、应用选项与设计字段工具栏。\n边界：只声明按钮与禁用条件并把点击委托给前序簇的操作；禁用条件来自忙碌、选择与原查询 owner 的动作状态，不在此推导权限或保存语义。\nAI用途：按钮缺失/禁用不符预期或点击后走错操作时从这里入手。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "TableAndViewToolbarsOptions",
+          "TableAndViewToolbars"
+        ]
       }
     },
     "src/views/features/data-platform/database-management/table-and-view/ui/view-design-dialog.vue": {
@@ -27480,8 +28107,8 @@
       "file": "files/src/views/features/application/application-manager/model/application-manager-model.ts.json"
     },
     "ApplicationPathScope": {
-      "sourcePath": "src/platform-adapters/application-scope.ts",
-      "file": "files/src/platform-adapters/application-scope.ts.json"
+      "sourcePath": "src/platform-adapters/application-access/application-scope.ts",
+      "file": "files/src/platform-adapters/application-access/application-scope.ts.json"
     },
     "AppLoggerApi": {
       "sourcePath": "packages/spark-app/src/logger/index.ts",
@@ -27707,6 +28334,10 @@
       "sourcePath": "src/views/features/application/application-function-management/ui/application-function-page-contract.ts",
       "file": "files/src/views/features/application/application-function-management/ui/application-function-page-contract.ts.json"
     },
+    "BlueprintChildBatchHost": {
+      "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch.ts",
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch.ts.json"
+    },
     "BlueprintChildNodeCreate": {
       "sourcePath": "src/platform-adapters/project/blueprint-child-node.ts",
       "file": "files/src/platform-adapters/project/blueprint-child-node.ts.json"
@@ -27715,6 +28346,14 @@
       "sourcePath": "src/platform-adapters/project/blueprint-child-node.ts",
       "file": "files/src/platform-adapters/project/blueprint-child-node.ts.json"
     },
+    "BlueprintChildNodesHost": {
+      "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-nodes.ts",
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-nodes.ts.json"
+    },
+    "BlueprintChildReceiptState": {
+      "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt.ts",
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt.ts.json"
+    },
     "BlueprintDataSpaceImpact": {
       "sourcePath": "src/platform-adapters/project/blueprint-data-space-impact.ts",
       "file": "files/src/platform-adapters/project/blueprint-data-space-impact.ts.json"
@@ -27722,6 +28361,14 @@
     "BlueprintDesktopInput": {
       "sourcePath": "src/views/features/application/application-function-management/ui/blueprint-navigation/use-blueprint-desktop.ts",
       "file": "files/src/views/features/application/application-function-management/ui/blueprint-navigation/use-blueprint-desktop.ts.json"
+    },
+    "BlueprintLeafCommandsHost": {
+      "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-leaf-commands.ts",
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-leaf-commands.ts.json"
+    },
+    "BlueprintLeafDeleteCommand": {
+      "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-leaf-commands.ts",
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-leaf-commands.ts.json"
     },
     "BlueprintLeafMoveBatchCommand": {
       "sourcePath": "src/platform-adapters/project/blueprint-leaf-move.ts",
@@ -27735,9 +28382,17 @@
       "sourcePath": "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-shared.ts",
       "file": "files/src/views/features/application/application-function-management/ui/blueprint-state/dev-state-shared.ts.json"
     },
+    "BlueprintLedgerRowId": {
+      "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger.ts",
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger.ts.json"
+    },
     "BlueprintModuleCreateCandidate": {
       "sourcePath": "src/platform-adapters/project/blueprint-module-candidate.ts",
       "file": "files/src/platform-adapters/project/blueprint-module-candidate.ts.json"
+    },
+    "BlueprintModuleCreationHost": {
+      "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-module-creation.ts",
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-module-creation.ts.json"
     },
     "BlueprintNavHostInput": {
       "sourcePath": "src/views/features/application/application-function-management/ui/blueprint-navigation/use-blueprint-nav-host.ts",
@@ -27811,17 +28466,57 @@
       "sourcePath": "src/services/project-planning/project-planning-agent-workflow-binding.ts",
       "file": "files/src/services/project-planning/project-planning-agent-workflow-binding.ts.json"
     },
+    "BlueprintSaveHost": {
+      "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts",
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts.json"
+    },
     "BlueprintTreeContext": {
       "sourcePath": "src/views/features/application/application-function-management/ui/use-application-function-page.ts",
       "file": "files/src/views/features/application/application-function-management/ui/use-application-function-page.ts.json"
+    },
+    "BlueprintUnconfirmedLedger": {
+      "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger.ts",
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger.ts.json"
     },
     "BlueprintVerifyNode": {
       "sourcePath": "src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify.ts",
       "file": "files/src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify.ts.json"
     },
+    "BlueprintWorkspaceChildBatch": {
+      "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch.ts",
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch.ts.json"
+    },
+    "BlueprintWorkspaceChildNodes": {
+      "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-nodes.ts",
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-nodes.ts.json"
+    },
     "BlueprintWorkspaceDataView": {
       "sourcePath": "src/platform-adapters/project/blueprint-workspace-dataview.ts",
       "file": "files/src/platform-adapters/project/blueprint-workspace-dataview.ts.json"
+    },
+    "BlueprintWorkspaceHost": {
+      "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-host.ts",
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-host.ts.json"
+    },
+    "BlueprintWorkspaceLeafCommands": {
+      "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-leaf-commands.ts",
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-leaf-commands.ts.json"
+    },
+    "BlueprintWorkspaceModuleCreation": {
+      "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-module-creation.ts",
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-module-creation.ts.json"
+    },
+    "BlueprintWorkspaceSave": {
+      "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts",
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts.json"
+    },
+    "BlueprintWorkspaceTreeHost": {
+      "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-tree-loader.ts",
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-tree-loader.ts.json"
+    },
+    "BlueprintWorkspaceTreeLoader": {
+      "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-tree-loader.ts",
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-tree-loader.ts.json"
     },
     "BooleanSchemaOptions": {
       "sourcePath": "packages/spark-json-document/src/schema/schema-helpers.ts",
@@ -29094,6 +29789,118 @@
     "DataSetCrudToolViewSelectorParams": {
       "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
       "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+    },
+    "DataSetDesignCell": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-hierarchy.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-hierarchy.ts.json"
+    },
+    "DataSetDesignFileModel": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-file-model.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-file-model.ts.json"
+    },
+    "DataSetDesignFileModelOptions": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-file-model.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-file-model.ts.json"
+    },
+    "DataSetDesignGraph": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-graph.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-graph.ts.json"
+    },
+    "DataSetDesignGraphEditors": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-graph.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-graph.ts.json"
+    },
+    "DataSetDesignGraphOptions": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-graph.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-graph.ts.json"
+    },
+    "DataSetDesignHierarchy": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-hierarchy.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-hierarchy.ts.json"
+    },
+    "DataSetDesignHierarchyOptions": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-hierarchy.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-hierarchy.ts.json"
+    },
+    "DataSetDesignHistory": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-history.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-history.ts.json"
+    },
+    "DataSetDesignHistoryOptions": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-history.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-history.ts.json"
+    },
+    "DataSetDesignLayout": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-layout.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-layout.ts.json"
+    },
+    "DataSetDesignLayoutOptions": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-layout.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-layout.ts.json"
+    },
+    "DataSetDesignModelEditorHandle": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts.json"
+    },
+    "DataSetDesignModelFieldsHandle": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts.json"
+    },
+    "DataSetDesignModelWorkspace": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts.json"
+    },
+    "DataSetDesignModelWorkspaceOptions": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts.json"
+    },
+    "DataSetDesignNode": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-hierarchy.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-hierarchy.ts.json"
+    },
+    "DataSetDesignParameters": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-parameters.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-parameters.ts.json"
+    },
+    "DataSetDesignParametersOptions": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-parameters.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-parameters.ts.json"
+    },
+    "DataSetDesignPending": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-pending.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-pending.ts.json"
+    },
+    "DataSetDesignPendingOptions": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-pending.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-pending.ts.json"
+    },
+    "DataSetDesignSavableHandle": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts.json"
+    },
+    "DataSetDesignSelection": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-selection.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-selection.ts.json"
+    },
+    "DataSetDesignSelectionOptions": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-selection.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-selection.ts.json"
+    },
+    "DataSetDesignState": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-state.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-state.ts.json"
+    },
+    "DataSetDesignStateOptions": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-state.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-state.ts.json"
+    },
+    "DataSetDesignTableConfigurationHandle": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts.json"
+    },
+    "DataSetDesignWorkspaceEditors": {
+      "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts",
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts.json"
     },
     "DataSetDiscardAndReloadOptions": {
       "sourcePath": "packages/spark-data/src/types/dataset-save-and-journal.ts",
@@ -30672,8 +31479,8 @@
       "file": "files/packages/spark-data/src/data-set-command/data-set-command-view.ts.json"
     },
     "EnterpriseDefaultApplication": {
-      "sourcePath": "src/services/project/enterprise-landing.ts",
-      "file": "files/src/services/project/enterprise-landing.ts.json"
+      "sourcePath": "src/services/tenant/enterprise-landing.ts",
+      "file": "files/src/services/tenant/enterprise-landing.ts.json"
     },
     "EnterpriseInitializationResource": {
       "sourcePath": "src/platform-adapters/api/platform/resources/system/enterprise-initialization-resource.ts",
@@ -32168,8 +32975,8 @@
       "file": "files/src/platform-adapters/lowcode-http.ts.json"
     },
     "LowcodeProjectGateways": {
-      "sourcePath": "src/platform-adapters/lowcode-page-files.ts",
-      "file": "files/src/platform-adapters/lowcode-page-files.ts.json"
+      "sourcePath": "src/platform-adapters/project/project-gateways.ts",
+      "file": "files/src/platform-adapters/project/project-gateways.ts.json"
     },
     "LowcodeRealtimeApi": {
       "sourcePath": "packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.ts",
@@ -32196,8 +33003,8 @@
       "file": "files/src/platform-adapters/api/platform/lowcode-platform-api.ts.json"
     },
     "LowcodeRuntimeNavigationAssemblyInput": {
-      "sourcePath": "src/platform-adapters/lowcode-navigation.ts",
-      "file": "files/src/platform-adapters/lowcode-navigation.ts.json"
+      "sourcePath": "src/platform-adapters/application-access/lowcode-navigation.ts",
+      "file": "files/src/platform-adapters/application-access/lowcode-navigation.ts.json"
     },
     "LowcodeSession": {
       "sourcePath": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
@@ -32872,8 +33679,8 @@
       "file": "files/packages/spark-project-model/src/page/page-file.ts.json"
     },
     "PageFileOperationScope": {
-      "sourcePath": "src/platform-adapters/page-tool-file-operations.ts",
-      "file": "files/src/platform-adapters/page-tool-file-operations.ts.json"
+      "sourcePath": "src/platform-adapters/page-delivery/page-tool-file-operations.ts",
+      "file": "files/src/platform-adapters/page-delivery/page-tool-file-operations.ts.json"
     },
     "PageFileReadCommand": {
       "sourcePath": "packages/spark-project-model/src/page/page-file.ts",
@@ -32904,8 +33711,8 @@
       "file": "files/backend-api-contracts/common.ts.json"
     },
     "PagePublicationFileName": {
-      "sourcePath": "src/platform-adapters/project/page-tool-file-dataview.ts",
-      "file": "files/src/platform-adapters/project/page-tool-file-dataview.ts.json"
+      "sourcePath": "src/platform-adapters/page-delivery/page-tool-file-dataview.ts",
+      "file": "files/src/platform-adapters/page-delivery/page-tool-file-dataview.ts.json"
     },
     "PageRoute": {
       "sourcePath": "packages/spark-component/src/runtime/script-context-types.ts",
@@ -32992,12 +33799,12 @@
       "file": "files/packages/spark-project-model/src/page/page-tool.ts.json"
     },
     "PageToolFileBindingScope": {
-      "sourcePath": "src/platform-adapters/project/page-tool-file-dataview.ts",
-      "file": "files/src/platform-adapters/project/page-tool-file-dataview.ts.json"
+      "sourcePath": "src/platform-adapters/page-delivery/page-tool-file-dataview.ts",
+      "file": "files/src/platform-adapters/page-delivery/page-tool-file-dataview.ts.json"
     },
     "PageToolFileCreation": {
-      "sourcePath": "src/platform-adapters/page-tool-file-operations.ts",
-      "file": "files/src/platform-adapters/page-tool-file-operations.ts.json"
+      "sourcePath": "src/platform-adapters/page-delivery/page-tool-file-operations.ts",
+      "file": "files/src/platform-adapters/page-delivery/page-tool-file-operations.ts.json"
     },
     "PageToolFileName": {
       "sourcePath": "packages/spark-project-model/src/page/page-file.ts",
@@ -33012,36 +33819,36 @@
       "file": "files/packages/spark-project-model/src/page/page-tool.ts.json"
     },
     "PageToolPublication": {
-      "sourcePath": "src/platform-adapters/page-tool-publication.ts",
-      "file": "files/src/platform-adapters/page-tool-publication.ts.json"
+      "sourcePath": "src/platform-adapters/page-delivery/page-tool-publication.ts",
+      "file": "files/src/platform-adapters/page-delivery/page-tool-publication.ts.json"
     },
     "PageToolPublicationDatasetSnapshot": {
-      "sourcePath": "src/platform-adapters/page-tool-publication.ts",
-      "file": "files/src/platform-adapters/page-tool-publication.ts.json"
+      "sourcePath": "src/platform-adapters/page-delivery/page-tool-publication.ts",
+      "file": "files/src/platform-adapters/page-delivery/page-tool-publication.ts.json"
     },
     "PageToolPublicationFileName": {
       "sourcePath": "packages/spark-project-model/src/page/page-tool-publication-version.ts",
       "file": "files/packages/spark-project-model/src/page/page-tool-publication-version.ts.json"
     },
     "PageToolPublicationFileSource": {
-      "sourcePath": "src/platform-adapters/page-tool-publication.ts",
-      "file": "files/src/platform-adapters/page-tool-publication.ts.json"
+      "sourcePath": "src/platform-adapters/page-delivery/page-tool-publication.ts",
+      "file": "files/src/platform-adapters/page-delivery/page-tool-publication.ts.json"
     },
     "PageToolPublicationIntent": {
-      "sourcePath": "src/platform-adapters/page-tool-publication.ts",
-      "file": "files/src/platform-adapters/page-tool-publication.ts.json"
+      "sourcePath": "src/platform-adapters/page-delivery/page-tool-publication.ts",
+      "file": "files/src/platform-adapters/page-delivery/page-tool-publication.ts.json"
     },
     "PageToolPublicationManifest": {
-      "sourcePath": "src/platform-adapters/page-tool-publication.ts",
-      "file": "files/src/platform-adapters/page-tool-publication.ts.json"
+      "sourcePath": "src/platform-adapters/page-delivery/page-tool-publication.ts",
+      "file": "files/src/platform-adapters/page-delivery/page-tool-publication.ts.json"
     },
     "PageToolPublicationPagedataSnapshot": {
-      "sourcePath": "src/platform-adapters/page-tool-publication.ts",
-      "file": "files/src/platform-adapters/page-tool-publication.ts.json"
+      "sourcePath": "src/platform-adapters/page-delivery/page-tool-publication.ts",
+      "file": "files/src/platform-adapters/page-delivery/page-tool-publication.ts.json"
     },
     "PageToolPublicationScenarioSource": {
-      "sourcePath": "src/platform-adapters/page-tool-publication.ts",
-      "file": "files/src/platform-adapters/page-tool-publication.ts.json"
+      "sourcePath": "src/platform-adapters/page-delivery/page-tool-publication.ts",
+      "file": "files/src/platform-adapters/page-delivery/page-tool-publication.ts.json"
     },
     "PageToolSaveOutcome": {
       "sourcePath": "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts",
@@ -33151,6 +33958,10 @@
       "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource.ts",
       "file": "files/src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource.ts.json"
     },
+    "PendingChildCreateBatch": {
+      "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt.ts",
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt.ts.json"
+    },
     "PendingChildPageCreate": {
       "sourcePath": "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-shared.ts",
       "file": "files/src/views/features/application/application-function-management/ui/blueprint-state/dev-state-shared.ts.json"
@@ -33168,8 +33979,8 @@
       "file": "files/src/views/features/application/application-function-management/ui/blueprint-state/dev-state-shared.ts.json"
     },
     "PendingPageToolFileTarget": {
-      "sourcePath": "src/platform-adapters/project/page-tool-file-dataview.ts",
-      "file": "files/src/platform-adapters/project/page-tool-file-dataview.ts.json"
+      "sourcePath": "src/platform-adapters/page-delivery/page-tool-file-dataview.ts",
+      "file": "files/src/platform-adapters/page-delivery/page-tool-file-dataview.ts.json"
     },
     "PermissionActionContext": {
       "sourcePath": "packages/spark-data/src/script-types.ts",
@@ -34619,6 +35430,10 @@
       "sourcePath": "packages/spark-component/src/runtime/script-context-types.ts",
       "file": "files/packages/spark-component/src/runtime/script-context-types.ts.json"
     },
+    "SelectedNodeSaveProgress": {
+      "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts",
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts.json"
+    },
     "SelectedRowsChangedContext": {
       "sourcePath": "packages/spark-component/src/components/containers/runtime/useDataViewEventBridge.ts",
       "file": "files/packages/spark-component/src/components/containers/runtime/useDataViewEventBridge.ts.json"
@@ -35318,6 +36133,118 @@
     "SystemScenarioResource": {
       "sourcePath": "src/registries/system-scenario-registry.ts",
       "file": "files/src/registries/system-scenario-registry.ts.json"
+    },
+    "TableAndViewAction": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-action.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-action.ts.json"
+    },
+    "TableAndViewActionOptions": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-action.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-action.ts.json"
+    },
+    "TableAndViewDesign": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts.json"
+    },
+    "TableAndViewDesignEditors": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts.json"
+    },
+    "TableAndViewDesignOptions": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts.json"
+    },
+    "TableAndViewKeys": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts.json"
+    },
+    "TableAndViewKeysOptions": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts.json"
+    },
+    "TableAndViewObjectKind": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts.json"
+    },
+    "TableAndViewObjects": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-objects.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-objects.ts.json"
+    },
+    "TableAndViewObjectsOptions": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-objects.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-objects.ts.json"
+    },
+    "TableAndViewProjection": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts.json"
+    },
+    "TableAndViewProjectionOptions": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts.json"
+    },
+    "TableAndViewRefresh": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-refresh.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-refresh.ts.json"
+    },
+    "TableAndViewRefreshOptions": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-refresh.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-refresh.ts.json"
+    },
+    "TableAndViewRegister": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-register.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-register.ts.json"
+    },
+    "TableAndViewRegisterOptions": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-register.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-register.ts.json"
+    },
+    "TableAndViewRelation": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation.ts.json"
+    },
+    "TableAndViewRelationExpression": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-expression.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-expression.ts.json"
+    },
+    "TableAndViewRelationExpressionOptions": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-expression.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-expression.ts.json"
+    },
+    "TableAndViewRelationOptions": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation.ts.json"
+    },
+    "TableAndViewRelationValidation": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts.json"
+    },
+    "TableAndViewRelationValidationOptions": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts.json"
+    },
+    "TableAndViewSelection": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts.json"
+    },
+    "TableAndViewSelectionOptions": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts.json"
+    },
+    "TableAndViewState": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts.json"
+    },
+    "TableAndViewStateOptions": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts.json"
+    },
+    "TableAndViewToolbars": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts.json"
+    },
+    "TableAndViewToolbarsOptions": {
+      "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts.json"
     },
     "TableBusinessCategory": {
       "sourcePath": "packages/spark-data/src/types/column-and-table.ts",

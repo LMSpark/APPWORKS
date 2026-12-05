@@ -16,7 +16,8 @@ const state = vi.hoisted(() => ({
   loadedScenarioIds: [] as string[],
 }))
 
-vi.mock('@spark-appworks/spark-project-model', () => ({
+vi.mock('@spark-appworks/spark-project-model', async importOriginal => ({
+  ...await importOriginal<typeof import('@spark-appworks/spark-project-model')>(),
   PageRuntime: class {
     destroyed = false
     constructor(readonly options: {scenarioIds: string[]; loadScenario: (id: string) => Promise<unknown>}) {}
@@ -31,18 +32,20 @@ vi.mock('@spark-appworks/spark-project-model', () => ({
     dispose() { this.destroyed = true; state.disposed++ }
   },
 }))
-vi.mock('@/platform-adapters/lowcode-application-catalog', () => ({
+vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', () => ({
   loadLowcodeApplicationCatalog: state.applicationCatalogLoad,
+}))
+vi.mock('@/platform-adapters/data-space/catalog-dataview', () => ({
   getFormalModelView: (dataSet: {getView: () => unknown}) => dataSet.getView(),
 }))
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeApi: {application: {get: () => ({application: {id: 'APP'}})}},
   readLowcodePrincipal: () => ({enterpriseName: 'acme'}),
 }))
-vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => { throw new Error('Unexpected file owner') },
 }))
-vi.mock('@/platform-adapters/application-scope', () => ({
+vi.mock('@/platform-adapters/application-access/application-scope', () => ({
   parseApplicationPathScope: () => ({projectId: state.projectId}),
   buildApplicationPath: () => '/target', APPLICATION_CATALOG_PROJECT_ID: 'homepage',
 }))

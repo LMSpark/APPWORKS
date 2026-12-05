@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/project/scoped-file-read",
+    "sourcePath": "src/platform-adapters/project/scoped-file-read.ts",
+    "sourceFile": "src/platform-adapters/project/scoped-file-read.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/project/scoped-file-read",
+    "jsdoc": "@module app:lowcode/project/scoped-file-read\n职责：范围内文件读取在等待前后复核原请求身份。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {
+    "ScopedRuntimeFileReadOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "ScopedRuntimeFileReadOptions",
+      "properties": {
+        "projectId": {
+          "type": "string"
+        },
+        "staleMessage": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.readText.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.readText.return": {
+          "type": "object",
+          "title": "Promise<string>"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-05T22:42:31.961Z",
+  "models": {
+    "ScopedRuntimeFileReadOptions": {
+      "name": "ScopedRuntimeFileReadOptions",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    projectId: string;\n    staleMessage: string;\n    readText: () => Promise<string>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    projectId: string;\n    staleMessage: string;\n    readText: () => Promise<string>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "projectId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "staleMessage",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "readText",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

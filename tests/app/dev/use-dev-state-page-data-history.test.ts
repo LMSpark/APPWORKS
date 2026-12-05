@@ -171,7 +171,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
     platform: {},
   },
 }))
-vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({
     pageFiles: {
       saveFileContent: async (pageId: string, fileName: string, content: string) => {await httpPut(`designfile:homepage/${pageId}/${fileName}`, {content})},
@@ -210,6 +210,8 @@ vi.mock('@/platform-adapters/lowcode-page-files', () => ({
       loadProjectBlueprint: async () => ({ title: 'Test Project', children: [] }),
     },
   }),
+}))
+vi.mock('@/platform-adapters/page-delivery/file-transport', () => ({
   createPageToolFilesIo: () => ({
     list:async()=>['rule.json','script.js','style.css'],
     read:async(appId:string,pageId:string,fileName:string)=>{

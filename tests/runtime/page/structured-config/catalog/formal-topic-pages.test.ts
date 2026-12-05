@@ -29,7 +29,7 @@ vi.mock('@spark-appworks/spark-app', async () => {
   return {NativePageRuntimeSession, useSystemPageDirtySource: () => {}}
 })
 const state = vi.hoisted(() => ({http: undefined as unknown as ApiBackend, runtime: undefined as unknown as DataSpaceRuntimeApi,appId:'D99A1DCE9894698799101EFD70F8FC76'}))
-vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {readText: async (id: string) => topicTexts[id] ?? null}}),
 }))
 vi.mock('@/platform-adapters/lowcode-http', () => {

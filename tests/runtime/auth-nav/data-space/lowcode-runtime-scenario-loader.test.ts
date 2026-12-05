@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {defineComponent, h} from 'vue'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {PageRuntimePool} from '../../../../packages/spark-app/src/router/page-runtime-pool'
-import {createPageToolPublicationManifest} from '@/platform-adapters/page-tool-publication'
+import {createPageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import { DATA_SPACE_DESIGN_FORM_KEY, LowcodeApiError } from '@/platform-adapters/api'
 import { assertRuntimeDataSetPlanViewDefaults, buildRuntimeDataSetPlan, DataSet, DataViewFilter, parseRuntimeDataSetPlanFile } from '@spark-appworks/spark-data'
@@ -28,16 +28,18 @@ const mocks = vi.hoisted(() => ({
   prepareRequest: vi.fn(),
 }))
 
-vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+vi.mock('@/platform-adapters/page-delivery/file-transport', () => ({
   createPageToolFilesIo: () => ({list: async () => [], read: async () => null,
     upload: async () => {throw new Error('unexpected ProjectToolFile upload')},
     remove: async () => {throw new Error('unexpected ProjectToolFile remove')},
     restoreWorkingFile: async () => {throw new Error('unexpected ProjectToolFile restore')},
     listVersions: async () => [], uploadVersion: async () => {throw new Error('unexpected ProjectToolFile version upload')},
     readVersion: async () => null}),
+}))
+vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({ scenarioViews: { readText: mocks.readText } }),
 }))
-vi.mock('@/platform-adapters/lowcode-navigation', () => ({
+vi.mock('@/platform-adapters/application-access/lowcode-navigation', () => ({
   verifyLowcodeNativeApplicationPlan: mocks.verifyNativeApplicationPlan,
 }))
 vi.mock('@/platform-adapters/lowcode-http', async () => {

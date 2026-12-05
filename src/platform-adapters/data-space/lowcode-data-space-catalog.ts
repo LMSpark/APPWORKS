@@ -1,6 +1,7 @@
 import {buildDataViewKey, resolveDataViewKey, RequestState, type DataSet, type DataView, type DataRow} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
-import {getFormalModelView, loadLowcodeApplicationCatalog} from '@/platform-adapters/lowcode-application-catalog'
+import { getFormalModelView } from '@/platform-adapters/data-space/catalog-dataview'
+import { loadLowcodeApplicationCatalog } from '@/platform-adapters/application-access/lowcode-application-catalog'
 import {loadLowcodeRuntimeScenario} from './lowcode-data-space-runtime'
 import {openLowcodeDataSpaceDesignSession} from './lowcode-data-space-design'
 

@@ -9,7 +9,7 @@ import { createDynamicRouter } from '../../../../packages/spark-app/src/router/d
 import { SystemPageIdentityResolver } from '../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-resolver'
 import { setDynamicRouter } from '../../../../packages/spark-app/src/navigation/nav-access'
 import { NAVIGATION_ACTION_REGISTRY_KEY, type NavigationActionRegistry } from '../../../../packages/spark-app/src/navigation/action-registry'
-import { activateLowcodeApplication } from '@/platform-adapters/lowcode-application-entry'
+import { activateLowcodeApplication } from '@/platform-adapters/application-access/lowcode-application-entry'
 import { ProjectNavigationGuard } from '@/services/project/navigation/project-navigation-guard'
 import App from '../../../../src/App.vue'
 
@@ -68,7 +68,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeRequestHeaders: () => ({}),
   readLowcodePrincipal: () => ({ enterpriseName: 'acme', applicationId: 'project', username: 'tester' }),
 }))
-vi.mock('@/platform-adapters/lowcode-application-entry', () => ({
+vi.mock('@/platform-adapters/application-access/lowcode-application-entry', () => ({
   activateLowcodeApplication: vi.fn(),
   enterLowcodeApplicationCatalog: vi.fn(),
 }))

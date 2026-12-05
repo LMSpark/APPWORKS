@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/data-space/catalog-dataview",
+    "sourcePath": "src/platform-adapters/data-space/catalog-dataview.ts",
+    "sourceFile": "src/platform-adapters/data-space/catalog-dataview.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/data-space/catalog-dataview",
+    "jsdoc": "@module app:lowcode/data-space/catalog-dataview\n职责：在正式认证目录范围装配指定的模型及命名 DataView。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-05T22:42:31.963Z",
+  "models": {}
+}

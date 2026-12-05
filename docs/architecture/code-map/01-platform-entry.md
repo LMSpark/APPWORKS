@@ -8,7 +8,7 @@
 |---|---|
 | `src/main.ts` | 调用 `SparkApp.start`。注入场景装载、工具文件读取、导航回执、页面准备、导航加载和启动认证 |
 | `packages/spark-app/src/app/start.ts` | `createApp` 创建 Vue 应用。`main.ts` 里的 `createApp` 只用于启动失败时的错误页 |
-| `src/platform-adapters/application-scope.ts` | `resolveExecutionProjectId`：`/apps/{projectId}/` 取路径中的项目；`/platform` 取目录项目 `homepage`；其余路径没有执行项目 |
+| `src/platform-adapters/application-access/application-scope.ts` | `resolveExecutionProjectId`：`/apps/{projectId}/` 取路径中的项目；`/platform` 取目录项目 `homepage`；其余路径没有执行项目 |
 | `src/services/project/navigation/project-navigation-guard.ts` | `ProjectNavigationGuard`。`beforeEach` 走 `resolve`，`beforeResolve` 走 `commit` |
 | `src/platform-adapters/lowcode-runtime.ts` | 传输、平台门面、导航读取、导航回执、工具文件读取、应用激活 |
 | `packages/spark-app/src/router/dynamic.ts` | 登记路由，并把发布回执、文件读取交给 `PageRuntimePool` |

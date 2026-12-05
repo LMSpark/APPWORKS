@@ -5,12 +5,12 @@ import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import {ProjectWorkspace, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import appConfig from '../../../config/pages/application/project-blueprint/pagedata.json'
 import {LowcodeDataSpaceAssembler} from '../../../src/platform-adapters/data-space/lowcode-data-space-assembler'
-import {createPageFileDirectoryEntryView,createPageFileResourceView,createPagePublicationManifestFileView,createPageToolFileResourceExecutor} from '../../../src/platform-adapters/project/page-tool-file-dataview'
-import {beginPageToolFileCreation,compensatePageToolFiles,createPageToolFiles,deletePageToolFiles,findPendingPageToolFileHistory,listPageToolFileNames,preparePageToolFileDeletion,retainSharedPageToolFiles,type PageFileOperationScope} from '../../../src/platform-adapters/page-tool-file-operations'
-import type {createPageToolFilesIo} from '../../../src/platform-adapters/lowcode-page-files'
+import {createPageFileDirectoryEntryView,createPageFileResourceView,createPagePublicationManifestFileView,createPageToolFileResourceExecutor} from '../../../src/platform-adapters/page-delivery/page-tool-file-dataview'
+import {beginPageToolFileCreation,compensatePageToolFiles,createPageToolFiles,deletePageToolFiles,findPendingPageToolFileHistory,listPageToolFileNames,preparePageToolFileDeletion,retainSharedPageToolFiles,type PageFileOperationScope} from '../../../src/platform-adapters/page-delivery/page-tool-file-operations'
+import type {createPageToolFilesIo} from '../../../src/platform-adapters/page-delivery/file-transport'
 
 const storage=vi.hoisted(()=>({io:undefined as unknown}))
-vi.mock('@/platform-adapters/lowcode-page-files',async importOriginal=>({...await importOriginal<typeof import('@/platform-adapters/lowcode-page-files')>(),createPageToolFilesIo:()=>storage.io}))
+vi.mock('@/platform-adapters/page-delivery/file-transport',async importOriginal=>({...await importOriginal<typeof import('@/platform-adapters/page-delivery/file-transport')>(),createPageToolFilesIo:()=>storage.io}))
 
 function timeoutAfterAccept():Error{const error=new Error('timeout after accept');error.name='RequestError';Object.assign(error,{config:{url:'/test'}});return error}
 function createScope(files:Map<string,string>,remove:(appId:string,pageId:string,fileName:string)=>Promise<void>):

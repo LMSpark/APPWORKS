@@ -58,15 +58,15 @@ import { addLogTransport, isRecord } from '@spark-appworks/spark-utils'
 
 import { hasLowcodeSession, lowcodeApi } from './platform-adapters/lowcode-http'
 // 模块加载即登记正式目录读取器；应用选择发生在路由守卫，不能等到导航守卫首次被调用。
-import './platform-adapters/lowcode-application-entry'
-import { readLowcodePageFiles } from './platform-adapters/lowcode-page-files'
-import { resolveLowcodePageNavigationReceipt, readLowcodeRuntimeNavigation } from './platform-adapters/lowcode-navigation'
-import { lowcodePlatformNavigation } from './platform-adapters/system-navigation'
+import './platform-adapters/application-access/lowcode-application-entry'
+import { readLowcodePageFiles } from './platform-adapters/page-delivery/runtime-read'
+import { resolveLowcodePageNavigationReceipt, readLowcodeRuntimeNavigation } from './platform-adapters/application-access/lowcode-navigation'
+import { lowcodePlatformNavigation } from './platform-adapters/application-access/system-navigation'
 import {
   PLATFORM_PATH_PREFIX,
   parseApplicationPathScope,
   stripApplicationPath,
-} from './platform-adapters/application-scope'
+} from './platform-adapters/application-access/application-scope'
 import { ProjectNavigationGuard } from './services/project/navigation/project-navigation-guard'
 const {
   SparkApp,

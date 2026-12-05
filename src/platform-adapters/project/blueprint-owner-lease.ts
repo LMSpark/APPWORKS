@@ -6,7 +6,7 @@
  */
 import type { NativePageRuntimeSession } from '@spark-appworks/spark-app'
 import type { PageRuntime, ProjectWorkspace } from '@spark-appworks/spark-project-model'
-import type { PageToolFileBindingScope } from '@/platform-adapters/project/page-tool-file-dataview'
+import type { PageToolFileBindingScope } from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
 
 const HELD_BY_OTHER_WORKSPACE = '蓝图 DataView owner 当前未被同项目工作区持有'

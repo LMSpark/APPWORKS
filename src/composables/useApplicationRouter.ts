@@ -5,7 +5,7 @@
  * AI用途：需要理解应用入口、平台视图或业务服务接线时，用本模块定位 composables/useApplicationRouter。
  */
 import { useRoute, useRouter } from 'vue-router'
-import { buildApplicationPath, parseApplicationPathScope } from '@/platform-adapters/application-scope'
+import { buildApplicationPath, parseApplicationPathScope } from '@/platform-adapters/application-access/application-scope'
 
 /**
  * 应用路由工具 composable

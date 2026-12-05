@@ -10,9 +10,9 @@ import {
   lowcodeHttp,
   readLowcodeCatalogRuntimeRequestScope,
 } from '../lowcode-http'
-import { createLowcodeProjectGateways } from '../lowcode-page-files'
-import { verifyLowcodeNativeApplicationPlan } from '../lowcode-navigation'
-import { APPLICATION_CATALOG_PROJECT_ID } from '@/platform-adapters/application-scope'
+import { createLowcodeProjectGateways } from '../project/project-gateways'
+import { verifyLowcodeNativeApplicationPlan } from '../application-access/lowcode-navigation'
+import { APPLICATION_CATALOG_PROJECT_ID } from '@/platform-adapters/application-access/application-scope'
 import { readRepositoryScenarioText } from '../resources/repository/scenarios/resource'
 import { LowcodeDataSpaceAssembler, resolveLowcodeCommandBinding, type LowcodeDataSpaceAssemblerInput, type LowcodeDataSpaceAssembly } from './lowcode-data-space-assembler'
 import {createRuntimeCommandBindings} from './lowcode-runtime-command-bindings'
@@ -27,7 +27,7 @@ import {bindWechatChannelsAccounts} from '@/platform-adapters/resources/integrat
 import {LowcodeDataSpaceMetadata} from './lowcode-data-space-metadata'
 import {LowcodeModelRelationAdapter} from './lowcode-model-relation-adapter'
 import {createLowcodeFileResourceExecutors} from '../resources/repository/file-resource-registry'
-import {createPageToolFileResourceExecutor} from '@/platform-adapters/project/page-tool-file-dataview'
+import {createPageToolFileResourceExecutor} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import {resolveSystemScenarioResource} from '@/registries/system-scenario-registry'
 import {registerApiModelRules,type ApiModelRuleHost} from '../resources/integration/api-management/model-rules'
 import {createApprovalOptionsBindings} from '../resources/system/workflow/manage/flow-run-page/query/runtime-bindings'

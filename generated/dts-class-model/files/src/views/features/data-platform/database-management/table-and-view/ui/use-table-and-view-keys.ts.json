@@ -1,0 +1,269 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys",
+    "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
+    "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
+    "packageName": "app",
+    "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys",
+    "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys\n职责：表和视图管理页各标准组件消费的 DataView 绑定键与列表过滤配置。\n边界：键只由当前数据空间 ID 与命名视图是否已装配推导；不读取数据、不授予权限，也不把键当正式行身份。\nAI用途：组件提示找不到 DataView、键与场景不一致或过滤条件缺失时从这里入手。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": [
+      "TableAndViewKeysOptions",
+      "TableAndViewKeys"
+    ]
+  },
+  "$defs": {
+    "TableAndViewKeysOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "TableAndViewKeysOptions",
+      "properties": {
+        "state": {
+          "$ref": "use-table-and-view-state.ts.json#/$defs/TableAndViewState"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "TableAndViewKeys": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "TableAndViewKeys",
+      "properties": {
+        "dbListFilter": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<RFilterProps>"
+        },
+        "tableListFilter": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<RFilterProps>"
+        },
+        "viewListFilter": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<RFilterProps>"
+        },
+        "relationPeerKey": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "dbKey": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "tableKey": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "viewKey": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "fieldKey": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "relationKey": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "previewKey": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "viewPreviewKey": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "appSystemKey": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "workflowKey": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "workflowFilter": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<RFilterProps>"
+        },
+        "commandInputKey": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "copyInputKey": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "objectRegisterProgressKey": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "objectRegisterListKey": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        }
+      },
+      "required": [
+        "dbListFilter",
+        "tableListFilter",
+        "viewListFilter",
+        "relationPeerKey",
+        "dbKey",
+        "tableKey",
+        "viewKey",
+        "fieldKey",
+        "relationKey",
+        "previewKey",
+        "viewPreviewKey",
+        "appSystemKey",
+        "workflowKey",
+        "workflowFilter",
+        "commandInputKey",
+        "copyInputKey",
+        "objectRegisterProgressKey",
+        "objectRegisterListKey"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "models": {
+    "TableAndViewKeysOptions": {
+      "name": "TableAndViewKeysOptions",
+      "jsdoc": "键簇输入：共享页面状态。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    state: TableAndViewState;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    state: TableAndViewState;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "state",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "TableAndViewKeys": {
+      "name": "TableAndViewKeys",
+      "jsdoc": "键簇的返回形状。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "ReturnType<typeof useTableAndViewKeys>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "ReturnType<typeof useTableAndViewKeys>",
+            "targetName": "ReturnType"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "dbListFilter",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "tableListFilter",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "viewListFilter",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "relationPeerKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "dbKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "tableKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "viewKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "fieldKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "relationKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "previewKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "viewPreviewKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "appSystemKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "workflowKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "workflowFilter",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "commandInputKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "copyInputKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "objectRegisterProgressKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "objectRegisterListKey",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -15,13 +15,15 @@ const mocks = vi.hoisted(() => ({
   readConfiguration: vi.fn(), gateways: vi.fn(), fileUpload: {uploadWorkingText: vi.fn()},
 }))
 
-vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+vi.mock('@/platform-adapters/page-delivery/file-transport', () => ({
   createPageToolFilesIo: () => ({list: async () => [], read: async () => null,
     upload: async () => {throw new Error('unexpected ProjectToolFile upload')},
     remove: async () => {throw new Error('unexpected ProjectToolFile remove')},
     restoreWorkingFile: async () => {throw new Error('unexpected ProjectToolFile restore')},
     listVersions: async () => [], uploadVersion: async () => {throw new Error('unexpected ProjectToolFile version upload')},
     readVersion: async () => null}),
+}))
+vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: mocks.gateways,
 }))
 vi.mock('@/platform-adapters/lowcode-http', async () => {

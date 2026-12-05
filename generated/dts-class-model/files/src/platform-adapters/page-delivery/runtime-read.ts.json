@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/page-delivery/runtime-read",
+    "sourcePath": "src/platform-adapters/page-delivery/runtime-read.ts",
+    "sourceFile": "src/platform-adapters/page-delivery/runtime-read.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/page-delivery/runtime-read",
+    "jsdoc": "@module app:lowcode/page-delivery/runtime-read\n职责：在正式页面实例范围内读取工具文件与已发布证明。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-05T22:42:31.956Z",
+  "models": {}
+}

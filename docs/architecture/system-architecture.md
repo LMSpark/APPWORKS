@@ -31,7 +31,7 @@ flowchart LR
   Scene --> DS["DataSet / DataView<br/>每次调用独立装配"]
 ```
 
-- **动态应用项目蓝图**的正式节点种类为 `module/page/embedded/service/content`，唯一种类表是 `spark-utils` 的 `PROJECT_BLUEPRINT_NODE_KINDS`。后端 `conType` 中 `Model/Navitem` 对应 `module/page`；未知值保留为草稿 `unknown`，不能通过正式策划完成校验。**动态运行菜单**只是蓝图经候选筛选与后台授权后的输出。本仓系统壳页面（平台级、企业级及每个应用末尾的“应用设计”分组）由 `config/navigation/vue-pages.json` 登记并经 `src/platform-adapters/system-navigation.ts` 投影，不等同于动态业务应用的蓝图；SmartBid 等业务应用仍由正式项目蓝图、导航节点与场景声明组成。系统场景按 `config/pages/system-scenarios.json` 登记读取仓内 pagedata。本地定义不包含授权规则。
+- **动态应用项目蓝图**的正式节点种类为 `module/page/embedded/service/content`，唯一种类表是 `spark-utils` 的 `PROJECT_BLUEPRINT_NODE_KINDS`。后端 `conType` 中 `Model/Navitem` 对应 `module/page`；未知值保留为草稿 `unknown`，不能通过正式策划完成校验。**动态运行菜单**只是蓝图经候选筛选与后台授权后的输出。本仓系统壳页面（平台级、企业级及每个应用末尾的“应用设计”分组）由 `config/navigation/vue-pages.json` 登记并经 `src/platform-adapters/application-access/system-navigation.ts` 投影，不等同于动态业务应用的蓝图；SmartBid 等业务应用仍由正式项目蓝图、导航节点与场景声明组成。系统场景按 `config/pages/system-scenarios.json` 登记读取仓内 pagedata。本地定义不包含授权规则。
 - 候选筛选：后端字段 `IsShowAtNav` 为 1 时，wire 层把记录标为 `runtimeNavigationCandidate`；宿主只保留"候选且授权树中存在同一 id"的节点。
 - `PageTool` 仅持有 `rule.json`、`script.js`、`style.css` 三个工具文件。四个已登记系统程序场景的 `pagedata.json` 位于仓内 `config/pages/`，由 `applications/appworks.json` 按 scenario 身份固定映射；普通动态应用消费共享 7AB 时也读取这份声明，但其动态业务模型继续由正式 DataView/权限装配。其他动态业务场景继续从各自正式 lowcode 来源读取。运行数据依据对应场景配置、正式模型和权限装配，工具不持有业务数据。
 
@@ -105,7 +105,7 @@ flowchart BT
    - 已登录：应用与会话不一致时切换到 URL 中的应用；非 `/apps/` 路径导向当前应用首页（`about` 这类公开工具页除外）。
    - 守卫之后还会校验当前作用域路径是否在导航树内，不在则替换到项目首页。
 
-路径语法是 `/apps/{projectId}/{pagePath}`，解析与构造只在 `src/platform-adapters/application-scope.ts`。平台级导航由 `isPlatformNavigationEnabled` 控制，默认关闭。
+路径语法是 `/apps/{projectId}/{pagePath}`，解析与构造只在 `src/platform-adapters/application-access/application-scope.ts`。平台级导航由 `isPlatformNavigationEnabled` 控制，默认关闭。
 
 ## 运行导航装配
 

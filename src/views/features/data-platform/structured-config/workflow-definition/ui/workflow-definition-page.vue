@@ -55,7 +55,7 @@ import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appwork
 import {readLowcodeExecutionProject} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
 import {LowcodeWorkflowDefinition} from '@/platform-adapters/resources/structured-config/workflow-definition/resource'
 import {captureWorkflowCronTarget, requestWorkflowCronCandidate} from '@/platform-adapters/resources/structured-config/workflow-definition/trigger/cron-assistance'
-import {resolveExecutionProjectId, APPLICATION_CATALOG_PROJECT_ID} from '@/platform-adapters/application-scope'
+import {resolveExecutionProjectId, APPLICATION_CATALOG_PROJECT_ID} from '@/platform-adapters/application-access/application-scope'
 import WorkflowTriggerTableDialog from './workflow-trigger-table-dialog.vue'
 import WorkflowTriggerCondition from './workflow-trigger-condition.vue'
 import WorkflowDesign from '../design/ui/workflow-design-page.vue'

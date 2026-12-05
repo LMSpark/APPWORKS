@@ -39,7 +39,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
     uploadTextVersion: async () => {throw new Error('API provider page fixture must not upload scenario versions')},
   },
 }))
-vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {readScope: () => 'scope', readText: async (id: string) => pagedata[id] ?? null,
     writeText: async () => {throw new Error('pages must not write scenario files')}}}),
 }))

@@ -29,7 +29,7 @@ const defaultApp = vi.hoisted(() => {
 })
 const session = vi.hoisted(() => ({identity: {userId: 'USER-1', enterpriseId: 'ENT-1'}, enterprise: {id: 'ENT-1', shortName: 'ME'}}))
 
-vi.mock('@/services/project/enterprise-landing', () => ({EnterpriseDefaultApplication: {load: async () => ({
+vi.mock('@/services/tenant/enterprise-landing', () => ({EnterpriseDefaultApplication: {load: async () => ({
   get applicationId() {return defaultApp.id},
   get writable() {return defaultApp.writable},
   save: (id: string | null) => defaultApp.save(id),
@@ -52,7 +52,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   },
   readLowcodePrincipal: () => ({applicationId: 'APP'}),
 }))
-vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {
     readScope: () => 'scope',
     readText: async (id: string) => pagedata[id] ?? null,

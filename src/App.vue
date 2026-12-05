@@ -156,8 +156,8 @@ import NavContextSelector from '@/layout/NavContextSelector.vue'
 import ThemeConfigurator from '@/layout/ThemeConfigurator.vue'
 import { onPageConfigChange, type FileChangeEvent } from '@/services/sse-events'
 import { loadProjectUiSettings, saveProjectUiSettings } from '@/services/project/project-settings'
-import { APPLICATION_CATALOG_PROJECT_ID, PLATFORM_PATH_PREFIX, buildApplicationPath, buildApplicationRootPath, parseApplicationPathScope, stripApplicationPath } from '@/platform-adapters/application-scope'
-import { lowcodePlatformNavigation } from '@/platform-adapters/system-navigation'
+import { APPLICATION_CATALOG_PROJECT_ID, PLATFORM_PATH_PREFIX, buildApplicationPath, buildApplicationRootPath, parseApplicationPathScope, stripApplicationPath } from '@/platform-adapters/application-access/application-scope'
+import { lowcodePlatformNavigation } from '@/platform-adapters/application-access/system-navigation'
 import { getPublicPaths } from '@/registries/vue-page-registry'
 
 const {

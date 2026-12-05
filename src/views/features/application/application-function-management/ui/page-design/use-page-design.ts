@@ -12,7 +12,7 @@ import { assertRuntimeDataSetPlanViewDefaults, buildDataViewKey, ensureDataSetSt
 import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { validatePageScriptSyntax } from '@spark-appworks/spark-component'
 import { toErrorMessage } from '@spark-appworks/spark-utils'
-import { buildConfigPageNavigationPath, readConfigPageScenarioCall } from '@/platform-adapters/application-scope'
+import { buildConfigPageNavigationPath, readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { onPageConfigChange } from '@/services/sse-events'
 import { reloadAndSyncNavigation } from '@/platform-adapters/project/project-shell'
 import {
@@ -22,7 +22,7 @@ import {
   type PageToolPublication,
   type PageToolPublicationFileSource,
   type PageToolPublicationScenarioSource,
-} from '@/platform-adapters/page-tool-publication'
+} from '@/platform-adapters/page-delivery/page-tool-publication'
 import { lowcodeApi } from '@/platform-adapters/lowcode-http'
 import { assembleLowcodeRuntimeDataSetPlan, assembleLowcodeRuntimeScenario } from '@/platform-adapters/data-space/lowcode-data-space-runtime'
 import {readRuntimeDataSetPlan,runtimePlanResourceTableNames} from '@/platform-adapters/data-space/runtime-data-set-plan-file'

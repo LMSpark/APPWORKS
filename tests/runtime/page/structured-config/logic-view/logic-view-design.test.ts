@@ -33,8 +33,10 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeDesignFileUpload:undefined,
   lowcodeApi: {design:{},readRequestScope: service.readRequestScope, dataSpace: {design: service, get runtime() {return runtime}}},
 }))
-vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways:(...args:unknown[])=>service.createGateways(...args),
+}))
+vi.mock('@/platform-adapters/page-delivery/file-transport', () => ({
   createPageToolFilesIo:()=>({readText:()=>{throw Error('Unexpected tool file read')},writeText:()=>{throw Error('Unexpected tool file write')}}),
 }))
 const originalStubs = {...config.global.stubs}

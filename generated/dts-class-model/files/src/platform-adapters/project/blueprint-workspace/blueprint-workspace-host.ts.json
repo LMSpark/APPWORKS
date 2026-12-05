@@ -1,0 +1,347 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/project/blueprint-workspace/blueprint-workspace-host",
+    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-host.ts",
+    "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-host.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-workspace-host",
+    "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-workspace-host\n职责：声明蓝图工作区协作者从主类 BlueprintWorkspaceDataView 取得共享入口的窄宿主合同。\n边界：只暴露具名读取入口与逐项写入入口；不暴露 `#private` 字段本身，也不提供通用 setter。\n共享私有状态的写入各只有一个窄方法：advanceRevision、setTreeQueryLoaded、clearNodeId。\n原先经 `this.` 调用公开成员的路径（load、save、hasUnconfirmedSave 等）仍经宿主闭包调用该公开成员，覆盖与间谍保持有效。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "BlueprintWorkspaceHost"
+    ]
+  },
+  "$defs": {
+    "BlueprintWorkspaceHost": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "BlueprintWorkspaceHost",
+      "properties": {
+        "view": {
+          "$ref": "../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+        },
+        "dataSet": {
+          "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+        },
+        "projectId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.currentNodeId.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.currentNodeId.return": {
+          "type": "string"
+        },
+        "method.currentRevision.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.currentRevision.return": {
+          "type": "number"
+        },
+        "method.advanceRevision.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.advanceRevision.return": {
+          "type": "number"
+        },
+        "method.isTreeQueryLoaded.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.isTreeQueryLoaded.return": {
+          "type": "boolean"
+        },
+        "method.setTreeQueryLoaded.params": {
+          "type": "object",
+          "properties": {
+            "loaded": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setTreeQueryLoaded.return": true,
+        "method.assertUsable.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertUsable.return": true,
+        "method.assertWritable.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertWritable.return": true,
+        "method.assertTarget.params": {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "number"
+            },
+            "nodeId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.assertTarget.return": true,
+        "method.synchronizeCurrentRow.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.synchronizeCurrentRow.return": true,
+        "method.hasOutput.params": {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.hasOutput.return": {
+          "type": "boolean"
+        },
+        "method.isBusy.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.isBusy.return": {
+          "type": "boolean"
+        },
+        "method.isDirty.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.isDirty.return": {
+          "type": "boolean"
+        },
+        "method.hasUnconfirmedSave.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.hasUnconfirmedSave.return": {
+          "type": "boolean"
+        },
+        "method.treeProjection.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.treeProjection.return": {
+          "$ref": "../../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/ProjectBlueprintTreeData"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "models": {
+    "BlueprintWorkspaceHost": {
+      "name": "BlueprintWorkspaceHost",
+      "jsdoc": "所有协作者共用的宿主：身份、生命周期与当前查询状态。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    /** 蓝图 owner 的唯一 DataView；构造后不再替换。 */\n    view: DataView;\n    dataSet: DataSet;\n    /** 构造时已校验的项目身份；构造后不变。 */\n    projectId: string;\n    /** 读取 `#nodeId`。 */\n    currentNodeId: () => string;\n    /** 读取 `#revision`。 */\n    currentRevision: () => number;\n    /** 写入 `#revision`：自增并返回新代次，使旧查询结果失效。 */\n    advanceRevision: () => number;\n    /** 读取 `#treeQueryLoaded`。 */\n    isTreeQueryLoaded: () => boolean;\n    /** 写入 `#treeQueryLoaded`。 */\n    setTreeQueryLoaded: (loaded: boolean) => void;\n    assertUsable: () => void;\n    assertWritable: () => void;\n    assertTarget: (revision: number, nodeId: string) => void;\n    synchronizeCurrentRow: () => void;\n    hasOutput: (field: string) => boolean;\n    /** 对应公开 `isBusy`。 */\n    isBusy: () => boolean;\n    /** 对应公开 `dirty`。 */\n    isDirty: () => boolean;\n    /** 对应公开 `hasUnconfirmedSave`。 */\n    hasUnconfirmedSave: () => boolean;\n    /** 对应公开 `treeProjection()`。 */\n    treeProjection: () => ProjectBlueprintTreeData;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    /** 蓝图 owner 的唯一 DataView；构造后不再替换。 */\n    view: DataView;\n    dataSet: DataSet;\n    /** 构造时已校验的项目身份；构造后不变。 */\n    projectId: string;\n    /** 读取 `#nodeId`。 */\n    currentNodeId: () => string;\n    /** 读取 `#revision`。 */\n    currentRevision: () => number;\n    /** 写入 `#revision`：自增并返回新代次，使旧查询结果失效。 */\n    advanceRevision: () => number;\n    /** 读取 `#treeQueryLoaded`。 */\n    isTreeQueryLoaded: () => boolean;\n    /** 写入 `#treeQueryLoaded`。 */\n    setTreeQueryLoaded: (loaded: boolean) => void;\n    assertUsable: () => void;\n    assertWritable: () => void;\n    assertTarget: (revision: number, nodeId: string) => void;\n    synchronizeCurrentRow: () => void;\n    hasOutput: (field: string) => boolean;\n    /** 对应公开 `isBusy`。 */\n    isBusy: () => boolean;\n    /** 对应公开 `dirty`。 */\n    isDirty: () => boolean;\n    /** 对应公开 `hasUnconfirmedSave`。 */\n    hasUnconfirmedSave: () => boolean;\n    /** 对应公开 `treeProjection()`。 */\n    treeProjection: () => ProjectBlueprintTreeData;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "view",
+              "jsdoc": "蓝图 owner 的唯一 DataView；构造后不再替换。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "dataSet",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "projectId",
+              "jsdoc": "构造时已校验的项目身份；构造后不变。",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "currentNodeId",
+              "jsdoc": "读取 `#nodeId`。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "string"
+              }
+            },
+            {
+              "name": "currentRevision",
+              "jsdoc": "读取 `#revision`。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "number"
+              }
+            },
+            {
+              "name": "advanceRevision",
+              "jsdoc": "写入 `#revision`：自增并返回新代次，使旧查询结果失效。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "number"
+              }
+            },
+            {
+              "name": "isTreeQueryLoaded",
+              "jsdoc": "读取 `#treeQueryLoaded`。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "setTreeQueryLoaded",
+              "jsdoc": "写入 `#treeQueryLoaded`。",
+              "parameters": [
+                {
+                  "name": "loaded",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertUsable",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertWritable",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertTarget",
+              "parameters": [
+                {
+                  "name": "revision",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "number"
+                  }
+                },
+                {
+                  "name": "nodeId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "synchronizeCurrentRow",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "hasOutput",
+              "parameters": [
+                {
+                  "name": "field",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "isBusy",
+              "jsdoc": "对应公开 `isBusy`。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "isDirty",
+              "jsdoc": "对应公开 `dirty`。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "hasUnconfirmedSave",
+              "jsdoc": "对应公开 `hasUnconfirmedSave`。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "treeProjection",
+              "jsdoc": "对应公开 `treeProjection()`。",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "ProjectBlueprintTreeData"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -36,7 +36,7 @@ spark-ai 单独公开 . 、./agent 、./class-model
 | 身份 | 归属 |
 |---|---|
 | 登录人、租户 | 认证会话。租户不写进 URL |
-| `projectId` / `applicationId` | 应用执行域。`/apps/{projectId}/` 由 `src/platform-adapters/application-scope.ts` 解析 |
+| `projectId` / `applicationId` | 应用执行域。`/apps/{projectId}/` 由 `src/platform-adapters/application-access/application-scope.ts` 解析 |
 | `nodeId` | 蓝图节点。导航投影用它和授权记录对齐 |
 | `pageId` | 页面工具 |
 | `scenarioId` | 场景。绑定键里的一段 |

@@ -18,7 +18,7 @@ import {computed} from 'vue'
 import {useRoute} from 'vue-router'
 import {RendererButton, RendererSection} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
-import {parseApplicationPathScope} from '@/platform-adapters/application-scope'
+import {parseApplicationPathScope} from '@/platform-adapters/application-access/application-scope'
 import ApplicationDatabaseRelationsContent from './application-database-relations-content.vue'
 
 const {ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({

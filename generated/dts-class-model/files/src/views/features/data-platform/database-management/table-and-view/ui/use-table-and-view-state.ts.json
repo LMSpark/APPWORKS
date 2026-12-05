@@ -1,0 +1,470 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state",
+    "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
+    "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
+    "packageName": "app",
+    "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state",
+    "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state\n职责：表和视图管理页的共享页面状态（DataSet 与各命名 DataView 句柄、对话框开关、忙碌/错误/提示与操作代次），供各簇组合函数显式接收。\n边界：只持有本次页面实例的 UI 状态；不读取目录、不保存，也不创建全局单例；页面级重新打开代次与存活标志留在页面。\nAI用途：新增页面状态时先判断是否被多个簇共用；仅单簇使用的状态留在该簇内。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": [
+      "TableAndViewObjectKind",
+      "TableAndViewStateOptions",
+      "TableAndViewState"
+    ]
+  },
+  "$defs": {
+    "TableAndViewObjectKind": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "TableAndViewObjectKind",
+      "enum": [
+        "table",
+        "view"
+      ]
+    },
+    "TableAndViewStateOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "TableAndViewStateOptions",
+      "properties": {
+        "scenarioId": {
+          "type": "object",
+          "title": "ComputedRef<string>"
+        }
+      },
+      "required": [
+        "scenarioId"
+      ],
+      "additionalProperties": false
+    },
+    "TableAndViewState": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "TableAndViewState",
+      "properties": {
+        "dataSet": {
+          "type": "object",
+          "title": "import(\"vue\").ShallowRef<DataSet | undefined, DataSet | undefined>"
+        },
+        "dbView": {
+          "type": "object",
+          "title": "import(\"vue\").ShallowRef<DataView | undefined, DataView | undefined>"
+        },
+        "tableEdit": {
+          "type": "object",
+          "title": "import(\"vue\").ShallowRef<Readonly<{ id: string; mode: \"add\"; row: import(\"@spark-appworks/spark-data\").DataRow; }> | undefined, Readonly<{ id: string; mode: \"add\"; row: import(\"@spark-appworks/spark-data\").DataRow; }> | undefined>"
+        },
+        "tableDesignOpen": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "relationSession": {
+          "type": "object",
+          "title": "import(\"vue\").ShallowRef<Readonly<{ rowid: string; mode: \"add\" | \"edit\"; currentRole: \"master\" | \"child\"; context: import(\"@/platform-adapters/resources/database/catalog/relation/form-ops\").DatabaseCatalogTableContext; queryIdentity: string; checkpoint?: { restore(): void; release(): void; }; }> | undefined, Readonly<{ rowid: string; mode: \"add\" | \"edit\"; currentRole: \"master\" | \"child\"; context: import(\"@/platform-adapters/resources/database/catalog/relation/form-ops\").DatabaseCatalogTableContext; queryIdentity: string; checkpoint?: { restore(): void; release(): void; }; }> | undefined>"
+        },
+        "viewDesignOpen": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "applicationOptionOpen": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "copyTableOpen": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "objectRegisterOpen": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "objectRegisterType": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<TableAndViewObjectKind, TableAndViewObjectKind>"
+        },
+        "deleteTarget": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<{ kind: TableAndViewObjectKind; id: string; label: string; } | undefined, { kind: TableAndViewObjectKind; id: string; label: string; } | undefined>"
+        },
+        "tableView": {
+          "type": "object",
+          "title": "import(\"vue\").ShallowRef<DataView | undefined, DataView | undefined>"
+        },
+        "viewView": {
+          "type": "object",
+          "title": "import(\"vue\").ShallowRef<DataView | undefined, DataView | undefined>"
+        },
+        "fieldTableView": {
+          "type": "object",
+          "title": "import(\"vue\").ShallowRef<DataView | undefined, DataView | undefined>"
+        },
+        "relationView": {
+          "type": "object",
+          "title": "import(\"vue\").ShallowRef<DataView | undefined, DataView | undefined>"
+        },
+        "previewView": {
+          "type": "object",
+          "title": "import(\"vue\").ShallowRef<DataView | undefined, DataView | undefined>"
+        },
+        "viewPreviewView": {
+          "type": "object",
+          "title": "import(\"vue\").ShallowRef<DataView | undefined, DataView | undefined>"
+        },
+        "appSystemView": {
+          "type": "object",
+          "title": "import(\"vue\").ShallowRef<DataView | undefined, DataView | undefined>"
+        },
+        "workflowView": {
+          "type": "object",
+          "title": "import(\"vue\").ShallowRef<DataView | undefined, DataView | undefined>"
+        },
+        "fieldViewView": {
+          "type": "object",
+          "title": "import(\"vue\").ShallowRef<DataView | undefined, DataView | undefined>"
+        },
+        "ready": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "loading": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "error": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string, string>"
+        },
+        "revision": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<number, number>"
+        },
+        "objectTab": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string | number, string | number>"
+        },
+        "busy": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "actionError": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string, string>"
+        },
+        "message": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string, string>"
+        },
+        "unregisteredHint": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string, string>"
+        },
+        "unregisteredTableHint": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string, string>"
+        },
+        "previewFailure": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string, string>"
+        },
+        "workflowDesignId": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string, string>"
+        },
+        "generations": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "number"
+            },
+            "selection": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "action",
+            "selection"
+          ],
+          "additionalProperties": false
+        },
+        "catalogScenarioId": {
+          "type": "object",
+          "title": "ComputedRef<string>"
+        }
+      },
+      "required": [
+        "dataSet",
+        "dbView",
+        "tableEdit",
+        "tableDesignOpen",
+        "relationSession",
+        "viewDesignOpen",
+        "applicationOptionOpen",
+        "copyTableOpen",
+        "objectRegisterOpen",
+        "objectRegisterType",
+        "deleteTarget",
+        "tableView",
+        "viewView",
+        "fieldTableView",
+        "relationView",
+        "previewView",
+        "viewPreviewView",
+        "appSystemView",
+        "workflowView",
+        "fieldViewView",
+        "ready",
+        "loading",
+        "error",
+        "revision",
+        "objectTab",
+        "busy",
+        "actionError",
+        "message",
+        "unregisteredHint",
+        "unregisteredTableHint",
+        "previewFailure",
+        "workflowDesignId",
+        "generations",
+        "catalogScenarioId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "models": {
+    "TableAndViewObjectKind": {
+      "name": "TableAndViewObjectKind",
+      "jsdoc": "目录对象种类：物理表或视图；注册批次与删除确认共用，与注册对话框的对象类型同构。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "'table' | 'view'",
+        "declarationRelations": [
+          {
+            "kind": "union",
+            "typeText": "'table'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'view'"
+          }
+        ],
+        "members": {}
+      }
+    },
+    "TableAndViewStateOptions": {
+      "name": "TableAndViewStateOptions",
+      "jsdoc": "共享状态输入：导航绑定的数据空间 ID（只读计算值）。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    scenarioId: ComputedRef<string>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    scenarioId: ComputedRef<string>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "scenarioId",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "TableAndViewState": {
+      "name": "TableAndViewState",
+      "jsdoc": "共享状态的返回形状，各簇组合函数以此接收。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "ReturnType<typeof useTableAndViewState>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "ReturnType<typeof useTableAndViewState>",
+            "targetName": "ReturnType"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "dataSet",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "dbView",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "tableEdit",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "tableDesignOpen",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "relationSession",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "viewDesignOpen",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "applicationOptionOpen",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "copyTableOpen",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "objectRegisterOpen",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "objectRegisterType",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "deleteTarget",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "tableView",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "viewView",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "fieldTableView",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "relationView",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "previewView",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "viewPreviewView",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "appSystemView",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "workflowView",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "fieldViewView",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "ready",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "loading",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "error",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "revision",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "objectTab",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "busy",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "actionError",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "message",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "unregisteredHint",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "unregisteredTableHint",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "previewFailure",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "workflowDesignId",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "generations",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "catalogScenarioId",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}

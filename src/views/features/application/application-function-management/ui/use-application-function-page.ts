@@ -24,7 +24,7 @@ import { useBlueprintDesktop } from './blueprint-navigation/use-blueprint-deskto
 import { useBlueprintNavHost } from './blueprint-navigation/use-blueprint-nav-host'
 import { BLUEPRINT_VERIFY_FIELDS, verifyBlueprintNodeTree, type BlueprintNodeVerifyResult } from './blueprint-navigation/blueprint-node-verify'
 import { getVuePageOptions } from '@/registries/vue-page-registry'
-import { readConfigPageScenarioCall } from '@/platform-adapters/application-scope'
+import { readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { reloadAndSyncNavigation } from '@/platform-adapters/project/project-shell'
 
 type BlueprintTab = 'basic' | 'navAttr' | 'dataSpace' | 'prototype' | 'pageDesign'

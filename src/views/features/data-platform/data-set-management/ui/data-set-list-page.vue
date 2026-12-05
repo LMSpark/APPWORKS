@@ -70,7 +70,7 @@ import {buildDataViewKey, RequestState, type DataRow, type DataView, type SparkN
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import {LowcodeDataSpaceCatalog} from '@/platform-adapters/data-space/lowcode-data-space-catalog'
-import {parseApplicationPathScope} from '@/platform-adapters/application-scope'
+import {parseApplicationPathScope} from '@/platform-adapters/application-access/application-scope'
 
 type RFilterProps = SparkComponent.RFilterProps
 type RToolbarProps = SparkComponent.RToolbarProps

@@ -1,0 +1,731 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace",
+    "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts",
+    "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace.ts",
+    "packageName": "app",
+    "modulePath": "views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace",
+    "jsdoc": "@module app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-model-workspace\n职责：模型工作区：当前模型/视图/字段上下文、分区切换、保存与预览工具栏、模型与字段删除入口及定义详情投影。\n边界：上下文从层次选择与元数据视图只读推导；保存由各子编辑器自身的 owner 执行，此处只转发当前分区的保存动作。\nAI用途：模型分区切换、工具栏保存按钮禁用原因或删除入口异常时从这里入手。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": [
+      "DataSetDesignSavableHandle",
+      "DataSetDesignModelEditorHandle",
+      "DataSetDesignModelFieldsHandle",
+      "DataSetDesignTableConfigurationHandle",
+      "DataSetDesignWorkspaceEditors",
+      "DataSetDesignModelWorkspaceOptions",
+      "DataSetDesignModelWorkspace"
+    ]
+  },
+  "$defs": {
+    "DataSetDesignSavableHandle": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetDesignSavableHandle",
+      "properties": {
+        "busy": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "canSave": {
+          "enum": [
+            false,
+            true
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.save.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.save.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        }
+      }
+    },
+    "DataSetDesignModelEditorHandle": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetDesignModelEditorHandle",
+      "properties": {
+        "busy": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "canSave": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "save": {
+          "type": "object",
+          "title": "() => Promise<void>"
+        },
+        "dialogOpen": {
+          "enum": [
+            false,
+            true
+          ]
+        }
+      },
+      "required": [
+        "busy",
+        "canSave",
+        "save",
+        "dialogOpen"
+      ],
+      "additionalProperties": false
+    },
+    "DataSetDesignModelFieldsHandle": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetDesignModelFieldsHandle",
+      "properties": {
+        "busy": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "canSave": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "save": {
+          "type": "object",
+          "title": "() => Promise<void>"
+        },
+        "hasEditor": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "interactionLocked": {
+          "enum": [
+            false,
+            true
+          ]
+        }
+      },
+      "required": [
+        "busy",
+        "canSave",
+        "save",
+        "hasEditor",
+        "interactionLocked"
+      ],
+      "additionalProperties": false
+    },
+    "DataSetDesignTableConfigurationHandle": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetDesignTableConfigurationHandle",
+      "properties": {
+        "busy": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "canSave": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "save": {
+          "type": "object",
+          "title": "() => Promise<void>"
+        },
+        "interactionLocked": {
+          "enum": [
+            false,
+            true
+          ]
+        }
+      },
+      "required": [
+        "busy",
+        "canSave",
+        "save",
+        "interactionLocked"
+      ],
+      "additionalProperties": false
+    },
+    "DataSetDesignWorkspaceEditors": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetDesignWorkspaceEditors",
+      "properties": {
+        "modelRequestEditor": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/DataSetDesignSavableHandle"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "metaFieldsEditor": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/DataSetDesignModelFieldsHandle"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "modelEditor": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/DataSetDesignModelEditorHandle"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "processEditor": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/DataSetDesignTableConfigurationHandle"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "computedEditor": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/DataSetDesignTableConfigurationHandle"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "modelRequestEditor",
+        "metaFieldsEditor",
+        "modelEditor",
+        "processEditor",
+        "computedEditor"
+      ],
+      "additionalProperties": false
+    },
+    "DataSetDesignModelWorkspaceOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetDesignModelWorkspaceOptions",
+      "properties": {
+        "state": {
+          "$ref": "use-data-set-design-state.ts.json#/$defs/DataSetDesignState"
+        },
+        "hierarchy": {
+          "$ref": "use-data-set-design-hierarchy.ts.json#/$defs/DataSetDesignHierarchy"
+        },
+        "pending": {
+          "$ref": "use-data-set-design-pending.ts.json#/$defs/DataSetDesignPending"
+        },
+        "selection": {
+          "$ref": "use-data-set-design-selection.ts.json#/$defs/DataSetDesignSelection"
+        },
+        "fileModel": {
+          "$ref": "use-data-set-design-file-model.ts.json#/$defs/DataSetDesignFileModel"
+        },
+        "editors": {
+          "$ref": "#/$defs/DataSetDesignWorkspaceEditors"
+        }
+      },
+      "required": [
+        "state",
+        "hierarchy",
+        "pending",
+        "selection",
+        "fileModel",
+        "editors"
+      ],
+      "additionalProperties": false
+    },
+    "DataSetDesignModelWorkspace": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetDesignModelWorkspace",
+      "properties": {
+        "sourceFieldId": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string | null>"
+        },
+        "dataFieldId": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string | null>"
+        },
+        "fieldModelId": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string | undefined>"
+        },
+        "fieldEditorId": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string | undefined>"
+        },
+        "viewContext": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<{ modelId: string; modelName: string; rowKey: string | number | undefined; } | null>"
+        },
+        "modelViewKey": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string | undefined>"
+        },
+        "sourceLabelParts": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<{ name: boolean; database: boolean; type: boolean; }>"
+        },
+        "activeModelSection": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string | number, string | number>"
+        },
+        "modelToolbar": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<{ wrap: boolean; children: { type: string; props: { \"data-action\": string; label: string; buttonType: string; visible: boolean; disabled: boolean; onClick: () => void; }; }[]; }>"
+        },
+        "removalModelId": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string | undefined>"
+        },
+        "beginModelRemoval": {
+          "type": "object",
+          "title": "(id: string) => void"
+        },
+        "beginFieldRemoval": {
+          "type": "object",
+          "title": "(id: string, fieldViewId?: \"default\" | \"modelFields\") => void"
+        },
+        "endFieldRemoval": {
+          "type": "object",
+          "title": "() => void"
+        },
+        "endModelRemoval": {
+          "type": "object",
+          "title": "(confirmed: boolean, close?: boolean) => void"
+        },
+        "selectView": {
+          "type": "object",
+          "title": "(key: string | number | undefined) => void"
+        },
+        "selectRelation": {
+          "type": "object",
+          "title": "(key: string | number | undefined) => void"
+        },
+        "selectCascade": {
+          "type": "object",
+          "title": "(key: string | number | undefined) => void"
+        },
+        "detail": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<{ name: string; value: string; }[]>"
+        },
+        "workspaceBusy": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<boolean>"
+        }
+      },
+      "required": [
+        "sourceFieldId",
+        "dataFieldId",
+        "fieldModelId",
+        "fieldEditorId",
+        "viewContext",
+        "modelViewKey",
+        "sourceLabelParts",
+        "activeModelSection",
+        "modelToolbar",
+        "removalModelId",
+        "beginModelRemoval",
+        "beginFieldRemoval",
+        "endFieldRemoval",
+        "endModelRemoval",
+        "selectView",
+        "selectRelation",
+        "selectCascade",
+        "detail",
+        "workspaceBusy"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "models": {
+    "DataSetDesignSavableHandle": {
+      "name": "DataSetDesignSavableHandle",
+      "jsdoc": "可保存子编辑器的最小公开句柄（对应其 defineExpose）。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    busy: boolean;\n    canSave: boolean;\n    save: () => Promise<void>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    busy: boolean;\n    canSave: boolean;\n    save: () => Promise<void>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "busy",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "canSave",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "save",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "DataSetDesignModelEditorHandle": {
+      "name": "DataSetDesignModelEditorHandle",
+      "jsdoc": "模型编辑器句柄：另含来源对话框是否打开。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "DataSetDesignSavableHandle & Readonly<{\n    dialogOpen: boolean;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "intersection",
+            "typeText": "DataSetDesignSavableHandle",
+            "targetName": "DataSetDesignSavableHandle"
+          },
+          {
+            "kind": "intersection",
+            "typeText": "Readonly<{\n    dialogOpen: boolean;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "dialogOpen",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataSetDesignModelFieldsHandle": {
+      "name": "DataSetDesignModelFieldsHandle",
+      "jsdoc": "模型字段编辑器句柄：另含编辑器是否就绪与交互锁。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "DataSetDesignSavableHandle & Readonly<{\n    hasEditor: boolean;\n    interactionLocked: boolean;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "intersection",
+            "typeText": "DataSetDesignSavableHandle",
+            "targetName": "DataSetDesignSavableHandle"
+          },
+          {
+            "kind": "intersection",
+            "typeText": "Readonly<{\n    hasEditor: boolean;\n    interactionLocked: boolean;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "hasEditor",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "interactionLocked",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataSetDesignTableConfigurationHandle": {
+      "name": "DataSetDesignTableConfigurationHandle",
+      "jsdoc": "表配置编辑器句柄：另含交互锁。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "DataSetDesignSavableHandle & Readonly<{\n    interactionLocked: boolean;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "intersection",
+            "typeText": "DataSetDesignSavableHandle",
+            "targetName": "DataSetDesignSavableHandle"
+          },
+          {
+            "kind": "intersection",
+            "typeText": "Readonly<{\n    interactionLocked: boolean;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "interactionLocked",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataSetDesignWorkspaceEditors": {
+      "name": "DataSetDesignWorkspaceEditors",
+      "jsdoc": "页面模板 ref 持有的五个子编辑器；由页面创建后传入。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    modelRequestEditor: Readonly<{\n        value: DataSetDesignSavableHandle | undefined;\n    }>;\n    metaFieldsEditor: Readonly<{\n        value: DataSetDesignModelFieldsHandle | undefined;\n    }>;\n    modelEditor: Readonly<{\n        value: DataSetDesignModelEditorHandle | undefined;\n    }>;\n    processEditor: Readonly<{\n        value: DataSetDesignTableConfigurationHandle | undefined;\n    }>;\n    computedEditor: Readonly<{\n        value: DataSetDesignTableConfigurationHandle | undefined;\n    }>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    modelRequestEditor: Readonly<{\n        value: DataSetDesignSavableHandle | undefined;\n    }>;\n    metaFieldsEditor: Readonly<{\n        value: DataSetDesignModelFieldsHandle | undefined;\n    }>;\n    modelEditor: Readonly<{\n        value: DataSetDesignModelEditorHandle | undefined;\n    }>;\n    processEditor: Readonly<{\n        value: DataSetDesignTableConfigurationHandle | undefined;\n    }>;\n    computedEditor: Readonly<{\n        value: DataSetDesignTableConfigurationHandle | undefined;\n    }>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "modelRequestEditor",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "metaFieldsEditor",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "modelEditor",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "processEditor",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "computedEditor",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataSetDesignModelWorkspaceOptions": {
+      "name": "DataSetDesignModelWorkspaceOptions",
+      "jsdoc": "模型工作区簇输入：共享页面状态、前序簇与模板 ref 编辑器。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    state: DataSetDesignState;\n    hierarchy: DataSetDesignHierarchy;\n    pending: DataSetDesignPending;\n    selection: DataSetDesignSelection;\n    fileModel: DataSetDesignFileModel;\n    editors: DataSetDesignWorkspaceEditors;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    state: DataSetDesignState;\n    hierarchy: DataSetDesignHierarchy;\n    pending: DataSetDesignPending;\n    selection: DataSetDesignSelection;\n    fileModel: DataSetDesignFileModel;\n    editors: DataSetDesignWorkspaceEditors;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "state",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "hierarchy",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "pending",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "selection",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "fileModel",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "editors",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataSetDesignModelWorkspace": {
+      "name": "DataSetDesignModelWorkspace",
+      "jsdoc": "模型工作区簇的返回形状。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "ReturnType<typeof useDataSetDesignModelWorkspace>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "ReturnType<typeof useDataSetDesignModelWorkspace>",
+            "targetName": "ReturnType"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "sourceFieldId",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "dataFieldId",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "fieldModelId",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "fieldEditorId",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "viewContext",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "modelViewKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "sourceLabelParts",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "activeModelSection",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "modelToolbar",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "removalModelId",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "beginModelRemoval",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "beginFieldRemoval",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "endFieldRemoval",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "endModelRemoval",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "selectView",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "selectRelation",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "selectCascade",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "detail",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "workspaceBusy",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -12,10 +12,10 @@ import {PageRuntimePool} from '../../../../packages/spark-app/src/router/page-ru
 import DisplayText from '../../../../packages/spark-component/src/components/display/data-components/value/DisplayText/DisplayText.vue'
 import {LowcodeDataSpaceAssembler} from '../../../../src/platform-adapters/data-space/lowcode-data-space-assembler'
 import {lowcodeApi} from '../../../../src/platform-adapters/lowcode-http'
-import {readLowcodePageFiles} from '../../../../src/platform-adapters/lowcode-page-files'
-import {assembleLowcodeRuntimeNavigation} from '../../../../src/platform-adapters/lowcode-navigation'
+import {readLowcodePageFiles} from '../../../../src/platform-adapters/page-delivery/runtime-read'
+import {assembleLowcodeRuntimeNavigation} from '../../../../src/platform-adapters/application-access/lowcode-navigation'
 import * as scenarioRuntime from '../../../../src/platform-adapters/data-space/lowcode-data-space-runtime'
-import {createPageToolFileResourceExecutor} from '../../../../src/platform-adapters/project/page-tool-file-dataview'
+import {createPageToolFileResourceExecutor} from '../../../../src/platform-adapters/page-delivery/page-tool-file-dataview'
 import blueprintConfig from '../../../../config/pages/application/project-blueprint/pagedata.json'
 
 const calls: PageRuntime[] = []

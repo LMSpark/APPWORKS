@@ -1,0 +1,583 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/project/blueprint-workspace/blueprint-workspace-tree-loader",
+    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-tree-loader.ts",
+    "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-tree-loader.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-workspace-tree-loader",
+    "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-workspace-tree-loader\n职责：蓝图项目树的完整/懒加载读取、按父节点增量装载、节点定位、数据空间影响范围与刷新；独占懒加载父节点登记与排队状态。\n边界：只经同一蓝图 DataView 读取；共享状态（代次、树已加载标记、选中节点）只经 BlueprintWorkspaceTreeHost 读写。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "BlueprintWorkspaceTreeHost",
+      "BlueprintWorkspaceTreeLoader"
+    ]
+  },
+  "$defs": {
+    "BlueprintWorkspaceTreeHost": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "BlueprintWorkspaceTreeHost",
+      "$defs": {
+        "method.projectedRecords.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.projectedRecords.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../../../packages/spark-project-model/src/blueprint/project-blueprint-record.ts.json#/$defs/ProjectBlueprintRecord"
+          }
+        }
+      }
+    },
+    "BlueprintWorkspaceTreeLoader": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "BlueprintWorkspaceTreeLoader",
+      "properties": {
+        "isLazy": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "host": {
+              "$ref": "#/$defs/BlueprintWorkspaceTreeHost"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.childrenLoaded.params": {
+          "type": "object",
+          "properties": {
+            "nodeId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.childrenLoaded.return": {
+          "type": "boolean"
+        },
+        "method.resetLazy.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.resetLazy.return": true,
+        "method.markParentLoaded.params": {
+          "type": "object",
+          "properties": {
+            "parentId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.markParentLoaded.return": true,
+        "method.forgetParent.params": {
+          "type": "object",
+          "properties": {
+            "parentId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.forgetParent.return": true,
+        "method.loadProjectTree.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.loadProjectTree.return": {
+          "type": "object",
+          "title": "Promise<ProjectBlueprintTreeData>"
+        },
+        "method.loadProjectTreeLazy.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.loadProjectTreeLazy.return": {
+          "type": "object",
+          "title": "Promise<ProjectBlueprintTreeData | undefined>"
+        },
+        "method.loadChildren.params": {
+          "type": "object",
+          "properties": {
+            "nodeId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.loadChildren.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.locateNode.params": {
+          "type": "object",
+          "properties": {
+            "nodeId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.locateNode.return": {
+          "type": "object",
+          "title": "Promise<readonly string[]>"
+        },
+        "method.readDataSpaceImpact.params": {
+          "type": "object",
+          "properties": {
+            "dataSpaceId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.readDataSpaceImpact.return": {
+          "type": "object",
+          "title": "Promise<readonly BlueprintDataSpaceImpact[]>"
+        },
+        "method.loadProjectRecords.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.loadProjectRecords.return": {
+          "type": "object",
+          "title": "Promise<readonly ProjectBlueprintRecord[]>"
+        },
+        "method.lazyIdle.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.lazyIdle.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.refreshView.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.refreshView.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.readTreeRows.params": {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "number"
+            },
+            "selectedNodeId": {
+              "type": "string"
+            },
+            "parents": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.readTreeRows.return": {
+          "type": "object",
+          "title": "Promise<DataRow[]>"
+        },
+        "method.queryProjectRows.params": {
+          "type": "object",
+          "properties": {
+            "revision": {
+              "type": "number"
+            },
+            "selectedNodeId": {
+              "type": "string"
+            },
+            "requireParentClosure": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.queryProjectRows.return": {
+          "type": "object",
+          "title": "Promise<DataRow[]>"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "models": {
+    "BlueprintWorkspaceTreeHost": {
+      "name": "BlueprintWorkspaceTreeHost",
+      "jsdoc": "树读取协作者的宿主：在通用宿主之外需要主类的树行投影。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "BlueprintWorkspaceHost & Readonly<{\n    /** 对应私有 `projectedRecords()`。 */\n    projectedRecords: () => readonly ProjectBlueprintRecord[];\n}>",
+        "declarationRelations": [
+          {
+            "kind": "intersection",
+            "typeText": "BlueprintWorkspaceHost",
+            "targetName": "BlueprintWorkspaceHost"
+          },
+          {
+            "kind": "intersection",
+            "typeText": "Readonly<{\n    /** 对应私有 `projectedRecords()`。 */\n    projectedRecords: () => readonly ProjectBlueprintRecord[];\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "methods": [
+            {
+              "name": "projectedRecords",
+              "jsdoc": "对应私有 `projectedRecords()`。",
+              "parameters": [],
+              "type": {
+                "type": "unknown",
+                "name": "readonly ProjectBlueprintRecord[]"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "BlueprintWorkspaceTreeLoader": {
+      "name": "BlueprintWorkspaceTreeLoader",
+      "jsdoc": "蓝图项目树读取协作者。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(host: BlueprintWorkspaceTreeHost)",
+          "parameters": [
+            {
+              "name": "host",
+              "type": {
+                "type": "reference",
+                "name": "BlueprintWorkspaceTreeHost",
+                "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-tree-loader.ts"
+              }
+            }
+          ]
+        },
+        "members": {
+          "attributes": [
+            {
+              "name": "isLazy",
+              "jsdoc": "是否处于按父节点懒加载的项目树模式。",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "childrenLoaded",
+              "jsdoc": "懒加载模式下某节点的直接子行是否已由原 DataView 装载；完整树模式恒为 true。",
+              "parameters": [
+                {
+                  "name": "nodeId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "resetLazy",
+              "jsdoc": "退出懒加载模式（单目标查询或完整树查询改写了结果集）。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "markParentLoaded",
+              "jsdoc": "懒加载模式下登记父节点已装载直接子行；非懒加载模式无操作。",
+              "parameters": [
+                {
+                  "name": "parentId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "forgetParent",
+              "jsdoc": "懒加载模式下撤销父节点的已装载登记；非懒加载模式无操作。",
+              "parameters": [
+                {
+                  "name": "parentId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "loadProjectTree",
+              "jsdoc": "Load the displayed tree through the same bound DataView owner used by edits.",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "ProjectBlueprintTreeData"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "loadProjectTreeLazy",
+              "jsdoc": "沿同一 DataView owner 只读取根层与根节点的直接子行（下一层预读用于判定可展开），后续按父节点增量装载。\n@returns 当前已装载行的树投影；项目没有可读根节点时返回 undefined。",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "ProjectBlueprintTreeData"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "loadChildren",
+              "jsdoc": "懒加载一个节点的直接子行，并预读这些子行的下一层以判定是否可展开；已装载的父节点不会重复查询。",
+              "parameters": [
+                {
+                  "name": "nodeId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "locateNode",
+              "jsdoc": "按 nodeId 沿父链定位：缺失的祖先逐级按 rowid 读取，再自顶向下装载各祖先的直接子行。\n@returns 自根到目标的节点身份链。",
+              "parameters": [
+                {
+                  "name": "nodeId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "unknown",
+                    "name": "readonly string[]"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "readDataSpaceImpact",
+              "jsdoc": "数据空间影响范围：沿原 DataView 读取当前项目中正式 conid 等于目标的全部节点及其完整父链（懒加载模式增量装载，\n与 locateNode 同口径补齐祖先的直接子行）；conid 不可读即失败，不以缺失字段推断“未绑定”。\n@returns 按功能路径排序的节点身份、功能路径与导航地址。",
+              "parameters": [
+                {
+                  "name": "dataSpaceId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "unknown",
+                    "name": "readonly BlueprintDataSpaceImpact[]"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "loadProjectRecords",
+              "jsdoc": "Load the same permission-filtered records for consumers that need rows instead of a tree.",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "unknown",
+                    "name": "readonly ProjectBlueprintRecord[]"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "lazyIdle",
+              "jsdoc": "结构写命令在本地新增/暂存前等待进行中的展开或定位完成，避免增量结果与本地新增行交错导致总数口径失配。",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "refreshView",
+              "jsdoc": "原 DataView 刷新后恢复懒加载已展开的父节点；懒加载模式与进行中的展开/定位排队串行，完整树或单目标模式下只刷新。",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "readTreeRows",
+              "jsdoc": "结构命令所需的树行：完整树模式重读全项目；懒加载模式重读根层与已展开父节点（可附加需展开的父节点）。",
+              "parameters": [
+                {
+                  "name": "revision",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "number"
+                  }
+                },
+                {
+                  "name": "selectedNodeId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "parents",
+                  "type": {
+                    "type": "unknown",
+                    "name": "readonly string[]"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "array",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataRow"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "queryProjectRows",
+              "jsdoc": "Read paths accept stored orphan rows; structural writes keep requireParentClosure so they never act on an incomplete tree.",
+              "parameters": [
+                {
+                  "name": "revision",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "number"
+                  }
+                },
+                {
+                  "name": "selectedNodeId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "requireParentClosure",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "array",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataRow"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

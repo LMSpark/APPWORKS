@@ -36,8 +36,7 @@ import {buildDataViewKey, type DataRow, type DataView} from '@spark-appworks/spa
 import {PAGE_RUNTIME, RendererButton, useSparkComponent, type DataViewRecordEditingFinish, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {getPublicScenarioResource} from '@/registries/system-scenario-registry'
 import {loadLowcodePublicScenario} from '@/platform-adapters/data-space/lowcode-public-scenario'
-import {reloadAndSyncNavigation} from '@/platform-adapters/project/project-shell'
-import {enterEnterpriseLanding} from '@/services/project/enterprise-landing'
+import {enterEnterpriseLanding} from '@/services/tenant/enterprise-landing'
 import LoginForm from './login/login-form.vue'
 import UserRegistrationDrawer from './login/user-registration-drawer.vue'
 import TenantRegistrationDrawer from './login/tenant-registration-drawer.vue'
@@ -171,7 +170,6 @@ async function enter(identity: Readonly<{enterpriseName: string; account: string
   entering.value = true
   try {
     localStorage.setItem(ENTERPRISE_KEY, identity.enterpriseName)
-    await reloadAndSyncNavigation()
     if (active) await enterEnterpriseLanding({router, ui: pageService})
   } catch (cause) {
     // 应用范围切换会卸载本页，失败只能经全局提示呈现，不得因本页已关闭而吞掉。

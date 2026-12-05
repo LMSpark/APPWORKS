@@ -16,7 +16,7 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
-import {parseApplicationPathScope} from '@/platform-adapters/application-scope'
+import {parseApplicationPathScope} from '@/platform-adapters/application-access/application-scope'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {isDataRow, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {

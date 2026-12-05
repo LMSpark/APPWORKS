@@ -25,7 +25,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   }},
   lowcodeDesignFileUpload: async () => {throw new Error('unexpected file upload')},
 }))
-vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {readText: async (id: string) => id === '868E62F90DB8118C74CDC9F6BCA61157' ? designText : null}}),
 }))
 const wrappers: VueWrapper[] = []

@@ -25,7 +25,7 @@ import { refreshRoutes } from '@spark-appworks/spark-app'
 import { lowcodeHttp as http } from '@/platform-adapters/lowcode-http'
 import { getAppProjectBlueprintWorkspace } from '@/platform-adapters/project/project-shell'
 import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
-import {createPageFileResourceView,createPagePublicationManifestFileView} from '@/platform-adapters/project/page-tool-file-dataview'
+import {createPageFileResourceView,createPagePublicationManifestFileView} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import {guardPageDesignEditor} from '@/services/page-design/page-design-operation-guard'
 import {readPageDesignRunContext} from '@/services/page-design/page-design-gates'
 import {useDevFileEditor} from '@/views/features/application/application-function-management/ui/page-design/useDevFileEditor'
@@ -132,7 +132,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
     readRequestScope: () => ({token:httpFns.scopeToken,headers:{'X-AppId':httpFns.executionProjectId}}),
   },
 }))
-vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: (projectId: string) => {
     const blueprintKey = `project-blueprint:${projectId}`
     const pageFileKey = `designfile:${projectId}`
@@ -162,6 +162,8 @@ vi.mock('@/platform-adapters/lowcode-page-files', () => ({
       },
     }
   },
+}))
+vi.mock('@/platform-adapters/page-delivery/file-transport', () => ({
   createPageToolFilesIo: (projectId:string) => ({
     list:async(_app:string,page:string)=>[...pageFiles.files.keys()].filter(key=>key.startsWith(`${page}/`)).map(key=>key.slice(page.length+1)),
     read:async(_app:string,page:string,name:string)=>{const pending=leaseReadHook?.(page,name);if(pending)return pending;if(pageFiles.readFailures>0){pageFiles.readFailures--;throw Object.assign(new Error('accepted upload readback unavailable'),{status:503,response:{status:503}})}return pageFiles.files.get(`${page}/${name}`)??null},

@@ -17,7 +17,7 @@ import {LowcodePdfInspect} from '@/platform-adapters/resources/semi-structured/p
 import {settleSemiStructuredSave} from '@/platform-adapters/resources/semi-structured/save-receipt'
 import {validatePdfRuleConfig} from '@/platform-adapters/resources/semi-structured/pdf-inspect/rule-config'
 import {PageTool,type PageRuntime} from '@spark-appworks/spark-project-model'
-import {resolveExecutionProjectId} from '@/platform-adapters/application-scope'
+import {resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import rule from './design-tool/rule.json?raw'
 import script from './design-tool/script.js?raw'
 import style from './design-tool/style.css?raw'

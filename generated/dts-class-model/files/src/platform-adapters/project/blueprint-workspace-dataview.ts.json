@@ -7,63 +7,13 @@
     "sourceFile": "src/platform-adapters/project/blueprint-workspace-dataview.ts",
     "packageName": "app",
     "modulePath": "platform-adapters/project/blueprint-workspace-dataview",
-    "jsdoc": "@module app:lowcode/project/blueprint-workspace-dataview\n职责：通过当前项目的蓝图 DataView 统一查询、编辑覆盖、取消和 DataSet 保存，并提供同源树投影。\n蓝图 DataView owner 租约只由本类签发。\n边界：项目蓝图绑定正式 Base_NavigationInfo；不复制业务草稿。页面运行时不进入本类主体。\n字段读写只依据当前 DataView 查询结果，不将仓内只读资源解释为数据库权限。",
-    "jsdocSource": "source-file-jsdoc",
+    "jsdoc": "@module app:lowcode/project/blueprint-workspace-dataview\n职责：通过当前项目的蓝图 DataView 统一查询、编辑覆盖、取消和 DataSet 保存，并提供同源树投影。\n蓝图 DataView owner 租约只由本类签发。\n边界：项目蓝图绑定正式 Base_NavigationInfo；不复制业务草稿。页面运行时不进入本类主体。\n字段读写只依据当前 DataView 查询结果，不将仓内只读资源解释为数据库权限。\n树读取、叶子删除与移动、模块新增、子节点新增、批量新增与保存回读分别由 `blueprint-workspace/` 下的协作者承担；\n本类持有共享状态（代次、选中节点、树已加载标记、未确认账本），协作者只经具名宿主读取，并各自独占本簇私有状态。",
+    "jsdocSource": "leading-jsdoc",
     "symbols": [
       "BlueprintWorkspaceDataView"
     ]
   },
   "$defs": {
-    "SelectedNodeSaveProgress": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "SelectedNodeSaveProgress",
-      "$defs": {
-        "method.beforeSubmit.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.beforeSubmit.return": true,
-        "method.accepted.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.accepted.return": true,
-        "method.rejected.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.rejected.return": true
-      }
-    },
-    "BlueprintLeafDeleteCommand": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "BlueprintLeafDeleteCommand",
-      "properties": {
-        "nodeId": {
-          "type": "string"
-        },
-        "projectId": {
-          "type": "string"
-        },
-        "parentNodeId": {
-          "type": "string"
-        }
-      },
-      "additionalProperties": false,
-      "$defs": {
-        "method.beforeStage.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.beforeStage.return": true
-      }
-    },
     "BlueprintWorkspaceDataView": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -340,7 +290,7 @@
           "type": "object",
           "properties": {
             "command": {
-              "$ref": "#/$defs/BlueprintLeafDeleteCommand"
+              "$ref": "blueprint-workspace/blueprint-workspace-leaf-commands.ts.json#/$defs/BlueprintLeafDeleteCommand"
             }
           },
           "additionalProperties": false
@@ -785,7 +735,7 @@
           "type": "object",
           "properties": {
             "progress": {
-              "$ref": "#/$defs/SelectedNodeSaveProgress"
+              "$ref": "blueprint-workspace/blueprint-workspace-save.ts.json#/$defs/SelectedNodeSaveProgress"
             }
           },
           "additionalProperties": false
@@ -823,95 +773,8 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T13:28:56.800Z",
+  "generatedAt": "2026-12-03T07:55:12.000Z",
   "models": {
-    "SelectedNodeSaveProgress": {
-      "name": "SelectedNodeSaveProgress",
-      "jsdoc": "单节点交付进度。accepted 只在一条更新的回执已核对后通知，随后仍需正式回读。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    beforeSubmit(): void;\n    accepted(): void;\n    rejected(): void;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    beforeSubmit(): void;\n    accepted(): void;\n    rejected(): void;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "methods": [
-            {
-              "name": "beforeSubmit",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "accepted",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "rejected",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            }
-          ]
-        }
-      }
-    },
-    "BlueprintLeafDeleteCommand": {
-      "name": "BlueprintLeafDeleteCommand",
-      "jsdoc": "Exact tree target and a final upstream precondition before a fresh local deletion is staged.",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    nodeId: string;\n    projectId: string;\n    parentNodeId: string;\n    beforeStage?(): void;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    nodeId: string;\n    projectId: string;\n    parentNodeId: string;\n    beforeStage?(): void;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "nodeId",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "projectId",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "parentNodeId",
-              "readable": true,
-              "writable": false
-            }
-          ],
-          "methods": [
-            {
-              "name": "beforeStage",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            }
-          ]
-        }
-      }
-    },
     "BlueprintWorkspaceDataView": {
       "name": "BlueprintWorkspaceDataView",
       "jsdoc": "一个已查询目标的 DataView 编辑入口；正式元数据和查询权限均由原 DataSpace owner 提供。",
@@ -1366,8 +1229,7 @@
                   "name": "command",
                   "type": {
                     "type": "reference",
-                    "name": "BlueprintLeafDeleteCommand",
-                    "sourcePath": "src/platform-adapters/project/blueprint-workspace-dataview.ts"
+                    "name": "BlueprintLeafDeleteCommand"
                   }
                 }
               ],
@@ -2204,8 +2066,7 @@
                   "name": "progress",
                   "type": {
                     "type": "reference",
-                    "name": "SelectedNodeSaveProgress",
-                    "sourcePath": "src/platform-adapters/project/blueprint-workspace-dataview.ts"
+                    "name": "SelectedNodeSaveProgress"
                   },
                   "flags": {
                     "isOptional": true

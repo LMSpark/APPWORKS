@@ -7,8 +7,8 @@ import type { HttpResponse, RequestConfig } from '@spark-appworks/spark-utils'
 import appConfig from '../../../../config/pages/application/project-blueprint/pagedata.json'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import { loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/lowcode-data-space-runtime'
-import { createPageFileResourceView } from '../../../../src/platform-adapters/project/page-tool-file-dataview'
-import { enterLowcodeApplicationCatalog } from '../../../../src/platform-adapters/lowcode-application-entry'
+import { createPageFileResourceView } from '../../../../src/platform-adapters/page-delivery/page-tool-file-dataview'
+import { enterLowcodeApplicationCatalog } from '../../../../src/platform-adapters/application-access/lowcode-application-entry'
 import * as runtime from '../../../../src/platform-adapters/lowcode-http'
 import { formalModels, MY } from '../../application/enterprise-app-auth/enterprise-app-auth.fixture'
 import { installRepositoryScenarioTestFetch } from '../../../support/helpers/authenticated-lowcode-session'
@@ -70,7 +70,7 @@ describe('lowcode session guard', () => {
 
   it('keeps role fields out of app and shell user contracts', () => {
     const root = resolve(__dirname, '../../../..')
-    for (const file of ['src/platform-adapters/lowcode-http.ts', 'src/platform-adapters/lowcode-page-files.ts', 'src/platform-adapters/lowcode-navigation.ts', 'src/platform-adapters/lowcode-application-entry.ts', 'src/main.ts', 'packages/spark-app/src/types.ts',
+    for (const file of ['src/platform-adapters/lowcode-http.ts', 'src/platform-adapters/page-delivery/runtime-read.ts', 'src/platform-adapters/page-delivery/file-transport.ts', 'src/platform-adapters/project/project-gateways.ts', 'src/platform-adapters/project/blueprint-record-tree.ts', 'src/platform-adapters/project/scoped-file-read.ts', 'src/platform-adapters/application-access/lowcode-navigation.ts', 'src/platform-adapters/application-access/lowcode-application-entry.ts', 'src/main.ts', 'packages/spark-app/src/types.ts',
       'packages/spark-app/src/app/bootstrap.ts']) {
       const source = readFileSync(resolve(root, file), 'utf8')
       expect(source, file).not.toMatch(/\broles\b|SUPER_ADMIN/)

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/project/blueprint-record-tree",
+    "sourcePath": "src/platform-adapters/project/blueprint-record-tree.ts",
+    "sourceFile": "src/platform-adapters/project/blueprint-record-tree.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/project/blueprint-record-tree",
+    "jsdoc": "@module app:lowcode/project/blueprint-record-tree\n职责：从正式蓝图记录投影工作区树，并复用根与排序规则。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-05T22:42:31.958Z",
+  "models": {}
+}

@@ -17,7 +17,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   }},
   lowcodeDesignFileUpload: async () => {throw new Error('unexpected upload')},
 }))
-vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {readText: async () => designText}}),
 }))
 beforeEach(() => {state.current = codeService(); registerAllRenderers()})

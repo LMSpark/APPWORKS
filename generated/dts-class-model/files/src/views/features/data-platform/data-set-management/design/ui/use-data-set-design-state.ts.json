@@ -1,0 +1,728 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-state",
+    "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-state.ts",
+    "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-state.ts",
+    "packageName": "app",
+    "modulePath": "views/features/data-platform/data-set-management/design/ui/use-data-set-design-state",
+    "jsdoc": "@module app:views/features/data-platform/data-set-management/design/ui/use-data-set-design-state\n职责：数据空间设计页的共享页面状态（ref、选择、待处理标志与视图读取入口），供各簇组合函数显式接收。\n边界：只持有本次页面实例的 UI 状态与只读投影；不读取数据、不保存，也不创建全局单例。\nAI用途：新增设计页状态时先判断是否被多个簇共用；仅单簇使用的状态留在该簇内。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": [
+      "DataSetDesignStateOptions",
+      "DataSetDesignState"
+    ]
+  },
+  "$defs": {
+    "DataSetDesignStateOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetDesignStateOptions",
+      "$defs": {
+        "method.targetId.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.targetId.return": {
+          "type": "string"
+        },
+        "method.isActive.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.isActive.return": {
+          "type": "boolean"
+        },
+        "method.currentGeneration.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.currentGeneration.return": {
+          "type": "number"
+        }
+      }
+    },
+    "DataSetDesignState": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetDesignState",
+      "properties": {
+        "session": {
+          "type": "object",
+          "title": "import(\"vue\").ShallowRef<LowcodeDataSpaceDesignSession | null, LowcodeDataSpaceDesignSession | null>"
+        },
+        "historyDocument": {
+          "type": "object",
+          "title": "import(\"vue\").ShallowRef<ScenarioDefinitionDocument | null, ScenarioDefinitionDocument | null>"
+        },
+        "historyOpen": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "historyPending": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "loading": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "definitionLoading": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "workspaceLoading": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "busy": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "error": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string, string>"
+        },
+        "gateStatus": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<\"\" | \"正在读取空间定义…\" | \"正在读取画布关系…\" | \"正在读取工作区数据…\">"
+        },
+        "actionError": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string, string>"
+        },
+        "actionMessage": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string, string>"
+        },
+        "apiMessage": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string, string>"
+        },
+        "selectedId": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string, string>"
+        },
+        "graphRemovalOnly": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "treeOptions": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<Record<string, unknown>>"
+        },
+        "navigationView": {
+          "type": "object",
+          "title": "import(\"vue\").ShallowRef<DataView | undefined, DataView | undefined>"
+        },
+        "navigationViewKey": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string | undefined>"
+        },
+        "revision": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<number, number>"
+        },
+        "showDirectory": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "workbench": {
+          "type": "object",
+          "title": "import(\"vue\").ShallowRef<DataSpaceWorkbench | undefined, DataSpaceWorkbench | undefined>"
+        },
+        "workbenchError": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string, string>"
+        },
+        "workbenchKey": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string | undefined>"
+        },
+        "layoutEdit": {
+          "type": "object",
+          "title": "import(\"vue\").ShallowRef<DataSpaceLayoutEdit | undefined, DataSpaceLayoutEdit | undefined>"
+        },
+        "layoutError": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string, string>"
+        },
+        "layoutMessage": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string, string>"
+        },
+        "layoutPreview": {
+          "type": "object",
+          "title": "import(\"vue\").ShallowRef<Readonly<{ revision: number; text: string | null; }> | undefined, Readonly<{ revision: number; text: string | null; }> | undefined>"
+        },
+        "viewEditorPending": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "sourceEditorPending": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "fieldEditorPending": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "fieldCreatePending": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "modelEditorPending": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "modelRequestPending": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "computedConfigPending": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "modelRenamePending": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "dataProcessPending": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "arrayEditorPending": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "modelConfigPending": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<boolean>"
+        },
+        "modelCreatePending": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "modelSourcePending": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "activeRemovalId": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string, string>"
+        },
+        "activeFieldRemovalId": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string, string>"
+        },
+        "activeFieldRemovalViewId": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<\"default\" | \"modelFields\", \"default\" | \"modelFields\">"
+        },
+        "removalMessage": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string, string>"
+        },
+        "modelRemovalPending": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<boolean>"
+        },
+        "relationEditorPending": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "cascadeEditorPending": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "parameterOpen": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "parameterRowEditing": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "modelPreviewOpen": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "detailOpen": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "targetId": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "readError": {
+          "type": "object",
+          "title": "(cause: unknown) => string"
+        },
+        "changed": {
+          "type": "object",
+          "title": "() => void"
+        },
+        "view": {
+          "type": "object",
+          "title": "(table: string) => DataView | undefined"
+        },
+        "fileBindingDirty": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<boolean>"
+        },
+        "activeFileSection": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<string | number, string | number>"
+        },
+        "fileFieldEditing": {
+          "type": "object",
+          "title": "import(\"vue\").Ref<boolean, boolean>"
+        },
+        "isActive": {
+          "type": "object",
+          "title": "() => boolean"
+        },
+        "currentGeneration": {
+          "type": "object",
+          "title": "() => number"
+        }
+      },
+      "required": [
+        "session",
+        "historyDocument",
+        "historyOpen",
+        "historyPending",
+        "loading",
+        "definitionLoading",
+        "workspaceLoading",
+        "busy",
+        "error",
+        "gateStatus",
+        "actionError",
+        "actionMessage",
+        "apiMessage",
+        "selectedId",
+        "graphRemovalOnly",
+        "treeOptions",
+        "navigationView",
+        "navigationViewKey",
+        "revision",
+        "showDirectory",
+        "workbench",
+        "workbenchError",
+        "workbenchKey",
+        "layoutEdit",
+        "layoutError",
+        "layoutMessage",
+        "layoutPreview",
+        "viewEditorPending",
+        "sourceEditorPending",
+        "fieldEditorPending",
+        "fieldCreatePending",
+        "modelEditorPending",
+        "modelRequestPending",
+        "computedConfigPending",
+        "modelRenamePending",
+        "dataProcessPending",
+        "arrayEditorPending",
+        "modelConfigPending",
+        "modelCreatePending",
+        "modelSourcePending",
+        "activeRemovalId",
+        "activeFieldRemovalId",
+        "activeFieldRemovalViewId",
+        "removalMessage",
+        "modelRemovalPending",
+        "relationEditorPending",
+        "cascadeEditorPending",
+        "parameterOpen",
+        "parameterRowEditing",
+        "modelPreviewOpen",
+        "detailOpen",
+        "targetId",
+        "readError",
+        "changed",
+        "view",
+        "fileBindingDirty",
+        "activeFileSection",
+        "fileFieldEditing",
+        "isActive",
+        "currentGeneration"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "models": {
+    "DataSetDesignStateOptions": {
+      "name": "DataSetDesignStateOptions",
+      "jsdoc": "页面状态的宿主输入：目标空间 ID 与页面实例存活/代次读取，均为只读回调。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    /** 宿主传入的唯一目标空间 ID。 */\n    targetId: () => string;\n    /** 页面实例仍存活；卸载后异步结果不得再写入。 */\n    isActive: () => boolean;\n    /** 当前重新打开代次；迟到结果据此丢弃。 */\n    currentGeneration: () => number;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    /** 宿主传入的唯一目标空间 ID。 */\n    targetId: () => string;\n    /** 页面实例仍存活；卸载后异步结果不得再写入。 */\n    isActive: () => boolean;\n    /** 当前重新打开代次；迟到结果据此丢弃。 */\n    currentGeneration: () => number;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "methods": [
+            {
+              "name": "targetId",
+              "jsdoc": "宿主传入的唯一目标空间 ID。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "string"
+              }
+            },
+            {
+              "name": "isActive",
+              "jsdoc": "页面实例仍存活；卸载后异步结果不得再写入。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "currentGeneration",
+              "jsdoc": "当前重新打开代次；迟到结果据此丢弃。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "number"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "DataSetDesignState": {
+      "name": "DataSetDesignState",
+      "jsdoc": "共享页面状态的返回形状，各簇组合函数以此接收。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "ReturnType<typeof useDataSetDesignState>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "ReturnType<typeof useDataSetDesignState>",
+            "targetName": "ReturnType"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "session",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "historyDocument",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "historyOpen",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "historyPending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "loading",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "definitionLoading",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "workspaceLoading",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "busy",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "error",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "gateStatus",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "actionError",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "actionMessage",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "apiMessage",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "selectedId",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "graphRemovalOnly",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "treeOptions",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "navigationView",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "navigationViewKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "revision",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "showDirectory",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "workbench",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "workbenchError",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "workbenchKey",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "layoutEdit",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "layoutError",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "layoutMessage",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "layoutPreview",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "viewEditorPending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "sourceEditorPending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "fieldEditorPending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "fieldCreatePending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "modelEditorPending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "modelRequestPending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "computedConfigPending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "modelRenamePending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "dataProcessPending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "arrayEditorPending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "modelConfigPending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "modelCreatePending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "modelSourcePending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "activeRemovalId",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "activeFieldRemovalId",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "activeFieldRemovalViewId",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "removalMessage",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "modelRemovalPending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "relationEditorPending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "cascadeEditorPending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "parameterOpen",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "parameterRowEditing",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "modelPreviewOpen",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "detailOpen",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "targetId",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "readError",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "changed",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "view",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "fileBindingDirty",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "activeFileSection",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "fileFieldEditing",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "isActive",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "currentGeneration",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}

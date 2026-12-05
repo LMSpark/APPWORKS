@@ -1,0 +1,409 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection",
+    "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
+    "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
+    "packageName": "app",
+    "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection",
+    "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection\n职责：目录页的只读投影：当前选择与展示名、各视图加载错误、对话框门控、字段网格、预览列、注册批次状态与设计保存可用性。\n边界：全部由 DataView 当前状态派生并随 revision 失效；不写状态、不判定权限（动作许可来自原查询 owner），读取失败原样呈现。\nAI用途：按钮禁用、选择标签为空、错误条不出现或设计提示列出“未装配”时从这里入手。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": [
+      "TableAndViewProjectionOptions",
+      "TableAndViewProjection"
+    ]
+  },
+  "$defs": {
+    "TableAndViewProjectionOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "TableAndViewProjectionOptions",
+      "properties": {
+        "state": {
+          "$ref": "use-table-and-view-state.ts.json#/$defs/TableAndViewState"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "TableAndViewProjection": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "TableAndViewProjection",
+      "properties": {
+        "fieldGridChildren": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<import(\"@spark-appworks/spark-data\").SparkNode[]>"
+        },
+        "designObjectView": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<import(\"@spark-appworks/spark-data\").DataView | undefined>"
+        },
+        "designExtraViews": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<import(\"@spark-appworks/spark-data\").DataView[]>"
+        },
+        "selectedTableContext": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<Readonly<{ tableId: string; tableName: string; dbId: string; }> | undefined>"
+        },
+        "relationPeerField": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<\"pktbid\" | \"fktbid\">"
+        },
+        "designFieldHint": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "relationListError": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "previewChildren": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<{ type: string; props: { field: string; label: string; minWidth: number; showOverflowTooltip: boolean; }; }[]>"
+        },
+        "viewPreviewListError": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "selectedApplicationLabel": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "workflowListFields": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<import(\"@spark-appworks/spark-data\").SparkNode[]>"
+        },
+        "workflowListError": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "objectRegisterHasUnconfirmed": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<boolean>"
+        },
+        "objectRegisterHasPending": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<boolean>"
+        },
+        "objectRegisterRequiresCancel": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<boolean>"
+        },
+        "activeFieldView": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<import(\"@spark-appworks/spark-data\").DataView | undefined>"
+        },
+        "activeFieldParentSelected": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<boolean>"
+        },
+        "dbListError": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "tableEditing": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<Readonly<{ id: string; mode: \"add\"; unconfirmed: boolean; readbackFailed: boolean; }> | undefined>"
+        },
+        "tableCreateFormFields": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<import(\"@spark-appworks/spark-data\").SparkNode[]>"
+        },
+        "selectedDatabaseLabel": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "canLoadUnregisteredTables": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<boolean>"
+        },
+        "selectedTableLabel": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "selectedViewLabel": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "tableListError": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "viewListError": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "fieldListError": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<string>"
+        },
+        "databaseSelected": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<boolean>"
+        },
+        "resourceSelected": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<boolean>"
+        },
+        "canDeleteSelectedTable": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<boolean>"
+        },
+        "canDeleteSelectedView": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<boolean>"
+        },
+        "designSaveDisabled": {
+          "type": "object",
+          "title": "import(\"vue\").ComputedRef<boolean>"
+        }
+      },
+      "required": [
+        "fieldGridChildren",
+        "designObjectView",
+        "designExtraViews",
+        "selectedTableContext",
+        "relationPeerField",
+        "designFieldHint",
+        "relationListError",
+        "previewChildren",
+        "viewPreviewListError",
+        "selectedApplicationLabel",
+        "workflowListFields",
+        "workflowListError",
+        "objectRegisterHasUnconfirmed",
+        "objectRegisterHasPending",
+        "objectRegisterRequiresCancel",
+        "activeFieldView",
+        "activeFieldParentSelected",
+        "dbListError",
+        "tableEditing",
+        "tableCreateFormFields",
+        "selectedDatabaseLabel",
+        "canLoadUnregisteredTables",
+        "selectedTableLabel",
+        "selectedViewLabel",
+        "tableListError",
+        "viewListError",
+        "fieldListError",
+        "databaseSelected",
+        "resourceSelected",
+        "canDeleteSelectedTable",
+        "canDeleteSelectedView",
+        "designSaveDisabled"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "models": {
+    "TableAndViewProjectionOptions": {
+      "name": "TableAndViewProjectionOptions",
+      "jsdoc": "投影簇输入：共享页面状态。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    state: TableAndViewState;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    state: TableAndViewState;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "state",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "TableAndViewProjection": {
+      "name": "TableAndViewProjection",
+      "jsdoc": "投影簇的返回形状。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "ReturnType<typeof useTableAndViewProjection>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "ReturnType<typeof useTableAndViewProjection>",
+            "targetName": "ReturnType"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "fieldGridChildren",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "designObjectView",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "designExtraViews",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "selectedTableContext",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "relationPeerField",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "designFieldHint",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "relationListError",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "previewChildren",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "viewPreviewListError",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "selectedApplicationLabel",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "workflowListFields",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "workflowListError",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "objectRegisterHasUnconfirmed",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "objectRegisterHasPending",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "objectRegisterRequiresCancel",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "activeFieldView",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "activeFieldParentSelected",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "dbListError",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "tableEditing",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "tableCreateFormFields",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "selectedDatabaseLabel",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "canLoadUnregisteredTables",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "selectedTableLabel",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "selectedViewLabel",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "tableListError",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "viewListError",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "fieldListError",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "databaseSelected",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "resourceSelected",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "canDeleteSelectedTable",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "canDeleteSelectedView",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "designSaveDisabled",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}

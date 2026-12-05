@@ -10,8 +10,8 @@ import type { LowcodeApplicationSelectionReceipt } from '@/platform-adapters/api
 import { ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import { getDynamicRouter, getNavTree, refreshRoutes } from '@spark-appworks/spark-app'
 import { readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
-import { createLowcodeProjectGateways } from '@/platform-adapters/lowcode-page-files'
-import { APPLICATION_CATALOG_PROJECT_ID, parseApplicationPathScope, stripApplicationPath } from '@/platform-adapters/application-scope'
+import { createLowcodeProjectGateways } from '@/platform-adapters/project/project-gateways'
+import { APPLICATION_CATALOG_PROJECT_ID, parseApplicationPathScope, stripApplicationPath } from '@/platform-adapters/application-access/application-scope'
 import {loadLowcodeScenarioDefinitions} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
 
 /** 确认路由已提交到目标应用的一条有效页面记录，供应用目录和登录落点确认导航结果。 */

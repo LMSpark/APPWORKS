@@ -37,7 +37,7 @@ vi.mock('@/platform-adapters/data-space/lowcode-public-scenario', () => ({
   },
 }))
 vi.mock('@/platform-adapters/project/project-shell', () => ({reloadAndSyncNavigation: state.reload}))
-vi.mock('@/services/project/enterprise-landing', () => ({enterEnterpriseLanding: state.landing}))
+vi.mock('@/services/tenant/enterprise-landing', () => ({enterEnterpriseLanding: state.landing}))
 
 const wrappers: VueWrapper[] = []
 beforeEach(() => {
@@ -148,7 +148,7 @@ describe('LoginView on the public login scenario', () => {
     }
     await vi.waitFor(() => expect(state.landing).toHaveBeenCalledOnce())
     expect(state.login).toHaveBeenCalledWith({enterpriseName: 'lingma', account: 'alice', password: 'secret1'})
-    expect(state.reload).toHaveBeenCalledOnce()
+    expect(state.reload).not.toHaveBeenCalled()
     expect(localStorage.getItem('spark_login_enterprise')).toBe('lingma')
   })
 

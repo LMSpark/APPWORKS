@@ -5,10 +5,10 @@ import blueprintFileConfig from '../../../../config/pages/application/project-bl
 import { LowcodeApiError } from '@/platform-adapters/api'
 import type {ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
 import { lowcodeApi, lowcodeBlueprintRecords } from '@/platform-adapters/lowcode-http'
-import { resolveLowcodePagePublication } from '@/platform-adapters/lowcode-page-files'
-import { resolveLowcodePageNavigationReceipt } from '@/platform-adapters/lowcode-navigation'
+import { resolveLowcodePagePublication } from '@/platform-adapters/page-delivery/runtime-read'
+import { resolveLowcodePageNavigationReceipt } from '@/platform-adapters/application-access/lowcode-navigation'
 import {lowcodeNavigationAuthorization} from '@/platform-adapters/resources/shared/navigation-authorization-resource'
-import {createPageToolPublicationManifest} from '@/platform-adapters/page-tool-publication'
+import {createPageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
 
 function saveExecutionScope(applicationId: string): void {
   lowcodeApi.session.save({

@@ -7,29 +7,30 @@ import { createDynamicRouter } from '../../../../packages/spark-app/src/router/d
 import { setDynamicRouter } from '../../../../packages/spark-app/src/navigation/nav-access'
 
 import { ProjectNavigationGuard } from '@/services/project/navigation/project-navigation-guard'
-import { APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath } from '@/platform-adapters/application-scope'
+import { APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath } from '@/platform-adapters/application-access/application-scope'
 import { DataSet, type DataRow } from '@spark-appworks/spark-data'
 import { loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/lowcode-data-space-runtime'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY, LowcodeApiError } from '@/platform-adapters/api'
 import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
 import { PageRuntime, ProjectWorkspace, type ProjectBlueprintRecord } from '@spark-appworks/spark-project-model'
-import { createLowcodeProjectGateways, createPageToolFilesIo } from '@/platform-adapters/lowcode-page-files'
+import { createLowcodeProjectGateways } from '@/platform-adapters/project/project-gateways'
+import { createPageToolFilesIo } from '@/platform-adapters/page-delivery/file-transport'
 import * as VuePageRegistry from '@/registries/vue-page-registry'
-import { applicationDesignItems, lowcodeEnterpriseNavigation, lowcodePlatformNavigation, withApplicationDesign } from '@/platform-adapters/system-navigation'
+import { applicationDesignItems, lowcodeEnterpriseNavigation, lowcodePlatformNavigation, withApplicationDesign } from '@/platform-adapters/application-access/system-navigation'
 
 const applicationCatalogReader = vi.hoisted(() => ({read: vi.fn<(applicationId: string, assertCurrent: () => void) => Promise<unknown>>()}))
 const applicationListReader = vi.hoisted(() => ({read: vi.fn<(assertCurrent: () => void) => Promise<unknown[]>>()}))
 const navigationRootReader = vi.hoisted(() => ({read: vi.fn<(systemId: string, assertCurrent: () => void) => Promise<string>>()}))
 vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime', () => ({ loadLowcodeRuntimeScenario: vi.fn() }))
-vi.mock('@/platform-adapters/lowcode-application-catalog', () => ({
+vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', () => ({
   readLowcodeApplications: applicationListReader.read,
   readLowcodeApplicationById: applicationCatalogReader.read,
   readLowcodeNavigationRootId: navigationRootReader.read,
 }))
 
 import { lowcodeEnterpriseDisplayName, lowcodeApi, lowcodeBlueprintRecords } from '@/platform-adapters/lowcode-http'
-import { assembleLowcodeRuntimeNavigation, readLowcodeRuntimeNavigation, verifyLowcodeNativeApplicationPlan } from '@/platform-adapters/lowcode-navigation'
-import { activateLowcodeApplication, enterLowcodeApplicationCatalog } from '@/platform-adapters/lowcode-application-entry'
+import { assembleLowcodeRuntimeNavigation, readLowcodeRuntimeNavigation, verifyLowcodeNativeApplicationPlan } from '@/platform-adapters/application-access/lowcode-navigation'
+import { activateLowcodeApplication, enterLowcodeApplicationCatalog } from '@/platform-adapters/application-access/lowcode-application-entry'
 import {lowcodeNavigationAuthorization} from '@/platform-adapters/resources/shared/navigation-authorization-resource'
 
 function saveExecutionScope(applicationId: string, navigationRootId = `ROOT-${applicationId}`): void {
@@ -240,7 +241,7 @@ function record(input: BlueprintFixtureInput): ProjectBlueprintRecord {
 
 describe('lowcode project navigation projection', () => {
   it('hosts startup navigation through the shared native session', () => {
-    const source = readFileSync('src/platform-adapters/lowcode-navigation.ts', 'utf8')
+    const source = readFileSync('src/platform-adapters/application-access/lowcode-navigation.ts', 'utf8')
     expect(source).toContain('new NativePageRuntimeSession')
     expect(source).not.toContain('new ProjectModel.PageRuntime')
   })

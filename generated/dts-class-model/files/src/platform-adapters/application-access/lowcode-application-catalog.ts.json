@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/application-access/lowcode-application-catalog",
+    "sourcePath": "src/platform-adapters/application-access/lowcode-application-catalog.ts",
+    "sourceFile": "src/platform-adapters/application-access/lowcode-application-catalog.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/application-access/lowcode-application-catalog",
+    "jsdoc": "@module app:lowcode/application-access/lowcode-application-catalog\n职责：读取正式应用目录及项目导航的唯一根节点。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-05T22:44:11.324Z",
+  "models": {}
+}

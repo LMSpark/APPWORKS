@@ -15,8 +15,10 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeApi:{design:{},readRequestScope:state.readRequestScope,
   dataSpace:{design:state,get runtime(){return owner}}},
 }))
-vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways:(...args:unknown[])=>state.createGateways(...args),
+}))
+vi.mock('@/platform-adapters/page-delivery/file-transport', () => ({
   createPageToolFilesIo:()=>({}),
 }))
 const sets:DataSet[]=[],pages:PageRuntime[]=[]

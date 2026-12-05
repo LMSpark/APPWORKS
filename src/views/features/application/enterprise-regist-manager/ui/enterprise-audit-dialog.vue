@@ -1,13 +1,14 @@
 <!--
 @module app:views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog
 职责：只读展示入驻申请的账号与企业信息；待审核企业可审核通过（企业初始化命令）或不通过（审核状态改为未通过）。
-边界：通过只经原命令视图提交并以回读确认，未知结果保留核验、不重发；不通过经原列表DataView的记录编辑保存。
+边界：通过沿原命令和回读办理。不通过沿原列表视图保存，确认原回执后独立回读同一企业。
 -->
 <template>
   <RendererDialog :model-value="true" :data-view-key="listKey" :title="title" :width="960" :append-to-body="true"
-    :close-disabled="busy || approving || ownUnconfirmed" @update:model-value="close">
+    :close-disabled="busy || approving || ownUnconfirmed || checkingRejection" @update:model-value="close">
     <p v-if="error || hint" role="alert">{{ error || hint }}</p>
-    <p v-if="!current" role="status">原企业记录已变化，请关闭后刷新列表。</p>
+    <p v-if="checkingRejection" role="status">正在核验原企业审核状态。</p>
+    <p v-else-if="!current && !rejectionSaved" role="status">原企业记录已变化，请关闭后刷新列表。</p>
     <p v-if="pendingCommandId" role="alert">企业初始化已提交，后台完成前结果未知；不能重新发送，可稍后核验。</p>
     <RendererSection title="账号信息" :bordered="true" :grid-columns="1">
       <RendererForm :data-view-key="listKey" :context-row-id="recordId" :auto-columns="false" :show-data-view-meta="false" :grid-columns="4">
@@ -34,8 +35,11 @@
       </RendererForm>
     </RendererSection>
     <template #footer>
-      <RendererButton label="关闭" :disabled="busy || approving || ownUnconfirmed" @click="close" />
-      <template v-if="pendingCommandId">
+      <RendererButton label="关闭" :disabled="busy || approving || ownUnconfirmed || checkingRejection" @click="close" />
+      <template v-if="rejectionSaved">
+        <RendererButton label="重新核验审核状态" button-type="primary" :disabled="checkingRejection" @click="verifyRejection" />
+      </template>
+      <template v-else-if="pendingCommandId">
         <RendererButton label="核验初始化结果" button-type="primary" :disabled="approving" @click="verifyApproval" />
       </template>
       <template v-else-if="ownUnconfirmed">
@@ -50,20 +54,33 @@
 </template>
 
 <script setup lang="ts">
-import {computed, ref, toRaw} from 'vue'
+import {computed, onBeforeUnmount, ref, toRaw} from 'vue'
 import {submitDataSetCommand} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import type {DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 const {PAGE_RUNTIME, RendererDialog, RendererSection, RendererForm, RendererButton, FieldText, FieldImage, useSparkComponent, useDataViewRecordEditing, consumeRequiredPageService} = Components
-const props = defineProps<{listKey: string; commandKey: string; recordId: string; title: string}>()
+const props = defineProps<{listKey: string; commandKey: string; rejectionReadbackKey: string; recordId: string; title: string}>()
 const emit = defineEmits<{close: [result: DataViewRecordEditingFinish]}>()
 const {sparkConsume} = useSparkComponent({type: 'enterprise-audit-dialog'})
 const pageService = consumeRequiredPageService(sparkConsume, 'enterprise-audit-dialog')
 
 const runtime = () => sparkConsume(PAGE_RUNTIME)
+const owner = runtime()
+const reviewedEnterpriseId = props.recordId
+const rejectedState = 2
+const rejectionSaved = ref(false), checkingRejection = ref(false)
+let active = true
+onBeforeUnmount(() => {active = false})
 const {view, originalRow, busy, current, error, ownUnconfirmed, foreignRecovery, recoveryEnded, save, cancel} = useDataViewRecordEditing({
   mode: 'edit', runtime, dataViewKey: () => props.listKey, recordId: () => props.recordId, editableFields: ['CheckState'],
-  onFinish: result => emit('close', result),
+  onFinish: result => {
+    if (result !== 'saved') {
+      emit('close', result)
+      return
+    }
+    rejectionSaved.value = true
+    void verifyRejection()
+  },
 })
 const command = runtime()?.resolveView(props.commandKey)
 const approving = ref(false), approvalConfirmed = ref(false), hint = ref(''), revision = ref(0)
@@ -76,8 +93,9 @@ const actionable = computed(() => String(originalRow['CheckState']) === '0' && v
 const displayName = computed(() => props.title.replace(/^企业审核 - /u, ''))
 
 function close(): void {
-  if (busy.value || approving.value || ownUnconfirmed.value) return
-  cancel()
+  if (busy.value || approving.value || ownUnconfirmed.value || checkingRejection.value) return
+  if (rejectionSaved.value) emit('close', 'saved')
+  else cancel()
 }
 async function confirmed(message: string, title: string): Promise<boolean> {
   try {
@@ -149,14 +167,45 @@ async function verifyApproval(): Promise<void> {
     revision.value++
   }
 }
+/** 保存回执确认后，只沿原页面实例重新核对当前可读的企业状态。 */
+async function verifyRejection(): Promise<void> {
+  if (!active || !rejectionSaved.value || checkingRejection.value) return
+  const sameReview = () => active && owner?.destroyed === false
+    && runtime() === owner && props.recordId === reviewedEnterpriseId
+  checkingRejection.value = true
+  hint.value = ''
+  try {
+    const readback = owner?.resolveView(props.rejectionReadbackKey)
+    if (!readback || readback.dataSet !== view.dataSet || !sameReview()) throw Error('原企业审核回读入口已失效')
+    readback.queryContext = {...readback.queryContext, enterpriseId: reviewedEnterpriseId}
+    const result = await readback.requestRefresh({defer: false})
+    if (!sameReview()) return
+    if (!result.success || result.refreshStatus !== 'read') throw Error('暂无法回读原企业状态')
+    const row = readback.rows[0]
+    if (!row || readback.queryContext['enterpriseId'] !== reviewedEnterpriseId || readback.countReported !== true
+      || readback.total !== 1 || readback.rows.length !== 1 || readback.nextPageAvailable === true
+      || row['rowid'] !== reviewedEnterpriseId || readback.getPkKey(row) !== reviewedEnterpriseId) {
+      throw Error('未查到唯一的原企业记录')
+    }
+    readback.captureReadRow(toRaw(row), ['rowid', 'CheckState'])()
+    if (String(row['CheckState']) !== String(rejectedState)) throw Error('原企业当前状态尚未确认为未通过')
+    pageService.showMessage('已核实该企业审核状态为未通过', 'success')
+    emit('close', 'saved')
+  } catch (cause) {
+    if (sameReview()) hint.value = `审核保存已确认，${cause instanceof Error ? cause.message : String(cause)}`
+  } finally {
+    checkingRejection.value = false
+  }
+}
+
 async function reject(): Promise<void> {
-  if (approving.value || busy.value) return
+  if (approving.value || busy.value || rejectionSaved.value) return
   hint.value = ''
   approving.value = true
   try {
     if (!await confirmAudit(`确定要审核不通过"${displayName.value}"吗？`, '审核不通过确认')) return
     const original = originalRow['CheckState']
-    view.updateEditingValue(props.recordId, 'CheckState', typeof original === 'number' ? 2 : '2')
+    view.updateEditingValue(props.recordId, 'CheckState', typeof original === 'number' ? rejectedState : String(rejectedState))
     await save()
   } catch (cause) {
     hint.value = cause instanceof Error ? cause.message : String(cause)

@@ -26,6 +26,11 @@
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 2,
           "filterExpression": {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "enterpriseId"}},
           "queryConfig": {"maxRows": 2, "cacheType": "none", "fields": ["rowid", "CheckState"]}
+        },
+        "rejectionReadback": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 2,
+          "filterExpression": {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "enterpriseId"}},
+          "queryConfig": {"maxRows": 2, "cacheType": "none", "fields": ["rowid", "CheckState"]}
         }
       }
     },

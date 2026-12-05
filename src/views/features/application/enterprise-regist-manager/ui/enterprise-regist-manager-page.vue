@@ -20,8 +20,8 @@
     </template>
     <EnterpriseAppAuthDialog v-if="dialog?.kind === 'auth'" :scenario-id="scenarioId" :record-id="dialog.recordId"
       :short-name="dialog.shortName" :title="dialog.title" @close="closeDialog" />
-    <EnterpriseAuditDialog v-if="dialog?.kind === 'audit'" :list-key="viewKey" :command-key="commandKey" :record-id="dialog.recordId"
-      :title="dialog.title" @close="closeDialog" />
+    <EnterpriseAuditDialog v-if="dialog?.kind === 'audit'" :list-key="viewKey" :command-key="commandKey"
+      :rejection-readback-key="rejectionReadbackKey" :record-id="dialog.recordId" :title="dialog.title" @close="closeDialog" />
     <EnterprisePasswordDialog v-if="dialog?.kind === 'password'" :list-key="viewKey" :record-id="dialog.recordId"
       :title="dialog.title" @close="closeDialog" />
     <EnterpriseConfigDialog v-if="dialog?.kind === 'config'" :data-view-key="configKey" :policy-key="policyKey"
@@ -50,6 +50,7 @@ const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePa
 const checkStateKey = buildDataViewKey('entCheckState', 'default', scenarioId)
 const policyKey = buildDataViewKey('login_policy', 'default', scenarioId)
 const commandKey = buildDataViewKey('EnterpriseInitializationRequest', 'default', scenarioId)
+const rejectionReadbackKey = buildDataViewKey(modelName, 'rejectionReadback', scenarioId)
 const configKey = buildDataViewKey(modelName, 'currentEnterprise', scenarioId)
 const applicationKey = buildDataViewKey('Base_AppSystemList', 'enterpriseApplications', scenarioId)
 type DialogKind = 'auth' | 'audit' | 'password' | 'config'

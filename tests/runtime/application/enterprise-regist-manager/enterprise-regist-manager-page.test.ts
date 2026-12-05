@@ -5,7 +5,7 @@ import ElementPlus from 'element-plus'
 import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {Spark, registerAllRenderers} from '@spark-appworks/spark-component'
-import type {HttpResponse, RequestConfig} from '@spark-appworks/spark-utils'
+import {isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import scenario from '../../../../config/pages/application/enterprise-regist-manager/pagedata.json'
 import {withTestPageService} from '../../../support/helpers/page-service-host'
 import {ApiBackend, createApiService, models, pagedata} from '../../page/api-provider/api-provider.fixture'
@@ -38,13 +38,31 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+function isAuditReadback(data: unknown): boolean {
+  if (!isRecord(data) || !Array.isArray(data['Table']) || !isRecord(data['Table'][0])) return false
+  const table = data['Table'][0]
+  const fields = Array.isArray(table['Fields']) ? table['Fields'].filter(isRecord).map(field => field['Name']) : []
+  return table['Name'] === 'Base_Enterprise_Info' && fields.length === 2 && fields.includes('rowid') && fields.includes('CheckState')
+}
+
 class EnterpriseBackend extends ApiBackend {
   readonly initializationRequests: unknown[] = []
+  auditReadbackFault: 'wrong-enterprise' | 'missing-count' | null = null
 
-  protected override executeRequest(request: RequestConfig): Promise<HttpResponse<unknown>> {
-    if (request.url !== '/api/Enterprise/initEnt') return super.executeRequest(request)
+  protected override async executeRequest(request: RequestConfig): Promise<HttpResponse<unknown>> {
+    if (request.url !== '/api/Enterprise/initEnt') {
+      const response = await super.executeRequest(request)
+      if (this.auditReadbackFault && request.url === '/api/DataOperation/GetData' && isAuditReadback(request.data)
+        && isRecord(response.data) && isRecord(response.data['Result']) && isRecord(response.data['Result']['data'])) {
+        const payload = response.data['Result']['data']
+        const rows = payload['Items']
+        if (this.auditReadbackFault === 'wrong-enterprise' && Array.isArray(rows) && isRecord(rows[0])) rows[0]['rowid'] = 'E-FIRST'
+        if (this.auditReadbackFault === 'missing-count') delete payload['Count']
+      }
+      return response
+    }
     this.initializationRequests.push(request.params)
-    return Promise.resolve({status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result: '任务已受理'}})
+    return {status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result: '任务已受理'}}
   }
 }
 
@@ -166,6 +184,65 @@ it.each([
   expect.soft(enterprises.hasEditingChanges('E-SECOND')).toBe(false)
   expect.soft(backend.initializationRequests).toEqual([])
   expect(backend.saves).toEqual([])
+})
+
+it.each(['confirmed', 'read-failure', 'other-state', 'hidden-state', 'wrong-enterprise', 'missing-count'] as const)(
+  'checks the original rejection once and only rereads on recovery (%s)', async mode => {
+    const {row, backend} = await mountEnterpriseWorkspace()
+    const entry = row.findAll('button').find(button => button.text() === '审核')
+    if (!entry) throw Error('Missing original enterprise review')
+    const readbacks = () => backend.reads.filter(read => isAuditReadback(read.data))
+    let first = true
+    backend.beforeDefinitionRead = async () => {
+      if (!first || !isAuditReadback(backend.reads.at(-1)?.data)) return
+      first = false
+      if (mode === 'read-failure') throw Error('原企业状态读取失败')
+      const stored = backend.records['Base_Enterprise_Info']?.find(item => item['rowid'] === 'E-SECOND')
+      if (!stored) throw Error('Missing original enterprise')
+      if (mode === 'other-state') stored['CheckState'] = '0'
+      if (mode === 'hidden-state') backend.hiddenFieldsById['Base_Enterprise_Info'] = {'E-SECOND': ['CheckState']}
+      if (mode === 'wrong-enterprise' || mode === 'missing-count') backend.auditReadbackFault = mode
+    }
+    await entry.trigger('click')
+    await clickDialogAction('不通过')
+    const confirm = await originalConfirmation('审核不通过确认')
+    confirm.click()
+    await vi.waitFor(() => expect(readbacks()).toHaveLength(1), {timeout: 4000})
+    expect(JSON.stringify(readbacks()[0]?.data)).toContain('E-SECOND')
+    expect(backend.saves).toMatchObject([{table:'Base_Enterprise_Info',changed:[{rowid:'E-SECOND',CheckState:'2'}]}])
+    if (mode !== 'confirmed') {
+      await vi.waitFor(() => expect(document.body.textContent).toContain('审核保存已确认'))
+      const actions = [...document.body.querySelectorAll('.el-dialog__footer button')]
+      expect(actions.some(button => button.textContent?.trim() === '不通过')).toBe(false)
+      const saved = backend.records['Base_Enterprise_Info']?.find(item => item['rowid'] === 'E-SECOND')
+      if (!saved) throw Error('Missing original enterprise')
+      saved['CheckState'] = '2'
+      backend.hiddenFieldsById['Base_Enterprise_Info'] = {}
+      backend.auditReadbackFault = null
+      await clickDialogAction('重新核验审核状态')
+      expect(readbacks()).toHaveLength(2)
+      expect(JSON.stringify(readbacks()[1]?.data)).toContain('E-SECOND')
+    }
+    await vi.waitFor(() => expect(document.body.textContent).toContain('已核实该企业审核状态为未通过'))
+    expect(backend.saves).toHaveLength(1)
+    expect(backend.initializationRequests).toEqual([])
+  },
+)
+
+it('retains the original save recovery when rejection acknowledgement is lost', async () => {
+  const {row, backend} = await mountEnterpriseWorkspace()
+  const entry = row.findAll('button').find(button => button.text() === '审核')
+  if (!entry) throw Error('Missing original enterprise review')
+  backend.failAfterWrite = true
+  await entry.trigger('click')
+  await clickDialogAction('不通过')
+  const confirm = await originalConfirmation('审核不通过确认')
+  confirm.click()
+  await vi.waitFor(() => expect(document.body.textContent).toContain('核验原保存结果'))
+  expect(backend.saves).toHaveLength(1)
+  expect(backend.reads.filter(read => isAuditReadback(read.data))).toEqual([])
+  expect(document.body.textContent).not.toContain('重新核验审核状态')
+  expect(backend.initializationRequests).toEqual([])
 })
 
 it.each([
@@ -380,15 +457,18 @@ it('retries an explicitly refused module removal after the original batch is set
   await vi.waitFor(() => expect(document.body.textContent).toContain('夹具子模块'))
   backend.rejectNextSave = true
   await clickDialogAction('取消授权')
-  await clickDialogAction('确定')
+  const firstConfirm = await originalConfirmation('取消模块授权')
+  firstConfirm.click()
+  await vi.waitFor(() => expect(document.body.textContent).toContain('保存失败'))
+  await vi.waitFor(() => expect(firstConfirm.isConnected).toBe(false))
   expect(backend.saves).toHaveLength(0)
   expect(modules.hasUnconfirmedSave).toBe(false)
-  expect(document.body.textContent).toContain('保存失败')
   const recovered = modules.rows.find(item => item['id'] === 'MODULE-SECOND')
   if (!recovered) throw Error('Missing original authorized relation after rejection')
   expect(() => modules.captureReadRow(recovered, ['id', 'nav_id'])).not.toThrow()
   await clickDialogAction('取消授权')
-  await clickDialogAction('确定')
+  const retryConfirm = await originalConfirmation('取消模块授权')
+  retryConfirm.click()
   await vi.waitFor(() => expect(document.body.textContent).toContain('已取消模块授权'))
   expect(backend.saves).toMatchObject([{table:'enterprise_module_auth',added:[],changed:[],deleted:[{id:'MODULE-SECOND'}]}])
 })

@@ -9,6 +9,8 @@ type LandingState = {
   currentProjectId: string | null
   config: Record<string, unknown>
   rows: EnterpriseRow[]
+  authenticationVersion: number
+  countReported: boolean
   applications: Array<{id: string}>
   write: string
   refresh: {success: boolean; message?: string; refreshStatus?: 'read' | 'failed'}
@@ -21,6 +23,7 @@ type LandingState = {
 
 const state = vi.hoisted((): LandingState => ({
   currentProjectId: null, config: {}, rows: [], applications: [], write: 'allowed', refresh: {success: true, refreshStatus: 'read'},
+  authenticationVersion: 0, countReported: true,
   saveError: null, unconfirmed: false, destroyed: 0, messages: [], pending: null,
 }))
 
@@ -29,6 +32,8 @@ const view = vi.hoisted(() => ({
   viewId: 'tenantEnterprise',
   queryContext: {},
   get rows() { return state.rows },
+  get countReported() { return state.countReported },
+  get total() { return state.rows.length },
   getPkKey: (row: EnterpriseRow) => row['rowid'],
   requestRefresh: vi.fn(async () => state.refresh),
   fieldAccess: () => ({read: 'visible', write: state.write}),
@@ -61,7 +66,13 @@ vi.mock('@spark-appworks/spark-app', () => ({
   getDynamicRouter: () => ({getApplicationNavTree: () => ({projectId: state.currentProjectId})}),
 }))
 vi.mock('@/platform-adapters/lowcode-http', () => ({
-  lowcodeApi: {session: {get: () => ({enterprise: {shortName: 'acme'}})}, platform: {captureAuthenticationScope: () => () => true}},
+  lowcodeApi: {
+    session: {get: () => ({enterprise: {id: 'ENT-1', shortName: 'acme'}, identity: {enterpriseId: 'ENT-1'}})},
+    platform: {captureAuthenticationScope: () => {
+      const version = state.authenticationVersion
+      return () => version === state.authenticationVersion
+    }},
+  },
   readLowcodePrincipal: () => ({applicationId: state.currentProjectId}),
 }))
 vi.mock('@/platform-adapters/tenant/enterprise-catalog', () => ({
@@ -100,6 +111,7 @@ const catalogPath = buildApplicationPath({projectId: APPLICATION_CATALOG_PROJECT
 
 beforeEach(() => {
   Object.assign(state, {currentProjectId: null, config: {}, rows: [{rowid: 'ENT-1', entShortName: 'acme'}], applications: [{id: 'APP-A'}],
+    authenticationVersion: 0, countReported: true,
     write: 'allowed', refresh: {success: true, refreshStatus: 'read'}, saveError: null, unconfirmed: false, destroyed: 0, messages: [], pending: null})
   view.queryContext = {}
   vi.clearAllMocks()
@@ -110,7 +122,7 @@ describe('enterprise landing', () => {
     state.config['defaultApplicationId'] = 'APP-A'
     const {router} = await land()
 
-    expect(view.queryContext).toEqual({entShortName: 'acme'})
+    expect(view.queryContext).toEqual({enterpriseId: 'ENT-1'})
     expect(router.replace).toHaveBeenCalledExactlyOnceWith('/apps/APP-A')
     expect(router.currentRoute.value.path).toBe('/apps/APP-A/home')
     expect(state.messages).toEqual([])
@@ -153,6 +165,52 @@ describe('enterprise landing', () => {
 })
 
 describe('EnterpriseDefaultApplication', () => {
+  it('rejects a different original key even when the enterprise nickname matches', async () => {
+    state.rows = [{rowid: 'ENT-2', entShortName: 'acme'}]
+    await expect(EnterpriseDefaultApplication.load(() => undefined)).rejects.toThrow('唯一的本企业配置记录')
+    expect(state.destroyed).toBe(1)
+  })
+
+  it('requires a reported count to prove the authenticated enterprise row is unique', async () => {
+    state.countReported = false
+    await expect(EnterpriseDefaultApplication.load(() => undefined)).rejects.toThrow('唯一的本企业配置记录')
+  })
+
+  it('rechecks the original key before dispatch and preserves the other enterprise', async () => {
+    const config = await EnterpriseDefaultApplication.load(() => undefined)
+    view.requestRefresh.mockImplementationOnce(async () => {
+      state.rows = [{rowid: 'ENT-2', entShortName: 'acme'}]
+      return state.refresh
+    })
+    await expect(config.save('APP-A')).rejects.toThrow('唯一的原企业配置记录')
+    expect(view.updateEditingMember).not.toHaveBeenCalled()
+    expect(dataSet.saveRecord).not.toHaveBeenCalled()
+    config.destroy()
+  })
+
+  it('preserves a newer default found during the original row preflight', async () => {
+    const config = await EnterpriseDefaultApplication.load(() => undefined)
+    view.requestRefresh.mockImplementationOnce(async () => {
+      state.config['defaultApplicationId'] = 'APP-OTHER'
+      return state.refresh
+    })
+    await expect(config.save('APP-A')).rejects.toThrow('默认项目已变化')
+    expect(dataSet.saveRecord).not.toHaveBeenCalled()
+    expect(config.applicationId).toBe('APP-OTHER')
+    config.destroy()
+  })
+
+  it('does not dispatch when authentication changes during the original row preflight', async () => {
+    const config = await EnterpriseDefaultApplication.load(() => undefined)
+    view.requestRefresh.mockImplementationOnce(async () => {
+      state.authenticationVersion++
+      return state.refresh
+    })
+    await expect(config.save('APP-A')).rejects.toThrow('企业配置所属登录会话已变化')
+    expect(dataSet.saveRecord).not.toHaveBeenCalled()
+    config.destroy()
+  })
+
   it('saves only the enterprise row config member and verifies the reread', async () => {
     const config = await EnterpriseDefaultApplication.load(() => undefined)
     await config.save('APP-A')
@@ -200,7 +258,7 @@ it('ignores a late enterprise default application after the user leaves the logi
   const pending = enterEnterpriseLanding({router, ui})
   await vi.waitFor(() => expect(settle).toBeDefined())
   await router.push('/other')
-  settle?.({success: true})
+  settle?.({success: true, refreshStatus: 'read'})
   await pending
   expect(router.currentRoute.value.path).toBe('/other')
   expect(router.replace).not.toHaveBeenCalled()
@@ -245,7 +303,7 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
       const outcome=await config.save('APP-A').then(()=> 'fulfilled',reason=>reason)
       expect(backend.saves).toEqual([])
       expect(outcome).toMatchObject({message:'原记录没有已确认的保存回执'})
-      expect(backend.reads).toHaveLength(1)
+      expect(backend.reads).toHaveLength(2)
     }else if(mode==='deferred-reload'){
       const stop=ds.setSaveCompletionHandler(()=>{
         formal.updateEditingMember(id,{field:'ent_config',path:['note'],value:'later draft'})
@@ -256,7 +314,7 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
       expect(outcome).toMatchObject({message:'默认应用已提交，但回读失败，请刷新核对'})
       expect(formal.refreshPending).toBe(false)
       expect(formal.hasEditingChanges(id)).toBe(true)
-      expect(backend.reads).toHaveLength(1)
+      expect(backend.reads).toHaveLength(2)
     }else{
       const stop=ds.setSaveCompletionHandler(()=>{
         if(mode==='extra-enterprise') backend.records[model]?.push({rowid:'ENT-2',ent_config:'{}'})
@@ -268,7 +326,7 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
       stop()
       expect(backend.saves).toHaveLength(1)
       expect(backend.saves[0]?.changed[0]?.['rowid']).toBe(id)
-      expect(backend.reads).toHaveLength(2)
+      expect(backend.reads).toHaveLength(3)
       if(mode==='confirmed'){
         expect(outcome).toBe('fulfilled')
         expect(config.applicationId).toBe('APP-A')

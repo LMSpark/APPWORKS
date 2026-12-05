@@ -19,7 +19,7 @@
         },
         "tenantEnterprise": {
           "autoLoad": false, "autoCurrentFirst": true, "autoSelectFirst": false, "commitMode": "staged", "pageSize": 2,
-          "filterExpression": {"field": "ShortName", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "entShortName"}},
+          "filterExpression": {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "enterpriseId"}},
           "queryConfig": {"maxRows": 2, "cacheType": "none", "fields": ["rowid", "ShortName", "ent_config"]}
         },
         "initializationReadback": {

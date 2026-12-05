@@ -11,7 +11,7 @@ type LandingState = {
   rows: EnterpriseRow[]
   authenticationVersion: number
   countReported: boolean
-  applications: Array<{id: string}>
+  applications: Array<{id: string; appType?: string}>
   write: string
   refresh: {success: boolean; message?: string; refreshStatus?: 'read' | 'failed'}
   saveError: Error | null
@@ -82,7 +82,11 @@ vi.mock('@/platform-adapters/data-space/catalog-dataview', () => ({
   getFormalModelView: vi.fn(() => view),
 }))
 vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', () => ({
-  readLowcodeApplications: vi.fn(async () => state.applications),
+  STOPPED_APPLICATION_STATUS: '6',
+  findLowcodeApplicationById: vi.fn(async (id: string, assertCurrent: () => void) => {
+    assertCurrent()
+    return state.applications.find(application => application.id === id) ?? null
+  }),
 }))
 
 function routerProbe() {
@@ -110,7 +114,7 @@ async function land(router = routerProbe()) {
 const catalogPath = buildApplicationPath({projectId: APPLICATION_CATALOG_PROJECT_ID}, '/app-list')
 
 beforeEach(() => {
-  Object.assign(state, {currentProjectId: null, config: {}, rows: [{rowid: 'ENT-1', entShortName: 'acme'}], applications: [{id: 'APP-A'}],
+  Object.assign(state, {currentProjectId: null, config: {}, rows: [{rowid: 'ENT-1', entShortName: 'acme'}], applications: [{id: 'APP-A', appType: '4'}],
     authenticationVersion: 0, countReported: true,
     write: 'allowed', refresh: {success: true, refreshStatus: 'read'}, saveError: null, unconfirmed: false, destroyed: 0, messages: [], pending: null})
   view.queryContext = {}
@@ -144,6 +148,14 @@ describe('enterprise landing', () => {
     expect(state.messages).toEqual(['warning:企业默认应用不在当前可见应用中，已进入应用列表'])
   })
 
+  it('falls back with a warning when the configured default has stopped', async () => {
+    state.config['defaultApplicationId'] = 'APP-A'
+    state.applications = [{id: 'APP-A', appType: '6'}]
+    const {router} = await land()
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith(catalogPath)
+    expect(state.messages).toEqual(['warning:企业默认应用已停用，已进入应用列表'])
+  })
+
   it('reports a read failure instead of silently landing on an empty default', async () => {
     state.rows = []
     const {router} = await land()
@@ -165,6 +177,18 @@ describe('enterprise landing', () => {
 })
 
 describe('EnterpriseDefaultApplication', () => {
+  it.each([
+    {applications: [], message: '目标项目不再位于当前可见应用目录'},
+    {applications: [{id: 'APP-A'}], message: '无法确认目标应用的系统状态'},
+    {applications: [{id: 'APP-A', appType: '6'}], message: '停用的应用不能设为企业默认项目'},
+  ])('does not dispatch a newly selected default with an ineligible catalog result', async ({applications, message}) => {
+    state.applications = applications
+    const config = await EnterpriseDefaultApplication.load(() => undefined)
+    await expect(config.save('APP-A')).rejects.toThrow(message)
+    expect(dataSet.saveRecord).not.toHaveBeenCalled()
+    config.destroy()
+  })
+
   it('rejects a different original key even when the enterprise nickname matches', async () => {
     state.rows = [{rowid: 'ENT-2', entShortName: 'acme'}]
     await expect(EnterpriseDefaultApplication.load(() => undefined)).rejects.toThrow('唯一的本企业配置记录')

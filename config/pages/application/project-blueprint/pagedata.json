@@ -74,6 +74,13 @@
         "default": {
           "autoLoad": false
         },
+        "catalogAppById": {
+          "autoLoad": false,
+          "autoCurrentFirst": false,
+          "autoSelectFirst": false,
+          "pageSize": 2,
+          "queryConfig": {"allPages": true, "maxRows": 2}
+        },
         "catalogApps": {
           "autoLoad": false,
           "autoCurrentFirst": false,

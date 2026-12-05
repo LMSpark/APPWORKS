@@ -72,7 +72,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-05T22:45:20.226Z",
+  "generatedAt": "2026-12-05T23:32:23.207Z",
   "models": {
     "EnterpriseDefaultApplication": {
       "name": "EnterpriseDefaultApplication",
@@ -133,7 +133,7 @@
             },
             {
               "name": "save",
-              "jsdoc": "设置或清除默认应用：只提交本行 ent_config，保存后回读核对；失败且非未知结果时撤销本地编辑。",
+              "jsdoc": "按同一正式企业键复核旧值和保存结果，只提交该行 ent_config 的默认项目成员。",
               "parameters": [
                 {
                   "name": "applicationId",

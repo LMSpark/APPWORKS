@@ -10,7 +10,7 @@ import { loadLowcodeApplicationCatalog } from '@/platform-adapters/application-a
 const priorSession = lowcodeApi.session.get()
 const priorApplication = lowcodeApi.application.get()
 const CATALOG_SCENARIO_ID = '7AB874097A1E8711A42FD845939A6E05'
-const fields = ['rowid', 'AppDesc', 'AppName', 'Memo', 'EntId', 'EntShortName', 'IsSys'].map((name, order) => ({
+const fields = ['rowid', 'AppDesc', 'AppName', 'Memo', 'EntId', 'EntShortName', 'IsSys', 'AppType'].map((name, order) => ({
   id: name, modelId: '7AB874097A1E8711A42FD845939A6E05p001', name, canonicalName: name, type: 'string', description: name,
   primaryKey: name === 'rowid', output: true, computed: false, order, orderType: '', raw: {},
 }))
@@ -197,6 +197,19 @@ describe('authenticated application catalog DataView', () => {
     }])
   })
 
+  it.each(['visible', 'hidden', 'masked'] as const)('projects the original application status according to %s field access', async (access) => {
+    saveNavigationRootSession()
+    mockNavigationMetadata(formalModel)
+    queryRows = [{rowid: 'APP-1', AppDesc: '财务管理', AppType: 6}]
+    if (access === 'hidden') hiddenFields = ['AppType']
+    if (access === 'masked') maskedFields = ['AppType']
+    const {findLowcodeApplicationById} = await import('@/platform-adapters/application-access/lowcode-application-catalog')
+
+    const application = await findLowcodeApplicationById('APP-1', () => undefined)
+    expect(application?.id).toBe('APP-1')
+    expect(application?.appType).toBe(access === 'visible' ? '6' : undefined)
+  })
+
   it('omits application description when Memo is unavailable or unreadable', async () => {
     lowcodeApi.session.save({accessToken: 'catalog-test-access', refreshToken: 'catalog-test-refresh',
       accessExpiresAt: Date.now() + 60_000, refreshExpiresAt: Date.now() + 120_000,
@@ -329,6 +342,7 @@ describe('authenticated application catalog DataView', () => {
       identity: {userId: 'USER-1', account: 'test', displayName: 'Test', enterpriseId: 'ENT-1', enterpriseShortName: 'Enterprise', role: null, raw: {}},
       enterprise: {id: 'ENT-1', name: 'Enterprise', code: 'ENT', shortName: 'Enterprise', shortCode: 'ENT', raw: {}},
     })
+    lowcodeApi.application.save({application: {id: 'OTHER-APP', name: 'Other'}, navigationRootId: 'OTHER-ROOT'})
     const readSpace = vi.spyOn(DataSpaceDesignApi.prototype, 'readSpaceDefinition').mockResolvedValue({
       dataSpaceId: CATALOG_SCENARIO_ID, name: '应用目录',
     })
@@ -345,8 +359,25 @@ describe('authenticated application catalog DataView', () => {
     expect(application).not.toHaveProperty('isDefault')
     expect(readSpace).toHaveBeenCalledOnce()
     expect(readModel).toHaveBeenCalledOnce()
-    expect(transport.mock.calls.some(([config]) => config.url === '/api/DataOperation/GetData')).toBe(true)
+    const requests = formalQueryRequests()
+    expect(requests).toHaveLength(1)
+    expect(requests[0]?.config.headers?.['x-FormKey']).toBe(CATALOG_SCENARIO_ID)
+    expect(requests[0]?.config.headers?.['X-AppId']).toBeUndefined()
+    expect(requests[0]?.body.PageParam).toEqual({index: 1, size: 2})
+    expect(requests[0]?.body.Table?.[0]?.Filter).toMatchObject({
+      Field: 'rowid', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'APP-1'},
+    })
     expect(destroy).toHaveBeenCalledTimes(2)
+  })
+
+  it('rejects a successful catalog response for another application', async () => {
+    saveNavigationRootSession()
+    mockNavigationMetadata(formalModel)
+    queryRows = [{rowid: 'APP-2', AppDesc: 'Other'}]
+    const {readLowcodeApplicationById} = await import('@/platform-adapters/application-access/lowcode-application-catalog')
+
+    await expect(readLowcodeApplicationById('APP-1', () => undefined)).rejects.toThrow('身份不匹配')
+    expect(formalQueryRequests()).toHaveLength(1)
   })
 
   it('rejects duplicate identities from the formal query response and destroys its DataSet', async () => {
@@ -418,22 +449,34 @@ describe('authenticated application catalog DataView', () => {
   })
 
   it('rejects an id that is absent from the DataView result', async () => {
-    lowcodeApi.session.save({accessToken: 'catalog-test-access', refreshToken: 'catalog-test-refresh',
-      accessExpiresAt: Date.now() + 60_000, refreshExpiresAt: Date.now() + 120_000,
-      identity: {userId: 'USER-1', account: 'test', displayName: 'Test', enterpriseId: 'ENT-1', enterpriseShortName: 'Enterprise', role: null, raw: {}},
-      enterprise: {id: 'ENT-1', name: 'Enterprise', code: 'ENT', shortName: 'Enterprise', shortCode: 'ENT', raw: {}},
-    })
-    queryRows = [{rowid: 'APP-2', AppDesc: 'Beta', AppName: 'beta'}]
-    vi.spyOn(DataSpaceDesignApi.prototype, 'readSpaceDefinition').mockResolvedValue({
-      dataSpaceId: CATALOG_SCENARIO_ID, name: '应用目录',
-    })
-    vi.spyOn(DataSpaceDesignApi.prototype, 'readModelBatch').mockResolvedValue([formalModel])
-    const catalog = await import('@/platform-adapters/application-access/lowcode-application-catalog') as unknown as {
-      readLowcodeApplicationById: (id: string, assertCurrent: () => void) => Promise<{id: string; name: string}>
-    }
-    expect(typeof catalog.readLowcodeApplicationById).toBe('function')
+    saveNavigationRootSession()
+    mockNavigationMetadata(formalModel)
+    queryRows = []
+    const {findLowcodeApplicationById, readLowcodeApplicationById} = await import('@/platform-adapters/application-access/lowcode-application-catalog')
 
-    await expect(catalog.readLowcodeApplicationById('APP-1', () => undefined)).rejects.toThrow(/inaccessible|not exist|不存在|无权/i)
+    await expect(findLowcodeApplicationById('APP-1', () => undefined)).resolves.toBeNull()
+    await expect(readLowcodeApplicationById('APP-1', () => undefined)).rejects.toThrow('应用不存在或无权访问')
+  })
+
+  it('does not report a truncated response without a total as an absent application', async () => {
+    saveNavigationRootSession()
+    mockNavigationMetadata(formalModel)
+    queryRows = []
+    omitQueryCount = true
+    const {findLowcodeApplicationById} = await import('@/platform-adapters/application-access/lowcode-application-catalog')
+
+    await expect(findLowcodeApplicationById('APP-1', () => undefined)).rejects.toThrow('分页缺少后端总数')
+  })
+
+  it('releases the exact-id query after the authenticated session changes in flight', async () => {
+    saveNavigationRootSession()
+    mockNavigationMetadata(formalModel)
+    onQueryRequest = () => lowcodeApi.session.clear()
+    const destroy = vi.spyOn(DataSet.prototype, 'destroy')
+    const {findLowcodeApplicationById} = await import('@/platform-adapters/application-access/lowcode-application-catalog')
+
+    await expect(findLowcodeApplicationById('APP-1', () => undefined)).rejects.toThrow('SPARK_EXECUTION_SCOPE_STALE')
+    expect(destroy).toHaveBeenCalledTimes(2)
   })
 
   it('stops after metadata becomes stale before the DataView query', async () => {

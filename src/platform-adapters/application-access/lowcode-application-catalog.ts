@@ -10,9 +10,12 @@ const APPLICATION_CATALOG_SCENARIO = 'projectBlueprint'
 const NAVIGATION_ROOT_SCENARIO = 'projectBlueprint'
 const APPLICATION_MODEL = 'Base_AppSystemList'
 const APPLICATION_VIEW = 'catalogApps'
+const APPLICATION_BY_ID_VIEW = 'catalogAppById'
 const NAVIGATION_MODEL = 'Base_NavigationInfo'
 const NAVIGATION_ROOT_VIEW = 'navigationRoot'
 const APPLICATION_ID_FIELD = 'rowid'
+/** 正式应用系统状态字典中的停用值。 */
+export const STOPPED_APPLICATION_STATUS = '6'
 
 /** Read the unique visible root through the catalog scenario's formal DataView. */
 export async function readLowcodeNavigationRootId(
@@ -93,11 +96,13 @@ function projectLowcodeApplication(view: DataView, row: DataRow): LowcodeApplica
   const description = readableText(view, row, 'Memo')
   const enterpriseId = readableText(view, row, 'EntId')
   const enterpriseShortName = readableText(view, row, 'EntShortName')
+  const rawType = Object.hasOwn(row, 'AppType') && view.fieldAccess(row, 'AppType').read === 'visible' ? row['AppType'] : undefined
+  const appType = typeof rawType === 'string' ? rawType.trim() : typeof rawType === 'number' && Number.isFinite(rawType) ? String(rawType) : undefined
   const name = applicationName && applicationName.length > 0 ? applicationName : code && code.length > 0 ? code : id
   const isDefault = readableDefault(view, row)
   return {id, name, ...(code === undefined ? {} : {code}), ...(description === undefined ? {} : {description}),
     ...(enterpriseId === undefined ? {} : {enterpriseId}), ...(enterpriseShortName === undefined ? {} : {enterpriseShortName}),
-    ...(isDefault === undefined ? {} : {isDefault})}
+    ...(appType ? {appType} : {}), ...(isDefault === undefined ? {} : {isDefault})}
 }
 
 /** Read the complete application catalog through its declared DataView. */
@@ -128,16 +133,45 @@ export async function readLowcodeApplications(assertCallerCurrent: () => void): 
   } finally {dataSet.destroy()}
 }
 
-/** Read one exact application through the shared formal catalog projection. */
-export async function readLowcodeApplicationById(
+/** Read one project in the caller's formal catalog, returning null only for a complete empty result. */
+export async function findLowcodeApplicationById(
   applicationId: string,
-  assertCurrent: () => void,
-): Promise<LowcodeApplication> {
+  assertCallerCurrent: () => void,
+): Promise<LowcodeApplication | null> {
   const normalizedId = applicationId.trim()
   if (!normalizedId) throw new Error('应用 ID 不能为空')
-  const applications = await readLowcodeApplications(assertCurrent)
+  const assertCurrent = captureAuthenticatedScope(assertCallerCurrent)
+  const dataSet = await loadLowcodeApplicationCatalog(assertCurrent)
+  try {
+    assertCurrent()
+    const view = getFormalModelView(dataSet, APPLICATION_MODEL, APPLICATION_BY_ID_VIEW)
+    if (view.queryConfig.allPages !== true || view.queryConfig.maxRows !== 2 || view.pageSize !== 2) {
+      throw new Error('正式应用目录单项目 DataView 配置无效')
+    }
+    view.filterExpression = DataViewFilter.condition({field: APPLICATION_ID_FIELD, operator: 'eq', value: normalizedId}).toJSON()
+    const result = await view.requestRefresh()
+    assertCurrent()
+    if (!result.success || result.refreshStatus !== 'read') throw result.error ?? new Error(result.message ?? '正式应用目录单项目查询未完成')
+    if (view.countReported !== true || view.nextPageAvailable === true || view.rows.length !== view.total || view.total > 1) {
+      throw new Error('正式应用目录单项目查询返回了重复或不完整的结果')
+    }
+    const row = view.rows[0]
+    if (!row) return null
+    const application = projectLowcodeApplication(view, row)
+    if (application.id !== normalizedId || view.getPkKey(row) !== normalizedId) {
+      throw new Error('正式应用目录返回的应用身份不匹配')
+    }
+    return application
+  } catch (error) {
+    assertCurrent()
+    throw error
+  } finally {dataSet.destroy()}
+}
+
+/** Resolve an explicit project selection through the same exact catalog query as the login landing. */
+export async function readLowcodeApplicationById(applicationId: string, assertCurrent: () => void): Promise<LowcodeApplication> {
+  const application = await findLowcodeApplicationById(applicationId, assertCurrent)
   assertCurrent()
-  const application = applications.find(item => item.id === normalizedId)
-  if (!application) throw new Error(`lowcode 应用不存在或无权访问：${normalizedId}`)
+  if (!application) throw new Error(`lowcode 应用不存在或无权访问：${applicationId.trim()}`)
   return application
 }

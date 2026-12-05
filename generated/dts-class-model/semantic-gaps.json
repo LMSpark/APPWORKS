@@ -21876,6 +21876,17 @@
       "sourceFile": "packages/spark-data/src/data-view-save-resolution.ts"
     },
     {
+      "kind": "module",
+      "className": "@spark-appworks/spark-data:data-view-unsaved-changes-error",
+      "moduleName": "@spark-appworks/spark-data:data-view-unsaved-changes-error",
+      "reason": "inferred-module-jsdoc",
+      "chainBreak": "@spark-appworks/spark-data:data-view-unsaved-changes-error 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
+      "fixHint": "在 packages/spark-data/src/data-view-unsaved-changes-error.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/data-view-unsaved-changes-error.ts",
+      "declarationLine": 1,
+      "sourceFile": "packages/spark-data/src/data-view-unsaved-changes-error.ts"
+    },
+    {
       "kind": "constructor",
       "className": "DataViewUnsavedChangesError",
       "memberName": "constructor",
@@ -21897,17 +21908,6 @@
       "declarationLine": 1,
       "sourceFile": "packages/spark-data/src/data-view-unsaved-changes-error.ts",
       "declarationKind": "class"
-    },
-    {
-      "kind": "module",
-      "className": "@spark-appworks/spark-data:data-view-unsaved-changes-error",
-      "moduleName": "@spark-appworks/spark-data:data-view-unsaved-changes-error",
-      "reason": "inferred-module-jsdoc",
-      "chainBreak": "@spark-appworks/spark-data:data-view-unsaved-changes-error 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
-      "fixHint": "在 packages/spark-data/src/data-view-unsaved-changes-error.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "packages/spark-data/src/data-view-unsaved-changes-error.ts",
-      "declarationLine": 1,
-      "sourceFile": "packages/spark-data/src/data-view-unsaved-changes-error.ts"
     },
     {
       "kind": "module",
@@ -27333,17 +27333,6 @@
       "declarationKind": "class"
     },
     {
-      "kind": "model",
-      "className": "DataSpaceMissingAuthPolicy",
-      "reason": "missing-jsdoc",
-      "chainBreak": "DataSpaceMissingAuthPolicy 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 packages/spark-data/src/query/formal-owner/row-permission.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "packages/spark-data/src/query/formal-owner/row-permission.ts",
-      "declarationLine": 1,
-      "sourceFile": "packages/spark-data/src/query/formal-owner/row-permission.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "@spark-appworks/spark-data:query/formal-owner/row-permission",
       "moduleName": "@spark-appworks/spark-data:query/formal-owner/row-permission",
@@ -27353,6 +27342,17 @@
       "declarationFile": "packages/spark-data/src/query/formal-owner/row-permission.ts",
       "declarationLine": 1,
       "sourceFile": "packages/spark-data/src/query/formal-owner/row-permission.ts"
+    },
+    {
+      "kind": "model",
+      "className": "DataSpaceMissingAuthPolicy",
+      "reason": "missing-jsdoc",
+      "chainBreak": "DataSpaceMissingAuthPolicy 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/query/formal-owner/row-permission.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/query/formal-owner/row-permission.ts",
+      "declarationLine": 1,
+      "sourceFile": "packages/spark-data/src/query/formal-owner/row-permission.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "model",
@@ -27628,17 +27628,6 @@
       "declarationKind": "class"
     },
     {
-      "kind": "model",
-      "className": "DataSpaceMutationOperation",
-      "reason": "missing-jsdoc",
-      "chainBreak": "DataSpaceMutationOperation 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 packages/spark-data/src/query/formal-owner/save-guard.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "packages/spark-data/src/query/formal-owner/save-guard.ts",
-      "declarationLine": 1,
-      "sourceFile": "packages/spark-data/src/query/formal-owner/save-guard.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "@spark-appworks/spark-data:query/formal-owner/save-guard",
       "moduleName": "@spark-appworks/spark-data:query/formal-owner/save-guard",
@@ -27648,6 +27637,17 @@
       "declarationFile": "packages/spark-data/src/query/formal-owner/save-guard.ts",
       "declarationLine": 1,
       "sourceFile": "packages/spark-data/src/query/formal-owner/save-guard.ts"
+    },
+    {
+      "kind": "model",
+      "className": "DataSpaceMutationOperation",
+      "reason": "missing-jsdoc",
+      "chainBreak": "DataSpaceMutationOperation 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/query/formal-owner/save-guard.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/query/formal-owner/save-guard.ts",
+      "declarationLine": 1,
+      "sourceFile": "packages/spark-data/src/query/formal-owner/save-guard.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "module",
@@ -27672,17 +27672,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "model",
-      "className": "DataSpaceSavePlan",
-      "reason": "missing-jsdoc",
-      "chainBreak": "DataSpaceSavePlan 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 packages/spark-data/src/query/formal-owner/save-result.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "packages/spark-data/src/query/formal-owner/save-result.ts",
-      "declarationLine": 1,
-      "sourceFile": "packages/spark-data/src/query/formal-owner/save-result.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "@spark-appworks/spark-data:query/formal-owner/save-result",
       "moduleName": "@spark-appworks/spark-data:query/formal-owner/save-result",
@@ -27692,6 +27681,17 @@
       "declarationFile": "packages/spark-data/src/query/formal-owner/save-result.ts",
       "declarationLine": 1,
       "sourceFile": "packages/spark-data/src/query/formal-owner/save-result.ts"
+    },
+    {
+      "kind": "model",
+      "className": "DataSpaceSavePlan",
+      "reason": "missing-jsdoc",
+      "chainBreak": "DataSpaceSavePlan 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/query/formal-owner/save-result.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/query/formal-owner/save-result.ts",
+      "declarationLine": 1,
+      "sourceFile": "packages/spark-data/src/query/formal-owner/save-result.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "model",
@@ -41101,17 +41101,6 @@
       "declarationKind": "class"
     },
     {
-      "kind": "model",
-      "className": "PageContentState",
-      "reason": "missing-jsdoc",
-      "chainBreak": "PageContentState 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 packages/spark-project-model/src/page/content/runtime-content.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "packages/spark-project-model/src/page/content/runtime-content.ts",
-      "declarationLine": 1,
-      "sourceFile": "packages/spark-project-model/src/page/content/runtime-content.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "@spark-appworks/spark-project-model:page/content/runtime-content",
       "moduleName": "@spark-appworks/spark-project-model:page/content/runtime-content",
@@ -41121,6 +41110,17 @@
       "declarationFile": "packages/spark-project-model/src/page/content/runtime-content.ts",
       "declarationLine": 1,
       "sourceFile": "packages/spark-project-model/src/page/content/runtime-content.ts"
+    },
+    {
+      "kind": "model",
+      "className": "PageContentState",
+      "reason": "missing-jsdoc",
+      "chainBreak": "PageContentState 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-project-model/src/page/content/runtime-content.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-project-model/src/page/content/runtime-content.ts",
+      "declarationLine": 1,
+      "sourceFile": "packages/spark-project-model/src/page/content/runtime-content.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -47098,17 +47098,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "LowcodeQueryItemsOptions",
-      "reason": "missing-jsdoc",
-      "chainBreak": "LowcodeQueryItemsOptions 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/api/core/lowcode-query-items.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/api/core/lowcode-query-items.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/platform-adapters/api/core/lowcode-query-items.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:platform-adapters/api/core/lowcode-query-items",
       "moduleName": "app:platform-adapters/api/core/lowcode-query-items",
@@ -47118,6 +47107,17 @@
       "declarationFile": "src/platform-adapters/api/core/lowcode-query-items.ts",
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/api/core/lowcode-query-items.ts"
+    },
+    {
+      "kind": "model",
+      "className": "LowcodeQueryItemsOptions",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LowcodeQueryItemsOptions 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/api/core/lowcode-query-items.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/api/core/lowcode-query-items.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/api/core/lowcode-query-items.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -59099,17 +59099,6 @@
       "declarationKind": "class"
     },
     {
-      "kind": "model",
-      "className": "Row",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Row 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-definition.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-definition.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-definition.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-definition",
       "moduleName": "app:platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-definition",
@@ -59119,6 +59108,17 @@
       "declarationFile": "src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-definition.ts",
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-definition.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Row",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Row 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-definition.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-definition.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-definition.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "model",
@@ -59216,17 +59216,6 @@
       "declarationKind": "class"
     },
     {
-      "kind": "model",
-      "className": "Row",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Row 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-graph.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-graph.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-graph.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-graph",
       "moduleName": "app:platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-graph",
@@ -59236,6 +59225,17 @@
       "declarationFile": "src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-graph.ts",
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-graph.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Row",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Row 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-graph.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-graph.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/data-space/model-source/model/lowcode-data-space-model-fork-graph.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "model",
@@ -72835,17 +72835,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "model",
-      "className": "ScopedRuntimeFileReadOptions",
-      "reason": "missing-jsdoc",
-      "chainBreak": "ScopedRuntimeFileReadOptions 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/project/scoped-file-read.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/project/scoped-file-read.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/platform-adapters/project/scoped-file-read.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:platform-adapters/project/scoped-file-read",
       "moduleName": "app:platform-adapters/project/scoped-file-read",
@@ -72855,6 +72844,17 @@
       "declarationFile": "src/platform-adapters/project/scoped-file-read.ts",
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/project/scoped-file-read.ts"
+    },
+    {
+      "kind": "model",
+      "className": "ScopedRuntimeFileReadOptions",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ScopedRuntimeFileReadOptions 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/project/scoped-file-read.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/project/scoped-file-read.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/project/scoped-file-read.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -83931,17 +83931,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "Row",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Row 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/resources/structured-config/workflow-definition/output/operation-output.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/operation-output.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/operation-output.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:platform-adapters/resources/structured-config/workflow-definition/output/operation-output",
       "moduleName": "app:platform-adapters/resources/structured-config/workflow-definition/output/operation-output",
@@ -83951,6 +83940,17 @@
       "declarationFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/operation-output.ts",
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/operation-output.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Row",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Row 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/workflow-definition/output/operation-output.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/operation-output.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/operation-output.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "model",
@@ -84141,17 +84141,6 @@
       "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/output-fields.ts"
     },
     {
-      "kind": "model",
-      "className": "Row",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Row 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/resources/structured-config/workflow-definition/output/query-output.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/query-output.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/query-output.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:platform-adapters/resources/structured-config/workflow-definition/output/query-output",
       "moduleName": "app:platform-adapters/resources/structured-config/workflow-definition/output/query-output",
@@ -84161,6 +84150,17 @@
       "declarationFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/query-output.ts",
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/query-output.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Row",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Row 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/workflow-definition/output/query-output.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/query-output.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/query-output.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -87333,17 +87333,6 @@
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-auto-submit.ts"
     },
     {
-      "kind": "model",
-      "className": "FlowRunExecUsers",
-      "reason": "missing-jsdoc",
-      "chainBreak": "FlowRunExecUsers 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users",
       "moduleName": "app:platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users",
@@ -87353,6 +87342,17 @@
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users.ts",
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users.ts"
+    },
+    {
+      "kind": "model",
+      "className": "FlowRunExecUsers",
+      "reason": "missing-jsdoc",
+      "chainBreak": "FlowRunExecUsers 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -87415,17 +87415,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "FlowRunHandleNodeOption",
-      "reason": "missing-jsdoc",
-      "chainBreak": "FlowRunHandleNodeOption 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options",
       "moduleName": "app:platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options",
@@ -87435,6 +87424,17 @@
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options.ts",
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options.ts"
+    },
+    {
+      "kind": "model",
+      "className": "FlowRunHandleNodeOption",
+      "reason": "missing-jsdoc",
+      "chainBreak": "FlowRunHandleNodeOption 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -91100,17 +91100,6 @@
       "sourceFile": "src/services/smart-bid/content-tree-structure.ts"
     },
     {
-      "kind": "model",
-      "className": "BasisIssue",
-      "reason": "missing-jsdoc",
-      "chainBreak": "BasisIssue 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/adoption/adoption-basis-checks.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/adoption/adoption-basis-checks.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/adoption/adoption-basis-checks.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/adoption/adoption-basis-checks",
       "moduleName": "app:services/smart-bid/content/adoption/adoption-basis-checks",
@@ -91120,6 +91109,17 @@
       "declarationFile": "src/services/smart-bid/content/adoption/adoption-basis-checks.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/adoption/adoption-basis-checks.ts"
+    },
+    {
+      "kind": "model",
+      "className": "BasisIssue",
+      "reason": "missing-jsdoc",
+      "chainBreak": "BasisIssue 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/adoption/adoption-basis-checks.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/adoption/adoption-basis-checks.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/adoption/adoption-basis-checks.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -94171,17 +94171,6 @@
       "sourceFile": "src/services/smart-bid/content/references/calculation-table-generator.ts"
     },
     {
-      "kind": "model",
-      "className": "Proof",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Proof 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/references/commercial/approved-price-review.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/references/commercial/approved-price-review.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/references/commercial/approved-price-review.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/references/commercial/approved-price-review",
       "moduleName": "app:services/smart-bid/content/references/commercial/approved-price-review",
@@ -94191,6 +94180,17 @@
       "declarationFile": "src/services/smart-bid/content/references/commercial/approved-price-review.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/references/commercial/approved-price-review.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Proof",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Proof 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/references/commercial/approved-price-review.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/references/commercial/approved-price-review.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/references/commercial/approved-price-review.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "method",
@@ -94464,17 +94464,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "Proof",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Proof 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/references/commercial/bid-security-review.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/references/commercial/bid-security-review.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/references/commercial/bid-security-review.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/references/commercial/bid-security-review",
       "moduleName": "app:services/smart-bid/content/references/commercial/bid-security-review",
@@ -94484,6 +94473,17 @@
       "declarationFile": "src/services/smart-bid/content/references/commercial/bid-security-review.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/references/commercial/bid-security-review.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Proof",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Proof 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/references/commercial/bid-security-review.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/references/commercial/bid-security-review.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/references/commercial/bid-security-review.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "method",
@@ -94990,17 +94990,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "Target",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Target 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/references/commercial/fixed-fact-use.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/references/commercial/fixed-fact-use.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/references/commercial/fixed-fact-use.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/references/commercial/fixed-fact-use",
       "moduleName": "app:services/smart-bid/content/references/commercial/fixed-fact-use",
@@ -95010,6 +94999,17 @@
       "declarationFile": "src/services/smart-bid/content/references/commercial/fixed-fact-use.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/references/commercial/fixed-fact-use.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Target",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Target 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/references/commercial/fixed-fact-use.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/references/commercial/fixed-fact-use.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/references/commercial/fixed-fact-use.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -95189,17 +95189,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "PersonScope",
-      "reason": "missing-jsdoc",
-      "chainBreak": "PersonScope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/references/commercial/person-appointment-review.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/references/commercial/person-appointment-review.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/references/commercial/person-appointment-review.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/references/commercial/person-appointment-review",
       "moduleName": "app:services/smart-bid/content/references/commercial/person-appointment-review",
@@ -95209,6 +95198,17 @@
       "declarationFile": "src/services/smart-bid/content/references/commercial/person-appointment-review.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/references/commercial/person-appointment-review.ts"
+    },
+    {
+      "kind": "model",
+      "className": "PersonScope",
+      "reason": "missing-jsdoc",
+      "chainBreak": "PersonScope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/references/commercial/person-appointment-review.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/references/commercial/person-appointment-review.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/references/commercial/person-appointment-review.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -95411,17 +95411,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "Rounding",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Rounding 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/references/commercial/price-sheet-recalculation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/references/commercial/price-sheet-recalculation.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/references/commercial/price-sheet-recalculation.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/references/commercial/price-sheet-recalculation",
       "moduleName": "app:services/smart-bid/content/references/commercial/price-sheet-recalculation",
@@ -95431,6 +95420,17 @@
       "declarationFile": "src/services/smart-bid/content/references/commercial/price-sheet-recalculation.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/references/commercial/price-sheet-recalculation.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Rounding",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Rounding 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/references/commercial/price-sheet-recalculation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/references/commercial/price-sheet-recalculation.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/references/commercial/price-sheet-recalculation.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "model",
@@ -95516,17 +95516,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "Scope",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/references/configuration/configuration-disable-impact.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/references/configuration/configuration-disable-impact.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/references/configuration/configuration-disable-impact.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/references/configuration/configuration-disable-impact",
       "moduleName": "app:services/smart-bid/content/references/configuration/configuration-disable-impact",
@@ -95536,6 +95525,17 @@
       "declarationFile": "src/services/smart-bid/content/references/configuration/configuration-disable-impact.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/references/configuration/configuration-disable-impact.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Scope",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/references/configuration/configuration-disable-impact.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/references/configuration/configuration-disable-impact.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/references/configuration/configuration-disable-impact.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -95740,17 +95740,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "model",
-      "className": "Scope",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/references/configuration/configuration-release-decision.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/references/configuration/configuration-release-decision.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/references/configuration/configuration-release-decision.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/references/configuration/configuration-release-decision",
       "moduleName": "app:services/smart-bid/content/references/configuration/configuration-release-decision",
@@ -95760,6 +95749,17 @@
       "declarationFile": "src/services/smart-bid/content/references/configuration/configuration-release-decision.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/references/configuration/configuration-release-decision.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Scope",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/references/configuration/configuration-release-decision.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/references/configuration/configuration-release-decision.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/references/configuration/configuration-release-decision.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -96008,17 +96008,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "Scope",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/references/followup/tender-followup-notice.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/references/followup/tender-followup-notice.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/references/followup/tender-followup-notice.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/references/followup/tender-followup-notice",
       "moduleName": "app:services/smart-bid/content/references/followup/tender-followup-notice",
@@ -96028,6 +96017,17 @@
       "declarationFile": "src/services/smart-bid/content/references/followup/tender-followup-notice.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/references/followup/tender-followup-notice.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Scope",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/references/followup/tender-followup-notice.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/references/followup/tender-followup-notice.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/references/followup/tender-followup-notice.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -96481,17 +96481,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "model",
-      "className": "Occupancy",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Occupancy 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/references/resource-use/resource-allocation-conflict.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/references/resource-use/resource-allocation-conflict.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/references/resource-use/resource-allocation-conflict.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/references/resource-use/resource-allocation-conflict",
       "moduleName": "app:services/smart-bid/content/references/resource-use/resource-allocation-conflict",
@@ -96501,6 +96490,17 @@
       "declarationFile": "src/services/smart-bid/content/references/resource-use/resource-allocation-conflict.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/references/resource-use/resource-allocation-conflict.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Occupancy",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Occupancy 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/references/resource-use/resource-allocation-conflict.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/references/resource-use/resource-allocation-conflict.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/references/resource-use/resource-allocation-conflict.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -96691,17 +96691,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "model",
-      "className": "OriginalFileIdentity",
-      "reason": "missing-jsdoc",
-      "chainBreak": "OriginalFileIdentity 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/references/resource-use/resource-original-file.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/references/resource-use/resource-original-file.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/references/resource-use/resource-original-file.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/references/resource-use/resource-original-file",
       "moduleName": "app:services/smart-bid/content/references/resource-use/resource-original-file",
@@ -96711,6 +96700,17 @@
       "declarationFile": "src/services/smart-bid/content/references/resource-use/resource-original-file.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/references/resource-use/resource-original-file.ts"
+    },
+    {
+      "kind": "model",
+      "className": "OriginalFileIdentity",
+      "reason": "missing-jsdoc",
+      "chainBreak": "OriginalFileIdentity 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/references/resource-use/resource-original-file.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/references/resource-use/resource-original-file.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/references/resource-use/resource-original-file.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -97199,17 +97199,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "Scope",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/references/resource-use/resource-use-decision.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/references/resource-use/resource-use-decision.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/references/resource-use/resource-use-decision.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/references/resource-use/resource-use-decision",
       "moduleName": "app:services/smart-bid/content/references/resource-use/resource-use-decision",
@@ -97219,6 +97208,17 @@
       "declarationFile": "src/services/smart-bid/content/references/resource-use/resource-use-decision.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/references/resource-use/resource-use-decision.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Scope",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/references/resource-use/resource-use-decision.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/references/resource-use/resource-use-decision.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/references/resource-use/resource-use-decision.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -97763,17 +97763,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "Cell",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Cell 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/references/response/original-form-mapping.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/references/response/original-form-mapping.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/references/response/original-form-mapping.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/references/response/original-form-mapping",
       "moduleName": "app:services/smart-bid/content/references/response/original-form-mapping",
@@ -97783,6 +97772,17 @@
       "declarationFile": "src/services/smart-bid/content/references/response/original-form-mapping.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/references/response/original-form-mapping.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Cell",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Cell 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/references/response/original-form-mapping.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/references/response/original-form-mapping.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/references/response/original-form-mapping.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -97987,17 +97987,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "model",
-      "className": "Scope",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/references/response/qualification-review.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/references/response/qualification-review.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/references/response/qualification-review.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/references/response/qualification-review",
       "moduleName": "app:services/smart-bid/content/references/response/qualification-review",
@@ -98007,6 +97996,17 @@
       "declarationFile": "src/services/smart-bid/content/references/response/qualification-review.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/references/response/qualification-review.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Scope",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/references/response/qualification-review.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/references/response/qualification-review.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/references/response/qualification-review.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -98174,17 +98174,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "Scope",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/references/response/response-assignment.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/references/response/response-assignment.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/references/response/response-assignment.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/references/response/response-assignment",
       "moduleName": "app:services/smart-bid/content/references/response/response-assignment",
@@ -98194,6 +98183,17 @@
       "declarationFile": "src/services/smart-bid/content/references/response/response-assignment.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/references/response/response-assignment.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Scope",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/references/response/response-assignment.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/references/response/response-assignment.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/references/response/response-assignment.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -98820,17 +98820,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "model",
-      "className": "Scope",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/references/response/response-task.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/references/response/response-task.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/references/response/response-task.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/references/response/response-task",
       "moduleName": "app:services/smart-bid/content/references/response/response-task",
@@ -98840,6 +98829,17 @@
       "declarationFile": "src/services/smart-bid/content/references/response/response-task.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/references/response/response-task.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Scope",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/references/response/response-task.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/references/response/response-task.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/references/response/response-task.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -99584,17 +99584,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "GroupScope",
-      "reason": "missing-jsdoc",
-      "chainBreak": "GroupScope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/review/delivery-selection-digest.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/review/delivery-selection-digest.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/review/delivery-selection-digest.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/review/delivery-selection-digest",
       "moduleName": "app:services/smart-bid/content/review/delivery-selection-digest",
@@ -99604,6 +99593,17 @@
       "declarationFile": "src/services/smart-bid/content/review/delivery-selection-digest.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/review/delivery-selection-digest.ts"
+    },
+    {
+      "kind": "model",
+      "className": "GroupScope",
+      "reason": "missing-jsdoc",
+      "chainBreak": "GroupScope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/review/delivery-selection-digest.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/review/delivery-selection-digest.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/review/delivery-selection-digest.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -100283,17 +100283,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "model",
-      "className": "Scope",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/review/finding/review-finding-recheck.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/review/finding/review-finding-recheck.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/review/finding/review-finding-recheck.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/review/finding/review-finding-recheck",
       "moduleName": "app:services/smart-bid/content/review/finding/review-finding-recheck",
@@ -100303,6 +100292,17 @@
       "declarationFile": "src/services/smart-bid/content/review/finding/review-finding-recheck.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/review/finding/review-finding-recheck.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Scope",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/review/finding/review-finding-recheck.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/review/finding/review-finding-recheck.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/review/finding/review-finding-recheck.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -101076,17 +101076,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "model",
-      "className": "Publication",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Publication 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/review/production/disclosed-output-registration.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/review/production/disclosed-output-registration.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/review/production/disclosed-output-registration.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/review/production/disclosed-output-registration",
       "moduleName": "app:services/smart-bid/content/review/production/disclosed-output-registration",
@@ -101096,6 +101085,17 @@
       "declarationFile": "src/services/smart-bid/content/review/production/disclosed-output-registration.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/review/production/disclosed-output-registration.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Publication",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Publication 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/review/production/disclosed-output-registration.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/review/production/disclosed-output-registration.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/review/production/disclosed-output-registration.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -101934,17 +101934,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "Scope",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/review/production/production-request.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/review/production/production-request.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/review/production/production-request.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/review/production/production-request",
       "moduleName": "app:services/smart-bid/content/review/production/production-request",
@@ -101954,6 +101943,17 @@
       "declarationFile": "src/services/smart-bid/content/review/production/production-request.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/review/production/production-request.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Scope",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/review/production/production-request.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/review/production/production-request.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/review/production/production-request.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -102654,17 +102654,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "Target",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Target 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/review/review-coverage.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/review/review-coverage.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/review/review-coverage.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/review/review-coverage",
       "moduleName": "app:services/smart-bid/content/review/review-coverage",
@@ -102674,6 +102663,17 @@
       "declarationFile": "src/services/smart-bid/content/review/review-coverage.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/review/review-coverage.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Target",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Target 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/review/review-coverage.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/review/review-coverage.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/review/review-coverage.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -102828,17 +102828,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "model",
-      "className": "Scope",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/review/submission-attempt-recovery.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/review/submission-attempt-recovery.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/review/submission-attempt-recovery.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/review/submission-attempt-recovery",
       "moduleName": "app:services/smart-bid/content/review/submission-attempt-recovery",
@@ -102848,6 +102837,17 @@
       "declarationFile": "src/services/smart-bid/content/review/submission-attempt-recovery.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/review/submission-attempt-recovery.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Scope",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/review/submission-attempt-recovery.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/review/submission-attempt-recovery.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/review/submission-attempt-recovery.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -102969,17 +102969,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "ObservedMember",
-      "reason": "missing-jsdoc",
-      "chainBreak": "ObservedMember 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/review/submission-package-members.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/review/submission-package-members.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/review/submission-package-members.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/review/submission-package-members",
       "moduleName": "app:services/smart-bid/content/review/submission-package-members",
@@ -102989,6 +102978,17 @@
       "declarationFile": "src/services/smart-bid/content/review/submission-package-members.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/review/submission-package-members.ts"
+    },
+    {
+      "kind": "model",
+      "className": "ObservedMember",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ObservedMember 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/review/submission-package-members.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/review/submission-package-members.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/review/submission-package-members.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -103038,17 +103038,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "Effect",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Effect 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/review/submission-reconciliation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/review/submission-reconciliation.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/review/submission-reconciliation.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/review/submission-reconciliation",
       "moduleName": "app:services/smart-bid/content/review/submission-reconciliation",
@@ -103058,6 +103047,17 @@
       "declarationFile": "src/services/smart-bid/content/review/submission-reconciliation.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/review/submission-reconciliation.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Effect",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Effect 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/review/submission-reconciliation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/review/submission-reconciliation.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/review/submission-reconciliation.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -103132,17 +103132,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "ZipInventoryLimits",
-      "reason": "missing-jsdoc",
-      "chainBreak": "ZipInventoryLimits 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/review/submission-zip-inventory.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/review/submission-zip-inventory.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/review/submission-zip-inventory.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/review/submission-zip-inventory",
       "moduleName": "app:services/smart-bid/content/review/submission-zip-inventory",
@@ -103152,6 +103141,17 @@
       "declarationFile": "src/services/smart-bid/content/review/submission-zip-inventory.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/review/submission-zip-inventory.ts"
+    },
+    {
+      "kind": "model",
+      "className": "ZipInventoryLimits",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ZipInventoryLimits 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/review/submission-zip-inventory.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/review/submission-zip-inventory.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/review/submission-zip-inventory.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -103427,17 +103427,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "model",
-      "className": "GrantScope",
-      "reason": "missing-jsdoc",
-      "chainBreak": "GrantScope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/review/submission/authority-grant-decision.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/review/submission/authority-grant-decision.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/review/submission/authority-grant-decision.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/review/submission/authority-grant-decision",
       "moduleName": "app:services/smart-bid/content/review/submission/authority-grant-decision",
@@ -103447,6 +103436,17 @@
       "declarationFile": "src/services/smart-bid/content/review/submission/authority-grant-decision.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/review/submission/authority-grant-decision.ts"
+    },
+    {
+      "kind": "model",
+      "className": "GrantScope",
+      "reason": "missing-jsdoc",
+      "chainBreak": "GrantScope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/review/submission/authority-grant-decision.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/review/submission/authority-grant-decision.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/review/submission/authority-grant-decision.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -103804,17 +103804,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "Scope",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/review/submission/bid-handoff-evidence.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/review/submission/bid-handoff-evidence.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/review/submission/bid-handoff-evidence.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/review/submission/bid-handoff-evidence",
       "moduleName": "app:services/smart-bid/content/review/submission/bid-handoff-evidence",
@@ -103824,6 +103813,17 @@
       "declarationFile": "src/services/smart-bid/content/review/submission/bid-handoff-evidence.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/review/submission/bid-handoff-evidence.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Scope",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/review/submission/bid-handoff-evidence.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/review/submission/bid-handoff-evidence.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/review/submission/bid-handoff-evidence.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -104052,17 +104052,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "model",
-      "className": "Scope",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/review/submission/channel-receipt-pairing.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/review/submission/channel-receipt-pairing.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/review/submission/channel-receipt-pairing.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/review/submission/channel-receipt-pairing",
       "moduleName": "app:services/smart-bid/content/review/submission/channel-receipt-pairing",
@@ -104072,6 +104061,17 @@
       "declarationFile": "src/services/smart-bid/content/review/submission/channel-receipt-pairing.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/review/submission/channel-receipt-pairing.ts"
+    },
+    {
+      "kind": "model",
+      "className": "Scope",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Scope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/review/submission/channel-receipt-pairing.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/review/submission/channel-receipt-pairing.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/review/submission/channel-receipt-pairing.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -104606,17 +104606,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "ObjectScope",
-      "reason": "missing-jsdoc",
-      "chainBreak": "ObjectScope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/services/smart-bid/content/review/submission/submission-opening-disposition.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/services/smart-bid/content/review/submission/submission-opening-disposition.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/services/smart-bid/content/review/submission/submission-opening-disposition.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:services/smart-bid/content/review/submission/submission-opening-disposition",
       "moduleName": "app:services/smart-bid/content/review/submission/submission-opening-disposition",
@@ -104626,6 +104615,17 @@
       "declarationFile": "src/services/smart-bid/content/review/submission/submission-opening-disposition.ts",
       "declarationLine": 1,
       "sourceFile": "src/services/smart-bid/content/review/submission/submission-opening-disposition.ts"
+    },
+    {
+      "kind": "model",
+      "className": "ObjectScope",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ObjectScope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/smart-bid/content/review/submission/submission-opening-disposition.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/smart-bid/content/review/submission/submission-opening-disposition.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/smart-bid/content/review/submission/submission-opening-disposition.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -108635,7 +108635,7 @@
       "chainBreak": "EnterpriseDefaultApplication.constructor 的构造语义链断开：构造签名没有 JSDoc。",
       "fixHint": "在 src/services/tenant/enterprise-landing.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/tenant/enterprise-landing.ts",
-      "declarationLine": 14,
+      "declarationLine": 16,
       "sourceFile": "src/services/tenant/enterprise-landing.ts",
       "declarationKind": "class"
     },
@@ -108647,7 +108647,7 @@
       "chainBreak": "EnterpriseDefaultApplication.load 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/services/tenant/enterprise-landing.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/tenant/enterprise-landing.ts",
-      "declarationLine": 15,
+      "declarationLine": 17,
       "sourceFile": "src/services/tenant/enterprise-landing.ts",
       "declarationKind": "class"
     },
@@ -108659,7 +108659,7 @@
       "chainBreak": "EnterpriseDefaultApplication.writable 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/services/tenant/enterprise-landing.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/tenant/enterprise-landing.ts",
-      "declarationLine": 19,
+      "declarationLine": 21,
       "sourceFile": "src/services/tenant/enterprise-landing.ts",
       "declarationKind": "class"
     },
@@ -108671,7 +108671,7 @@
       "chainBreak": "EnterpriseDefaultApplication.destroy 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/services/tenant/enterprise-landing.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/tenant/enterprise-landing.ts",
-      "declarationLine": 22,
+      "declarationLine": 27,
       "sourceFile": "src/services/tenant/enterprise-landing.ts",
       "declarationKind": "class"
     },
@@ -124113,17 +124113,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "model",
-      "className": "PublishedEnterpriseBinding",
-      "reason": "missing-jsdoc",
-      "chainBreak": "PublishedEnterpriseBinding 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/views/features/application/smart-bid/authority/published-enterprise-owner.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/authority/published-enterprise-owner.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/authority/published-enterprise-owner.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:views/features/application/smart-bid/authority/published-enterprise-owner",
       "moduleName": "app:views/features/application/smart-bid/authority/published-enterprise-owner",
@@ -124133,6 +124122,17 @@
       "declarationFile": "src/views/features/application/smart-bid/authority/published-enterprise-owner.ts",
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/authority/published-enterprise-owner.ts"
+    },
+    {
+      "kind": "model",
+      "className": "PublishedEnterpriseBinding",
+      "reason": "missing-jsdoc",
+      "chainBreak": "PublishedEnterpriseBinding 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/smart-bid/authority/published-enterprise-owner.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/authority/published-enterprise-owner.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/authority/published-enterprise-owner.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -127036,6 +127036,17 @@
       "declarationKind": "interface"
     },
     {
+      "kind": "module",
+      "className": "app:views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props",
+      "moduleName": "app:views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props",
+      "reason": "inferred-module-jsdoc",
+      "chainBreak": "app:views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
+      "fixHint": "在 src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props.ts"
+    },
+    {
       "kind": "model",
       "className": "DataSpaceParametersEditorProps",
       "reason": "missing-jsdoc",
@@ -127046,17 +127057,6 @@
       "sourceFile": "src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props.ts",
       "componentName": "DataSpaceParametersEditor",
       "declarationKind": "typeAlias"
-    },
-    {
-      "kind": "module",
-      "className": "app:views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props",
-      "moduleName": "app:views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props",
-      "reason": "inferred-module-jsdoc",
-      "chainBreak": "app:views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
-      "fixHint": "在 src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props.ts"
     },
     {
       "kind": "attribute",
@@ -129749,17 +129749,6 @@
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/register-database-dialog.vue"
     },
     {
-      "kind": "model",
-      "className": "RegisterObjectType",
-      "reason": "missing-jsdoc",
-      "chainBreak": "RegisterObjectType 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/register-dialog.vue 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/register-dialog.vue",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/register-dialog.vue",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:views/features/data-platform/database-management/table-and-view/ui/register-dialog",
       "moduleName": "app:views/features/data-platform/database-management/table-and-view/ui/register-dialog",
@@ -129769,6 +129758,17 @@
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/register-dialog.vue",
       "declarationLine": 1,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/register-dialog.vue"
+    },
+    {
+      "kind": "model",
+      "className": "RegisterObjectType",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RegisterObjectType 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/register-dialog.vue 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/register-dialog.vue",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/register-dialog.vue",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "module",
@@ -132817,17 +132817,6 @@
       "sourceFile": "src/views/features/data-platform/structured-config/data-code/ui/data-code-list-page.vue"
     },
     {
-      "kind": "model",
-      "className": "RuleTarget",
-      "reason": "missing-jsdoc",
-      "chainBreak": "RuleTarget 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog",
       "moduleName": "app:views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog",
@@ -132837,6 +132826,17 @@
       "declarationFile": "src/views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog.ts",
       "declarationLine": 1,
       "sourceFile": "src/views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog.ts"
+    },
+    {
+      "kind": "model",
+      "className": "RuleTarget",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RuleTarget 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -133130,17 +133130,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "model",
-      "className": "Id",
-      "reason": "missing-jsdoc",
-      "chainBreak": "Id 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "module",
       "className": "app:views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor",
       "moduleName": "app:views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor",
@@ -133150,6 +133139,17 @@
       "declarationFile": "src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue",
       "declarationLine": 1,
       "sourceFile": "src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue"
+    },
+    {
+      "kind": "model",
+      "className": "Id",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Id 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "module",

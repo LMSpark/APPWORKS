@@ -16,6 +16,8 @@ export type LowcodeApplication = Readonly<{
   enterpriseId?: string
   /** 可读的正式 EntShortName；不会从当前会话推断。 */
   enterpriseShortName?: string
+  /** 正式目录可读的 AppType 系统状态，发布状态与个人入口另行确认。 */
+  appType?: string
   /** 仅可读正式 IsSys=1/0 映射为 true/false；undefined 表示未知。 */
   isDefault?: boolean
 }>

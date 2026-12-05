@@ -186,7 +186,7 @@ it.each([true, false])('reuses one tool through URL spaces, rendering, queries a
     dataSpace:{scenarioId, models:[]}, source:{VersionId:` ${versionId} `},
   }))
   const navTree = assembleLowcodeRuntimeNavigation({applicationName:'Orders', projectId:'APP', navigationRootId:'ROOT', records,
-    authorization:{items:records.map(record=>({id:record.nodeId, target, targetKind:'route', formKey:record.nodeId, children:[]})), contexts:[]}})
+    authorization:{items:records.map(record=>({id:record.nodeId, target, targetKind:'cfg', formKey:record.nodeId, children:[]})), contexts:[]}})
   expect(records.map(record => navTree.items.find(node => node.id === record.nodeId)?.tool)).toEqual([
     {projectId:'APP',pageId:'orders-tool'}, {projectId:'APP',pageId:'orders-tool'},
   ])

@@ -40,7 +40,7 @@ function blueprintRecord(applicationId: string, pageId: string, versionId: strin
 }
 
 const authorizedNode = {
-  id: 'NODE', target: 'cfg:TOOL', targetKind: 'cfg' as const, formKey: null, children: [],
+  id: 'NODE', target: 'cfg:TOOL', targetKind: 'cfg' as const, formKey: 'SCENE', children: [],
 }
 
 afterEach(() => {
@@ -124,6 +124,24 @@ describe('lowcode page publication resolver', () => {
       Reflect.deleteProperty(missingScenario, 'dataSpace')
       records.mockResolvedValue([missingScenario])
       await expect(resolveLowcodePageNavigationReceipt(command)).resolves.toMatchObject({state: 'SCENARIO_MISSING'})
+    })
+
+    it.each(['OLD-SCENE', null])('rejects a direct configuration page call before file reads when the granted form is %s', async formKey => {
+      const projectId = 'APP-CONFIG-FORM'
+      saveExecutionScope(projectId)
+      vi.spyOn(lowcodeBlueprintRecords, 'readRecords').mockResolvedValue([
+        blueprintRecord(projectId, 'TOOL', 'rule=2;script=3;style=4;manifest=6'),
+      ])
+      vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({
+        items: [{...authorizedNode, formKey}], contexts: [],
+      })
+      const readManifest = vi.spyOn(lowcodeApi.design, 'readFileBytes').mockResolvedValue(new Uint8Array())
+      const readToolFiles = vi.fn(async () => [])
+      await expect(resolveLowcodePageNavigationReceipt({
+        projectId, nodeId: 'NODE', pageId: 'TOOL', mainScenarioId: 'SCENE', scenarioIds: ['SCENE'],
+      }, readToolFiles)).resolves.toMatchObject({state: 'IDENTITY_CONFLICT'})
+      expect(readManifest).not.toHaveBeenCalled()
+      expect(readToolFiles).not.toHaveBeenCalled()
     })
 
     it('returns READY only after the authorized manifest and every file proof match', async () => {

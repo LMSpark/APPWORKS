@@ -56,6 +56,11 @@ function findAuthorization(
   return undefined
 }
 
+/** 配置入口的个人授权必须与蓝图的工具目标及主场景同时匹配。 */
+function matchesConfigPageGrant(item: LowcodeNavigationAuthorizationItem, target: string, scenarioId: string): boolean {
+  return item.targetKind === 'cfg' && item.target === target && item.formKey === scenarioId
+}
+
 async function proofDigest(text: string): Promise<string> {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
@@ -107,12 +112,15 @@ export async function resolveLowcodePageNavigationReceipt(
   }
   const target = record.navigation.target
   if (record.projectId !== command.projectId || target === undefined || !target.startsWith('cfg:')
-    || ProjectModel.parseConfigToolPageId(target) !== command.pageId || authorizedNode.target !== target) {
+    || ProjectModel.parseConfigToolPageId(target) !== command.pageId) {
     return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '授权菜单工具身份与页面调用不一致'})
   }
   const blueprintScenarioId = record.dataSpace?.scenarioId
   if (!blueprintScenarioId || !command.mainScenarioId) {
     return receipt('SCENARIO_MISSING', {assertCurrent: execution.assertCurrent, reason: '主场景身份缺失'})
+  }
+  if (!matchesConfigPageGrant(authorizedNode, target, blueprintScenarioId)) {
+    return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '正式授权入口的工具或主场景与当前蓝图不一致'})
   }
   if (blueprintScenarioId !== command.mainScenarioId || !command.scenarioIds.includes(blueprintScenarioId)) {
     return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '蓝图主场景与页面调用场景不一致'})
@@ -371,9 +379,14 @@ export function assembleLowcodeRuntimeNavigation(
 ): RuntimeNavigation {
   const authorizationById = new Map<string, LowcodeNavigationAuthorizationItem>()
   flattenAuthorizationItems(input.authorization.items, authorizationById)
-  const candidates = input.records.filter(record => (
-    record.navigation?.publishInMenu && authorizationById.has(record.nodeId)
-  ))
+  const candidates = input.records.filter(record => {
+    const grant = authorizationById.get(record.nodeId)
+    if (!record.navigation?.publishInMenu || !grant) return false
+    const target = record.navigation.target
+    if (!target?.startsWith('cfg:')) return true
+    const scenarioId = record.dataSpace?.scenarioId
+    return scenarioId ? matchesConfigPageGrant(grant, target, scenarioId) : false
+  })
   const candidateIds = new Set(candidates.map(record => record.nodeId))
   const childrenByParent = new Map<string, ProjectModel.ProjectBlueprintRecord[]>()
   for (const record of candidates) {

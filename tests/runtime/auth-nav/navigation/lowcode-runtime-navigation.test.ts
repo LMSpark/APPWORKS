@@ -1054,7 +1054,7 @@ describe('lowcode project navigation projection', () => {
     const projection = assembleLowcodeRuntimeNavigation({
       applicationName: '测试应用', projectId: 'PROJECT-1', navigationRootId: 'ROOT-1',
       records: [tool], authorization: { items: [{ id: 'NODE-1', target: 'cfg:orders',
-        targetKind: 'route', formKey: 'SCENE-1', children: [] }], contexts: [] },
+        targetKind: 'cfg', formKey: 'SCENE-1', children: [] }], contexts: [] },
     })
 
     expect(tool.navigation?.target).toBe('cfg:orders')
@@ -1064,6 +1064,27 @@ describe('lowcode project navigation projection', () => {
     expect(projection.homePath).toBe('/__page/NODE-1?scenarioId=SCENE-1')
     expect(projection.items[0]).not.toHaveProperty('formKey')
     expect(projection.items[0]?.path).not.toContain('orders')
+  })
+
+  it.each([
+    {target: 'cfg:old-tool', formKey: 'CURRENT-SCENE'},
+    {target: 'cfg:current-tool', formKey: 'OLD-SCENE'},
+    {target: 'cfg:current-tool', formKey: null},
+  ])('skips the previous configuration grant with target $target and form $formKey', stale => {
+    const first = record({nodeId: 'STALE', name: 'Stale', title: '旧入口',
+      target: 'cfg:current-tool', scenarioId: 'CURRENT-SCENE', order: 0})
+    const second = record({nodeId: 'VALID', name: 'Valid', title: '有效入口',
+      target: 'cfg:second-tool', scenarioId: 'VALID-SCENE', order: 1})
+    const navigation = assembleLowcodeRuntimeNavigation({
+      applicationName: '测试应用', projectId: 'PROJECT-1', navigationRootId: 'ROOT', records: [first, second],
+      authorization: {items: [
+        {id: 'STALE', targetKind: 'cfg', children: [], ...stale},
+        {id: 'VALID', targetKind: 'cfg', target: 'cfg:second-tool', formKey: 'VALID-SCENE', children: []},
+      ], contexts: []},
+    })
+
+    expect(navigation.items.find(item => item.id === 'STALE')).toBeUndefined()
+    expect(navigation.homePath).toBe('/__page/VALID?scenarioId=VALID-SCENE')
   })
 
   it('lands apps without business pages on the current application blueprint with its navigation identity', () => {
@@ -1082,7 +1103,7 @@ describe('lowcode project navigation projection', () => {
     const tool = record({nodeId:'NODE-1', name:'Orders', title:'订单', target, scenarioId:'SCENE-1'})
     const projection = assembleLowcodeRuntimeNavigation({
       applicationName:'测试应用', projectId:'PROJECT-1', navigationRootId:'ROOT-1', records:[tool],
-      authorization:{items:[{id:'NODE-1', target, targetKind:'route', formKey:'SCENE-1', children:[]}], contexts:[]},
+      authorization:{items:[{id:'NODE-1', target, targetKind:'cfg', formKey:'SCENE-1', children:[]}], contexts:[]},
     })
     const menu = projection.items[0]!
     expect(menu.tool?.pageId).toBe('orders')
@@ -1098,24 +1119,25 @@ describe('lowcode project navigation projection', () => {
       ...node, capability: {...node.capability, deliveryStatus: 'maintenance'},
     })
     const initial = {applicationName: '测试应用', projectId: 'PROJECT-1', navigationRootId: 'ROOT-1'}
-    const route = (id: string) => ({id, target: `cfg:${id}`, targetKind: 'route' as const, formKey: null, children: []})
+    const route = (id: string) => ({id, target: `cfg:${id}`, targetKind: 'cfg' as const, formKey: `SCENE-${id}`, children: []})
     const page = (id: string, order: number, parentNodeId?: string) => record({nodeId: id, name: id, title: id,
-      target: `cfg:${id}`, order, ...(parentNodeId === undefined ? {} : {parentNodeId})})
+      target: `cfg:${id}`, scenarioId: `SCENE-${id}`, order, ...(parentNodeId === undefined ? {} : {parentNodeId})})
     const records = [maintenance(page('paused', 0)),
       maintenance(record({nodeId: 'group', name: 'group', title: 'group', kind: 'module', order: 1})), page('nested', 0, 'group')]
     const items = [route('paused'), {id: 'group', target: '', targetKind: 'empty' as const, formKey: null, children: [route('nested')]}]
     const fallback = assembleLowcodeRuntimeNavigation({...initial, records: [], authorization: {items: [], contexts: []}})
     expect(assembleLowcodeRuntimeNavigation({...initial, records, authorization: {items, contexts: []}}).homePath).toBe(fallback.homePath)
     expect(assembleLowcodeRuntimeNavigation({...initial, records: [...records, page('ready', 2)],
-      authorization: {items: [...items, route('ready')], contexts: []}}).homePath).toBe('/__page/ready')
+      authorization: {items: [...items, route('ready')], contexts: []}}).homePath).toBe('/__page/ready?scenarioId=SCENE-ready')
   })
 
   it('rejects cfg navigation targets that cannot name one tool file directory', () => {
-    const tool = record({ nodeId: 'NODE-1', name: 'Orders.Query', title: '订单查询', target: 'cfg:PROJECT-1/orders' })
+    const tool = record({ nodeId: 'NODE-1', name: 'Orders.Query', title: '订单查询',
+      target: 'cfg:PROJECT-1/orders', scenarioId: 'SCENE-1' })
     expect(() => assembleLowcodeRuntimeNavigation({
       applicationName: '测试应用', projectId: 'PROJECT-1', navigationRootId: 'ROOT-1',
       records: [tool], authorization: { items: [{ id: 'NODE-1', target: 'cfg:PROJECT-1/orders',
-        targetKind: 'route', formKey: null, children: [] }], contexts: [] },
+        targetKind: 'cfg', formKey: 'SCENE-1', children: [] }], contexts: [] },
     })).toThrow('配置工具目标无效')
   })
 
@@ -1142,8 +1164,8 @@ it.each(['cfg', 'vue'] as const)('keeps a %s parent and its authorized child ind
     applicationName: '父子用例', projectId: 'PROJECT-1', navigationRootId: 'ROOT',
     records: [parent, child],
     authorization: {items: [{
-      id: 'PARENT', target: parentTarget, targetKind: kind === 'cfg' ? 'route' : 'vue', formKey: 'PARENT-FORM',
-      children: allowed ? [{id: 'CHILD', target: 'cfg:child-tool', targetKind: 'route',
+      id: 'PARENT', target: parentTarget, targetKind: kind, formKey: 'PARENT-FORM',
+      children: allowed ? [{id: 'CHILD', target: 'cfg:child-tool', targetKind: 'cfg',
         formKey: 'CHILD-FORM', children: []}] : [],
     }], contexts: []},
   })

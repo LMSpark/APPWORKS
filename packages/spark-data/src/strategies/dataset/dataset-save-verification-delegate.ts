@@ -7,7 +7,7 @@
 import { captureDataViewReadbackScope, DataView, type DataSetSaveResolution } from '../../data-view'
 import type { SaveChangesData } from '../crud/dirty-tracking-delegate'
 import type {
-  DataSetDiscardAndReloadOptions, DataSetSaveJournal, DataSetSaveJournalReadOptions, DataSetSaveJournalReadResult,
+  DataSetDiscardAndReloadOptions, DataSetSaveChangesViewResult, DataSetSaveJournal, DataSetSaveJournalReadOptions, DataSetSaveJournalReadResult,
 } from '../../types'
 import type {
   DataSetSaveExecution, DataSetSaveJournalRecord, DataSetSaveJournalViewRecord, DataSetSaveVerification,
@@ -78,9 +78,10 @@ export class DataSetSaveVerificationDelegate {
       const receipts = new Map<DataView, SaveChangesData>()
       const resolution = await this.scope.withCascadeSuspended(() => DataView.resolveQuerySaves(originals.map(record => record.view), receipts))
       this.settleJournalRecovery(journal, originals, resolution)
-      if (this.state.completion === completion) this.notifyRecoveredSave(journal, originals, receipts)
+      const confirmedViewResults = this.confirmedViewResults(originals, receipts)
+      if (this.state.completion === completion) this.notifyRecoveredSave(journal, confirmedViewResults)
       const error = resolution.views.find(view => view.error !== undefined)?.error
-      return {journal: this.host.readSaveJournal(), ...(error === undefined ? {} : {error})}
+      return {journal: this.host.readSaveJournal(), confirmedViewResults, ...(error === undefined ? {} : {error})}
     } finally {
       this.state.setDispatchOwner(undefined)
       this.state.endInFlight()
@@ -151,6 +152,7 @@ export class DataSetSaveVerificationDelegate {
         }
       })) : []
     return {journal, settlement, draftCleanup, journalReleased, readbacks,
+      ...(verification.confirmedViewResults?.length ? {confirmedViewResults: verification.confirmedViewResults} : {}),
       ...(verification.error === undefined ? {} : {verificationError: verification.error}),
       ...(cleanupError === undefined ? {} : {cleanupError}), ...(releaseError === undefined ? {} : {releaseError})}
   }
@@ -176,22 +178,23 @@ export class DataSetSaveVerificationDelegate {
     this.journal.refreshSaveJournalCompletion(journal)
   }
 
-  /** 通知设计会话已确认的原回执，由会话独立安排下游续办。 */
-  private notifyRecoveredSave(
-    journal: DataSetSaveJournalRecord,
+  private confirmedViewResults(
     originals: readonly DataSetSaveJournalViewRecord[],
     receipts: ReadonlyMap<DataView, SaveChangesData>,
-  ): void {
-    const handler = this.state.completion?.onRecovered
-    if (!handler || this.host.isDestroyed() || this.state.journal !== journal) return
-    const confirmed = originals.flatMap(record => {
+  ): DataSetSaveChangesViewResult[] {
+    return originals.flatMap(record => {
       const receipt = receipts.get(record.view)
       return record.state === 'applied' && receipt
         ? [{...receipt, tableName: record.tableName, viewId: record.viewId, appliedEditingRows: 0, failedEditingRows: 0}] : []
     })
-    if (confirmed.length === 0) return
+  }
+
+  /** 通知使用独立投影，回调不得改写核验调用方收到的原回执。 */
+  private notifyRecoveredSave(journal: DataSetSaveJournalRecord, confirmed: readonly DataSetSaveChangesViewResult[]): void {
+    const handler = this.state.completion?.onRecovered
+    if (!handler || this.host.isDestroyed() || this.state.journal !== journal || confirmed.length === 0) return
     const result = emptyDataSetSaveChangesResult(confirmed.length)
-    for (const view of confirmed) mergeViewResult(result, view)
+    for (const view of confirmed) mergeViewResult(result, structuredClone(view))
     const owner = this.state.dispatchOwner
     if (this.state.dispatchOwner === undefined) this.state.setDispatchOwner(Symbol())
     try {
@@ -211,7 +214,7 @@ export class DataSetSaveVerificationDelegate {
       const receipt = dispatched.receipt()
       if (receipt) receipts.set(view, receipt)
     }
-    this.notifyRecoveredSave(journal, execution.records, receipts)
+    this.notifyRecoveredSave(journal, this.confirmedViewResults(execution.records, receipts))
   }
 
   /**
@@ -240,7 +243,7 @@ export class DataSetSaveVerificationDelegate {
     const resolution = await this.scope.withCascadeSuspended(() => DataView.resolveQuerySaves(views, receipts))
     if (journal) {
       this.settleJournalRecovery(journal, originals, resolution)
-      if (this.state.completion === completion) this.notifyRecoveredSave(journal, originals, receipts)
+      if (this.state.completion === completion) this.notifyRecoveredSave(journal, this.confirmedViewResults(originals, receipts))
     }
     return resolution
   }

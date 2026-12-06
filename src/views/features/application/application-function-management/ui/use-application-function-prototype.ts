@@ -5,15 +5,21 @@
  *   结果未知时核验原批次；切换节点或上下文后旧版本请求结果丢弃。
  * AI用途：修改需求原型或版本行为时，在此处保持“清洗→提交→回读核验”与代次校验，不得旁路 DataView。
  */
-import {computed, ref, shallowRef, watch, type Ref} from 'vue'
-import {buildDataViewKey, DataViewFilter, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {computed, onScopeDispose, ref, shallowRef, toRaw, watch, type Ref} from 'vue'
+import {buildDataViewKey, DataViewFilter, type DataRow, type DataView, type DataViewRefreshResult} from '@spark-appworks/spark-data'
 import {sanitizeRichTextHtml, type RichTextImageUploadState} from '@spark-appworks/spark-component'
 import type {BlueprintTreeContext} from './use-application-function-page'
 import {blueprintEditingFields, buildPrototypeVersionName, readBlueprintCurrentText} from './application-function-page-contract'
 
 const VERSION_MODEL = 'Base_Navigation_Desc_Version'
 
-type VersionTarget = Readonly<{contextKey: string; nodeId: string; versionId: string; versionName: string}>
+type HistoryResult = Readonly<{
+  status: 'ready'; context: BlueprintTreeContext; nodeId: string; view: DataView; assertRead: () => void
+}>
+type HistoryState = HistoryResult | Readonly<{status: 'loading' | 'blocked'}>
+  | Readonly<{status: 'failed'; message: string}>
+type VersionSelection = Readonly<{history: HistoryResult; row: DataRow; id: string | number; assertRow: () => void}>
+type VersionTarget = Readonly<{selection: VersionSelection; versionName: string}>
 type VersionCommit = Readonly<{id: string | number; expected?: Readonly<{prowid: string; VersionName: string; desc: string}>}>
 type PendingVersionCommand = VersionCommit & Readonly<{contextKey: string; nodeId: string; view: DataView; batchId: string}>
 
@@ -55,11 +61,13 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
   const uploadState = ref<RichTextImageUploadState>({pending: 0, error: ''})
   const previewHtml = ref<string>()
   const versionDialogOpen = ref(false)
-  const selectedVersionId = ref('')
+  const selection = shallowRef<VersionSelection>()
   const deletingVersion = shallowRef<VersionTarget>()
   const versionBusy = ref(false)
-  const versionRevision = ref(0)
+  const versionHistory = shallowRef<HistoryState>()
+  const versionReads = new WeakMap<DataView, Promise<DataViewRefreshResult>>()
   let versionRequest = 0
+  let disposed = false
   const pendingCommand = shallowRef<PendingVersionCommand>()
 
   const versionCommitPending = computed(() => !!pendingCommand.value && !pendingCommand.value.view.destroyed)
@@ -70,8 +78,8 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
   })
 
   const versionViewKey = computed(() => {
-    if (versionCommitPending.value && !canVerifyOriginalVersion.value) return ''
-    const scenarioId = input.context()?.owner.dataSet.scenarioId
+    if (versionCommitPending.value) return ''
+    const scenarioId = currentHistory()?.view.dataSet?.scenarioId
     return typeof scenarioId === 'string' ? buildDataViewKey(VERSION_MODEL, 'default', scenarioId) : ''
   })
 
@@ -85,17 +93,75 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
     return view
   }
 
-  const selectedVersion = computed(() => {
-    void versionRevision.value
-    const context = input.context()
-    const scenarioId = context?.owner.dataSet.scenarioId
-    if (!context || !selectedVersionId.value || typeof scenarioId !== 'string') return undefined
-    // 视图缺失时由 loadVersions 报错且 selectedVersionId 已清空；此处只读取已装载行。
-    return context.runtime.resolveView(buildDataViewKey(VERSION_MODEL, 'default', scenarioId))?.rows
-      .find(row => rowId(row) === selectedVersionId.value)
+  function isCurrentIntent(context: BlueprintTreeContext, nodeId: string): boolean {
+    const current = input.context()
+    return !disposed && input.active.value && current?.owner === context.owner && current.runtime === context.runtime
+      && !context.runtime.destroyed && input.isLive(context, nodeId)
+  }
+
+  function isCurrentTarget(context: BlueprintTreeContext, nodeId: string): boolean {
+    if (!isCurrentIntent(context, nodeId) || context.owner.nodeId !== nodeId) return false
+    try {return context.owner.canRead('rowid')} catch {return false}
+  }
+
+  function assertHistory(history: HistoryResult): void {
+    if (versionHistory.value !== history || !isCurrentIntent(history.context, history.nodeId)
+      || versionView(history.context) !== history.view) throw new Error('原型版本查询的节点或工作区已变化')
+    history.assertRead()
+  }
+
+  function currentHistory(): HistoryResult | undefined {
+    const history = versionHistory.value
+    if (history?.status !== 'ready') return undefined
+    try {assertHistory(history); return history} catch {return undefined}
+  }
+
+  function currentSelection(): VersionSelection | undefined {
+    const selected = selection.value
+    if (!selected || currentHistory() !== selected.history || !isCurrentTarget(selected.history.context, selected.history.nodeId)) return undefined
+    try {selected.assertRow(); return selected} catch {return undefined}
+  }
+
+  function versionBody(selected: VersionSelection): string | undefined {
+    const {view} = selected.history
+    try {
+      view.captureReadRow(selected.row, ['desc'])()
+      const body = selected.row['desc']
+      return typeof body === 'string' ? body : undefined
+    } catch {return undefined}
+  }
+
+  const selectedVersion = computed(() => currentSelection()?.row)
+  const canPreviewVersion = computed(() => {
+    const selected = currentSelection()
+    return selected !== undefined && versionBody(selected) !== undefined
+  })
+  const canApplyVersion = computed(() => {
+    const selected = currentSelection()
+    if (!selected || versionBody(selected) === undefined) return false
+    try {return selected.history.context.owner.canWrite('htmlDesc')} catch {return false}
+  })
+  const canDeleteVersion = computed(() => {
+    const selected = currentSelection()
+    return selected !== undefined && versionBody(selected) !== undefined && selected.history.view.deleteActionState(selected.row) === 'enabled'
   })
 
   const uploadBlocked = computed(() => uploadState.value.pending > 0 || uploadState.value.error !== '')
+
+  function assertVersionSource(history: HistoryResult): void {
+    assertHistory(history)
+    const {context, nodeId, view} = history
+    if (!isCurrentTarget(context, nodeId)) throw new Error('新增版本的当前节点已变化')
+    if (!context.owner.canRead('htmlDesc')) throw new Error('当前原型正文不可读')
+    if (view.addActionState() !== 'enabled') throw new Error('当前 DataView 不允许新增需求原型版本')
+  }
+
+  const canCreateVersion = computed(() => {
+    void input.revision.value
+    const history = currentHistory()
+    if (!history || versionBusy.value || versionCommitPending.value || uploadBlocked.value) return false
+    try {assertVersionSource(history); return true} catch {return false}
+  })
 
   const canSavePrototype = computed(() => {
     void input.revision.value
@@ -150,14 +216,29 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
 
   function openPreview(): void {
     const context = input.context()
-    if (!context) return
-    const version = selectedVersion.value
-    const source = version ? version['desc'] : readBlueprintCurrentText(context.owner, 'htmlDesc')
-    previewHtml.value = sanitizeRichTextHtml(source)
+    if (!context || !isCurrentTarget(context, input.selectedNodeId.value)) return
+    try {
+      if (!context.owner.canRead('htmlDesc')) throw new Error('当前原型正文不可读')
+      previewHtml.value = sanitizeRichTextHtml(readBlueprintCurrentText(context.owner, 'htmlDesc'))
+    } catch (cause) {input.error.value = describe(cause)}
+  }
+
+  function openVersionPreview(): void {
+    const selected = currentSelection()
+    const body = selected && versionBody(selected)
+    if (body === undefined) return
+    previewHtml.value = sanitizeRichTextHtml(body)
   }
 
   function closePreview(): void {
     previewHtml.value = undefined
+  }
+
+  function resetHistory(): void {
+    const previous = versionHistory.value
+    if (previous?.status === 'failed' && input.error.value === previous.message) input.error.value = ''
+    selection.value = undefined
+    versionHistory.value = undefined
   }
 
   /** 按当前节点读取全部版本；迟到结果（节点或上下文已变化、被更新请求取代）丢弃。 */
@@ -165,43 +246,76 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
     const context = input.context()
     const nodeId = input.selectedNodeId.value
     const request = ++versionRequest
-    selectedVersionId.value = ''
-    if (!context || !nodeId) return false
+    resetHistory()
+    deletingVersion.value = undefined
+    versionDialogOpen.value = false
+    previewHtml.value = undefined
+    if (!context || !nodeId || !isCurrentIntent(context, nodeId)) return false
     try {
       const view = versionView(context)
-      if (view.hasUnconfirmedSave) return false
+      if (view.hasUnconfirmedSave) {
+        versionHistory.value = {status:'blocked'}
+        return false
+      }
+      versionHistory.value = {status:'loading'}
+      // A single formal view owns its query and filter. Yield to its original read before changing the filter.
+      const previousRead = versionReads.get(view)
+      if (previousRead) await previousRead.catch(() => undefined)
+      if (request !== versionRequest || !isCurrentIntent(context, nodeId)) return false
       view.queryConfig = {...view.queryConfig, allPages: true}
       view.filterExpression = DataViewFilter.condition({field: 'prowid', operator: 'eq', value: nodeId}).toJSON()
-      const readback = await view.requestRefresh({defer: false})
-      if (request !== versionRequest || !input.isLive(context, nodeId)) return false
+      const reading = view.requestRefresh({defer:false}).finally(() => {
+        if (versionReads.get(view) === reading) versionReads.delete(view)
+      })
+      versionReads.set(view, reading)
+      const readback = await reading
+      if (request !== versionRequest || !isCurrentIntent(context, nodeId)) return false
       if (readback.refreshStatus !== 'read') throw new Error(readback.message ?? '原版本读取未完成')
       if (view.countReported !== true || view.total !== view.rows.length) throw new Error('需求原型版本读取不完整')
-      if (view.rows.some(row => String(row['prowid'] ?? '') !== nodeId)) throw new Error('需求原型版本读取结果含其他节点')
+      const keys = new Set<string | number>()
+      const assertRead = view.captureReadResult()
+      for (const row of view.rows) {
+        view.captureReadRow(row, ['rowid', 'prowid'])()
+        const id = view.getPkKey(row)
+        if (row['prowid'] !== nodeId || id === undefined || !rowId(row) || String(id) !== rowId(row) || keys.has(id)) {
+          throw new Error('需求原型版本缺少唯一原键或所属节点不一致')
+        }
+        keys.add(id)
+      }
+      versionHistory.value = {status:'ready', context, nodeId, view, assertRead}
       return true
     } catch (cause) {
-      if (request === versionRequest && input.isLive(context, nodeId)) input.error.value = `需求原型版本读取失败：${describe(cause)}`
+      if (request === versionRequest && isCurrentIntent(context, nodeId)) {
+        const message = `需求原型版本读取失败：${describe(cause)}`
+        versionHistory.value = {status:'failed', message}
+        input.error.value = message
+      }
       return false
-    } finally {
-      if (request === versionRequest) versionRevision.value++
     }
   }
 
-  function selectVersion(...args: unknown[]): void {
-    const row = args[0]
-    if (row === null || typeof row !== 'object') return
-    const id: unknown = Reflect.get(row, 'rowid')
-    selectedVersionId.value = typeof id === 'string' || typeof id === 'number' ? String(id) : ''
+  function selectVersion(value: unknown): void {
+    const history = currentHistory()
+    if (!history || versionCommitPending.value || versionBusy.value) return
+    const row = history.view.rows.find(candidate => candidate === toRaw(value))
+    if (row?.['prowid'] !== history.nodeId) return
+    try {
+      const assertRow = history.view.captureReadRow(row, ['rowid', 'prowid'])
+      const id = history.view.getPkKey(row)
+      if (id !== undefined) selection.value = {history, row, id, assertRow}
+    } catch {selection.value = undefined}
   }
 
   function isSelectedVersion(row: unknown): boolean {
-    if (row === null || typeof row !== 'object' || !selectedVersionId.value) return false
-    const id: unknown = Reflect.get(row, 'rowid')
-    return (typeof id === 'string' || typeof id === 'number') && String(id) === selectedVersionId.value
+    return row !== undefined && currentSelection()?.row === toRaw(row)
   }
 
   function versionLabel(row: unknown): string {
-    const name: unknown = row !== null && typeof row === 'object' ? Reflect.get(row, 'VersionName') : undefined
-    return typeof name === 'string' ? name : ''
+    const history = currentHistory()
+    const original = history?.view.rows.find(candidate => candidate === toRaw(row))
+    if (!original || history?.view.fieldAccess(original, 'VersionName').read !== 'visible') return '版本名称不可读'
+    const name = original['VersionName']
+    return typeof name === 'string' && name ? name : '未命名版本'
   }
 
   /** 使用当前节点完整读取的正式主键及实际可读字段核对原操作。 */
@@ -214,9 +328,12 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
   }
 
   /** 只接受原记录实际回执。结果未知时只保留本次批次身份供显式核验。 */
-  async function commitVersion(context: BlueprintTreeContext, nodeId: string, original: VersionCommit) {
+  async function commitVersion(history: HistoryResult, original: VersionCommit) {
+    assertHistory(history)
     const {id} = original
-    const view = versionView(context), dataSet = context.owner.dataSet
+    const {context, nodeId, view} = history
+    if (!isCurrentTarget(context, nodeId)) throw new Error('原型版本的当前节点已变化')
+    const dataSet = context.owner.dataSet
     const priorBatch = dataSet.saveJournal.batchId
     const submission = dataSet.saveRecord(view, id)
     const batchId = dataSet.saveJournal.batchId
@@ -238,7 +355,7 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
     const context = input.context(), pending = pendingCommand.value
     if (!pending || !context || versionBusy.value || !canVerifyOriginalVersion.value) return
     const {view, nodeId, batchId} = pending
-    if (!input.isLive(context, nodeId)) return
+    if (!isCurrentTarget(context, nodeId)) return
     versionBusy.value = true
     try {
       if (versionView(context) !== view) throw new Error('原版本视图已变化')
@@ -249,22 +366,24 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
       if (journal.batchId !== batchId || !original) throw new Error('原版本批次或记录已变化')
       const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: [], discardNotApplied: true})
       if (result.settlement === 'confirmed' || result.settlement === 'not-applied') pendingCommand.value = undefined
-      if (!input.isLive(context, nodeId)) return
+      if (!isCurrentTarget(context, nodeId)) return
       if (result.settlement === 'confirmed') {
         input.notice.value = '原需求原型版本提交已确认'
-        if (await loadVersions() && input.isLive(context, nodeId)) {
-          input.error.value = versionReadbackError(view, pending)
+        const receipt = result.confirmedViewResults?.find(item => item.tableName === view.tableName && item.viewId === view.viewId)
+        const id = pending.expected ? receipt?.createdIdentities?.find(item => item.submittedId === pending.id)?.savedId : pending.id
+        if (await loadVersions() && isCurrentTarget(context, nodeId)) {
+          input.error.value = id === undefined ? '原回执未提供正式版本键，回读未确认' : versionReadbackError(view, {...pending, id})
         }
       } else if (result.settlement === 'not-applied') {
         input.error.value = result.draftCleanup === 'discarded' ? '原版本提交未生效，已撤销原草稿' : '原版本提交未生效，草稿仍保留'
       } else input.error.value = result.verificationError?.message ?? '原版本提交仍待核验'
     } catch (cause) {
-      if (input.isLive(context, nodeId)) input.error.value = `原版本提交核验失败：${describe(cause)}`
+      if (isCurrentTarget(context, nodeId)) input.error.value = `原版本提交核验失败：${describe(cause)}`
     } finally { versionBusy.value = false }
   }
 
   function beginCreateVersion(): void {
-    if (!input.context() || !input.selectedNodeId.value || versionCommitPending.value) return
+    if (!canCreateVersion.value) return
     input.resetInput('versionDescription')
     versionDialogOpen.value = true
   }
@@ -275,10 +394,10 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
 
   /** 新增版本：先保存当前原型（仅 htmlDesc 待保存时），再以清洗后的正文新增版本行并回读核验。 */
   async function confirmCreateVersion(): Promise<void> {
-    const context = input.context()
-    const nodeId = input.selectedNodeId.value
+    const history = currentHistory()
+    if (!history || !versionDialogOpen.value || versionBusy.value || versionCommitPending.value) return
+    const {context, nodeId, view} = history
     const description = input.readInput('versionDescription').trim()
-    if (!context || !nodeId || versionBusy.value || versionCommitPending.value) return
     if (!description) {
       input.error.value = '请输入版本描述'
       return
@@ -286,36 +405,35 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
     if (!assertUploadsSettled()) return
     versionBusy.value = true
     try {
+      assertVersionSource(history)
       const fields = blueprintEditingFields(context.owner)
       if (fields === undefined || fields.some(field => field !== 'htmlDesc')) throw new Error('请先保存或取消基本信息的其他修改')
       if (fields.length > 0) {
         normalizeCurrentHtml(context)
         if (!await input.saveOwner()) return
+        assertVersionSource(history)
       }
-      if (!input.isLive(context, nodeId)) return
-      const view = versionView(context)
       const expected = {prowid: nodeId, VersionName: buildPrototypeVersionName({userName: input.userName(), description, now: new Date()}),
         desc: sanitizeRichTextHtml(readBlueprintCurrentText(context.owner, 'htmlDesc'))}
-      if (view.addActionState() !== 'enabled') throw new Error('当前 DataView 不允许新增需求原型版本')
       const created = await view.addRow(expected)
       const id = view.getPkKey(created)
       if (id === undefined) throw new Error('需求原型版本未生成行身份')
-      const receipt = await commitVersion(context, nodeId, {id, expected})
-      if (!input.isLive(context, nodeId)) return
+      const receipt = await commitVersion(history, {id, expected})
+      if (!isCurrentTarget(context, nodeId)) return
       const savedId = receipt.viewResults[0]?.createdIdentities?.find(item => item.submittedId === id)?.savedId
       versionDialogOpen.value = false
       if (receipt.followUpError || savedId === undefined || !await loadVersions()) {
-        if (!input.isLive(context, nodeId)) return
+        if (!isCurrentTarget(context, nodeId)) return
         input.notice.value = '历史版本新增已确认'
         if (receipt.followUpError || savedId === undefined) input.error.value = receipt.followUpError?.message ?? '回执未提供正式版本键'
         return
       }
-      if (!input.isLive(context, nodeId)) return
+      if (!isCurrentTarget(context, nodeId)) return
       input.error.value = versionReadbackError(view, {id: savedId, expected})
       input.notice.value = input.error.value ? '历史版本新增已确认' : '历史版本保存成功'
     } catch (cause) {
       if (pendingCommand.value) versionDialogOpen.value = false
-      if (input.isLive(context, nodeId)) input.error.value = pendingCommand.value ? '版本新增结果未知，请核验原提交' : `保存历史版本失败：${describe(cause)}`
+      if (isCurrentTarget(context, nodeId)) input.error.value = pendingCommand.value ? '版本新增结果未知，请核验原提交' : `保存历史版本失败：${describe(cause)}`
     } finally {
       versionBusy.value = false
     }
@@ -323,9 +441,12 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
 
   /** 应用选中版本：清洗后写入当前节点 htmlDesc 并保存；当前有其他未保存修改时拒绝。 */
   async function applySelectedVersion(): Promise<void> {
-    const context = input.context()
-    const version = selectedVersion.value
-    if (!context || !version || versionBusy.value || versionCommitPending.value) return
+    const selected = currentSelection()
+    if (!selected || versionBusy.value || versionCommitPending.value) return
+    const {history} = selected
+    const {context, nodeId} = history
+    const body = versionBody(selected)
+    if (body === undefined) return
     const fields = blueprintEditingFields(context.owner)
     if (fields === undefined || fields.length > 0) {
       input.error.value = '请先保存或取消当前修改后再设置版本'
@@ -333,23 +454,24 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
     }
     versionBusy.value = true
     try {
-      context.owner.update('htmlDesc', sanitizeRichTextHtml(version['desc']))
+      context.owner.update('htmlDesc', sanitizeRichTextHtml(body))
       input.notifyChanged()
-      if (await input.saveOwner()) input.notice.value = '设置当前版本成功'
+      assertHistory(history)
+      selected.assertRow()
+      if (!isCurrentTarget(context, nodeId)) throw new Error('接收原型版本的节点已变化')
+      if (await input.saveOwner() && isCurrentTarget(context, nodeId)) input.notice.value = '设置当前版本成功'
     } catch (cause) {
-      input.error.value = `设置当前版本失败：${describe(cause)}`
+      if (isCurrentTarget(context, nodeId)) input.error.value = `设置当前版本失败：${describe(cause)}`
     } finally {
       versionBusy.value = false
     }
   }
 
   function beginDeleteVersion(): void {
-    const context = input.context()
-    const version = selectedVersion.value
-    const nodeId = input.selectedNodeId.value
-    if (!context || !version || !nodeId || pendingCommand.value) return
-    const name = version['VersionName']
-    deletingVersion.value = {contextKey: context.key, nodeId, versionId: rowId(version), versionName: typeof name === 'string' ? name : ''}
+    const selected = currentSelection()
+    if (!selected || versionBusy.value || versionCommitPending.value || versionBody(selected) === undefined
+      || selected.history.view.deleteActionState(selected.row) !== 'enabled') return
+    deletingVersion.value = {selection:selected, versionName:versionLabel(selected.row)}
   }
 
   function cancelDeleteVersion(): void {
@@ -358,34 +480,34 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
 
   async function confirmDeleteVersion(): Promise<void> {
     const target = deletingVersion.value
-    const context = input.context()
     deletingVersion.value = undefined
-    if (!target || !context || versionBusy.value || versionCommitPending.value) return
-    if (target.contextKey !== context.key || !input.isLive(context, target.nodeId)) {
+    if (!target || versionBusy.value || versionCommitPending.value) return
+    const {history, row, id, assertRow} = target.selection
+    const {context, nodeId, view} = history
+    if (currentSelection() !== target.selection) {
       input.error.value = '蓝图上下文或选中节点已变化，版本未删除'
       return
     }
     versionBusy.value = true
     try {
-      const view = versionView(context)
-      const row = view.rows.find(candidate => rowId(candidate) === target.versionId)
-      const id = row ? view.getPkKey(row) : undefined
-      if (!row || id === undefined || String(row['prowid'] ?? '') !== target.nodeId) throw new Error('未找到当前蓝图节点的唯一需求原型版本')
+      assertHistory(history)
+      assertRow()
+      if (versionBody(target.selection) === undefined) throw new Error('原版本正文不可读')
       if (view.deleteActionState(row) !== 'enabled') throw new Error('当前 DataView 不允许删除该版本')
-      await view.removeRow(id)
-      const receipt = await commitVersion(context, target.nodeId, {id})
-      if (!input.isLive(context, target.nodeId)) return
+      if (await view.removeRow(id) !== true) throw new Error('原版本删除未能暂存')
+      const receipt = await commitVersion(history, {id})
+      if (!isCurrentTarget(context, nodeId)) return
       if (receipt.followUpError || !await loadVersions()) {
-        if (!input.isLive(context, target.nodeId)) return
+        if (!isCurrentTarget(context, nodeId)) return
         input.notice.value = '删除已确认'
         if (receipt.followUpError) input.error.value = receipt.followUpError.message
         return
       }
-      if (!input.isLive(context, target.nodeId)) return
+      if (!isCurrentTarget(context, nodeId)) return
       input.error.value = versionReadbackError(view, {id})
       input.notice.value = input.error.value ? '删除已确认' : '删除成功'
     } catch (cause) {
-      if (input.isLive(context, target.nodeId)) input.error.value = pendingCommand.value ? '版本删除结果未知，请核验原提交' : `删除历史版本失败：${describe(cause)}`
+      if (isCurrentTarget(context, nodeId)) input.error.value = pendingCommand.value ? '版本删除结果未知，请核验原提交' : `删除历史版本失败：${describe(cause)}`
     } finally {
       versionBusy.value = false
     }
@@ -400,9 +522,31 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
     if (input.active.value) void loadVersions()
     else {
       versionRequest++
-      selectedVersionId.value = ''
+      resetHistory()
     }
   }, {immediate: true})
+
+  watch(versionHistory, (history, _previous, onCleanup) => {
+    if (history?.status !== 'ready') return
+    const invalidate = () => {
+      if (versionHistory.value !== history || currentHistory() !== undefined) return
+      versionHistory.value = {status:'failed', message:'原历史查询已失效，请重新读取'}
+      selection.value = undefined
+      deletingVersion.value = undefined
+      versionDialogOpen.value = false
+      previewHtml.value = undefined
+    }
+    const {events} = history.view
+    events.on('requestStateChanged', invalidate)
+    events.on('rowsChanged', invalidate)
+    events.on('configChanged', invalidate)
+    onCleanup(() => {
+      events.off('requestStateChanged', invalidate)
+      events.off('rowsChanged', invalidate)
+      events.off('configChanged', invalidate)
+    })
+  })
+  onScopeDispose(() => {disposed = true; versionRequest++})
 
   return {
     uploadState,
@@ -410,9 +554,14 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
     canSavePrototype,
     previewHtml,
     versionViewKey,
+    historyStatus: computed(() => versionHistory.value?.status),
+    historyMessage: computed(() => versionHistory.value?.status === 'failed' ? versionHistory.value.message : ''),
+    canCreateVersion,
     versionDialogOpen,
-    selectedVersionId,
     selectedVersion,
+    canPreviewVersion,
+    canApplyVersion,
+    canDeleteVersion,
     deletingVersion,
     versionBusy,
     versionCommitPending,
@@ -422,6 +571,7 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
     imageUploader,
     savePrototype,
     openPreview,
+    openVersionPreview,
     closePreview,
     loadVersions,
     selectVersion,

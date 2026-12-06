@@ -607,6 +607,12 @@
         "journal": {
           "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
         },
+        "confirmedViewResults": {
+          "type": "array",
+          "items": {
+            "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesViewResult"
+          }
+        },
         "error": {
           "type": "object",
           "title": "Error"
@@ -651,7 +657,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T17:00:15.610Z",
+  "generatedAt": "2026-12-06T03:54:07.722Z",
   "models": {
     "DataSetSavePreflightError": {
       "name": "DataSetSavePreflightError",
@@ -992,11 +998,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    journal: DataSetSaveJournal;\n    error?: Error;\n}>",
+        "declarationTypeText": "Readonly<{\n    journal: DataSetSaveJournal;\n    confirmedViewResults?: readonly DataSetSaveChangesViewResult[];\n    error?: Error;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    journal: DataSetSaveJournal;\n    error?: Error;\n}>",
+            "typeText": "Readonly<{\n    journal: DataSetSaveJournal;\n    confirmedViewResults?: readonly DataSetSaveChangesViewResult[];\n    error?: Error;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -1004,6 +1010,11 @@
           "attributes": [
             {
               "name": "journal",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "confirmedViewResults",
               "readable": true,
               "writable": false
             },

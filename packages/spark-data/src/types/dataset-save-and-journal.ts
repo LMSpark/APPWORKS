@@ -176,6 +176,8 @@ export type DataSetSaveJournalReadResult = Readonly<{
   settlement: 'confirmed' | 'partial' | 'not-applied' | 'unknown' | 'pending'
   draftCleanup: 'untouched' | 'discarded' | 'retained'
   journalReleased: boolean
+  /** 本次核验新接纳的原视图回执，包含服务端返回的新增键映射。 */
+  confirmedViewResults?: ReadonlyArray<Readonly<DataSetSaveChangesViewResult>>
   /** 本次原提交核验的来源诊断。日志中的 originalError 仍保留首次失败。 */
   verificationError?: Error
   cleanupError?: Error

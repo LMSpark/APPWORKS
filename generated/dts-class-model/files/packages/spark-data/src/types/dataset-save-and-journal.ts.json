@@ -823,6 +823,104 @@
             true
           ]
         },
+        "confirmedViewResults": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "tableName": {
+                "type": "string"
+              },
+              "viewId": {
+                "type": "string"
+              },
+              "appliedEditingRows": {
+                "type": "number"
+              },
+              "failedEditingRows": {
+                "type": "number"
+              },
+              "createdCount": {
+                "type": "number"
+              },
+              "createdIdentities": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "submittedId": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "savedId": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "submittedId",
+                    "savedId"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "savedCount": {
+                "type": "number"
+              },
+              "deletedCount": {
+                "type": "number"
+              },
+              "failedCount": {
+                "type": "number"
+              },
+              "failedIds": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                }
+              },
+              "failedErrors": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "tableName",
+              "viewId",
+              "appliedEditingRows",
+              "failedEditingRows",
+              "createdCount",
+              "savedCount",
+              "deletedCount",
+              "failedCount",
+              "failedIds",
+              "failedErrors"
+            ],
+            "additionalProperties": false
+          }
+        },
         "verificationError": {
           "type": "object",
           "title": "Error"
@@ -1156,7 +1254,7 @@
       ]
     }
   },
-  "generatedAt": "2026-12-02T16:54:05.666Z",
+  "generatedAt": "2026-12-06T03:54:07.722Z",
   "models": {
     "DataSetSaveChangesViewSelector": {
       "name": "DataSetSaveChangesViewSelector",
@@ -1756,11 +1854,11 @@
       "jsdoc": "原回执、可执行的恢复动作及读取结果分别保留。后置读取失败不会改写原回执。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    journal: DataSetSaveJournal;\n    settlement: 'confirmed' | 'partial' | 'not-applied' | 'unknown' | 'pending';\n    draftCleanup: 'untouched' | 'discarded' | 'retained';\n    journalReleased: boolean;\n    /** 本次原提交核验的来源诊断。日志中的 originalError 仍保留首次失败。 */\n    verificationError?: Error;\n    cleanupError?: Error;\n    releaseError?: Error;\n    readbacks: ReadonlyArray<Readonly<DataViewRefreshResult & {\n        view: DataView;\n    }>>;\n}>",
+        "declarationTypeText": "Readonly<{\n    journal: DataSetSaveJournal;\n    settlement: 'confirmed' | 'partial' | 'not-applied' | 'unknown' | 'pending';\n    draftCleanup: 'untouched' | 'discarded' | 'retained';\n    journalReleased: boolean;\n    /** 本次核验新接纳的原视图回执，包含服务端返回的新增键映射。 */\n    confirmedViewResults?: ReadonlyArray<Readonly<DataSetSaveChangesViewResult>>;\n    /** 本次原提交核验的来源诊断。日志中的 originalError 仍保留首次失败。 */\n    verificationError?: Error;\n    cleanupError?: Error;\n    releaseError?: Error;\n    readbacks: ReadonlyArray<Readonly<DataViewRefreshResult & {\n        view: DataView;\n    }>>;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    journal: DataSetSaveJournal;\n    settlement: 'confirmed' | 'partial' | 'not-applied' | 'unknown' | 'pending';\n    draftCleanup: 'untouched' | 'discarded' | 'retained';\n    journalReleased: boolean;\n    /** 本次原提交核验的来源诊断。日志中的 originalError 仍保留首次失败。 */\n    verificationError?: Error;\n    cleanupError?: Error;\n    releaseError?: Error;\n    readbacks: ReadonlyArray<Readonly<DataViewRefreshResult & {\n        view: DataView;\n    }>>;\n}>",
+            "typeText": "Readonly<{\n    journal: DataSetSaveJournal;\n    settlement: 'confirmed' | 'partial' | 'not-applied' | 'unknown' | 'pending';\n    draftCleanup: 'untouched' | 'discarded' | 'retained';\n    journalReleased: boolean;\n    /** 本次核验新接纳的原视图回执，包含服务端返回的新增键映射。 */\n    confirmedViewResults?: ReadonlyArray<Readonly<DataSetSaveChangesViewResult>>;\n    /** 本次原提交核验的来源诊断。日志中的 originalError 仍保留首次失败。 */\n    verificationError?: Error;\n    cleanupError?: Error;\n    releaseError?: Error;\n    readbacks: ReadonlyArray<Readonly<DataViewRefreshResult & {\n        view: DataView;\n    }>>;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -1783,6 +1881,12 @@
             },
             {
               "name": "journalReleased",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "confirmedViewResults",
+              "jsdoc": "本次核验新接纳的原视图回执，包含服务端返回的新增键映射。",
               "readable": true,
               "writable": false
             },

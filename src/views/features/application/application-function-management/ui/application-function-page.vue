@@ -23,7 +23,7 @@
       </div>
     </header>
 
-    <DisplayAlert v-if="error" :description="error" alert-type="error" />
+    <DisplayAlert v-if="error && (activeTab !== 'prototype' || error !== historyMessage)" :description="error" alert-type="error" />
     <DisplayAlert v-if="notice" :description="notice" alert-type="success" />
     <DisplayAlert v-if="loading" description="正在读取当前应用蓝图…" alert-type="info" />
     <DisplayAlert v-if="aiGenerating" description="AI 正在生成，完成后先预览，确认后才写入" alert-type="info" />
@@ -146,8 +146,8 @@
           <div class="application-function-page__details-toolbar">
             <h2>需求原型</h2>
             <RendererButton label="保存原型" button-type="primary" :disabled="!canSavePrototype || uploadBlocked" @click="savePrototype" />
-            <RendererButton label="预览" @click="openPreview" />
-            <RendererButton label="保存为历史版本" :disabled="versionBusy || uploadBlocked || versionCommitPending" @click="beginCreateVersion" />
+            <RendererButton label="预览当前原型" @click="openPreview" />
+            <RendererButton label="保存为历史版本" :disabled="!canCreateVersion" @click="beginCreateVersion" />
             <RendererButton v-if="canVerifyOriginalVersion" label="核验原版本提交" :disabled="versionBusy" @click="verifyOriginalVersion" />
           </div>
           <DisplayAlert v-if="versionCommitPending && !canVerifyOriginalVersion" description="请返回原节点核验版本提交" alert-type="warning" />
@@ -168,6 +168,9 @@
           </RendererForm>
           <div class="application-function-page__versions">
             <h3>历史版本</h3>
+            <DisplayAlert v-if="historyStatus === 'loading'" description="正在读取当前节点的历史版本" alert-type="info" />
+            <DisplayAlert v-else-if="historyStatus === 'failed'" :description="historyMessage" alert-type="error" />
+            <DisplayAlert v-else-if="historyStatus === 'blocked' && !versionCommitPending" description="历史版本有待核验的提交" alert-type="warning" />
             <RendererList
               v-if="versionViewKey"
               :data-view-key="versionViewKey"
@@ -184,8 +187,10 @@
               </template>
             </RendererList>
             <div class="application-function-page__details-toolbar">
-              <RendererButton label="设为当前版本" :disabled="!selectedVersion || versionBusy || versionCommitPending" @click="applySelectedVersion" />
-              <RendererButton label="删除版本" button-type="danger" :disabled="!selectedVersion || versionBusy || versionCommitPending" @click="beginDeleteVersion" />
+              <RendererButton v-if="historyStatus === 'failed'" label="重读历史版本" :disabled="versionBusy || versionCommitPending" @click="loadVersions" />
+              <RendererButton label="预览选中版本" :disabled="!canPreviewVersion || versionBusy || versionCommitPending" @click="openVersionPreview" />
+              <RendererButton label="设为当前版本" :disabled="!canApplyVersion || versionBusy || versionCommitPending" @click="applySelectedVersion" />
+              <RendererButton label="删除版本" button-type="danger" :disabled="!canDeleteVersion || versionBusy || versionCommitPending" @click="beginDeleteVersion" />
             </div>
           </div>
         </template>
@@ -384,9 +389,10 @@ const {
   openTreeAi, generateTreeAi, confirmTreeAi, generateFormAi, confirmFormAi, cancelAi,
 } = ai
 const {
-  uploadState, uploadBlocked, canSavePrototype, previewHtml, versionViewKey, versionDialogOpen, selectedVersion,
+  uploadState, uploadBlocked, canSavePrototype, previewHtml, versionViewKey, historyStatus, historyMessage, canCreateVersion, versionDialogOpen,
+  canPreviewVersion, canApplyVersion, canDeleteVersion,
   deletingVersion, versionBusy, versionCommitPending, canVerifyOriginalVersion, verifyOriginalVersion,
-  onImageUploadState, imageUploader, savePrototype, openPreview, closePreview, selectVersion,
+  onImageUploadState, imageUploader, savePrototype, openPreview, openVersionPreview, closePreview, loadVersions, selectVersion,
   isSelectedVersion, versionLabel, beginCreateVersion, cancelCreateVersion, confirmCreateVersion, applySelectedVersion, beginDeleteVersion, cancelDeleteVersion,
   confirmDeleteVersion,
 } = prototype

@@ -14,6 +14,66 @@
     ]
   },
   "$defs": {
+    "HistoryResult": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "HistoryResult",
+      "properties": {
+        "status": {
+          "const": "ready"
+        },
+        "context": {
+          "$ref": "use-application-function-page.ts.json#/$defs/BlueprintTreeContext"
+        },
+        "nodeId": {
+          "type": "string"
+        },
+        "view": {
+          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.assertRead.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertRead.return": true
+      }
+    },
+    "VersionSelection": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "VersionSelection",
+      "properties": {
+        "history": {
+          "$ref": "#/$defs/HistoryResult"
+        },
+        "row": {
+          "$ref": "../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.assertRow.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertRow.return": true
+      }
+    },
     "ApplicationFunctionPrototypeInput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -162,8 +222,101 @@
       }
     }
   },
-  "generatedAt": "2026-11-29T00:50:00.014Z",
+  "generatedAt": "2026-12-06T03:54:07.721Z",
   "models": {
+    "HistoryResult": {
+      "name": "HistoryResult",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    status: 'ready';\n    context: BlueprintTreeContext;\n    nodeId: string;\n    view: DataView;\n    assertRead: () => void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    status: 'ready';\n    context: BlueprintTreeContext;\n    nodeId: string;\n    view: DataView;\n    assertRead: () => void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "status",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "context",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "nodeId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "view",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "assertRead",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "VersionSelection": {
+      "name": "VersionSelection",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    history: HistoryResult;\n    row: DataRow;\n    id: string | number;\n    assertRow: () => void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    history: HistoryResult;\n    row: DataRow;\n    id: string | number;\n    assertRow: () => void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "history",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "row",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "id",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "assertRow",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    },
     "ApplicationFunctionPrototypeInput": {
       "name": "ApplicationFunctionPrototypeInput",
       "jsdoc": "页面向原型流程提供的上下文与保存入口。",

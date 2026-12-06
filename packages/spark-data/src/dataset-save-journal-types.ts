@@ -82,7 +82,11 @@ export type DataSetSaveCompletionRegistration = Readonly<{
   onRecovered: DataSetSaveRecoveryHandler | undefined
 }>
 
-export type DataSetSaveVerification = Readonly<{ journal: DataSetSaveJournal; error?: Error }>
+export type DataSetSaveVerification = Readonly<{
+  journal: DataSetSaveJournal
+  confirmedViewResults?: readonly DataSetSaveChangesViewResult[]
+  error?: Error
+}>
 
 /** 同一次执行的局部派发证据，与公开日志当前指针独立。 */
 export type DataSetSaveExecution = Readonly<{

@@ -289,6 +289,7 @@ describe('formal query-save receipt identity', () => {
         expect(f.file.rows[0]?.['title']).toBe('Replacement')
       } else expect(read).not.toHaveBeenCalled()
       await expect(outcome).resolves.toMatchObject({settlement:'confirmed',journal:{batchId,completed:true},
+        confirmedViewResults: [{tableName: 'Items', viewId: 'default', savedCount: 1, failedIds: []}],
         readbacks:[{view:f.file,refreshStatus:mode==='deferred'?'deferred':'invalidated'}]})
       if(mode==='deferred'){
         expect(f.file.getEditingRow('1')?.['title']).toBe('Unsaved file draft')

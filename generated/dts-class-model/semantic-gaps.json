@@ -1,5 +1,5 @@
 {
-  "gapCount": 11393,
+  "gapCount": 11405,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -22786,12 +22786,24 @@
     {
       "kind": "attribute",
       "className": "DataSetSaveVerification",
+      "memberName": "confirmedViewResults",
+      "reason": "missing-jsdoc",
+      "chainBreak": "DataSetSaveVerification.confirmedViewResults 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/dataset-save-journal-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/dataset-save-journal-types.ts",
+      "declarationLine": 64,
+      "sourceFile": "packages/spark-data/src/dataset-save-journal-types.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "DataSetSaveVerification",
       "memberName": "error",
       "reason": "missing-jsdoc",
       "chainBreak": "DataSetSaveVerification.error 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/dataset-save-journal-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/dataset-save-journal-types.ts",
-      "declarationLine": 64,
+      "declarationLine": 65,
       "sourceFile": "packages/spark-data/src/dataset-save-journal-types.ts",
       "declarationKind": "interface"
     },
@@ -22803,7 +22815,7 @@
       "chainBreak": "DataSetSaveExecution.options 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/dataset-save-journal-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/dataset-save-journal-types.ts",
-      "declarationLine": 68,
+      "declarationLine": 69,
       "sourceFile": "packages/spark-data/src/dataset-save-journal-types.ts",
       "declarationKind": "interface"
     },
@@ -22815,7 +22827,7 @@
       "chainBreak": "DataSetSaveExecution.records 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/dataset-save-journal-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/dataset-save-journal-types.ts",
-      "declarationLine": 69,
+      "declarationLine": 70,
       "sourceFile": "packages/spark-data/src/dataset-save-journal-types.ts",
       "declarationKind": "interface"
     },
@@ -22827,7 +22839,7 @@
       "chainBreak": "DataSetSaveExecution.dispatchDraftMatches 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/dataset-save-journal-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/dataset-save-journal-types.ts",
-      "declarationLine": 70,
+      "declarationLine": 71,
       "sourceFile": "packages/spark-data/src/dataset-save-journal-types.ts",
       "declarationKind": "interface"
     },
@@ -22839,7 +22851,7 @@
       "chainBreak": "DataSetSaveExecution.dispatched 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/dataset-save-journal-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/dataset-save-journal-types.ts",
-      "declarationLine": 71,
+      "declarationLine": 72,
       "sourceFile": "packages/spark-data/src/dataset-save-journal-types.ts",
       "declarationKind": "interface"
     },
@@ -22851,7 +22863,7 @@
       "chainBreak": "DataSetSaveExecution.claimDispatch 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/dataset-save-journal-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/dataset-save-journal-types.ts",
-      "declarationLine": 72,
+      "declarationLine": 73,
       "sourceFile": "packages/spark-data/src/dataset-save-journal-types.ts",
       "declarationKind": "interface"
     },
@@ -31958,7 +31970,7 @@
       "chainBreak": "DataSetSaveVerificationDelegate.notifyPartialSave 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/dataset/dataset-save-verification-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/dataset/dataset-save-verification-delegate.ts",
-      "declarationLine": 41,
+      "declarationLine": 42,
       "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-verification-delegate.ts",
       "declarationKind": "class"
     },
@@ -37603,7 +37615,7 @@
       "chainBreak": "DataSetSaveJournalReadResult.cleanupError 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 160,
+      "declarationLine": 162,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37615,7 +37627,7 @@
       "chainBreak": "DataSetSaveJournalReadResult.releaseError 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 161,
+      "declarationLine": 163,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37627,7 +37639,7 @@
       "chainBreak": "DataSetSaveJournalReadResult.readbacks 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 162,
+      "declarationLine": 164,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37639,7 +37651,7 @@
       "chainBreak": "DataSetViewSaveOutcome.state 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 224,
+      "declarationLine": 226,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -114682,6 +114694,136 @@
       "declarationKind": "interface"
     },
     {
+      "kind": "model",
+      "className": "HistoryResult",
+      "reason": "missing-jsdoc",
+      "chainBreak": "HistoryResult 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/application-function-management/ui/use-application-function-prototype.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationLine": 12,
+      "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "HistoryResult",
+      "memberName": "status",
+      "reason": "missing-jsdoc",
+      "chainBreak": "HistoryResult.status 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/application-function-management/ui/use-application-function-prototype.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationLine": 13,
+      "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "HistoryResult",
+      "memberName": "context",
+      "reason": "missing-jsdoc",
+      "chainBreak": "HistoryResult.context 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/application-function-management/ui/use-application-function-prototype.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationLine": 14,
+      "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "HistoryResult",
+      "memberName": "nodeId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "HistoryResult.nodeId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/application-function-management/ui/use-application-function-prototype.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationLine": 15,
+      "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "HistoryResult",
+      "memberName": "view",
+      "reason": "missing-jsdoc",
+      "chainBreak": "HistoryResult.view 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/application-function-management/ui/use-application-function-prototype.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationLine": 16,
+      "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "method",
+      "className": "HistoryResult",
+      "memberName": "assertRead",
+      "reason": "missing-jsdoc",
+      "chainBreak": "HistoryResult.assertRead 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/application-function-management/ui/use-application-function-prototype.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationLine": 17,
+      "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "model",
+      "className": "VersionSelection",
+      "reason": "missing-jsdoc",
+      "chainBreak": "VersionSelection 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/application-function-management/ui/use-application-function-prototype.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationLine": 19,
+      "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "VersionSelection",
+      "memberName": "history",
+      "reason": "missing-jsdoc",
+      "chainBreak": "VersionSelection.history 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/application-function-management/ui/use-application-function-prototype.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationLine": 20,
+      "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "VersionSelection",
+      "memberName": "row",
+      "reason": "missing-jsdoc",
+      "chainBreak": "VersionSelection.row 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/application-function-management/ui/use-application-function-prototype.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationLine": 21,
+      "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "VersionSelection",
+      "memberName": "id",
+      "reason": "missing-jsdoc",
+      "chainBreak": "VersionSelection.id 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/application-function-management/ui/use-application-function-prototype.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationLine": 22,
+      "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "method",
+      "className": "VersionSelection",
+      "memberName": "assertRow",
+      "reason": "missing-jsdoc",
+      "chainBreak": "VersionSelection.assertRow 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/application-function-management/ui/use-application-function-prototype.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationLine": 23,
+      "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
       "kind": "method",
       "className": "ApplicationFunctionPrototypeInput",
       "memberName": "context",
@@ -114689,7 +114831,7 @@
       "chainBreak": "ApplicationFunctionPrototypeInput.context 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-function-management/ui/use-application-function-prototype.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
-      "declarationLine": 14,
+      "declarationLine": 27,
       "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
       "declarationKind": "typeAlias"
     },
@@ -114701,7 +114843,7 @@
       "chainBreak": "ApplicationFunctionPrototypeInput.selectedNodeId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-function-management/ui/use-application-function-prototype.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
-      "declarationLine": 17,
+      "declarationLine": 30,
       "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
       "declarationKind": "interface"
     },
@@ -114713,7 +114855,7 @@
       "chainBreak": "ApplicationFunctionPrototypeInput.notifyChanged 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-function-management/ui/use-application-function-prototype.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
-      "declarationLine": 26,
+      "declarationLine": 39,
       "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
       "declarationKind": "typeAlias"
     },
@@ -114725,7 +114867,7 @@
       "chainBreak": "ApplicationFunctionPrototypeInput.userName 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-function-management/ui/use-application-function-prototype.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
-      "declarationLine": 29,
+      "declarationLine": 42,
       "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
       "declarationKind": "typeAlias"
     },
@@ -114737,7 +114879,7 @@
       "chainBreak": "ApplicationFunctionPrototypeInput.error 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-function-management/ui/use-application-function-prototype.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
-      "declarationLine": 34,
+      "declarationLine": 47,
       "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
       "declarationKind": "interface"
     },
@@ -114749,7 +114891,7 @@
       "chainBreak": "ApplicationFunctionPrototypeInput.notice 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-function-management/ui/use-application-function-prototype.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
-      "declarationLine": 35,
+      "declarationLine": 48,
       "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
       "declarationKind": "interface"
     },

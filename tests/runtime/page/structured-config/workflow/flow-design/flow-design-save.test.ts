@@ -99,14 +99,57 @@ describe('flow design saves through its original data workspace',()=>{
   expect(document.hasEditingChanges()).toBe(true)
  })
  it('verifies the original unknown file write without uploading again',async()=>{
-  const {runtime,ds}=await fixture();ds.getView('WFM_FLOW_NODE')!.updateEditingValue('N1','TITLE','Changed')
+  const {runtime,ds,http}=await fixture();ds.getView('WFM_FLOW_NODE')!.updateEditingValue('N1','TITLE','Changed')
   storage.loseReceipt=true
   await expect(saveFlowDesignInfo({runtime,flowModelId:'FM-1'})).rejects.toThrow()
   expect(storage.writes).toBe(1)
+  expect(http.saves).toHaveLength(1)
+  expect(ds.saveJournal.views).toEqual(expect.arrayContaining([
+   expect.objectContaining({tableName:'WFM_FLOW_NODE',state:'applied',ids:['N1']}),
+   expect.objectContaining({tableName:'FlowDesignDocument',state:'unknown'}),
+  ]))
   ds.getView('WFM_FLOW_NODE')!.updateEditingValue('N1','TITLE','Later')
   const recovered=await saveFlowDesignInfo({runtime,flowModelId:'FM-1'})
   expect(recovered.complete).toBe(false)
+  expect(http.saves).toHaveLength(1)
+  expect(ds.getView('WFM_FLOW_NODE')!.getEditingRow('N1')?.['TITLE']).toBe('Later')
   expect(storage.writes).toBe(1);expect(storage.posts).toEqual([])
   const saved=await saveFlowDesignInfo({runtime,flowModelId:'FM-1'});expect(saved.complete).toBe(true);expect(storage.writes).toBe(2)
+ })
+
+ it('keeps the designed file undispatched while the database receipt remains unknown',async()=>{
+  const {runtime,ds,http,nodes}=await fixture()
+  const command={runtime,flowModelId:'FM-1'}
+  nodes.updateEditingValue('N1','TITLE','Changed before connection loss')
+  http.failAfterWrite=true
+  await expect(saveFlowDesignInfo(command)).rejects.toThrow()
+  const original=ds.saveJournal.batchId
+  expect(storage.writes).toBe(0)
+  expect(http.saves).toHaveLength(1)
+  expect(http.records['WFM_FLOW_NODE']![0]?.['TITLE']).toBe('Changed before connection loss')
+  const readsBefore=http.reads.length
+  await expect(saveFlowDesignInfo(command)).rejects.toThrow('仍缺少原请求终态')
+  expect(ds.saveJournal).toMatchObject({batchId:original,currentRecoverableAction:'verify-original-receipt'})
+  expect(http.reads.slice(readsBefore)).toMatchObject([{table:'WFM_FLOW_NODE', data:{Table:[{
+   Filter:{Field:'rowid',Operator:'in',ValueFun:{Type:'GetConstValue',Value:['N1']}},
+  }]}}])
+  expect(storage.writes).toBe(0)
+  expect(http.saves).toHaveLength(1)
+ })
+
+ it('keeps both drafts after a database refusal and submits again only on explicit save',async()=>{
+  const {runtime,ds,http,nodes}=await fixture()
+  const command={runtime,flowModelId:'FM-1'}
+  nodes.updateEditingValue('N1','TITLE','Changed after explicit retry')
+  http.rejectNextSave=true
+  await expect(saveFlowDesignInfo(command)).rejects.toThrow()
+  expect(storage.writes).toBe(0)
+  expect(http.saves).toHaveLength(0)
+  expect(nodes.getEditingRow('N1')?.['TITLE']).toBe('Changed after explicit retry')
+  const document=ds.getView('FlowDesignDocument','document-FM-1')!
+  expect(document.hasEditingChanges()||document.dirtyTracking.hasPendingChanges()).toBe(true)
+  await expect(saveFlowDesignInfo(command)).resolves.toEqual({complete:true})
+  expect(http.saves).toHaveLength(1)
+  expect(storage.writes).toBe(1)
  })
 })

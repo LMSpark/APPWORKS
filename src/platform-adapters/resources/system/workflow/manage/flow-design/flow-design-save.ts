@@ -3,7 +3,7 @@
  * 职责：编排当前设计工作区DataView的图变更、取消和保存。
  * 边界：无HTTP/文件上传旁路、无第二份图草稿；数据库和文件分别消费原owner回执。
  */
-import {RequestState,type DataView} from '@spark-appworks/spark-data'
+import {RequestState,type DataSetSaveJournal,type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {FLOW_DESIGN_SCENARIO_ID,assertFlowDesignTarget} from '../flow-design-client'
 import {captureFlowDesignModel} from '../flow-design-file-context'
@@ -83,20 +83,78 @@ export function cancelFlowDesignChanges(command:SaveFlowDesignCommand):void{
  command.assertCurrent?.()
  for(const view of active)view.discardPendingChanges()
 }
-/** 返回是否完全干净；未知结果本轮仅核验，剩余草稿须再次显式保存。 */
-export async function saveFlowDesignInfo(command:SaveFlowDesignCommand):Promise<Readonly<{complete:boolean}>>{
+/** 按原批次显示已确认分项，保留原因供待核验或未派发的来源继续办理。 */
+function flowDesignSaveFailure(journal: DataSetSaveJournal, error: unknown): Error {
+ const cause = error instanceof Error ? error : Error(String(error))
+ const confirmed = journal.views.reduce((count, view) => count + view.confirmedCount, 0)
+ if (confirmed === 0) return cause
+ const intended = journal.views.reduce((count, view) => count + view.ids.length, 0)
+ if (confirmed === intended && journal.completed) return cause
+ return Error(`流程设计部分确认（${confirmed}/${intended}）：${cause.message}`, {cause})
+}
+
+/** 数据库阶段完整确认后才开始文件阶段。未知结果只核验原提交，保留其余草稿。 */
+export async function saveFlowDesignInfo(command: SaveFlowDesignCommand): Promise<Readonly<{complete:boolean}>> {
  command.assertCurrent?.()
- const current=context(command),dataSet=current.dataSet,recovering=current.views.some(view=>view.hasUnconfirmedSave)
- if(!recovering){
-  const authorization = current.views.find(view => view.tableName === 'FunctionNodeAuth' && dirty(view))
-  if (authorization) captureFlowDesignNodeAuthSelection(authorization)
-  if(dirty(current.nodeView)||dirty(current.edgeView)||dirty(current.document)){
-   await stageFlowDesignGraph(command)
+ const views = flowDesignWorkspaceViews(command)
+ const dataSet = views[0]?.dataSet
+ if (!dataSet) throw Error('流程设计原实例已释放')
+ const original = dataSet.saveJournal
+ let batchId = original.batchId
+ try {
+  if (views.some(view => view.hasUnconfirmedSave)) {
+   const originalViews = original.views.map(target => {
+    const view = dataSet.getView(target.tableName, target.viewId)
+    if (!view || !views.includes(view)) throw Error('原保存批次超出当前流程设计工作区')
+    return {target, view}
+   })
+   const receiptViews = originalViews.filter(({target}) => target.state === 'unknown').map(({view}) => view)
+   if (!batchId || !receiptViews.length) throw Error('流程设计缺少原保存批次')
+   const verified = await dataSet.verifySaveJournalAndRead({batchId, receiptViews, readbackViews: []})
+   command.assertCurrent?.()
+   if (verified.settlement === 'unknown') throw verified.verificationError ?? Error('流程设计原提交仍待核验')
+   if (verified.settlement === 'pending') {
+    dataSet.abandonPreparedSaveJournal(batchId)
+    return {complete: false}
+   }
+   if (verified.settlement !== 'confirmed') throw Error('流程设计原提交存在明确未生效的变更')
+  } else {
+   // 在准备新批次前，检查冻结的目标仍属于本次正式查询。
+   batchId = null
+   const current = context(command)
+   const authorization = views.find(view => view.tableName === 'FunctionNodeAuth' && dirty(view))
+   if (authorization) captureFlowDesignNodeAuthSelection(authorization)
+   if (dirty(current.nodeView) || dirty(current.edgeView) || dirty(current.document)) await stageFlowDesignGraph(command)
+   command.assertCurrent?.()
+   const selected = views.filter(dirty)
+   if (selected.length === 0) return {complete: true}
+   const phases = [selected.filter(view => view !== current.document), selected.filter(view => view === current.document)]
+    .filter(phase => phase.length > 0)
+    .map(phase => ({views: phase.map(view => ({tableName: view.tableName, viewId: view.viewId})), requireCompletePhase: true}))
+   const prepared = dataSet.prepareSaveJournalPhases(phases)
+   batchId = prepared.batchId
+   if (!batchId) throw Error('流程设计缺少原保存批次')
+   const result = await dataSet.saveChangesInPhases(phases)
+   command.assertCurrent?.()
+   if (!result.success) {
+    const last = result.results.at(-1)
+    throw last?.error ?? Error(last?.message ?? '流程设计保存未全部确认')
+   }
   }
+  const settled = dataSet.saveJournal
+  if (settled.batchId !== batchId || !settled.completed ||
+   !settled.views.every(view => view.state === 'applied' && view.confirmedCount === view.ids.length)) {
+   throw Error('流程设计缺少完整保存回执')
+  }
+  return {complete: !views.some(dirty)}
+ } catch (cause) {
+  const settled = dataSet.saveJournal
+  if (!batchId || settled.batchId !== batchId) throw cause
+  if (!settled.completed && settled.views.every(view => view.state !== 'unknown' &&
+   views.some(candidate => candidate.tableName === view.tableName && candidate.viewId === view.viewId))) {
+   // 未派发或明确拒绝的草稿留在原 DataView，等待下一次显式保存。
+   try {dataSet.abandonPreparedSaveJournal(batchId)} catch { /* 在途批次仍由执行器持有。 */ }
+  }
+  throw flowDesignSaveFailure(settled, cause)
  }
- command.assertCurrent?.()
- const result=await dataSet.saveChanges({views:current.views.map(view=>({tableName:view.tableName,viewId:view.viewId}))})
- command.assertCurrent?.()
- if(!result.success)throw result.error??Error(result.message??'流程设计保存失败')
- return {complete:!current.views.some(dirty)}
 }

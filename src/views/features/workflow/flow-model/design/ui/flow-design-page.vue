@@ -40,6 +40,7 @@ const {sparkConsume} = useSparkComponent({type: 'flow-design-page'})
 const ready = ref(false), loading = ref(false), saving = ref(false), acting=ref(false),error = ref(''),revision=ref(0)
 let off:(()=>void)|undefined
 const prepared = shallowRef<FlowDesignPreparedViews>(),loadedTarget=ref('')
+const readbackPending = ref(false)
 const acceptedNodeAuthKey = ref('')
 const nodeAuthViewKey = computed(() => {
   revision.value
@@ -94,7 +95,7 @@ const routeSnapshot = computed(() => {
   return {path, fullPath, name: name ?? null, params, query, hash}
 })
 const graphDisabled = computed(() => saving.value || loading.value || acting.value || unconfirmed.value
-  || loadedTarget.value !== flowModelId.value)
+  || readbackPending.value || loadedTarget.value !== flowModelId.value)
 
 function isGraphId(value: unknown): value is string | number {
   return typeof value === 'string' || typeof value === 'number'
@@ -119,14 +120,14 @@ const host = computed(() => {
             workFormViewKey: data.workFormViewKey, nodeAuthViewKey: nodeAuthViewKey.value, selectedNodeId: selectedNodeId.value,
             flowModelId: loadedTarget.value, graphSelection: graphSelection.value, graphLayout: graphLayout.value,
             draggableNodeKeys: draggableNodeKeys.value, nodeHighlightId: nodeHighlightId.value, edgeHighlightId: edgeHighlightId.value,
-            graphDisabled: graphDisabled.value, loading: loading.value, error: error.value, unconfirmed: unconfirmed.value,
-            cancelDisabled: loading.value || saving.value || acting.value || unconfirmed.value,
+            graphDisabled: graphDisabled.value, loading: loading.value, error: error.value, unconfirmed: unconfirmed.value, readbackPending: readbackPending.value,
+            cancelDisabled: loading.value || saving.value || acting.value || unconfirmed.value || readbackPending.value,
             saveDisabled: saving.value || acting.value || loadedTarget.value !== flowModelId.value}
         },
       }
     }
     if (command === 'approvalDesign.cancel') {
-      if (!loading.value && !saving.value && !acting.value && !unconfirmed.value) await cancelChanges()
+      if (!loading.value && !saving.value && !acting.value && !unconfirmed.value && !readbackPending.value) await cancelChanges()
       return undefined
     }
     if (command === 'approvalDesign.save') {
@@ -254,7 +255,7 @@ async function refreshNodeAuth(selectedId: string | number, selectionVersion: nu
   }
 }
 
-async function refreshPrepared(clearSelection = false): Promise<void> {
+async function refreshPrepared(clearSelection = false): Promise<boolean> {
   const own = generation, targetId = flowModelId.value
   try {
     props.assertOpen?.()
@@ -264,7 +265,7 @@ async function refreshPrepared(clearSelection = false): Promise<void> {
       props.assertOpen?.()
       if (own !== generation || flowModelId.value !== targetId || sparkConsume(PAGE_RUNTIME) !== runtime) throw Error('原流程设计读取已失效')
     }})
-    if (own !== generation) return
+    if (own !== generation) return false
     loadedTarget.value=targetId
     prepared.value = next
     off?.();const dataSet=runtime.getDataSet(FLOW_DESIGN_SCENARIO_ID)
@@ -272,8 +273,10 @@ async function refreshPrepared(clearSelection = false): Promise<void> {
     off=dataSet?.onAnyViewChange({rowsChanged:changed,editingChanged:changed,requestStateChanged:changed,mutatingChanged:changed})
     ready.value = true
     if (clearSelection) applyGraphSelection(null)
+    return true
   } catch (cause) {
     if (own === generation) error.value = cause instanceof Error ? cause.message : String(cause)
+    return false
   }
 }
 
@@ -291,14 +294,14 @@ async function load(preserveTool = false): Promise<void> {
   error.value = ''
   applyGraphSelection(null)
   try {
-    await refreshPrepared(true)
+    if (await refreshPrepared(true)) readbackPending.value = false
   } finally {
     if (own === generation) loading.value = false
   }
 }
 
 async function saveDesign(): Promise<void> {
-  if (saving.value || loadedTarget.value!==flowModelId.value) return
+  if (saving.value || acting.value || loadedTarget.value!==flowModelId.value) return
   const own = ++generation, targetId = flowModelId.value
   saving.value = true
   error.value = ''
@@ -306,7 +309,7 @@ async function saveDesign(): Promise<void> {
     const runtime = sparkConsume(PAGE_RUNTIME)
     if (!runtime) throw new Error('流程设计缺少父页运行实例')
     const changed = hasFlowDesignChanges({runtime, flowModelId: targetId})
-    const result=await saveFlowDesignInfo({
+    const result = readbackPending.value ? {complete: true} : await saveFlowDesignInfo({
       runtime,
       flowModelId: targetId,
       assertCurrent: () => {
@@ -316,8 +319,12 @@ async function saveDesign(): Promise<void> {
     })
     if (own !== generation) return
     if(result.complete) {
-      await refreshPrepared(true)
-      if (changed && own === generation) await props.afterSave?.()
+      const confirmed = changed || readbackPending.value
+      const read = await refreshPrepared(true)
+      if (own !== generation) return
+      readbackPending.value = confirmed && !read
+      if (read && confirmed) await props.afterSave?.()
+      if (readbackPending.value) error.value = `流程设计已确认，工作区回读失败：${error.value}`
     }
     else error.value='原提交核验完成，仍有未保存修改，请再次明确保存'
   } catch (cause) {

@@ -204,6 +204,47 @@ it('runs the approval design tool in the original directory and keeps each save 
   } finally {releaseDirectory(); wrapper.unmount(); load.mockReset()}
 })
 
+
+it('keeps the saved workroom open and skips directory refresh when the design reread fails', async () => {
+  const catalog = catalogFixture(), design = buildFlowDesignScenario()
+  const load = vi.mocked(loadLowcodeRuntimeScenario)
+  load.mockImplementation(async args => args.scenarioId === catalogId ? catalog.ds : design.ds)
+  const router = createRouter({history: createMemoryHistory(), routes: [{path, component: FlowModelList,
+    meta: {nodeId: catalogId, blueprintScenarioId: catalogId, systemPageIdentityState: 'resolved'}}]})
+  await router.push(path)
+  const page = new SystemPageIdentityPool().get(router.currentRoute.value, {scope: 'application', projectId: 'APP',
+    nodeId: catalogId, pageId: catalogId, path, title: '流程模型', explicitQuery: {}, component: FlowModelList})
+  const wrapper = mount(withTestPageService(page.view, router), {attachTo: document.body,
+    global: {plugins: [router, ElementPlus, Spark.createPlugin()]}})
+  const body = new DOMWrapper(document.body)
+  const button = (label: string) => body.findAll('button').find(item => item.text().trim() === label)
+  try {
+    await vi.waitFor(() => expect(button('设计')).toBeDefined())
+    await button('设计')!.trigger('click')
+    await vi.waitFor(() => expect(button('新增节点')).toBeDefined())
+    await button('新增节点')!.trigger('click')
+    await vi.waitFor(() => expect(button('保存设计')?.attributes('disabled')).toBeUndefined())
+    const directoryReads = catalog.http.reads.length
+    design.http.beforeDefinitionRead = async table => {
+      if (table === 'WFM_FLOW_NODE' && storage.writes > 0) throw Error('设计节点回读失败')
+    }
+    await button('保存设计')!.trigger('click')
+    await vi.waitFor(() => expect(body.text()).toContain('设计节点回读失败'))
+    expect(storage.writes).toBe(1)
+    expect(design.http.saves).toContainEqual(expect.objectContaining({table: 'WFM_FLOW_NODE'}))
+    expect(catalog.http.reads).toHaveLength(directoryReads)
+    expect(body.text()).toContain('流程设计已确认，工作区回读失败')
+    expect(wrapper.findComponent(SparkPageRenderer).exists()).toBe(true)
+    await vi.waitFor(() => expect(button('重试设计回读')).toBeDefined())
+    delete design.http.beforeDefinitionRead
+    await button('重试设计回读')!.trigger('click')
+    await vi.waitFor(() => expect(catalog.http.reads).toHaveLength(directoryReads + 1))
+    expect(body.text()).not.toContain('流程设计已确认，工作区回读失败')
+    expect(storage.writes).toBe(1)
+    expect(design.http.saves).toHaveLength(1)
+  } finally {wrapper.unmount(); load.mockReset()}
+})
+
 it.each(['removed', 'refreshed', 'authorization response'])('keeps node authorization bound to the original formal selection (%s)', async change => {
   const catalog = catalogFixture(), design = buildFlowDesignScenario()
   design.http.records['WFM_FLOW_NODE']!.push({rowid: 'N2', FLOWID: 'FM-1', TITLE: 'Second', TYPEID: 11, MEMO: ''})
@@ -400,8 +441,13 @@ it.each(['replaced before save', 'removed during panel save', 'removed during de
       await vi.waitFor(() => expect(button('核验原提交')).toBeDefined())
       expect(auth.hasUnconfirmedSave).toBe(true)
       await replace(true)
+      const reads = design.http.reads.length
       await button('核验原提交')!.trigger('click')
-      await vi.waitFor(() => expect(auth.hasUnconfirmedSave).toBe(false))
+      await vi.waitFor(() => expect(body.text()).toContain('仍缺少原请求终态'))
+      expect(auth.hasUnconfirmedSave).toBe(true)
+      expect(design.http.reads.slice(reads)).toMatchObject([{table: 'FunctionNodeAuth', data: {Table: [{
+        Filter: {Field: 'rowid', Operator: 'in', ValueFun: {Type: 'GetConstValue', Value: ['AUTH1']}},
+      }]}}])
       expect(design.http.saves).toMatchObject([{table: 'FunctionNodeAuth', changed: [{rowid: 'AUTH1', QID: 'updated-subject'}]}])
       return
     }

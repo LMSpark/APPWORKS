@@ -2,6 +2,17 @@
 
 # SPARK Data 保存批次归属与原结果恢复
 
+## 2026-12-06 第 16 包流程设计的数据库和文件原回执
+
+本批已实施并完成隔离入口烟测，实服业务验收待服务终态合同。基线为远端 main `b5214cf4bd55a0fc3bdab0742cfa8d82fb929e21`。从 87F0 正式目录打开 6E462 设计，当前流程模型、节点、连线、表单及节点授权经同一个正式数据库 owner，EJ2 图文件经原文件 owner。旧编排将数据库和文件交给一次普通保存，调用处缺少显式的阶段确认条件。改前实测数据库回执丢失后以匹配行值结算，工作区回读失败后仍刷新目录。
+
+冻结本次整组草稿、执行域和原视图，数据库分项确认后才首次提交设计文件。数据库丢回执只核原请求终态，文件按原文件身份及提交字节核验。同一批次的已确认结果和未发送草稿继续保留，后续写入需要用户再次明确保存。设计回读失败保留已确认回执，并停止向目录报告工作区已重开。验证数据库拒绝和断线、数据库确认后文件断线、后续草稿、正式浏览器入口及独立重开。实服业务记录和文件内容用隔离样本提供。
+
+- 改前类型检查退出 0。定向 30 项复现两处故障。最终流程设计 11 套 72 项、流程及相邻消费者 81 套 1,039 项、SPARK Data 67 套 1,672 项通过。数据库丢回执只读取原键并保留待核，文件未派发。数据库明确拒绝时保留本地草稿。数据库已确认而文件回执丢失时，只读原文件并比对提交内容，晚到编辑留到下次保存。工作区重读失败保留已确认状态，独立读取恢复后才刷新父目录。 [改前反例](../artifacts/.responsibility-layout-implementation/f-flow-design-original-phase-receipt-release/red.log) · [定向烟测](../artifacts/.responsibility-layout-implementation/f-flow-design-original-phase-receipt-release/focused-final.log) · [合并验收](../artifacts/.responsibility-layout-implementation/f-flow-design-original-phase-receipt-release/combined.log) · [数据层](../artifacts/.responsibility-layout-implementation/f-flow-design-original-phase-receipt-release/data.log)
+- 正式数据库终态接口仍缺失。由源服务责任方提供按原请求标识读取目标、分项和终态的合同后，再验数据库丢回执结算、真实业务写入及重开。现阶段业务样本由本地隔离服务提供。
+- 领码科技 wangtao 在 Edge 从正式授权菜单进入原流程目录和工作区。三个独立浏览器实例验证了数据库丢回执时只按原键读一次且文件零发送、文件丢回执时比对原文件且只上传一次、工作区回读失败后独立读取恢复。后两路重开均消费同一个隔离节点与文件。转发的实服流程业务记录读写和设计文件读写均为零。 [Edge 烟测](../artifacts/.responsibility-layout-implementation/f-flow-design-original-phase-receipt-release/flow-design-browser-1796553373395.json)
+- 生产构建完成。工程门禁、文档检查及提交证据随本阶段保存，发布后按远端引用校验提交。 [生产构建](../artifacts/.responsibility-layout-implementation/f-flow-design-original-phase-receipt-release/build.log) · [工程门禁](../artifacts/.responsibility-layout-implementation/f-flow-design-original-phase-receipt-release/verify.log) · [文档核验](../artifacts/.responsibility-layout-implementation/f-flow-design-original-phase-receipt-release/docs.log) · [远端提交核验](../artifacts/.responsibility-layout-implementation/f-flow-design-original-phase-receipt-release/remote-delivery.json)
+
 ## 2026-12-06 第 16 包流程模型目录的原提交核验
 
 状态 `implementing`。基线为远端 main `63805f91b7b3ca99e5c50bee9252df72a5922808`。87F0 的 `WFM_FLOW_MODLE@default` 是实际目录新增、编辑、删除的正式视图。现有管理器按整视图保存，关闭表单前只刷新目录；新增和编辑的核验按钮仍调用普通保存，删除丢回执没有目录核验按钮。设计弹窗从同一父入口进入 6E462 的独立设计链。

@@ -4,6 +4,7 @@
   "resourceRelations": [],
   "tables": {
     "WFM_FLOW_MODLE": {
+      "crudConfig": {"requireOriginalReceipt": true},
       "modelBinding": {
         "modelName": "WFM_FLOW_MODLE",
         "modelId": "6E462C4A39EE0D96F4D1A28FFE887C89p000"
@@ -51,6 +52,7 @@
       }
     },
     "WFM_FLOW_NODE": {
+      "crudConfig": {"requireOriginalReceipt": true},
       "modelBinding": {
         "modelName": "WFM_FLOW_NODE",
         "modelId": "6E462C4A39EE0D96F4D1A28FFE887C89p001"
@@ -83,6 +85,7 @@
       }
     },
     "WFM_NODE_REALATION": {
+      "crudConfig": {"requireOriginalReceipt": true},
       "modelBinding": {
         "modelName": "WFM_NODE_REALATION",
         "modelId": "6E462C4A39EE0D96F4D1A28FFE887C89p002"
@@ -118,6 +121,7 @@
       }
     },
     "WFM_WORKFORM": {
+      "crudConfig": {"requireOriginalReceipt": true},
       "modelBinding": {
         "modelName": "WFM_WORKFORM",
         "modelId": "6E462C4A39EE0D96F4D1A28FFE887C89p012"
@@ -259,6 +263,7 @@
       }
     },
     "FunctionNodeAuth": {
+      "crudConfig": {"requireOriginalReceipt": true},
       "modelBinding": {
         "modelName": "FunctionNodeAuth",
         "modelId": "6E462C4A39EE0D96F4D1A28FFE887C89p014"

@@ -14,7 +14,8 @@ function bindRemove() { return {disabled: bindGraphAction().disabled || !state()
 function bindCancel() { return {disabled: state()?.cancelDisabled !== false} }
 function bindSave() {
   const input = state()
-  return {disabled: input?.saveDisabled !== false, label: input?.unconfirmed ? '核验原提交' : '保存设计'}
+  const label = input?.readbackPending ? '重试设计回读' : '保存设计'
+  return {disabled: input?.saveDisabled !== false, label: input?.unconfirmed ? '核验原提交' : label}
 }
 function bindGraph() {
   const input = state()
@@ -25,21 +26,21 @@ function bindGraph() {
 
 function RenderDesignNodePanel() {
   const input = state()
-  return input && !input.loading ? h(design.panels.node, {viewKey: input.nodeViewKey, highlightId: input.nodeHighlightId,
+  return input && !input.loading && !input.readbackPending ? h(design.panels.node, {viewKey: input.nodeViewKey, highlightId: input.nodeHighlightId,
     onSelectGraphId: selectNode}) : null
 }
 function RenderDesignEdgePanel() {
   const input = state()
-  return input && !input.loading ? h(design.panels.edge, {viewKey: input.edgeViewKey, highlightId: input.edgeHighlightId,
+  return input && !input.loading && !input.readbackPending ? h(design.panels.edge, {viewKey: input.edgeViewKey, highlightId: input.edgeHighlightId,
     onSelectGraphId: selectEdge}) : null
 }
 function RenderDesignFormPanel() {
   const input = state()
-  return input?.workFormViewKey && !input.loading ? h(design.panels.form, {viewKey: input.workFormViewKey, class: 'flow-design-page__wide'}) : null
+  return input?.workFormViewKey && !input.loading && !input.readbackPending ? h(design.panels.form, {viewKey: input.workFormViewKey, class: 'flow-design-page__wide'}) : null
 }
 function RenderDesignAuthPanel() {
   const input = state()
-  return input && !input.loading ? h(design.panels.auth, {viewKey: input.nodeAuthViewKey, selectedNodeId: input.selectedNodeId,
+  return input && !input.loading && !input.readbackPending ? h(design.panels.auth, {viewKey: input.nodeAuthViewKey, selectedNodeId: input.selectedNodeId,
     flowModelId: input.flowModelId, class: 'flow-design-page__wide'}) : null
 }
 

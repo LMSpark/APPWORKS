@@ -10,7 +10,7 @@ import { NativePageRuntimeSession, SYSTEM_PAGE_NAVIGATION_ID_QUERY } from '@spar
 import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { parseQuery } from 'vue-router'
 import { matchesLegacyVueTarget } from '@/registries/vue-page-registry'
-import { buildConfigPageNavigationPath } from '@/platform-adapters/application-access/application-scope'
+import { buildConfigPageNavigationPath, readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
 import { parsePageToolPublicationManifest } from '@/platform-adapters/page-delivery/page-tool-publication'
 import { loadLowcodeRuntimeScenario, readLowcodeExecutionProject } from '../data-space/lowcode-data-space-runtime'
@@ -29,6 +29,7 @@ type LowcodePageNavigationReceiptCommand = Readonly<{
   nodeId: string
   mainScenarioId?: string
   scenarioIds: readonly string[]
+  scenarioInputText?: string
 }>
 
 type LowcodeReceiptFileReader = (
@@ -171,6 +172,23 @@ export async function resolveLowcodePageNavigationReceipt(
     return receipt(missing ? 'SCENARIO_MISSING' : 'IDENTITY_CONFLICT', {
       assertCurrent: execution.assertCurrent, reason: '发布清单场景集合与调用不一致',
     })
+  }
+  if (manifest.call) {
+    const call = manifest.call
+    if (call.mainScenarioId !== blueprintScenarioId) {
+      return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '发布清单的主场景与当前蓝图不一致'})
+    }
+    const declaration = readConfigPageScenarioCall(target, blueprintScenarioId)
+    if (declaration.scenarioIds.length !== command.scenarioIds.length
+      || declaration.scenarioIds.some(id => !command.scenarioIds.includes(id))
+      || declaration.inputText !== command.scenarioInputText) {
+      return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '正式蓝图的场景声明或静态入参与调用不一致'})
+    }
+    const navigationSha256 = await proofDigest(target)
+    execution.assertCurrent()
+    if (call.projectId !== command.projectId || call.nodeId !== command.nodeId || call.navigationSha256 !== navigationSha256) {
+      return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '发布清单的项目、节点或导航声明与当前蓝图不一致'})
+    }
   }
   const expectedVersions = { 'rule.json': versions.rule, 'script.js': versions.script, 'style.css': versions.style } as const
   if (manifest.files.some(file => expectedVersions[file.fileName] !== file.version)) {

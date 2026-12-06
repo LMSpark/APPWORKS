@@ -7,11 +7,12 @@
     "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
     "packageName": "app",
     "modulePath": "platform-adapters/data-space/lowcode-data-space-runtime",
-    "jsdoc": "@module app:lowcode/data-space/lowcode-data-space-runtime\n职责：读取场景绑定的正式模型与关系后装配独立运行空间。边界：应用身份由既有请求 scope 提供，异步返回检查调用代次；AI 可用此入口实现 PageRuntime 的 loadScenario。",
+    "jsdoc": "@module app:lowcode/data-space/runtime\n职责：读取场景绑定的正式模型与关系后装配独立运行空间。边界：应用身份由既有请求 scope 提供，异步返回检查调用代次；AI 可用此入口实现 PageRuntime 的 loadScenario。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "LoadScenarioDataSetInput",
-      "AssembleLowcodeRuntimeScenarioInput"
+      "AssembleLowcodeRuntimeScenarioInput",
+      "RuntimeDataSetPlanModelBindingChangedError"
     ]
   },
   "$defs": {
@@ -252,9 +253,51 @@
         },
         "method.assertCurrent.return": true
       }
+    },
+    "RuntimeDataSetPlanModelBindingChangedError": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "RuntimeDataSetPlanModelBindingChangedError",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "scenarioId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "RuntimeDataSetPlanModelBinding": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "RuntimeDataSetPlanModelBinding",
+      "properties": {
+        "version": {
+          "const": 2
+        },
+        "expectedSha256": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.capture.params": {
+          "type": "object",
+          "properties": {
+            "sha256": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.capture.return": true
+      }
     }
   },
-  "generatedAt": "2026-12-02T13:28:49.430Z",
+  "generatedAt": "2026-12-06T08:27:52.301Z",
   "models": {
     "LoadScenarioDataSetInput": {
       "name": "LoadScenarioDataSetInput",
@@ -455,6 +498,80 @@
             {
               "name": "assertCurrent",
               "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "RuntimeDataSetPlanModelBindingChangedError": {
+      "name": "RuntimeDataSetPlanModelBindingChangedError",
+      "jsdoc": "正式 Dataset 模型与发布捕获的绑定证明不再一致。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(scenarioId: string)",
+          "parameters": [
+            {
+              "name": "scenarioId",
+              "type": {
+                "type": "intrinsic",
+                "name": "string"
+              }
+            }
+          ]
+        },
+        "declarationRelations": [
+          {
+            "kind": "extends",
+            "typeText": "Error",
+            "targetName": "Error"
+          }
+        ],
+        "members": {}
+      }
+    },
+    "RuntimeDataSetPlanModelBinding": {
+      "name": "RuntimeDataSetPlanModelBinding",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    version?: 2;\n    expectedSha256?: string;\n    capture?: (sha256: string) => void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    version?: 2;\n    expectedSha256?: string;\n    capture?: (sha256: string) => void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "version",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "expectedSha256",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "capture",
+              "parameters": [
+                {
+                  "name": "sha256",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
               "type": {
                 "type": "intrinsic",
                 "name": "void"

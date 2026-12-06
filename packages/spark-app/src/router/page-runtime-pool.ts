@@ -40,6 +40,11 @@ export type RuntimePagePublicationDataset = Readonly<{
   fileName: string
   sha256: string
   sourceRevision: string
+  /** Available when the release also fixes the formal model binding. */
+  modelBindingSha256?: string
+  modelBindingVersion?: 2
+  /** Version 3 reads the original Plan from the published manifest. */
+  text?: string
 }>
 
 type RuntimePagePublicationManifestCommon = Readonly<{
@@ -54,7 +59,7 @@ type RuntimePagePublicationManifestCommon = Readonly<{
 }>
 export type RuntimePagePublicationManifest = RuntimePagePublicationManifestCommon
   & Readonly<{schemaVersion: 1; pagedata: readonly RuntimePagePublicationPagedata[]; dataset?: never}
-    | {schemaVersion: 2; dataset: readonly RuntimePagePublicationDataset[]; pagedata?: never}>
+    | {schemaVersion: 2 | 3; dataset: readonly RuntimePagePublicationDataset[]; pagedata?: never}>
 
 export type RuntimePagePublicationResolution = Readonly<{
   publicationRef: string
@@ -145,6 +150,7 @@ export type PageRuntimePoolOptions = Readonly<{
     nodeId: string
     mainScenarioId?: string
     scenarioIds: readonly string[]
+    scenarioInputText?: string
   }>) => Promise<RuntimePageNavigationReceipt>
   /** Reads the active route so retained tabs reject a route/call scope that is no longer current. */
   readCurrentRoute?: () => RouteLocationNormalizedLoaded
@@ -388,6 +394,7 @@ export class PageRuntimePool {
       const result = await this.options.resolvePageNavigationReceipt({
         projectId, pageId: page.pageId, nodeId, scenarioIds: call.ids,
         ...(call.main === undefined ? {} : {mainScenarioId: call.main}),
+        ...(inputText === undefined ? {} : {scenarioInputText: inputText}),
       })
       return {publication: result.publication, receipt: result}
     }
@@ -508,8 +515,9 @@ export class PageRuntimePool {
             const matches = manifest.files.filter(item => item.fileName === file)
             if (matches.length !== 1) throw new Error(`PAGE_PUBLICATION_MANIFEST_MISSING: manifest 缺少 ${file}`)
           }
-          const scenarioSnapshots = manifest.schemaVersion === 2 ? manifest.dataset : manifest.pagedata
-          const hasIncompatibleProof = manifest.schemaVersion === 2
+          const usesDataset = manifest.schemaVersion !== 1
+          const scenarioSnapshots = usesDataset ? manifest.dataset : manifest.pagedata
+          const hasIncompatibleProof = usesDataset
             ? Object.hasOwn(manifest, 'pagedata')
             : Object.hasOwn(manifest, 'dataset')
           if (manifest.files.length !== PAGE_TOOL_FILE_NAMES.length
@@ -519,9 +527,12 @@ export class PageRuntimePool {
             throw new Error('PAGE_PUBLICATION_MANIFEST_CONFLICT: manifest 文件快照不完整')
           }
           for (const scenarioId of call.ids) {
-            if (manifest.schemaVersion === 2) {
+            if (usesDataset) {
               const snapshot = manifest.dataset.find(item => item.scenarioId === scenarioId)
               if (!snapshot) throw new Error(`PAGE_PUBLICATION_MANIFEST_MISSING: manifest 缺少 ${scenarioId} Dataset proof`)
+              if ((manifest.schemaVersion === 3) !== (typeof snapshot.text === 'string')) {
+                throw new Error(`PAGE_PUBLICATION_MANIFEST_CONFLICT: ${scenarioId} Dataset 原文与清单版本不一致`)
+              }
               nextDataset.set(scenarioId, snapshot)
             } else {
               const snapshot = manifest.pagedata.find(item => item.scenarioId === scenarioId)

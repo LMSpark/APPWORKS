@@ -1,14 +1,17 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
-import {DataSet} from '@spark-appworks/spark-data'
+import {defineComponent} from 'vue'
+import {createMemoryHistory, createRouter} from 'vue-router'
+import {createDynamicRouter} from '@spark-appworks/spark-app'
+import {buildRuntimeDataSetPlanText, DataSet, parseRuntimeDataSetPlanFile} from '@spark-appworks/spark-data'
 import * as runtimeSpace from '@/platform-adapters/data-space/lowcode-data-space-runtime'
 import blueprintFileConfig from '../../../../config/pages/application/project-blueprint/pagedata.json'
-import { LowcodeApiError } from '@/platform-adapters/api'
-import type {ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
-import { lowcodeApi, lowcodeBlueprintRecords } from '@/platform-adapters/lowcode-http'
+import { DataSpaceDesignApi, LowcodeApiError } from '@/platform-adapters/api'
+import {PageRuntime, PageTool, type ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
+import { lowcodeApi, lowcodeBlueprintRecords, lowcodeHttp } from '@/platform-adapters/lowcode-http'
 import { resolveLowcodePagePublication } from '@/platform-adapters/page-delivery/runtime-read'
-import { resolveLowcodePageNavigationReceipt } from '@/platform-adapters/application-access/lowcode-navigation'
+import { assembleLowcodeRuntimeNavigation, resolveLowcodePageNavigationReceipt } from '@/platform-adapters/application-access/lowcode-navigation'
 import {lowcodeNavigationAuthorization} from '@/platform-adapters/resources/shared/navigation-authorization-resource'
-import {createPageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
+import {createPageToolDatasetPublicationManifest, createPageToolPublicationManifest, parsePageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
 
 function saveExecutionScope(applicationId: string): void {
   lowcodeApi.session.save({
@@ -51,6 +54,213 @@ afterEach(() => {
 })
 
 describe('lowcode page publication resolver', () => {
+  it('cold opens the released Dataset after the working Plan changes or is removed', async () => {
+    const projectId = 'APP', scenarioId = 'SCENE'
+    saveExecutionScope(projectId)
+    const model = {rowid: 'MODEL', Name: 'Orders', MetaName: 'orders_physical', DbId: 'DB', Type: '数据库表', PrimaryKeyFields: 'id'}
+    const fields = [{rowid: 'FIELD', dataModelId: 'MODEL', type: 'dataModel', Name: 'id', FieldType: 'varchar', IsOutput: 1, IsPKey: 1}]
+    const buildPlan = (pageSize: number) => buildRuntimeDataSetPlanText({scenarioId, space: {rowid: scenarioId, Name: 'Orders', Type: '数据源'},
+      models: [model], fields, relations: [], scenarioConfig: {scenarioId, tables: {Orders: {
+        modelBinding: {modelId: 'MODEL', modelName: 'Orders'}, views: {default: {pageSize}},
+      }}}})
+    const original = buildPlan(5)
+    const working = vi.spyOn(lowcodeApi.design, 'readTextFile').mockResolvedValue(original)
+    const space = vi.spyOn(lowcodeApi.dataSpace.design, 'readSpaceDefinition').mockResolvedValue({dataSpaceId: scenarioId, name: 'Orders'})
+    vi.spyOn(lowcodeApi.dataSpace.design, 'readModelBatch').mockResolvedValue([DataSpaceDesignApi.projectModel(model, fields, 'id')])
+    const capture = vi.fn<(sha256: string) => void>()
+    const captured = await runtimeSpace.assembleLowcodeRuntimeDataSetPlan({projectId, scenarioId, text: original,
+      assertCurrent: () => undefined, modelBinding: {version: 2, capture}})
+    captured.destroy()
+    const modelBindingSha256 = capture.mock.calls[0]?.[0]
+    if (!modelBindingSha256) throw Error('Missing original model execution proof')
+    const input = {pageId: 'TOOL', files: [
+      {fileName: 'rule.json', version: 1, text: '[]'}, {fileName: 'script.js', version: 1, text: ''},
+      {fileName: 'style.css', version: 1, text: ''},
+    ], dataset: [{scenarioId, text: original, sourceRevision: parseRuntimeDataSetPlanFile(original, scenarioId).contentHash,
+      modelBindingSha256, modelBindingVersion: 2}]} as const
+    const legacy = await createPageToolDatasetPublicationManifest(input)
+    const released = await createPageToolDatasetPublicationManifest({...input, snapshotPlan: true,
+      call: {version: 1, projectId, nodeId: 'NODE', mainScenarioId: scenarioId, navigationSha256: 'a'.repeat(64)}})
+    async function coldOpen(manifest: typeof released) {
+      const parsed = await parsePageToolPublicationManifest(JSON.stringify(manifest))
+      const dataset = parsed.dataset?.[0]
+      if (!dataset) throw Error('Missing released Dataset proof')
+      const result = await runtimeSpace.loadLowcodeRuntimeScenario({projectId, scenarioId, dataset,
+        source: {mode: 'published', sourceRevision: parsed.sourceRevision, publicationRef: 'r=1;s=1;t=1;m=1', scenarioIds: [scenarioId]}})
+      try {return result.getView('Orders')?.pageSize} finally {result.destroy()}
+    }
+    await expect(coldOpen(legacy)).resolves.toBe(5)
+    working.mockResolvedValue(buildPlan(30))
+    await expect(coldOpen(legacy)).rejects.toThrow('PAGE_PUBLICATION_DATASET_PROOF_CONFLICT')
+    working.mockClear()
+    await expect(coldOpen(released)).resolves.toBe(5)
+    working.mockRejectedValue(new LowcodeApiError(404, 'working Plan removed'))
+    await expect(coldOpen(released)).resolves.toBe(5)
+    space.mockRejectedValueOnce(new LowcodeApiError(403, 'current user denied'))
+    await expect(coldOpen(released)).rejects.toThrow('current user denied')
+    expect(working).not.toHaveBeenCalled()
+    const snapshot = released.dataset?.[0]
+    if (!snapshot) throw Error('Missing Dataset snapshot')
+    await expect(parsePageToolPublicationManifest(JSON.stringify({...released, dataset: [{...snapshot, text: buildPlan(30)}]})))
+      .rejects.toThrow('Dataset 原文 sha256 不一致')
+    await expect(parsePageToolPublicationManifest(JSON.stringify({...released, dataset: [{...snapshot, sourceRevision: 'wrong'}]})))
+      .rejects.toThrow('Dataset contentHash 不一致')
+  })
+
+  it.each(['primary key', 'source name', 'source id'] as const)('rejects a cold reopen when only the formal model %s changed', async change => {
+    saveExecutionScope('APP')
+    const scenarioId = 'SCENE'
+    const plan = buildRuntimeDataSetPlanText({scenarioId,
+      space: {rowid: scenarioId, Name: 'Orders', Type: '数据源'},
+      models: [{rowid: 'MODEL', Name: 'Orders', Type: '数据库表', OutputType: 'Table', IsBusiness: 1}],
+      fields: ['orderId', 'externalOrderId'].map((name, index) => ({rowid: `FIELD-${index}`, dataModelId: 'MODEL',
+        type: 'dataModel', Name: name, FieldType: 'varchar', IsOutput: 1, IsPKey: index === 0 ? 1 : 0})),
+      relations: [], scenarioConfig: {scenarioId, tables: {Orders: {
+        modelBinding: {modelId: 'MODEL', modelName: 'Orders'}, views: {default: {}},
+      }}},
+    })
+    const model = {id: 'MODEL', metaName: 'Orders', name: 'Orders', sourceType: '数据库表', sourceId: 'DATABASE',
+      sourceName: 'physical_orders', primaryKey: 'orderId', businessMain: false, raw: {},
+      fields: ['orderId', 'externalOrderId'].map((name, index) => ({id: `FIELD-${index}`, modelId: 'MODEL', name,
+        canonicalName: name, type: 'varchar', description: '', output: true, computed: false, order: 0, orderType: '',
+        primaryKey: index === 0, raw: {}})),
+    }
+    const revision = vi.fn<(hash: string) => void>()
+    vi.spyOn(lowcodeApi.design, 'readTextFile').mockResolvedValue(plan)
+    vi.spyOn(lowcodeApi.dataSpace.design, 'readSpaceDefinition').mockResolvedValue({dataSpaceId: scenarioId, name: 'Orders'})
+    const models = vi.spyOn(lowcodeApi.dataSpace.design, 'readModelBatch').mockResolvedValue([model])
+    const original = await runtimeSpace.assembleLowcodeRuntimeDataSetPlan({projectId: 'APP', scenarioId, text: plan,
+      assertCurrent: () => undefined, modelBinding: {capture: revision}})
+    original.destroy()
+    const modelBindingSha256 = revision.mock.calls[0]?.[0]
+    if (!modelBindingSha256) throw new Error('Missing original formal model binding receipt')
+    const manifest = await createPageToolDatasetPublicationManifest({pageId: 'TOOL', files: [
+      {fileName: 'rule.json', version: 1, text: '[]'}, {fileName: 'script.js', version: 1, text: ''},
+      {fileName: 'style.css', version: 1, text: ''},
+    ], dataset: [{scenarioId, text: plan, sourceRevision: parseRuntimeDataSetPlanFile(plan, scenarioId).contentHash, modelBindingSha256}]})
+    const parsed = await parsePageToolPublicationManifest(JSON.stringify(manifest))
+    const dataset = parsed.dataset?.[0]
+    if (!dataset) throw new Error('Missing Dataset fixture')
+    const coldOpen = () => runtimeSpace.loadLowcodeRuntimeScenario({projectId: 'APP', scenarioId, dataset,
+      source: {mode: 'published', sourceRevision: parsed.sourceRevision, publicationRef: 'r=1;s=1;t=1;m=1', scenarioIds: [scenarioId]}})
+    const opened = await coldOpen()
+    expect(opened.getView('Orders')?.primaryKey).toBe('orderId')
+    opened.destroy()
+    models.mockResolvedValue([{...model, ...(change === 'primary key' ? {primaryKey: 'externalOrderId',
+      fields: model.fields.map(field => ({...field, primaryKey: field.name === 'externalOrderId'}))} : change === 'source name'
+        ? {sourceName: 'replacement_orders'} : {sourceId: 'REPLACEMENT-DATABASE'})}])
+    await expect(coldOpen().then(result => {result.destroy()})).rejects.toThrow('PAGE_PUBLICATION_MODEL_BINDING_CHANGED')
+    expect(revision).toHaveBeenCalledOnce()
+    expect(dataset.modelBindingSha256).toBe(modelBindingSha256)
+  })
+
+  it.each([
+    {change: 'value function', version: 2, compatible: false},
+    {change: 'group', version: 2, compatible: false},
+    {change: 'literal value', version: 2, compatible: false},
+    {change: 'model distinct', version: 2, compatible: false},
+    {change: 'model filter', version: 2, compatible: false},
+    {change: 'equivalent field definition', version: 2, compatible: true},
+    {change: 'value function', version: undefined, compatible: true},
+  ] as const)('preserves its execution contract for $change under binding proof version $version', async ({change, version, compatible}) => {
+    const projectId = change === 'group' ? 'APP-GROUP' : 'APP'
+    saveExecutionScope(projectId)
+    const originalScope = {rowid: 'MODEL', Name: 'Orders', MetaName: 'orders_physical', DbId: 'DB', Type: '数据库表', PrimaryKeyFields: 'id'}
+    const fieldRows = ['id', 'department', 'amount'].map((name, index) => ({rowid: `FIELD-${index}`, dataModelId: 'MODEL',
+      type: 'dataModel', Name: name, FieldType: name === 'amount' ? 'decimal' : 'varchar', IsOutput: 1, IsPKey: index === 0 ? 1 : 0,
+      ...(name === 'amount' && change === 'equivalent field definition' ? {ValueFun: '{"Type":"GetConstValue","Value":10}', Group: '0'} : {}),
+    }))
+    const scenarioId = 'SCENE'
+    const plan = buildRuntimeDataSetPlanText({scenarioId, space: {rowid: scenarioId, Name: 'Orders', Type: '数据源'},
+      models: [originalScope], fields: fieldRows, relations: [], scenarioConfig: {scenarioId, tables: {Orders: {
+        modelBinding: {modelId: 'MODEL', modelName: 'Orders'}, views: {default: {}},
+      }}}})
+    vi.spyOn(lowcodeApi.design, 'readTextFile').mockResolvedValue(plan)
+    vi.spyOn(lowcodeApi.dataSpace.design, 'readSpaceDefinition').mockResolvedValue({dataSpaceId: scenarioId, name: 'Orders'})
+    const models = vi.spyOn(lowcodeApi.dataSpace.design, 'readModelBatch')
+      .mockResolvedValue([DataSpaceDesignApi.projectModel(originalScope, fieldRows, 'id')])
+    const runtimeSource = {projectId, scenarioId, text: plan, assertCurrent: () => undefined}
+    const capture = vi.fn<(sha256: string) => void>()
+    const versionOption = version === undefined ? {} : {version}
+    const original = await runtimeSpace.assembleLowcodeRuntimeDataSetPlan({...runtimeSource, modelBinding: {...versionOption, capture}})
+    original.destroy()
+    const originalSha = capture.mock.calls[0]?.[0]
+    if (!originalSha) throw new Error('Missing Dataset model binding')
+    const versionProperty = version === undefined ? {} : {modelBindingVersion: version}
+    const publish = (modelBindingSha256: string) => createPageToolDatasetPublicationManifest({pageId: 'TOOL', files: [
+      {fileName: 'rule.json', version: 1, text: '[]'}, {fileName: 'script.js', version: 1, text: ''},
+      {fileName: 'style.css', version: 1, text: ''},
+    ], dataset: [{scenarioId, text: plan, sourceRevision: parseRuntimeDataSetPlanFile(plan, scenarioId).contentHash, modelBindingSha256, ...versionProperty}]})
+    const manifest = await publish(originalSha)
+    const coldOpen = async (source = manifest) => {
+      const decoded = await parsePageToolPublicationManifest(JSON.stringify(source))
+      const dataset = decoded.dataset?.[0]
+      if (!dataset) throw new Error('Missing Dataset fixture')
+      return runtimeSpace.loadLowcodeRuntimeScenario({projectId, scenarioId, dataset,
+        source: {mode: 'published', sourceRevision: decoded.sourceRevision, publicationRef: 'r=1;s=1;t=1;m=1', scenarioIds: [scenarioId]}})
+    }
+    const tool = new PageTool({pageId: 'TOOL'})
+    tool.hydrateFileText('rule.json', '[]')
+    tool.hydrateFileText('script.js', '')
+    tool.hydrateFileText('style.css', '')
+    tool.markLoaded()
+    const active = new PageRuntime({tool, scenarioIds: [scenarioId], mainScenarioId: scenarioId, loadScenario: () => coldOpen()})
+    await active.load()
+    const originalDetail = active.getDataSet(scenarioId)
+    expect(originalDetail?.getView('Orders')?.primaryKey).toBe('id')
+    const nextFields = fieldRows.map(field => {
+      if (change === 'group' && field.Name === 'department') return {...field, Group: 1}
+      if (field.Name !== 'amount') return field
+      if (change === 'group') return {...field, ValueFun: {Type: 'GetGroupData', Field: 'amount', ValType: 'SUM'}}
+      if (change === 'value function') return {...field, ValueFun: {Type: 'GetConstValue', Value: 20}}
+      if (change === 'literal value') return {...field, Value: ''}
+      if (change === 'equivalent field definition') return {...field, ValueFun: '{ "Value": 10, "Type": "GetConstValue" }', Group: 0,
+        description: 'Amount (label only)', Expression: 'current-mask-rule'}
+      return field
+    })
+    const nextScope = {...originalScope, ...(change === 'model distinct' ? {Distinct: 1} : {}),
+      ...(change === 'model filter' ? {Filter: '{"Field":"department","Operator":"Equal","Value":"west"}'} : {})}
+    models.mockResolvedValue([DataSpaceDesignApi.projectModel(nextScope, [...nextFields].reverse(), 'id')])
+    const query = vi.spyOn(lowcodeHttp, 'request').mockResolvedValue({status: 200, statusText: 'OK', headers: {}, data: {
+      Code: 200, Result: {primaryKeyField: 'id', allowAdd: false, data: {Items: [{department: 'west', amount: 30}], Count: 1}},
+    }})
+    try {
+      if (compatible) {
+        await active.reload()
+        expect(active.getDataSet(scenarioId)?.getView('Orders')?.primaryKey).toBe('id')
+      } else {
+        await expect(active.reload()).rejects.toThrow('PAGE_PUBLICATION_MODEL_BINDING_CHANGED')
+        await expect(coldOpen().then(result => {result.destroy()})).rejects.toThrow('PAGE_PUBLICATION_MODEL_BINDING_CHANGED')
+      }
+      expect(originalDetail?.destroyed).toBe(true)
+    } finally {active.dispose()}
+    expect(query).not.toHaveBeenCalled()
+    expect(manifest.dataset?.[0]?.modelBindingVersion).toBe(version)
+    if (change === 'group') {
+      const captureSummary = vi.fn<(sha256: string) => void>()
+      const confirmed = await runtimeSpace.assembleLowcodeRuntimeDataSetPlan({...runtimeSource,
+        modelBinding: {version: 2, capture: captureSummary}})
+      confirmed.destroy()
+      const newSha = captureSummary.mock.calls[0]?.[0]
+      if (!newSha) throw new Error('Missing summary model binding')
+      const summary = await coldOpen(await publish(newSha))
+      try {
+        const view = summary.getView('Orders')
+        if (!view) throw new Error('Missing summary view')
+        await view.loadFromServer({fields: ['department', 'amount']})
+        expect(query).toHaveBeenCalledOnce()
+        expect(query.mock.calls[0]?.[0]).toMatchObject({url: '/api/DataOperation/GetData', headers: {'X-AppId': projectId}, data: {Table: [{
+          Name: 'Orders', Fields: [{Name: 'department', Group: 1}, {Name: 'amount'}],
+        }]}})
+        const row = view.rows[0]
+        if (!row) throw new Error('Missing summary row')
+        expect(row).toMatchObject({department: 'west', amount: 30})
+        expect(view.primaryKey).toBe('')
+        expect(view.fieldAccess(row, 'amount').write).toBe('denied')
+      } finally {summary.destroy()}
+    }
+  })
+
   it('reads the manifest by the host pointer without carrying a version in navigation', async () => {
     saveExecutionScope('APP')
     const manifest = await createPageToolPublicationManifest({
@@ -83,6 +293,85 @@ describe('lowcode page publication resolver', () => {
   })
 
   describe('lowcode page navigation receipt', () => {
+    it.each([3])('loads publication schema %s only after restoring its original scenario roles', async schema => {
+      const projectId = 'APP-ROLLBACK'
+      const files = [
+        {fileName: 'rule.json', version: 1, text: '[{"type":"r-table","props":{"dataViewKey":"Summary@default"}}]'},
+        {fileName: 'script.js', version: 1, text: ''}, {fileName: 'style.css', version: 1, text: ''},
+      ] as const
+      const data = (scenarioId: string) => ({scenarioId, tables: {Summary: {
+        columns: [{name: 'id', type: 'string', isPrimaryKey: true}],
+        views: {default: {rows: [{id: `${projectId}:${scenarioId}`}] }},
+      }}})
+      const scenes = ['PRIMARY', 'COMPANION']
+      const originalTarget = 'cfg:TOOL?additionalScenarioIds=COMPANION'
+      const navigationHash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(originalTarget))
+      const manifest = schema === 1
+        ? await createPageToolPublicationManifest({pageId: 'TOOL', files, pagedata: scenes.map(scenarioId => ({
+          scenarioId, version: 1, sourceRevision: 'original', text: JSON.stringify(data(scenarioId)),
+        }))})
+        : await createPageToolDatasetPublicationManifest({pageId: 'TOOL', files,
+          ...(schema === 3 ? {snapshotPlan: true, call: {version: 1, projectId, nodeId: 'NODE', mainScenarioId: 'PRIMARY',
+            navigationSha256: Array.from(new Uint8Array(navigationHash), byte => byte.toString(16).padStart(2, '0')).join('')}} : {}),
+          dataset: scenes.map(scenarioId => ({
+          scenarioId, sourceRevision: 'fnv1a:12345678', modelBindingSha256: (scenarioId === 'PRIMARY' ? 'a' : 'b').repeat(64), modelBindingVersion: 2,
+          text: JSON.stringify({schemaVersion: 1, kind: 'spark.runtimeDataSetPlan',
+            scenarioId, name: scenarioId, description: '', type: '数据源', savedAt: '2026-12-05T00:00:00.000Z', contentHash: 'fnv1a:12345678',
+            source: {dataSetId: scenarioId, exportedFrom: 'data-space-design', graphFile: `${scenarioId}.json`}, inputParams: [],
+            models: [], modelFields: [], views: [], viewFields: [], relations: [], linkage: {edges: []}}),
+        }))})
+      vi.spyOn(lowcodeApi.design, 'readFileBytes').mockResolvedValue(new TextEncoder().encode(JSON.stringify(manifest)))
+      const records = vi.spyOn(lowcodeBlueprintRecords, 'readRecords')
+      vi.spyOn(lowcodeBlueprintRecords, 'readRecord').mockImplementation(async (projectId, nodeId) =>
+        (await lowcodeBlueprintRecords.readRecords(projectId)).find(record => record.nodeId === nodeId))
+      const authorize = vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization')
+      const loads: string[] = []
+      async function open(main: string, companion: string, input?: string) {
+        saveExecutionScope(projectId)
+        const source = blueprintRecord(projectId, 'TOOL', 'r=1;s=1;t=1;m=1')
+        const target = `cfg:TOOL?additionalScenarioIds=${companion}`
+        const record = {...source, dataSpace: {scenarioId: main, models: []}, navigation: {...source.navigation!, target}}
+        const authorization = {items: [{...authorizedNode, target, formKey: main}], contexts: []}
+        records.mockResolvedValue([record])
+        authorize.mockResolvedValue(authorization)
+        const navigation = assembleLowcodeRuntimeNavigation({projectId, applicationName: projectId, navigationRootId: 'ROOT',
+          records: [record], authorization})
+        const router = createRouter({history: createMemoryHistory(), routes: []})
+        const dynamic = createDynamicRouter({router, pageComponent: defineComponent({render: () => null}),
+          applicationPathPrefix: '/apps/:projectId', loadNavigation: async () => navigation,
+          resolvePageNavigationReceipt: command => resolveLowcodePageNavigationReceipt(command, async () => files.map(file => file.text)),
+          async loadScenario(command) {
+            expect(command.projectId).toBe(projectId)
+            expect(command.source.publicationRef).toBe('r=1;s=1;t=1;m=1')
+            const snapshot = command.pagedata ?? command.dataset
+            expect(snapshot?.scenarioId).toBe(command.scenarioId)
+            if (command.dataset) expect(command.dataset).toMatchObject({modelBindingVersion: 2,
+              modelBindingSha256: (command.scenarioId === 'PRIMARY' ? 'a' : 'b').repeat(64)})
+            if (schema === 3) expect(command.dataset?.text).toBe(manifest.dataset?.find(item => item.scenarioId === command.scenarioId)?.text)
+            loads.push(command.scenarioId)
+            return DataSet.fromJson(command.pagedata ? JSON.parse(command.pagedata.text) : data(command.scenarioId))
+          },
+        })
+        try {
+          await dynamic.registerRoutes()
+          const inputQuery = input ? `&scenarioInputs=${encodeURIComponent(input)}` : ''
+          await router.push(`/apps/${projectId}${navigation.items.find(node => node.id === 'NODE')?.path}${inputQuery}`)
+          const runtime = dynamic.getPageRuntime(router.currentRoute.value)
+          if (!runtime) throw new Error('缺少已登记的配置页')
+          await runtime.load()
+          return runtime.resolveView('Summary@default')?.rows[0]?.['id']
+        } finally {
+          dynamic.disposePageRuntimes()
+        }
+      }
+      await expect(open('COMPANION', 'PRIMARY')).rejects.toThrow('发布清单的主场景与当前蓝图不一致')
+      expect(loads).toEqual([])
+      await expect(open('PRIMARY','COMPANION','{"PRIMARY":{"wrong":"input"}}')).rejects.toThrow('静态入参')
+      expect(loads).toEqual([])
+      await expect(open('PRIMARY', 'COMPANION')).resolves.toBe(`${projectId}:PRIMARY`)
+      expect(loads).toEqual(['PRIMARY', 'COMPANION'])
+    })
+
     it.each([
       ['AUTH_MISSING', undefined],
       ['BLUEPRINT_ONLY', []],

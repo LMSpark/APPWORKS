@@ -1,5 +1,5 @@
 /**
- * @module app:lowcode/data-space/lowcode-data-space-runtime
+ * @module app:lowcode/data-space/runtime
  * 职责：读取场景绑定的正式模型与关系后装配独立运行空间。边界：应用身份由既有请求 scope 提供，异步返回检查调用代次；AI 可用此入口实现 PageRuntime 的 loadScenario。
  */
 import { DATA_SPACE_DESIGN_FORM_KEY, type DataSpaceApi } from '@/platform-adapters/api'
@@ -17,9 +17,10 @@ import { readRepositoryScenarioText } from '../resources/repository/scenarios/re
 import { LowcodeDataSpaceAssembler, resolveLowcodeCommandBinding, type LowcodeDataSpaceAssemblerInput, type LowcodeDataSpaceAssembly } from './lowcode-data-space-assembler'
 import {createRuntimeCommandBindings} from './lowcode-runtime-command-bindings'
 import { isRecord } from '@spark-appworks/spark-utils'
+import {parseJsonValue} from '@spark-appworks/spark-json-document'
 import { ProjectWorkspace, ScenarioDefinitionRecords, ScenarioDefinitionResource, ScenarioViewConfig, DataSpaceReferenceLayoutResource, ProjectToolResource, type PageRuntimeSource, type ProjectBlueprintTreeData } from '@spark-appworks/spark-project-model'
 import {lowcodeDataSpaceLayout} from './lowcode-data-space-layout'
-import {DataSet,parseRuntimeDataSetPlanFile,type DataViewFilterTree} from '@spark-appworks/spark-data'
+import {DataSet,parseRuntimeDataSetPlanFile,type DataViewFilterTree,type FormalModelDescriptor,type RuntimeDataSetPlanFile} from '@spark-appworks/spark-data'
 import {readRuntimeDataSetPlan,runtimePlanResourceTableNames} from './runtime-data-set-plan-file'
 import {createWorkflowScenarioBindings} from '../resources/structured-config/workflow-definition/execution/runtime-bindings'
 import {LOWCODE_FILE_RESOURCE_REGISTRY} from '../resources/repository/file-resource-registry'
@@ -322,6 +323,94 @@ function configureMiniappTemplateViews(dataSet: DataSet, usage: 'catalog'|'insta
 /** 原生页明确选用已知应用工作 Plan，实例 guard 约束导航变更期间迟到的已派发读取。 */
 type NativeWorkingPlanSource = Readonly<{nodeId: string; routePath: string; assertCurrent: () => void}>
 
+/** 正式 Dataset 模型与发布捕获的绑定证明不再一致。 */
+export class RuntimeDataSetPlanModelBindingChangedError extends Error {
+ constructor(scenarioId: string) {
+  super(`PAGE_PUBLICATION_MODEL_BINDING_CHANGED: 场景 ${scenarioId} 的正式模型来源、主键或执行规则已变化，请重新发布`)
+ }
+}
+
+type RuntimeDataSetPlanModelBinding = Readonly<{
+ version?: 2
+ expectedSha256?: string
+ capture?: (sha256: string) => void
+}>
+
+function readExecutionSetting(row: Readonly<Record<string, unknown>>, name: string): unknown {
+ const key = Object.hasOwn(row, name) ? name : Object.keys(row).find(candidate => candidate.toLowerCase() === name.toLowerCase())
+ return key === undefined ? undefined : row[key]
+}
+
+function executionNumber(value: unknown, fallback: number | null): unknown {
+ if (value === undefined || value === null) return fallback
+ if (typeof value !== 'string' && typeof value !== 'number') return value
+ const numeric = Number(value)
+ return Number.isSafeInteger(numeric) ? numeric : value
+}
+
+/** 同一种 JSON 执行规则可由元数据服务返回对象或串。保留未解析的旧表达式原值。 */
+function executionRule(value: unknown): unknown {
+ if (value === undefined || value === null) return null
+ if (typeof value !== 'string') return ['json', value]
+ if (!value.trim()) return null
+ try {
+  const parsed = parseJsonValue(value)
+  return parsed === null || parsed === '' ? null : ['json', parsed]
+ } catch { return ['wire', value] }
+}
+
+function compareExecutionId(left: Readonly<{id: string}>, right: Readonly<{id: string}>): number {
+ return left.id === right.id ? 0 : left.id < right.id ? -1 : 1
+}
+
+/** 查询、关系和结构写入使用同一正式模型。字段说明、脱敏配置和个人授权仍按自身来源处理。 */
+function formalModelExecution(model: FormalModelDescriptor) {
+ const settings = (names: readonly string[]) => names.map(name => readExecutionSetting(model.raw, name))
+ return [model.businessMain, executionNumber(readExecutionSetting(model.raw, 'Distinct'), 0),
+  settings(['OutputType', 'ShortName', 'DbName', 'JoinType', 'parentField', 'topValue', 'hasChildField', 'selfType']),
+  settings(['Filter', 'JoinFilter', 'ForeignKeyFields']).map(executionRule),
+  [...(model.sourceInputBindings ?? [])].sort(compareExecutionId).map(binding => [binding.id, binding.name, binding.valueFunction]),
+  [...model.fields].sort(compareExecutionId).map(field => [field.id, field.name, field.canonicalName, field.type,
+   field.primaryKey, field.output, executionNumber(readExecutionSetting(field.raw, 'IsOutput'), null),
+   field.computed, field.order, field.orderType, field.allowAIAdd === true,
+   executionNumber(readExecutionSetting(field.raw, 'Group'), 0), readExecutionSetting(field.raw, 'Value'),
+   executionRule(readExecutionSetting(field.raw, 'ValueFun'))]),
+ ]
+}
+
+/** 无显式版本时保持既有摘要字节。版本 2 同时覆盖完整绑定模型可能参与的执行规则。 */
+async function runtimePlanModelBindingSha256(plan: RuntimeDataSetPlanFile, models: readonly FormalModelDescriptor[], version?: 2): Promise<string> {
+ const byId = new Map(models.map(model => [model.id, model]))
+ const plannedNames = new Map(plan.models.map(model => [model.id, model.metaName]))
+ if (byId.size !== models.length || models.length !== plan.models.length || plannedNames.size !== plan.models.length) {
+  throw new Error('PAGE_PUBLICATION_MODEL_BINDING: 正式模型集合不完整或身份重复')
+ }
+ const bindings = [...plannedNames.keys()].sort().map(id => {
+  const model = byId.get(id)
+  if (!model || model.metaName !== plannedNames.get(id)) throw new Error(`PAGE_PUBLICATION_MODEL_BINDING: 正式模型身份不一致 ${id}`)
+  const identity = [model.id, model.metaName, model.sourceType, model.sourceId, model.sourceName, model.primaryKey]
+  return version === 2 ? [...identity, formalModelExecution(model)] : identity
+ })
+ const wire = version === 2 ? JSON.stringify(['spark-runtime-plan-model-binding-v2', plan.scenarioId, bindings],
+  (_key, node: unknown) => isRecord(node) ? Object.fromEntries(Object.keys(node).sort().map(key => [key, node[key]])) : node)
+  : JSON.stringify(['spark-runtime-plan-model-binding-v1', plan.scenarioId, bindings])
+ const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(wire))
+ return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('')
+}
+
+/** 读取工作 Plan 或旧版发布引用，所有读取经文件 DataView 并限本次执行域。 */
+async function readWorkingDataSetPlan(scenarioId: string, assertCurrent: () => void): Promise<string> {
+ const dataSet = DataSet.fromJson({scenarioId, tables: {}})
+ try {
+  const text = await readRuntimeDataSetPlan({scenarioId, dataSet, assertCurrent})
+  assertCurrent()
+  if (text === null) throw new Error('DATASET_PLAN_FILE_MISSING: 后端独立 Dataset 文件不存在')
+  return text
+ } finally {
+  dataSet.destroy()
+ }
+}
+
 /** PageRuntime 场景装配入口：身份变化或模型关系装配不完整即失败并销毁；诊断修复仍走设计会话。 */
 export async function loadLowcodeRuntimeScenario(command: Readonly<{
  projectId: string
@@ -329,7 +418,7 @@ export async function loadLowcodeRuntimeScenario(command: Readonly<{
  source?: PageRuntimeSource
  workingSource?: NativeWorkingPlanSource
  pagedata?: Readonly<{scenarioId: string; version: number; fileName: string; sha256: string; sourceRevision: string; text: string}>
- dataset?: Readonly<{scenarioId: string; fileName: string; sha256: string; sourceRevision: string}>
+ dataset?: Readonly<{scenarioId: string; fileName: string; sha256: string; sourceRevision: string; modelBindingSha256?: string; modelBindingVersion?: 2; text?: string}>
  getPage?:ApiModelRuleHost['getPage']
 }>): Promise<DataSet> {
  const { projectId, scenarioId } = command
@@ -371,11 +460,8 @@ export async function loadLowcodeRuntimeScenario(command: Readonly<{
   assertCurrent()
   await verifyLowcodeNativeApplicationPlan({...expected, assertCurrent})
   assertCurrent()
-  const fileDataSet = DataSet.fromJson({scenarioId, tables: {}})
-  const text = await readRuntimeDataSetPlan({scenarioId, dataSet: fileDataSet, assertCurrent})
-   .finally(() => fileDataSet.destroy())
+  const text = await readWorkingDataSetPlan(scenarioId, assertCurrent)
   assertCurrent()
-  if (text === null) throw new Error('DATASET_PLAN_FILE_MISSING: 后端独立 Dataset 文件不存在')
   const plan = parseRuntimeDataSetPlanFile(text, scenarioId)
   if (plan.models.length !== expected.models.length
     || !expected.models.every(model => plan.models.some(actual => actual.id === model.id && actual.metaName === model.name))) {
@@ -402,14 +488,12 @@ export async function loadLowcodeRuntimeScenario(command: Readonly<{
  const assertCurrent = execution.assertCurrent
  assertCurrent()
  if (command.dataset) {
-  if (command.dataset.scenarioId !== scenarioId || command.dataset.fileName !== `${scenarioId}.dataset.json`) {
+  if (command.dataset.scenarioId !== scenarioId || command.dataset.fileName !== `${scenarioId}.dataset.json`
+   || (command.dataset.modelBindingVersion !== undefined && command.dataset.modelBindingSha256 === undefined)
+   || (command.dataset.text !== undefined && command.dataset.modelBindingVersion !== 2)) {
    throw new Error('PAGE_PUBLICATION_MANIFEST_CONFLICT: Dataset Plan 身份不一致')
   }
-  const fileDataSet = DataSet.fromJson({scenarioId, tables: {}})
-  const text = await readRuntimeDataSetPlan({scenarioId, dataSet: fileDataSet, assertCurrent})
-   .finally(() => fileDataSet.destroy())
-  assertCurrent()
-  if (text === null) throw new Error('DATASET_PLAN_FILE_MISSING: 后端独立 Dataset 文件不存在')
+  const text = command.dataset.text ?? await readWorkingDataSetPlan(scenarioId, assertCurrent)
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
   assertCurrent()
   const sha256 = [...new Uint8Array(bytes)].map(value => value.toString(16).padStart(2, '0')).join('')
@@ -419,6 +503,8 @@ export async function loadLowcodeRuntimeScenario(command: Readonly<{
    throw new Error('PAGE_PUBLICATION_DATASET_PROOF_CONFLICT: Dataset contentHash 不匹配')
   }
   return assembleLowcodeRuntimeDataSetPlan({projectId, scenarioId, text, assertCurrent,
+   ...(command.dataset.modelBindingSha256 === undefined ? {} : {modelBinding: {expectedSha256: command.dataset.modelBindingSha256,
+    ...(command.dataset.modelBindingVersion === undefined ? {} : {version: command.dataset.modelBindingVersion})}}),
    ...(command.getPage?{getPage:command.getPage}:{})})
  }
  const text = command.pagedata?.text
@@ -435,6 +521,7 @@ export async function assembleLowcodeRuntimeDataSetPlan(input: Readonly<{
  scenarioId: string
  text: string
  assertCurrent: () => void
+ modelBinding?: RuntimeDataSetPlanModelBinding
  configureViews?: (dataSet: DataSet) => void
  getPage?: ApiModelRuleHost['getPage']
 }>): Promise<DataSet> {
@@ -466,6 +553,11 @@ export async function assembleLowcodeRuntimeDataSetPlan(input: Readonly<{
   dataSpace.design.readModelBatch({...formalInput, metaNames: [...new Set(plan.models.map(model => model.metaName))]}),
  ])
  input.assertCurrent()
+ const modelBindingSha256 = input.modelBinding && await runtimePlanModelBindingSha256(plan, models, input.modelBinding.version)
+ input.assertCurrent()
+ if (input.modelBinding?.expectedSha256 !== undefined && input.modelBinding.expectedSha256 !== modelBindingSha256) {
+  throw new RuntimeDataSetPlanModelBindingChangedError(input.scenarioId)
+ }
  const result = new LowcodeDataSpaceAssembler(dataSpace.runtime, lowcodeHttp).assembleRuntimePlan({plan, space, models,
   ...resourceOwners, ...(input.configureViews ? {configureViews: input.configureViews} : {})})
  try {
@@ -473,6 +565,7 @@ export async function assembleLowcodeRuntimeDataSetPlan(input: Readonly<{
   registerNavigationHostModelRules(result.dataSet)
   registerDimensionSourceModelRules(result.dataSet)
   input.assertCurrent()
+  if (modelBindingSha256 !== undefined) input.modelBinding?.capture?.(modelBindingSha256)
   return result.dataSet
  } catch (error) {
   result.dataSet.destroy()

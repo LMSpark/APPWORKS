@@ -101,6 +101,15 @@
         },
         "sourceRevision": {
           "type": "string"
+        },
+        "modelBindingSha256": {
+          "type": "string"
+        },
+        "modelBindingVersion": {
+          "const": 2
+        },
+        "text": {
+          "type": "string"
         }
       },
       "required": [
@@ -274,7 +283,10 @@
               }
             },
             "schemaVersion": {
-              "const": 2
+              "enum": [
+                2,
+                3
+              ]
             },
             "pagedata": false,
             "dataset": {
@@ -570,6 +582,9 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "scenarioInputText": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -804,7 +819,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T02:33:07.834Z",
+  "generatedAt": "2026-12-06T08:27:43.749Z",
   "models": {
     "RuntimeScenarioLoadCommand": {
       "name": "RuntimeScenarioLoadCommand",
@@ -904,11 +919,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    scenarioId: string;\n    fileName: string;\n    sha256: string;\n    sourceRevision: string;\n}>",
+        "declarationTypeText": "Readonly<{\n    scenarioId: string;\n    fileName: string;\n    sha256: string;\n    sourceRevision: string;\n    /** Available when the release also fixes the formal model binding. */\n    modelBindingSha256?: string;\n    modelBindingVersion?: 2;\n    /** Version 3 reads the original Plan from the published manifest. */\n    text?: string;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    scenarioId: string;\n    fileName: string;\n    sha256: string;\n    sourceRevision: string;\n}>",
+            "typeText": "Readonly<{\n    scenarioId: string;\n    fileName: string;\n    sha256: string;\n    sourceRevision: string;\n    /** Available when the release also fixes the formal model binding. */\n    modelBindingSha256?: string;\n    modelBindingVersion?: 2;\n    /** Version 3 reads the original Plan from the published manifest. */\n    text?: string;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -931,6 +946,23 @@
             },
             {
               "name": "sourceRevision",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "modelBindingSha256",
+              "jsdoc": "Available when the release also fixes the formal model binding.",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "modelBindingVersion",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "text",
+              "jsdoc": "Version 3 reads the original Plan from the published manifest.",
               "readable": true,
               "writable": false
             }
@@ -982,7 +1014,7 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "RuntimePagePublicationManifestCommon & Readonly<{\n    schemaVersion: 1;\n    pagedata: readonly RuntimePagePublicationPagedata[];\n    dataset?: never;\n} | {\n    schemaVersion: 2;\n    dataset: readonly RuntimePagePublicationDataset[];\n    pagedata?: never;\n}>",
+        "declarationTypeText": "RuntimePagePublicationManifestCommon & Readonly<{\n    schemaVersion: 1;\n    pagedata: readonly RuntimePagePublicationPagedata[];\n    dataset?: never;\n} | {\n    schemaVersion: 2 | 3;\n    dataset: readonly RuntimePagePublicationDataset[];\n    pagedata?: never;\n}>",
         "declarationRelations": [
           {
             "kind": "intersection",
@@ -991,7 +1023,7 @@
           },
           {
             "kind": "intersection",
-            "typeText": "Readonly<{\n    schemaVersion: 1;\n    pagedata: readonly RuntimePagePublicationPagedata[];\n    dataset?: never;\n} | {\n    schemaVersion: 2;\n    dataset: readonly RuntimePagePublicationDataset[];\n    pagedata?: never;\n}>",
+            "typeText": "Readonly<{\n    schemaVersion: 1;\n    pagedata: readonly RuntimePagePublicationPagedata[];\n    dataset?: never;\n} | {\n    schemaVersion: 2 | 3;\n    dataset: readonly RuntimePagePublicationDataset[];\n    pagedata?: never;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -1278,11 +1310,11 @@
       "jsdoc": "实例池依赖：页面渲染组件、工具文件读取、场景装配、当前导航树与路由刷新。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 渲染页面调用实例的组件，接收 pageRuntime 与 routeSnapshot。 */\n    pageComponent: Component;\n    /** 读取页面工具文件；未注入时页面加载显式失败。 */\n    readPageFile: PageFileReader | undefined;\n    /** One scoped read session for the complete tool. Results correspond to the input order. */\n    readPageFiles?: (commands: ReadonlyArray<Parameters<PageFileReader>[0]>) => Promise<readonly string[]>;\n    resolvePagePublication?: (command: Readonly<{\n        projectId: string;\n        pageId: string;\n        nodeId?: string;\n        scenarioIds: readonly string[];\n    }>) => Promise<RuntimePagePublicationResolution | undefined>;\n    resolvePageNavigationReceipt?: (command: Readonly<{\n        projectId: string;\n        pageId: string;\n        nodeId: string;\n        mainScenarioId?: string;\n        scenarioIds: readonly string[];\n    }>) => Promise<RuntimePageNavigationReceipt>;\n    /** Reads the active route so retained tabs reject a route/call scope that is no longer current. */\n    readCurrentRoute?: () => RouteLocationNormalizedLoaded;\n    /** 已提交的应用授权投影，独立于平台或公开导航的当前展示。 */\n    readApplicationNavTree?: () => RuntimeNavigation | null;\n    preparePageCall?: (route: RouteLocationNormalizedLoaded) => Readonly<{\n        scenarioInputs: NonNullable<PageRuntimeOptions['scenarioInputs']>;\n        assertCurrent(): void;\n        createHost?: (runtime: PageRuntime) => Readonly<{\n            runtime: PageRuntime;\n            assertCurrent(): void;\n            invoke(name: string, input: unknown, signal: AbortSignal): unknown;\n        }>;\n    }> | undefined;\n    /** 装配页面调用所需场景；未注入时场景加载显式失败。 */\n    loadScenario: ((command: RuntimeScenarioLoadCommand) => Promise<DataSet>) | undefined;\n    /** 读取当前导航树，用于校验蓝图工具绑定是否已改变。 */\n    readNavTree: () => RuntimeNavigation | null;\n    /** 刷新路由与导航，页面 reload 前调用。 */\n    refreshRoutes: () => Promise<unknown>;\n}>",
+        "declarationTypeText": "Readonly<{\n    /** 渲染页面调用实例的组件，接收 pageRuntime 与 routeSnapshot。 */\n    pageComponent: Component;\n    /** 读取页面工具文件；未注入时页面加载显式失败。 */\n    readPageFile: PageFileReader | undefined;\n    /** One scoped read session for the complete tool. Results correspond to the input order. */\n    readPageFiles?: (commands: ReadonlyArray<Parameters<PageFileReader>[0]>) => Promise<readonly string[]>;\n    resolvePagePublication?: (command: Readonly<{\n        projectId: string;\n        pageId: string;\n        nodeId?: string;\n        scenarioIds: readonly string[];\n    }>) => Promise<RuntimePagePublicationResolution | undefined>;\n    resolvePageNavigationReceipt?: (command: Readonly<{\n        projectId: string;\n        pageId: string;\n        nodeId: string;\n        mainScenarioId?: string;\n        scenarioIds: readonly string[];\n        scenarioInputText?: string;\n    }>) => Promise<RuntimePageNavigationReceipt>;\n    /** Reads the active route so retained tabs reject a route/call scope that is no longer current. */\n    readCurrentRoute?: () => RouteLocationNormalizedLoaded;\n    /** 已提交的应用授权投影，独立于平台或公开导航的当前展示。 */\n    readApplicationNavTree?: () => RuntimeNavigation | null;\n    preparePageCall?: (route: RouteLocationNormalizedLoaded) => Readonly<{\n        scenarioInputs: NonNullable<PageRuntimeOptions['scenarioInputs']>;\n        assertCurrent(): void;\n        createHost?: (runtime: PageRuntime) => Readonly<{\n            runtime: PageRuntime;\n            assertCurrent(): void;\n            invoke(name: string, input: unknown, signal: AbortSignal): unknown;\n        }>;\n    }> | undefined;\n    /** 装配页面调用所需场景；未注入时场景加载显式失败。 */\n    loadScenario: ((command: RuntimeScenarioLoadCommand) => Promise<DataSet>) | undefined;\n    /** 读取当前导航树，用于校验蓝图工具绑定是否已改变。 */\n    readNavTree: () => RuntimeNavigation | null;\n    /** 刷新路由与导航，页面 reload 前调用。 */\n    refreshRoutes: () => Promise<unknown>;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    /** 渲染页面调用实例的组件，接收 pageRuntime 与 routeSnapshot。 */\n    pageComponent: Component;\n    /** 读取页面工具文件；未注入时页面加载显式失败。 */\n    readPageFile: PageFileReader | undefined;\n    /** One scoped read session for the complete tool. Results correspond to the input order. */\n    readPageFiles?: (commands: ReadonlyArray<Parameters<PageFileReader>[0]>) => Promise<readonly string[]>;\n    resolvePagePublication?: (command: Readonly<{\n        projectId: string;\n        pageId: string;\n        nodeId?: string;\n        scenarioIds: readonly string[];\n    }>) => Promise<RuntimePagePublicationResolution | undefined>;\n    resolvePageNavigationReceipt?: (command: Readonly<{\n        projectId: string;\n        pageId: string;\n        nodeId: string;\n        mainScenarioId?: string;\n        scenarioIds: readonly string[];\n    }>) => Promise<RuntimePageNavigationReceipt>;\n    /** Reads the active route so retained tabs reject a route/call scope that is no longer current. */\n    readCurrentRoute?: () => RouteLocationNormalizedLoaded;\n    /** 已提交的应用授权投影，独立于平台或公开导航的当前展示。 */\n    readApplicationNavTree?: () => RuntimeNavigation | null;\n    preparePageCall?: (route: RouteLocationNormalizedLoaded) => Readonly<{\n        scenarioInputs: NonNullable<PageRuntimeOptions['scenarioInputs']>;\n        assertCurrent(): void;\n        createHost?: (runtime: PageRuntime) => Readonly<{\n            runtime: PageRuntime;\n            assertCurrent(): void;\n            invoke(name: string, input: unknown, signal: AbortSignal): unknown;\n        }>;\n    }> | undefined;\n    /** 装配页面调用所需场景；未注入时场景加载显式失败。 */\n    loadScenario: ((command: RuntimeScenarioLoadCommand) => Promise<DataSet>) | undefined;\n    /** 读取当前导航树，用于校验蓝图工具绑定是否已改变。 */\n    readNavTree: () => RuntimeNavigation | null;\n    /** 刷新路由与导航，页面 reload 前调用。 */\n    refreshRoutes: () => Promise<unknown>;\n}>",
+            "typeText": "Readonly<{\n    /** 渲染页面调用实例的组件，接收 pageRuntime 与 routeSnapshot。 */\n    pageComponent: Component;\n    /** 读取页面工具文件；未注入时页面加载显式失败。 */\n    readPageFile: PageFileReader | undefined;\n    /** One scoped read session for the complete tool. Results correspond to the input order. */\n    readPageFiles?: (commands: ReadonlyArray<Parameters<PageFileReader>[0]>) => Promise<readonly string[]>;\n    resolvePagePublication?: (command: Readonly<{\n        projectId: string;\n        pageId: string;\n        nodeId?: string;\n        scenarioIds: readonly string[];\n    }>) => Promise<RuntimePagePublicationResolution | undefined>;\n    resolvePageNavigationReceipt?: (command: Readonly<{\n        projectId: string;\n        pageId: string;\n        nodeId: string;\n        mainScenarioId?: string;\n        scenarioIds: readonly string[];\n        scenarioInputText?: string;\n    }>) => Promise<RuntimePageNavigationReceipt>;\n    /** Reads the active route so retained tabs reject a route/call scope that is no longer current. */\n    readCurrentRoute?: () => RouteLocationNormalizedLoaded;\n    /** 已提交的应用授权投影，独立于平台或公开导航的当前展示。 */\n    readApplicationNavTree?: () => RuntimeNavigation | null;\n    preparePageCall?: (route: RouteLocationNormalizedLoaded) => Readonly<{\n        scenarioInputs: NonNullable<PageRuntimeOptions['scenarioInputs']>;\n        assertCurrent(): void;\n        createHost?: (runtime: PageRuntime) => Readonly<{\n            runtime: PageRuntime;\n            assertCurrent(): void;\n            invoke(name: string, input: unknown, signal: AbortSignal): unknown;\n        }>;\n    }> | undefined;\n    /** 装配页面调用所需场景；未注入时场景加载显式失败。 */\n    loadScenario: ((command: RuntimeScenarioLoadCommand) => Promise<DataSet>) | undefined;\n    /** 读取当前导航树，用于校验蓝图工具绑定是否已改变。 */\n    readNavTree: () => RuntimeNavigation | null;\n    /** 刷新路由与导航，页面 reload 前调用。 */\n    refreshRoutes: () => Promise<unknown>;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -1377,7 +1409,7 @@
                     "typeArguments": [
                       {
                         "type": "unknown",
-                        "name": "{\n        projectId: string;\n        pageId: string;\n        nodeId: string;\n        mainScenarioId?: string;\n        scenarioIds: readonly string[];\n    }"
+                        "name": "{\n        projectId: string;\n        pageId: string;\n        nodeId: string;\n        mainScenarioId?: string;\n        scenarioIds: readonly string[];\n        scenarioInputText?: string;\n    }"
                       }
                     ]
                   }

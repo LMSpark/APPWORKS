@@ -14977,11 +14977,12 @@
         "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
         "packageName": "app",
         "modulePath": "platform-adapters/data-space/lowcode-data-space-runtime",
-        "jsdoc": "@module app:lowcode/data-space/lowcode-data-space-runtime\n职责：读取场景绑定的正式模型与关系后装配独立运行空间。边界：应用身份由既有请求 scope 提供，异步返回检查调用代次；AI 可用此入口实现 PageRuntime 的 loadScenario。",
+        "jsdoc": "@module app:lowcode/data-space/runtime\n职责：读取场景绑定的正式模型与关系后装配独立运行空间。边界：应用身份由既有请求 scope 提供，异步返回检查调用代次；AI 可用此入口实现 PageRuntime 的 loadScenario。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
           "LoadScenarioDataSetInput",
-          "AssembleLowcodeRuntimeScenarioInput"
+          "AssembleLowcodeRuntimeScenarioInput",
+          "RuntimeDataSetPlanModelBindingChangedError"
         ]
       }
     },
@@ -16162,6 +16163,7 @@
           "PageToolPublicationScenarioSource",
           "PageToolPublicationPagedataSnapshot",
           "PageToolPublicationDatasetSnapshot",
+          "PageToolPublicationCall",
           "PageToolPublicationManifest",
           "PageToolPublication"
         ]
@@ -34318,6 +34320,10 @@
       "sourcePath": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "file": "files/src/platform-adapters/page-delivery/page-tool-publication.ts.json"
     },
+    "PageToolPublicationCall": {
+      "sourcePath": "src/platform-adapters/page-delivery/page-tool-publication.ts",
+      "file": "files/src/platform-adapters/page-delivery/page-tool-publication.ts.json"
+    },
     "PageToolPublicationDatasetSnapshot": {
       "sourcePath": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "file": "files/src/platform-adapters/page-delivery/page-tool-publication.ts.json"
@@ -35721,6 +35727,10 @@
     "RuntimeDataSetPlanModel": {
       "sourcePath": "packages/spark-data/src/runtime-data-set-plan/types.ts",
       "file": "files/packages/spark-data/src/runtime-data-set-plan/types.ts.json"
+    },
+    "RuntimeDataSetPlanModelBindingChangedError": {
+      "sourcePath": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
+      "file": "files/src/platform-adapters/data-space/lowcode-data-space-runtime.ts.json"
     },
     "RuntimeDataSetPlanModelField": {
       "sourcePath": "packages/spark-data/src/runtime-data-set-plan/types.ts",

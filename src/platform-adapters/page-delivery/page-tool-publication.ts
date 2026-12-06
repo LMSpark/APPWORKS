@@ -48,22 +48,37 @@ export type PageToolPublicationPagedataSnapshot = Readonly<{
   sourceRevision: string
   text: string
 }>
-export type PageToolPublicationDatasetSnapshot = Readonly<{
+type DatasetModelBindingProof = Readonly<{
+  modelBindingSha256?: string
+  modelBindingVersion?: 2
+}>
+export type PageToolPublicationDatasetSnapshot = DatasetModelBindingProof & Readonly<{
   scenarioId: string
   fileName: string
   sha256: string
   sourceRevision: string
+  /** 第三版清单固定发布时的 Plan 原文，第二版仅引用工作文件。 */
+  text?: string
+}>
+/** 独立版本的调用证明。清单摘要同时绑定此证明及场景清单。 */
+export type PageToolPublicationCall = Readonly<{
+  version: 1
+  projectId: string
+  nodeId: string
+  mainScenarioId: string | null
+  navigationSha256: string
 }>
 type PageToolPublicationManifestCommon = Readonly<{
   format: 'spark-page-tool-publication'
   pageId: string
   scenarioIds: readonly string[]
+  call?: PageToolPublicationCall
   sourceRevision: string
   files: ReadonlyArray<Readonly<{fileName: PageToolPublicationFileSource['fileName']; version: number; sha256: string}>>
 }>
 export type PageToolPublicationManifest = PageToolPublicationManifestCommon & Readonly<
   {schemaVersion: 1; pagedata: readonly PageToolPublicationPagedataSnapshot[]; dataset?: never}
-  | {schemaVersion: 2; dataset: readonly PageToolPublicationDatasetSnapshot[]; pagedata?: never}
+  | {schemaVersion: 2 | 3; dataset: readonly PageToolPublicationDatasetSnapshot[]; pagedata?: never}
 >
 const active = new Set<string>()
 const validState = (value: unknown): value is Progress => value === 'pending' || value === 'confirmed'
@@ -72,14 +87,48 @@ const TOOL_FILES = ['rule.json', 'script.js', 'style.css'] as const
 const digestPattern = /^[a-f0-9]{64}$/
 const identity = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value === value.trim()
 
+function readDatasetModelBinding(hash: unknown, version: unknown): DatasetModelBindingProof {
+  if (hash !== undefined && (typeof hash !== 'string' || !digestPattern.test(hash))) {
+    throw Error('发布 manifest Dataset 模型绑定摘要无效')
+  }
+  if (version !== undefined && (version !== 2 || hash === undefined)) throw Error('发布 manifest Dataset 模型绑定证明版本无效')
+  return {...(hash === undefined ? {} : {modelBindingSha256: hash}),
+    ...(version === undefined ? {} : {modelBindingVersion: version})}
+}
+
+function validateDatasetModelBindings(dataset: readonly PageToolPublicationDatasetSnapshot[]): void {
+  const covered = dataset.filter(item => item.modelBindingSha256 !== undefined).length
+  if (covered !== 0 && covered !== dataset.length) throw Error('发布 manifest Dataset 模型绑定证明不完整')
+  if (new Set(dataset.map(item => item.modelBindingVersion)).size > 1) throw Error('发布 manifest Dataset 模型绑定证明版本不一致')
+}
+
+function assertDatasetPlanSnapshot(dataset: readonly PageToolPublicationDatasetSnapshot[], call: PageToolPublicationCall | undefined): void {
+  if (!call || !dataset.length || dataset.some(item => item.text === undefined || item.modelBindingVersion !== 2)) {
+    throw Error('发布 manifest 缺少 Dataset 原文、正式执行证明或原蓝图调用证明')
+  }
+}
+
 async function sha256(text: string): Promise<string> {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
+/** 活动文件 owner 若仍持有原尝试，以原编号和文件名核该次实际状态。 */
+function publicationCall(value: unknown, scenarioIds: readonly string[]): PageToolPublicationCall | undefined {
+  if (value === undefined) return undefined
+  if (!isRecord(value) || value['version'] !== 1 || !identity(value['projectId']) || !identity(value['nodeId'])
+    || (value['mainScenarioId'] !== null && (!identity(value['mainScenarioId']) || value['mainScenarioId'] !== scenarioIds[0]))
+    || typeof value['navigationSha256'] !== 'string' || !digestPattern.test(value['navigationSha256'])) {
+    throw Error('发布 manifest 原蓝图调用证明无效')
+  }
+  return Object.freeze({version: 1, projectId: value['projectId'], nodeId: value['nodeId'],
+    mainScenarioId: value['mainScenarioId'], navigationSha256: value['navigationSha256']})
+}
+
 function stableManifestSource(input: Readonly<{
   pageId: string
   scenarioIds: readonly string[]
+  call?: PageToolPublicationCall
   files: PageToolPublicationManifest['files']
   pagedata?: readonly PageToolPublicationPagedataSnapshot[]
   dataset?: readonly PageToolPublicationDatasetSnapshot[]
@@ -87,6 +136,7 @@ function stableManifestSource(input: Readonly<{
   return JSON.stringify({
     pageId: input.pageId,
     scenarioIds: [...input.scenarioIds],
+    ...(input.call === undefined ? {} : {call: input.call}),
     files: input.files.map(file => ({fileName: file.fileName, version: file.version, sha256: file.sha256})),
     ...(input.pagedata === undefined ? {} : {pagedata: input.pagedata.map(item => ({
       scenarioId: item.scenarioId, version: item.version, fileName: item.fileName,
@@ -95,6 +145,9 @@ function stableManifestSource(input: Readonly<{
     ...(input.dataset === undefined ? {} : {dataset: input.dataset.map(item => ({
       scenarioId: item.scenarioId, fileName: item.fileName,
       sha256: item.sha256, sourceRevision: item.sourceRevision,
+      ...(item.modelBindingSha256 === undefined ? {} : {modelBindingSha256: item.modelBindingSha256}),
+      ...(item.modelBindingVersion === undefined ? {} : {modelBindingVersion: item.modelBindingVersion}),
+      ...(item.text === undefined ? {} : {text: item.text}),
     }))}),
   })
 }
@@ -104,6 +157,7 @@ export async function createPageToolPublicationManifest(input: Readonly<{
   pageId: string
   files: readonly PageToolPublicationFileSource[]
   pagedata: readonly PageToolPublicationScenarioSource[]
+  call?: PageToolPublicationCall
 }>): Promise<PageToolPublicationManifest> {
   if (!identity(input.pageId)) throw Error('发布 manifest 缺少有效 pageId')
   const includedFileNames = new Set<string>(), files: Array<PageToolPublicationManifest['files'][number]> = []
@@ -130,19 +184,22 @@ export async function createPageToolPublicationManifest(input: Readonly<{
   }
   const stable = [...pagedata].sort((left, right) => left.scenarioId.localeCompare(right.scenarioId))
   const sortedFiles = [...files].sort((left, right) => TOOL_FILES.indexOf(left.fileName) - TOOL_FILES.indexOf(right.fileName))
+  const call = publicationCall(input.call, scenarioIds)
   const manifest = {
-    pageId: input.pageId, scenarioIds: [...scenarioIds],
+    pageId: input.pageId, scenarioIds: [...scenarioIds], ...(call === undefined ? {} : {call}),
     files: sortedFiles, pagedata: stable,
   }
   const sourceRevision = await sha256(stableManifestSource(manifest))
   return Object.freeze({...manifest, format: 'spark-page-tool-publication' as const, schemaVersion: 1 as const, sourceRevision})
 }
 
-/** Build a v2 publication proof from a backend-owned independent Dataset Plan without creating Dataset versions. */
+/** 从后端确认的独立 Plan 生成发布证明。新发布保留原文，恢复原提交时采用当时的格式。 */
 export async function createPageToolDatasetPublicationManifest(input: Readonly<{
   pageId: string
   files: readonly PageToolPublicationFileSource[]
-  dataset: ReadonlyArray<Readonly<{scenarioId: string; sourceRevision: string; text: string}>>
+  dataset: ReadonlyArray<DatasetModelBindingProof & Readonly<{scenarioId: string; sourceRevision: string; text: string}>>
+  call?: PageToolPublicationCall
+  snapshotPlan?: true
 }>): Promise<PageToolPublicationManifest> {
   if (!identity(input.pageId)) throw Error('发布 manifest 缺少有效 pageId')
   const includedFileNames = new Set<string>(), files: Array<PageToolPublicationManifest['files'][number]> = []
@@ -160,24 +217,30 @@ export async function createPageToolDatasetPublicationManifest(input: Readonly<{
     if (!identity(source.scenarioId) || !identity(source.sourceRevision) || seen.has(source.scenarioId)) {
       throw Error('发布 manifest Dataset proof 身份无效')
     }
-    parseRuntimeDataSetPlan(source.text, source.scenarioId)
+    const plan = parseRuntimeDataSetPlan(source.text, source.scenarioId)
+    if (input.snapshotPlan && plan.contentHash !== source.sourceRevision) throw Error('发布 manifest Dataset contentHash 不一致')
     seen.add(source.scenarioId)
     scenarioIds.push(source.scenarioId)
     dataset.push(Object.freeze({scenarioId: source.scenarioId, fileName: `${source.scenarioId}.dataset.json`,
-      sha256: await sha256(source.text), sourceRevision: source.sourceRevision}))
+      sha256: await sha256(source.text), sourceRevision: source.sourceRevision,
+      ...readDatasetModelBinding(source.modelBindingSha256, source.modelBindingVersion),
+      ...(input.snapshotPlan ? {text: source.text} : {})}))
   }
+  validateDatasetModelBindings(dataset)
   const stable = [...dataset].sort((left, right) => left.scenarioId.localeCompare(right.scenarioId))
   const sortedFiles = [...files].sort((left, right) => TOOL_FILES.indexOf(left.fileName) - TOOL_FILES.indexOf(right.fileName))
-  const manifest = {pageId: input.pageId, scenarioIds: [...scenarioIds], files: sortedFiles, dataset: stable}
+  const call = publicationCall(input.call, scenarioIds)
+  if (input.snapshotPlan) assertDatasetPlanSnapshot(dataset, call)
+  const manifest = {pageId: input.pageId, scenarioIds: [...scenarioIds], ...(call === undefined ? {} : {call}), files: sortedFiles, dataset: stable}
   const sourceRevision = await sha256(stableManifestSource(manifest))
-  return Object.freeze({...manifest, format: 'spark-page-tool-publication' as const, schemaVersion: 2 as const, sourceRevision})
+  return Object.freeze({...manifest, format: 'spark-page-tool-publication', schemaVersion: input.snapshotPlan ? 3 : 2, sourceRevision})
 }
 
 /** Parses and verifies the complete manifest contract without accepting additional ambiguity. */
 export async function parsePageToolPublicationManifest(text: string): Promise<PageToolPublicationManifest> {
   const value: unknown = JSON.parse(text)
   if (!isRecord(value) || value['format'] !== 'spark-page-tool-publication'
-    || value['schemaVersion'] !== 1 && value['schemaVersion'] !== 2
+    || (value['schemaVersion'] !== 1 && value['schemaVersion'] !== 2 && value['schemaVersion'] !== 3)
     || !identity(value['pageId']) || !digestPattern.test(String(value['sourceRevision']))
     || !Array.isArray(value['scenarioIds']) || !Array.isArray(value['files'])) {
     throw Error('发布 manifest 格式无效')
@@ -186,6 +249,8 @@ export async function parsePageToolPublicationManifest(text: string): Promise<Pa
   if (scenarioIds.some(id => !identity(id)) || new Set(scenarioIds).size !== scenarioIds.length) {
     throw Error('发布 manifest 场景集合无效')
   }
+  const call = publicationCall(value['call'], scenarioIds)
+  const scope = call === undefined ? {} : {call}
   const rawFiles = value['files']
   const files: Array<PageToolPublicationManifest['files'][number]> = []
   for (const item of rawFiles) {
@@ -218,7 +283,7 @@ export async function parsePageToolPublicationManifest(text: string): Promise<Pa
     }
     if (pagedata.length !== scenarioIds.length) throw Error('发布 manifest pagedata 快照不完整')
     const parsed: PageToolPublicationManifest = {
-      format: 'spark-page-tool-publication', schemaVersion: 1, pageId: value['pageId'], scenarioIds,
+      format: 'spark-page-tool-publication', schemaVersion: 1, pageId: value['pageId'], scenarioIds, ...scope,
       sourceRevision: String(value['sourceRevision']), files, pagedata,
     }
     if (await sha256(stableManifestSource(parsed)) !== parsed.sourceRevision) throw Error('发布 manifest sourceRevision 不一致')
@@ -228,16 +293,29 @@ export async function parsePageToolPublicationManifest(text: string): Promise<Pa
   const dataset: PageToolPublicationDatasetSnapshot[] = []
   for (const item of value['dataset']) {
     if (!isRecord(item) || !identity(item['scenarioId']) || item['fileName'] !== `${item['scenarioId']}.dataset.json`
-      || !digestPattern.test(String(item['sha256'])) || !identity(item['sourceRevision']) || item['text'] !== undefined
+      || !digestPattern.test(String(item['sha256'])) || !identity(item['sourceRevision'])
       || dataset.some(snapshot => snapshot.scenarioId === item['scenarioId']) || !scenarioIds.includes(item['scenarioId'])) {
       throw Error('发布 manifest Dataset proof 无效')
     }
-    dataset.push({scenarioId: item['scenarioId'], fileName: String(item['fileName']),
-      sha256: String(item['sha256']), sourceRevision: item['sourceRevision']})
+    const planText = item['text']
+    if (value['schemaVersion'] === 3) {
+      if (typeof planText !== 'string' || await sha256(planText) !== item['sha256']) {
+        throw Error('发布 manifest Dataset 原文 sha256 不一致')
+      }
+      if (parseRuntimeDataSetPlan(planText, item['scenarioId']).contentHash !== item['sourceRevision']) {
+        throw Error('发布 manifest Dataset contentHash 不一致')
+      }
+    } else if (planText !== undefined) throw Error('发布 manifest 第二版 Dataset proof 不含原文')
+    dataset.push(Object.freeze({scenarioId: item['scenarioId'], fileName: String(item['fileName']),
+      sha256: String(item['sha256']), sourceRevision: item['sourceRevision'],
+      ...readDatasetModelBinding(item['modelBindingSha256'], item['modelBindingVersion']),
+      ...(planText === undefined ? {} : {text: planText})}))
   }
   if (dataset.length !== scenarioIds.length) throw Error('发布 manifest Dataset proof 不完整')
+  validateDatasetModelBindings(dataset)
+  if (value['schemaVersion'] === 3) assertDatasetPlanSnapshot(dataset, call)
   const parsed: PageToolPublicationManifest = {
-    format: 'spark-page-tool-publication', schemaVersion: 2, pageId: value['pageId'], scenarioIds,
+    format: 'spark-page-tool-publication', schemaVersion: value['schemaVersion'], pageId: value['pageId'], scenarioIds, ...scope,
     sourceRevision: String(value['sourceRevision']), files, dataset,
   }
   if (await sha256(stableManifestSource(parsed)) !== parsed.sourceRevision) throw Error('发布 manifest sourceRevision 不一致')

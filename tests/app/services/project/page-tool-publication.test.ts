@@ -50,7 +50,7 @@ describe('browser publication recovery', () => {
       source:{dataSetId:'orders',exportedFrom:'data-space-design',graphFile:'orders.json'},
       inputParams:[],models:[],modelFields:[],views:[],viewFields:[],relations:[],linkage:{edges:[]},
     })
-    const manifest=await createPageToolDatasetPublicationManifest({
+    const input: Parameters<typeof createPageToolDatasetPublicationManifest>[0]={
       pageId:'orders-page',
       files:[
         {fileName:'rule.json',version:1,text:'[]'},
@@ -58,11 +58,36 @@ describe('browser publication recovery', () => {
         {fileName:'style.css',version:1,text:''},
       ],
       dataset:[{scenarioId:'orders',sourceRevision:'fnv1a:12345678',text:plan}],
-    })
+      call:{version:1, projectId:'app', nodeId:'orders-node', mainScenarioId:'orders', navigationSha256:'d'.repeat(64)},
+    }
+    const manifest=await createPageToolDatasetPublicationManifest(input)
     await expect(parsePageToolPublicationManifest(JSON.stringify(manifest))).resolves.toMatchObject({
       schemaVersion:2,dataset:[{scenarioId:'orders',fileName:'orders.dataset.json'}],
+      call:{projectId:'app', nodeId:'orders-node', mainScenarioId:'orders'},
     })
     await expect(parsePageToolPublicationManifest(JSON.stringify({...manifest,pagedata:[]}))).rejects.toThrow('Dataset proof')
+
+    const modelBindingSha256='a'.repeat(64)
+    const bound=await createPageToolDatasetPublicationManifest({...input,dataset:[{...input.dataset[0]!,modelBindingSha256}]})
+    expect(bound.sourceRevision).not.toBe(manifest.sourceRevision)
+    await expect(parsePageToolPublicationManifest(JSON.stringify(bound))).resolves.toMatchObject({dataset:[{modelBindingSha256}]})
+    await expect(parsePageToolPublicationManifest(JSON.stringify({...bound,dataset:manifest.dataset}))).rejects.toThrow('sourceRevision')
+    const altered=bound.dataset?.map(snapshot=>({...snapshot,modelBindingSha256:'b'.repeat(64)}))
+    await expect(parsePageToolPublicationManifest(JSON.stringify({...bound,dataset:altered}))).rejects.toThrow('sourceRevision')
+    await expect(createPageToolDatasetPublicationManifest({...input,dataset:[{...input.dataset[0]!,modelBindingSha256:'invalid'}]}))
+      .rejects.toThrow('模型绑定摘要无效')
+    await expect(createPageToolDatasetPublicationManifest({...input,dataset:[{...input.dataset[0]!,modelBindingSha256},
+      {scenarioId:'another',sourceRevision:'fnv1a:12345678',text:plan.replaceAll('orders','another')}]}))
+      .rejects.toThrow('模型绑定证明不完整')
+    const execution=await createPageToolDatasetPublicationManifest({...input,dataset:[{...input.dataset[0]!,modelBindingSha256,modelBindingVersion:2}]})
+    expect(execution.sourceRevision).not.toBe(bound.sourceRevision)
+    await expect(parsePageToolPublicationManifest(JSON.stringify(execution))).resolves.toMatchObject({dataset:[{modelBindingSha256,modelBindingVersion:2}]})
+    await expect(parsePageToolPublicationManifest(JSON.stringify({...execution,dataset:bound.dataset}))).rejects.toThrow('sourceRevision')
+    await expect(createPageToolDatasetPublicationManifest({...input,dataset:[{...input.dataset[0]!,modelBindingVersion:2}]}))
+      .rejects.toThrow('模型绑定证明版本无效')
+    await expect(createPageToolDatasetPublicationManifest({...input,dataset:[{...input.dataset[0]!,modelBindingSha256,modelBindingVersion:2},
+      {scenarioId:'another',sourceRevision:'fnv1a:12345678',text:plan.replaceAll('orders','another'),modelBindingSha256}]}))
+      .rejects.toThrow('模型绑定证明版本不一致')
   })
 
   it('refuses a node held by another tab without opening its journal', async () => {

@@ -87,7 +87,7 @@
         },
         "resolvePageNavigationReceipt": {
           "type": "object",
-          "title": "(command: Readonly<{ projectId: string; pageId: string; nodeId: string; mainScenarioId?: string; scenarioIds: readonly string[]; }>) => Promise<RuntimePageNavigationReceipt>"
+          "title": "(command: Readonly<{ projectId: string; pageId: string; nodeId: string; mainScenarioId?: string; scenarioIds: readonly string[]; scenarioInputText?: string; }>) => Promise<RuntimePageNavigationReceipt>"
         },
         "preparePageCall": {
           "type": "object",
@@ -456,7 +456,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T02:29:32.903Z",
+  "generatedAt": "2026-12-06T08:20:57.000Z",
   "models": {
     "SystemPageInstanceView": {
       "name": "SystemPageInstanceView",

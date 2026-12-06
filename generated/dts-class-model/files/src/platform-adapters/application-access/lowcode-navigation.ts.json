@@ -37,6 +37,9 @@
           "items": {
             "type": "string"
           }
+        },
+        "scenarioInputText": {
+          "type": "string"
         }
       },
       "required": [
@@ -99,18 +102,18 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T02:17:12.481Z",
+  "generatedAt": "2026-12-06T08:27:43.750Z",
   "models": {
     "LowcodePageNavigationReceiptCommand": {
       "name": "LowcodePageNavigationReceiptCommand",
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    projectId: string;\n    pageId: string;\n    nodeId: string;\n    mainScenarioId?: string;\n    scenarioIds: readonly string[];\n}>",
+        "declarationTypeText": "Readonly<{\n    projectId: string;\n    pageId: string;\n    nodeId: string;\n    mainScenarioId?: string;\n    scenarioIds: readonly string[];\n    scenarioInputText?: string;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    projectId: string;\n    pageId: string;\n    nodeId: string;\n    mainScenarioId?: string;\n    scenarioIds: readonly string[];\n}>",
+            "typeText": "Readonly<{\n    projectId: string;\n    pageId: string;\n    nodeId: string;\n    mainScenarioId?: string;\n    scenarioIds: readonly string[];\n    scenarioInputText?: string;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -138,6 +141,11 @@
             },
             {
               "name": "scenarioIds",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "scenarioInputText",
               "readable": true,
               "writable": false
             }

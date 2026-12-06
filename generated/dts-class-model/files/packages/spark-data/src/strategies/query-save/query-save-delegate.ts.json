@@ -152,13 +152,16 @@
           "properties": {
             "input": {
               "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveValidationInput"
+            },
+            "completeScope": {
+              "type": "object",
+              "title": "() => boolean"
             }
           },
           "additionalProperties": false
         },
         "method.captureSaveIntent.return": {
-          "type": "object",
-          "title": "(includeEditingRows: boolean) => boolean"
+          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewSaveIntent"
         },
         "method.queryOwnershipDefaults.params": {
           "type": "object",
@@ -204,7 +207,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T23:36:02.843Z",
+  "generatedAt": "2026-12-06T07:11:42.431Z",
   "models": {
     "QuerySaveDelegate": {
       "name": "QuerySaveDelegate",
@@ -427,29 +430,32 @@
                     "name": "DataViewQuerySaveValidationInput",
                     "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
                   }
-                }
-              ],
-              "type": {
-                "type": "reflection",
-                "declaration": {
-                  "signatures": [
-                    {
-                      "parameters": [
+                },
+                {
+                  "name": "completeScope",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
                         {
-                          "name": "includeEditingRows",
+                          "parameters": [],
                           "type": {
                             "type": "intrinsic",
                             "name": "boolean"
                           }
                         }
-                      ],
-                      "type": {
-                        "type": "intrinsic",
-                        "name": "boolean"
-                      }
+                      ]
                     }
-                  ]
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
                 }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataViewSaveIntent",
+                "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
               }
             },
             {

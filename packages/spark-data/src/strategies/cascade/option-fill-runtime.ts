@@ -1,5 +1,6 @@
 import type { DataSet } from '../../dataset'
-import type { DataView } from '../../data-view'
+import {captureDataViewReadbackScope, type DataView} from '../../data-view'
+import {recordSaveWriteback} from '../../data-view-save-writeback'
 import type { DataColumn, DataRow } from '../../types'
 import { Logger } from '@spark-appworks/spark-utils'
 
@@ -52,12 +53,17 @@ export class DataViewOptionFillRuntime {
     const row = view.getEditingRow(rowId)
     if (!row) return
     const value = row[column.name]
+    const inScope = view[captureDataViewReadbackScope]()
+    const contextFields = [...Object.values(source.context ?? {})]
     const before = Object.fromEntries(Object.keys(fill).map(target => [target, row[target]]))
     let match: DataRow | undefined
+    let optionScopeIsCurrent = () => true
     if (!empty(value)) {
       const viewId = source.viewId ?? 'default'
       const options = this.dataSet.resolveOptionView(source)
       if (!options) throw new Error(`选项来源视图不存在 ${source.scope === undefined ? '' : `${source.scope}@`}${source.tableName}@${viewId}`)
+      const sameOptionScope = options[captureDataViewReadbackScope]()
+      optionScopeIsCurrent = () => sameOptionScope() && this.dataSet.resolveOptionView(source) === options
       const context = source.context === undefined ? undefined
         : Object.fromEntries(Object.entries(source.context).map(([parameter, field]) => [parameter, row[field]]))
       const rows = await options.queryOptionRows({ fields: [...new Set([source.valueField, ...Object.values(fill)])],
@@ -66,15 +72,17 @@ export class DataViewOptionFillRuntime {
       if (matches.length !== 1) return
       match = matches[0]
     }
-    if (this.#disposed || this.dataSet.destroyed || this.#generations.get(key) !== generation) return
-    const current = view.getEditingRow(rowId)
-    if (!current || current[column.name] !== value) return
     for (const [target, optionField] of Object.entries(fill)) {
+      if (this.#disposed || this.dataSet.destroyed || this.#generations.get(key) !== generation || !inScope()
+        || view.columns.find(item => item.name === column.name)?.optionsView !== source || !optionScopeIsCurrent()) return
+      const current = view.getEditingRow(rowId)
+      if (!current || current[column.name] !== value || contextFields.some(field => !Object.is(current[field], row[field]))) return
       if (current[target] !== before[target]) continue
       const next = match !== undefined ? match[optionField]
         : view.columns.find(item => item.name === target)?.type === 'string' ? '' : null
       if (current[target] === next || (empty(current[target]) && empty(next))) continue
       if (view.fieldAccess(current, target).write !== 'allowed') continue
+      recordSaveWriteback(view, {id: rowId, field: target, value: next})
       view.updateEditingValue(rowId, target, next)
     }
   }

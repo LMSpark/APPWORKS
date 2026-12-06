@@ -203,6 +203,56 @@ describe('维度规则整组编辑', () => {
     expect(f.http.records['Bil_Dimension_Rule_Condition']).toMatchObject([{rowid: conditionId, result_id: resultId, account_set_id: 'SET-A'}])
   })
 
+  it.each(['rule', 'condition', 'result'] as const)('首次派发前撤回 %s 草稿，其余记录也不写入', async withdrawn => {
+    const f = await open()
+    const resultId = await f.addResult(), conditionId = await f.addCondition(resultId)
+    const targets = {rule: [f.rule, 'R1'], condition: [f.condition, conditionId], result: [f.result, resultId]} as const
+    const [view, id] = targets[withdrawn]
+    const save = f.dataSet.saveChanges.bind(f.dataSet)
+    vi.spyOn(f.dataSet, 'saveChanges').mockImplementationOnce(options => {
+      view.discardPendingChanges([id]); return save(options)
+    })
+
+    await f.click('保存规则')
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.closed).not.toHaveBeenCalled()
+    expect(f.dataSet.saveJournal.views.every(item => item.state !== 'applied')).toBe(true)
+    await f.click('放弃原批次')
+    expect(f.dataSet.saveJournal.batchId).toBeNull()
+    const [retained, retainedId] = withdrawn === 'rule' ? targets.result : targets.rule
+    expect(retained.dirtyTracking.isPendingCreate(retainedId)).toBe(true)
+    if (withdrawn === 'condition') {
+      const replacementId = await f.addCondition(resultId)
+      await f.click('保存规则')
+      expect(f.closed).toHaveBeenCalledWith('规则已保存并回读确认')
+      expect(f.http.records['Bil_Dimension_Rule_Condition']).toMatchObject([{rowid: replacementId, rule_id: 'R1'}])
+    }
+  })
+
+  it.each(['prepare', 'apply'] as const)('在 %s 中撤回原结果时整组不派发', async stage => {
+    const f = await open()
+    const resultId = await f.addResult()
+    f.rule.updateEditingValue('R1', 'rule_name', '原捕获规则')
+    if (stage === 'prepare') {
+      const prepare = f.rule.prepareQuerySave.bind(f.rule)
+      vi.spyOn(f.rule, 'prepareQuerySave').mockImplementationOnce(async options => {
+        const checked = await prepare(options)
+        f.result.discardPendingChanges([resultId])
+        return () => checked?.()
+      })
+    } else {
+      const apply = f.rule.applyEditingRows.bind(f.rule)
+      vi.spyOn(f.rule, 'applyEditingRows').mockImplementationOnce(async ids => {
+        const result = await apply(ids)
+        f.result.discardPendingChanges([resultId])
+        return result
+      })
+    }
+    await f.click('保存规则')
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.closed).not.toHaveBeenCalled()
+  })
+
   it('预检失败保留原 DataSet journal，可在目标不变时重试', async () => {
     const f = await open()
     const resultId = await f.addResult()

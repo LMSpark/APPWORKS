@@ -4,7 +4,7 @@
  * 边界：不跨视图派发（见 QuerySaveDispatchDelegate）；不拥有 DataView 的查询 owner、结果与新增身份登记，只经 QuerySaveHost 读写。
  */
 
-import type { DataViewQuerySaveCapture, DataViewQuerySaveValidationInput } from '../../data-view-query-save-types'
+import type { DataViewSaveIntent, DataViewQuerySaveCapture, DataViewQuerySaveValidationInput } from '../../data-view-query-save-types'
 import { QuerySaveCaptureDelegate } from './query-save-capture-delegate'
 import type { QuerySaveHost } from './query-save-host'
 import { QuerySaveReceiptDelegate } from './query-save-receipt-delegate'
@@ -84,8 +84,14 @@ export class QuerySaveDelegate {
     return this.capture.getQuerySaveRowKeys(input)
   }
 
-  captureSaveIntent(input: DataViewQuerySaveValidationInput): (includeEditingRows: boolean) => boolean {
-    return this.capture.captureSaveIntent(input)
+  captureSaveIntent(input: DataViewQuerySaveValidationInput, completeScope?: () => boolean): DataViewSaveIntent {
+    if (!completeScope) {
+      const matches = this.capture.captureSaveIntent(input)
+      return {matches: (includeEditingRows = input.includeEditingRows) => matches(includeEditingRows)}
+    }
+    const intent = this.capture.captureCompleteSaveIntent(input)
+    return {matches: includeEditingRows => completeScope() && intent.matches(includeEditingRows),
+      recordWriteback: write => {if (completeScope()) intent.recordWriteback(write)}}
   }
 
   queryOwnershipDefaults(): Record<string, unknown> {

@@ -13,6 +13,7 @@ import type {
   TableMetadata,
 } from './types'
 import type { DataView, DataViewSaveDispatchProof } from './data-view'
+import type { DataViewSaveIntent } from './data-view-query-save-types'
 
 /** 本次DataSet提交在派发任何保存前被原生预检拒绝；不表示其他提交或来源已回滚。 */
 export class DataSetSavePreflightError extends Error {
@@ -52,10 +53,12 @@ export type DataSetSaveJournalViewRecord = {
   resourceType: TableMetadata['resourceType'] | undefined
   owner: DataSetSaveJournalView['owner']
   state: DataSetSaveJournalView['state']
+  confirmedCount: number
   originalError: Error | undefined
   dispatch?: DataViewSaveDispatchProof
   matchesPendingDraft: (allowWithdrawn?: boolean) => boolean
   matchesStagedDraft?: (allowWithdrawn?: boolean) => boolean
+  completeIntent?: DataViewSaveIntent
   draftDiscarded: boolean
 }
 
@@ -63,6 +66,7 @@ export type DataSetSaveJournalPhaseRecord = {
   readonly options: DataSetSaveChangesOptions
   readonly views: DataSetSaveJournalViewRecord[]
   preflight?: symbol
+  dispatched?: true
 }
 
 export type DataSetSaveJournalRecord = {
@@ -94,5 +98,7 @@ export type DataSetSaveExecution = Readonly<{
   records: readonly DataSetSaveJournalViewRecord[]
   dispatchDraftMatches: ReadonlyMap<DataView, () => boolean>
   dispatched: Map<DataView, DataViewSaveDispatchProof | true>
+  recordDispatch(view: DataView, proof: DataViewSaveDispatchProof | true): void
   claimDispatch(): void
+  assertCompletePhase?: (checkpoint?: 'staged' | 'dispatch') => void
 }>

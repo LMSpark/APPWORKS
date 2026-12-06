@@ -29,6 +29,11 @@ export function emptyDataSetSaveChangesResult(viewCount: number): DataSetSaveCha
   }
 }
 
+/** 统计真实回执中的成功行，准备的选择范围及无回执的操作不计入。 */
+export function confirmedSaveRowCount(receipt?: Pick<DataSetSaveChangesViewResult, 'createdCount' | 'savedCount' | 'deletedCount'>): number {
+  return receipt ? receipt.createdCount + receipt.savedCount + receipt.deletedCount : 0
+}
+
 export function hasEditingChanges(view: DataView, ids?: Array<string | number>): boolean {
   return ids === undefined
     ? view.hasEditingChanges()

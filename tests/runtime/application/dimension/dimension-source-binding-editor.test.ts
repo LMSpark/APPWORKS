@@ -41,8 +41,8 @@ type Seed = Readonly<{bindings?: Array<Record<string, unknown>>; mappings?: Arra
 async function open(seed: Seed = {}) {
   const f = await createDimensionSourceRuntime()
   runtimes.push(f.runtime)
-  f.http.records['Bil_Dimension_Source_Binding'] = seed.bindings ?? []
-  f.http.records['Bil_Dimension_Source_Mapping'] = seed.mappings ?? []
+  f.http.records['Bil_Dimension_Source_Binding'] = structuredClone(seed.bindings ?? [])
+  f.http.records['Bil_Dimension_Source_Mapping'] = structuredClone(seed.mappings ?? [])
   const formal = {models: [model(), lineModel()]}
   const readModels = vi.fn<DataSpaceDesignApi['readModels']>(async () => formal.models)
   const hasLedgerRecords = vi.fn(seed.ledger ?? (async () => false))
@@ -232,6 +232,137 @@ describe('维度来源绑定编辑 owner：账套字段、投影角色与版本'
     edit(f, {projection_role: 'source-voucher', account_field_id: 'F-ACCOUNT', account_field_name: 'account_set'})
     await expect(f.editor.save()).rejects.toThrow('台账查询失败')
     expect(f.http.saves).toEqual([])
+  })
+
+  it.each(['missing', 'duplicate', 'code-changed', 'invalid-version', 'hidden-version', 'invalid-state'] as const)(
+    'requires the exact current definition before enabling an existing mapping (%s)', async mode => {
+      const f = await open({bindings: [binding({status: 0})], mappings: [savedMapping]})
+      await f.editor.selectSource('data-model', 'MODEL')
+      const rows = f.http.records['Bil_Dimension_Definition']!
+      const original = rows.find(row => row['id'] === 'D1')!
+      if (mode === 'missing') f.http.records['Bil_Dimension_Definition'] = rows.filter(row => row !== original)
+      if (mode === 'duplicate') rows.push({...original})
+      if (mode === 'code-changed') original['definition_code'] = 'changed'
+      if (mode === 'invalid-version') original['version_no'] = null
+      if (mode === 'hidden-version') f.http.hiddenFieldsById['Bil_Dimension_Definition'] = {D1: ['version_no']}
+      if (mode === 'invalid-state') original['status'] = 2
+      edit(f, {status: '1'})
+      await expect(f.editor.save()).rejects.toThrow(/目标维度|version_no|记录主键重复/)
+      expect(f.http.saves).toEqual([])
+      expect(f.editor.hasDraft()).toBe(true)
+    })
+
+  it('uses the formal definition ID and version while leaving the mapping version in its own domain', async () => {
+    const f = await open({bindings: [binding({status: 0})], mappings: [savedMapping]})
+    await f.editor.selectSource('data-model', 'MODEL')
+    f.http.records['Bil_Dimension_Definition']?.push({id: 'OTHER-COST', definition_code: 'cost', status: true, version_no: 9})
+    edit(f, {status: '1'})
+    const before = f.http.reads.length
+    await expect(f.editor.save()).resolves.toBe(true)
+    const verification = f.http.reads.slice(before).filter(read => read.table === 'Bil_Dimension_Definition')
+    expect(verification[0]?.data).toMatchObject({Table: [{Filter: {Field: 'id', Operator: 'in',
+      ValueFun: {Type: 'GetConstValue', Value: ['D1']}}, Fields: expect.arrayContaining([expect.objectContaining({Name: 'version_no'})])}]})
+    await f.editor.selectSource('data-model', 'MODEL')
+    expect(f.editor.savedBinding()?.bindingVersion).toBe(2)
+    expect(f.editor.mapping.rows[0]).toMatchObject({id: 'M1', target_definition_id: 'D1', version_no: 2})
+  })
+
+  it.each(['same-code remap', 'add mapping', 'remove mapping', 'change mapping value'] as const)(
+    'checks the original binding ledger before a mapping change (%s)', async mode => {
+      const second = {...savedMapping, id: 'M2', source_field_id: 'F-ACCOUNT', source_field_name: 'account_set', sort_no: 2}
+      const f = await open({bindings: [binding()], mappings: mode === 'remove mapping' ? [savedMapping, second] : [savedMapping],
+        ledger: async () => true})
+      f.http.records['Bil_Dimension_Definition']?.push({id: 'OTHER-COST', definition_code: 'cost', definition_name: '其他同码定义', status: true, version_no: 8})
+      await f.editor.selectSource('data-model', 'MODEL')
+      await f.editor.definition.refresh()
+      if (mode === 'same-code remap') await editMapping(f, 'M1', {target_definition_id: 'OTHER-COST'})
+      else if (mode === 'remove mapping') await f.editor.removeMapping('M2')
+      else if (mode === 'add mapping') {
+        await f.editor.addMapping()
+        await editMapping(f, f.editor.mappingIds().at(-1)!, {source_field_id: 'F-ACCOUNT', target_definition_id: 'D1'})
+      } else await editMapping(f, 'M1', {mapping_kind: 'constant', mapping_value: '变更值'})
+      await expect(f.editor.save()).rejects.toThrow('已有正式维度结果使用此来源绑定')
+      expect(f.hasLedgerRecords).toHaveBeenCalledWith('B1', expect.any(Function))
+      expect(f.http.saves).toEqual([])
+      expect(f.editor.hasDraft()).toBe(true)
+    })
+
+  it('refuses to save a different draft after the original ledger check', async () => {
+    let finishLedger: (used: boolean) => void = () => undefined
+    const ledger = new Promise<boolean>(resolve => {finishLedger = resolve})
+    const f = await open({bindings: [binding()], mappings: [savedMapping], ledger: () => ledger})
+    await f.editor.selectSource('data-model', 'MODEL')
+    edit(f, {binding_version: '3'})
+    const saving = f.editor.save()
+    const rejected = expect(saving).rejects.toThrow('维度来源待提交内容已变化')
+    try {
+      await vi.waitFor(() => expect(f.hasLedgerRecords).toHaveBeenCalledTimes(1))
+      await editMapping(f, 'M1', {mapping_kind: 'constant', mapping_value: '晚于台账查询的修改'})
+    } finally {finishLedger(false)}
+    await rejected
+    expect(f.http.saves).toEqual([])
+  })
+
+  it('preserves the whole draft if a mapping changes during save preparation', async () => {
+    const f = await open({bindings: [binding()], mappings: [savedMapping]})
+    await f.editor.selectSource('data-model', 'MODEL')
+    edit(f, {binding_version: '3'})
+    await editMapping(f, 'M1', {mapping_kind: 'constant', mapping_value: '原核验值'})
+    const prepare = f.editor.binding.prepareQuerySave.bind(f.editor.binding)
+    const preparation = vi.spyOn(f.editor.binding, 'prepareQuerySave').mockImplementationOnce(options =>
+      Promise.resolve(prepare(options)).then(check => {
+        f.editor.mapping.updateEditingValue('M1', 'mapping_value', '暂存时修改')
+        return () => check?.()
+      }))
+
+    await expect(f.editor.save()).rejects.toThrow()
+    expect(preparation).toHaveBeenCalledTimes(1)
+    expect(f.http.saves).toEqual([])
+    expect(f.editor.mapping.getEditingRow('M1')?.['mapping_value']).toBe('暂存时修改')
+    expect(f.editor.hasDraft()).toBe(true)
+    expect(f.dataSet.saveJournal.batchId).toBeNull()
+    await expect(f.editor.save()).resolves.toBe(true)
+    expect(f.http.records['Bil_Dimension_Source_Mapping']?.[0]?.['mapping_value']).toBe('暂存时修改')
+  })
+
+  it('checks the original group again between the formal owner and the transport', async () => {
+    const f = await open({bindings: [binding()], mappings: [savedMapping]})
+    await f.editor.selectSource('data-model', 'MODEL')
+    edit(f, {binding_version: '3'})
+    await editMapping(f, 'M1', {mapping_kind: 'constant', mapping_value: '原核验值'})
+    let checks = 0
+    f.http.interceptors.request.use({onRequest(config) {
+      if (config.url === '/api/DataOperation/BatchTableOperateRequestByCRUD' && ++checks === 1) {
+        f.editor.mapping.updateEditingValue('M1', 'mapping_value', '拦截期修改')
+      }
+      return config
+    }})
+
+    await expect(f.editor.save()).rejects.toThrow(/原整组|原待派发/)
+    expect(checks).toBe(1)
+    expect(f.http.saves).toEqual([])
+    expect(f.editor.mapping.getEditingRow('M1')?.['mapping_value']).toBe('拦截期修改')
+    expect(f.editor.unknown).toBe(false)
+    await expect(f.editor.save()).resolves.toBe(true)
+    expect(f.http.records['Bil_Dimension_Source_Mapping']?.[0]?.['mapping_value']).toBe('拦截期修改')
+  })
+
+  it('retries only the original read after an accepted save', async () => {
+    const f = await open({bindings: [binding()], mappings: [savedMapping]})
+    await f.editor.selectSource('data-model', 'MODEL')
+    edit(f, {description: '本次说明'})
+    f.http.beforeDefinitionRead = async table => {
+      if (table === 'Bil_Dimension_Source_Binding' && f.http.saves.length > 0) throw new Error('原回读暂不可用')
+    }
+
+    await expect(f.editor.save()).rejects.toThrow('原绑定回读待确认')
+    expect(f.editor.savedBinding()).toBeUndefined()
+    expect(f.http.saves).toHaveLength(1)
+    delete f.http.beforeDefinitionRead
+    await expect(f.editor.save()).resolves.toBe(true)
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.editor.savedBinding()?.id).toBe('B1')
+    expect(f.editor.binding.rows[0]?.['description']).toBe('本次说明')
   })
 })
 

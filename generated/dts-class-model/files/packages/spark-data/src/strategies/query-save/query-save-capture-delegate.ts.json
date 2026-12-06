@@ -173,6 +173,18 @@
           "type": "object",
           "title": "(includeEditingRows: boolean) => boolean"
         },
+        "method.captureCompleteSaveIntent.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveValidationInput"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.captureCompleteSaveIntent.return": {
+          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewSaveIntent"
+        },
         "method.getQuerySaveRowKeys.params": {
           "type": "object",
           "properties": {
@@ -320,7 +332,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T23:39:36.482Z",
+  "generatedAt": "2026-12-06T07:11:42.431Z",
   "models": {
     "QuerySaveRuleRow": {
       "name": "QuerySaveRuleRow",
@@ -511,6 +523,31 @@
                     }
                   ]
                 }
+              }
+            },
+            {
+              "name": "captureCompleteSaveIntent",
+              "jsdoc": "首派须保持全部原行及操作，只有正式字段写回可预先更新对应字段的期望值。",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQuerySaveValidationInput",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Required",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "DataViewSaveIntent",
+                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  }
+                ]
               }
             },
             {

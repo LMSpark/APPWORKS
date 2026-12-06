@@ -1,5 +1,5 @@
 /**
- * @module @spark-appworks/spark-data:strategies/dataset/dataset-save-execution-delegate
+ * @module @spark-appworks/spark-data:strategies/dataset-save-execution-delegate
  * 职责：DataSet 保存的执行入口——单记录/单视图/整体保存、分阶段保存、续办、日志内派发与预检、保存后续动作登记。
  * 边界：事务提交归 DataSetSaveTransactionDelegate；核验与回执通知归 DataSetSaveVerificationDelegate；日志、保存状态经共享委托读写，不自行改写其私有字段。
  */
@@ -8,6 +8,7 @@ import { toError } from '@spark-appworks/spark-utils'
 import {
   captureDataViewSaveIntent, DataView, type DataViewSaveDispatchProof,
 } from '../../data-view'
+import { observeSaveWritebacks } from '../../data-view-save-writeback'
 import type {
   CrudResult, DataSetPhasedSaveResult, DataSetSaveChangesOptions, DataSetSaveChangesResult, DataSetSaveChangesViewResult,
   DataSetSaveCompletionHandler, DataSetSaveRecordOptions, DataSetViewSaveOutcome,
@@ -176,6 +177,18 @@ export class DataSetSaveExecutionDelegate {
     const preflight = Symbol()
     const records = phase.views.filter(record => record.state !== 'applied' && !record.draftDiscarded)
     const includeEditing = options.applyEditingRows ?? true
+    const completePhase = options.requireCompletePhase === true && !phase.dispatched
+      && !records.some(record => record.view.hasUnconfirmedSave || record.state === 'unknown')
+    const releaseWritebacks: Array<() => void> = []
+    const stopWritebacks = () => {for (const release of releaseWritebacks.splice(0)) release()}
+    const assertCompletePhase: DataSetSaveExecution['assertCompletePhase'] = completePhase ? checkpoint => {
+      this.journal.assertJournalViews(records, false)
+      if (this.state.journal !== journal || phase.preflight !== preflight || records.length !== phase.views.length || records.some(record =>
+        !record.completeIntent?.matches() || (checkpoint !== undefined && !record.completeIntent.matches(false)))) {
+        throw Error('DATA_SET_SAVE_JOURNAL_CHANGED: 原整组待派发记录已变化，请重新确认保存')
+      }
+      if (checkpoint === 'dispatch') stopWritebacks()
+    } : undefined
     const dispatchDraftMatches = new Map(records.map(record => {
       const matches = journal.prepared ? record.matchesStagedDraft ?? record.matchesPendingDraft
         : this.journal.captureSaveJournalDraft(record.view, record.ids, includeEditing)
@@ -187,12 +200,18 @@ export class DataSetSaveExecutionDelegate {
       options,
       records,
       dispatchDraftMatches,
+      ...(assertCompletePhase === undefined ? {} : {assertCompletePhase}),
       dispatched: new Map(),
+      recordDispatch: (view, proof) => {
+        phase.dispatched = true
+        execution.dispatched.set(view, proof)
+      },
       claimDispatch: () => {
         if (phase.preflight !== preflight || this.state.dispatchOwner) {
           throw new Error('DATA_SET_SAVE_JOURNAL_ACTIVE: 保存正在派发或结算，或预检已失效')
         }
         this.journal.assertJournalViews(execution.records, false)
+        assertCompletePhase?.()
         if (!this.state.journal || this.state.journal.completed) this.state.setJournal(journal)
         this.state.setDispatchOwner(preflight)
       },
@@ -200,10 +219,18 @@ export class DataSetSaveExecutionDelegate {
     let result: CrudResult<DataSetSaveChangesResult>
     try {
       this.journal.assertJournalViews(execution.records, false)
+      if (assertCompletePhase) {
+        assertCompletePhase()
+        for (const record of records) if (record.completeIntent?.recordWriteback) {
+          releaseWritebacks.push(observeSaveWritebacks(record.view, record.completeIntent.recordWriteback))
+        }
+      }
       result = await this.executeSaveChanges(execution)
       this.journal.settleSaveJournal(execution, undefined, result)
       this.journal.refreshSaveJournalCompletion(journal)
-    } catch (error) {
+    } catch (caught) {
+      const error = completePhase && execution.dispatched.size === 0 && !(caught instanceof DataSetSavePreflightError)
+        ? new DataSetSavePreflightError(caught) : caught
       if (this.state.dispatchOwner === preflight || phase.preflight === preflight && !this.state.dispatchOwner) {
         this.journal.settleSaveJournal(execution, error)
         this.journal.refreshSaveJournalCompletion(journal)
@@ -211,6 +238,7 @@ export class DataSetSaveExecutionDelegate {
       }
       throw error
     } finally {
+      stopWritebacks()
       if (this.state.dispatchOwner === preflight) this.state.setDispatchOwner(undefined)
       this.state.endInFlight()
     }
@@ -267,11 +295,13 @@ export class DataSetSaveExecutionDelegate {
     }
     try {
       this.scope.assertScenarioSaveTargets(targets, mode, options)
+      execution.assertCompletePhase?.()
       if (this.host.getScenarioId() !== undefined) {
         const active = recovering ? [] : targets.filter(target => hasPendingChanges(target.view, target.ids)
           || ((options.applyEditingRows ?? true) && hasEditingChanges(target.view, target.ids)))
         const assertPrepared: Array<() => void> = []
         for (const target of active) {
+          execution.assertCompletePhase?.()
           const preparation = target.view.prepareQuerySave({ ...(target.ids === undefined ? {} : { ids: target.ids }),
             includeEditingRows: options.applyEditingRows ?? true })
           if (preparation !== undefined) {
@@ -286,12 +316,12 @@ export class DataSetSaveExecutionDelegate {
         }
         const checking=DataView.prepareQuerySaveDomainReferences({targets,includeEditingRows:options.applyEditingRows??true})
         if (checking !== undefined) referenceCheck = await checking
-        else for (const {view, ids} of active) {
+        else if (!execution.assertCompletePhase) for (const {view, ids} of active) {
           if (!preparedWrites.has(view)) assertDraftMatches(execution.dispatchDraftMatches.get(view)?.())
           saveIntents.set(view, view[captureDataViewSaveIntent]({
             ...(ids === undefined ? {} : {ids}),
             includeEditingRows: options.applyEditingRows ?? true,
-          }))
+          }).matches)
         }
       }
     } catch (cause) {
@@ -311,6 +341,7 @@ export class DataSetSaveExecutionDelegate {
       const querySaves: DataSetScenarioSavePlan[] = []
 
       for (const target of targets) {
+        execution.assertCompletePhase?.()
         const view = target.view
         const shouldApply = shouldApplyEditingRows && hasEditingChanges(view, target.ids)
         const shouldSave = view.hasUnconfirmedSave || hasPendingChanges(view, target.ids)
@@ -350,7 +381,7 @@ export class DataSetSaveExecutionDelegate {
         if (viewResult.failedEditingRows === 0 && (shouldSave || viewResult.appliedEditingRows > 0)) {
           if (this.host.getScenarioId() !== undefined) querySaves.push({ target, viewResult })
           else {
-            execution.dispatched.set(view, true)
+            execution.recordDispatch(view, true)
             const record = execution.records.find(item => item.view === view)
             if (record) record.matchesPendingDraft = this.journal.captureSaveJournalDraft(view, record.ids)
             const saveResult = await view.saveChanges(target.ids)
@@ -374,6 +405,11 @@ export class DataSetSaveExecutionDelegate {
         mergeViewResult(result, viewResult)
       }
 
+      if (execution.assertCompletePhase) {
+        execution.assertCompletePhase('staged')
+        if (querySaves.length !== execution.records.length) throw Error('DATA_SET_SAVE_JOURNAL_CHANGED: 暂存未覆盖原整组记录')
+      }
+
       if (querySaves.length > 0) {
         try {
           for (const {target} of querySaves) assertDraftMatches(saveIntents.get(target.view)?.(false))
@@ -384,8 +420,10 @@ export class DataSetSaveExecutionDelegate {
           const record = execution.records.find(item => item.view === target.view)
           if (!record || recovering && record.state === 'unknown' && record.dispatch?.matchesUnconfirmed(target.view) !== true) return target
           if (!recovering) record.matchesPendingDraft = this.journal.captureSaveJournalDraft(target.view, record.ids)
-          return { ...target, recordDispatch: (proof: DataViewSaveDispatchProof) => {
-            execution.dispatched.set(target.view, proof)
+          return { ...target, ...(execution.assertCompletePhase === undefined ? {} : {
+            assertFirstDispatch: () => execution.assertCompletePhase?.('dispatch'),
+          }), recordDispatch: (proof: DataViewSaveDispatchProof) => {
+            execution.recordDispatch(target.view, proof)
           } }
         })
         const saved = await (referenceCheck===undefined?DataView.saveQueryViews(selected):referenceCheck.save(selected))

@@ -1,5 +1,5 @@
 /**
- * @module @spark-appworks/spark-data:strategies/dataset/dataset-save-journal-delegate
+ * @module @spark-appworks/spark-data:strategies/dataset-save-journal-delegate
  * 职责：DataSet 原保存批次日志——草稿捕获、批次创建/选择/预备、取消、放弃、释放、结算投影、保留与丢弃已证明未应用的草稿。
  * 边界：不派发保存、不核验未知提交；日志指针、批次序号与在途计数由共享的 DataSetSaveState 持有，只经其窄方法读写。
  */
@@ -9,11 +9,12 @@ import type {
   CrudResult, DataSetSaveChangesOptions, DataSetSaveChangesResult, DataSetSaveJournal, DataSetSaveJournalPhase,
   DataSetSaveJournalView, DataSetSaveRecoverableAction,
 } from '../../types'
-import { captureDataViewPendingDraft, type DataView } from '../../data-view'
+import { captureDataViewSaveIntent, captureDataViewPendingDraft, type DataView } from '../../data-view'
 import type {
   DataSetSaveExecution, DataSetSaveJournalRecord, DataSetSaveJournalViewRecord,
 } from '../../dataset-save-journal-types'
 import { DataSetSavePreflightError } from '../../dataset-save-journal-types'
+import { confirmedSaveRowCount } from '../../dataset-save-journal-support'
 import type { DataSetSaveHost } from './dataset-save-host'
 import type { DataSetSaveScopeDelegate } from './dataset-save-scope-delegate'
 import type { DataSetSaveState } from './dataset-save-state'
@@ -67,10 +68,14 @@ export class DataSetSaveJournalDelegate {
   }
 
   createSaveJournal(phases: readonly DataSetSaveChangesOptions[]): DataSetSaveJournalRecord {
+    if (this.host.getScenarioId() === undefined && phases.some(options => options.requireCompletePhase)) {
+      throw Error('DATA_SET_SAVE_JOURNAL_SCOPE: 整组预检需要正式场景保存')
+    }
     const built = phases.map(options => ({
       options: {
         ...(options.views === undefined ? {} : {views: options.views.map(view => ({...view, ...(view.ids === undefined ? {} : {ids: [...view.ids]})}))}),
         ...(options.applyEditingRows === undefined ? {} : {applyEditingRows: options.applyEditingRows}),
+        ...(options.requireCompletePhase === undefined ? {} : {requireCompletePhase: options.requireCompletePhase}),
         ...(options.mode === undefined ? {} : {mode: options.mode}),
         ...(options.transaction === undefined ? {} : {transaction: {...options.transaction}}),
       },
@@ -88,8 +93,10 @@ export class DataSetSaveJournalDelegate {
         return [{
           view: target.view, tableName: target.view.tableName, viewId: target.view.viewId, ids,
           resourceType: table?.modelBinding !== undefined && table.resourceType === undefined
-            ? 'database-table' : table?.resourceType, owner, state: 'pending' as const,
+            ? 'database-table' : table?.resourceType, owner, state: 'pending' as const, confirmedCount: 0,
           originalError: undefined, matchesPendingDraft: this.captureSaveJournalDraft(target.view, ids), draftDiscarded: false,
+          ...(options.requireCompletePhase ? {completeIntent: target.view[captureDataViewSaveIntent]({ids,
+            includeEditingRows: options.applyEditingRows ?? true}, true)} : {}),
           ...(options.applyEditingRows === false ? {matchesStagedDraft: this.captureSaveJournalDraft(target.view, ids, false)} : {}),
         }]
       }),
@@ -131,7 +138,7 @@ export class DataSetSaveJournalDelegate {
         Object.entries(value).sort(([left],[right])=>left.localeCompare(right)).map(([key,item])=>[key,canonical(item)]))
       return value
     }
-    const value={applyEditingRows:options.applyEditingRows,mode:options.mode,transaction:options.transaction,
+    const value={applyEditingRows:options.applyEditingRows,requireCompletePhase:options.requireCompletePhase,mode:options.mode,transaction:options.transaction,
       views:options.views===undefined?'all':options.views.map(view=>({tableName:view.tableName,viewId:view.viewId,ids:view.ids}))}
     return JSON.stringify(canonical(value))
   }
@@ -157,7 +164,7 @@ export class DataSetSaveJournalDelegate {
     for (const record of records) {
       const view = this.host.getView(record.tableName, record.viewId)
       if (view !== record.view || view.destroyed
-        || (checkDraft && record.state !== 'unknown' && !record.matchesPendingDraft())) {
+        || (checkDraft && record.state !== 'unknown' && !(record.completeIntent?.matches() ?? record.matchesPendingDraft()))) {
         throw new Error('DATA_SET_SAVE_JOURNAL_CHANGED: 原待派发范围的视图或草稿已变化')
       }
     }
@@ -167,7 +174,7 @@ export class DataSetSaveJournalDelegate {
   cancelPreparedSaveJournal(options:DataSetSaveChangesOptions={},batchId?:string|null):DataSetSaveJournal{
     const journal=this.state.journal
     if(!journal||batchId!==undefined&&journal.batchId!==batchId||!this.saveJournalMatches([options]))return this.host.readSaveJournal()
-    if(journal.phases.some(phase=>phase.views.some(view=>view.state!=='pending'
+    if(journal.phases.some(phase=>phase.dispatched === true || phase.views.some(view=>view.state!=='pending'
       &&!(view.state==='not-applied'&&view.originalError instanceof DataSetSavePreflightError)))){
       throw new Error('DATA_SET_SAVE_JOURNAL_ACTIVE: 已派发或目标不匹配的保存不能取消')
     }
@@ -219,6 +226,7 @@ export class DataSetSaveJournalDelegate {
     for (const record of execution.records) {
       if (record.state === 'applied' || record.draftDiscarded) continue
       const dispatched = execution.dispatched.get(record.view)
+      const receipt = result?.data?.viewResults.find(view => view.tableName === record.tableName && view.viewId === record.viewId)
       if (dispatched !== undefined && dispatched !== true) {
         record.state = dispatched.outcome()
         if (record.state === 'unknown') record.dispatch = dispatched
@@ -226,10 +234,9 @@ export class DataSetSaveJournalDelegate {
       } else if (record.state === 'unknown') {
         continue
       } else {
-        const receipt = result?.data?.viewResults.find(view => view.tableName === record.tableName && view.viewId === record.viewId)
         if (receipt && receipt.failedCount + receipt.failedEditingRows > 0) {
           record.state = 'not-applied'
-        } else if (receipt && receipt.createdCount + receipt.savedCount + receipt.deletedCount > 0) {
+        } else if (confirmedSaveRowCount(receipt) > 0) {
           record.state = 'applied'
         } else if (dispatched === true || failure instanceof DataSetSavePreflightError) {
           record.state = 'not-applied'
@@ -238,6 +245,9 @@ export class DataSetSaveJournalDelegate {
           record.state = 'not-applied'
           record.draftDiscarded = true
         }
+      }
+      if (record.state === 'applied') {
+        record.confirmedCount = confirmedSaveRowCount(dispatched === true ? receipt : dispatched?.receipt() ?? receipt)
       }
       if (record.state === 'unknown' || record.state === 'not-applied' && !record.draftDiscarded) {
         record.originalError ??= failure ?? result?.error ?? (result?.success === false ? new Error(result.message ?? '保存未完成') : undefined)
@@ -267,14 +277,15 @@ export class DataSetSaveJournalDelegate {
       tableName: record.tableName, viewId: record.viewId, ids: Object.freeze([...record.ids]),
       resourceType: record.resourceType, owner: record.owner,
       completed: record.state === 'applied' || record.draftDiscarded,
-      state: record.state, originalError: record.originalError,
+      state: record.state, confirmedCount: record.confirmedCount, originalError: record.originalError,
     })
     const phases: DataSetSaveJournalPhase[] = journal.phases.map((phase, index) => {
       const views = phase.views.map(project)
       const state: DataSetSaveJournalPhase['state'] = views.every(view => view.completed) ? 'completed'
         : views.some(view => view.state === 'unknown') ? 'unknown'
           : views.some(view => view.state === 'not-applied') ? 'not-applied' : 'pending'
-      return Object.freeze({index, completed: state === 'completed', state, views: Object.freeze(views)})
+      return Object.freeze({index, completed: state === 'completed', state, views: Object.freeze(views),
+        ...(phase.dispatched === undefined ? {} : {dispatched: phase.dispatched})})
     })
     const views = Object.freeze(phases.flatMap(phase => phase.views))
     const originalError = views.find(view => view.originalError)?.originalError

@@ -5,7 +5,7 @@
  *   保存只经 DataSet.saveChanges，结果未知时再次保存只核验原捕获。
  * AI用途：新增维度来源编辑器时复用本模块，不在各编辑器复制候选表、配对写值或回执比较。
  */
-import {buildDataViewKey, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataRow, type DataSet, type DataSetSaveChangesOptions, type DataSetSaveJournal, type DataView} from '@spark-appworks/spark-data'
 import { DATA_SPACE_DESIGN_FORM_KEY, LOWCODE_APPLICATION_CATALOG_FORM_KEY, type DataSpaceDesignApi } from '@/platform-adapters/api'
 
 /** DataView 行主键身份（GUID 文本或数值）。 */
@@ -34,6 +34,53 @@ export type DimensionSourceSaveTarget = Readonly<{view: DataView; ids: readonly 
 /** 一次维度来源保存：label 用于提示，assertCurrent 在保存回执后核验目标未切换。 */
 export type DimensionSourceSave = Readonly<{dataSet: DataSet; targets: readonly DimensionSourceSaveTarget[]; label: string; assertCurrent: () => void}>
 
+function assertCompleteSave(journal: DataSetSaveJournal, batchId: string, label: string): void {
+  if (journal.batchId !== batchId || !journal.completed || journal.views.length === 0
+    || journal.views.some(item => item.state !== 'applied' || item.confirmedCount !== item.ids.length)) {
+    throw journal.originalError ?? new Error(`${label}部分或全部变更尚未确认，请核对原批次`)
+  }
+}
+
+/** 提交本次绑定整组，或只核原待确认提交。回读由持有原绑定的编辑器继续执行。 */
+export async function saveDimensionBindingPhase({dataSet, targets, label, assertCurrent}: DimensionSourceSave): Promise<boolean> {
+  if (targets.some(({view}) => view.hasUnconfirmedSave)) {
+    const batchId = dataSet.saveJournal.batchId
+    if (!batchId) throw new Error(`${label}缺少原保存批次`)
+    const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: targets.map(({view}) => view), readbackViews: []})
+    assertCurrent()
+    if (result.settlement === 'unknown') throw result.verificationError ?? new Error(`${label}原保存结果仍未确认`)
+    assertCompleteSave(result.journal, batchId, label)
+    return true
+  }
+
+  const views = targets.flatMap(({view, ids}) => {
+    const selected = ids.filter(id => changed(view, id))
+    return selected.length ? [{tableName: view.tableName, viewId: view.viewId, ids: selected}] : []
+  })
+  if (views.length === 0) return false
+  const options: DataSetSaveChangesOptions = {views, requireCompletePhase: true}
+  const batchId = dataSet.prepareSaveJournal(options).batchId
+  if (!batchId) throw new Error(`${label}缺少原保存批次`)
+  try {
+    const result = await dataSet.saveChanges(options)
+    if (!result.success) throw result.error ?? new Error(result.message ?? `${label}保存失败`)
+  } catch (cause) {
+    const journal = dataSet.saveJournal
+    if (journal.batchId === batchId && journal.phases.every(phase => phase.dispatched !== true)) {
+      dataSet.cancelPreparedSaveJournal(options, batchId)
+    } else if (journal.batchId === batchId && journal.views.length > 0 && journal.views.every(item => item.state === 'not-applied')) {
+      dataSet.releaseSettledSaveJournal(batchId)
+    }
+    if (targets.some(({view}) => view.hasUnconfirmedSave)) {
+      throw new Error(`${label}保存结果未知，请重试核验原提交`, {cause})
+    }
+    throw cause
+  }
+  assertCurrent()
+  assertCompleteSave(dataSet.saveJournal, batchId, label)
+  return true
+}
+
 export function text(value: unknown): string {
   return value === undefined || value === null ? '' : String(value).trim()
 }
@@ -46,6 +93,13 @@ export function bit(value: unknown): number {
   if (typeof value === 'boolean') return value ? 1 : 0
   if (typeof value === 'number') return value === 0 ? 0 : 1
   return ['1', 'true', 'yes', '\u0001'].includes(text(value).toLowerCase()) ? 1 : 0
+}
+/** 读取核验所用的明确 0/1 状态，未识别的服务值保留为未知。 */
+export function formalBit(value: unknown): 0 | 1 | undefined {
+  const flag = typeof value === 'string' ? value.trim().toLowerCase() : value
+  if (flag === 0 || flag === false || flag === '0' || flag === 'false' || flag === '\u0000') return 0
+  if (flag === 1 || flag === true || flag === '1' || flag === 'true' || flag === '\u0001') return 1
+  return undefined
 }
 export function normalized(kind: FieldKind, value: unknown): string | number {
   if (kind === 'bit') return bit(value)

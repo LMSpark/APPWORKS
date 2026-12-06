@@ -147,9 +147,9 @@ export async function createDimensionSourceRuntime() {
     Bil_Dimension_Source_Commit_Policy: [],
     Bil_Dimension_Source_Commit_Field: [],
     Bil_Dimension_Definition: [
-      {id: 'D1', definition_code: 'cost', definition_name: '成本', status: true},
-      {id: 'D2', definition_code: 'dept', definition_name: '部门', status: false},
-      {id: 'D-STATUS', definition_code: 'task.status', definition_name: '任务状态', status: true},
+      {id: 'D1', definition_code: 'cost', definition_name: '成本', status: true, version_no: 7},
+      {id: 'D2', definition_code: 'dept', definition_name: '部门', status: false, version_no: 1},
+      {id: 'D-STATUS', definition_code: 'task.status', definition_name: '任务状态', status: true, version_no: 1},
     ],
     Bil_Dimension_Biz_Category: [{rowid: 'C1', biz_category_code: 'finance', biz_category_name: '财务', status: 1},
       {rowid: 'C2', biz_category_code: 'retired', biz_category_name: '停用', status: 0}],

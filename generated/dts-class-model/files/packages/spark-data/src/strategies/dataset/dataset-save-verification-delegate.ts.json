@@ -7,7 +7,7 @@
     "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-verification-delegate.ts",
     "packageName": "@spark-appworks/spark-data",
     "modulePath": "strategies/dataset/dataset-save-verification-delegate",
-    "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset/dataset-save-verification-delegate\n职责：未确认提交的核验与回执通知——原批次未知项的只读核验、核验后读取、已释放视图的派发结算、批次内外未确认保存的核验、放弃与丢弃重载。\n边界：只回读、不重放写入；日志与派发所有权由共享的 DataSetSaveState 持有；续办未完成阶段归 DataSetSaveExecutionDelegate。",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset-save-verification-delegate\n职责：未确认提交的核验与回执通知——原批次未知项的只读核验、核验后读取、已释放视图的派发结算、批次内外未确认保存的核验、放弃与丢弃重载。\n边界：只回读、不重放写入；日志与派发所有权由共享的 DataSetSaveState 持有；续办未完成阶段归 DataSetSaveExecutionDelegate。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "DataSetSaveVerificationDelegateOptions",
@@ -136,7 +136,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T02:05:09.368Z",
+  "generatedAt": "2026-12-06T07:11:42.435Z",
   "models": {
     "DataSetSaveVerificationDelegateOptions": {
       "name": "DataSetSaveVerificationDelegateOptions",

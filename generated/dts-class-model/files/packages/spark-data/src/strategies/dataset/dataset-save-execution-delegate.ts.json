@@ -7,7 +7,7 @@
     "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-execution-delegate.ts",
     "packageName": "@spark-appworks/spark-data",
     "modulePath": "strategies/dataset/dataset-save-execution-delegate",
-    "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset/dataset-save-execution-delegate\n职责：DataSet 保存的执行入口——单记录/单视图/整体保存、分阶段保存、续办、日志内派发与预检、保存后续动作登记。\n边界：事务提交归 DataSetSaveTransactionDelegate；核验与回执通知归 DataSetSaveVerificationDelegate；日志、保存状态经共享委托读写，不自行改写其私有字段。",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset-save-execution-delegate\n职责：DataSet 保存的执行入口——单记录/单视图/整体保存、分阶段保存、续办、日志内派发与预检、保存后续动作登记。\n边界：事务提交归 DataSetSaveTransactionDelegate；核验与回执通知归 DataSetSaveVerificationDelegate；日志、保存状态经共享委托读写，不自行改写其私有字段。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "DataSetSaveExecutionDelegateOptions",
@@ -161,7 +161,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T06:54:58.911Z",
+  "generatedAt": "2026-12-06T07:11:42.435Z",
   "models": {
     "DataSetSaveExecutionDelegateOptions": {
       "name": "DataSetSaveExecutionDelegateOptions",

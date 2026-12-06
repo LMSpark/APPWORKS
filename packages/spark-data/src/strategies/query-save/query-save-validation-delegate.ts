@@ -7,6 +7,7 @@
 import { SaveRuleValidator } from '../../validation/save-rule-validator'
 import { isRecord } from '@spark-appworks/spark-utils'
 import { dataRowFromPartial } from '../../data-view-rows'
+import { recordSaveWriteback } from '../../data-view-save-writeback'
 import type { DataTableQuerySaveRuleGroup } from '../../data-table'
 import type { DataColumnOptionSource, DataRow, DataViewQueryContext } from '../../types'
 import type { DataViewFilterTree } from '../../query/filter/data-view-filter-contract'
@@ -197,6 +198,7 @@ export class QuerySaveValidationDelegate {
       if (!row || this.host.fieldAccess(row, write.field).write !== 'allowed') {
         throw new Error(`DATA_VIEW_SAVE_VALIDATION: ${this.host.getTableName()}@${this.host.getViewId()}.${write.field}: 当前查询不允许写回该字段`)
       }
+      recordSaveWriteback(this.host.getView(), write)
       if (input.includeEditingRows) this.host.updateEditingValue(write.id, write.field, write.value)
       else await this.host.editRowById(write.id, { [write.field]: write.value })
     }

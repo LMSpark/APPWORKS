@@ -93,6 +93,8 @@ export type DataSetSaveChangesOptions = {
   views?: DataSetSaveChangesViewSelector[]
   /** 是否先应用编辑态行再提交 */
   applyEditingRows?: boolean
+  /** 正式场景首次派发前要求原组视图、记录及变更完整。首派后仍按各来源实际回执结算。 */
+  requireCompletePhase?: boolean
   /** 提交模式（覆盖 ViewMetadata 中的默认值） */
   mode?: DataSetSaveChangesMode
   /** 事务选项 */
@@ -136,6 +138,8 @@ export type DataSetSaveJournalView = Readonly<{
   completed: boolean
   /** 只有实际接纳本次回执才记为 applied。未到达其来源时保持 pending。 */
   state: 'pending' | 'applied' | 'not-applied' | 'unknown'
+  /** 已接纳原回执的新增、更新和删除行数。原选择范围仍由 ids 表达。 */
+  confirmedCount: number
   originalError: Error | undefined
 }>
 
@@ -143,6 +147,8 @@ export type DataSetSaveJournalView = Readonly<{
 export type DataSetSaveJournalPhase = Readonly<{
   index: number
   completed: boolean
+  /** 该阶段已交给原 owner 派发，此后不能当作零派发批次取消。 */
+  dispatched?: true
   state: 'pending' | 'completed' | 'not-applied' | 'unknown'
   views: readonly DataSetSaveJournalView[]
 }>
@@ -182,7 +188,7 @@ export type DataSetSaveJournalReadResult = Readonly<{
   settlement: 'confirmed' | 'partial' | 'not-applied' | 'unknown' | 'pending'
   draftCleanup: 'untouched' | 'discarded' | 'retained'
   journalReleased: boolean
-  /** 本次核验新接纳的原视图回执，包含服务端返回的新增键映射。 */
+  /** 本次核验实际接纳的原视图分项回执，包含回执所提供的创建键映射。无新回执时省略。 */
   confirmedViewResults?: ReadonlyArray<Readonly<DataSetSaveChangesViewResult>>
   /** 本次原提交核验的来源诊断。日志中的 originalError 仍保留首次失败。 */
   verificationError?: Error

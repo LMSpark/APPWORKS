@@ -459,12 +459,18 @@
             "pending"
           ]
         },
+        "confirmedCount": {
+          "type": "number"
+        },
         "originalError": {
           "type": "object",
           "title": "Error"
         },
         "dispatch": {
           "$ref": "data-view-query-save-types.ts.json#/$defs/DataViewSaveDispatchProof"
+        },
+        "completeIntent": {
+          "$ref": "data-view-query-save-types.ts.json#/$defs/DataViewSaveIntent"
         },
         "draftDiscarded": {
           "enum": [
@@ -480,6 +486,7 @@
         "resourceType",
         "owner",
         "state",
+        "confirmedCount",
         "originalError",
         "draftDiscarded"
       ],
@@ -525,7 +532,10 @@
             "$ref": "#/$defs/DataSetSaveJournalViewRecord"
           }
         },
-        "preflight": true
+        "preflight": true,
+        "dispatched": {
+          "const": true
+        }
       },
       "required": [
         "options",
@@ -648,16 +658,49 @@
       },
       "additionalProperties": false,
       "$defs": {
+        "method.recordDispatch.params": {
+          "type": "object",
+          "properties": {
+            "view": {
+              "$ref": "data-view.ts.json#/$defs/DataView"
+            },
+            "proof": {
+              "anyOf": [
+                {
+                  "$ref": "data-view-query-save-types.ts.json#/$defs/DataViewSaveDispatchProof"
+                },
+                {
+                  "const": true
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.recordDispatch.return": true,
         "method.claimDispatch.params": {
           "type": "object",
           "properties": {},
           "additionalProperties": false
         },
-        "method.claimDispatch.return": true
+        "method.claimDispatch.return": true,
+        "method.assertCompletePhase.params": {
+          "type": "object",
+          "properties": {
+            "checkpoint": {
+              "enum": [
+                "staged",
+                "dispatch"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.assertCompletePhase.return": true
       }
     }
   },
-  "generatedAt": "2026-12-06T03:54:07.722Z",
+  "generatedAt": "2026-12-06T07:11:42.434Z",
   "models": {
     "DataSetSavePreflightError": {
       "name": "DataSetSavePreflightError",
@@ -789,7 +832,7 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "{\n    readonly view: DataView;\n    tableName: string;\n    viewId: string;\n    ids: Array<string | number>;\n    resourceType: TableMetadata['resourceType'] | undefined;\n    owner: DataSetSaveJournalView['owner'];\n    state: DataSetSaveJournalView['state'];\n    originalError: Error | undefined;\n    dispatch?: DataViewSaveDispatchProof;\n    matchesPendingDraft: (allowWithdrawn?: boolean) => boolean;\n    matchesStagedDraft?: (allowWithdrawn?: boolean) => boolean;\n    draftDiscarded: boolean;\n}",
+        "declarationTypeText": "{\n    readonly view: DataView;\n    tableName: string;\n    viewId: string;\n    ids: Array<string | number>;\n    resourceType: TableMetadata['resourceType'] | undefined;\n    owner: DataSetSaveJournalView['owner'];\n    state: DataSetSaveJournalView['state'];\n    confirmedCount: number;\n    originalError: Error | undefined;\n    dispatch?: DataViewSaveDispatchProof;\n    matchesPendingDraft: (allowWithdrawn?: boolean) => boolean;\n    matchesStagedDraft?: (allowWithdrawn?: boolean) => boolean;\n    completeIntent?: DataViewSaveIntent;\n    draftDiscarded: boolean;\n}",
         "members": {
           "attributes": [
             {
@@ -828,12 +871,22 @@
               "writable": true
             },
             {
+              "name": "confirmedCount",
+              "readable": true,
+              "writable": true
+            },
+            {
               "name": "originalError",
               "readable": true,
               "writable": true
             },
             {
               "name": "dispatch",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "completeIntent",
               "readable": true,
               "writable": false
             },
@@ -891,7 +944,7 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "{\n    readonly options: DataSetSaveChangesOptions;\n    readonly views: DataSetSaveJournalViewRecord[];\n    preflight?: symbol;\n}",
+        "declarationTypeText": "{\n    readonly options: DataSetSaveChangesOptions;\n    readonly views: DataSetSaveJournalViewRecord[];\n    preflight?: symbol;\n    dispatched?: true;\n}",
         "members": {
           "attributes": [
             {
@@ -906,6 +959,11 @@
             },
             {
               "name": "preflight",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "dispatched",
               "readable": true,
               "writable": false
             }
@@ -1032,11 +1090,11 @@
       "jsdoc": "同一次执行的局部派发证据，与公开日志当前指针独立。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    options: DataSetSaveChangesOptions;\n    records: readonly DataSetSaveJournalViewRecord[];\n    dispatchDraftMatches: ReadonlyMap<DataView, () => boolean>;\n    dispatched: Map<DataView, DataViewSaveDispatchProof | true>;\n    claimDispatch(): void;\n}>",
+        "declarationTypeText": "Readonly<{\n    options: DataSetSaveChangesOptions;\n    records: readonly DataSetSaveJournalViewRecord[];\n    dispatchDraftMatches: ReadonlyMap<DataView, () => boolean>;\n    dispatched: Map<DataView, DataViewSaveDispatchProof | true>;\n    recordDispatch(view: DataView, proof: DataViewSaveDispatchProof | true): void;\n    claimDispatch(): void;\n    assertCompletePhase?: (checkpoint?: 'staged' | 'dispatch') => void;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    options: DataSetSaveChangesOptions;\n    records: readonly DataSetSaveJournalViewRecord[];\n    dispatchDraftMatches: ReadonlyMap<DataView, () => boolean>;\n    dispatched: Map<DataView, DataViewSaveDispatchProof | true>;\n    claimDispatch(): void;\n}>",
+            "typeText": "Readonly<{\n    options: DataSetSaveChangesOptions;\n    records: readonly DataSetSaveJournalViewRecord[];\n    dispatchDraftMatches: ReadonlyMap<DataView, () => boolean>;\n    dispatched: Map<DataView, DataViewSaveDispatchProof | true>;\n    recordDispatch(view: DataView, proof: DataViewSaveDispatchProof | true): void;\n    claimDispatch(): void;\n    assertCompletePhase?: (checkpoint?: 'staged' | 'dispatch') => void;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -1065,8 +1123,70 @@
           ],
           "methods": [
             {
+              "name": "recordDispatch",
+              "parameters": [
+                {
+                  "name": "view",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataView",
+                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                  }
+                },
+                {
+                  "name": "proof",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "reference",
+                        "name": "DataViewSaveDispatchProof",
+                        "sourcePath": "packages/spark-data/src/data-view.ts"
+                      },
+                      {
+                        "type": "literal",
+                        "value": true
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
               "name": "claimDispatch",
               "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertCompletePhase",
+              "parameters": [
+                {
+                  "name": "checkpoint",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "literal",
+                        "value": "staged"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "dispatch"
+                      }
+                    ]
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
               "type": {
                 "type": "intrinsic",
                 "name": "void"

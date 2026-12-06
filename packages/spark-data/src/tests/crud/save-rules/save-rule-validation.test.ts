@@ -64,6 +64,22 @@ describe('declared save rules', () => {
     } finally { dataSet.destroy() }
   })
 
+  it('uses the formal normalized value for every selected row of a complete phase', async () => {
+    const {dataSet, save} = await open({Items: {tableName: 'Items', modelBinding: model('Items'), columns: [id,
+      {name: 'title', type: 'string', trim: 'normalize'}], views: {default: {commitMode: 'staged'}}}},
+    {Items: {rows: [{id: '1', title: 'Before 1'}, {id: '2', title: 'Before 2'}]}})
+    try {
+      const view = dataSet.getView('Items')!
+      await view.refresh()
+      view.updateEditingValue('1', 'title', ' One ')
+      view.updateEditingValue('2', 'title', ' Two ')
+      await expect(dataSet.saveChanges({views: [{tableName: 'Items'}], requireCompletePhase: true})).rejects.toThrow('owner reached')
+      expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({changes: [expect.objectContaining({changes: expect.objectContaining({
+        changed: [expect.objectContaining({id: '1', title: 'One'}), expect.objectContaining({id: '2', title: 'Two'})],
+      })})]}))
+    } finally {dataSet.destroy()}
+  })
+
   it('checks uniqueness across retained rows, immutability after creation and the declared field range', async () => {
     const { dataSet, save } = await open({ Items: { tableName: 'Items', modelBinding: model('Items'), columns: [id,
       { name: 'name', type: 'string', unique: true, immutable: true }, { name: 'desc', type: 'string' }, { name: 'secret', type: 'string' }],
@@ -218,6 +234,52 @@ describe('declared save rules', () => {
         expect(save.mock.calls[0]![0].changes[0]!.changes.changed![0]).toMatchObject({source: 'A1', title: 'One', kind: 'table'})
       } finally { dataSet.destroy() }
     })
+
+    it.each(['formal fill', 'other row', 'later change', 'edit during fill notification', 'withdrawn', 'last reference'] as const)(
+      'guards a complete phase during editing and reference checks (%s)', async mode => {
+        const rows = ['1', '2', '3'].map(id => ({id, source: '', title: '', kind: ''}))
+        const {dataSet, save} = await open(fillTables(), {Params: {rows}, Apis: apis})
+        try {
+          const view = dataSet.getView('Params')!
+          await view.refresh()
+          let release = () => {}, reads = 0
+          const gate = new Promise<void>(resolve => {release = resolve})
+          vi.spyOn(dataSet.getView('Apis')!, 'queryOptionRows').mockImplementation(async () => {
+            await gate
+            if (++reads === 3 && mode === 'last reference') view.discardPendingChanges(['2'])
+            return apis.rows
+          })
+          if (mode === 'edit during fill notification') view.events.on('editingFieldChanged', event => {
+            if (event.rowId === '1' && event.field === 'title') view.updateEditingValue('2', 'title', 'Listener change')
+          })
+          view.updateEditingValue('1', 'source', 'A1')
+          view.updateEditingValue('2', 'title', 'Captured 2')
+          const selection = {views: [{tableName: 'Params', ids: ['1', '2']}], requireCompletePhase: true}
+          const prepared = dataSet.prepareSaveJournal(selection)
+          const shouldSend = mode === 'formal fill' || mode === 'other row'
+          const pending = expect(dataSet.saveChanges(selection)).rejects.toThrow(shouldSend ? 'owner reached' : /原整组|原待派发/)
+          if (mode === 'other row') view.updateEditingValue('3', 'title', 'Outside capture')
+          if (mode === 'later change') view.updateEditingValue('2', 'title', 'New value')
+          if (mode === 'withdrawn') view.discardPendingChanges(['2'])
+          release()
+          await pending
+          expect(dataSet.saveJournal.batchId).toBe(prepared.batchId)
+          if (shouldSend) {
+            expect(save).toHaveBeenCalledOnce()
+            expect(save.mock.calls[0]![0].changes[0]!.changes.changed).toEqual([
+              expect.objectContaining({id: '1', source: 'A1', title: 'One', kind: 'table'}),
+              expect.objectContaining({id: '2', title: 'Captured 2'}),
+            ])
+            if (mode === 'other row') expect(view.getEditingRow('3')?.['title']).toBe('Outside capture')
+          } else {
+            expect(save).not.toHaveBeenCalled()
+            expect(dataSet.saveJournal.phases[0]?.dispatched).toBeUndefined()
+            if (mode === 'later change') expect(view.getEditingRow('2')?.['title']).toBe('New value')
+            if (mode === 'edit during fill notification') expect(view.getEditingRow('2')?.['title']).toBe('Listener change')
+          }
+        } finally {dataSet.destroy()}
+      },
+    )
 
     it('keeps a later row edit outside the batch while awaiting the original row fill', async () => {
       const rows = ['1', '2'].map(id => ({id, source: '', title: '', kind: ''}))

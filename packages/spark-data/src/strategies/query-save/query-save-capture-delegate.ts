@@ -9,7 +9,7 @@ import { saveRecoveryDigest } from '../../core/save-recovery-evidence'
 import { dataRowFromPartial } from '../../data-view-rows'
 import type { DataRow } from '../../types'
 import type {
-  DataViewQueryResult, DataViewQueryRow, DataViewQuerySaveCapture, DataViewQuerySavePreview,
+  DataViewSaveIntent, DataViewQueryResult, DataViewQueryRow, DataViewQuerySaveCapture, DataViewQuerySavePreview,
   DataViewQuerySaveRecovery, DataViewQuerySaveRecoveryEntry, DataViewQuerySaveRecoveryIdentity,
   DataViewQuerySaveRow, DataViewQuerySaveValidationInput,
 } from '../../data-view-query-save-types'
@@ -167,6 +167,33 @@ export class QuerySaveCaptureDelegate {
       return current.context === original.context && this.domainSaveSignature(current).every(change =>
         this.sameQuerySaveValue(change, expected.get(change.id)))
     }
+  }
+
+  /** 首派须保持全部原行及操作，只有正式字段写回可预先更新对应字段的期望值。 */
+  captureCompleteSaveIntent(input: DataViewQuerySaveValidationInput): Required<DataViewSaveIntent> {
+    const before = this.previewQuerySave(input)
+    const kinds = ['added', 'changed', 'deleted'] as const
+    const expected = kinds.map(kind => new Map(before[kind].map(item => [item.id, item.row])))
+    if (input.ids && expected.reduce((total, rows) => total + rows.size, 0) !== input.ids.length) {
+      throw Error('DATA_SET_SAVE_JOURNAL_CHANGED: 整组存在未捕获的原变更')
+    }
+    const matches = (includeEditingRows = input.includeEditingRows): boolean => {
+      const current = this.previewQuerySave({...input, includeEditingRows})
+      return current.context === before.context && kinds.every((kind, index) => {
+        const rows = expected[index]
+        return rows?.size === current[kind].length && current[kind].every(({id, row}) => {
+          const original = rows.get(id)
+          return original !== undefined && Object.keys(row).length === Object.keys(original).length
+            && Object.keys(original).every(field => Object.hasOwn(row, field) && this.sameQuerySaveValue(row[field], original[field]))
+        })
+      })
+    }
+    return {matches, recordWriteback: ({id, field, value}) => {
+      const rows = expected.find((items, index) => index < 2 && items.has(id))
+      const original = rows?.get(id)
+      if (!rows || !original || !matches(input.includeEditingRows)) return
+      rows.set(id, {...original, [field]: structuredClone(value)})
+    }}
   }
 
   /**

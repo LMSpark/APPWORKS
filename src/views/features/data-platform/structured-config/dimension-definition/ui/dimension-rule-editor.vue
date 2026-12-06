@@ -30,7 +30,8 @@
     </div>
     <template #footer>
       <RendererButton :label="accepted ? '返回并核对' : '取消'" :disabled="!canClose" @click="cancel" />
-      <RendererButton v-if="reconcile" label="放弃未保存修改并回读" :disabled="busy || !current" @click="reconcileChanges" />
+      <RendererButton v-if="preflightRetry" label="放弃原批次" :disabled="busy || !current" @click="releaseOriginalCapture" />
+      <RendererButton v-else-if="reconcile" label="放弃未保存修改并回读" :disabled="busy || !current" @click="reconcileChanges" />
       <RendererButton v-if="!reconcile || preflightRetry" :label="saveLabel" button-type="primary"
         :disabled="busy || !current || foreignUnknown || blockedRecovery" @click="submit" />
     </template>
@@ -39,7 +40,7 @@
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, shallowRef} from 'vue'
-import {DataSetSavePreflightError, DataViewFilter, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {DataSetSavePreflightError, DataViewFilter, type DataRow, type DataSetSaveJournal, type DataView} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererDialog, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import FeatureRecordFields from '@/views/features/shared/record/feature-record-fields.vue'
 import {missingFeatureField, type FeatureFieldSpec} from '@/views/features/shared/record/feature-field-spec'
@@ -117,7 +118,8 @@ const ownUnknown = computed(() => ownsOriginalJournal.value
 const foreignUnknown = computed(() => unknown.value && !ownUnknown.value)
 const preflightRetry = computed(() => ownsOriginalJournal.value
   && saveJournal.value.currentRecoverableAction === 'discard-not-applied'
-  && saveJournal.value.originalError instanceof DataSetSavePreflightError)
+  && saveJournal.value.originalError instanceof DataSetSavePreflightError
+  && saveJournal.value.phases.every(phase => phase.dispatched !== true))
 const reconcile = computed(() => !unknown.value && ownsOriginalJournal.value
   && saveJournal.value.currentRecoverableAction === 'discard-not-applied')
 const blockedRecovery = computed(() => ownsOriginalJournal.value && !accepted.value
@@ -325,9 +327,12 @@ function capture(): readonly SaveGroup[] {
 function selectors(groups: readonly SaveGroup[]) {
   return groups.map(group => ({tableName: group.view.tableName, viewId: group.view.viewId, ids: [...group.ids]}))
 }
+function groupSaveOptions(groups: readonly SaveGroup[]) {
+  return {views: selectors(groups), requireCompletePhase: true}
+}
 function bindOriginalJournal(groups: readonly SaveGroup[]): void {
   if (proof.value === undefined) return
-  const journal = dataSet.prepareSaveJournal({views: selectors(groups)})
+  const journal = dataSet.prepareSaveJournal(groupSaveOptions(groups))
   if (journal.batchId === null) throw new Error('规则保存缺少原 DataSet 批次身份')
   if (originalBatchId.value !== undefined && originalBatchId.value !== journal.batchId) {
     throw new Error('原 DataSet 保存批次已变化，不能重新派发')
@@ -451,16 +456,35 @@ async function reconcileChanges(): Promise<void> {
   } catch (cause) {hint.value = cause instanceof Error ? cause.message : String(cause)}
   finally {if (active) {busy.value = false; changed()}}
 }
+function releaseOriginalCapture(): void {
+  const groups = proof.value, batchId = originalBatchId.value
+  if (busy.value || !isCurrent() || !preflightRetry.value || !groups || !batchId) return
+  try {
+    const journal = dataSet.cancelPreparedSaveJournal(groupSaveOptions(groups), batchId)
+    if (journal.batchId !== null) throw Error('原保存批次仍在办理')
+    proof.value = undefined
+    originalBatchId.value = undefined
+    hint.value = '已解除原保存批次，剩余草稿可重新确认'
+    changed()
+  } catch (cause) {hint.value = cause instanceof Error ? cause.message : String(cause)}
+}
+function assertAllConfirmed(journal: DataSetSaveJournal): void {
+  if (!journal.completed || journal.views.some(item => item.state !== 'applied' || item.confirmedCount !== item.ids.length)) {
+    throw journal.originalError ?? Error('规则保存未全部确认，请核对原分项结果')
+  }
+}
 async function verifyOriginalReceipt(groups: readonly SaveGroup[]): Promise<void> {
-  if (!ownsOriginalJournal.value || !ownUnknown.value) throw new Error('没有本次 DataSet 保存批次可核验')
-  const journal = await dataSet.verifySaveJournal()
+  const batchId = originalBatchId.value
+  if (!batchId || !ownsOriginalJournal.value || !ownUnknown.value) throw new Error('没有本次 DataSet 保存批次可核验')
+  const verified = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: groups.map(group => group.view), readbackViews: []})
+  const {journal} = verified
   changed()
   if (!isCurrent()) return
   if (journal.batchId !== originalBatchId.value) throw new Error('原 DataSet 保存批次已变化，不能接管')
   if (journal.currentRecoverableAction === 'verify-original-receipt' || journal.views.some(item => item.state === 'unknown')) {
-    throw journal.originalError ?? new Error('原保存结果仍未确认')
+    throw verified.verificationError ?? journal.originalError ?? new Error('原保存结果仍未确认')
   }
-  if (!journal.completed) return
+  assertAllConfirmed(journal)
   accepted.value = true
   await readback(groups)
   emit('close', '规则已保存并回读确认')
@@ -491,13 +515,14 @@ async function submit(): Promise<void> {
     const groups = proof.value
     if (!matchesCaptured(groups)) throw new Error('原规则保存目标或修改已变化，不能重新派发')
     bindOriginalJournal(groups)
-    const response = await dataSet.saveChanges({views: selectors(groups)})
+    const response = await dataSet.saveChanges(groupSaveOptions(groups))
     changed()
     if (!isCurrent()) return
     if (!ownsOriginalJournal.value) throw new Error('原 DataSet 保存批次已变化，不能核对当前规则')
-    if (!response.success || !saveJournal.value.completed) {
+    if (!response.success) {
       throw new Error(response.error?.message ?? response.message ?? '规则保存未全部确认')
     }
+    assertAllConfirmed(saveJournal.value)
     accepted.value = true
     await readback(groups)
     emit('close', '规则已保存并回读确认')
@@ -507,6 +532,12 @@ async function submit(): Promise<void> {
     hint.value = cause instanceof Error ? cause.message : String(cause)
     if (unknown.value) hint.value += ownUnknown.value ? '；请核验原保存结果' : '；存在其他待核验提交'
     else if (accepted.value) hint.value = `保存已确认，但回读失败：${hint.value}；不要重新提交`
+    else if (ownsOriginalJournal.value) {
+      const entries = saveJournal.value.views
+      const confirmed = entries.reduce((count, entry) => count + entry.confirmedCount, 0)
+      const captured = entries.reduce((count, entry) => count + entry.ids.length, 0)
+      if (confirmed > 0 && confirmed < captured) hint.value = `规则仅部分确认 ${confirmed} / ${captured}：${hint.value}`
+    }
   } finally {if (active) {busy.value = false; changed()}}
 }
 </script>

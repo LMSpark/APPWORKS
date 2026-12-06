@@ -247,6 +247,12 @@
             true
           ]
         },
+        "requireCompletePhase": {
+          "enum": [
+            false,
+            true
+          ]
+        },
         "mode": {
           "enum": [
             "perView",
@@ -651,6 +657,9 @@
             "unknown"
           ]
         },
+        "confirmedCount": {
+          "type": "number"
+        },
         "originalError": {
           "type": "object",
           "title": "Error"
@@ -664,6 +673,7 @@
         "owner",
         "completed",
         "state",
+        "confirmedCount",
         "originalError"
       ],
       "additionalProperties": false
@@ -681,6 +691,9 @@
             false,
             true
           ]
+        },
+        "dispatched": {
+          "const": true
         },
         "state": {
           "enum": [
@@ -1269,7 +1282,7 @@
       ]
     }
   },
-  "generatedAt": "2026-12-06T06:54:58.912Z",
+  "generatedAt": "2026-12-06T07:11:42.433Z",
   "models": {
     "DataSetSaveChangesViewSelector": {
       "name": "DataSetSaveChangesViewSelector",
@@ -1547,7 +1560,7 @@
       "jsdoc": "DataSet 级保存选项（运行时传递给 saveChanges）",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "{\n    /** 指定要提交的视图选择器列表（省略则提交所有有变更的视图） */\n    views?: DataSetSaveChangesViewSelector[];\n    /** 是否先应用编辑态行再提交 */\n    applyEditingRows?: boolean;\n    /** 提交模式（覆盖 ViewMetadata 中的默认值） */\n    mode?: DataSetSaveChangesMode;\n    /** 事务选项 */\n    transaction?: DataSetSaveChangesTransactionOptions;\n}",
+        "declarationTypeText": "{\n    /** 指定要提交的视图选择器列表（省略则提交所有有变更的视图） */\n    views?: DataSetSaveChangesViewSelector[];\n    /** 是否先应用编辑态行再提交 */\n    applyEditingRows?: boolean;\n    /** 正式场景首次派发前要求原组视图、记录及变更完整。首派后仍按各来源实际回执结算。 */\n    requireCompletePhase?: boolean;\n    /** 提交模式（覆盖 ViewMetadata 中的默认值） */\n    mode?: DataSetSaveChangesMode;\n    /** 事务选项 */\n    transaction?: DataSetSaveChangesTransactionOptions;\n}",
         "members": {
           "attributes": [
             {
@@ -1559,6 +1572,12 @@
             {
               "name": "applyEditingRows",
               "jsdoc": "是否先应用编辑态行再提交",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "requireCompletePhase",
+              "jsdoc": "正式场景首次派发前要求原组视图、记录及变更完整。首派后仍按各来源实际回执结算。",
               "readable": true,
               "writable": false
             },
@@ -1664,11 +1683,11 @@
       "jsdoc": "当前 DataSet 实例中同一批次的原视图、选择范围及实际结算状态。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    tableName: string;\n    viewId: string;\n    ids: ReadonlyArray<string | number>;\n    resourceType: TableResourceType | undefined;\n    owner: 'database' | 'file' | 'command' | 'pagedata';\n    /** 正式回执已接纳，或本项明确未写入且原草稿已处理。 */\n    completed: boolean;\n    /** 只有实际接纳本次回执才记为 applied。未到达其来源时保持 pending。 */\n    state: 'pending' | 'applied' | 'not-applied' | 'unknown';\n    originalError: Error | undefined;\n}>",
+        "declarationTypeText": "Readonly<{\n    tableName: string;\n    viewId: string;\n    ids: ReadonlyArray<string | number>;\n    resourceType: TableResourceType | undefined;\n    owner: 'database' | 'file' | 'command' | 'pagedata';\n    /** 正式回执已接纳，或本项明确未写入且原草稿已处理。 */\n    completed: boolean;\n    /** 只有实际接纳本次回执才记为 applied。未到达其来源时保持 pending。 */\n    state: 'pending' | 'applied' | 'not-applied' | 'unknown';\n    /** 已接纳原回执的新增、更新和删除行数。原选择范围仍由 ids 表达。 */\n    confirmedCount: number;\n    originalError: Error | undefined;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    tableName: string;\n    viewId: string;\n    ids: ReadonlyArray<string | number>;\n    resourceType: TableResourceType | undefined;\n    owner: 'database' | 'file' | 'command' | 'pagedata';\n    /** 正式回执已接纳，或本项明确未写入且原草稿已处理。 */\n    completed: boolean;\n    /** 只有实际接纳本次回执才记为 applied。未到达其来源时保持 pending。 */\n    state: 'pending' | 'applied' | 'not-applied' | 'unknown';\n    originalError: Error | undefined;\n}>",
+            "typeText": "Readonly<{\n    tableName: string;\n    viewId: string;\n    ids: ReadonlyArray<string | number>;\n    resourceType: TableResourceType | undefined;\n    owner: 'database' | 'file' | 'command' | 'pagedata';\n    /** 正式回执已接纳，或本项明确未写入且原草稿已处理。 */\n    completed: boolean;\n    /** 只有实际接纳本次回执才记为 applied。未到达其来源时保持 pending。 */\n    state: 'pending' | 'applied' | 'not-applied' | 'unknown';\n    /** 已接纳原回执的新增、更新和删除行数。原选择范围仍由 ids 表达。 */\n    confirmedCount: number;\n    originalError: Error | undefined;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -1712,6 +1731,12 @@
               "writable": false
             },
             {
+              "name": "confirmedCount",
+              "jsdoc": "已接纳原回执的新增、更新和删除行数。原选择范围仍由 ids 表达。",
+              "readable": true,
+              "writable": false
+            },
+            {
               "name": "originalError",
               "readable": true,
               "writable": false
@@ -1725,11 +1750,11 @@
       "jsdoc": "One explicit DataSet save phase, with its original target projection retained.",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    index: number;\n    completed: boolean;\n    state: 'pending' | 'completed' | 'not-applied' | 'unknown';\n    views: readonly DataSetSaveJournalView[];\n}>",
+        "declarationTypeText": "Readonly<{\n    index: number;\n    completed: boolean;\n    /** 该阶段已交给原 owner 派发，此后不能当作零派发批次取消。 */\n    dispatched?: true;\n    state: 'pending' | 'completed' | 'not-applied' | 'unknown';\n    views: readonly DataSetSaveJournalView[];\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    index: number;\n    completed: boolean;\n    state: 'pending' | 'completed' | 'not-applied' | 'unknown';\n    views: readonly DataSetSaveJournalView[];\n}>",
+            "typeText": "Readonly<{\n    index: number;\n    completed: boolean;\n    /** 该阶段已交给原 owner 派发，此后不能当作零派发批次取消。 */\n    dispatched?: true;\n    state: 'pending' | 'completed' | 'not-applied' | 'unknown';\n    views: readonly DataSetSaveJournalView[];\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -1742,6 +1767,12 @@
             },
             {
               "name": "completed",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "dispatched",
+              "jsdoc": "该阶段已交给原 owner 派发，此后不能当作零派发批次取消。",
               "readable": true,
               "writable": false
             },
@@ -1894,11 +1925,11 @@
       "jsdoc": "原回执、可执行的恢复动作及读取结果分别保留。后置读取失败不会改写原回执。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    journal: DataSetSaveJournal;\n    settlement: 'confirmed' | 'partial' | 'not-applied' | 'unknown' | 'pending';\n    draftCleanup: 'untouched' | 'discarded' | 'retained';\n    journalReleased: boolean;\n    /** 本次核验新接纳的原视图回执，包含服务端返回的新增键映射。 */\n    confirmedViewResults?: ReadonlyArray<Readonly<DataSetSaveChangesViewResult>>;\n    /** 本次原提交核验的来源诊断。日志中的 originalError 仍保留首次失败。 */\n    verificationError?: Error;\n    cleanupError?: Error;\n    releaseError?: Error;\n    readbacks: ReadonlyArray<Readonly<DataViewRefreshResult & {\n        view: DataView;\n    }>>;\n}>",
+        "declarationTypeText": "Readonly<{\n    journal: DataSetSaveJournal;\n    settlement: 'confirmed' | 'partial' | 'not-applied' | 'unknown' | 'pending';\n    draftCleanup: 'untouched' | 'discarded' | 'retained';\n    journalReleased: boolean;\n    /** 本次核验实际接纳的原视图分项回执，包含回执所提供的创建键映射。无新回执时省略。 */\n    confirmedViewResults?: ReadonlyArray<Readonly<DataSetSaveChangesViewResult>>;\n    /** 本次原提交核验的来源诊断。日志中的 originalError 仍保留首次失败。 */\n    verificationError?: Error;\n    cleanupError?: Error;\n    releaseError?: Error;\n    readbacks: ReadonlyArray<Readonly<DataViewRefreshResult & {\n        view: DataView;\n    }>>;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    journal: DataSetSaveJournal;\n    settlement: 'confirmed' | 'partial' | 'not-applied' | 'unknown' | 'pending';\n    draftCleanup: 'untouched' | 'discarded' | 'retained';\n    journalReleased: boolean;\n    /** 本次核验新接纳的原视图回执，包含服务端返回的新增键映射。 */\n    confirmedViewResults?: ReadonlyArray<Readonly<DataSetSaveChangesViewResult>>;\n    /** 本次原提交核验的来源诊断。日志中的 originalError 仍保留首次失败。 */\n    verificationError?: Error;\n    cleanupError?: Error;\n    releaseError?: Error;\n    readbacks: ReadonlyArray<Readonly<DataViewRefreshResult & {\n        view: DataView;\n    }>>;\n}>",
+            "typeText": "Readonly<{\n    journal: DataSetSaveJournal;\n    settlement: 'confirmed' | 'partial' | 'not-applied' | 'unknown' | 'pending';\n    draftCleanup: 'untouched' | 'discarded' | 'retained';\n    journalReleased: boolean;\n    /** 本次核验实际接纳的原视图分项回执，包含回执所提供的创建键映射。无新回执时省略。 */\n    confirmedViewResults?: ReadonlyArray<Readonly<DataSetSaveChangesViewResult>>;\n    /** 本次原提交核验的来源诊断。日志中的 originalError 仍保留首次失败。 */\n    verificationError?: Error;\n    cleanupError?: Error;\n    releaseError?: Error;\n    readbacks: ReadonlyArray<Readonly<DataViewRefreshResult & {\n        view: DataView;\n    }>>;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -1926,7 +1957,7 @@
             },
             {
               "name": "confirmedViewResults",
-              "jsdoc": "本次核验新接纳的原视图回执，包含服务端返回的新增键映射。",
+              "jsdoc": "本次核验实际接纳的原视图分项回执，包含回执所提供的创建键映射。无新回执时省略。",
               "readable": true,
               "writable": false
             },

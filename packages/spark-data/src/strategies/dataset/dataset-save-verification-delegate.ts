@@ -1,5 +1,5 @@
 /**
- * @module @spark-appworks/spark-data:strategies/dataset/dataset-save-verification-delegate
+ * @module @spark-appworks/spark-data:strategies/dataset-save-verification-delegate
  * 职责：未确认提交的核验与回执通知——原批次未知项的只读核验、核验后读取、已释放视图的派发结算、批次内外未确认保存的核验、放弃与丢弃重载。
  * 边界：只回读、不重放写入；日志与派发所有权由共享的 DataSetSaveState 持有；续办未完成阶段归 DataSetSaveExecutionDelegate。
  */
@@ -12,7 +12,7 @@ import type {
 import type {
   DataSetSaveExecution, DataSetSaveJournalRecord, DataSetSaveJournalViewRecord, DataSetSaveVerification,
 } from '../../dataset-save-journal-types'
-import { emptyDataSetSaveChangesResult, mergeViewResult } from '../../dataset-save-journal-support'
+import { confirmedSaveRowCount, emptyDataSetSaveChangesResult, mergeViewResult } from '../../dataset-save-journal-support'
 import { toError } from '@spark-appworks/spark-utils'
 import type { DataSetSaveHost } from './dataset-save-host'
 import type { DataSetSaveJournalDelegate } from './dataset-save-journal-delegate'
@@ -25,6 +25,11 @@ export type DataSetSaveVerificationDelegateOptions = Readonly<{
   state: DataSetSaveState
   journal: DataSetSaveJournalDelegate
   scope: DataSetSaveScopeDelegate
+}>
+
+type RecoveryReceipts = Readonly<{
+  originals: readonly DataSetSaveJournalViewRecord[]
+  receipts: ReadonlyMap<DataView, SaveChangesData>
 }>
 
 /** 保存核验委托。 */
@@ -51,6 +56,7 @@ export class DataSetSaveVerificationDelegate {
       for (const record of phase.views) {
         if (record.state === 'unknown' && record.view.destroyed && record.dispatch?.outcome() === 'applied') {
           record.state = 'applied'
+          record.confirmedCount = confirmedSaveRowCount(record.dispatch.receipt())
           delete record.dispatch
         }
       }
@@ -77,7 +83,7 @@ export class DataSetSaveVerificationDelegate {
     try {
       const receipts = new Map<DataView, SaveChangesData>()
       const resolution = await this.scope.withCascadeSuspended(() => DataView.resolveQuerySaves(originals.map(record => record.view), receipts))
-      this.settleJournalRecovery(journal, originals, resolution)
+      this.settleJournalRecovery(journal, resolution, {originals, receipts})
       const confirmedViewResults = this.confirmedViewResults(originals, receipts)
       if (this.state.completion === completion) this.notifyRecoveredSave(journal, confirmedViewResults)
       const error = resolution.views.find(view => view.error !== undefined)?.error
@@ -165,13 +171,14 @@ export class DataSetSaveVerificationDelegate {
 
   private settleJournalRecovery(
     journal: DataSetSaveJournalRecord,
-    originals: readonly DataSetSaveJournalViewRecord[],
     resolution: DataSetSaveResolution,
+    {originals, receipts}: RecoveryReceipts,
   ): void {
     for (const record of originals) {
       const outcome = resolution.views.find(view => view.tableName === record.tableName && view.viewId === record.viewId)
       if (!outcome || record.state !== 'unknown') continue
       record.state = outcome.state === 'confirmed' ? 'applied' : outcome.state === 'not-applied' ? 'not-applied' : 'unknown'
+      if (record.state === 'applied') record.confirmedCount = confirmedSaveRowCount(receipts.get(record.view))
       if (record.state !== 'unknown') delete record.dispatch
       record.originalError ??= outcome.error
     }
@@ -242,7 +249,7 @@ export class DataSetSaveVerificationDelegate {
     const receipts = new Map<DataView, SaveChangesData>()
     const resolution = await this.scope.withCascadeSuspended(() => DataView.resolveQuerySaves(views, receipts))
     if (journal) {
-      this.settleJournalRecovery(journal, originals, resolution)
+      this.settleJournalRecovery(journal, resolution, {originals, receipts})
       if (this.state.completion === completion) this.notifyRecoveredSave(journal, this.confirmedViewResults(originals, receipts))
     }
     return resolution

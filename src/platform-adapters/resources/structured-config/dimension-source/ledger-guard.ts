@@ -6,7 +6,7 @@
  * AI用途：调整台账引用判定时在此修改；绑定编辑器只消费布尔结果。
  */
 import type {DataSet} from '@spark-appworks/spark-data'
-import {assertReadable, bit, refreshView, requireView, text} from './view-support'
+import {assertReadable, formalBit, refreshView, requireView, text} from './view-support'
 
 /** 来源绑定存在未删除的正式维度结果时返回 true；无法完整核验时抛错。 */
 export async function hasDimensionLedgerRecords(ledger: DataSet, bindingId: string, assertCurrent: () => void): Promise<boolean> {
@@ -14,12 +14,17 @@ export async function hasDimensionLedgerRecords(ledger: DataSet, bindingId: stri
   const view = requireView(ledger, 'Bil_Dimension_Set', 'bySourceBinding')
   view.queryContext = {bindingId}
   await refreshView(view, assertCurrent)
+  view.captureReadResult()()
   let active = false
   for (const row of view.rows) {
     assertReadable(view, row, ['source_binding_id', 'lingma_sys_is_delete'])
     if (text(row['source_binding_id']) !== bindingId) throw new Error('维度台账查询返回了其他来源绑定的记录')
-    if (bit(row['lingma_sys_is_delete']) !== 1) active = true
+    const deleted = formalBit(row['lingma_sys_is_delete'])
+    if (deleted === undefined) throw new Error('维度台账删除状态无法确认')
+    if (deleted === 0) active = true
   }
-  if (!active && view.total > view.rows.length) throw new Error('维度台账记录未能完整核验')
+  if (!active && (!view.countReported || view.total !== view.rows.length || view.nextPageAvailable === true)) {
+    throw new Error('维度台账记录未能完整核验')
+  }
   return active
 }

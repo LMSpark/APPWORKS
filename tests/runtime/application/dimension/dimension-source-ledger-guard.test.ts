@@ -2,6 +2,7 @@ import {afterEach, describe, expect, it} from 'vitest'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import type {DataSet} from '@spark-appworks/spark-data'
+import {isRecord} from '@spark-appworks/spark-utils'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
 import {hasDimensionLedgerRecords} from '@/platform-adapters/resources/structured-config/dimension-source/ledger-guard'
 import pagedata from '../../../../config/pages/structured-config/dimension-ledger/pagedata.json?raw'
@@ -46,5 +47,21 @@ describe('维度来源台账引用守卫', () => {
   it('fails closed when the target becomes stale', async () => {
     const {dataSet} = ledgerWith([])
     await expect(hasDimensionLedgerRecords(dataSet, 'B1', () => { throw new Error('目标已失效') })).rejects.toThrow('目标已失效')
+  })
+
+  it('does not treat an invalid deletion marker as proof that the result was deleted', async () => {
+    const {dataSet} = ledgerWith([{rowid: 'S1', source_binding_id: 'B1', lingma_sys_is_delete: 2}])
+    await expect(hasDimensionLedgerRecords(dataSet, 'B1', () => undefined)).rejects.toThrow('删除状态无法确认')
+  })
+
+  it('does not use an empty payload without a count to prove no ledger reference', async () => {
+    const {dataSet, http} = ledgerWith([])
+    http.interceptors.response.use({onResponse(response) {
+      if (isRecord(response.data) && isRecord(response.data['Result']) && isRecord(response.data['Result']['data'])) {
+        delete response.data['Result']['data']['Count']
+      }
+      return response
+    }})
+    await expect(hasDimensionLedgerRecords(dataSet, 'B1', () => undefined)).rejects.toThrow('缺少后端总数')
   })
 })

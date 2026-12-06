@@ -2419,9 +2419,9 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
     return this.querySaveDelegate.requiresQuerySaveRowRecovery
   }
 
-  /** @internal 保留预检后本次捕获的实际变化，后置编辑覆盖不进入已有暂存派发。 */
-  [captureDataViewSaveIntent](input: DataViewQuerySaveValidationInput): (includeEditingRows: boolean) => boolean {
-    return this.querySaveDelegate.captureSaveIntent(input)
+  /** @internal 固定实际变更；完整原组同时固定查询代次并接纳经声明的正式写回。 */
+  [captureDataViewSaveIntent](input: DataViewQuerySaveValidationInput, complete = false) {
+    return this.querySaveDelegate.captureSaveIntent(input, complete ? this[captureDataViewReadbackScope]() : undefined)
   }
 
   /**

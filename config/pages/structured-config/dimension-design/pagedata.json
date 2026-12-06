@@ -1306,6 +1306,13 @@
             ]
           }
         },
+        "bindingValidation": {
+          "autoLoad": false,
+          "autoCurrentFirst": false,
+          "autoSelectFirst": false,
+          "pageSize": 100,
+          "queryConfig": {"fields": ["id", "definition_code", "status", "version_no"]}
+        },
         "byCode": {
           "autoLoad": false,
           "autoCurrentFirst": false,

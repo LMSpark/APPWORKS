@@ -6,6 +6,7 @@ import type { DataViewSourceAdapter } from './query/data-view-source'
 import type { DataTable, DataTableQuerySaveRuleGroup, DataTableQueryReferenceChange } from './data-table'
 import type { DataView } from './data-view'
 import type { SaveChangesData } from './strategies/crud/dirty-tracking-delegate'
+import type { DataViewSaveWriteback } from './data-view-save-writeback'
 import type { DataViewNewRowIdentity } from './data-view-public-types'
 import type { DataViewActionState, DataViewFieldAccess } from './data-view-field-access'
 
@@ -184,6 +185,8 @@ export type DataViewQuerySaveTarget = Readonly<{
   view: DataView
   ids?: Array<string | number>
   recordDispatch?: (proof: DataViewSaveDispatchProof) => void
+  /** 整组首次派发前的同一断言，在引用预检和同步通知之后执行。 */
+  assertFirstDispatch?: () => void
 }>
 
 export type DataViewSaveDispatchState = 'applied' | 'not-applied' | 'unknown'
@@ -196,6 +199,10 @@ export type DataViewSaveDispatchProof = Readonly<{
   receipt(): SaveChangesData | undefined
 }>
 export type DataViewQuerySaveValidationInput = Readonly<{ ids?: Array<string | number>; includeEditingRows: boolean }>
+export type DataViewSaveIntent = Readonly<{
+  matches(includeEditingRows?: boolean): boolean
+  recordWriteback?(write: DataViewSaveWriteback): void
+}>
 export type DataViewQuerySaveCapture = Readonly<{
   executor: DataViewQueryExecutor
   identity: DataViewQueryIdentity

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1741,
+  "scannedFileCount": 1742,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -9930,7 +9930,7 @@
         "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
         "packageName": "@spark-appworks/spark-data",
         "modulePath": "data-view-query-save-types",
-        "jsdoc": "@spark-appworks/spark-data 的 data-view-query-save-types 模块。\n导出 DtsTypeDeclarationModel symbol: DataViewQueryIdentity, DataViewIdentityCreateOptions, DataViewChildCreateProof, DataViewResourceIdentity, DataViewQueryBindingOptions, DataViewQueryRow, DataViewQueryResult, DataViewQueryExecutor 等（共 29 个 symbol）。",
+        "jsdoc": "@spark-appworks/spark-data 的 data-view-query-save-types 模块。\n导出 DtsTypeDeclarationModel symbol: DataViewQueryIdentity, DataViewIdentityCreateOptions, DataViewChildCreateProof, DataViewResourceIdentity, DataViewQueryBindingOptions, DataViewQueryRow, DataViewQueryResult, DataViewQueryExecutor 等（共 30 个 symbol）。",
         "jsdocSource": "inferred",
         "symbols": [
           "DataViewQueryIdentity",
@@ -9954,6 +9954,7 @@
           "DataViewSaveDispatchState",
           "DataViewSaveDispatchProof",
           "DataViewQuerySaveValidationInput",
+          "DataViewSaveIntent",
           "DataViewQuerySaveCapture",
           "DataViewQuerySavePreview",
           "DataViewDomainPreflightInput",
@@ -10004,6 +10005,21 @@
         "symbols": [
           "DataViewSaveResolution",
           "DataSetSaveResolution"
+        ]
+      }
+    },
+    "packages/spark-data/src/data-view-save-writeback.ts": {
+      "file": "files/packages/spark-data/src/data-view-save-writeback.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:data-view-save-writeback",
+        "sourcePath": "packages/spark-data/src/data-view-save-writeback.ts",
+        "sourceFile": "packages/spark-data/src/data-view-save-writeback.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "data-view-save-writeback",
+        "jsdoc": "@spark-appworks/spark-data 的 data-view-save-writeback 模块。\n导出 DtsTypeDeclarationModel symbol: DataViewSaveWriteback（共 1 个 symbol）。",
+        "jsdocSource": "inferred",
+        "symbols": [
+          "DataViewSaveWriteback"
         ]
       }
     },
@@ -11570,7 +11586,7 @@
         "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-execution-delegate.ts",
         "packageName": "@spark-appworks/spark-data",
         "modulePath": "strategies/dataset/dataset-save-execution-delegate",
-        "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset/dataset-save-execution-delegate\n职责：DataSet 保存的执行入口——单记录/单视图/整体保存、分阶段保存、续办、日志内派发与预检、保存后续动作登记。\n边界：事务提交归 DataSetSaveTransactionDelegate；核验与回执通知归 DataSetSaveVerificationDelegate；日志、保存状态经共享委托读写，不自行改写其私有字段。",
+        "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset-save-execution-delegate\n职责：DataSet 保存的执行入口——单记录/单视图/整体保存、分阶段保存、续办、日志内派发与预检、保存后续动作登记。\n边界：事务提交归 DataSetSaveTransactionDelegate；核验与回执通知归 DataSetSaveVerificationDelegate；日志、保存状态经共享委托读写，不自行改写其私有字段。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
           "DataSetSaveExecutionDelegateOptions",
@@ -11601,7 +11617,7 @@
         "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts",
         "packageName": "@spark-appworks/spark-data",
         "modulePath": "strategies/dataset/dataset-save-journal-delegate",
-        "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset/dataset-save-journal-delegate\n职责：DataSet 原保存批次日志——草稿捕获、批次创建/选择/预备、取消、放弃、释放、结算投影、保留与丢弃已证明未应用的草稿。\n边界：不派发保存、不核验未知提交；日志指针、批次序号与在途计数由共享的 DataSetSaveState 持有，只经其窄方法读写。",
+        "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset-save-journal-delegate\n职责：DataSet 原保存批次日志——草稿捕获、批次创建/选择/预备、取消、放弃、释放、结算投影、保留与丢弃已证明未应用的草稿。\n边界：不派发保存、不核验未知提交；日志指针、批次序号与在途计数由共享的 DataSetSaveState 持有，只经其窄方法读写。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
           "DataSetSaveJournalDelegate"
@@ -11661,7 +11677,7 @@
         "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-verification-delegate.ts",
         "packageName": "@spark-appworks/spark-data",
         "modulePath": "strategies/dataset/dataset-save-verification-delegate",
-        "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset/dataset-save-verification-delegate\n职责：未确认提交的核验与回执通知——原批次未知项的只读核验、核验后读取、已释放视图的派发结算、批次内外未确认保存的核验、放弃与丢弃重载。\n边界：只回读、不重放写入；日志与派发所有权由共享的 DataSetSaveState 持有；续办未完成阶段归 DataSetSaveExecutionDelegate。",
+        "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset-save-verification-delegate\n职责：未确认提交的核验与回执通知——原批次未知项的只读核验、核验后读取、已释放视图的派发结算、批次内外未确认保存的核验、放弃与丢弃重载。\n边界：只回读、不重放写入；日志与派发所有权由共享的 DataSetSaveState 持有；续办未完成阶段归 DataSetSaveExecutionDelegate。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
           "DataSetSaveVerificationDelegateOptions",
@@ -31290,6 +31306,10 @@
       "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
       "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
     },
+    "DataViewSaveIntent": {
+      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+    },
     "DataViewSaveNotAppliedError": {
       "sourcePath": "packages/spark-data/src/data-view.ts",
       "file": "files/packages/spark-data/src/data-view.ts.json"
@@ -31301,6 +31321,10 @@
     "DataViewSaveResolution": {
       "sourcePath": "packages/spark-data/src/data-view-save-resolution.ts",
       "file": "files/packages/spark-data/src/data-view-save-resolution.ts.json"
+    },
+    "DataViewSaveWriteback": {
+      "sourcePath": "packages/spark-data/src/data-view-save-writeback.ts",
+      "file": "files/packages/spark-data/src/data-view-save-writeback.ts.json"
     },
     "DataViewSelectionValue": {
       "sourcePath": "packages/spark-data/src/strategies/selection/data-view-selection-value.ts",

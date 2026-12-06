@@ -7,7 +7,7 @@
     "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
     "packageName": "@spark-appworks/spark-data",
     "modulePath": "data-view-query-save-types",
-    "jsdoc": "@spark-appworks/spark-data 的 data-view-query-save-types 模块。\n导出 DtsTypeDeclarationModel symbol: DataViewQueryIdentity, DataViewIdentityCreateOptions, DataViewChildCreateProof, DataViewResourceIdentity, DataViewQueryBindingOptions, DataViewQueryRow, DataViewQueryResult, DataViewQueryExecutor 等（共 29 个 symbol）。",
+    "jsdoc": "@spark-appworks/spark-data 的 data-view-query-save-types 模块。\n导出 DtsTypeDeclarationModel symbol: DataViewQueryIdentity, DataViewIdentityCreateOptions, DataViewChildCreateProof, DataViewResourceIdentity, DataViewQueryBindingOptions, DataViewQueryRow, DataViewQueryResult, DataViewQueryExecutor 等（共 30 个 symbol）。",
     "jsdocSource": "inferred",
     "symbols": [
       "DataViewQueryIdentity",
@@ -31,6 +31,7 @@
       "DataViewSaveDispatchState",
       "DataViewSaveDispatchProof",
       "DataViewQuerySaveValidationInput",
+      "DataViewSaveIntent",
       "DataViewQuerySaveCapture",
       "DataViewQuerySavePreview",
       "DataViewDomainPreflightInput",
@@ -1019,7 +1020,13 @@
           },
           "additionalProperties": false
         },
-        "method.recordDispatch.return": true
+        "method.recordDispatch.return": true,
+        "method.assertFirstDispatch.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertFirstDispatch.return": true
       }
     },
     "DataViewSaveDispatchState": {
@@ -1095,6 +1102,35 @@
         "includeEditingRows"
       ],
       "additionalProperties": false
+    },
+    "DataViewSaveIntent": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataViewSaveIntent",
+      "$defs": {
+        "method.matches.params": {
+          "type": "object",
+          "properties": {
+            "includeEditingRows": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.matches.return": {
+          "type": "boolean"
+        },
+        "method.recordWriteback.params": {
+          "type": "object",
+          "properties": {
+            "write": {
+              "$ref": "data-view-save-writeback.ts.json#/$defs/DataViewSaveWriteback"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.recordWriteback.return": true
+      }
     },
     "DataViewQuerySaveCapture": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1372,7 +1408,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T05:38:29.514Z",
+  "generatedAt": "2026-12-06T07:11:42.429Z",
   "models": {
     "DataViewQueryIdentity": {
       "name": "DataViewQueryIdentity",
@@ -2631,11 +2667,11 @@
       "jsdoc": "保存目标视图及可选本地行定位集合；省略 ids 时捕获全部待提交变更。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    view: DataView;\n    ids?: Array<string | number>;\n    recordDispatch?: (proof: DataViewSaveDispatchProof) => void;\n}>",
+        "declarationTypeText": "Readonly<{\n    view: DataView;\n    ids?: Array<string | number>;\n    recordDispatch?: (proof: DataViewSaveDispatchProof) => void;\n    /** 整组首次派发前的同一断言，在引用预检和同步通知之后执行。 */\n    assertFirstDispatch?: () => void;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    view: DataView;\n    ids?: Array<string | number>;\n    recordDispatch?: (proof: DataViewSaveDispatchProof) => void;\n}>",
+            "typeText": "Readonly<{\n    view: DataView;\n    ids?: Array<string | number>;\n    recordDispatch?: (proof: DataViewSaveDispatchProof) => void;\n    /** 整组首次派发前的同一断言，在引用预检和同步通知之后执行。 */\n    assertFirstDispatch?: () => void;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -2665,6 +2701,15 @@
                   }
                 }
               ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertFirstDispatch",
+              "jsdoc": "整组首次派发前的同一断言，在引用预检和同步通知之后执行。",
+              "parameters": [],
               "type": {
                 "type": "intrinsic",
                 "name": "void"
@@ -2779,6 +2824,61 @@
               "name": "includeEditingRows",
               "readable": true,
               "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataViewSaveIntent": {
+      "name": "DataViewSaveIntent",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    matches(includeEditingRows?: boolean): boolean;\n    recordWriteback?(write: DataViewSaveWriteback): void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    matches(includeEditingRows?: boolean): boolean;\n    recordWriteback?(write: DataViewSaveWriteback): void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "methods": [
+            {
+              "name": "matches",
+              "parameters": [
+                {
+                  "name": "includeEditingRows",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "recordWriteback",
+              "parameters": [
+                {
+                  "name": "write",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewSaveWriteback",
+                    "sourcePath": "packages/spark-data/src/data-view-save-writeback.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
             }
           ]
         }

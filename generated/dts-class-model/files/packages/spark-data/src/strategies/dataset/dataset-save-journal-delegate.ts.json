@@ -7,7 +7,7 @@
     "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts",
     "packageName": "@spark-appworks/spark-data",
     "modulePath": "strategies/dataset/dataset-save-journal-delegate",
-    "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset/dataset-save-journal-delegate\n职责：DataSet 原保存批次日志——草稿捕获、批次创建/选择/预备、取消、放弃、释放、结算投影、保留与丢弃已证明未应用的草稿。\n边界：不派发保存、不核验未知提交；日志指针、批次序号与在途计数由共享的 DataSetSaveState 持有，只经其窄方法读写。",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/dataset-save-journal-delegate\n职责：DataSet 原保存批次日志——草稿捕获、批次创建/选择/预备、取消、放弃、释放、结算投影、保留与丢弃已证明未应用的草稿。\n边界：不派发保存、不核验未知提交；日志指针、批次序号与在途计数由共享的 DataSetSaveState 持有，只经其窄方法读写。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "DataSetSaveJournalDelegate"
@@ -262,7 +262,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T02:05:09.359Z",
+  "generatedAt": "2026-12-06T07:11:42.435Z",
   "models": {
     "DataSetSaveJournalDelegate": {
       "name": "DataSetSaveJournalDelegate",

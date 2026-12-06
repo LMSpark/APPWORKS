@@ -237,7 +237,7 @@ export class QuerySaveDispatchDelegate {
         try {viewHost.trackMutating(1)}
         finally {if (viewHost.getMutatingCount() > previousCount) started.add(view)}
       }
-      for (const batch of batches) {
+      for (const [batchIndex, batch] of batches.entries()) {
         const executor=batch[0]?.executor
         if(!executor)throw new Error('DATA_VIEW_SAVE_OWNER: 实际派发批次缺少原owner')
         const save = executor.save
@@ -264,8 +264,10 @@ export class QuerySaveDispatchDelegate {
           })
           const guards = new Set(batch.map(({view}) => view.dataSet?.formalQueryGuard).filter(guard => guard !== undefined))
           const writeGuards = batch.flatMap(({assertSourceCurrent}) => assertSourceCurrent ? [assertSourceCurrent] : [])
-          const assertNewWriteCurrent = writeGuards.length ? () => {
+          const assertFirstDispatch = batchIndex === 0 && !recovering ? targets[0]?.assertFirstDispatch : undefined
+          const assertNewWriteCurrent = writeGuards.length || assertFirstDispatch ? () => {
             writeGuards.forEach(assertSource => assertSource())
+            assertFirstDispatch?.()
           } : undefined
           const assertDispatchCurrent = guards.size === 0 ? undefined : () => {
             for (const guard of guards) guard()

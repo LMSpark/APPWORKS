@@ -1479,7 +1479,7 @@ describe('application function page dimension source design', () => {
     const f = await createDimensionRuntime('R1', true, false)
     disposals.push(() => f.runtime.dispose())
     f.http.records['Bil_Dimension_Source_Mapping'] = []
-    f.http.records['Bil_Dimension_Definition'] = [{id: 'D1', definition_code: 'cost', definition_name: '成本', status: true}]
+    f.http.records['Bil_Dimension_Definition'] = [{id: 'D1', definition_code: 'cost', definition_name: '成本', status: true, version_no: 7}]
     fixtureState.dimension = async () => f.dataSet
     fixtureState.catalogModels = [{rowid: 'MODEL', dataSetId: 'SPACE-A', Name: 'Expense', MetaName: 'expense_table', Type: '数据库表'},
       {rowid: 'OTHER', dataSetId: 'SPACE-B', Name: 'Other', MetaName: 'other_table', Type: '数据库表'}]
@@ -1590,7 +1590,7 @@ describe('application function page dimension source design', () => {
     const saves = f.http.saves.length
     await page.dimensionSource.save()
     expect(runtime.getDataSet(LEDGER)).toBeDefined()
-    expect(page.dimensionSource.dialogError.value).toBe('已有正式维度结果使用此来源绑定，不能变更角色、模型、关联字段或绑定版本')
+    expect(page.dimensionSource.dialogError.value).toContain('已有正式维度结果使用此来源绑定')
     expect(f.http.saves).toHaveLength(saves)
   })
 

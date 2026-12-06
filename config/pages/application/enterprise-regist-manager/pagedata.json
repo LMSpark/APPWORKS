@@ -77,8 +77,18 @@
         },
         "enterpriseApplications": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 500, "valueField": "rowid", "labelField": "AppName",
-          "filterExpression": {"field": "EntShortName", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "entShortName"}},
+          "filterExpression": {"field": "EntId", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "enterpriseId"}},
           "queryConfig": {"allPages": true, "maxRows": 500, "cacheType": "none", "fields": ["rowid", "AppName", "AppDesc"]}
+        },
+        "availableDefaultApplication": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 2,
+          "filterExpression": {"logic": "and", "filters": [
+            {"field": "EntId", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "enterpriseId"}},
+            {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "applicationId"}},
+            {"field": "AppType", "operator": "is-not-empty"},
+            {"field": "AppType", "operator": "ne", "value": {"Type": "GetInputParam", "ParamName": "stoppedStatus"}}
+          ]},
+          "queryConfig": {"maxRows": 2, "cacheType": "none", "fields": ["rowid"]}
         }
       }
     },

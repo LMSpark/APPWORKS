@@ -42,15 +42,21 @@ AI用途：需要理解 field number 的实际渲染结构、slot/toolbar/状态
       <el-input-number
         v-else
         :key="isCurrentFieldEditable ? 'editable' : 'locked'"
-        :model-value="typeof fieldValue === 'number' ? fieldValue : (fieldValue == null ? 0 : (typeof fieldValue === 'boolean' ? 0 : Number(fieldValue)))"
+        :model-value="numberInputValue"
         :min="min"
         :max="max"
         :precision="precision"
         :step="step"
         :controls-position="controlsPosition"
         :disabled="!isCurrentFieldEditable"
-        @update:model-value="handleChange"
+        :placeholder="memberInputHint ?? placeholder"
+        :title="memberInputHint"
+        @update:model-value="handleInputUpdate"
+        @change="handleMemberChange"
       />
+      <el-button v-if="memberInputHint !== undefined && isCurrentFieldEditable" text @click="handleMemberChange(undefined)">
+        恢复默认
+      </el-button>
     </template>
   </FieldContextRenderer>
 </template>
@@ -74,12 +80,15 @@ const props = withDefaults(defineProps<RNumberProps>(), {
   type: 'r-number',
 })
 
-const emit = defineEmits<FieldValueUpdateEmits<number | [number | undefined, number | undefined]>>()
+type NumberValue = number | [number | undefined, number | undefined] | null | undefined
+const emit = defineEmits<FieldValueUpdateEmits<NumberValue>>()
 
 const cellProps = computed<RNumberProps>(() => Object.fromEntries(Object.entries(props)
   .filter(([key, value]) => value !== undefined && key !== 'modelValue' && key !== 'value')))
 
 function formatNumberValue(value: unknown): string {
+  if (hasMember.value && value === undefined) return props.placeholder ?? '沿用默认'
+  if (hasMember.value && value === null) return '空值'
   if (Array.isArray(value)) return value.map(item => formatNumberValue(item)).join(' ~ ')
   if (typeof value === 'number') return String(value)
   if (value === null || value === undefined || value === '') return '0'
@@ -87,29 +96,50 @@ function formatNumberValue(value: unknown): string {
 }
 
 const isRangeFilter = useRangeFilterMode(props)
+const member = fieldMemberFromProps(props)
+const hasMember = computed(() => member() !== undefined)
 
-const { permission, fieldCtx } = useBasicFieldState<number | [number | undefined, number | undefined]>({
+const { permission, fieldCtx, handleControlledChange } = useBasicFieldState<NumberValue>({
   props,
   fieldType: 'r-number',
-  fallbackValue: 0,
+  fallbackValue: hasMember.value ? undefined : 0,
   formatDisplay: formatNumberValue,
-  coerce: coerceNumberRangeValue,
-  member: fieldMemberFromProps(props),
+  coerce: value => hasMember.value && (value === null || value === undefined) ? value : coerceNumberRangeValue(value),
+  member,
   emitUpdate: value => emitFieldValueUpdate(emit, value),
 })
 
 const { fieldValue, isCurrentFieldEditable, syncValue } = permission
 
+const memberInputHint = computed(() => {
+  const value = fieldValue.value
+  if (!hasMember.value) return undefined
+  if (value === null) return '已保存空值'
+  if (typeof value !== 'number') return undefined
+  if (value < (props.min ?? -Infinity) || value > (props.max ?? Infinity)) return `已保存 ${value}，超出输入范围`
+  return undefined
+})
+const numberInputValue = computed(() => {
+  const value = fieldValue.value
+  if (hasMember.value && (value === undefined || memberInputHint.value !== undefined)) return null
+  return typeof value === 'number' ? value : value == null ? 0 : Number(value)
+})
+
 const rangeStart = computed(() => Array.isArray(fieldValue.value) ? fieldValue.value[0] : undefined)
 const rangeEnd = computed(() => Array.isArray(fieldValue.value) ? fieldValue.value[1] : undefined)
 
-function updateValue(value: number | [number | undefined, number | undefined]): void {
+function updateValue(value: NumberValue): void {
   emitFieldValueUpdate(emit, value)
   syncValue(value)
 }
 
-function handleChange(value: number): void {
-  updateValue(value)
+function handleInputUpdate(value: number | null | undefined): void {
+  if (!hasMember.value) updateValue(value)
+}
+
+async function handleMemberChange(value: number | null | undefined): Promise<void> {
+  // The control can emit model updates while validating incoming props. Only a committed edit owns a JSON member write.
+  if (hasMember.value) await handleControlledChange(value ?? undefined)
 }
 
 function handleRangeStartChange(value: number | undefined): void {

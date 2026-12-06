@@ -16,7 +16,67 @@
     "componentLayer": "data-field",
     "componentDirectory": "fields/data-components"
   },
-  "$defs": {},
-  "generatedAt": "2026-11-20T20:59:31.905Z",
-  "models": {}
+  "$defs": {
+    "NumberValue": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "NumberValue",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "array",
+          "items": false,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "generatedAt": "2026-12-06T01:34:03.557Z",
+  "models": {
+    "NumberValue": {
+      "name": "NumberValue",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "component": {
+        "name": "FieldNumber",
+        "type": "r-number",
+        "level": "field-level",
+        "layer": "data-field",
+        "directory": "fields/data-components"
+      },
+      "typeAlias": {
+        "declarationTypeText": "number | [number | undefined, number | undefined] | null | undefined",
+        "declarationRelations": [
+          {
+            "kind": "union",
+            "typeText": "number"
+          },
+          {
+            "kind": "union",
+            "typeText": "[number | undefined, number | undefined]"
+          },
+          {
+            "kind": "union",
+            "typeText": "null"
+          },
+          {
+            "kind": "union",
+            "typeText": "undefined"
+          }
+        ],
+        "members": {}
+      }
+    }
+  }
 }

@@ -7,13 +7,24 @@ AI用途：需要理解 field switch 的实际渲染结构、slot/toolbar/状态
 <template>
   <FieldContextRenderer v-bind="fieldCtx">
     <template #form>
+      <template v-if="hasMember && fieldValue == null">
+        <span>{{ fieldValue === undefined ? '沿用默认' : '已保存空值' }}</span>
+        <template v-if="canEdit">
+          <el-button text @click="handleChange(true)">{{ activeText }}</el-button>
+          <el-button text @click="handleChange(false)">{{ inactiveText }}</el-button>
+        </template>
+      </template>
       <el-switch
+        v-else
         :model-value="fieldValue"
         :active-text="activeText"
         :inactive-text="inactiveText"
-        :disabled="isDisabled || !isSwitchEditable"
+        :disabled="!canEdit"
         @update:model-value="handleChange"
       />
+      <el-button v-if="hasMember && fieldValue !== undefined && canEdit" text @click="handleChange(undefined)">
+        恢复默认
+      </el-button>
     </template>
   </FieldContextRenderer>
 </template>
@@ -40,19 +51,22 @@ const props = withDefaults(defineProps<RSwitchProps>(), {
 
 const { isDisabled } = useSparkPageComponent(props)
 
-const emit = defineEmits<FieldValueUpdateEmits<boolean | null>>()
+const emit = defineEmits<FieldValueUpdateEmits<boolean | null | undefined>>()
+const member = fieldMemberFromProps(props)
+const hasMember = computed(() => member() !== undefined)
 
 function formatSwitchValue(value: unknown): string {
+  if (hasMember.value && value == null) return value === undefined ? '沿用默认' : '空值'
   return value ? props.activeText : props.inactiveText
 }
 
-const { permission, fieldCtx, handleControlledChange } = useBasicFieldState<boolean | null>({
+const { permission, fieldCtx, handleControlledChange } = useBasicFieldState<boolean | null | undefined>({
   props,
   fieldType: 'r-switch',
-  fallbackValue: false,
+  fallbackValue: hasMember.value ? undefined : false,
   formatDisplay: formatSwitchValue,
-  coerce: coerceNullableBooleanValue,
-  member: fieldMemberFromProps(props),
+  coerce: value => hasMember.value && value === undefined ? undefined : coerceNullableBooleanValue(value),
+  member,
   emitUpdate: value => emitFieldValueUpdate(emit, value),
 })
 
@@ -64,16 +78,17 @@ const isSwitchEditable = computed(() => {
   if (currentRow.value === null || fieldName.value === '') return true
   return isCurrentFieldEditable.value
 })
+const canEdit = computed(() => !isDisabled.value && (hasMember.value ? isCurrentFieldEditable.value : isSwitchEditable.value))
 
 useSwitchNullValue({
   boundColumn,
   contextData,
   dataSource,
   fieldName,
-  syncValue,
+  syncValue: value => { if (!hasMember.value) syncValue(value) },
 })
 
-async function handleChange(value: boolean): Promise<void> {
+async function handleChange(value: boolean | undefined): Promise<void> {
   await handleControlledChange(value)
 }
 </script>

@@ -1,5 +1,5 @@
 import {afterEach, expect, it, vi} from 'vitest'
-import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
+import {config, DOMWrapper, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import ElementPlus from 'element-plus'
 import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
@@ -13,12 +13,16 @@ import {ApiBackend, createApiService, models, pagedata} from '../../page/api-pro
 const api = createApiService()
 const catalogScope = () => ({token: 'catalog', headers: {}})
 const scenarioId = scenario.scenarioId
+const authentication = vi.hoisted(() => ({revision: 0}))
 
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return api.state.http},
   get lowcodeCatalogRuntimeDataSpace() {return {design: api.service, runtime: api.state.runtime}},
   readLowcodeCatalogRuntimeRequestScope: catalogScope,
-  lowcodeApi: {design: {}, dataSpace: {}},
+  lowcodeApi: {design: {}, dataSpace: {}, platform: {captureAuthenticationScope: () => {
+    const original = authentication.revision
+    return () => authentication.revision === original
+  }}},
   lowcodeDesignFileUpload: {},
 }))
 vi.mock('@/platform-adapters/resources/repository/scenarios/resource', async importOriginal => ({
@@ -34,6 +38,7 @@ afterEach(() => {
   document.body.innerHTML = ''
   delete pagedata[scenarioId]
   config.global.stubs = originalStubs
+  authentication.revision = 0
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -49,6 +54,7 @@ class EnterpriseBackend extends ApiBackend {
   readonly initializationRequests: unknown[] = []
   loseInitializationAcknowledgement = false
   auditReadbackFault: 'wrong-enterprise' | 'missing-count' | null = null
+  configReadbackFailure: 'missing' | 'wrong-key' | 'different-value' | 'failed' | 'hidden-field' | null = null
 
   protected override async executeRequest(request: RequestConfig): Promise<HttpResponse<unknown>> {
     if (request.url !== '/api/Enterprise/initEnt') {
@@ -59,6 +65,19 @@ class EnterpriseBackend extends ApiBackend {
         const rows = payload['Items']
         if (this.auditReadbackFault === 'wrong-enterprise' && Array.isArray(rows) && isRecord(rows[0])) rows[0]['rowid'] = 'E-FIRST'
         if (this.auditReadbackFault === 'missing-count') delete payload['Count']
+      }
+      if (this.configReadbackFailure && request.url === '/api/DataOperation/GetData'
+        && this.reads.at(-1)?.table === 'Base_Enterprise_Info' && this.saves.some(item => item.table === 'Base_Enterprise_Info')
+        && isRecord(response.data) && isRecord(response.data['Result']) && isRecord(response.data['Result']['data'])) {
+        const result = response.data['Result']['data']
+        const rows = result['Items']
+        if (this.configReadbackFailure === 'failed') return {...response, data: {Code: 500, Message: '配置读取暂不可用', Result: null}}
+        if (this.configReadbackFailure === 'missing') {result['Items'] = []; result['Count'] = 0}
+        if (Array.isArray(rows) && isRecord(rows[0])) {
+          if (this.configReadbackFailure === 'wrong-key') rows[0]['rowid'] = 'E-FIRST'
+          if (this.configReadbackFailure === 'different-value') rows[0]['ent_config'] = '{"defaultApplicationId":"APP-FIRST"}'
+          if (this.configReadbackFailure === 'hidden-field' && isRecord(rows[0]['lingma_sys_params'])) rows[0]['lingma_sys_params']['h'] = ['ent_config']
+        }
       }
       return response
     }
@@ -80,8 +99,8 @@ async function mountEnterpriseWorkspace(mode?: 'module', existingBackend?: Enter
       {rowid: 'E-SECOND', CName: '乙企业', ShortName: 'SECOND', CheckState: '0', loginPolicy: 'OPEN', ent_config: '{}'},
     ],
     Base_AppSystemList: [
-      {rowid: 'APP-FIRST', EntShortName: 'FIRST', AppName: '甲企业应用'},
-      {rowid: 'APP-SECOND', EntShortName: 'SECOND', AppName: '乙企业应用'},
+      {rowid: 'APP-FIRST', EntId: 'E-FIRST', EntShortName: 'FIRST', AppName: '甲企业应用', AppType: '4'},
+      {rowid: 'APP-SECOND', EntId: 'E-SECOND', EntShortName: 'SECOND', AppName: '乙企业应用', AppType: '4'},
     ],
     enterprise_app_auth: [{id:'AUTH-SECOND', enterprise_id:'E-SECOND', app_id:'APP-FIRST', authorized:mode==='module'?'1':'0'}],
     Base_NavigationInfo: [{rowid:'PARENT', SysId:'APP-FIRST', prowid:'000000', FunName:'夹具根模块'},
@@ -138,6 +157,21 @@ async function clickDialogAction(label: string): Promise<void> {
   await flushPromises()
 }
 
+async function selectDefaultProject(label: string): Promise<void> {
+  const select = [...document.querySelectorAll<HTMLElement>('.el-select__wrapper')]
+    .find(item => item.textContent?.includes('未设置时登录后进入应用列表'))
+  if (!select) throw Error('默认应用选择框未打开')
+  select.click()
+  const option = await vi.waitFor(() => {
+    const match = [...document.querySelectorAll<HTMLElement>('.el-select-dropdown__item')]
+      .find(item => item.textContent?.trim() === label)
+    if (!match) throw Error(`缺少应用选项 ${label}`)
+    return match
+  })
+  option.click()
+  await flushPromises()
+}
+
 it('opens configuration for the selected enterprise under separate scenario table keys', async () => {
   const {row, runtime} = await mountEnterpriseWorkspace()
   const configure = row?.findAll('button').find(item => item.text() === '配置')
@@ -150,6 +184,267 @@ it('opens configuration for the selected enterprise under separate scenario tabl
   expect(enterprise?.rows.map(item => item['rowid'])).toEqual(['E-SECOND'])
   expect(applications?.rows.map(item => item['rowid'])).toEqual(['APP-SECOND'])
   expect(api.state.http.saves).toHaveLength(0)
+})
+
+it.each([false, true])('discards an outstanding configuration open after refreshing its original list (read fails=%s)', async failed => {
+  const {row, runtime, backend} = await mountEnterpriseWorkspace()
+  const configure = row.findAll('button').find(item => item.text() === '配置')
+  const list = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)
+  if (!configure || !list) throw Error('缺少原企业配置入口')
+  let entered = false
+  let release = (): void => undefined
+  const held = new Promise<void>(resolve => {release = resolve})
+  backend.beforeDefinitionRead = async table => {
+    if (table !== 'Base_AppSystemList') return
+    entered = true
+    await held
+    if (failed) throw Error('旧企业应用读取失败')
+  }
+  try {
+    await configure.trigger('click')
+    await vi.waitFor(() => expect(entered).toBe(true))
+    expect((await list.requestRefresh({defer: false})).refreshStatus).toBe('read')
+    release()
+    await vi.waitFor(() => expect(document.body.textContent).toContain('企业列表查询已更新'))
+    expect(document.body.textContent).not.toContain('旧企业应用读取失败')
+    expect(document.body.textContent).not.toContain('企业配置 - 乙企业')
+    expect(backend.saves).toHaveLength(0)
+  } finally {release()}
+})
+
+it.each([{}, {extensions: {keep: true}, pwd_max_length: 40}])(
+  'saves only the chosen default project and rereads it after reopening (%j)', async original => {
+  const {row, runtime, backend} = await mountEnterpriseWorkspace()
+  const configure = row.findAll('button').find(item => item.text() === '配置')
+  const target = backend.records['Base_Enterprise_Info']?.find(item => item['rowid'] === 'E-SECOND')
+  if (!configure || !target) throw Error('缺少乙企业配置入口或记录')
+  target['ent_config'] = JSON.stringify(original)
+
+  await configure.trigger('click')
+  await flushPromises()
+  const view = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@currentEnterprise`)
+  expect(view?.hasEditingChanges()).toBe(false)
+  await selectDefaultProject('乙企业应用')
+  await clickDialogAction('保存配置')
+  const expected = {...original, defaultApplicationId: 'APP-SECOND'}
+  await vi.waitFor(() => expect(target['ent_config']).toBe(JSON.stringify(expected)))
+  expect(backend.saves).toMatchObject([{table: 'Base_Enterprise_Info', changed: [{rowid: 'E-SECOND'}]}])
+
+  wrapper?.unmount()
+  vi.mocked(PageRuntime.prototype.load).mockRestore()
+  const reopened = await mountEnterpriseWorkspace(undefined, backend)
+  await reopened.row.findAll('button').find(button => button.text() === '配置')?.trigger('click')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('乙企业应用'))
+  expect(reopened.runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@currentEnterprise`)?.rows)
+    .toMatchObject([{rowid: 'E-SECOND', ent_config: JSON.stringify(expected)}])
+  expect(backend.saves).toHaveLength(1)
+})
+
+it.each(['missing', 'wrong-key', 'different-value', 'failed', 'hidden-field'] as const)(
+  'retries only the original enterprise configuration read after a confirmed write (%s)', async failure => {
+  const {row, backend} = await mountEnterpriseWorkspace()
+  const configure = row.findAll('button').find(button => button.text() === '配置')
+  if (!configure) throw Error('缺少原企业配置入口')
+  await configure.trigger('click')
+  await flushPromises()
+  await selectDefaultProject('乙企业应用')
+  backend.configReadbackFailure = failure
+
+  await clickDialogAction('保存配置')
+  expect(backend.saves).toMatchObject([{table: 'Base_Enterprise_Info', changed: [{rowid: 'E-SECOND'}]}])
+  expect(document.body.textContent).toContain('配置保存已确认，原企业回读未完成')
+  expect(document.body.textContent).not.toContain('配置保存成功')
+  expect(backend.reads.filter(read => read.table === 'Base_Enterprise_Info').at(-1)?.data).toMatchObject({
+    Table: [{Fields: [{Name: 'rowid'}, {Name: 'ent_config'}], Filter: {
+      Field: 'rowid', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'E-SECOND'},
+    }}],
+  })
+
+  backend.configReadbackFailure = null
+  await clickDialogAction('核对保存后的配置')
+  await vi.waitFor(() => expect(document.body.textContent).not.toContain('企业配置 - 乙企业'))
+  expect(backend.saves).toHaveLength(1)
+})
+
+it('verifies an unknown configuration receipt before rereading the submitted enterprise without resending', async () => {
+  const {row, backend, runtime} = await mountEnterpriseWorkspace()
+  await row.findAll('button').find(button => button.text() === '配置')?.trigger('click')
+  await flushPromises()
+  await selectDefaultProject('乙企业应用')
+  backend.failAfterWrite = true
+
+  await clickDialogAction('保存配置')
+  const view = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@currentEnterprise`)
+  expect(view?.hasUnconfirmedSave).toBe(true)
+  expect(backend.saves).toHaveLength(1)
+
+  await clickDialogAction('核验原保存结果')
+
+  await vi.waitFor(() => expect(document.body.textContent).not.toContain('企业配置 - 乙企业'))
+  expect(view?.hasUnconfirmedSave).toBe(false)
+  expect(backend.saves).toHaveLength(1)
+  expect(backend.reads.filter(read => read.table === 'Base_Enterprise_Info').at(-1)?.data).toMatchObject({
+    Table: [{Fields: [{Name: 'rowid'}, {Name: 'ent_config'}], Filter: {
+      Field: 'rowid', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'E-SECOND'},
+    }}],
+  })
+})
+
+it('does not acknowledge a readback or query again after the original login identity changes', async () => {
+  const {row, backend} = await mountEnterpriseWorkspace()
+  await row.findAll('button').find(button => button.text() === '配置')?.trigger('click')
+  await flushPromises()
+  await selectDefaultProject('乙企业应用')
+  backend.beforeDefinitionRead = async table => {
+    if (table === 'Base_Enterprise_Info' && backend.saves.length) authentication.revision++
+  }
+
+  await clickDialogAction('保存配置')
+  expect(document.body.textContent).toContain('原企业配置办理范围已失效')
+  expect(document.body.textContent).not.toContain('配置保存成功')
+  const readCount = backend.reads.length
+
+  await clickDialogAction('核对保存后的配置')
+
+  expect(backend.reads).toHaveLength(readCount)
+  expect(backend.saves).toHaveLength(1)
+})
+
+it('reads back only the login policy when ent_config is unreadable and was not edited', async () => {
+  const {row, backend, runtime} = await mountEnterpriseWorkspace()
+  backend.hiddenFieldsById['Base_Enterprise_Info'] = {'E-SECOND': ['ent_config']}
+  await row.findAll('button').find(button => button.text() === '配置')?.trigger('click')
+  await flushPromises()
+  const view = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@currentEnterprise`)
+  if (!view) throw Error('缺少原企业配置视图')
+  view.updateEditingValue('E-SECOND', 'loginPolicy', 'RESTRICTED')
+
+  await clickDialogAction('保存配置')
+
+  await vi.waitFor(() => expect(document.body.textContent).not.toContain('企业配置 - 乙企业'))
+  expect(backend.saves).toMatchObject([{table: 'Base_Enterprise_Info', changed: [{rowid: 'E-SECOND', loginPolicy: 'RESTRICTED'}]}])
+  expect(backend.saves[0]?.changed[0]).not.toHaveProperty('ent_config')
+  expect(backend.reads.filter(read => read.table === 'Base_Enterprise_Info').at(-1)?.data).toMatchObject({
+    Table: [{Fields: [{Name: 'rowid'}, {Name: 'loginPolicy'}]}],
+  })
+})
+
+it.each([
+  {AppType: '6'}, {AppType: ''}, {AppType: null}, {EntId: 'E-FIRST'},
+])('preserves the draft and sends no write when a selected default project becomes ineligible (%j)', async change => {
+  const {row, runtime, backend} = await mountEnterpriseWorkspace()
+  const configure = row.findAll('button').find(button => button.text() === '配置')
+  const candidate = backend.records['Base_AppSystemList']?.find(item => item['rowid'] === 'APP-SECOND')
+  if (!configure || !candidate) throw Error('缺少原企业配置入口或候选项目')
+  await configure.trigger('click')
+  await flushPromises()
+  await selectDefaultProject('乙企业应用')
+  Object.assign(candidate, change)
+
+  await clickDialogAction('保存配置')
+
+  expect(backend.saves).toHaveLength(0)
+  expect(document.body.textContent).toContain('目标项目已不符合默认应用候选条件')
+  const config = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@currentEnterprise`)
+  const draft = config?.getEditingRow('E-SECOND')
+  expect(draft && config?.readFieldMember(draft, {field: 'ent_config', path: ['defaultApplicationId']})).toBe('APP-SECOND')
+})
+
+it.each([false, true])('can save other configuration or clear an original stopped default project (clear=%s)', async clear => {
+  const {row, runtime, backend} = await mountEnterpriseWorkspace()
+  const configure = row.findAll('button').find(button => button.text() === '配置')
+  const candidate = backend.records['Base_AppSystemList']?.find(item => item['rowid'] === 'APP-SECOND')
+  const enterprise = backend.records['Base_Enterprise_Info']?.find(item => item['rowid'] === 'E-SECOND')
+  if (!configure || !candidate || !enterprise) throw Error('缺少原企业配置入口、记录或候选项目')
+  candidate['AppType'] = '6'
+  enterprise['ent_config'] = '{"defaultApplicationId":"APP-SECOND"}'
+  await configure.trigger('click')
+  await clickDialogAction('无需审核')
+  if (clear) runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@currentEnterprise`)?.updateEditingMember('E-SECOND', {
+    field: 'ent_config', path: ['defaultApplicationId'], value: undefined,
+  })
+  await clickDialogAction('保存配置')
+
+  expect(enterprise['ent_config']).toBe(clear ? '{"user_audit":false}' : '{"defaultApplicationId":"APP-SECOND","user_audit":false}')
+  expect(backend.reads.filter(read => read.table === 'Base_AppSystemList')).toHaveLength(1)
+  expect(backend.saves).toHaveLength(1)
+})
+
+it('persists an explicit false and clears an existing numeric policy without filling inherited members', async () => {
+  const {row, backend} = await mountEnterpriseWorkspace()
+  const configure = row.findAll('button').find(item => item.text() === '配置')
+  const target = backend.records['Base_Enterprise_Info']?.find(item => item['rowid'] === 'E-SECOND')
+  if (!configure || !target) throw Error('缺少乙企业配置入口或记录')
+  target['ent_config'] = '{"pwd_min_length":12,"extensions":{"keep":true}}'
+
+  await configure.trigger('click')
+  await flushPromises()
+  await clickDialogAction('无需审核')
+  const passwordInput = [...document.querySelectorAll<HTMLInputElement>('input[type="number"]')]
+    .find(input => input.value === '12')
+  if (!passwordInput) throw Error('缺少已设置的密码最小长度')
+  await new DOMWrapper(passwordInput).setValue('')
+  await clickDialogAction('保存配置')
+
+  await vi.waitFor(() => expect(target['ent_config']).toBe('{"extensions":{"keep":true},"user_audit":false}'))
+  expect(backend.saves).toHaveLength(1)
+})
+
+it.each(['reused', 'hidden', 'no-owned-projects'] as const)('uses the original enterprise key for default project choices (%s)', async mode => {
+  const {runtime, backend} = await mountEnterpriseWorkspace()
+  backend.records['Base_AppSystemList'] = [
+    {rowid: 'APP-OTHER', EntId: 'E-FIRST', EntShortName: 'SECOND', AppName: '其他企业项目'},
+  ]
+  if (mode !== 'no-owned-projects') backend.records['Base_AppSystemList'].push(
+    {rowid: 'APP-OWN', EntId: 'E-SECOND', EntShortName: '', AppName: '本企业项目'},
+  )
+  if (mode === 'hidden') {
+    backend.hiddenFieldsById['Base_Enterprise_Info'] = {'E-SECOND': ['ShortName']}
+    const main = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)
+    expect((await main?.requestRefresh({defer: false}))?.refreshStatus).toBe('read')
+  }
+  await flushPromises()
+  const selected = wrapper?.findAll('.el-table__body tr').find(item => item.text().includes('乙企业'))
+  const configure = selected?.findAll('button').find(item => item.text() === '配置')
+  if (!configure) throw new Error('企业记录缺少配置操作')
+  await configure.trigger('click')
+  await flushPromises()
+  expect(document.body.textContent).toContain('企业配置 - 乙企业')
+  const candidates = runtime.resolveView(`${scenarioId}@Base_AppSystemList@enterpriseApplications`)
+  expect(candidates?.rows.map(item => item['rowid'])).toEqual(mode === 'no-owned-projects' ? [] : ['APP-OWN'])
+  const candidateReads = backend.reads.filter(read => read.table === 'Base_AppSystemList')
+  expect(candidateReads).toHaveLength(1)
+  expect(JSON.stringify(candidateReads[0]?.data)).toContain('"EntId"')
+  expect(JSON.stringify(candidateReads[0]?.data)).toContain('E-SECOND')
+  expect(JSON.stringify(candidateReads[0]?.data)).not.toContain('"EntShortName"')
+  expect(backend.saves).toHaveLength(0)
+})
+
+it('keeps the newer enterprise configuration and candidate scope when an older candidate read arrives late', async () => {
+  const {row, runtime, backend} = await mountEnterpriseWorkspace()
+  const rowA = wrapper?.findAll('.el-table__body tr').find(item => item.text().includes('甲企业'))
+  const oldAction = rowA?.findAll('button').find(item => item.text() === '配置')
+  const newAction = row.findAll('button').find(item => item.text() === '配置')
+  if (!oldAction || !newAction) throw new Error('缺少两个企业的配置入口')
+  let release = (): void => undefined
+  const old = new Promise<void>(resolve => {release = resolve})
+  let candidatesStarted = 0
+  backend.beforeDefinitionRead = async table => {
+    if (table === 'Base_AppSystemList' && ++candidatesStarted === 1) await old
+  }
+  try {
+    await oldAction.trigger('click')
+    await vi.waitFor(() => expect(candidatesStarted).toBe(1))
+    await newAction.trigger('click')
+    await vi.waitFor(() => expect(document.body.textContent).toContain('企业配置 - 乙企业'))
+    release()
+    await flushPromises()
+    const candidates = runtime.resolveView(`${scenarioId}@Base_AppSystemList@enterpriseApplications`)
+    expect(candidates?.queryContext['enterpriseId']).toBe('E-SECOND')
+    expect(candidates?.rows.map(item => item['rowid'])).toEqual(['APP-SECOND'])
+    expect(document.body.textContent).not.toContain('企业配置 - 甲企业')
+    expect(backend.saves).toHaveLength(0)
+  } finally {release()}
 })
 
 async function originalConfirmation(title: string): Promise<HTMLButtonElement> {

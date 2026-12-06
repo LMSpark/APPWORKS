@@ -24,13 +24,13 @@
       :rejection-readback-key="rejectionReadbackKey" :record-id="dialog.recordId" :title="dialog.title" @close="closeDialog" />
     <EnterprisePasswordDialog v-if="dialog?.kind === 'password'" :list-key="viewKey" :record-id="dialog.recordId"
       :title="dialog.title" @close="closeDialog" />
-    <EnterpriseConfigDialog v-if="dialog?.kind === 'config'" :data-view-key="configKey" :policy-key="policyKey"
-      :application-key="applicationKey" :record-id="dialog.recordId" :title="dialog.title" @close="closeDialog" />
+    <EnterpriseConfigDialog v-if="dialog?.kind === 'config'" :key="dialog.recordId" :data-view-key="configKey" :policy-key="policyKey"
+      :application-key="applicationKey" :application-check-key="applicationCheckKey" :record-id="dialog.recordId" :title="dialog.title" @close="closeDialog" />
   </RendererSection>
 </template>
 
 <script setup lang="ts">
-import {computed, onBeforeUnmount, ref, shallowRef} from 'vue'
+import {computed, onBeforeUnmount, ref, shallowRef, toRaw} from 'vue'
 import {buildDataViewKey, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {DisplayAlert, RendererButton, RendererSection, RendererTable, useSparkComponent, consumeRequiredPageService, type RFilterProps} from '@spark-appworks/spark-component'
 
@@ -53,6 +53,7 @@ const commandKey = buildDataViewKey('EnterpriseInitializationRequest', 'default'
 const rejectionReadbackKey = buildDataViewKey(modelName, 'rejectionReadback', scenarioId)
 const configKey = buildDataViewKey(modelName, 'currentEnterprise', scenarioId)
 const applicationKey = buildDataViewKey('Base_AppSystemList', 'enterpriseApplications', scenarioId)
+const applicationCheckKey = buildDataViewKey('Base_AppSystemList', 'availableDefaultApplication', scenarioId)
 type DialogKind = 'auth' | 'audit' | 'password' | 'config'
 const dialog = shallowRef<Readonly<{kind: DialogKind; recordId: string; shortName: string; title: string}> | null>(null)
 const openError = ref('')
@@ -95,10 +96,11 @@ const actions = {wrap: true, gap: 4, children: [
   action('配置', 'config'),
 ]}
 
-function readIdentity(row: DataRow): string {
-  const view = listView.value
+function readIdentity(row: DataRow, view: DataView): string {
   const id = row['rowid']
-  if (!view || view.fieldAccess(row, 'rowid').read !== 'visible' || typeof id !== 'string' || !id.trim()) throw new Error('企业记录身份不可读')
+  if (view.fieldAccess(row, 'rowid').read !== 'visible' || typeof id !== 'string' || !id.trim() || view.getPkKey(row) !== id) {
+    throw new Error('企业记录身份不可读')
+  }
   return id
 }
 function displayName(row: DataRow): string {
@@ -109,38 +111,52 @@ function displayName(row: DataRow): string {
   }
   return ''
 }
-async function openDialog(kind: DialogKind, row: DataRow): Promise<void> {
+async function openDialog(kind: DialogKind, candidate: DataRow): Promise<void> {
   const intent = ++dialogIntent
   openError.value = ''
   try {
-    const recordId = readIdentity(row), name = displayName(row)
+    const runtime = session.runtime, view = listView.value
+    const row = view?.rows.find(item => toRaw(item) === toRaw(candidate))
+    if (!runtime || !view || !row || !session.isCurrent(runtime)) throw Error('企业列表查询已更新，请重新选择企业')
+    const recordId = readIdentity(row, view), name = displayName(row)
     const title = name ? `${titles[kind]} - ${name}` : titles[kind]
-    const shortName = kind === 'auth' || kind === 'config' ? readShortName(row) : ''
-    if (kind === 'config') await prepareConfig(recordId, shortName)
+    const shortName = kind === 'auth' ? readShortName(row) : ''
+    const assertOriginalQuery = view.captureReadRow(row, kind === 'auth' ? ['rowid', 'ShortName'] : ['rowid'])
+    if (kind === 'config') {
+      await prepareConfig(recordId).finally(() => {
+        if (intent !== dialogIntent) return
+        if (listView.value !== view || !session.isCurrent(runtime)) throw Error('企业列表查询已更新，请重新选择企业')
+        try {assertOriginalQuery()} catch {throw Error('企业列表查询已更新，请重新选择企业')}
+      })
+    }
     if (intent !== dialogIntent) return
     dialog.value = {kind, recordId, shortName, title}
   } catch (cause) {
     if (intent === dialogIntent) openError.value = `${titles[kind]}无法打开：${cause instanceof Error ? cause.message : String(cause)}`
   }
 }
-/** 打开配置前按本企业身份重新读取配置行与本企业应用候选；不复用列表行的配置值。 */
 function readShortName(row: DataRow): string {
   const shortName = row['ShortName']
   if (listView.value?.fieldAccess(row, 'ShortName').read !== 'visible' || typeof shortName !== 'string' || !shortName.trim()) throw new Error('企业英文简称不可读')
   return shortName.trim()
 }
-async function prepareConfig(recordId: string, shortName: string): Promise<void> {
+/** 正式配置原行和自有应用候选使用所选企业同一个原键。 */
+async function prepareConfig(recordId: string): Promise<void> {
   const current = session.runtime
   const config = current?.resolveView(configKey), applications = current?.resolveView(applicationKey)
   if (!current || !config || !applications) throw new Error('入驻管理缺少企业配置视图')
   if (config.hasEditingChanges() || config.dirtyTracking.hasPendingChanges() || config.hasUnconfirmedSave) throw new Error('上一次企业配置尚未保存或取消')
   config.queryContext = {...config.queryContext, enterpriseId: recordId}
-  applications.queryContext = {...applications.queryContext, entShortName: shortName}
+  applications.queryContext = {...applications.queryContext, enterpriseId: recordId}
   await Promise.all([config.refresh(), applications.refresh()])
-  if (!session.isCurrent(current)) throw new Error('页面已切换')
+  if (!session.isCurrent(current) || config.queryContext['enterpriseId'] !== recordId
+    || applications.queryContext['enterpriseId'] !== recordId) throw new Error('企业配置读取目标已变化')
   const failed = [config, applications].find(view => view.loadingError)
   if (failed?.loadingError) throw failed.loadingError
-  if (config.rows.length !== 1 || config.getPkKey(config.rows[0]!) !== recordId) throw new Error('未读取到唯一的企业配置记录')
+  const row = config.rows[0]
+  if (config.rows.length !== 1 || !row || config.getPkKey(row) !== recordId) throw new Error('未读取到唯一的企业配置记录')
+  config.captureReadRow(row, ['rowid'])
+  applications.captureReadResult()
 }
 function closeDialog(): void {
   dialogIntent++

@@ -195,11 +195,11 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:31.908Z",
+  "generatedAt": "2026-12-06T01:34:03.558Z",
   "models": {
     "RSwitchProps": {
       "name": "RSwitchProps",
-      "jsdoc": "RSwitch Props 的属性契约；valuePath 时编辑源字段内的布尔成员。",
+      "jsdoc": "valuePath 编辑布尔成员；可选择显式开、关或移除该成员以沿用默认。",
       "declarationKind": "typeAlias",
       "component": {
         "name": "FieldSwitch",
@@ -209,7 +209,7 @@
         "directory": "fields/data-components"
       },
       "typeAlias": {
-        "declarationTypeText": "SparkNodeProps & SparkFieldSemanticProps<boolean | null> & SparkFieldMemberProps & {\n    /** 打开状态下展示的文本。 */\n    activeText?: string;\n    /** 关闭状态下展示的文本。 */\n    inactiveText?: string;\n}",
+        "declarationTypeText": "SparkNodeProps & SparkFieldSemanticProps<boolean | null | undefined> & SparkFieldMemberProps & {\n    /** 打开状态下展示的文本。 */\n    activeText?: string;\n    /** 关闭状态下展示的文本。 */\n    inactiveText?: string;\n}",
         "declarationRelations": [
           {
             "kind": "intersection",
@@ -218,7 +218,7 @@
           },
           {
             "kind": "intersection",
-            "typeText": "SparkFieldSemanticProps<boolean | null>",
+            "typeText": "SparkFieldSemanticProps<boolean | null | undefined>",
             "targetName": "SparkFieldSemanticProps"
           },
           {

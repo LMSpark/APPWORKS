@@ -6,8 +6,8 @@
  */
 import type { SparkFieldMemberProps, SparkFieldSemanticProps, SparkNodeProps } from '../../../../shared-types'
 
-/** RSwitch Props 的属性契约；valuePath 时编辑源字段内的布尔成员。 */
-export type RSwitchProps = SparkNodeProps & SparkFieldSemanticProps<boolean | null> & SparkFieldMemberProps & {
+/** valuePath 编辑布尔成员；可选择显式开、关或移除该成员以沿用默认。 */
+export type RSwitchProps = SparkNodeProps & SparkFieldSemanticProps<boolean | null | undefined> & SparkFieldMemberProps & {
   /** 打开状态下展示的文本。 */
     activeText?: string
     /** 关闭状态下展示的文本。 */

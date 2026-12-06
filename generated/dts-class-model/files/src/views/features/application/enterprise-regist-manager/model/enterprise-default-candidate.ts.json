@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/application/enterprise-regist-manager/model/enterprise-default-candidate",
+    "sourcePath": "src/views/features/application/enterprise-regist-manager/model/enterprise-default-candidate.ts",
+    "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-default-candidate.ts",
+    "packageName": "app",
+    "modulePath": "views/features/application/enterprise-regist-manager/model/enterprise-default-candidate",
+    "jsdoc": "@module app:views/features/application/enterprise-regist-manager/model/enterprise-default-candidate\n职责：确认办理范围内的一个自有项目仍可作为默认应用候选。\n边界：资格沿正式入驻模型的原查询范围核验。状态仅作服务筛选，不读取字段值或推导个人权限。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {
+    "Candidate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "Candidate",
+      "properties": {
+        "enterpriseId": {
+          "type": "string"
+        },
+        "applicationId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "enterpriseId",
+        "applicationId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-06T01:32:07.638Z",
+  "models": {
+    "Candidate": {
+      "name": "Candidate",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    enterpriseId: string;\n    applicationId: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    enterpriseId: string;\n    applicationId: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "enterpriseId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "applicationId",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

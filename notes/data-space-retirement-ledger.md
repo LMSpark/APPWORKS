@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**B／第 03 包 · 入驻管理直授与撤销在派发前复核原会话及办理对象。** 授权新增、恢复授权、撤销应用和撤销模块共用正式模型派发校验，并与申请审核复用同一保存入口。原页面分别保留企业、原应用、模块和父授权的查询证明。原请求丢回执后只按原批次核验，看到关系现态仍等待原请求终态。九条改前反例，定向 173 项通过。 [本批记录](../artifacts/.responsibility-layout-implementation/b-enterprise-direct-authorization-dispatch-release/stage-log.md)
+
 **B／第 03 包 · 应用申请与审核在实际派发前复核办理对象。** 取消和重申按原关系键重查状态及状态、操作人两列的写权限。独立及内嵌申请、取消、重申、通过和不通过共用正式 DataTable 的首次派发检查，捕获原用户会话、当前执行域和各自查询或草稿。原回执仍按原批次核验。八条改前反例，定向 93 项通过。 [本批记录](../artifacts/.responsibility-layout-implementation/b-app-auth-action-dispatch-release/stage-log.md)
 
 **D／第 01、02、03 包 · 两处默认项目维护共用原企业配置回读。** 企业应用管理设置和清除只编辑原 `ent_config` 的默认成员，和入驻管理共用唯一企业行、源列读取及整字段比较。默认值符合但同列登录设置缺失，或回读默认值不同，均保留已确认提交的只读核验。JSON 对象键重排不影响确认，数组仍按顺序比较。 [本批记录](../artifacts/.responsibility-layout-implementation/d-default-application-config-readback-release/stage-log.md)

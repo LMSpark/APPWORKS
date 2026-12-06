@@ -6,6 +6,7 @@
 import type {PageServiceCapability} from '@spark-appworks/spark-component'
 import type {DataRow, DataSetSaveChangesResult, DataSetSaveChangesViewResult, DataView} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
+import {saveAuthorizationRelation} from '@/platform-adapters/resources/system/application-authorization/authorization-relation-save'
 
 export const APP_AUTH_SCENARIOS = {
   myRequests: '47DA54EA853C8780976D43CF2369B096',
@@ -158,37 +159,19 @@ export async function confirmAppAuth(
   return ui.showConfirm(message, title, {type: 'warning'})
 }
 
-const appAuthDispatchChecks = new WeakMap<DataView, () => void>()
-
-function captureAppAuthDispatchCheck(view: DataView): () => void {
-  const check = appAuthDispatchChecks.get(view)
-  if (!check) throw Error('缺少本次原申请或审核的保存范围')
-  const assertCurrent = () => {
-    if (appAuthDispatchChecks.get(view) !== check) throw Error('原申请或审核的保存范围已失效')
-    check()
-  }
-  assertCurrent()
-  return assertCurrent
-}
-
 /**
  * 只提交原记录。正式模型在实际派发前复核本次目标，新检查不参与原未知回执核验。
  */
 export async function commitAppAuthRecord(
   view: DataView, id: string | number, assertCurrent: () => void,
 ): Promise<DataSetSaveChangesResult> {
-  const dataSet = view.dataSet, table = view.dataTable
-  if (!dataSet || table?.modelBinding?.modelName !== 'enterprise_app_auth') throw Error('授权视图未接入正式模型')
+  if (!view.dataSet || view.dataTable?.modelBinding?.modelName !== 'enterprise_app_auth') throw Error('授权视图未接入正式模型')
   if (view.dirtyTracking.isPendingDelete(id)) throw new Error('授权记录保存不允许删除')
-  if (appAuthDispatchChecks.has(view)) throw Error('原授权视图正在办理')
-  table.bindFormalSaveGuard(captureAppAuthDispatchCheck)
-  appAuthDispatchChecks.set(view, assertCurrent)
   try {
-    assertCurrent()
-    return await dataSet.saveRecord(view, id, {discardNotApplied: true})
+    return await saveAuthorizationRelation(view, id, assertCurrent)
   } catch (cause) {
     const unknown = view.hasUnconfirmedSaveFor([id])
     const reason = cause instanceof Error ? cause.message : String(cause)
     throw new Error(unknown ? `保存结果未知，请刷新核对，不要重复操作：${reason}` : `保存失败：${reason}`)
-  } finally {appAuthDispatchChecks.delete(view)}
+  }
 }

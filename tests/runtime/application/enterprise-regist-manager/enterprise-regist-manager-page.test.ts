@@ -874,12 +874,84 @@ it.each(['no-op', 'unknown', 'readback-failure'] as const)('uses only the origin
   expect(dataSet.saveJournal.currentRecoverableAction).toBe('verify-original-receipt')
   const originalReadCount = backend.reads.length
   await clickDialogAction('核验原授权结果')
-  await vi.waitFor(() => expect(document.body.textContent).toContain('应用授权成功'))
+  await vi.waitFor(() => expect(document.body.textContent).toContain('仍缺少原请求终态'))
+  expect(document.body.textContent).not.toContain('应用授权成功')
   expect(save).toHaveBeenCalledTimes(1)
   expect(backend.saves, document.body.querySelector('[role="alert"]')?.textContent ?? "").toHaveLength(1)
   expect(backend.reads.slice(originalReadCount).some(read => read.table==='enterprise_app_auth'
     &&JSON.stringify(read.data).includes('AUTH-SECOND'))).toBe(true)
-  expect(dataSet.saveJournal).toMatchObject({completed:true,views:[{ids:['AUTH-SECOND'],state:'applied'}]})
+  expect(dataSet.saveJournal).toMatchObject({currentRecoverableAction:'verify-original-receipt',views:[{ids:['AUTH-SECOND'],state:'unknown'}]})
+})
+
+it.each(['create', 'reactivate', 'revoke-app', 'revoke-module', 'replace-module-app'] as const)(
+  'stops the first authorization dispatch when its original owner changes (%s)', async action => {
+    const moduleAction = action === 'revoke-module' || action === 'replace-module-app'
+    const {row, runtime, backend} = await mountEnterpriseWorkspace(moduleAction || action === 'revoke-app' ? 'module' : undefined)
+    if (action === 'create') backend.records['enterprise_app_auth'] = []
+    const entry = row.findAll('button').find(button => button.text() === '应用授权')
+    const apps = runtime.resolveView(`${scenarioId}@Base_AppSystemList@default`)
+    if (!entry || !apps) throw Error('Missing original application authorization view')
+    await entry.trigger('click')
+    await vi.waitFor(() => expect(authorizationTableRow('甲企业应用')).toBeDefined())
+    if (moduleAction) {
+      const original = apps.rows.find(item => item['rowid'] === 'APP-FIRST')
+      if (!original) throw Error('Missing original application')
+      apps.setCurrentRow(original)
+      await vi.waitFor(() => expect(document.body.textContent).toContain('夹具子模块'))
+    }
+    const replacement = apps.rows.find(item => item['rowid'] === 'APP-SECOND')
+    if (!replacement) throw Error('Missing replacement application')
+    let preparations = 0
+    const release = backend.interceptors.request.use({onRequest(request) {
+      if (request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD') {
+        preparations++
+        if (action === 'replace-module-app') apps.setCurrentRow(replacement)
+        else authentication.revision++
+      }
+      return request
+    }})
+    try {
+      if (moduleAction) {
+        await clickDialogAction('取消授权')
+        const confirm = await originalConfirmation('取消模块授权')
+        confirm.click()
+      } else if (action === 'revoke-app') {
+        await clickDialogAction('撤销')
+        await clickDialogAction('确定撤销')
+      } else {
+        await clickDialogAction('授权')
+        const confirm = await originalConfirmation('应用授权确认')
+        confirm.click()
+      }
+      await vi.waitFor(() => expect(preparations).toBe(1))
+      await flushPromises()
+      expect(backend.saves).toEqual([])
+      expect(document.body.textContent).toContain('保存失败')
+      expect(document.body.textContent).not.toContain('保存结果未知')
+    } finally {
+      release()
+    }
+  },
+)
+
+it.each([false, true])('keeps original grant readback owned by the dispatching login (lost=%s)', async lost => {
+  const {row, backend} = await mountEnterpriseWorkspace()
+  const entry = row.findAll('button').find(button => button.text() === '应用授权')
+  if (!entry) throw Error('Missing original application authorization entry')
+  await entry.trigger('click')
+  await clickDialogAction('授权')
+  const confirm = await originalConfirmation('应用授权确认')
+  const reads = backend.reads.length
+  backend.failAfterWrite = lost
+  backend.beforeSave = async () => {authentication.revision++}
+  confirm.click()
+  await vi.waitFor(() => expect(backend.saves).toHaveLength(1))
+  await flushPromises()
+  if (lost) await clickDialogAction('核验原授权结果')
+  expect(backend.reads).toHaveLength(reads)
+  expect(backend.saves).toHaveLength(1)
+  expect(document.body.textContent).not.toContain('应用授权成功')
+  expect(document.body.textContent).toContain('原企业授权会话已失效')
 })
 
 it.each(['wrong-enterprise', 'other-relation', 'still-inactive', 'hidden-status'] as const)(
@@ -1032,14 +1104,14 @@ it.each(['no-op', 'unknown', 'readback-failure', 'original-active', 'replacement
   expect(dataSet.saveJournal).toMatchObject({currentRecoverableAction:'verify-original-receipt',views:[{ids:['MODULE-SECOND'],state:'unknown'}]})
   const originalReadCount = backend.reads.length
   await clickDialogAction('核验原授权结果')
-  await vi.waitFor(() => expect(document.body.textContent).toContain('已取消模块授权'))
+  await vi.waitFor(() => expect(document.body.textContent).toContain('仍缺少原请求终态'))
+  expect(document.body.textContent).not.toContain('已取消模块授权')
   expect(save).toHaveBeenCalledTimes(1)
   expect(backend.saves).toHaveLength(1)
   expect(backend.reads.slice(originalReadCount).some(read => read.table==='enterprise_module_auth'
     &&JSON.stringify(read.data).includes('MODULE-SECOND'))).toBe(true)
-  expect(dataSet.saveJournal).toMatchObject({completed:true,views:[{ids:['MODULE-SECOND'],state:'applied'}]})
+  expect(dataSet.saveJournal).toMatchObject({currentRecoverableAction:'verify-original-receipt',views:[{ids:['MODULE-SECOND'],state:'unknown'}]})
   expect(backend.records['enterprise_module_auth']).toEqual([{id:'MODULE-OTHER',enterprise_id:'E-FIRST',nav_id:'CHILD',parent_nav_id:'PARENT',authorized:1}])
-  await clickDialogAction('关闭')
   wrapper?.unmount()
   vi.mocked(PageRuntime.prototype.load).mockRestore()
   const reopened = await mountEnterpriseWorkspace('module', backend)

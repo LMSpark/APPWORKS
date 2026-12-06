@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1760,
+  "scannedFileCount": 1761,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -18862,6 +18862,19 @@
         "packageName": "app",
         "modulePath": "platform-adapters/resources/structured-config/workflow-definition/trigger/trigger-selection",
         "jsdoc": "@module app:lowcode/resources/structured-config/workflow-definition/trigger/trigger-selection\n职责：确认当前数据库及表选择，原子写回定义编辑视图并清除旧条件。\n边界：只消费原DataView身份、权限和检查点；不查询、不持草稿、不保存或触发流程。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/platform-adapters/resources/system/application-authorization/authorization-relation-save.ts": {
+      "file": "files/src/platform-adapters/resources/system/application-authorization/authorization-relation-save.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/system/application-authorization/authorization-relation-save",
+        "sourcePath": "src/platform-adapters/resources/system/application-authorization/authorization-relation-save.ts",
+        "sourceFile": "src/platform-adapters/resources/system/application-authorization/authorization-relation-save.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/system/application-authorization/authorization-relation-save",
+        "jsdoc": "应用与模块授权关系共用的首次派发校验。\n调用方提供本次查询和办理范围，正式模型只经原 DataView 保存。",
         "jsdocSource": "leading-jsdoc",
         "symbols": []
       }

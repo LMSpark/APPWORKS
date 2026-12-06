@@ -31,13 +31,14 @@ AI用途：恢复应用管理入口时复用本地正式场景、标准组件与
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
-import {onBeforeRouteLeave, onBeforeRouteUpdate, useRouter} from 'vue-router'
-import {getNavHomePath, SYSTEM_PAGE_NAVIGATION_ID_QUERY, useSystemPageDirtySource} from '@spark-appworks/spark-app'
+import {isNavigationFailure, NavigationFailureType, onBeforeRouteLeave, onBeforeRouteUpdate, useRouter} from 'vue-router'
+import {SYSTEM_PAGE_NAVIGATION_ID_QUERY, useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {buildDataViewKey, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {RendererButton, RendererSection, RendererTable, useSparkComponent, type RFilterProps, type RToolbarProps, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {lowcodeApi, readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 import {submitBlueprintDocument} from '@/platform-adapters/resources/application/project-blueprint-document'
-import {buildApplicationPath} from '@/platform-adapters/application-access/application-scope'
+import {buildApplicationPath, buildApplicationRootPath} from '@/platform-adapters/application-access/application-scope'
+import {isCommittedApplicationPage} from '@/platform-adapters/project/project-shell'
 import {PROJECT_MANAGEMENT_PATH, PROJECT_MANAGEMENT_NODE_ID} from '@/services/project/navigation/project-management-target'
 import {EnterpriseDefaultApplication} from '@/services/tenant/enterprise-landing'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
@@ -351,17 +352,24 @@ async function recoverDefaultApplication(): Promise<void> {
 }
 
 /** 由正式路由守卫核未保存状态并切换应用，取消导航不会预先更换应用会话。 */
-async function enterApplication(row: DataRow, target: ApplicationTarget): Promise<void> {
+async function enterApplication(row: DataRow, target?: ApplicationTarget): Promise<boolean> {
   const source = pageView(), assertCurrent = source.captureReadRow(row, ['rowid'])
   const projectId = readApplicationId(row, source)
   if (!projectId) throw new Error('应用目录缺少可读的应用身份')
   if (!readLowcodePrincipal()) throw new Error('未登录，无法切换应用')
   assertCurrent()
-  const failed = await router.push({path: buildApplicationPath({projectId}, target.path), ...(target.query ? {query: target.query} : {})})
+  const destination = target
+    ? {path:buildApplicationPath({projectId},target.path), ...(target.query ? {query:target.query} : {})}
+    : buildApplicationRootPath({projectId})
+  const failed = await router.push(destination)
+  if (isNavigationFailure(failed, NavigationFailureType.cancelled)) return false
   if (failed) throw new Error('应用页面导航未完成')
+  return isCommittedApplicationPage(router.currentRoute.value, projectId)
 }
 async function openApplication(row: DataRow): Promise<void> {
-  try { await enterApplication(row, {path: getNavHomePath()}) } catch (cause) { pageService.showMessage(`进入应用失败：${failure(cause)}`, 'error') }
+  try {
+    if (await enterApplication(row)) pageService.showMessage('已进入应用', 'success')
+  } catch (cause) { pageService.showMessage(`进入应用失败：${failure(cause)}`, 'error') }
 }
 async function openProjectManagement(row: DataRow): Promise<void> {
   try {

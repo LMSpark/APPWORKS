@@ -8,6 +8,9 @@ import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {SystemPageIdentityPool} from '../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
 import {PAGE_SERVICE, RendererButton, RendererTable, Spark, registerAllRenderers, useSparkComponent, type PageServiceCapability} from '@spark-appworks/spark-component'
+import {createDynamicRouter, getNavHomePath, type DynamicRouter, type RuntimeNavigation} from '@spark-appworks/spark-app'
+import {ProjectNavigationGuard} from '@/services/project/navigation/project-navigation-guard'
+import {buildApplicationRootPath} from '@/platform-adapters/application-access/application-scope'
 import {getVuePageEntry} from '@/registries/vue-page-registry'
 import * as Fixture from './application-manager.fixture'
 import {pagedata} from '../../page/api-provider/api-provider.fixture'
@@ -35,6 +38,14 @@ const defaultApp = vi.hoisted(() => {
     checkExit: vi.fn(async (id: string) => {if (state.id === id) throw Error('请先清除或改设企业默认项目')})}
   return state
 })
+type EntryState = {selected: string | null; pendingActivation: (() => Promise<void>) | null; dynamic: DynamicRouter | null}
+const entryState = vi.hoisted((): EntryState => ({selected:'APP', pendingActivation:null, dynamic:null}))
+
+vi.mock('@spark-appworks/spark-app', async importOriginal => {
+  const original = await importOriginal<typeof import('@spark-appworks/spark-app')>()
+  return {...original, getDynamicRouter: () => entryState.dynamic ?? original.getDynamicRouter(),
+    getNavHomePath: () => entryState.dynamic?.getNavTree()?.homePath ?? original.getNavHomePath()}
+})
 const session = vi.hoisted(() => ({identity: {userId: 'USER-1', enterpriseId: 'ENT-1'}, enterprise: {id: 'ENT-1', shortName: 'ME'}}))
 
 vi.mock('@/services/tenant/enterprise-landing', () => ({EnterpriseDefaultApplication: {load: async () => ({
@@ -53,7 +64,9 @@ vi.mock('@/platform-adapters/resources/application/project-blueprint-document', 
 }))
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return api.state.http},
+  hasLowcodeSession: () => true,
   lowcodeApi: {
+    platform: {captureAuthenticationScope: () => () => true, cancelPendingApplicationSelection() {}},
     readRequestScope: (...args: unknown[]) => api.service.readRequestScope(...args),
     session: {get: () => session},
     dataSpace: {get design() {return api.service}, get runtime() {return api.state.runtime}},
@@ -62,7 +75,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
     uploadWorkingText: async () => {throw new Error('应用管理页不写场景文件')},
     uploadTextVersion: async () => {throw new Error('应用管理页不写场景版本')},
   },
-  readLowcodePrincipal: () => ({applicationId: 'APP'}),
+  readLowcodePrincipal: () => ({applicationId: entryState.selected}),
 }))
 vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {
@@ -1104,5 +1117,120 @@ describe('application manager restored with standard components and formal DataV
     expect(prior?.destroyed).toBe(true)
     expect(wrapper.findComponent(RendererTable).exists()).toBe(false)
     expect(wrapper.text()).not.toContain('fixture record 1')
+  })
+})
+
+vi.mock('@/platform-adapters/application-access/lowcode-application-entry', () => ({
+  activateLowcodeApplication: async (project: string, signal: AbortSignal, beforeCommit: () => void) => {
+    if (project === 'APP-1') await entryState.pendingActivation?.()
+    signal.throwIfAborted()
+    beforeCommit()
+    entryState.selected = project
+    return {assertCurrent() {if (entryState.selected !== project) throw new Error('原项目已失效')}}
+  },
+  enterLowcodeApplicationCatalog: () => {
+    entryState.selected = null
+    return {assertCurrent() {if (entryState.selected !== null) throw new Error('原目录已失效')}}
+  },
+}))
+
+function clearEntry() {
+  entryState.selected = 'APP'
+  entryState.pendingActivation = null
+  entryState.dynamic = null
+}
+
+afterEach(clearEntry)
+
+async function setupEntry(hasSamePath: boolean, hasTargetHome = true) {
+  clearEntry()
+  const {router, wrapper} = await open()
+  const sourceRoute = router.currentRoute.value.path
+  const component = defineComponent({render: () => null})
+  const sourceHome = '/source-home', targetHome = '/target-home'
+  const item = (id: string, path: string) => ({id, title: id, path, itemKind: 'system-page' as const})
+  const loads: string[] = [], submissions: string[] = [], reportRecovery = vi.fn()
+  const recordsFor = (project: string): RuntimeNavigation => {
+    if (project === 'APP') return {id: 'source-root', title: 'Source', projectId: project, childPlacement: 'header',
+      homePath: sourceHome, items: [item('source-home', sourceHome)]}
+    if (project === 'APP-1') return {id: 'target-root', title: 'Target', projectId: project, childPlacement: 'header',
+      homePath: targetHome, items: [...(hasTargetHome ? [item('target-home', targetHome)] : []),
+        ...(hasSamePath ? [item('unrelated-node', sourceHome)] : [])]}
+    return {id: 'catalog-root', title: 'Catalog', childPlacement: 'header', projectId: 'homepage',
+      homePath: '/app-list', items: [item('directory', '/app-list')]}
+  }
+  const dynamic = createDynamicRouter({router, pageComponent: component, applicationPathPrefix: '/apps/:projectId',
+    loadNavigation: async () => {
+      const project = entryState.selected ?? 'homepage'
+      loads.push(project)
+      return recordsFor(project)
+    }, componentMap: {[sourceHome]: component, [targetHome]: component, '/app-list': component}})
+  await dynamic.registerRoutes()
+  entryState.dynamic = dynamic
+  expect(getNavHomePath()).toBe(sourceHome)
+  const guard = new ProjectNavigationGuard({router, publicPaths: new Set(['/login', '/']), publicHomePath: '/',
+    isPlatformWorkspacePath: () => false, reportRecovery})
+  guard.installRouteSubmission()
+  router.beforeEach((to, from) => {
+    submissions.push(to.path)
+    return guard.resolve(to, from)
+  })
+  router.beforeResolve(to => guard.commit(to))
+  return {router, wrapper, sourceHome, sourceRoute, targetHome, submissions, loads, reportRecovery, dynamic}
+}
+
+describe('从应用管理进入目标应用自己的运行首页', () => {
+  it.each([false, true])('当前页按钮用正式目标根选择目标首页，有同路径等于 %s', async samePath => {
+    const f = await setupEntry(samePath)
+    rowButtonFor(f.wrapper, 'needle description', '进入应用').click()
+    await settle()
+    expect(f.submissions[0]).toBe('/apps/APP-1')
+    expect(f.loads).toContain('APP-1')
+    expect(f.router.currentRoute.value.path).toBe(`/apps/APP-1${f.targetHome}`)
+    expect(f.router.currentRoute.value.meta['nodeId']).toBe('target-home')
+    expect(f.reportRecovery).not.toHaveBeenCalled()
+    expect(pageUi.showMessage).toHaveBeenCalledWith('已进入应用','success')
+    expect(http.saves).toEqual([])
+  })
+
+  it('使用既有应用根入口，由守卫打开目标项目及其正式首页', async () => {
+    const f = await setupEntry(false)
+    await f.router.push(buildApplicationRootPath({projectId: 'APP-1'}))
+    await settle()
+    expect(f.submissions[0]).toBe('/apps/APP-1')
+    expect(f.router.currentRoute.value.path).toBe(`/apps/APP-1${f.targetHome}`)
+    expect(f.router.currentRoute.value.meta['nodeId']).toBe('target-home')
+    expect(f.reportRecovery).not.toHaveBeenCalled()
+    expect(entryState.selected).toBe('APP-1')
+    expect(http.saves).toEqual([])
+  })
+
+  it('目标项目的首页未获准时恢复目录，不报告进入成功', async () => {
+    const f = await setupEntry(false,false)
+    rowButtonFor(f.wrapper,'needle description','进入应用').click()
+    await vi.waitFor(() => expect(f.router.currentRoute.value.path).toBe('/apps/homepage/app-list'))
+    expect(entryState.selected).toBeNull()
+    expect(f.reportRecovery).toHaveBeenCalled()
+    expect(pageUi.showMessage).not.toHaveBeenCalledWith('已进入应用','success')
+    expect(http.saves).toEqual([])
+  })
+
+  it('后续导航取消原切换时保留当前应用，不报告进入成功', async () => {
+    const f = await setupEntry(false)
+    let release: () => void = () => undefined
+    let waiting = false
+    const gate = new Promise<void>(resolve => {release = resolve})
+    entryState.pendingActivation = async () => {waiting = true; await gate}
+    try {
+      rowButtonFor(f.wrapper,'needle description','进入应用').click()
+      await vi.waitFor(() => expect(waiting).toBe(true))
+      await f.router.push(`/apps/APP${f.sourceHome}`)
+      release()
+      await settle()
+      expect(f.router.currentRoute.value.path).toBe(`/apps/APP${f.sourceHome}`)
+      expect(entryState.selected).toBe('APP')
+      expect(pageUi.showMessage).not.toHaveBeenCalledWith('已进入应用','success')
+      expect(http.saves).toEqual([])
+    } finally {release()}
   })
 })

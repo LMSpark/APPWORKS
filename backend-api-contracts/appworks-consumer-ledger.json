@@ -7,8 +7,8 @@
     "Dynamic path segments are normalized to {dynamic}; unmatched does not prove a missing backend route.",
     "Presence in this ledger proves a static consumer reference, not successful runtime behavior."
   ],
-  "consumerCount": 244,
-  "directUnmatchedCount": 114,
+  "consumerCount": 239,
+  "directUnmatchedCount": 111,
   "consumers": [
     {
       "expression": "/api/ai-agent/create",
@@ -1280,36 +1280,6 @@
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-query.ts",
       "sourceLine": 40,
-      "scope": "app-composition"
-    },
-    {
-      "expression": "/api/DataOperation/GetData",
-      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/tests/workspace.fixture.ts",
-      "sourceLine": 38,
-      "scope": "app-composition"
-    },
-    {
-      "expression": "/api/DataOperation/BatchTableOperateRequestByCRUD",
-      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/tests/workspace.fixture.ts",
-      "sourceLine": 63,
-      "scope": "app-composition"
-    },
-    {
-      "expression": "/api/DataOperation/GetData",
-      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/workspace.test.ts",
-      "sourceLine": 359,
-      "scope": "app-composition"
-    },
-    {
-      "expression": "/api/DataOperation/BatchTableOperateRequestByCRUD",
-      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/workspace.test.ts",
-      "sourceLine": 378,
-      "scope": "app-composition"
-    },
-    {
-      "expression": "/api/DataOperation/GetData",
-      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/workspace.test.ts",
-      "sourceLine": 686,
       "scope": "app-composition"
     },
     {

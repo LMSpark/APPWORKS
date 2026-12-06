@@ -37,7 +37,7 @@
               "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             "workspace": {
-              "$ref": "../../../api/platform/resources/structured-config/dictionary/workspace.ts.json#/$defs/DictionaryWorkspace"
+              "$ref": "workspace.ts.json#/$defs/DictionaryWorkspace"
             }
           },
           "additionalProperties": false
@@ -99,7 +99,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-06T13:05:13.009Z",
   "models": {
     "LowcodeDictionary": {
       "name": "LowcodeDictionary",

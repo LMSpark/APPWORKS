@@ -75,9 +75,6 @@ export type {
   LowcodeVerificationScene,
 } from './platform/lowcode-platform-api.js'
 export type { SendCodeType, SendCodeScene } from '../../../backend-api-contracts/common'
-export {ApplicationDictionaryResource, AuthenticatedDictionaryResource, type ApplicationDictionaryResourceOptions} from './platform/resources/structured-config/dictionary/application-resource.js'
-export { DictionarySchema } from './platform/resources/structured-config/dictionary/schema.js'
-export { DictionaryWorkspace } from './platform/resources/structured-config/dictionary/workspace.js'
 export { DesignResourceRejection } from './platform/resources/shared/http-record-guards.js'
 export { LogicViewDesignClient } from './platform/resources/structured-config/logic-view/design-client.js'
 export { CodeInitializationClient } from './platform/resources/structured-config/data-code/initialization-client.js'

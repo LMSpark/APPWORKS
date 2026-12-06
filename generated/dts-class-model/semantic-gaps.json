@@ -51615,53 +51615,6 @@
     },
     {
       "kind": "module",
-      "className": "app:platform-adapters/api/platform/resources/structured-config/dictionary/application-resource",
-      "moduleName": "app:platform-adapters/api/platform/resources/structured-config/dictionary/application-resource",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:platform-adapters/api/platform/resources/structured-config/dictionary/application-resource 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts"
-    },
-    {
-      "kind": "constructor",
-      "className": "DictionaryResource",
-      "memberName": "constructor",
-      "reason": "missing-jsdoc",
-      "chainBreak": "DictionaryResource.constructor 的构造语义链断开：构造签名没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts",
-      "declarationLine": 13,
-      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts",
-      "declarationKind": "class"
-    },
-    {
-      "kind": "constructor",
-      "className": "ApplicationDictionaryResource",
-      "memberName": "constructor",
-      "reason": "missing-jsdoc",
-      "chainBreak": "ApplicationDictionaryResource.constructor 的构造语义链断开：构造签名没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts",
-      "declarationLine": 19,
-      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts",
-      "declarationKind": "class"
-    },
-    {
-      "kind": "constructor",
-      "className": "AuthenticatedDictionaryResource",
-      "memberName": "constructor",
-      "reason": "missing-jsdoc",
-      "chainBreak": "AuthenticatedDictionaryResource.constructor 的构造语义链断开：构造签名没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts",
-      "declarationLine": 23,
-      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts",
-      "declarationKind": "class"
-    },
-    {
-      "kind": "module",
       "className": "app:platform-adapters/api/platform/resources/structured-config/logic-view/design-client",
       "moduleName": "app:platform-adapters/api/platform/resources/structured-config/logic-view/design-client",
       "reason": "weak-module-jsdoc",
@@ -82745,6 +82698,53 @@
       "declarationFile": "src/platform-adapters/resources/structured-config/data-code/rule-target.ts",
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/resources/structured-config/data-code/rule-target.ts"
+    },
+    {
+      "kind": "module",
+      "className": "app:platform-adapters/resources/structured-config/dictionary/application-resource",
+      "moduleName": "app:platform-adapters/resources/structured-config/dictionary/application-resource",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:platform-adapters/resources/structured-config/dictionary/application-resource 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dictionary/application-resource.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dictionary/application-resource.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dictionary/application-resource.ts"
+    },
+    {
+      "kind": "constructor",
+      "className": "DictionaryResource",
+      "memberName": "constructor",
+      "reason": "missing-jsdoc",
+      "chainBreak": "DictionaryResource.constructor 的构造语义链断开：构造签名没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dictionary/application-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dictionary/application-resource.ts",
+      "declarationLine": 13,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dictionary/application-resource.ts",
+      "declarationKind": "class"
+    },
+    {
+      "kind": "constructor",
+      "className": "ApplicationDictionaryResource",
+      "memberName": "constructor",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ApplicationDictionaryResource.constructor 的构造语义链断开：构造签名没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dictionary/application-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dictionary/application-resource.ts",
+      "declarationLine": 19,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dictionary/application-resource.ts",
+      "declarationKind": "class"
+    },
+    {
+      "kind": "constructor",
+      "className": "AuthenticatedDictionaryResource",
+      "memberName": "constructor",
+      "reason": "missing-jsdoc",
+      "chainBreak": "AuthenticatedDictionaryResource.constructor 的构造语义链断开：构造签名没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dictionary/application-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dictionary/application-resource.ts",
+      "declarationLine": 23,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dictionary/application-resource.ts",
+      "declarationKind": "class"
     },
     {
       "kind": "attribute",

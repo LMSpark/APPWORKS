@@ -3,7 +3,7 @@ import { DataSet, DataViewFilter, resolveDataViewMember, type DataView, type Que
 import { DataSpaceQueryContext } from '@spark-appworks/spark-data'
 import { DataSpaceQueryTable } from '@spark-appworks/spark-data'
 import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
-import {DictionaryHttp} from '../../../../src/platform-adapters/api/platform/resources/structured-config/dictionary/tests/workspace.fixture'
+import {DictionaryHttp} from '../../page/dictionary/workspace.fixture'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
 

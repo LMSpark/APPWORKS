@@ -1,7 +1,7 @@
 // @vitest-environment node
 import {describe, expect, it} from 'vitest'
-import {DictionaryWorkspace} from './workspace'
-import {fixture} from './tests/workspace.fixture'
+import {DictionaryWorkspace} from '../../../../src/platform-adapters/resources/structured-config/dictionary/workspace'
+import {fixture} from './workspace.fixture'
 
 function readTables(http: ReturnType<typeof fixture>['http']): string[] {
   return http.reads.map(request => (request.data as {Table: Array<{Name: string}>}).Table[0]!.Name)

@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 3,
   "module": {
-    "name": "app:platform-adapters/api/platform/resources/structured-config/dictionary/application-resource",
-    "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts",
-    "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts",
+    "name": "app:platform-adapters/resources/structured-config/dictionary/application-resource",
+    "sourcePath": "src/platform-adapters/resources/structured-config/dictionary/application-resource.ts",
+    "sourceFile": "src/platform-adapters/resources/structured-config/dictionary/application-resource.ts",
     "packageName": "app",
-    "modulePath": "platform-adapters/api/platform/resources/structured-config/dictionary/application-resource",
-    "jsdoc": "@module @/platform-adapters/api:platform/resources/structured-config/dictionary/application-resource\n职责：把当前应用级字典接入只读DataView，标准选项组件消费同一结果与scope证明。\n边界：只有读取，不授予业务编辑权限；不缓存标签或接受伪造的场景模型绑定。",
+    "modulePath": "platform-adapters/resources/structured-config/dictionary/application-resource",
+    "jsdoc": "@module app:lowcode/resources/structured-config/dictionary/application-resource\n职责：把当前应用级字典接入只读DataView，标准选项组件消费同一结果与scope证明。\n边界：只有读取，不授予业务编辑权限；不缓存标签或接受伪造的场景模型绑定。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "ApplicationDictionaryResource",
@@ -24,7 +24,7 @@
           "type": "object",
           "properties": {
             "options": {
-              "$ref": "application-query.ts.json#/$defs/ApplicationDictionaryResourceOptions"
+              "$ref": "../../../api/platform/resources/structured-config/dictionary/application-query.ts.json#/$defs/ApplicationDictionaryResourceOptions"
             },
             "scope": {
               "enum": [
@@ -39,13 +39,13 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
         },
         "method.binding.return": {
-          "$ref": "../../../../../../../packages/spark-data/src/data-set-command/data-set-command-view.ts.json#/$defs/BindReadonlyCommandQueryOptions"
+          "$ref": "../../../../../packages/spark-data/src/data-set-command/data-set-command-view.ts.json#/$defs/BindReadonlyCommandQueryOptions"
         }
       }
     },
@@ -58,7 +58,7 @@
           "type": "object",
           "properties": {
             "options": {
-              "$ref": "application-query.ts.json#/$defs/ApplicationDictionaryResourceOptions"
+              "$ref": "../../../api/platform/resources/structured-config/dictionary/application-query.ts.json#/$defs/ApplicationDictionaryResourceOptions"
             }
           },
           "additionalProperties": false
@@ -74,7 +74,7 @@
           "type": "object",
           "properties": {
             "options": {
-              "$ref": "application-query.ts.json#/$defs/ApplicationDictionaryResourceOptions"
+              "$ref": "../../../api/platform/resources/structured-config/dictionary/application-query.ts.json#/$defs/ApplicationDictionaryResourceOptions"
             }
           },
           "additionalProperties": false
@@ -82,7 +82,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-06T13:05:12.991Z",
   "models": {
     "DictionaryResource": {
       "name": "DictionaryResource",

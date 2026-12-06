@@ -14627,52 +14627,6 @@
         ]
       }
     },
-    "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts": {
-      "file": "files/src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts.json",
-      "module": {
-        "name": "app:platform-adapters/api/platform/resources/structured-config/dictionary/application-resource",
-        "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts",
-        "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts",
-        "packageName": "app",
-        "modulePath": "platform-adapters/api/platform/resources/structured-config/dictionary/application-resource",
-        "jsdoc": "@module @/platform-adapters/api:platform/resources/structured-config/dictionary/application-resource\n职责：把当前应用级字典接入只读DataView，标准选项组件消费同一结果与scope证明。\n边界：只有读取，不授予业务编辑权限；不缓存标签或接受伪造的场景模型绑定。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": [
-          "ApplicationDictionaryResource",
-          "AuthenticatedDictionaryResource"
-        ]
-      }
-    },
-    "src/platform-adapters/api/platform/resources/structured-config/dictionary/schema.ts": {
-      "file": "files/src/platform-adapters/api/platform/resources/structured-config/dictionary/schema.ts.json",
-      "module": {
-        "name": "app:platform-adapters/api/platform/resources/structured-config/dictionary/schema",
-        "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/dictionary/schema.ts",
-        "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/schema.ts",
-        "packageName": "app",
-        "modulePath": "platform-adapters/api/platform/resources/structured-config/dictionary/schema",
-        "jsdoc": "@module @/platform-adapters/api:platform/resources/structured-config/dictionary/schema\n职责：字典定义与条目字段的领域合同；不缩减为选项的值/文本二元组。\n边界：不持有业务行、不执行请求、不授予权限。字段名称来自现有字典存储合同。\nAI用途：生成字典设置、条目编辑与来源字段说明时复用完整字段映射。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": [
-          "DictionarySchema"
-        ]
-      }
-    },
-    "src/platform-adapters/api/platform/resources/structured-config/dictionary/workspace.ts": {
-      "file": "files/src/platform-adapters/api/platform/resources/structured-config/dictionary/workspace.ts.json",
-      "module": {
-        "name": "app:platform-adapters/api/platform/resources/structured-config/dictionary/workspace",
-        "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/dictionary/workspace.ts",
-        "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/workspace.ts",
-        "packageName": "app",
-        "modulePath": "platform-adapters/api/platform/resources/structured-config/dictionary/workspace",
-        "jsdoc": "@module @/platform-adapters/api:platform/resources/structured-config/dictionary/workspace\n职责：字典专题的定义/条目业务约束，复用正式DataSet的查询、编辑覆盖及批量提交。\n边界：不发送HTTP、不保存第二份行数据、不把字典查询授权转换为元记录维护授权。\nAI用途：设计页绑定definition，独立数据页绑定entries并消费已保存标题，各自通过明确的保存方法提交。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": [
-          "DictionaryWorkspace"
-        ]
-      }
-    },
     "src/platform-adapters/api/platform/resources/structured-config/logic-view/design-client.ts": {
       "file": "files/src/platform-adapters/api/platform/resources/structured-config/logic-view/design-client.ts.json",
       "module": {
@@ -18011,6 +17965,22 @@
         "symbols": []
       }
     },
+    "src/platform-adapters/resources/structured-config/dictionary/application-resource.ts": {
+      "file": "files/src/platform-adapters/resources/structured-config/dictionary/application-resource.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/structured-config/dictionary/application-resource",
+        "sourcePath": "src/platform-adapters/resources/structured-config/dictionary/application-resource.ts",
+        "sourceFile": "src/platform-adapters/resources/structured-config/dictionary/application-resource.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/structured-config/dictionary/application-resource",
+        "jsdoc": "@module app:lowcode/resources/structured-config/dictionary/application-resource\n职责：把当前应用级字典接入只读DataView，标准选项组件消费同一结果与scope证明。\n边界：只有读取，不授予业务编辑权限；不缓存标签或接受伪造的场景模型绑定。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "ApplicationDictionaryResource",
+          "AuthenticatedDictionaryResource"
+        ]
+      }
+    },
     "src/platform-adapters/resources/structured-config/dictionary/resource.ts": {
       "file": "files/src/platform-adapters/resources/structured-config/dictionary/resource.ts.json",
       "module": {
@@ -18023,6 +17993,36 @@
         "jsdocSource": "leading-jsdoc",
         "symbols": [
           "LowcodeDictionary"
+        ]
+      }
+    },
+    "src/platform-adapters/resources/structured-config/dictionary/schema.ts": {
+      "file": "files/src/platform-adapters/resources/structured-config/dictionary/schema.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/structured-config/dictionary/schema",
+        "sourcePath": "src/platform-adapters/resources/structured-config/dictionary/schema.ts",
+        "sourceFile": "src/platform-adapters/resources/structured-config/dictionary/schema.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/structured-config/dictionary/schema",
+        "jsdoc": "@module app:lowcode/resources/structured-config/dictionary/schema\n职责：字典定义与条目字段的领域合同；不缩减为选项的值/文本二元组。\n边界：不持有业务行、不执行请求、不授予权限。字段名称来自现有字典存储合同。\nAI用途：生成字典设置、条目编辑与来源字段说明时复用完整字段映射。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "DictionarySchema"
+        ]
+      }
+    },
+    "src/platform-adapters/resources/structured-config/dictionary/workspace.ts": {
+      "file": "files/src/platform-adapters/resources/structured-config/dictionary/workspace.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/structured-config/dictionary/workspace",
+        "sourcePath": "src/platform-adapters/resources/structured-config/dictionary/workspace.ts",
+        "sourceFile": "src/platform-adapters/resources/structured-config/dictionary/workspace.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/structured-config/dictionary/workspace",
+        "jsdoc": "@module app:lowcode/resources/structured-config/dictionary/workspace\n职责：字典专题的定义/条目业务约束，复用正式DataSet的查询、编辑覆盖及批量提交。\n边界：不发送HTTP、不保存第二份行数据、不把字典查询授权转换为元记录维护授权。\nAI用途：设计页绑定definition，独立数据页绑定entries并消费已保存标题，各自通过明确的保存方法提交。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "DictionaryWorkspace"
         ]
       }
     },
@@ -28545,8 +28545,8 @@
       "file": "files/src/views/features/application/application-manager/model/application-delete-settlement.ts.json"
     },
     "ApplicationDictionaryResource": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts.json"
+      "sourcePath": "src/platform-adapters/resources/structured-config/dictionary/application-resource.ts",
+      "file": "files/src/platform-adapters/resources/structured-config/dictionary/application-resource.ts.json"
     },
     "ApplicationDictionaryResourceOptions": {
       "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-query.ts",
@@ -28697,8 +28697,8 @@
       "file": "files/packages/spark-ai/src/class-model/class-model/types.ts.json"
     },
     "AuthenticatedDictionaryResource": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/structured-config/dictionary/application-resource.ts.json"
+      "sourcePath": "src/platform-adapters/resources/structured-config/dictionary/application-resource.ts",
+      "file": "files/src/platform-adapters/resources/structured-config/dictionary/application-resource.ts.json"
     },
     "AuthorityGrant": {
       "sourcePath": "src/views/features/application/smart-bid/domain/operation/agent-module/models/authority-action-modules.ts",
@@ -31709,12 +31709,12 @@
       "file": "files/packages/spark-component/src/components/containers/layout/overlay/RendererDialog/FullscreenDialog.props.ts.json"
     },
     "DictionarySchema": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/dictionary/schema.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/structured-config/dictionary/schema.ts.json"
+      "sourcePath": "src/platform-adapters/resources/structured-config/dictionary/schema.ts",
+      "file": "files/src/platform-adapters/resources/structured-config/dictionary/schema.ts.json"
     },
     "DictionaryWorkspace": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/dictionary/workspace.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/structured-config/dictionary/workspace.ts.json"
+      "sourcePath": "src/platform-adapters/resources/structured-config/dictionary/workspace.ts",
+      "file": "files/src/platform-adapters/resources/structured-config/dictionary/workspace.ts.json"
     },
     "DimensionRuleDeletion": {
       "sourcePath": "src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-deletion.ts",

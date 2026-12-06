@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 3,
   "module": {
-    "name": "app:platform-adapters/api/platform/resources/structured-config/dictionary/schema",
-    "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/dictionary/schema.ts",
-    "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/schema.ts",
+    "name": "app:platform-adapters/resources/structured-config/dictionary/schema",
+    "sourcePath": "src/platform-adapters/resources/structured-config/dictionary/schema.ts",
+    "sourceFile": "src/platform-adapters/resources/structured-config/dictionary/schema.ts",
     "packageName": "app",
-    "modulePath": "platform-adapters/api/platform/resources/structured-config/dictionary/schema",
-    "jsdoc": "@module @/platform-adapters/api:platform/resources/structured-config/dictionary/schema\n职责：字典定义与条目字段的领域合同；不缩减为选项的值/文本二元组。\n边界：不持有业务行、不执行请求、不授予权限。字段名称来自现有字典存储合同。\nAI用途：生成字典设置、条目编辑与来源字段说明时复用完整字段映射。",
+    "modulePath": "platform-adapters/resources/structured-config/dictionary/schema",
+    "jsdoc": "@module app:lowcode/resources/structured-config/dictionary/schema\n职责：字典定义与条目字段的领域合同；不缩减为选项的值/文本二元组。\n边界：不持有业务行、不执行请求、不授予权限。字段名称来自现有字典存储合同。\nAI用途：生成字典设置、条目编辑与来源字段说明时复用完整字段映射。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "DictionarySchema"
@@ -96,11 +96,11 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.323Z",
+  "generatedAt": "2026-12-06T13:05:12.995Z",
   "models": {
     "DictionaryField": {
       "name": "DictionaryField",
-      "jsdoc": "@module\n@ /platform-adapters/api:platform/resources/structured-config/dictionary/schema\n职责：字典定义与条目字段的领域合同；不缩减为选项的值/文本二元组。\n边界：不持有业务行、不执行请求、不授予权限。字段名称来自现有字典存储合同。\nAI用途：生成字典设置、条目编辑与来源字段说明时复用完整字段映射。",
+      "jsdoc": "@module app:lowcode/resources/structured-config/dictionary/schema\n职责：字典定义与条目字段的领域合同；不缩减为选项的值/文本二元组。\n边界：不持有业务行、不执行请求、不授予权限。字段名称来自现有字典存储合同。\nAI用途：生成字典设置、条目编辑与来源字段说明时复用完整字段映射。",
       "declarationKind": "typeAlias",
       "typeAlias": {
         "declarationTypeText": "Readonly<{\n    /** 条目模型中的正式字段名。 */\n    name: string;\n    /** 字典定义中保存该字段标题的字段名。 */\n    titleField: string;\n    /** 标题尚未设置时的说明，不表示删除该字段。 */\n    defaultLabel: string;\n}>",

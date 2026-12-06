@@ -2,7 +2,7 @@
 import {expect, it} from 'vitest'
 import {DataSet, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView} from '@spark-appworks/spark-data'
 import {HttpClientBase, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
-import {ApplicationDictionaryResource, AuthenticatedDictionaryResource} from '../application-resource'
+import {ApplicationDictionaryResource, AuthenticatedDictionaryResource} from '../../../../src/platform-adapters/resources/structured-config/dictionary/application-resource'
 
 class DictionaryQueryHttp extends HttpClientBase {
   calls: RequestConfig[] = []

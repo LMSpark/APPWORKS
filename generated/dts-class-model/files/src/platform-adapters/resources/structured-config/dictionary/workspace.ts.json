@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 3,
   "module": {
-    "name": "app:platform-adapters/api/platform/resources/structured-config/dictionary/workspace",
-    "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/dictionary/workspace.ts",
-    "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/workspace.ts",
+    "name": "app:platform-adapters/resources/structured-config/dictionary/workspace",
+    "sourcePath": "src/platform-adapters/resources/structured-config/dictionary/workspace.ts",
+    "sourceFile": "src/platform-adapters/resources/structured-config/dictionary/workspace.ts",
     "packageName": "app",
-    "modulePath": "platform-adapters/api/platform/resources/structured-config/dictionary/workspace",
-    "jsdoc": "@module @/platform-adapters/api:platform/resources/structured-config/dictionary/workspace\n职责：字典专题的定义/条目业务约束，复用正式DataSet的查询、编辑覆盖及批量提交。\n边界：不发送HTTP、不保存第二份行数据、不把字典查询授权转换为元记录维护授权。\nAI用途：设计页绑定definition，独立数据页绑定entries并消费已保存标题，各自通过明确的保存方法提交。",
+    "modulePath": "platform-adapters/resources/structured-config/dictionary/workspace",
+    "jsdoc": "@module app:lowcode/resources/structured-config/dictionary/workspace\n职责：字典专题的定义/条目业务约束，复用正式DataSet的查询、编辑覆盖及批量提交。\n边界：不发送HTTP、不保存第二份行数据、不把字典查询授权转换为元记录维护授权。\nAI用途：设计页绑定definition，独立数据页绑定entries并消费已保存标题，各自通过明确的保存方法提交。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "DictionaryWorkspace"
@@ -20,7 +20,7 @@
       "title": "DictionaryWorkspaceInput",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "dictionaryId": {
           "type": "string"
@@ -51,10 +51,10 @@
       "title": "DictionaryWorkspace",
       "properties": {
         "definition": {
-          "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "entries": {
-          "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "pending": {
           "type": "boolean"
@@ -228,7 +228,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-06T13:05:12.997Z",
   "models": {
     "DictionaryWorkspaceInput": {
       "name": "DictionaryWorkspaceInput",
@@ -287,7 +287,7 @@
               "type": {
                 "type": "reference",
                 "name": "DictionaryWorkspaceInput",
-                "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/dictionary/workspace.ts"
+                "sourcePath": "src/platform-adapters/resources/structured-config/dictionary/workspace.ts"
               }
             }
           ]

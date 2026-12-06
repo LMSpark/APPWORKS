@@ -89,9 +89,9 @@
 | 原理 | DictionarySchema：val/txt加四个exVal输出；六项标题来自val/txt/secondValue/thirdValue/fourthvalue/fiveValue；val输出类型消费已保存且可读的编码方案，其他业务输出保持文本 |
 | 方案设计 | 原路径目录及dictionary-setting，只维护名称、类型、标题等定义；saveDesign只提交定义，资源删除独立核完整性 |
 | 数据维护 | 目录宿主打开独立dictionary-data-page工作区，通过唯一dictionaryId prop传入；按已保存标题显示六字段，标准表格工具栏触发操作，saveData只提交条目 |
-| 公共承载 | 已有字典场景的DataSet、两个正式模型及DataView；DictionaryWorkspace组织领域约束，标准组件直接绑定 |
+| 公共承载 | 字典资源目录持有 DictionaryWorkspace、字段校验与只读候选绑定。方案设计和数据维护分别绑定原场景 DataView，应用选择和认证目录继续使用各自的正式查询范围。 |
 
-样板验收使用实际Vue、标准组件、PageRuntime及正式查询/保存owner，只在装配入口及HTTP边界提供夹具。用例见[独立页面流程](../../tests/runtime/page/dictionary/dictionary-workflow.test.ts)与[领域约束](../../src/platform-adapters/api/platform/resources/structured-config/dictionary/workspace.test.ts)：设计标题保存后由新数据页消费、两个提交范围隔离、新建先设计后数据、取消、权限、参数/目标切换与未知回执。HTTP夹具结果不等于线上写入验收；当前证据及未闭合项仍以唯一台账为准。
+样板验收使用实际Vue、标准组件、PageRuntime及正式查询/保存owner，只在装配入口及HTTP边界提供夹具。用例见[独立页面流程](../../tests/runtime/page/dictionary/dictionary-workflow.test.ts)与[领域约束](../../tests/runtime/page/dictionary/workspace.test.ts)：设计标题保存后由新数据页消费、两个提交范围隔离、新建先设计后数据、取消、权限、参数/目标切换与未知回执。HTTP夹具结果不等于线上写入验收；当前证据及未闭合项仍以唯一台账为准。
 
 数据维护还须验证辅助字段的实际写入与重开，例如字典ordIdx的排序、显式零值、取消和无写权限。生命周期区分装配在途、查询在途和保存在途，分别核失效结果与实例释放；不能拿其中一类用例代替全部。缓存页签须验证不同方案身份的草稿与取消互不覆盖。
 

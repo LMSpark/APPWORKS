@@ -1,5 +1,5 @@
 /**
- * @module @/platform-adapters/api:platform/resources/structured-config/dictionary/schema
+ * @module app:lowcode/resources/structured-config/dictionary/schema
  * 职责：字典定义与条目字段的领域合同；不缩减为选项的值/文本二元组。
  * 边界：不持有业务行、不执行请求、不授予权限。字段名称来自现有字典存储合同。
  * AI用途：生成字典设置、条目编辑与来源字段说明时复用完整字段映射。

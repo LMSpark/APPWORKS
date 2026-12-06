@@ -13,7 +13,7 @@ import {AiDataEntryHost} from '@/platform-adapters/resources/shared/ai-data-entr
 import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config/dictionary/resource'
 import DictionaryDesign from '@/views/features/data-platform/structured-config/data-dictionary/ui/dictionary-setting.vue'
 import DictionaryData from '@/views/features/data-platform/structured-config/data-dictionary/ui/dictionary-data-page.vue'
-import {DictionaryHttp, applicationOptionsFixture, fixture} from '../../../../src/platform-adapters/api/platform/resources/structured-config/dictionary/tests/workspace.fixture'
+import {DictionaryHttp, applicationOptionsFixture, fixture} from './workspace.fixture'
 import {createDynamicRouter} from '../../../../packages/spark-app/src/router/dynamic'
 
 vi.mock('@/platform-adapters/lowcode-http', () => ({lowcodeApi: {readRequestScope: () => ({token: 'TEST-SCOPE', headers: {'tenant-id': 'TENANT', 'X-AppId': 'APP'}})}, lowcodeHttp: {}}))

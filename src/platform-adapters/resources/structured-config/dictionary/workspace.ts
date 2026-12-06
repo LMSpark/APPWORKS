@@ -1,5 +1,5 @@
 /**
- * @module @/platform-adapters/api:platform/resources/structured-config/dictionary/workspace
+ * @module app:lowcode/resources/structured-config/dictionary/workspace
  * 职责：字典专题的定义/条目业务约束，复用正式DataSet的查询、编辑覆盖及批量提交。
  * 边界：不发送HTTP、不保存第二份行数据、不把字典查询授权转换为元记录维护授权。
  * AI用途：设计页绑定definition，独立数据页绑定entries并消费已保存标题，各自通过明确的保存方法提交。

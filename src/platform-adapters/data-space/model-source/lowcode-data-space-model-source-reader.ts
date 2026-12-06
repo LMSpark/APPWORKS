@@ -1,6 +1,7 @@
 import { DataViewFilter, RequestState, type DataSet, type DataView, type DataRow } from '@spark-appworks/spark-data'
 import type { PageDataSpaceModelSourceReader } from './lowcode-data-space-source-catalog'
 import * as LowcodePlatform from '@/platform-adapters/api'
+import {DictionarySchema} from '@/platform-adapters/resources/structured-config/dictionary/schema'
 import { lowcodeApi } from '@/platform-adapters/lowcode-http'
 import { LowcodeDictionary } from '@/platform-adapters/resources/structured-config/dictionary/resource'
 
@@ -124,7 +125,7 @@ export class LowcodeDataSpaceModelSourceReader implements PageDataSpaceModelSour
       // 对齐GetDictData的精确分支；存量空值沿字符分支，不清洗或改写设计。
       const valueType = row['dictionaryType'] === '1' ? 'double' : 'varchar'
       return [field({Name: 'rowid', description: '唯一值（ID）', FieldType: 'varchar'}),
-        ...LowcodePlatform.DictionarySchema.fields.map(({name, titleField, defaultLabel}) => {
+        ...DictionarySchema.fields.map(({name, titleField, defaultLabel}) => {
           const title = visible({context: view, row, fieldName: titleField})
           if (!view.getColumn(titleField) || row[titleField] === undefined) throw new Error(`字典标题字段 ${titleField} 缺失`)
           return field({Name: name, description: title || defaultLabel, FieldType: name === 'val' ? valueType : 'varchar'})

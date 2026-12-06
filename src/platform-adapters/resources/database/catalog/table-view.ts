@@ -3,7 +3,8 @@
  * 职责：按正式数据空间 ID（Base_DataSet.rowid = DataSet.scenarioId = x-FormKey）装配库/表/视图目录 DataSet。
  */
 import {DataViewFilter, RequestState, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView, type DataSet} from '@spark-appworks/spark-data'
-import { AuthenticatedDictionaryResource, DATA_SPACE_DESIGN_FORM_KEY, DataSpaceDesignApi, DataSpaceModelNotFoundError } from '@/platform-adapters/api'
+import { DATA_SPACE_DESIGN_FORM_KEY, DataSpaceDesignApi, DataSpaceModelNotFoundError } from '@/platform-adapters/api'
+import { AuthenticatedDictionaryResource } from '@/platform-adapters/resources/structured-config/dictionary/application-resource'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {type lowcodeApi, lowcodeHttp} from '../../../lowcode-http'
 import {LowcodeDataSpaceAssembler} from '../../../data-space/lowcode-data-space-assembler'

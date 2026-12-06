@@ -1,11 +1,11 @@
 /**
- * @module @/platform-adapters/api:platform/resources/structured-config/dictionary/application-resource
+ * @module app:lowcode/resources/structured-config/dictionary/application-resource
  * 职责：把当前应用级字典接入只读DataView，标准选项组件消费同一结果与scope证明。
  * 边界：只有读取，不授予业务编辑权限；不缓存标签或接受伪造的场景模型绑定。
  */
 import type {BindReadonlyCommandQueryOptions, DataView} from '@spark-appworks/spark-data'
-import {captureApplicationDictionaryQuery, captureAuthenticatedDictionaryQuery, type ApplicationDictionaryResourceOptions} from './application-query'
-export type {ApplicationDictionaryResourceOptions} from './application-query'
+import {captureApplicationDictionaryQuery, captureAuthenticatedDictionaryQuery, type ApplicationDictionaryResourceOptions} from '../../../api/platform/resources/structured-config/dictionary/application-query'
+export type {ApplicationDictionaryResourceOptions} from '../../../api/platform/resources/structured-config/dictionary/application-query'
 
 /** 应用字典只读资源；名称属于来源身份，每个查询捕获本次应用执行域。 */
 class DictionaryResource {

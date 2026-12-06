@@ -6,7 +6,7 @@
  */
 import {computed, onBeforeUnmount, ref, shallowRef, toValue, watch, type MaybeRefOrGetter} from 'vue'
 import {AI_DATA_ENTRY_HOST, type AiDataEntryAttachment, type AiDataEntryHostCapability} from '@spark-appworks/spark-component'
-import { DictionaryWorkspace } from '@/platform-adapters/api'
+import { DictionaryWorkspace } from '@/platform-adapters/resources/structured-config/dictionary/workspace'
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'

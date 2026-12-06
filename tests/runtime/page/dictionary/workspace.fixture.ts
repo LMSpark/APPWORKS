@@ -1,9 +1,9 @@
 import {DataSet} from '@spark-appworks/spark-data'
 import {HttpClientBase, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
-import type {DataSpaceDesignApi} from '../../../../data-space/design/data-space-design-api'
-import {DictionarySchema} from '../schema'
-import {DictionaryWorkspace} from '../workspace'
+import type {DataSpaceDesignApi} from '../../../../src/platform-adapters/api/platform/data-space/design/data-space-design-api'
+import {DictionarySchema} from '../../../../src/platform-adapters/resources/structured-config/dictionary/schema'
+import {DictionaryWorkspace} from '../../../../src/platform-adapters/resources/structured-config/dictionary/workspace'
 
 const definitionFields = ['rowid', 'AppId', 'TypeName', 'dictionaryType', 'functiondesc', 'crttime', ...DictionarySchema.fields.map(field => field.titleField)]
 const entryFields = ['rowid', 'typeid', 'ordIdx', 'crttime', 'createuser', ...DictionarySchema.fields.map(field => field.name)]

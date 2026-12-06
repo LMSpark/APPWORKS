@@ -5,7 +5,7 @@
  * AI用途：引用弹窗确认与清空复用原DataView检查点，不将选择器主键保存为物理字段名。
  */
 import {DataViewOptionCatalog,RequestState,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
-import { DictionarySchema } from '@/platform-adapters/api'
+import { DictionarySchema } from '@/platform-adapters/resources/structured-config/dictionary/schema'
 import {definitionTargetDraftSignature} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
 import {assertExcelReferencePath,restoreExcelStoredObject,type ExcelStoredReference,type ExcelStoredScope} from './stored-reference'
 const sourceScene='34BDBE645F461A3D83282A941D6037F4',dictionaryScene='69B79AB779DF4C12A5595DACDF3283F1'

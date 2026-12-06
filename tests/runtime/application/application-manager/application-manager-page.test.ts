@@ -781,6 +781,39 @@ describe('application manager restored with standard components and formal DataV
     expect(pageUi.showMessage).toHaveBeenCalledWith('新增成功', 'success')
   })
 
+  it.each(['replace', 'withdraw'] as const)('rechecks an owner draft that changes during navigation root staging: %s', async change => {
+    const {view} = await open()
+    await fillCreate(view)
+    const main = view('Base_AppSystemList', 'form'), owner = view('Base_MainBody_RoleUser'), root = view('Base_NavigationInfo')
+    const appId = main.getPkKey(main.rows[0]!)!, ownerId = owner.getPkKey(owner.currentRow!)!
+    const addRoot = root.addRowWithIdentity.bind(root)
+    vi.spyOn(root, 'addRowWithIdentity').mockImplementationOnce(async (identity, values) => {
+      const row = await addRoot(identity, values)
+      if (change === 'replace') owner.updateEditingValue(ownerId, 'UserIdField', 'USER-2')
+      else owner.discardEditingRows([ownerId])
+      return row
+    })
+
+    await click('保存')
+    expect(http.saves.map(write => write.table)).toEqual(['Base_AppSystemList'])
+    expect(bodyText()).toContain('本次负责人选择已变化')
+    expect(pageUi.showMessage).not.toHaveBeenCalledWith('新增成功', 'success')
+    if (change === 'withdraw') owner.updateEditingValue(ownerId, 'UserIdField', 'USER-2')
+    expect(owner.getEditingRow(ownerId)?.['UserIdField']).toBe('USER-2')
+
+    await click('保存')
+    expect(http.saves.map(write => write.table).sort()).toEqual([
+      'Base_AppAndSource_Relation', 'Base_AppSystemList', 'Base_MainBody_RoleUser', 'Base_NavigationInfo',
+    ])
+    expect(http.saves.find(write => write.table === 'Base_MainBody_RoleUser')?.added)
+      .toEqual([expect.objectContaining({EntityPKValue: appId, UserIdField: 'USER-2'})])
+    expect(http.saves.find(write => write.table === 'Base_AppAndSource_Relation')?.added)
+      .toEqual([expect.objectContaining({sysid: appId, conid: 'DATABASE-1'})])
+    expect(http.saves.find(write => write.table === 'Base_NavigationInfo')?.added)
+      .toEqual([expect.objectContaining({rowid: appId, SysId: appId})])
+    expect(pageUi.showMessage).toHaveBeenCalledWith('新增成功', 'success')
+  })
+
   it('does not create any companion when the original main draft was withdrawn before its dispatch', async () => {
     const {view, dataSet} = await open()
     await fillCreate(view)

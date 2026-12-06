@@ -591,15 +591,16 @@ export class ApplicationManagerRecord {
       try { await this.confirmCreatedMain() } catch (cause) {
         return {success: false, mainSaved: true, message: `应用主记录回读未确认：${failure(cause)}`}
       }
-      const {change: ownerChange} = await this.captureOwnerSaveIntent()
+      const ownerIntent = await this.captureOwnerSaveIntent()
       await this.stageNavigationRoot()
+      ownerIntent.assertCurrent()
       const relation = this.relation, root = this.root, relationId = this.relationId
       if (relationId === undefined) throw Error('缺少原默认数据库关联')
       if (!this.databaseCreate?.accepted) this.databaseCreate = new ApplicationCreateCompanion(relation, relationId, 'database')
       if (!this.rootCreate?.accepted) this.rootCreate = new ApplicationCreateCompanion(root, this.appId, 'navigation')
       this.creationCompanionTargets = [{tableName: relation.tableName, viewId: relation.viewId, ids: [relationId]},
         ...ownerTarget, {tableName: root.tableName, viewId: root.viewId, ids: [this.appId]}]
-      const result = await this.dispatchSave([{views: this.creationCompanionTargets}], ownerChange, true)
+      const result = await this.dispatchSave([{views: this.creationCompanionTargets}], ownerIntent.change, true)
       if (result.success) return this.verifyConfirmedSave('新增成功')
       const reason = result.results.at(-1)?.error?.message ?? '结果未确认，请刷新核验'
       return this.mainConfirmed

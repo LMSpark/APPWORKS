@@ -293,6 +293,9 @@ it.each(['list', 'detail'] as const)('requires a readable original job level on 
       await vi.waitFor(() => expect(document.querySelector('[role="dialog"] [role="alert"]')).not.toBeNull())
       expect(f.http.reads.filter(read => read.table === jobs.model)).toHaveLength(2)
       expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain('总部业务统筹')
+      const detail = f.dataSets[0]?.getView(jobs.model, 'byId')
+      expect(detail?.rows).toEqual([])
+      expect(detail?.currentRow).toBeNull()
     }
     expect(f.http.saves).toHaveLength(0)
   } finally {f.wrapper.unmount()}
@@ -837,6 +840,23 @@ it('removes appointment rows when the authorized department entry is withdrawn a
     const dispatched = f.http.reads.length
     await originalView.setPage(2).catch(() => undefined)
     expect(f.http.reads).toHaveLength(dispatched)
+  } finally {f.wrapper.unmount()}
+})
+
+it('keeps a formal personnel response with an unreadable key out of the detail view', async () => {
+  const f = await open()
+  try {
+    await f.navigate(people)
+    await vi.waitFor(() => expect(f.wrapper.text()).toContain('人员乙'))
+    const detail = f.dataSets[0]?.getView(people.model, 'byId')
+    if (!detail) throw Error('Missing original personnel detail')
+    f.http.hiddenFieldsById[people.model]!['P-KEY-B'] = ['ID']
+    await openRowDetail(f.wrapper, '人员乙')
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"] [role="alert"]')).not.toBeNull())
+    expect(detail.rows).toEqual([])
+    expect(detail.currentRow).toBeNull()
+    expect(departmentDialog()?.textContent).not.toContain('P-KEY-B')
+    expect(f.http.saves).toHaveLength(0)
   } finally {f.wrapper.unmount()}
 })
 

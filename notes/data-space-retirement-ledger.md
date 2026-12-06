@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**C／第 17 包 · 主档详情先核原键再接纳行。** 机构、人员、岗位、CRM 和我的申请复用共享详情读取。正式结果在进入详情 DataView 前核对原列表调用、唯一正式键、范围条件和本次字段许可。回包不符时原视图不接纳该行。CRM 列表和详情共用客户设置类型校验，结束本次详情时只释放该次校验器。 [实施记录](../artifacts/.responsibility-layout-implementation/c-formal-master-detail-admission-release/stage-log.md) · [远端核验](../artifacts/.responsibility-layout-implementation/c-formal-master-detail-admission-release/remote-delivery.json)
+
 **F／第 20 包 · 共用配置层在装载后复核发布来源。** 普通配置页、配置首页和显式重载共用 PageRuntime 的原收据复核。场景装配完成后再确认同一蓝图节点、个人入口、工具版本与主场景。复核失败时释放未公开的数据集，原脚本和业务查询未启动。原配置首页的无权候选仍按既有选路合同处理。旧代次晚到不得清除新场景。 [实施记录](../artifacts/.responsibility-layout-implementation/f-published-page-load-recheck-release/stage-log.md) · [远端核验](../artifacts/.responsibility-layout-implementation/f-published-page-load-recheck-release/remote-delivery.json)
 
 **B／第 03 包 · 模块撤销按原关系与节点回读。** 入驻应用授权先由原 DataSet 核验正式删除回执，再查原企业的原关系和同节点是否仍有生效授权。查询失败、旧关系或另一有效关系仍存在时，沿当前弹窗核同一原目标，已确认撤销零重复派发。改前三项反例，专项 5 项、合并 19 套 468 项通过。正式服务写入及个人运行许可仍分别验收。 [实施记录](../artifacts/.responsibility-layout-implementation/b-module-revocation-readback-release/stage-log.md) · [远端核验](../artifacts/.responsibility-layout-implementation/b-module-revocation-readback-release/remote-delivery.json)

@@ -35,6 +35,12 @@ import { useScopedRecordDetail } from '@/views/features/shared/runtime/use-scope
 
 const props = defineProps<{settingKind: 'permission' | 'transfer'}>()
 const kind = props.settingKind
+/** 列表与详情均只接纳本次查询中可核对类型的正式记录。 */
+const validateSettingKind: NonNullable<DataView['validateQueryResult']> = result => {
+  if (result.rows.some(row => result.readFieldAccess(row, 'setting_kind') !== 'visible' || row['setting_kind'] !== kind)) {
+    throw Error('当前查询无法核对原设置类型')
+  }
+}
 const presentation = {
   permission: {path: '/CustomerPermissionView', detailTitle: '客户权限设置详情', scope: '客户范围', source: '授权人引用', target: '被授权人引用'},
   transfer: {path: '/CustomerTransferView', detailTitle: '客户移交详情', scope: '移交客户范围', source: '移交人引用', target: '接收人引用'},
@@ -57,7 +63,7 @@ const host = useFeaturePageRuntime({
 })
 const {viewKey, ready, loading, error, loadCurrentRoute} = host
 const {opening, selectionError, detailError, detailLoading, detailReady, openDetail, closeDetail} = useScopedRecordDetail({
-  host, detailKey, keyParameter: 'settingId', primaryKey: 'id', recordName: '设置', validateDetail: requireSettingKind,
+  host, detailKey, keyParameter: 'settingId', primaryKey: 'id', recordName: '设置', validateDetail: validateSettingKind,
 })
 
 const listLabels = {
@@ -89,15 +95,13 @@ const actions = computed<RToolbarProps>(() => ({children: [
   {type: 'r-button', props: {dataViewKey: viewKey.value, label: '查看详情', link: true, onClick: openDetail}},
 ]}))
 
-/** 只接纳本场景在本次查询中可核对类型的正式记录。 */
 function requireSettingKind(view: DataView): () => void {
   const previous = view.validateQueryResult
-  view.validateQueryResult = async result => {
-    await previous?.(result)
-    if (result.rows.some(row => result.readFieldAccess(row, 'setting_kind') !== 'visible' || row['setting_kind'] !== kind)) {
-      throw Error('当前查询无法核对原设置类型')
-    }
+  const validate: NonNullable<DataView['validateQueryResult']> = async result => {
+    if (previous) await previous(result)
+    await validateSettingKind(result)
   }
-  return () => {if (!view.destroyed) view.validateQueryResult = previous}
+  view.validateQueryResult = validate
+  return () => {if (!view.destroyed && view.validateQueryResult === validate) view.validateQueryResult = previous}
 }
 </script>

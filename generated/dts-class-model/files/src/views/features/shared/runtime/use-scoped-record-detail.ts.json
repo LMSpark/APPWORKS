@@ -96,6 +96,10 @@
         },
         "recordName": {
           "type": "string"
+        },
+        "validateDetail": {
+          "type": "object",
+          "title": "DetailResultValidator"
         }
       },
       "additionalProperties": false,
@@ -111,24 +115,11 @@
         },
         "method.readScope.return": {
           "$ref": "#/$defs/RecordDetailScope"
-        },
-        "method.validateDetail.params": {
-          "type": "object",
-          "properties": {
-            "view": {
-              "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.validateDetail.return": {
-          "type": "object",
-          "title": "() => void"
         }
       }
     }
   },
-  "generatedAt": "2026-12-06T00:27:12.000Z",
+  "generatedAt": "2026-12-06T12:02:44.784Z",
   "models": {
     "RecordDetailScope": {
       "name": "RecordDetailScope",
@@ -159,16 +150,32 @@
         }
       }
     },
+    "DetailResultValidator": {
+      "name": "DetailResultValidator",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "NonNullable<DataView['validateQueryResult']>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "NonNullable<DataView['validateQueryResult']>",
+            "targetName": "NonNullable"
+          }
+        ],
+        "members": {}
+      }
+    },
     "RecordDetailOptions": {
       "name": "RecordDetailOptions",
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    host: ReturnType<typeof useFeaturePageRuntime>;\n    detailKey: string;\n    keyParameter: string;\n    primaryKey: string;\n    recordName: string;\n    /** 常驻范围参与详情请求及两次原行的核对，不传列表临时筛选。 */\n    readScope?: (list: DataView) => RecordDetailScope;\n    validateDetail?: (view: DataView) => () => void;\n}>",
+        "declarationTypeText": "Readonly<{\n    host: ReturnType<typeof useFeaturePageRuntime>;\n    detailKey: string;\n    keyParameter: string;\n    primaryKey: string;\n    recordName: string;\n    /** 常驻范围参与详情请求及两次原行的核对，不传列表临时筛选。 */\n    readScope?: (list: DataView) => RecordDetailScope;\n    validateDetail?: DetailResultValidator;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    host: ReturnType<typeof useFeaturePageRuntime>;\n    detailKey: string;\n    keyParameter: string;\n    primaryKey: string;\n    recordName: string;\n    /** 常驻范围参与详情请求及两次原行的核对，不传列表临时筛选。 */\n    readScope?: (list: DataView) => RecordDetailScope;\n    validateDetail?: (view: DataView) => () => void;\n}>",
+            "typeText": "Readonly<{\n    host: ReturnType<typeof useFeaturePageRuntime>;\n    detailKey: string;\n    keyParameter: string;\n    primaryKey: string;\n    recordName: string;\n    /** 常驻范围参与详情请求及两次原行的核对，不传列表临时筛选。 */\n    readScope?: (list: DataView) => RecordDetailScope;\n    validateDetail?: DetailResultValidator;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -198,6 +205,11 @@
               "name": "recordName",
               "readable": true,
               "writable": false
+            },
+            {
+              "name": "validateDetail",
+              "readable": true,
+              "writable": false
             }
           ],
           "methods": [
@@ -217,32 +229,6 @@
                 "type": "reference",
                 "name": "RecordDetailScope",
                 "sourcePath": "src/views/features/shared/runtime/use-scoped-record-detail.ts"
-              }
-            },
-            {
-              "name": "validateDetail",
-              "parameters": [
-                {
-                  "name": "view",
-                  "type": {
-                    "type": "reference",
-                    "name": "DataView"
-                  }
-                }
-              ],
-              "type": {
-                "type": "reflection",
-                "declaration": {
-                  "signatures": [
-                    {
-                      "parameters": [],
-                      "type": {
-                        "type": "intrinsic",
-                        "name": "void"
-                      }
-                    }
-                  ]
-                }
               }
             }
           ]

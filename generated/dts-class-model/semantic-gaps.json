@@ -42370,7 +42370,7 @@
       "chainBreak": "PageRuntimeOptions.loadScenario 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 31,
+      "declarationLine": 33,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "typeAlias"
     },
@@ -42382,7 +42382,7 @@
       "chainBreak": "PageRuntimeOptions.loadTool 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 32,
+      "declarationLine": 34,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "typeAlias"
     },
@@ -42394,7 +42394,7 @@
       "chainBreak": "PageRuntimeCall.instanceId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 36,
+      "declarationLine": 38,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "interface"
     },
@@ -42406,7 +42406,7 @@
       "chainBreak": "PageRuntimeCall.pageId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 37,
+      "declarationLine": 39,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "interface"
     },
@@ -42418,7 +42418,7 @@
       "chainBreak": "PageRuntimeCall.scenarioIds 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 38,
+      "declarationLine": 40,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "interface"
     },
@@ -42430,7 +42430,7 @@
       "chainBreak": "PageRuntimeCall.mainScenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 39,
+      "declarationLine": 41,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "interface"
     },
@@ -42441,7 +42441,7 @@
       "chainBreak": "ExternalDirtySource 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 45,
+      "declarationLine": 47,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "typeAlias"
     },
@@ -42453,7 +42453,7 @@
       "chainBreak": "ExternalDirtySource.isDirty 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 46,
+      "declarationLine": 48,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "interface"
     },
@@ -42465,7 +42465,7 @@
       "chainBreak": "ExternalDirtySource.subscribe 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 47,
+      "declarationLine": 49,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "interface"
     },
@@ -42477,7 +42477,7 @@
       "chainBreak": "PageRuntime.call 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 54,
+      "declarationLine": 56,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "class"
     },
@@ -42489,7 +42489,7 @@
       "chainBreak": "PageRuntime.instanceId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 59,
+      "declarationLine": 61,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "class"
     },
@@ -42501,7 +42501,7 @@
       "chainBreak": "PageRuntime.pageId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 60,
+      "declarationLine": 62,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "class"
     },
@@ -42513,7 +42513,7 @@
       "chainBreak": "PageRuntime.source 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 61,
+      "declarationLine": 63,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "class"
     },
@@ -42525,7 +42525,7 @@
       "chainBreak": "PageRuntime.generation 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 62,
+      "declarationLine": 64,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "class"
     },
@@ -42537,7 +42537,7 @@
       "chainBreak": "PageRuntime.configPending 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 63,
+      "declarationLine": 65,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "class"
     },
@@ -42549,7 +42549,7 @@
       "chainBreak": "PageRuntime.markConfigPending 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 64,
+      "declarationLine": 66,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "class"
     },
@@ -42561,7 +42561,7 @@
       "chainBreak": "PageRuntime.destroyed 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 67,
+      "declarationLine": 69,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "class"
     },
@@ -42573,7 +42573,7 @@
       "chainBreak": "PageRuntime.isLoaded 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 68,
+      "declarationLine": 70,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "class"
     },
@@ -42585,7 +42585,7 @@
       "chainBreak": "PageRuntime.isDirty 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 69,
+      "declarationLine": 71,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "class"
     },
@@ -42597,7 +42597,7 @@
       "chainBreak": "PageRuntime.setExternalDirtySource 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 70,
+      "declarationLine": 72,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "class"
     },
@@ -42609,7 +42609,7 @@
       "chainBreak": "PageRuntime.getContent 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 71,
+      "declarationLine": 73,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "class"
     },
@@ -42621,7 +42621,7 @@
       "chainBreak": "PageRuntime.onContentChange 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 72,
+      "declarationLine": 74,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "class"
     },
@@ -42633,7 +42633,7 @@
       "chainBreak": "PageRuntime.getDataSet 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/page/runtime-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/page/runtime-page.ts",
-      "declarationLine": 83,
+      "declarationLine": 85,
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
       "declarationKind": "class"
     },

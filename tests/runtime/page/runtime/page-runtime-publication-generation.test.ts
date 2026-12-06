@@ -141,3 +141,83 @@ it('keeps the newer receipt when a replaced publication request finishes after r
     runtime.dispose()
   }
 })
+
+it.each([
+  {state: 'BLUEPRINT_ONLY', reason: '装配期间入口已撤下'},
+  {state: 'IDENTITY_CONFLICT', reason: '装配期间发布指针已改变'},
+] as const)('rechecks the formal receipt before opening a regular published page: $state', async ({state, reason}) => {
+  const publication = await proof('release-1', () => {})
+  const next = await proof('release-2', () => {})
+  const first = SparkData.createDataSet({dataSetName: 'Scene', scenarioId: 'SCENE', tables: {}})
+  const second = SparkData.createDataSet({dataSetName: 'Scene', scenarioId: 'SCENE', tables: {}})
+  const loadScenario = vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(second)
+  const recheck = vi.fn(async () => ({state, reason, assertCurrent: () => {}}))
+  const nextRecheck = vi.fn(async () => undefined)
+  const resolvePageNavigationReceipt = vi.fn<NonNullable<PageRuntimePoolOptions['resolvePageNavigationReceipt']>>()
+    .mockResolvedValueOnce({state: 'READY', publication, files, recheck, assertCurrent: () => {}})
+    .mockResolvedValueOnce({state: 'READY', publication: next, files, recheck: nextRecheck, assertCurrent: () => {}})
+  const {pool, route, runtime} = await openTool({resolvePageNavigationReceipt, loadScenario})
+  let reopened: typeof runtime | undefined
+  try {
+    await expect(runtime.load()).rejects.toThrow(reason)
+    expect(recheck).toHaveBeenCalledOnce()
+    expect(loadScenario).toHaveBeenCalledOnce()
+    expect(runtime.isLoaded).toBe(false)
+    expect(runtime.getDataSet('SCENE')).toBeUndefined()
+    expect(first.destroyed).toBe(true)
+    expect(() => runtime.materialize()).toThrow('尚未装载')
+    pool.closePageRuntime(runtime.instanceId)
+    reopened = pool.getPageRuntime(route)
+    if (!reopened) throw Error('缺少独立重开实例')
+    await reopened.load()
+    expect(nextRecheck).toHaveBeenCalledOnce()
+    expect(reopened.instanceId).not.toBe(runtime.instanceId)
+    expect(reopened.source.publicationRef).toBe('release-2')
+    expect(reopened.getDataSet('SCENE')).toBe(second)
+  } finally {
+    reopened?.dispose()
+    runtime.dispose()
+    if (!first.destroyed) first.destroy()
+    if (!second.destroyed) second.destroy()
+  }
+})
+
+it('keeps newer assembled data when the previous receipt recheck settles after reload', async () => {
+  const original = await proof('release-1', () => {})
+  const next = await proof('release-2', () => {})
+  const oldScene = SparkData.createDataSet({dataSetName: 'Old', scenarioId: 'SCENE', tables: {}})
+  const newScene = SparkData.createDataSet({dataSetName: 'New', scenarioId: 'SCENE', tables: {}})
+  let finishOldCheck: () => void = () => {}
+  const hold = new Promise<void>(resolve => {finishOldCheck = resolve})
+  const recheck = vi.fn(async () => {
+    await hold
+    return {state: 'BLUEPRINT_ONLY', reason: '旧入口撤下', assertCurrent: () => {}} as const
+  })
+  const nextRecheck = vi.fn(async () => undefined)
+  const resolvePageNavigationReceipt = vi.fn<NonNullable<PageRuntimePoolOptions['resolvePageNavigationReceipt']>>()
+    .mockResolvedValueOnce({state: 'READY', publication: original, files, recheck, assertCurrent: () => {}})
+    .mockResolvedValueOnce({state: 'READY', publication: next, files, recheck: nextRecheck, assertCurrent: () => {}})
+  const loadScenario = vi.fn().mockResolvedValueOnce(oldScene).mockResolvedValueOnce(newScene)
+  const {runtime} = await openTool({resolvePageNavigationReceipt, loadScenario})
+  try {
+    const result = runtime.load().catch((error: unknown) => error)
+    await vi.waitFor(() => expect(recheck).toHaveBeenCalledOnce())
+    expect(runtime.isLoaded).toBe(false)
+    expect(runtime.getDataSet('SCENE')).toBeUndefined()
+    expect(oldScene.destroyed).toBe(false)
+    await runtime.reload()
+    finishOldCheck()
+    expect(await result).toMatchObject({message: expect.stringContaining('STALE')})
+    expect(oldScene.destroyed).toBe(true)
+    expect(runtime.getDataSet('SCENE')).toBe(newScene)
+    expect(runtime.source.publicationRef).toBe('release-2')
+    expect(runtime.isLoaded).toBe(true)
+    expect(newScene.destroyed).toBe(false)
+    expect(nextRecheck).toHaveBeenCalledOnce()
+  } finally {
+    finishOldCheck()
+    runtime.dispose()
+    if (!oldScene.destroyed) oldScene.destroy()
+    if (!newScene.destroyed) newScene.destroy()
+  }
+})

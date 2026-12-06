@@ -38,6 +38,8 @@ export type PageRuntimeOptions = {
   source?: PageRuntimeSource
   /** Resolves a published source atomically before tool or scenario materialization. */
   resolveSource?: () => Promise<PageRuntimeSource>
+  /** 宿主在工具及非延后场景完成装配后复核原来源，通过后才公开 DataSet。 */
+  verifyLoadedSource?: () => Promise<void>
   loadScenario: (scenarioId: string) => Promise<DataSet>
   loadTool?: () => Promise<PageTool>
 }
@@ -75,6 +77,7 @@ export class PageRuntime {
   readonly call: PageRuntimeCall
   #source: PageRuntimeSource | undefined
   readonly #resolveSource: PageRuntimeOptions['resolveSource']
+  readonly #verifyLoadedSource: PageRuntimeOptions['verifyLoadedSource']
   readonly #loadScenario: PageRuntimeOptions['loadScenario']
   readonly #loadTool: PageRuntimeOptions['loadTool']
   readonly #dataSets = new Map<string,DataSet>()
@@ -106,6 +109,7 @@ export class PageRuntime {
     if(!options.resolveSource) this.#source=PageRuntime.#snapshotSource(source,ids)
     this.#tool=options.tool;this.#loadScenario=options.loadScenario;this.#loadTool=options.loadTool
     this.#resolveSource=options.resolveSource
+    this.#verifyLoadedSource=options.verifyLoadedSource
     this.call=Object.freeze({instanceId:options.instanceId ?? crypto.randomUUID(),pageId,scenarioIds:Object.freeze(ids),...(deferred===undefined ? {} : {deferredScenarioIds:Object.freeze([...deferred])}),...(options.mainScenarioId ? {mainScenarioId:options.mainScenarioId} : {}),...(scenarioInputs===undefined ? {} : {scenarioInputs})})
   }
   /** 解析 URL 的单个 scenarioInputs JSON；场景归属由构造本次调用时校验。 */
@@ -219,6 +223,10 @@ export class PageRuntime {
       this.#assertGeneration(generation)
       const failure=results.find(result=>result.status==='rejected');if(failure?.status==='rejected')throw failure.reason
       if(new Set(dataSets).size!==dataSets.length)throw new Error('页面场景共享了同一个运行数据集')
+      if(this.#verifyLoadedSource){
+        await this.#verifyLoadedSource()
+        this.#assertGeneration(generation)
+      }
       for(let i=0;i<dataSets.length;i++){
         const ds=dataSets[i];const id=ids[i]
         if(!ds || !id || ds.scenarioId!==id || ds.destroyed)throw new Error('场景装配返回错误的数据空间身份')

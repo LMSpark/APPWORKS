@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**F／第 20 包 · 共用配置层在装载后复核发布来源。** 普通配置页、配置首页和显式重载共用 PageRuntime 的原收据复核。场景装配完成后再确认同一蓝图节点、个人入口、工具版本与主场景。复核失败时释放未公开的数据集，原脚本和业务查询未启动。原配置首页的无权候选仍按既有选路合同处理。旧代次晚到不得清除新场景。 [实施记录](../artifacts/.responsibility-layout-implementation/f-published-page-load-recheck-release/stage-log.md) · [远端核验](../artifacts/.responsibility-layout-implementation/f-published-page-load-recheck-release/remote-delivery.json)
+
 **B／第 03 包 · 模块撤销按原关系与节点回读。** 入驻应用授权先由原 DataSet 核验正式删除回执，再查原企业的原关系和同节点是否仍有生效授权。查询失败、旧关系或另一有效关系仍存在时，沿当前弹窗核同一原目标，已确认撤销零重复派发。改前三项反例，专项 5 项、合并 19 套 468 项通过。正式服务写入及个人运行许可仍分别验收。 [实施记录](../artifacts/.responsibility-layout-implementation/b-module-revocation-readback-release/stage-log.md) · [远端核验](../artifacts/.responsibility-layout-implementation/b-module-revocation-readback-release/remote-delivery.json)
 
 **C／第 02 包 · 创建应用时复核负责人草稿。** 从企业应用管理入口先按原键确认主记录。生成导航根后复用应用编辑的负责人意图校验。更换或撤回负责人时保留已入库主记录，三项依附均停止派发。显式再保存时用新核对的负责人及已确认的项目键，数据库、负责人和根导航分别独立回读。两项改前反例，合并 10 套 296 项通过。正式新增、服务端原请求终态及跨会话重开继续按服务样本核验。 [实施记录](../artifacts/.responsibility-layout-implementation/c-application-creation-partial-settlement-release/stage-log.md) · [远端核验](../artifacts/.responsibility-layout-implementation/c-application-creation-partial-settlement-release/remote-delivery.json)

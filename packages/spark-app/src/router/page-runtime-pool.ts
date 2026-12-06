@@ -94,7 +94,7 @@ export type RuntimePageNavigationReceipt = Readonly<{
 }>
 
 type RuntimeRouteEntry = { runtime: PageRuntime; view: Component; route: RouteLocationNormalizedLoaded; nodeId: string; key: string;
-  assertCurrent?: () => void; recheckPrepared?: () => Promise<void>; isPublicationUnavailable?: () => boolean;
+  assertCurrent?: () => void; isPublicationUnavailable?: () => boolean;
   onApplicationNavigation?: (tree: RuntimeNavigation) => void; checkPublication?: () => Promise<PublicationCheck> }
 
 type PublicationCheck = 'current' | 'updated' | 'unavailable' | 'conflict' | undefined
@@ -276,8 +276,6 @@ export class PageRuntimePool {
     })
     try {
       await entry.runtime.load()
-      entry.assertCurrent?.()
-      await entry.recheckPrepared?.()
       entry.assertCurrent?.()
       entry.runtime.materialize()
     } catch (cause) {
@@ -490,6 +488,14 @@ export class PageRuntimePool {
           scenarioIds: call.ids,
         })
       }}),
+      ...(published && this.options.resolvePageNavigationReceipt ? {verifyLoadedSource: async () => {
+        const generation = runtime.generation
+        assertSourceCurrent()
+        const rejection = await receipt?.recheck?.()
+        assertGenerationCurrent(generation)
+        assertSourceCurrent()
+        if (rejection) throw new PageNavigationReceiptError(rejection)
+      }} : {}),
       loadTool: async () => {
         assertSourceCurrent()
         const currentPublication = publication
@@ -652,10 +658,6 @@ export class PageRuntimePool {
           if (tree.projectId === projectId && !matchesRegisteredNode(tree)) publishedBindingInvalidated = true
         },
       } : {}),
-      ...(checkPendingRoute && published ? {async recheckPrepared() {
-        const rejection = await receipt?.recheck?.()
-        if (rejection) throw new PageNavigationReceiptError(rejection)
-      }} : {}),
       ...(prepared || published ? {assertCurrent: assertSourceCurrent} : {}) }
   }
 

@@ -290,7 +290,7 @@ describe('EnterpriseDefaultApplication', () => {
     await config.save('APP-A')
 
     expect(view.updateEditingMember).toHaveBeenCalledWith('ENT-1', {field: 'ent_config', path: ['defaultApplicationId'], value: 'APP-A'})
-    expect(dataSet.saveRecord).toHaveBeenCalledWith(view, 'ENT-1')
+    expect(dataSet.saveRecord).toHaveBeenCalledWith(view, 'ENT-1', {discardNotApplied: true})
     expect(config.applicationId).toBe('APP-A')
 
     await config.save(null)
@@ -299,13 +299,13 @@ describe('EnterpriseDefaultApplication', () => {
     config.destroy()
   })
 
-  it('discards the local edit after a definite failure but keeps it when the result is unknown', async () => {
+  it('leaves rejected and unconfirmed draft settlement with the original DataSet', async () => {
     const config = await EnterpriseDefaultApplication.load(() => undefined)
     state.saveError = new Error('rejected')
     await expect(config.save('APP-A')).rejects.toThrow('rejected')
-    expect(view.discardPendingChanges).toHaveBeenCalledWith(['ENT-1'])
+    expect(view.discardPendingChanges).not.toHaveBeenCalled()
+    expect(config.recoveryAction).toBeNull()
 
-    view.discardPendingChanges.mockClear()
     state.unconfirmed = true
     await expect(config.save('APP-A')).rejects.toThrow('rejected')
     expect(view.discardPendingChanges).not.toHaveBeenCalled()
@@ -359,7 +359,7 @@ it('does not submit a default application when a newer navigation is still on th
 })
 
 it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise','wrong-enterprise','hidden-config','different-value','confirmed',
-  'clear-retired', 'clear-conflict', 'unknown-confirmed', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry'] as const)(
+  'clear-retired', 'clear-conflict', 'reject-exact-default-draft', 'reject-with-later-same-row-draft', 'unknown-confirmed', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry'] as const)(
   'keeps actual enterprise default receipts distinct (%s)', async mode => {
   const {DataSet,DataSpaceRuntimeApi}=await import('@spark-appworks/spark-data')
   const {ApiBackend}=await import('../../../runtime/page/api-provider/api-provider.fixture')
@@ -434,6 +434,28 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
       expect(config.blocksDeparture).toBe(false)
       expect(config.applicationId).toBe('APP-A')
       expect(backend.saves).toHaveLength(1)
+    } else if (mode === 'reject-exact-default-draft' || mode === 'reject-with-later-same-row-draft') {
+      backend.rejectNextSave = true
+      if (mode === 'reject-with-later-same-row-draft') {
+        backend.interceptors.request.use({onRequest(request) {
+          if (request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD') {
+            formal.updateEditingMember(id,{field:'ent_config',path:['note'],value:'later draft'})
+          }
+          return request
+        }})
+      }
+      await expect(config.save('APP-A')).rejects.toThrow()
+      expect(backend.saves).toHaveLength(0)
+      expect(config.recoveryAction).toBeNull()
+      if (mode === 'reject-with-later-same-row-draft') {
+        expect(formal.hasEditingChanges(id)).toBe(true)
+        expect(formal.getEditingRow(id)?.['ent_config']).toContain('later draft')
+      } else {
+        expect(formal.hasEditingChanges(id)).toBe(false)
+        await config.save('APP-A')
+        expect(config.applicationId).toBe('APP-A')
+        expect(backend.saves).toHaveLength(1)
+      }
     } else if (mode === 'confirmed-readback-retry') {
       const stop = ds.setSaveCompletionHandler(() => {
         backend.beforeDefinitionRead = async () => {throw Error('企业读取临时失败')}

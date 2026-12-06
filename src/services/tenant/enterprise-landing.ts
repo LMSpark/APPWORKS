@@ -146,14 +146,12 @@ export class EnterpriseDefaultApplication {
       const desired = applicationId ?? ''
       if (currentApplicationId === desired) return
       this.view.updateEditingMember(this.recordId, {...DEFAULT_APPLICATION, value: applicationId ?? undefined})
-      try {await this.dataSet.saveRecord(this.view, this.recordId)} catch (cause) {
+      try {await this.dataSet.saveRecord(this.view, this.recordId, {discardNotApplied: true})} catch (cause) {
         if (this.view.hasUnconfirmedSaveFor([this.recordId])) {
           const journal = this.dataSet.saveJournal
           if (journal.batchId && this.originalJournalRow(journal)?.state === 'unknown') {
             this.recovery = {kind: 'receipt', batchId: journal.batchId, desired}
           }
-        } else if (!this.view.hasUnconfirmedSave) {
-          this.view.discardPendingChanges([this.recordId])
         }
         throw cause
       }
@@ -188,7 +186,7 @@ export class EnterpriseDefaultApplication {
           throw new Error(result.cleanupError ? '原默认项目提交未应用，原草稿已保留' : '原默认项目提交未应用',
             {cause: result.cleanupError ?? result.releaseError})
         }
-        if (result.settlement !== 'confirmed' || original?.state !== 'applied') {
+        if (result.settlement !== 'confirmed' || original?.state !== 'applied' || original.confirmedCount !== 1) {
           throw new Error('原默认项目提交仍未确认，请继续只读核验', {cause: result.verificationError})
         }
         this.recovery = {kind: 'readback', desired: recovery.desired}

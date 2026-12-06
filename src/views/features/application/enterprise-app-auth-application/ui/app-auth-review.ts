@@ -191,7 +191,7 @@ export function createAppAuthReview({list, audit, isCurrent, onConfirmed}: Revie
       }
       audit.updateEditingValue(record.id, 'auth_status', status)
       audit.updateEditingValue(record.id, 'operator', userId)
-      submitted = {...record.target, entShortName, userId, relationId: record.id,
+      submitted = {...record.target, entShortName, userId, relationId: record.id, authenticationIsCurrent,
         decision: status === 'INITIALIZING' ? 'approve' : 'reject'}
       const result = await commitAppAuthRecord(audit, record.id)
       if (!owns(record) || !authenticationIsCurrent()) return

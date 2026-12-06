@@ -18,6 +18,8 @@ export type ConfirmedAppAuthSubmission = Readonly<{
   appId: string
   entShortName: string
   userId: string
+  /** 原提交的登录归属证明，仅由当前前端实例用于结果回读及进入应用。 */
+  authenticationIsCurrent: () => boolean
   relationId?: string | number
 }>
 

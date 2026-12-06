@@ -42,12 +42,17 @@
           ]
         }
       },
-      "required": [
-        "appId",
-        "entShortName",
-        "userId"
-      ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "$defs": {
+        "method.authenticationIsCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.authenticationIsCurrent.return": {
+          "type": "boolean"
+        }
+      }
     },
     "ConfirmedAppAuthDecision": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -62,6 +67,10 @@
         },
         "userId": {
           "type": "string"
+        },
+        "authenticationIsCurrent": {
+          "type": "object",
+          "title": "() => boolean"
         },
         "relationId": {
           "anyOf": [
@@ -90,6 +99,7 @@
         "appId",
         "entShortName",
         "userId",
+        "authenticationIsCurrent",
         "relationId",
         "decision",
         "targetEnterpriseId",
@@ -110,6 +120,10 @@
         },
         "userId": {
           "type": "string"
+        },
+        "authenticationIsCurrent": {
+          "type": "object",
+          "title": "() => boolean"
         },
         "relationId": {
           "anyOf": [
@@ -132,6 +146,7 @@
         "appId",
         "entShortName",
         "userId",
+        "authenticationIsCurrent",
         "relationId",
         "requestUpdate"
       ],
@@ -390,18 +405,18 @@
       ]
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-06T15:00:18.879Z",
   "models": {
     "ConfirmedAppAuthSubmission": {
       "name": "ConfirmedAppAuthSubmission",
       "jsdoc": "已确认的一次新增提交。关系键缺失时，由页面呈现已确认且无法精确读取。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    appId: string;\n    entShortName: string;\n    userId: string;\n    relationId?: string | number;\n}>",
+        "declarationTypeText": "Readonly<{\n    appId: string;\n    entShortName: string;\n    userId: string;\n    /** 原提交的登录归属证明，仅由当前前端实例用于结果回读及进入应用。 */\n    authenticationIsCurrent: () => boolean;\n    relationId?: string | number;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    appId: string;\n    entShortName: string;\n    userId: string;\n    relationId?: string | number;\n}>",
+            "typeText": "Readonly<{\n    appId: string;\n    entShortName: string;\n    userId: string;\n    /** 原提交的登录归属证明，仅由当前前端实例用于结果回读及进入应用。 */\n    authenticationIsCurrent: () => boolean;\n    relationId?: string | number;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -426,6 +441,17 @@
               "name": "relationId",
               "readable": true,
               "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "authenticationIsCurrent",
+              "jsdoc": "原提交的登录归属证明，仅由当前前端实例用于结果回读及进入应用。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
             }
           ]
         }

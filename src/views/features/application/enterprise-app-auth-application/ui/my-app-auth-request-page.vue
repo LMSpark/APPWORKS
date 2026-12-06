@@ -191,7 +191,8 @@ async function operate(row: DataRow, operation: Operation): Promise<void> {
     assertOriginal()
     const resultView = runtime.resolveView(resultKey)
     if (!resultView || resultView.dataTable !== view.dataTable) throw Error('缺少同一场景的正式申请关系视图')
-    const submission: ConfirmedAppAuthRequestUpdate = {relationId: id, entShortName, userId, appId, requestUpdate: operation.to}
+    const submission: ConfirmedAppAuthRequestUpdate = {relationId: id, entShortName, userId, appId,
+      requestUpdate: operation.to, authenticationIsCurrent}
     const currentStatus = await readAppAuthRelation(resultView, {queryContext: {entShortName, recordId: id},
       target: {id, fields: {ent_shortname: entShortName, app_id: appId, request_type: 'REQUEST'}}}, read => read.status)
     if (!session.isCurrent(runtime) || listView.value !== view) return

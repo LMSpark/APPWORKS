@@ -403,6 +403,22 @@ describe('我的申请', () => {
     expect(http.saves).toHaveLength(1)
   })
 
+  it('does not read an old cancellation receipt after the same person signs in again', async () => {
+    const {wrapper} = await open(MyPage, MY)
+    await click('取消申请')
+    const result = wrapper.get('.app-auth-submission-result')
+    expect(result.text()).toContain('已取消')
+    const previousReads = authReads().length
+    authenticationGeneration++
+
+    await click('重新核对关系')
+
+    expect(authReads()).toHaveLength(previousReads)
+    expect(result.text()).toContain('原申请的会话范围已失效')
+    expect(result.text()).not.toContain('已取消')
+    expect(http.saves).toHaveLength(1)
+  })
+
   it('does not send cancellation when the original pending relation is already active', async () => {
     await open(MyPage, MY)
     const original = http.records['enterprise_app_auth']?.find(row => row['id'] === 'A1')
@@ -676,6 +692,23 @@ describe('申请应用授权', () => {
     expect(submissionCard(wrapper).text()).toContain('待审批')
     expect(submissionCard(wrapper).text()).not.toContain('本次关系读取暂不可用')
     expect(refresh).toHaveBeenCalledExactlyOnceWith({defer: false})
+    expect(http.saves).toHaveLength(1)
+  })
+
+  it('does not open an application from a result after the same person signs in again', async () => {
+    const {wrapper} = await open(ApplyPage, MY)
+    await click('申请')
+    http.confirmRequest = () => ({id: 'R-SAVED', ent_shortname: 'ME', app_id: 'APP-X', source_ent: 'OTHER',
+      request_type: 'REQUEST', auth_status: 'ACTIVE', operator: null})
+    await click('提交申请')
+    const result = submissionCard(wrapper)
+    expect(result.text()).toContain('进入应用')
+    authenticationGeneration++
+
+    await click('进入应用')
+
+    expect(openBusinessHome).not.toHaveBeenCalled()
+    expect(result.text()).toContain('原申请的会话范围已失效')
     expect(http.saves).toHaveLength(1)
   })
 
@@ -1005,6 +1038,32 @@ describe('申请列表', () => {
     delete http.beforeDefinitionRead
     await click('重新核对关系')
     expect(decisionCard(wrapper).text()).toContain('已拒绝')
+    expect(decisionReads()).toHaveLength(2)
+    expect(http.saves).toHaveLength(1)
+  })
+
+  it('does not display a late decision read after the same person signs in again', async () => {
+    const {wrapper} = await open(ReviewPage, REVIEW)
+    await click('审核')
+    await click('不通过')
+    expect(decisionCard(wrapper).text()).toContain('已拒绝')
+    let release = () => {}
+    const waiting = new Promise<void>(resolve => {release = resolve})
+    const arrived = vi.fn(() => waiting)
+    http.beforeDefinitionRead = async table => {
+      if (table === 'enterprise_app_auth' && authReads().at(-1)?.includes('"Name":"decisionRecordId"')) await arrived()
+    }
+    const retry = click('重新核对关系')
+    try {
+      await vi.waitFor(() => expect(arrived).toHaveBeenCalledTimes(1))
+      authenticationGeneration++
+    } finally {
+      release()
+      await retry
+    }
+
+    expect(decisionCard(wrapper).text()).toContain('原申请的会话范围已失效')
+    expect(decisionCard(wrapper).text()).not.toContain('已拒绝')
     expect(decisionReads()).toHaveLength(2)
     expect(http.saves).toHaveLength(1)
   })

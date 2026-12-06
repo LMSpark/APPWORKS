@@ -9,8 +9,8 @@
     <p v-if="loading" role="status">正在读取申请关系…</p>
     <RendererDetail v-if="ready" :data-view-key="resultKey" context-data-member="currentRow"
       :children="fields" :auto-columns="false" :show-data-view-meta="false" />
-    <AppAuthApplicationEntry v-if="!review && ready && view" :view="view" />
-    <RendererButton v-if="(error || (review || requestUpdate) && ready) && submission.relationId !== undefined && !loading"
+    <AppAuthApplicationEntry v-if="!review && ready && view" :view="view" :authentication-is-current="submission.authenticationIsCurrent" />
+    <RendererButton v-if="!scopeExpired && (error || (review || requestUpdate) && ready) && submission.relationId !== undefined && !loading"
       label="重新核对关系" @click="read" />
   </RendererSection>
 </template>
@@ -34,6 +34,7 @@ const resultKey = buildDataViewKey('enterprise_app_auth', review ? 'byDecisionId
 const statusKey = buildDataViewKey('app_auth_status', 'default', scenarioId)
 const view = runtime?.resolveView(resultKey)
 const status = ref('已收到保存回执'), error = ref(''), ready = ref(false), loading = ref(false)
+const scopeExpired = ref(false)
 let generation = 0
 const fields: SparkNode[] = [
   {type: 'r-text', props: {field: 'id', label: '申请关系键', readonly: true}},
@@ -44,12 +45,16 @@ const fields: SparkNode[] = [
 async function read(): Promise<void> {
   const submission = props.submission, id = submission.relationId, own = ++generation
   const decision = 'decision' in submission ? submission : undefined
-  error.value = ''; ready.value = false; loading.value = false
+  error.value = ''; ready.value = false; loading.value = false; scopeExpired.value = false
   status.value = id === undefined ? '已收到保存回执，未取得可核对的关系键' : '已收到保存回执'
   if (decision) status.value = `已收到「${decision.decision === 'approve' ? '通过' : '不通过'}」的保存回执`
   if (requestUpdate.value) status.value = `已收到「${requestUpdate.value === 'CANCELLED' ? '取消申请' : '重新申请'}」的保存回执`
   if (id === undefined) return
   const assertScope = () => {
+    if (!submission.authenticationIsCurrent()) {
+      scopeExpired.value = true
+      throw Error('原申请的会话范围已失效')
+    }
     const {entShortName, userId} = readAppAuthSession()
     if (runtime?.destroyed || props.submission !== submission || Boolean(decision) !== review
       || entShortName !== submission.entShortName || userId !== submission.userId) {
@@ -61,6 +66,7 @@ async function read(): Promise<void> {
     assertScope()
     if (!view || view.primaryKey !== 'id') throw Error('缺少正式申请关系查询')
     view.queryContext = {entShortName: submission.entShortName, [review ? 'decisionRecordId' : 'recordId']: id}
+    assertScope()
     const result = await view.requestRefresh({defer: false})
     if (own !== generation) return
     assertScope()

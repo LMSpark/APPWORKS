@@ -62,7 +62,7 @@ const {session, ready, loading, error: loadError, loadCurrentRoute} = useFeature
 const applyId = ref<string | number>(), appName = ref(''), revision = ref(0)
 const busy = ref(false), error = ref(''), applyError = ref('')
 const confirmedSubmission = shallowRef<ConfirmedAppAuthSubmission>()
-type ApplicationTarget = Omit<ConfirmedAppAuthSubmission, 'relationId'>
+type ApplicationTarget = Omit<ConfirmedAppAuthSubmission, 'relationId' | 'authenticationIsCurrent'>
 /** 原新增在申请表单关闭后仍由同一个运行实例和原回执批次持有。 */
 type PendingApplicationReceipt = PendingAppAuthReceipt & Readonly<{target: ApplicationTarget}>
 const pendingReceipt = shallowRef<PendingApplicationReceipt>()
@@ -168,7 +168,7 @@ async function submit(): Promise<void> {
       || !view.dirtyTracking.isPendingCreate(id)) throw Error('原申请目标或会话已变化，请重新打开申请')
     const result = await commitAppAuthRecord(view, id)
     if (!session.isCurrent(runtime) || !authenticationIsCurrent()) return
-    await finishConfirmed(view, {id, target}, result.viewResults[0])
+    await finishConfirmed(view, {id, target, authenticationIsCurrent}, result.viewResults[0])
   } catch (cause) {
     if (!session.isCurrent(runtime) || !authenticationIsCurrent()) return
     const message = cause instanceof Error ? cause.message : String(cause)
@@ -186,7 +186,7 @@ async function submit(): Promise<void> {
   }
 }
 
-async function finishConfirmed(view: DataView, original: Pick<PendingApplicationReceipt, 'id' | 'target'>,
+async function finishConfirmed(view: DataView, original: Pick<PendingApplicationReceipt, 'id' | 'target' | 'authenticationIsCurrent'>,
   receipt?: Readonly<DataSetSaveChangesViewResult>): Promise<void> {
   const {id, target} = original
   applyId.value = undefined
@@ -199,7 +199,8 @@ async function finishConfirmed(view: DataView, original: Pick<PendingApplication
   const savedId = receipt?.createdCount === 1 && identity?.submittedId === id ? identity.savedId : undefined
   const hasRelationId = typeof savedId === 'string' ? Boolean(savedId.trim()) : typeof savedId === 'number' && Number.isFinite(savedId)
   const relationId = hasRelationId ? savedId : undefined
-  const submission = relationId === undefined ? target : {...target, relationId}
+  const submission: ConfirmedAppAuthSubmission = {...target, authenticationIsCurrent: original.authenticationIsCurrent,
+    ...(relationId === undefined ? {} : {relationId})}
   if (props.embedded) emit('applied', submission)
   else confirmedSubmission.value = submission
   if (await refreshConfirmedForm(view) && !props.embedded) await published.value?.refresh()

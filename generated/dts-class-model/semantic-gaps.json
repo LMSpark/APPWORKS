@@ -1,5 +1,5 @@
 {
-  "gapCount": 11586,
+  "gapCount": 11589,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -108898,6 +108898,42 @@
       "fixHint": "在 src/views/features/application/smart-bid/authority/original-registration-view.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/smart-bid/authority/original-registration-view.ts",
       "declarationLine": 11,
+      "sourceFile": "src/views/features/application/smart-bid/authority/original-registration-view.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "RegistrationViewTarget",
+      "memberName": "model",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RegistrationViewTarget.model 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/smart-bid/authority/original-registration-view.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/authority/original-registration-view.ts",
+      "declarationLine": 15,
+      "sourceFile": "src/views/features/application/smart-bid/authority/original-registration-view.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "RegistrationViewTarget",
+      "memberName": "viewName",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RegistrationViewTarget.viewName 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/smart-bid/authority/original-registration-view.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/authority/original-registration-view.ts",
+      "declarationLine": 16,
+      "sourceFile": "src/views/features/application/smart-bid/authority/original-registration-view.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "method",
+      "className": "RegistrationViewTarget",
+      "memberName": "assertQueryScope",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RegistrationViewTarget.assertQueryScope 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/smart-bid/authority/original-registration-view.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/authority/original-registration-view.ts",
+      "declarationLine": 17,
       "sourceFile": "src/views/features/application/smart-bid/authority/original-registration-view.ts",
       "declarationKind": "typeAlias"
     },

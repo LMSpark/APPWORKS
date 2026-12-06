@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**SmartBid／Page19 · 配置指针拒绝附加筛选。** 当前指针、启用准备及停用准备共用按种类、键、作用域和作用域 ID 的原查询。临时筛选、附加常驻条件、级联与参数变化通知均不可隐去原停用指针。共享登记读取在参数通知后复核实际原查询。正式模型、个人授权、精确空结果语义和启停原回执仍按服务及发布前置验收。 [本批验收](../artifacts/.responsibility-layout-implementation/f-smart-bid-current-channel-proof-release/stage-log.md)
+
 **B／第 03 包 · 入驻审核在发送前复核原列表草稿。** 企业初始化从审核页以原企业键、可写状态和英文简称捕获命令。经传输准备后再用同一规则复核，原企业或同列表其他企业出现编辑时均未派发，保留用户草稿。审核通过和拒绝继续共用正式企业状态读取，命令与回读归入驻管理资源，平台 API 持有原初始化请求。真实初始化任务终态及开通就绪仍待正式合同。 [本批验收](../artifacts/.responsibility-layout-implementation/f-enterprise-admission-dispatch-resource-release/stage-log.md)
 
 **F／第 14 包 · 外部接口调用保留原结果未知。** 外部服务管理按当前提供商、接口原行及完整参数查询捕获测试命令。Body 和 FormData 在发送后收到普通服务错误时保留原命令。参数查询代次已换时，迟到回执也进入待确认。同一原命令零自动重发。外部服务资源负责输入与回执，平台 API 负责传输。服务端按原请求查询终态及真实外部执行尚待正式合同。 [本批验收](../artifacts/.responsibility-layout-implementation/f-registered-interface-receipt-resource-release/stage-log.md)
@@ -134,7 +136,7 @@
 | **SmartBid Page11–13 · 待模型、发布及授权** | 模型责任方先落实 D3 的 `SaveReceipt`、`SubmissionAttempt` 登记或授权；数据空间与发布负责人补原请求视图及发布。授权负责人给出 Page12 当前人的入口决定。 | 同版证明正式发布入口、原请求终态、按键独立重开及下游消费。 [模型目录](archive/ledger/ledger-history-part-03.md#d849-formal-model-directory-gate) [正式链路](archive/ledger/ledger-history-part-01.md#d849-parent-child-acceptance-evidence-20261128) |
 | **SmartBid Page14 · 原截止回读工程已入库，待入口及数据** | 授权方先确认当前人的正式节点。数据空间责任方提供 `SubmissionReconciliation@originalDeadline`，截止责任方提供同范围的渠道凭据、义务及履行证据。原办理、接收凭据和阶段结果各按现行视图合同交付。 | 同一发布版冷开后逐个触发四个正式读取按钮，核原键及零写入。缺渠道证据时只确认原截止时点和待核义务。 [原截止回读](archive/ledger/ledger-history-part-03.md#smartbid-page14-deadline-read-20261127) [四项验收](archive/ledger/ledger-history-part-01.md#d849-parent-child-acceptance-evidence-20261128) |
 | **SmartBid Page15 · 原结果读取已入库，待原请求交接、模型及发布** | Page15 宿主与动作 43/44 责任方明确已授权的原请求来源，以及回执丢失后如何交接原项目、原请求键、原摘要和适用的检查键或问题键及预期版本。模型责任方落实 `CheckFinding` 正式主键与个人授权，数据空间和发布责任方给两个正式节点各自发布版装配 `originalFindingRegistration` 和 `originalRecheckResult`，提供原登记、原复验授权样本各一条。 | 从原尝试独立进入两个正式节点并回读同笔结果，核查询身份、精确原键及零重发。普通菜单保持可开，错项目、错摘要或字段无权拒绝，完整空结果保持未知。 [原结果回查](archive/ledger/ledger-history-part-01.md#aw05-page15-original-results) [本轮入口对照](archive/ledger/ledger-history-part-01.md#aw05-page15-recovery-entry-context-20261130) |
-| **SmartBid Page19 · 当前指针筛选归属，隔离候选通过，实施及实服待核** | 审定当前指针四个正式定位条件、共享读取器派发前复核及现有挂载回归范围。模型和发布责任方提供三张授权视图，服务方明确精确查询零行与权限拒绝的区别。 | 定版按实际按钮验启用、停用、授权空结果及额外条件零派发。同版独立重开并核正式决定、条件提交、原回执和下游选版。 [实际按钮和候选](archive/ledger/ledger-history-part-02.md#aw05-page19-exact-channel-proof-20261130) |
+| **SmartBid Page19 · 当前指针筛选归属已修订，实服待模型及回执** | 领码科技复核 D849 正式发布 READY，当前主场景已装配九个模型。仍缺 ConfigChannel@currentChannel、ConfigVersion@originalVersion、ConfigurationRelease@originalRelease 三个授权绑定。服务方补精确查询零行与拒绝访问的区别、条件提交和原请求回执。 | 当前按钮隔离验证启用、停用、精确空结果及附加条件零派发。模型和发布补齐后，用当前人独立重开，核正式决定、条件提交、原回执和下游选版。 [实际按钮和实服复核](../artifacts/.responsibility-layout-implementation/f-smart-bid-current-channel-proof-release/stage-log.md) |
 | **五层治理 · 待部署、服务** | 部署方给出平台应用清单、领码稳定租户键和逐应用委派证据；平台服务方补个人无应用入口、原申请条件提交、可授权的拒绝原因归属及共享撤销合同。 | 按应用回读委派；申请方与审核方按同一正式键独立重开，逐项核同笔决定、可读拒绝原因及其来源；撤销在既有实例下次访问及新实例均有效。 [治理依赖](archive/ledger/ledger-history-part-02.md#governance-directory-application-auth-20261125) [拒绝原因回读](archive/ledger/ledger-history-part-02.md#aw07-app-auth-rejection-reason-readback-20261130) |
 
 ### 交接索引

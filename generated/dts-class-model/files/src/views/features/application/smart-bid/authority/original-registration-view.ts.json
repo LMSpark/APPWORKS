@@ -43,9 +43,35 @@
         },
         "method.assertCurrent.return": true
       }
+    },
+    "RegistrationViewTarget": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "RegistrationViewTarget",
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "viewName": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.assertQueryScope.params": {
+          "type": "object",
+          "properties": {
+            "view": {
+              "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.assertQueryScope.return": true
+      }
     }
   },
-  "generatedAt": "2026-11-27T10:35:16.214Z",
+  "generatedAt": "2026-12-06T14:41:34.644Z",
   "models": {
     "RegistrationViewHost": {
       "name": "RegistrationViewHost",
@@ -77,6 +103,53 @@
             {
               "name": "assertCurrent",
               "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "RegistrationViewTarget": {
+      "name": "RegistrationViewTarget",
+      "jsdoc": "业务可校验命名视图的原查询条件，仍由 DataView 查询和验证正式结果。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    model: string;\n    viewName?: string;\n    assertQueryScope?: (view: DataView) => void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    model: string;\n    viewName?: string;\n    assertQueryScope?: (view: DataView) => void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "model",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "viewName",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "assertQueryScope",
+              "parameters": [
+                {
+                  "name": "view",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataView"
+                  }
+                }
+              ],
               "type": {
                 "type": "intrinsic",
                 "name": "void"

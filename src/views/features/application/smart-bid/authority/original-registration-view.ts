@@ -9,6 +9,10 @@ import {hasContentScopeCondition} from '../authoring/model/content-revision-read
 type RegistrationViewHost=Readonly<{
  scenarioId:string;runtime:{resolveView:(key:string)=>DataView|undefined};assertCurrent:()=>void
 }>
+/** 业务可校验命名视图的原查询条件，仍由 DataView 查询和验证正式结果。 */
+type RegistrationViewTarget=Readonly<{
+ model:string;viewName?:string;assertQueryScope?:(view:DataView)=>void
+}>
 const error='ORIGINAL_REGISTRATION_VIEW_REQUIRED'
 
 /** 配置手动精确查询，字段权限仍取正式查询回执。 */
@@ -26,7 +30,7 @@ export function assertRegistrationViewRefreshable(view:DataView,message:string):
 }
 
 /** 取同请求唯一原行、保留空查询证明，由业务读取器确认状态和可读字段。 */
-export async function readOriginalRegistrationView(host:RegistrationViewHost,target:Readonly<{model:string;viewName?:string}>,
+export async function readOriginalRegistrationView(host:RegistrationViewHost,target:RegistrationViewTarget,
  request:Readonly<Record<string,string>>){
  const {scenarioId,runtime}=host
  const {model,viewName='originalRegistration'}=target
@@ -39,19 +43,26 @@ export async function readOriginalRegistrationView(host:RegistrationViewHost,tar
   fields.every(field=>hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName:field}))
  if(!view||!valid()||view.hasEditingChanges())throw Error(error)
  assertRegistrationViewRefreshable(view,error)
+ target.assertQueryScope?.(view)
  view.queryContext={...view.queryContext,...request}
  const assertScope=()=>{
   host.assertCurrent()
-  if(runtime.resolveView(key)!==view||!valid()||view.loadingError||view.hasEditingChanges()||
+  if(runtime.resolveView(key)!==view||!valid()||view.hasEditingChanges()||
    filters.some(([field,value])=>view.queryContext[field]!==value))throw Error(error)
+  target.assertQueryScope?.(view)
  }
+ assertScope()
  const refreshed=await view.requestRefresh({defer:false})
- if(refreshed.refreshStatus!=='read')throw Error(error)
+ if(refreshed.refreshStatus!=='read'||view.loadingError)throw Error(error)
  assertScope()
  if(view.countReported!==true||view.nextPageAvailable===true||view.rows.length>1||view.total!==view.rows.length)
   throw Error(error)
  const assertResult=view.captureReadResult(),row=view.rows[0]
- const assertCurrent=()=>{assertScope();assertResult()}
+ const assertCurrent=()=>{
+  assertScope()
+  if(view.loadingError)throw Error(error)
+  assertResult()
+ }
  if(row&&filters.some(([field,value])=>row[field]!==value))throw Error(error)
  return {row,assertCurrent,captureFields:(required:readonly string[])=>{
   if(!row)throw Error(error)

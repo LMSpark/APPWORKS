@@ -1624,6 +1624,114 @@ describe('tool and shared scenario editing owners',()=>{
    },
   )
 
+  it.each([
+   {fileName:'rule.json', result:'verified'}, {fileName:'script.js', result:'verified'},
+   {fileName:'style.css', result:'verified'}, {fileName:'publication-manifest.json', result:'verified'},
+   {fileName:'rule.json', result:'missing'}, {fileName:'script.js', result:'mismatched'}, {fileName:'style.css', result:'legacy'},
+  ] as const)('recovers $fileName after cold reopen without reading the changed work, $result', async ({fileName, result}) => {
+   configurePublicationSources('Dataset Plan')
+   const first = await openPublication('[]')
+   beforePublicationVersionRead.mockImplementation(async name => {
+    if (name === fileName) throw Error('fixture lost snapshot receipt')
+   })
+   let reopened: Awaited<ReturnType<typeof openPublication>> | undefined
+   try {
+    first.page.actions.value.saveDelivery()
+    await vi.waitFor(() => expect(first.state.statusMessages.value.map(message => message.text).join(' ')).toContain('fixture lost snapshot receipt'))
+    const original = [...designVersions.keys()].find(path => path.includes(`/versions/${fileName}/`))
+    if (!original) throw Error('fixture missing the attempted snapshot')
+    if (result === 'missing') designVersions.delete(original)
+    if (result === 'mismatched') designVersions.set(original, 'changed snapshot bytes')
+    if (result === 'legacy') {
+     const key = sessionStorage.key(0)!
+     const log = JSON.parse(sessionStorage.getItem(key)!)
+     delete log.snapshots[fileName].sha256
+     sessionStorage.setItem(key, JSON.stringify(log))
+    }
+    const originalVersions = [...designVersions]
+    const originalJournal = sessionStorage.getItem(sessionStorage.key(0)!)
+    const originalWork = [...designWorking]
+    expect(first.save).not.toHaveBeenCalled()
+    first.wrapper.unmount()
+    beforePublicationVersionRead.mockReset()
+
+    reopened = await openPublication('[]', 'function laterWork() {}')
+    expect(reopened.state.blueprintWorkspaceDataView.value).not.toBe(first.state.blueprintWorkspaceDataView.value)
+    httpGet.mockRejectedValue(Error('working text unavailable'))
+    readPlan.mockRejectedValue(Error('working Plan unavailable'))
+    httpGet.mockClear()
+    readPlan.mockClear()
+    expect(reopened.page.canVerifyPendingWrites.value).toBe(true)
+    expect(reopened.page.pendingWriteActionLabel.value).toBe('核验原发布快照')
+    reopened.page.verifyPendingWrites()
+    const status = () => reopened?.state.statusMessages.value.map(message => message.text).join(' ')
+    const expected = {verified:'原工具快照已核验', missing:'原快照仍待核验', mismatched:'原快照与本次发布内容不符', legacy:'旧记录需要原工作稿'}
+    await vi.waitFor(() => expect(status()).toContain(expected[result]))
+    expect(httpGet).not.toHaveBeenCalled()
+    expect(readPlan).not.toHaveBeenCalled()
+    expect([...designVersions]).toEqual(originalVersions)
+    expect([...designWorking]).toEqual(originalWork)
+    expect(reopened.save).not.toHaveBeenCalled()
+    expect(reopened.page.canVerifyPendingWrites.value).toBe(result !== 'verified')
+    if (result !== 'verified') expect(sessionStorage.getItem(sessionStorage.key(0)!)).toBe(originalJournal)
+   } finally {
+    beforePublicationVersionRead.mockReset()
+    if (reopened) reopened.wrapper.unmount()
+    else first.wrapper.unmount()
+   }
+  })
+
+  it('resumes with the original manifest snapshot and preserves a newer working manifest', async () => {
+   configurePublicationSources('Dataset Plan')
+   const {page, state, save, wrapper} = await openPublication('[]')
+   const manifestKey = 'homepage/orders-page/publication-manifest.json'
+   const status = () => state.statusMessages.value.map(message => message.text).join(' ')
+   beforePublicationVersionRead.mockImplementation(async name => {
+    if (name === 'publication-manifest.json') throw Error('fixture lost manifest snapshot receipt')
+   })
+   try {
+    page.actions.value.saveDelivery()
+    await vi.waitFor(() => expect(status()).toContain('fixture lost manifest snapshot receipt'))
+    const original = [...designVersions]
+    expect(original.some(([key]) => key.includes('/versions/publication-manifest.json/'))).toBe(true)
+    designWorking.set(manifestKey, 'newer workspace manifest')
+    beforePublicationVersionRead.mockReset()
+    page.actions.value.saveDelivery()
+    await vi.waitFor(() => expect(status()).toContain('发布指针已一次切换并读回'))
+    expect([...designVersions]).toEqual(original)
+    expect(designWorking.get(manifestKey)).toBe('newer workspace manifest')
+    expect(save).toHaveBeenCalledOnce()
+   } finally {beforePublicationVersionRead.mockReset(); wrapper.unmount()}
+  })
+
+  it('verifies the original pagedata while the working Plan is unavailable and keeps a later script draft', async () => {
+   configurePublicationSources('pagedata')
+   loseScenarioReceipt.add('scene')
+   const {page, state, save, wrapper} = await openPublication('[]')
+   const status = () => state.statusMessages.value.map(message => message.text).join(' ')
+   try {
+    page.actions.value.saveDelivery()
+    await vi.waitFor(() => expect(status()).toContain('scenario snapshot receipt lost'))
+    const script = await state.loadPageToolFileDataView({pageId:'orders-page', fileName:'script.js'})
+    const row = script.currentRow
+    const key = row && script.getPkKey(row)
+    if (key === undefined || key === null) throw Error('fixture missing the script row')
+    await script.editRowById(key, {text:'function laterDraft() {}'})
+    const original = [...designVersions]
+    readPlan.mockRejectedValue(Error('working Plan unavailable'))
+    readPlan.mockClear()
+    expect(page.pendingWriteActionLabel.value).toBe('核验原发布快照')
+    page.verifyPendingWrites()
+    await vi.waitFor(() => expect(status()).toContain('原场景快照已核验'))
+    expect(readPlan).not.toHaveBeenCalled()
+    expect(script.getEditingRow(key)?.['text']).toBe('function laterDraft() {}')
+    expect([...designVersions]).toEqual(original)
+    expect(scenarioCreateCalls).toHaveLength(1)
+    expect(designWorking.size).toBe(0)
+    expect(save).not.toHaveBeenCalled()
+   } finally {wrapper.unmount()}
+  })
+
   it('retains an original snapshot in the publication journal if the panel closes during readback', async()=>{
    configurePagedataAssembly()
    const {page,state,save,wrapper}=await openPublication('[]')
@@ -1643,7 +1751,9 @@ describe('tool and shared scenario editing owners',()=>{
     const key=sessionStorage.key(0)
     if(!key)throw Error('Missing original publication journal')
     const retained=sessionStorage.getItem(key)
-    expect(retained).toContain('"rule.json":{"version":1,"state":"pending"}')
+    expect(JSON.parse(retained ?? '{}')).toMatchObject({
+     snapshots:{'rule.json':{version:1,state:'pending',sha256:expect.stringMatching(/^[a-f0-9]{64}$/u)}},
+    })
     let ruleReads=0
     beforePublicationVersionRead.mockImplementation(async fileName=>{
      if(fileName!=='rule.json'||++ruleReads!==2)return

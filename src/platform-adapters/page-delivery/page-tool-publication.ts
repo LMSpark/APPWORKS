@@ -15,13 +15,13 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-file-identity'
 
 type Progress = 'pending' | 'confirmed'
-type Snapshot = Readonly<{version: number; state: Progress}>
+type Snapshot = Readonly<{version: number; state: Progress; sha256?: string}>
 type ScenarioSnapshot = Snapshot & Readonly<{sha256: string; sourceRevision: string; text: string}>
-type ChangedScenarioRecovery = Readonly<{
+type PublicationSnapshotRecovery = Readonly<{
   call: string
-  digest: string
-  baseline: string
-  resolveView(scenarioId: string): Promise<DataView>
+  draft?: Readonly<{digest: string; baseline: string}>
+  resolveFileView(fileName: PageToolPublicationFileName): DataView
+  resolveScenarioView(scenarioId: string): Promise<DataView>
   assertTarget(): void
 }>
 export type PageToolPublicationIntent = {
@@ -254,7 +254,9 @@ function decode(raw: string): PageToolPublicationIntent {
     const file = fileNames.find(candidate => name === candidate)
     if (!file || !isRecord(item) || typeof item['version'] !== 'number' || !Number.isSafeInteger(item['version'])
       || item['version'] <= 0 || !validState(item['state'])) throw Error('发布快照恢复定位无效')
-    snapshots[file] = {version: item['version'], state: item['state']}
+    const hash = item['sha256']
+    if (hash !== undefined && (typeof hash !== 'string' || !digestPattern.test(hash))) throw Error('原工具快照摘要无效')
+    snapshots[file] = {version: item['version'], state: item['state'], ...(hash === undefined ? {} : {sha256: hash})}
   }
   const scenarioSnapshots: PageToolPublicationIntent['scenarioSnapshots'] = {}
   const rawScenarios = value['scenarioSnapshots']
@@ -322,17 +324,28 @@ export class PageToolPublication {
     return {call, digest, baseline, snapshots: {}, scenarioSnapshots: {}, pointer: null}
   }
 
-  /** Verify a saved scenario attempt from the same call before a different capture may start. */
-  async verifyChangedScenarioAttempt(recovery: ChangedScenarioRecovery): Promise<boolean> {
-    const {call, digest, baseline, resolveView, assertTarget} = recovery
+  /** 只核验原编号的快照。普通发布在原草稿匹配时仍沿原意图续办。 */
+  async verifyPendingSnapshots(recovery: PublicationSnapshotRecovery): Promise<Readonly<{files: number; scenarios: number}>> {
+    const {call, draft, resolveFileView, resolveScenarioView, assertTarget} = recovery
     const previous = this.raw === null ? null : decode(this.raw)
-    if (!previous || previous.pointer || (previous.call === call && previous.digest === digest && previous.baseline === baseline)) return false
-    const pending = Object.entries(previous.scenarioSnapshots).filter(([, snapshot]) => snapshot.state === 'pending')
-    if (pending.length === 0) return false
-    if (previous.call !== call) throw Error('原场景快照待核验，页面工具调用已经变化')
-    for (const [scenarioId, snapshot] of pending) {
+    if (!previous || previous.pointer || (draft && previous.call === call && previous.digest === draft.digest && previous.baseline === draft.baseline)) {
+      return {files: 0, scenarios: 0}
+    }
+    const pendingFiles = fileNames.flatMap(fileName => {
+      const snapshot = previous.snapshots[fileName]
+      return snapshot?.state === 'pending' ? [{fileName, snapshot}] : []
+    })
+    const pendingScenarios = Object.entries(previous.scenarioSnapshots).filter(([, snapshot]) => snapshot.state === 'pending')
+    if ((pendingFiles.length || pendingScenarios.length) && previous.call !== call) throw Error('原发布快照待核验，页面工具调用已经变化')
+    for (const {fileName, snapshot} of pendingFiles) {
       assertTarget()
-      const fileView = await resolveView(scenarioId)
+      if (snapshot.sha256 === undefined) throw Error(`${fileName} 原发布仍待核验，旧记录需要原工作稿`)
+      await this.confirmToolSnapshot({intent: previous, fileView: resolveFileView(fileName), fileName,
+        snapshot, expectedHash: snapshot.sha256, assertTarget})
+    }
+    for (const [scenarioId, snapshot] of pendingScenarios) {
+      assertTarget()
+      const fileView = await resolveScenarioView(scenarioId)
       assertTarget()
       await this.scenarioSnapshot({
         intent: previous, scenarioId, fileView, text: snapshot.text, sourceRevision: snapshot.sourceRevision,
@@ -340,7 +353,7 @@ export class PageToolPublication {
         onAttempt: () => { throw Error('原场景快照核验禁止创建新版本') },
       })
     }
-    return true
+    return {files: pendingFiles.length, scenarios: pendingScenarios.length}
   }
 
   write(intent: PageToolPublicationIntent): void {
@@ -351,73 +364,81 @@ export class PageToolPublication {
     this.raw = next
   }
 
+  private async confirmToolSnapshot(input: Readonly<{intent: PageToolPublicationIntent; fileView: DataView; fileName: PageToolPublicationFileName;
+    snapshot: Snapshot; expectedHash: string; assertTarget(): void}>): Promise<void> {
+    const {intent, fileView, fileName, snapshot, expectedHash, assertTarget} = input
+    const versionName = formatFileSnapshotName(snapshot.version, fileName)
+    if (snapshot.state === 'pending') {
+      const versions = await fileView.listSourceVersions()
+      assertTarget()
+      if (!versions.some(item => item.version === snapshot.version && item.label === versionName)) {
+        throw new Error(`${versionName} 原快照仍待核验`)
+      }
+    }
+    if (await sha256(await fileView.previewSourceVersion(snapshot.version)) !== expectedHash) {
+      throw new Error(`${fileName} 原快照与本次发布内容不符`)
+    }
+    assertTarget()
+    const status = fileView.getSourceHistoryStatus()
+    if (status.state === 'unknown' && status.fileName === versionName) {
+      const verified = await fileView.verifySourceHistoryAttempt()
+      assertTarget()
+      if (verified.state !== 'confirmed') throw new Error(`${versionName} 原文件回执仍待核验`)
+    }
+    if (snapshot.state === 'pending') {
+      intent.snapshots[fileName] = {...snapshot, state: 'confirmed', sha256: expectedHash}
+      this.write(intent)
+    }
+    if (status.fileName === versionName && (status.state === 'confirmed' || status.state === 'unknown')) {
+      fileView.acknowledgeSourceHistoryAttempt()
+    }
+  }
+
   /** 核对原版本或追加并记录新版本；后续工作区只沿原文件 DataView 读取。 */
   async snapshot(input: Readonly<{intent: PageToolPublicationIntent; fileView: DataView; fileName: PageToolPublicationFileName; text: string;
     assertTarget(): void; onAttempt(name: string): void}>): Promise<number> {
     const {intent, fileView, fileName, text, assertTarget} = input
-    let snapshot = intent.snapshots[fileName]
+    const hash = await sha256(text)
+    assertTarget()
+    const snapshot = intent.snapshots[fileName]
     if (snapshot) {
-      const versionName = formatFileSnapshotName(snapshot.version, fileName)
-      if (snapshot.state === 'pending') {
-        const versions = await fileView.listSourceVersions()
-        assertTarget()
-        if (!versions.some(item => item.version === snapshot?.version && item.label === versionName)) {
-          throw new Error(`${versionName} 原快照仍待核验`)
-        }
-      }
-      if (await fileView.previewSourceVersion(snapshot.version) !== text) {
-        throw new Error(`${fileName} 原快照与本次发布内容不符`)
-      }
-      assertTarget()
-      const status = fileView.getSourceHistoryStatus()
-      if (snapshot.state === 'pending') {
-        if (status.state === 'unknown' && status.fileName === versionName) {
-          const verified = await fileView.verifySourceHistoryAttempt()
-          assertTarget()
-          if (verified.state !== 'confirmed') throw new Error(`${versionName} 原文件回执仍待核验`)
-        }
-        snapshot = {version: snapshot.version, state: 'confirmed'}
-        intent.snapshots[fileName] = snapshot
-        this.write(intent)
-      }
-      if (status.fileName === versionName && (status.state === 'confirmed' || status.state === 'unknown')) {
-        fileView.acknowledgeSourceHistoryAttempt()
-      }
-    } else {
-      let capturedVersion: number | undefined
-      const history=await fileView.createSourceVersion(attempt=>{
-        assertTarget()
-        if (typeof attempt.version !== 'number' || !Number.isSafeInteger(attempt.version) || attempt.version < 1
-          || attempt.fileName !== formatFileSnapshotName(attempt.version, fileName)) throw new Error('原快照版本身份无效')
-        capturedVersion = attempt.version
-        intent.snapshots[fileName] = {version: attempt.version, state: 'pending'}
-        this.write(intent)
-        input.onAttempt(attempt.fileName)
-      }).catch(error => {
-        if (capturedVersion !== undefined) {
-          const status = fileView.getSourceHistoryStatus()
-          if (status.state === 'not-applied' && status.version === capturedVersion) {
-            Reflect.deleteProperty(intent.snapshots,fileName)
-            this.write(intent)
-          }
-        }
-        throw error
-      })
-      if(history.state!=='confirmed'||typeof history.version!=='number'||!Number.isSafeInteger(history.version)||history.version<1
-        || history.fileName!==formatFileSnapshotName(history.version,fileName)
-        || (capturedVersion !== undefined && capturedVersion !== history.version)) {
-        throw new Error(`${fileName} 文件 DataView 未确认快照回执`)
-      }
-      if (capturedVersion === undefined && await fileView.previewSourceVersion(history.version) !== text) {
-        throw new Error(`${fileName} 待读取的原快照不属于本次内容`)
-      }
-      assertTarget()
-      snapshot = {version: history.version, state: 'confirmed'}
-      intent.snapshots[fileName] = snapshot
-      this.write(intent)
-      fileView.acknowledgeSourceHistoryAttempt()
+      if (snapshot.sha256 !== undefined && snapshot.sha256 !== hash) throw new Error(`${fileName} 原快照与本次发布内容不符`)
+      await this.confirmToolSnapshot({...input, snapshot, expectedHash: hash})
+      return snapshot.version
     }
-    return snapshot.version
+    let capturedVersion: number | undefined
+    const history = await fileView.createSourceVersion(attempt => {
+      assertTarget()
+      if (typeof attempt.version !== 'number' || !Number.isSafeInteger(attempt.version) || attempt.version < 1
+        || attempt.fileName !== formatFileSnapshotName(attempt.version, fileName)) throw new Error('原快照版本身份无效')
+      capturedVersion = attempt.version
+      intent.snapshots[fileName] = {version: attempt.version, state: 'pending', sha256: hash}
+      this.write(intent)
+      input.onAttempt(attempt.fileName)
+    }).catch(error => {
+      if (capturedVersion !== undefined) {
+        const status = fileView.getSourceHistoryStatus()
+        if (status.state === 'not-applied' && status.version === capturedVersion
+          && status.fileName === formatFileSnapshotName(capturedVersion, fileName)) {
+          Reflect.deleteProperty(intent.snapshots, fileName)
+          this.write(intent)
+        }
+      }
+      throw error
+    })
+    if (history.state !== 'confirmed' || typeof history.version !== 'number' || !Number.isSafeInteger(history.version) || history.version < 1
+      || history.fileName !== formatFileSnapshotName(history.version, fileName)
+      || (capturedVersion !== undefined && capturedVersion !== history.version)) {
+      throw new Error(`${fileName} 文件 DataView 未确认快照回执`)
+    }
+    if (capturedVersion === undefined && await fileView.previewSourceVersion(history.version) !== text) {
+      throw new Error(`${fileName} 待读取的原快照不属于本次内容`)
+    }
+    assertTarget()
+    intent.snapshots[fileName] = {version: history.version, state: 'confirmed', sha256: hash}
+    this.write(intent)
+    fileView.acknowledgeSourceHistoryAttempt()
+    return history.version
   }
 
   /** Creates or verifies the existing ScenarioViewFile/DataView owner's immutable pagedata snapshot. */
@@ -517,17 +538,35 @@ export class PageToolPublication {
 
 /** 支持 Web Locks 的浏览器跨标签页互斥；其他宿主只在当前标签页保存续办定位。 */
 export async function withPageToolPublication(owner: readonly string[], run: (journal: PageToolPublication) => Promise<void>): Promise<void> {
-  if (owner.some(part => !part.trim())) throw Error('发布恢复定位缺少租户、用户、应用或节点身份')
-  const key = JSON.stringify(['spark:page-tool-publication:v1', ...owner])
+  const key = publicationKey(owner)
   await withPublicationLock(key, storage => run(new PageToolPublication(storage, key)))
+}
+
+function publicationKey(owner: readonly string[]): string {
+  if (owner.some(part => !part.trim())) throw Error('发布恢复定位缺少租户、用户、应用或节点身份')
+  return JSON.stringify(['spark:page-tool-publication:v1', ...owner])
+}
+
+function publicationLocks(): LockManager | undefined {
+  return 'locks' in navigator && typeof navigator.locks.request === 'function' ? navigator.locks : undefined
+}
+
+/** 仅用于显示核验入口。读取或结算原尝试须重新取得同一发布锁。 */
+export function hasPendingPageToolPublicationSnapshots(owner: readonly string[]): boolean {
+  const raw = (publicationLocks() ? window.localStorage : window.sessionStorage).getItem(publicationKey(owner))
+  if (raw === null) return false
+  const previous = decode(raw)
+  return previous.pointer === null && [...Object.values(previous.snapshots), ...Object.values(previous.scenarioSnapshots)]
+    .some(snapshot => snapshot.state === 'pending')
 }
 
 async function withPublicationLock(key: string, run: (storage: Storage) => Promise<void>): Promise<void> {
   if (active.has(key)) throw Error('同一节点正在发布')
   active.add(key)
   try {
-    if ('locks' in navigator && typeof navigator.locks.request === 'function') {
-      await navigator.locks.request(key, {ifAvailable: true}, async lock => {
+    const locks = publicationLocks()
+    if (locks) {
+      await locks.request(key, {ifAvailable: true}, async lock => {
         if (!lock) throw Error('另一标签页正在发布此节点')
         await run(window.localStorage)
       })

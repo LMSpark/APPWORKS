@@ -135,16 +135,18 @@ it('keeps the original pending scenario protected by caller and authenticated wo
     journal.write(intent)
   })
   const resolveView = vi.fn(async () => { throw Error('must not read an unrelated original scene') })
-  const base = {call, digest, baseline:'', resolveView, assertTarget: () => undefined}
+  const resolveFileView = vi.fn(() => { throw Error('must not read an unrelated original tool file') })
+  const base = {call, draft:{digest, baseline:''}, resolveFileView, resolveScenarioView:resolveView, assertTarget: () => undefined}
   await withPageToolPublication(['enterprise','tenant','other','app','node'], async journal => {
-    await expect(journal.verifyChangedScenarioAttempt({...base, digest:'c'.repeat(64)})).resolves.toBe(false)
+    await expect(journal.verifyPendingSnapshots({...base, draft:{digest:'c'.repeat(64), baseline:''}})).resolves.toEqual({files:0,scenarios:0})
   })
   await withPageToolPublication(owner, async journal => {
-    await expect(journal.verifyChangedScenarioAttempt(base)).resolves.toBe(false)
+    await expect(journal.verifyPendingSnapshots(base)).resolves.toEqual({files:0,scenarios:0})
     expect(journal.open(call, digest, '').scenarioSnapshots['orders']?.state).toBe('pending')
-    await expect(journal.verifyChangedScenarioAttempt({...base, call:'d'.repeat(64)})).rejects.toThrow('页面工具调用已经变化')
+    await expect(journal.verifyPendingSnapshots({...base, call:'d'.repeat(64)})).rejects.toThrow('页面工具调用已经变化')
     expect(() => journal.open(call, 'c'.repeat(64), '')).toThrow('原发布仍待核验')
     expect(journal.open(call, digest, '').scenarioSnapshots['orders']?.state).toBe('pending')
   })
   expect(resolveView).not.toHaveBeenCalled()
+  expect(resolveFileView).not.toHaveBeenCalled()
 })

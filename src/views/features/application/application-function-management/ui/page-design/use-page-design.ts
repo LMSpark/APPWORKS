@@ -17,6 +17,7 @@ import { reloadAndSyncNavigation } from '@/platform-adapters/project/project-she
 import {
   createPageToolPublicationManifest,
   createPageToolDatasetPublicationManifest,
+  hasPendingPageToolPublicationSnapshots,
   withPageToolPublication,
   type PageToolPublication,
   type PageToolPublicationFileSource,
@@ -266,18 +267,41 @@ export function usePageDesign(state: DevState) {
   /** 待定提交核验：只在原文件/命令回执未知时出现，沿工作区原 attempt 核验，不重复写入。 */
   let recoverPublication: (() => Promise<void>) | undefined
   const delivering = ref(false)
+  function publicationOwner(target: Pick<NonNullable<typeof actionScope.value>, 'projectId' | 'nodeId'>): readonly string[] {
+    const session = lowcodeApi.session.get()
+    if (!session?.identity.userId || !session.enterprise.shortName) throw new Error('发布需要当前登录身份和企业标识')
+    return [JSON.stringify([session.enterprise.id, session.identity.enterpriseId]), session.enterprise.shortName,
+      session.identity.userId, target.projectId, target.nodeId]
+  }
+  const hasPendingSnapshots = computed(() => {
+    void state.externalDataViewRevision.value
+    const target = actionScope.value
+    if (!target?.pageId) return false
+    try {return hasPendingPageToolPublicationSnapshots(publicationOwner(target))} catch {return false}
+  })
   const canVerifyPendingWrites = computed(() => {
     void state.externalDataViewRevision.value
     void state.projectRevision.value
-    return state.hasUnconfirmedBlueprintWrite() && !delivering.value && !state.allSaving.value && !state.pageIoBusy.value && !state.blueprintSaving.value
+    return (state.hasUnconfirmedBlueprintWrite() || hasPendingSnapshots.value)
+      && !delivering.value && !state.allSaving.value && !state.pageIoBusy.value && !state.blueprintSaving.value
   })
   const saveJournal = computed(() => state.blueprintWorkspaceDataView.value?.dataSet.saveJournal)
+  const verifyOriginalSnapshots = computed(() => {
+    const action = saveJournal.value?.currentRecoverableAction
+    return hasPendingSnapshots.value && (action === undefined || action === 'none')
+  })
   const pendingWriteActionLabel = computed(() => {
     const action=saveJournal.value?.currentRecoverableAction
+    if (verifyOriginalSnapshots.value) return '核验原发布快照'
     return action==='verify-original-receipt'?'核验原保存回执'
       :action==='continue-phase'?'继续原保存阶段':'核验待定提交'
   })
   function verifyPendingWrites(): void {
+    const target = actionScope.value
+    if (target && verifyOriginalSnapshots.value && !recoverPublication) {
+      void saveDelivery(target, true)
+      return
+    }
     if (hasPendingPreview()) {
       state.addStatus('预览页面仍有未保存业务数据或待核验写入，请在预览中处理；页面设计不会代替业务提交', 'warning')
       return
@@ -293,19 +317,15 @@ export function usePageDesign(state: DevState) {
   })
 
   /** 四文件交付：工具、pagedata与发布说明均经原 DataView owner 生成不可覆盖快照，再切换 VersionId。 */
-  async function saveDelivery(captured:NonNullable<typeof actionScope.value>): Promise<void> {
+  async function saveDelivery(captured:NonNullable<typeof actionScope.value>, verifyOnly = false): Promise<void> {
     if (!isCurrentScope(captured) || delivering.value) return
     delivering.value = true
     try {
-      const session = lowcodeApi.session.get()
-      if (!session?.identity.userId || !session.enterprise.shortName) throw new Error('发布需要当前登录身份和企业标识')
       const scope = lowcodeApi.readRequestScope().token
-      const owner = [JSON.stringify([session.enterprise.id, session.identity.enterpriseId]), session.enterprise.shortName,
-        session.identity.userId, captured.projectId, captured.nodeId]
-      await withPageToolPublication(owner, async journal => {
+      await withPageToolPublication(publicationOwner(captured), async journal => {
         if (!isCurrentScope(captured)) throw new Error('发布面板已离开或交付目标已变化')
         if (scope !== lowcodeApi.readRequestScope().token) throw new Error('发布请求所属会话已变化')
-        await publish(captured, journal)
+        await publish(captured, journal, verifyOnly)
       })
     } catch (error) {
       state.addStatus(`发布未完成：${String(error)}`, 'error')
@@ -315,11 +335,11 @@ export function usePageDesign(state: DevState) {
     }
   }
 
-  async function publish(captured:NonNullable<typeof actionScope.value>, journal:PageToolPublication): Promise<void> {
+  async function publish(captured:NonNullable<typeof actionScope.value>, journal:PageToolPublication, verifyOnly: boolean): Promise<void> {
     const {owner:current,runtime,nodeId,pageId,projectId}=captured
     if (!pageId) {state.addStatus('交付工具身份必须与当前项目及页面一致', 'error'); return}
-    if (!canSaveDelivery.value) {state.addStatus('发布交付要求当前 DataView 可读 NavigationUrl、VersionId 且允许写 VersionId', 'warning'); return}
-    if (current.dirty || current.hasUnconfirmedSave) {state.addStatus('请先保存或取消当前节点字段修改，再提交发布文件', 'warning'); return}
+    if (!verifyOnly && !canSaveDelivery.value) {state.addStatus('发布交付要求当前 DataView 可读 NavigationUrl、VersionId 且允许写 VersionId', 'warning'); return}
+    if (!verifyOnly && (current.dirty || current.hasUnconfirmedSave)) {state.addStatus('请先保存或取消当前节点字段修改，再提交发布文件', 'warning'); return}
     const scopeToken = lowcodeApi.readRequestScope().token
     const originalNavigationUrl = String(current.value('NavigationUrl') ?? '')
     const mainScenarioId = String(current.value('conid') ?? '').trim()
@@ -352,7 +372,7 @@ export function usePageDesign(state: DevState) {
       ].filter((field):field is string=>field!==undefined)
       if (targetMismatches.length>0) throw new Error(`交付目标已切换(${targetMismatches.join(',')})，后续交付已停止`)
       if (current.isBusy || current.view.loadingError) throw new Error('交付蓝图 DataView 查询状态已改变，后续交付已停止')
-      if (!current.canRead('NavigationUrl') || !current.canRead('conid') || !current.canRead('VersionId') || !current.canWrite('VersionId')) {
+      if (!current.canRead('NavigationUrl') || !current.canRead('conid') || !current.canRead('VersionId') || (!verifyOnly && !current.canWrite('VersionId'))) {
         throw new Error('交付期间正式 DataView 字段权限已改变，后续交付已停止')
       }
       const row = current.row
@@ -366,6 +386,7 @@ export function usePageDesign(state: DevState) {
         String(current.value('VersionId')??'')!==expectedVersionId?'VersionId':undefined,
       ].filter((field):field is string=>field!==undefined)
       if(identityMismatches.length>0)throw new Error(`交付 DataView 发布身份已改变(${identityMismatches.join(',')})，后续交付已停止`)
+      if (verifyOnly) return
       const patch = current.view.getEditingPatch(rowKey)
       const changedFields = Object.keys(patch ?? {})
       const tracking = current.view.dirtyTracking
@@ -412,6 +433,34 @@ export function usePageDesign(state: DevState) {
       }
       const call = await digestOf(JSON.stringify([pageId, originalNavigationUrl, mainScenarioId]))
       assertTarget()
+      if (lowcodeApi.readRequestScope().headers['X-AppId'] !== projectId || pageId.trim() !== pageId
+        || pageId === '.' || pageId === '..' || /[\\/%\u0000-\u001f\u007f?#]/.test(pageId)
+        || ProjectModel.parseConfigToolPageId(originalNavigationUrl) !== pageId) throw new Error('交付工具与主空间身份必须可核验')
+      const declaredScenarios = readConfigPageScenarioCall(originalNavigationUrl, mainScenarioId).scenarioIds
+      const loadScenarioFile = async (scenarioId: string) => {
+        if (!declaredScenarios.includes(scenarioId)) throw new Error('原发布引用的场景不属于当前工具调用')
+        const dataSet = await state.editor.loadScenarioDefinitions({scenarioId})
+        assertTarget()
+        const fileView = dataSet.getView('DataViewDefinition')
+        if (!fileView || fileView.destroyed || fileView.queryContext['dataSpaceId'] !== scenarioId) {
+          throw new Error(`场景 ${scenarioId} 的正式 pagedata DataView 无效`)
+        }
+        return {dataSet, fileView}
+      }
+      const verifySnapshots = async (draft?: Readonly<{digest: string; baseline: string}>) => {
+        const verified = await journal.verifyPendingSnapshots({call, assertTarget, ...(draft ? {draft} : {}),
+          resolveFileView: name => name === 'publication-manifest.json' ? state.getPagePublicationManifestDataView(pageId)
+            : state.getPageToolFileDataView(pageId, name),
+          resolveScenarioView: async scenarioId => (await loadScenarioFile(scenarioId)).fileView,
+        })
+        if (verified.files) state.addStatus('原工具快照已核验，请另行发起当前工作稿发布', 'success')
+        if (verified.scenarios) state.addStatus('原场景快照已核验，请另行发起当前工作稿发布', 'success')
+        return verified.files + verified.scenarios > 0
+      }
+      if (verifyOnly) {
+        if (!await verifySnapshots()) state.addStatus('当前工具没有待核验的原发布快照', 'warning')
+        return
+      }
       const pointer = journal.confirmedPointer(call)
       if (pointer !== undefined) {
         expectedVersionId = pointer
@@ -422,9 +471,6 @@ export function usePageDesign(state: DevState) {
       fileViews=new Map(await Promise.all(DELIVERY_FILES.map(async fileName=>[fileName,await state.loadPageToolFileDataView({pageId,fileName})] as const)))
       assertTarget()
       const texts = new Map(DELIVERY_FILES.map(name=>[name,readFileText(name)]))
-      if (lowcodeApi.readRequestScope().headers['X-AppId'] !== projectId || pageId.trim() !== pageId
-        || pageId === '.' || pageId === '..' || /[\\/%\u0000-\u001f\u007f?#]/.test(pageId)
-        || !current.canRead('conid')) throw new Error('交付工具与主空间身份必须可核验')
       const tool = new ProjectModel.PageTool({pageId})
       for (const [fileName, text] of texts) tool.hydrateFileText(fileName, text)
       tool.markLoaded()
@@ -444,16 +490,6 @@ export function usePageDesign(state: DevState) {
         throw new Error('PAGE_PUBLICATION_DATASET_INCOMPLETE: 同一次页面调用的场景必须统一使用独立 Dataset Plan')
       }
       const useDatasetPublication = datasetSources.every(Boolean)
-      const loadScenarioFile = async (scenarioId: string) => {
-        if (!callDefinition.scenarioIds.includes(scenarioId)) throw new Error('原发布引用的场景不属于当前工具调用')
-        const dataSet = await state.editor.loadScenarioDefinitions({scenarioId})
-        assertTarget()
-        const fileView = dataSet.getView('DataViewDefinition')
-        if (!fileView || fileView.destroyed || fileView.queryContext['dataSpaceId'] !== scenarioId) {
-          throw new Error(`场景 ${scenarioId} 的正式 pagedata DataView 无效`)
-        }
-        return {dataSet, fileView}
-      }
       const scenarioSources = useDatasetPublication ? [] : await Promise.all(callDefinition.scenarioIds.map(async scenarioId => {
         const {dataSet, fileView} = await loadScenarioFile(scenarioId)
         await fileView.refresh()
@@ -474,16 +510,7 @@ export function usePageDesign(state: DevState) {
           : {pagedata: scenarioSources.map(source => [source.scenarioId, source.sourceRevision, source.text])}),
       }))
       assertTarget()
-      const recoveredScenarios = await journal.verifyChangedScenarioAttempt({
-        call, digest, baseline: originalVersionId, assertTarget,
-        resolveView: async scenarioId => scenarioSources.find(source => source.scenarioId === scenarioId)?.fileView
-          ?? (await loadScenarioFile(scenarioId)).fileView,
-      })
-      if (recoveredScenarios) {
-        assertTarget()
-        state.addStatus('原场景快照已核验，请另行发起当前工作稿发布', 'success')
-        return
-      }
+      if (await verifySnapshots({digest, baseline: originalVersionId})) return
       const intent = journal.open(call, digest, originalVersionId)
       const assertPlanDraftsSettled = () => {
         if (!useDatasetPublication) return
@@ -633,38 +660,39 @@ export function usePageDesign(state: DevState) {
       const manifestText = `${JSON.stringify(manifest, null, 2)}\n`
       assertTarget()
       const manifestView = state.getPagePublicationManifestDataView(pageId)
-      await manifestView.refresh()
-      assertTarget()
-      if (manifestView.loadingError) throw manifestView.loadingError
-      if (manifestView.hasUnconfirmedSave) {
-        const verified = await manifestView.verifySourceWriteAttempt()
+      if (!intent.snapshots['publication-manifest.json']) {
+        await manifestView.refresh()
         assertTarget()
-        if (verified.state !== 'confirmed') throw new Error('发布 manifest 原工作文件提交仍待核验')
-        manifestView.acknowledgeSourceWriteAttempt()
-      }
-      const manifestRow = manifestView.currentRow
-      let manifestId: string | number | undefined
-      if (!manifestRow) {
-        await validateNewPublication()
-        const created = await manifestView.addRow({text: manifestText})
-        manifestId = manifestView.getPkKey(created)
-      } else {
-        manifestId = manifestView.getPkKey(manifestRow)
-        if (manifestId === undefined) throw new Error('发布 manifest 文件 DataView 缺少身份')
-        const edited = manifestView.getEditingRow(manifestId) ?? manifestRow
-        if (edited['text'] !== manifestText) {
+        if (manifestView.loadingError) throw manifestView.loadingError
+        if (manifestView.hasUnconfirmedSave) {
+          const verified = await manifestView.verifySourceWriteAttempt()
+          assertTarget()
+          if (verified.state !== 'confirmed') throw new Error('发布 manifest 原工作文件提交仍待核验')
+          manifestView.acknowledgeSourceWriteAttempt()
+        }
+        const manifestRow = manifestView.currentRow
+        let manifestId: string | number | undefined
+        if (!manifestRow) {
           await validateNewPublication()
-          await manifestView.editRowById(manifestId, {text: manifestText})
+          const created = await manifestView.addRow({text: manifestText})
+          manifestId = manifestView.getPkKey(created)
+        } else {
+          manifestId = manifestView.getPkKey(manifestRow)
+          if (manifestId === undefined) throw new Error('发布 manifest 文件 DataView 缺少身份')
+          const edited = manifestView.getEditingRow(manifestId) ?? manifestRow
+          if (edited['text'] !== manifestText) {
+            await validateNewPublication()
+            await manifestView.editRowById(manifestId, {text: manifestText})
+          }
+        }
+        if (manifestId === undefined) throw new Error('发布 manifest 文件 DataView 缺少身份')
+        if (manifestView.dirtyTracking.hasPendingChanges() || manifestView.hasEditingChanges()) {
+          await validateNewPublication()
+          const receipt = await current.dataSet.saveRecord(manifestView, manifestId)
+          assertTarget()
+          if (receipt.followUpError) throw receipt.followUpError
         }
       }
-      if (manifestId === undefined) throw new Error('发布 manifest 文件 DataView 缺少身份')
-      if (manifestView.dirtyTracking.hasPendingChanges() || manifestView.hasEditingChanges()) {
-        await validateNewPublication()
-        const receipt = await current.dataSet.saveRecord(manifestView, manifestId)
-        assertTarget()
-        if (receipt.followUpError) throw receipt.followUpError
-      }
-      if (!intent.snapshots['publication-manifest.json']) await validateNewPublication()
       const manifestVersion = await journal.snapshot({
         intent, fileView: manifestView, fileName: 'publication-manifest.json', text: manifestText, assertTarget,
         onAttempt: name => attemptedSnapshots.push(name),

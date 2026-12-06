@@ -1,5 +1,5 @@
 {
-  "gapCount": 11418,
+  "gapCount": 11419,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -69944,13 +69944,25 @@
       "declarationKind": "interface"
     },
     {
+      "kind": "attribute",
+      "className": "Snapshot",
+      "memberName": "sha256",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Snapshot.sha256 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
+      "declarationLine": 12,
+      "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
+      "declarationKind": "interface"
+    },
+    {
       "kind": "model",
       "className": "ScenarioSnapshot",
       "reason": "missing-jsdoc",
       "chainBreak": "ScenarioSnapshot 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 13,
+      "declarationLine": 14,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "typeAlias"
     },
@@ -69962,7 +69974,7 @@
       "chainBreak": "ScenarioSnapshot.sha256 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 14,
+      "declarationLine": 15,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -69974,7 +69986,7 @@
       "chainBreak": "ScenarioSnapshot.sourceRevision 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 15,
+      "declarationLine": 16,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -69986,39 +69998,27 @@
       "chainBreak": "ScenarioSnapshot.text 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 16,
+      "declarationLine": 17,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
     {
       "kind": "model",
-      "className": "ChangedScenarioRecovery",
+      "className": "PublicationSnapshotRecovery",
       "reason": "missing-jsdoc",
-      "chainBreak": "ChangedScenarioRecovery 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "chainBreak": "PublicationSnapshotRecovery 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 18,
+      "declarationLine": 19,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
-      "className": "ChangedScenarioRecovery",
+      "className": "PublicationSnapshotRecovery",
       "memberName": "call",
       "reason": "missing-jsdoc",
-      "chainBreak": "ChangedScenarioRecovery.call 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 19,
-      "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationKind": "interface"
-    },
-    {
-      "kind": "attribute",
-      "className": "ChangedScenarioRecovery",
-      "memberName": "digest",
-      "reason": "missing-jsdoc",
-      "chainBreak": "ChangedScenarioRecovery.digest 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "chainBreak": "PublicationSnapshotRecovery.call 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationLine": 20,
@@ -70027,10 +70027,10 @@
     },
     {
       "kind": "attribute",
-      "className": "ChangedScenarioRecovery",
-      "memberName": "baseline",
+      "className": "PublicationSnapshotRecovery",
+      "memberName": "draft",
       "reason": "missing-jsdoc",
-      "chainBreak": "ChangedScenarioRecovery.baseline 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "chainBreak": "PublicationSnapshotRecovery.draft 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationLine": 21,
@@ -70039,25 +70039,37 @@
     },
     {
       "kind": "method",
-      "className": "ChangedScenarioRecovery",
-      "memberName": "resolveView",
+      "className": "PublicationSnapshotRecovery",
+      "memberName": "resolveFileView",
       "reason": "missing-jsdoc",
-      "chainBreak": "ChangedScenarioRecovery.resolveView 的成员语义链断开：method 声明没有 JSDoc。",
+      "chainBreak": "PublicationSnapshotRecovery.resolveFileView 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 22,
+      "declarationLine": 25,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
     {
       "kind": "method",
-      "className": "ChangedScenarioRecovery",
-      "memberName": "assertTarget",
+      "className": "PublicationSnapshotRecovery",
+      "memberName": "resolveScenarioView",
       "reason": "missing-jsdoc",
-      "chainBreak": "ChangedScenarioRecovery.assertTarget 的成员语义链断开：method 声明没有 JSDoc。",
+      "chainBreak": "PublicationSnapshotRecovery.resolveScenarioView 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 23,
+      "declarationLine": 26,
+      "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "method",
+      "className": "PublicationSnapshotRecovery",
+      "memberName": "assertTarget",
+      "reason": "missing-jsdoc",
+      "chainBreak": "PublicationSnapshotRecovery.assertTarget 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
+      "declarationLine": 27,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70068,7 +70080,7 @@
       "chainBreak": "PageToolPublicationIntent 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 25,
+      "declarationLine": 29,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "typeAlias"
     },
@@ -70080,7 +70092,7 @@
       "chainBreak": "PageToolPublicationIntent.call 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 26,
+      "declarationLine": 30,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70092,7 +70104,7 @@
       "chainBreak": "PageToolPublicationIntent.digest 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 27,
+      "declarationLine": 31,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70104,7 +70116,7 @@
       "chainBreak": "PageToolPublicationIntent.baseline 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 28,
+      "declarationLine": 32,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70116,7 +70128,7 @@
       "chainBreak": "PageToolPublicationIntent.snapshots 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 29,
+      "declarationLine": 33,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70128,7 +70140,7 @@
       "chainBreak": "PageToolPublicationIntent.scenarioSnapshots 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 30,
+      "declarationLine": 34,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70139,7 +70151,7 @@
       "chainBreak": "PageToolPublicationFileSource 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 38,
+      "declarationLine": 42,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "typeAlias"
     },
@@ -70151,7 +70163,7 @@
       "chainBreak": "PageToolPublicationFileSource.fileName 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 39,
+      "declarationLine": 43,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70163,7 +70175,7 @@
       "chainBreak": "PageToolPublicationFileSource.version 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 40,
+      "declarationLine": 44,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70175,7 +70187,7 @@
       "chainBreak": "PageToolPublicationFileSource.text 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 41,
+      "declarationLine": 45,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70186,7 +70198,7 @@
       "chainBreak": "PageToolPublicationScenarioSource 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 43,
+      "declarationLine": 47,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "typeAlias"
     },
@@ -70198,7 +70210,7 @@
       "chainBreak": "PageToolPublicationScenarioSource.scenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 44,
+      "declarationLine": 48,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70210,7 +70222,7 @@
       "chainBreak": "PageToolPublicationScenarioSource.version 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 45,
+      "declarationLine": 49,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70222,7 +70234,7 @@
       "chainBreak": "PageToolPublicationScenarioSource.sourceRevision 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 46,
+      "declarationLine": 50,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70234,7 +70246,7 @@
       "chainBreak": "PageToolPublicationScenarioSource.text 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 47,
+      "declarationLine": 51,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70245,7 +70257,7 @@
       "chainBreak": "PageToolPublicationPagedataSnapshot 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 49,
+      "declarationLine": 53,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "typeAlias"
     },
@@ -70257,7 +70269,7 @@
       "chainBreak": "PageToolPublicationPagedataSnapshot.scenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 50,
+      "declarationLine": 54,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70269,7 +70281,7 @@
       "chainBreak": "PageToolPublicationPagedataSnapshot.version 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 51,
+      "declarationLine": 55,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70281,7 +70293,7 @@
       "chainBreak": "PageToolPublicationPagedataSnapshot.fileName 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 52,
+      "declarationLine": 56,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70293,7 +70305,7 @@
       "chainBreak": "PageToolPublicationPagedataSnapshot.sha256 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 53,
+      "declarationLine": 57,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70305,7 +70317,7 @@
       "chainBreak": "PageToolPublicationPagedataSnapshot.sourceRevision 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 54,
+      "declarationLine": 58,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70317,7 +70329,7 @@
       "chainBreak": "PageToolPublicationPagedataSnapshot.text 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 55,
+      "declarationLine": 59,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70328,7 +70340,7 @@
       "chainBreak": "PageToolPublicationDatasetSnapshot 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 57,
+      "declarationLine": 61,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "typeAlias"
     },
@@ -70340,7 +70352,7 @@
       "chainBreak": "PageToolPublicationDatasetSnapshot.scenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 58,
+      "declarationLine": 62,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70352,7 +70364,7 @@
       "chainBreak": "PageToolPublicationDatasetSnapshot.fileName 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 59,
+      "declarationLine": 63,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70364,7 +70376,7 @@
       "chainBreak": "PageToolPublicationDatasetSnapshot.sha256 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 60,
+      "declarationLine": 64,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70376,7 +70388,7 @@
       "chainBreak": "PageToolPublicationDatasetSnapshot.sourceRevision 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 61,
+      "declarationLine": 65,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70387,7 +70399,7 @@
       "chainBreak": "PageToolPublicationManifestCommon 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 63,
+      "declarationLine": 67,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "typeAlias"
     },
@@ -70399,7 +70411,7 @@
       "chainBreak": "PageToolPublicationManifestCommon.format 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 64,
+      "declarationLine": 68,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70411,7 +70423,7 @@
       "chainBreak": "PageToolPublicationManifestCommon.pageId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 65,
+      "declarationLine": 69,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70423,7 +70435,7 @@
       "chainBreak": "PageToolPublicationManifestCommon.scenarioIds 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 66,
+      "declarationLine": 70,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70435,7 +70447,7 @@
       "chainBreak": "PageToolPublicationManifestCommon.sourceRevision 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 67,
+      "declarationLine": 71,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70447,7 +70459,7 @@
       "chainBreak": "PageToolPublicationManifestCommon.files 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 68,
+      "declarationLine": 72,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70458,7 +70470,7 @@
       "chainBreak": "PageToolPublicationManifest 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 74,
+      "declarationLine": 78,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "typeAlias"
     },
@@ -70470,7 +70482,7 @@
       "chainBreak": "PageToolPublicationManifest.schemaVersion 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 75,
+      "declarationLine": 79,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70482,7 +70494,7 @@
       "chainBreak": "PageToolPublicationManifest.pagedata 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 76,
+      "declarationLine": 80,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70494,7 +70506,7 @@
       "chainBreak": "PageToolPublicationManifest.dataset 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 77,
+      "declarationLine": 81,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "interface"
     },
@@ -70505,7 +70517,7 @@
       "chainBreak": "PageToolPublication 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 101,
+      "declarationLine": 105,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "class"
     },
@@ -70517,7 +70529,7 @@
       "chainBreak": "PageToolPublication.constructor 的构造语义链断开：构造签名没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 105,
+      "declarationLine": 109,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "class"
     },
@@ -70529,7 +70541,7 @@
       "chainBreak": "PageToolPublication.open 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 108,
+      "declarationLine": 112,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "class"
     },
@@ -70541,7 +70553,7 @@
       "chainBreak": "PageToolPublication.write 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 111,
+      "declarationLine": 118,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "class"
     },
@@ -70553,7 +70565,7 @@
       "chainBreak": "PageToolPublication.finish 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/page-delivery/page-tool-publication.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
-      "declarationLine": 131,
+      "declarationLine": 139,
       "sourceFile": "src/platform-adapters/page-delivery/page-tool-publication.ts",
       "declarationKind": "class"
     },

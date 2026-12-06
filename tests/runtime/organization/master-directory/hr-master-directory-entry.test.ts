@@ -521,32 +521,41 @@ it('stops before reading appointments when two visible institutions use the same
   } finally {f.wrapper.unmount()}
 })
 
-class HrMissingRelationRowsBackend extends ApiBackend {
-  omitRows = true
+type HrRelationPageFault = 'empty' | 'partial' | 'past-end'
 
-  constructor(private readonly relationModel: string) {super()}
+class HrRelationPageBackend extends ApiBackend {
+  faultEnabled = true
+
+  constructor(private readonly relationModel: string, private readonly fault: HrRelationPageFault) {super()}
 
   protected override async executeRequest(request: RequestConfig): Promise<HttpResponse<unknown>> {
     const response = await super.executeRequest(request)
-    if (!this.omitRows || !isRecord(request.data)) return response
+    if (!this.faultEnabled || !isRecord(request.data)) return response
     const tables = request.data['Table'], first = Array.isArray(tables) ? tables[0] : undefined
     if (!isRecord(first) || first['Name'] !== this.relationModel) return response
+    const paging = request.data['PageParam']
+    if (this.fault === 'past-end' && (!isRecord(paging) || paging['index'] !== 2)) return response
     const envelope = response.data, result = isRecord(envelope) ? envelope['Result'] : undefined
     const page = isRecord(result) ? result['data'] : undefined
     if (!isRecord(envelope) || !isRecord(result) || !isRecord(page) || typeof page['Count'] !== 'number' || page['Count'] < 1) {
       throw Error('Expected a populated relationship response')
     }
-    return {...response, data: {...envelope, Result: {...result, data: {...page, Items: []}}}}
+    const faultyPage = this.fault === 'empty' ? {...page, Items: []}
+      : {...page, Count: this.fault === 'partial' ? page['Count'] + 1 : 20}
+    return {...response, data: {...envelope, Result: {...result, data: faultyPage}}}
   }
 }
 
-it.each([
+const hrRelationshipEntries = [
   {view: '适用岗位', mode: 'positions', expected: '机构专属岗'},
   {view: '任职登记', mode: 'department', expected: '合同复核'},
   {view: '任职登记', mode: 'personnel', expected: '核验后恢复的岗位'},
-] as const)('preserves the original detail and rejects incomplete relationship page $mode', async ({view, mode, expected}) => {
+] as const
+
+it.each(hrRelationshipEntries.flatMap(entry => (['empty', 'partial'] as const).map(fault => ({...entry, fault}))))(
+  'preserves the original detail and rejects incomplete relationship page $mode ($fault)', async ({view, mode, expected, fault}) => {
   const relation = mode === 'positions' ? jobs.model : departmentRosterModel
-  const http = new HrMissingRelationRowsBackend(relation)
+    const http = new HrRelationPageBackend(relation, fault)
   const f = await open(http)
   try {
     const personnel = mode === 'personnel'
@@ -563,12 +572,42 @@ it.each([
     expect(departmentDialog()?.textContent).toContain(key)
     expect(departmentDialog()?.textContent).not.toContain(expected)
 
-    http.omitRows = false
+      http.faultEnabled = false
     read()
     await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(expected))
     const requests = http.reads.filter(record => record.table === relation)
     expect(requests).toHaveLength(2)
     expect(requests[1]?.data).toEqual(requests[0]?.data)
+    expect(http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+  },
+)
+
+it('rejects relationship rows beyond the reported last page and retries the original department query', async () => {
+  const http = new HrRelationPageBackend(departmentRosterModel, 'past-end')
+  const f = await open(http)
+  try {
+    for (let index = 1; index <= 20; index++) {
+      http.records[departmentRosterModel]?.push({rowid: `DJ-BOUNDARY-${index}`, DepID: 'D-101', DepName: '经营中心',
+        UserName: `同机构人员 ${index}`, JobName: `分页登记 ${index}`, lingma_sys_is_delete: 0})
+    }
+    await f.navigate(departments)
+    await openRowDetail(f.wrapper, '经营中心')
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-KEY-1'))
+    openDepartmentRoster()
+    await vi.waitFor(() => expect(departmentDialog()?.querySelector('button.btn-next')).not.toBeNull())
+    departmentDialog()?.querySelector<HTMLButtonElement>('button.btn-next')?.click()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('无法确认任职登记的分页结果'))
+    expect(departmentDialog()?.textContent).toContain('D-KEY-1')
+    expect(departmentDialog()?.querySelector('button.btn-next')).toBeNull()
+
+    http.faultEnabled = false
+    openDepartmentRoster()
+    await vi.waitFor(() => expect(departmentDialog()?.querySelector('button.btn-prev')).not.toBeNull())
+    const requests = http.reads.filter(read => read.table === departmentRosterModel)
+    expect(requests).toHaveLength(3)
+    expect(requests[1]?.data).toMatchObject({PageParam: {index: 2, size: 20}})
+    expect(requests[2]?.data).toEqual(requests[1]?.data)
     expect(http.saves).toHaveLength(0)
   } finally {f.wrapper.unmount()}
 })

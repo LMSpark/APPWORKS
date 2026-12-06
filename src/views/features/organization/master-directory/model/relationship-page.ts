@@ -17,15 +17,16 @@ type RelationPageCheck = Readonly<{
   invalidRowMessage: string
 }>
 
-/** 原范围内声明有记录的空页属于不完整结果，越界页允许按返回的总数恢复。 */
+/** 按本次页码与可见总数核对返回条数，确认越界的空页允许恢复。 */
 export function assertMasterDataRelationPage(input: RelationPageCheck): void {
   const {view, result, title, primaryKey, scopeFields, matchesScope, invalidRowMessage} = input
   const {rows, total, countReported, nextPageAvailable} = result
   const firstRowOffset = (view.page - 1) * view.pageSize
-  const emptyPageUnconfirmed = rows.length === 0 && (countReported === true
-    ? total > firstRowOffset || nextPageAvailable === true
-    : nextPageAvailable !== false)
-  if ((countReported === true && total < rows.length) || emptyPageUnconfirmed) {
+  const expectedRows = Math.min(view.pageSize, Math.max(0, total - firstRowOffset))
+  const invalidPage = countReported === true
+    ? rows.length !== expectedRows || (rows.length === 0 && nextPageAvailable === true)
+    : rows.length === 0 && nextPageAvailable !== false
+  if (invalidPage) {
     throw Error(`无法确认${title}的分页结果`)
   }
 

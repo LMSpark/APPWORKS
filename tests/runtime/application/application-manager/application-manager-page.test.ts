@@ -875,6 +875,63 @@ describe('application manager restored with standard components and formal DataV
     expect(http.saves).toHaveLength(0)
   })
 
+  it('checks whether the application became the enterprise default while confirming its replacement owner', async () => {
+    const {wrapper, view, dataSet} = await open()
+    rowButtonFor(wrapper, 'needle description', '编辑').click()
+    await settle()
+    const form = view('Base_AppSystemList', 'form'), owner = view('Base_MainBody_RoleUser')
+    form.updateEditingValue('APP-1', 'AppType', '6')
+    owner.updateEditingValue('OWNER-1', 'UserIdField', 'USER-2')
+    http.amendReadResult = table => {
+      if (table === 'Base_MainBody_RoleUser') defaultApp.id = 'APP-1'
+    }
+
+    await click('保存')
+
+    expect(bodyText()).toContain('请先清除或改设企业默认项目')
+    expect(defaultApp.checkExit).toHaveBeenCalledExactlyOnceWith('APP-1')
+    expect(http.saves).toHaveLength(0)
+    expect(dataSet().saveJournal.batchId).toBeNull()
+    expect(form.getEditingRow('APP-1')?.['AppType']).toBe('6')
+    expect(owner.getEditingRow('OWNER-1')?.['UserIdField']).toBe('USER-2')
+  })
+
+  it.each([true, false])('holds the stopped status and a newer owner edit made while reading the default (had owner edit: %s)', async hadOwnerEdit => {
+    const {wrapper, view, dataSet} = await open()
+    rowButtonFor(wrapper, 'needle description', '编辑').click()
+    await settle()
+    const form = view('Base_AppSystemList', 'form'), owner = view('Base_MainBody_RoleUser')
+    form.updateEditingValue('APP-1', 'AppType', '6')
+    if (hadOwnerEdit) owner.updateEditingValue('OWNER-1', 'UserIdField', 'USER-2')
+    defaultApp.checkExit.mockImplementationOnce(async () => {
+      owner.updateEditingValue('OWNER-1', 'UserIdField', 'USER-3')
+    })
+
+    await click('保存')
+
+    expect(bodyText()).toContain('本次负责人选择已变化，请核对后再保存')
+    expect(http.saves).toHaveLength(0)
+    expect(dataSet().saveJournal.batchId).toBeNull()
+    expect(form.getEditingRow('APP-1')?.['AppType']).toBe('6')
+    expect(owner.getEditingRow('OWNER-1')?.['UserIdField']).toBe('USER-3')
+  })
+
+  it('confirms both the stopped status and replacement owner after both current reads pass', async () => {
+    const {wrapper, view} = await open()
+    rowButtonFor(wrapper, 'needle description', '编辑').click()
+    await settle()
+    view('Base_AppSystemList', 'form').updateEditingValue('APP-1', 'AppType', '6')
+    view('Base_MainBody_RoleUser').updateEditingValue('OWNER-1', 'UserIdField', 'USER-2')
+
+    await click('保存')
+
+    expect(defaultApp.checkExit).toHaveBeenCalledExactlyOnceWith('APP-1')
+    expect(http.saves).toHaveLength(2)
+    expect(http.saves.find(save => save.table === 'Base_AppSystemList')?.changed).toEqual([{rowid: 'APP-1', AppType: '6'}])
+    expect(http.saves.find(save => save.table === 'Base_MainBody_RoleUser')?.changed).toEqual([{rowid: 'OWNER-1', UserIdField: 'USER-2'}])
+    expect(pageUi.showMessage).toHaveBeenCalledWith('保存成功', 'success')
+  })
+
   it('still saves other fields of an already stopped application with a legacy default reference', async () => {
     defaultApp.id = 'APP-1'
     const prior = http.records['Base_AppSystemList']?.find(row => row['rowid'] === 'APP-1')

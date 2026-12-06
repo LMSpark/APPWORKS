@@ -106,7 +106,7 @@ const verify = () => guarded(async () => {
   }
   if (!session.isCurrent(page)) return
   if (outcome.settlement === 'unknown') {
-    const detail = outcome.journal.originalError?.message
+    const detail = outcome.verificationError?.message ?? outcome.journal.originalError?.message
     throw new Error(`原保存结果仍未确认${detail ? `：${detail}` : ''}；${UNCONFIRMED_HINT}`)
   }
   if (outcome.settlement === 'pending') {

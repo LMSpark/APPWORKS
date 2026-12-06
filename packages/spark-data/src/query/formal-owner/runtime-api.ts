@@ -613,6 +613,8 @@ export class DataSpaceRuntimeApi {
       return pending
     }
     const originalPending = pendingFor()
+    const requiresOriginalReceipt = (pending: DataSpaceRuntimeUnconfirmed | undefined) => verifyOnly
+      || pending?.captures.some(change => change.tableConfig?.crudConfig?.requireOriginalReceipt === true) === true
     if (verifyOnly && !originalPending) throw new Error('SPARK_SAVE_RECOVERY: 原待核验批次已失效')
     const keys = [...new Set(changes.map(change => this.resourceKey(scope, change.identity)))].sort()
     changes.forEach(change => this.assertContextOwner(scope, change))
@@ -629,7 +631,9 @@ export class DataSpaceRuntimeApi {
       changes.forEach(change => this.assertContextOwner(scope, change))
       assertDispatchCurrent?.()
       const pending = pendingFor()
-      if (verifyOnly && originalPending !== pending) throw new Error('SPARK_SAVE_RECOVERY: 原待核验批次已变化')
+      if (requiresOriginalReceipt(originalPending) && originalPending !== pending) {
+        throw new Error('SPARK_SAVE_RECOVERY: 原待核验批次已变化')
+      }
       if (!pending) this.assertNoOtherPendingSave(scope, changes)
       this.invalidateQueryCache()
       let receipts: DataSpaceRuntimeSaveResult
@@ -649,7 +653,9 @@ export class DataSpaceRuntimeApi {
             throw new Error(`SPARK_SAVE_UNVERIFIABLE: 原提交精确回读未能确认: ${
               cause instanceof Error ? cause.message : String(cause)}`, {cause})
           }
-          if (verifyOnly) throw new Error('SPARK_SAVE_RECOVERY_OUTCOME_REQUIRED: 已按原键回读，仍缺少原请求终态')
+          if (requiresOriginalReceipt(pending)) {
+            throw new Error('SPARK_SAVE_RECOVERY_OUTCOME_REQUIRED: 已按原键回读，仍缺少原请求终态')
+          }
           for (const [index, receipt] of receipts.entries()) {
             const change = changes[index]
             if (change === undefined) throw new Error('SPARK_SAVE_RECOVERY: 缺少原保存目标')

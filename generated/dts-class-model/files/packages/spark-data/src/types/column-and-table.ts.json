@@ -2520,6 +2520,9 @@
             false,
             true
           ]
+        },
+        "requireOriginalReceipt": {
+          "const": true
         }
       },
       "additionalProperties": false,
@@ -2544,7 +2547,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T16:54:05.661Z",
+  "generatedAt": "2026-12-06T09:26:48.469Z",
   "models": {
     "ColumnType": {
       "name": "ColumnType",
@@ -3410,7 +3413,7 @@
       "jsdoc": "CRUD 通用运行策略配置。\n语义：描述\"调用端点时应用什么策略\"。\n这里定义超时、重试、数据校验，以及请求/响应转换等运行期策略，不负责声明端点映射。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "{\n    /** 请求超时（毫秒） */\n    timeout?: number;\n    /** 重试次数 */\n    retryCount?: number;\n    /** 是否校验数据 */\n    validateData?: boolean;\n    /** 请求数据转换函数 */\n    transformRequest?: (data: unknown) => unknown;\n    /** 响应数据转换函数 */\n    transformResponse?: (data: unknown, request: unknown) => unknown;\n}",
+        "declarationTypeText": "{\n    /** 请求超时（毫秒） */\n    timeout?: number;\n    /** 重试次数 */\n    retryCount?: number;\n    /** 是否校验数据 */\n    validateData?: boolean;\n    /** 原查询保存回执未知时，必须核验原请求终态才能结算；当前行读回仅用于诊断。 */\n    requireOriginalReceipt?: true;\n    /** 请求数据转换函数 */\n    transformRequest?: (data: unknown) => unknown;\n    /** 响应数据转换函数 */\n    transformResponse?: (data: unknown, request: unknown) => unknown;\n}",
         "members": {
           "attributes": [
             {
@@ -3428,6 +3431,12 @@
             {
               "name": "validateData",
               "jsdoc": "是否校验数据",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "requireOriginalReceipt",
+              "jsdoc": "原查询保存回执未知时，必须核验原请求终态才能结算；当前行读回仅用于诊断。",
               "readable": true,
               "writable": false
             }

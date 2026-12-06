@@ -25,7 +25,7 @@ export class FormalTableRequestConfig {
     }
     let timeout: number | undefined
     if (table?.crudConfig !== undefined) {
-      const policy = this.object(table.crudConfig, ['timeout', 'retryCount', 'validateData'], `${path}.crudConfig`)
+      const policy = this.object(table.crudConfig, ['timeout', 'retryCount', 'validateData', 'requireOriginalReceipt'], `${path}.crudConfig`)
       if ('timeout' in policy) {
         if (typeof policy['timeout'] !== 'number' || !Number.isSafeInteger(policy['timeout']) || policy['timeout'] <= 0) {
           throw new Error(`SPARK_SAVE_CONFIG: ${path}.crudConfig.timeout 必须是正安全整数`)
@@ -34,6 +34,9 @@ export class FormalTableRequestConfig {
       }
       if ('retryCount' in policy && policy['retryCount'] !== 0) throw new Error(`SPARK_SAVE_CONFIG: ${path}.crudConfig 正式保存不支持自动重试`)
       if ('validateData' in policy && policy['validateData'] !== true) throw new Error(`SPARK_SAVE_CONFIG: ${path}.crudConfig 正式保存不能关闭校验`)
+      if ('requireOriginalReceipt' in policy && policy['requireOriginalReceipt'] !== true) {
+        throw new Error(`SPARK_SAVE_CONFIG: ${path}.crudConfig.requireOriginalReceipt 必须是 true`)
+      }
     }
     return new FormalTableRequestConfig(endpoints, timeout)
   }

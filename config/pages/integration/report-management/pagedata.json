@@ -5,6 +5,7 @@
   "tables": {
     "Base_ReportInfo": {
       "modelBinding": {"modelId": "5203f1d7-ed44-4a1a-a388-02d84793f5ee", "modelName": "Base_ReportInfo"},
+      "crudConfig": {"requireOriginalReceipt": true},
       "views": {"default": {
         "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged",
         "page": 1, "pageSize": 10,
@@ -15,6 +16,7 @@
     },
     "Base_Report": {
       "modelBinding": {"modelId": "8d92797f-31aa-49f4-b6e3-fdbfa67ab038", "modelName": "Base_Report"},
+      "crudConfig": {"requireOriginalReceipt": true},
       "views": {
         "default": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "pageSize": 500,

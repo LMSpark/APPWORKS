@@ -242,8 +242,10 @@ export class QuerySaveDispatchDelegate {
       for (const [batchIndex, batch] of batches.entries()) {
         const executor=batch[0]?.executor
         if(!executor)throw new Error('DATA_VIEW_SAVE_OWNER: 实际派发批次缺少原owner')
-        const save = resolution?.requireOriginalReceipt ? executor.verifyPendingSave : executor.save
-        if (resolution?.requireOriginalReceipt && !save) throw new Error('DATA_VIEW_SAVE_RECOVERY: 原来源缺少只读回执核验能力')
+        const requireOriginalReceipt = recovering && (resolution?.requireOriginalReceipt === true
+          || batch.some(({capture}) => capture.tableConfig?.crudConfig?.requireOriginalReceipt === true))
+        const save = requireOriginalReceipt ? executor.verifyPendingSave : executor.save
+        if (requireOriginalReceipt && !save) throw new Error('DATA_VIEW_SAVE_RECOVERY: 原来源缺少只读回执核验能力')
         if (save === undefined) throw new Error('DATA_VIEW_SAVE_OWNER: 保存需要原查询 owner')
           if(!recovering)checkDomain?.(batch)
           for (const {view, capture} of batch) {

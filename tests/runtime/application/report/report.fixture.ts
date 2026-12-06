@@ -3,6 +3,7 @@ import {PageRuntime, ScenarioViewConfig, type PageTool} from '@spark-appworks/sp
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
 import {ApiBackend} from '../../page/api-provider/api-provider.fixture'
 import {buildFormalModels} from '../../page/structured-config/catalog/structured-config-catalog.fixture'
+import reportScenario from '../../../../config/pages/integration/report-management/pagedata.json'
 
 const fields = {
   Base_ReportInfo: ['rowid', 'RptName', 'modid', 'modname', 'RptDesc', 'version_id', 'version_dataid', 'CreateTime', 'createuser', 'useStatus'],
@@ -14,6 +15,10 @@ const fields = {
 }
 
 const sharedReportOwners = new WeakMap<ApiBackend, DataSpaceRuntimeApi>()
+const reportPolicies = new Map([
+  ['Base_ReportInfo', reportScenario.tables.Base_ReportInfo.crudConfig],
+  ['Base_Report', reportScenario.tables.Base_Report.crudConfig],
+])
 
 function createReportBackend() {
   const http = new ApiBackend()
@@ -31,6 +36,7 @@ export async function createReportRuntime(scenario: string, http = createReportB
     queryConfig: {fields: ['rowid', 'UserName'], allPages: true, autoQuery: false}}
   const tables = Object.fromEntries(Object.entries(fields).map(([name, names]) => [name, {
     modelBinding: {modelId: `${name}-model`, modelName: name},
+    ...(reportPolicies.has(name) ? {crudConfig: reportPolicies.get(name)} : {}),
     views: name === 'Base_UserInfo' ? {default: creatorView, versionCreators: creatorView} : {default: {commitMode: 'staged', valueField: 'rowid',
       ...(name === 'Base_AppSystemList' ? {labelField: 'AppDesc'} : {}),
       queryConfig: {fields: names, allPages: true, ...(name === 'Base_ReportInfo' ? {autoQuery: false} : {})}},

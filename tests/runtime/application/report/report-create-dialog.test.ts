@@ -116,7 +116,7 @@ describe('报表新增的双记录提交', () => {
     expect(f.http.saves).toHaveLength(0)
   })
 
-  it('回执中断后不能取消，核验原批次不会重发新增', async () => {
+  it('回执中断后即使双记录可读也保持原批次待核验，且不会重发新增', async () => {
     const f = await open()
     f.http.beforeSave = vi.fn()
     f.http.failAfterWrite = true
@@ -137,10 +137,10 @@ describe('报表新增的双记录提交', () => {
     const save = vi.spyOn(f.dataSet, 'saveChanges')
     await f.click('核验原保存结果')
     expect(save).not.toHaveBeenCalled()
-    expect(document.body.textContent).not.toContain('SPARK_SAVE_UNVERIFIABLE')
+    expect(document.body.textContent).toContain('仍缺少原请求终态')
     expect(f.closed).not.toHaveBeenCalled()
-    expect(f.info.hasUnconfirmedSave).toBe(false)
-    expect(f.report.hasUnconfirmedSave).toBe(false)
+    expect(f.info.hasUnconfirmedSave).toBe(true)
+    expect(f.report.hasUnconfirmedSave).toBe(true)
     expect(f.report.getEditingPatch('V')).toMatchObject({Version: '核验前的新版本名'})
     const persisted = await readPersistedReport(scenario, f.http)
     expect(f.http.saves).toHaveLength(2)

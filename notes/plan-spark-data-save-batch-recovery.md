@@ -2,6 +2,16 @@
 
 # SPARK Data 保存批次归属与原结果恢复
 
+## 2026-12-06 第 15 包报表原提交终态
+
+状态 `implementing`。基线为远端 main `e0e4cbad79f70d7369719e50164d633220d249ea`，改前类型检查通过。当前登录人从应用的报表目录操作正式报表头及版本。新增、编辑、删除、启用和模型绑定冻结原视图、原行键及原批次。两个 DataTable 统一声明核验策略，报表目录、双记录新增及标准记录组件复用 SPARK Data 原 owner。普通保存继续消费服务正式回执。丢回执后只有原请求终态可结算，按键读到匹配行只用于定位和诊断，整批保持待核验、后续编辑保留、数据库零重发。既有明确拒绝、后置回读和不同模型配置保留原行为。
+
+从挂载目录及表单复现匹配行被结算，回归确认、拒绝、未知、读回故障及独立重开。覆盖 SPARK Data、相邻报表调用、ClassModel、根门禁和构建。用领码科技会话核正式入口，业务样本由本地夹具提供。服务端原请求终态、真实写入和独立实服回读按正式合同另行核定。
+
+- 四项挂载反例均在改前复现。改后报表、应用管理与标准编辑 6 套 193 项、SPARK Data 67 套 1,672 项通过。删除核验捕获两个模型的原行键，只发两次只读查询。普通确认、明确拒绝、部分记录生效、后续编辑、独立实例重开与异实例拒绝接管均有回归。 [改前](../artifacts/.responsibility-layout-implementation/f-report-original-receipts-release/baseline-report-receipt-red.log) · [合并烟测](../artifacts/.responsibility-layout-implementation/f-report-original-receipts-release/candidate-report-combined.log) · [原键专项](../artifacts/.responsibility-layout-implementation/f-report-original-receipts-release/candidate-report-exact-keys.log)
+- ClassModel 正式重新生成，核对 CRUD 配置字段及说明，52 项检查通过。首次门禁检出消费者台账滞后，正式生成后根门禁通过。生产构建及 208 份文档核验通过。构建保留依赖纯标注位置及模块拆包告警。 [数据层](../artifacts/.responsibility-layout-implementation/f-report-original-receipts-release/candidate-report-data.log) · [工程门禁](../artifacts/.responsibility-layout-implementation/f-report-original-receipts-release/candidate-report-verify.log) · [构建](../artifacts/.responsibility-layout-implementation/f-report-original-receipts-release/candidate-report-build.log)
+- 领码科技在 Edge 两次独立登录，从正式菜单进入报表。报表头编辑及历史版本编辑各用隔离样本验证一次保存断线。两次均只读原键一次并看到匹配行，页面保留待核验，保存只有原派发。实服报表业务行读取和写入均为零。服务端仍需提供按原请求标识查询终态的合同，方可验收确认落库、明确未生效和独立实服重开。 [浏览器凭证](../artifacts/.responsibility-layout-implementation/f-report-original-receipts-release/report-receipt-browser-1796549817169.json) · [远端交付](../artifacts/.responsibility-layout-implementation/f-report-original-receipts-release/remote-delivery.json)
+
 第 02 包应用管理、第 06 包字典、第 15 包报表、第 19 包脱敏及第 20 包工具文件都使用公开保存入口。修订落在 `DataSet` 的批次编排与 `DataView` 的原派发边界。先完成公共批次和捕获身份，随后接回正式消费者。部署端权威结果、精确回读与原实例失效后的恢复条件继续按各资源核定。 [公共证据和现有对照](archive/ledger/ledger-history-part-02.md#save-batch-selection-dispatch-20261125)
 
 ## 当前证据

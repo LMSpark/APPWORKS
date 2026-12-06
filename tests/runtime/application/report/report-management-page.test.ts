@@ -217,18 +217,18 @@ describe('报表系统页的新增生命周期', () => {
       await f.click('核验原保存结果')
       expect(save).not.toHaveBeenCalled()
       expect(verify).toHaveBeenCalledExactlyOnceWith({batchId, receiptViews: [f.info, f.report], readbackViews: []})
-      expect(document.body.textContent).not.toContain('SPARK_SAVE_UNVERIFIABLE')
-      expect(f.info.hasUnconfirmedSave).toBe(false)
-      expect(f.report.hasUnconfirmedSave).toBe(false)
+      expect(document.body.textContent).toContain('仍缺少原请求终态')
+      expect(f.info.hasUnconfirmedSave).toBe(true)
+      expect(f.report.hasUnconfirmedSave).toBe(true)
     }
-    await vi.waitFor(() => expect(f.instance.isDirty).toBe(false))
+    await vi.waitFor(() => expect(f.instance.isDirty).toBe(lost))
     const persisted = await readPersistedReport(scenario, f.http)
     expect(persisted.info.rows).toMatchObject([{rowid: id, RptName: '测试报表', modid: 'APP'}])
     expect(persisted.versions.rows).toMatchObject([{rowid: persisted.info.rows[0]?.['version_id'], RptID: id}])
     expect(f.http.beforeSave).toHaveBeenCalledOnce()
     expect(f.http.saves).toHaveLength(2)
     await f.router.push('/clean')
-    expect(f.router.currentRoute.value.path).toBe('/clean')
+    expect(f.router.currentRoute.value.path).toBe(lost ? '/report' : '/clean')
   })
 
   it('用户明确放弃部分结果核验后，目录保留原目标与非回滚提示', async () => {
@@ -338,22 +338,58 @@ describe('报表多记录修改的失败收敛', () => {
     await f.click('新增')
     expect(f.info.dirtyTracking.hasPendingChanges()).toBe(true)
     await f.click('核验原保存结果')
-    expect(document.body.textContent).not.toContain('SPARK_SAVE_UNVERIFIABLE')
-    expect(f.instance.isDirty).toBe(false)
-    expect(f.info.hasUnconfirmedSave).toBe(false)
-    expect(f.info.dirtyTracking.pendingDeleteIds).toEqual(new Set())
+    expect(f.wrapper.text()).toContain('仍缺少原请求终态')
+    expect(f.instance.isDirty).toBe(true)
+    expect(f.info.hasUnconfirmedSave).toBe(true)
+    expect(f.info.dirtyTracking.pendingDeleteIds).toEqual(new Set(['R1']))
     const versions = f.runtime.resolveView(`${scenario}@Base_Report@byReport`)!
-    expect(versions.hasUnconfirmedSave).toBe(false)
-    expect(versions.dirtyTracking.pendingDeleteIds).toEqual(new Set())
+    expect(versions.hasUnconfirmedSave).toBe(true)
+    expect(versions.dirtyTracking.pendingDeleteIds).toEqual(new Set(['V1', 'V2']))
     const persisted = await readPersistedReport(scenario, f.http)
     expect(f.http.beforeSave).toHaveBeenCalledOnce()
     expect(f.http.saves).toHaveLength(2)
     expect(persisted.info).toMatchObject({rows: [], total: 0})
     expect(persisted.versions).toMatchObject({rows: [], total: 0})
-    expect(f.info.rows).toHaveLength(0)
   })
 
-  it('keeps the original report receipt visible when the directory readback fails', async () => {
+  it.each(['报表头', '历史版本'] as const)('%s标准编辑在匹配行可读后仍待核验', async source => {
+    const f = await open()
+    await seed(f)
+    f.http.failAfterWrite = true
+    let view = f.info
+    if (source === '报表头') {
+      await rowAction(f, '编辑', infoRow(f))
+      const field = f.wrapper.findAllComponents(FieldTextarea).find(item => item.props('field') === 'RptDesc')
+      if (!field) throw new Error('缺少报表描述')
+      await field.get('textarea').setValue('报表描述已修改')
+    } else {
+      await rowAction(f, '历史版本', infoRow(f))
+      const versions = f.runtime.resolveView(`${scenario}@Base_Report@byReport`)
+      if (!versions) throw new Error('缺少版本视图')
+      view = versions
+      await vi.waitFor(() => expect(versions.rows).toHaveLength(2))
+      const original = versions.rows.find(row => row['rowid'] === 'V2')
+      if (!original) throw new Error('缺少原版本')
+      await rowAction(f, '编辑', original, 1)
+      const editor = f.wrapper.findAllComponents(RendererDialog).find(item => item.props('title') === '编辑版本')
+      if (!editor) throw new Error('缺少版本编辑表单')
+      await editor.getComponent(FieldText).get('input').setValue('版本名称已修改')
+    }
+    await f.click('确定')
+    await vi.waitFor(() => expect(view.hasUnconfirmedSave).toBe(true))
+    await f.click('核验原保存结果')
+    expect(document.body.textContent).toContain('仍缺少原请求终态')
+    expect(view.hasUnconfirmedSave).toBe(true)
+    expect(f.http.saves).toHaveLength(1)
+    const reopened = await readPersistedReport(scenario, f.http)
+    if (source === '报表头') {
+      expect(reopened.info.rows).toMatchObject([{rowid: 'R1', RptDesc: '报表描述已修改'}])
+    } else {
+      expect(reopened.versions.rows).toContainEqual(expect.objectContaining({rowid: 'V2', Version: '版本名称已修改'}))
+    }
+  })
+
+  it('删除只核原键，原回执待定时不刷新目录', async () => {
     const f = await open()
     await seed(f)
     f.http.failAfterWrite = true
@@ -364,24 +400,24 @@ describe('报表多记录修改的失败收敛', () => {
     const dataSet = f.info.dataSet
     if (!dataSet) throw new Error('Missing original report DataSet')
     const before = dataSet.saveJournal.batchId
-    let directoryReads = 0
-    f.http.beforeDefinitionRead = async table => {
-      if (table === 'Base_ReportInfo' && !f.info.hasUnconfirmedSave) {
-        directoryReads++
-        throw new Error('报表目录来源暂不可用')
-      }
-    }
-    try {
-      await f.click('核验原保存结果')
-      await vi.waitFor(() => expect(f.wrapper.text()).toContain('原保存结果已确认'))
-      expect(dataSet.saveJournal).toMatchObject({batchId: before, completed: true})
-      expect(f.info.hasUnconfirmedSave).toBe(false)
-      expect(f.http.beforeSave).toHaveBeenCalledOnce()
-      expect(f.http.saves).toHaveLength(2)
-      expect(f.wrapper.text()).toContain('目录回读失败')
-      expect(f.wrapper.text()).toContain('报表目录来源暂不可用')
-      expect(directoryReads).toBe(1)
-    } finally {delete f.http.beforeDefinitionRead}
+    const readsBefore = f.http.reads.length
+    await f.click('核验原保存结果')
+    expect(f.wrapper.text()).toContain('仍缺少原请求终态')
+    expect(dataSet.saveJournal).toMatchObject({batchId: before, completed: false})
+    expect(f.info.hasUnconfirmedSave).toBe(true)
+    expect(f.http.beforeSave).toHaveBeenCalledOnce()
+    expect(f.http.saves).toHaveLength(2)
+    const reads = f.http.reads.slice(readsBefore)
+    expect(reads).toHaveLength(2)
+    expect(reads).toEqual(expect.arrayContaining([
+      expect.objectContaining({table: 'Base_ReportInfo', data: expect.objectContaining({Table: [
+        expect.objectContaining({Filter: expect.objectContaining({Field: 'rowid', ValueFun: {Type: 'GetConstValue', Value: ['R1']}})}),
+      ]})}),
+      expect.objectContaining({table: 'Base_Report', data: expect.objectContaining({Table: [
+        expect.objectContaining({Filter: expect.objectContaining({Field: 'rowid',
+          ValueFun: {Type: 'GetConstValue', Value: expect.arrayContaining(['V1', 'V2'])}})}),
+      ]})}),
+    ]))
     const reopened = await readPersistedReport(scenario, f.http)
     expect(reopened.info.rows).toHaveLength(0)
     expect(reopened.versions.rows).toHaveLength(0)
@@ -709,10 +745,10 @@ describe('报表多记录修改的失败收敛', () => {
     expect(document.body.textContent).toContain('结果未确认')
     f.info.updateEditingValue('R1', 'RptDesc', '稍后补充的说明')
     await f.click('核验原保存结果')
-    expect(document.body.textContent).not.toContain('SPARK_SAVE_UNVERIFIABLE')
+    expect(document.body.textContent).toContain('仍缺少原请求终态')
     expect(f.instance.isDirty).toBe(true)
-    expect(f.info.hasUnconfirmedSave).toBe(false)
-    expect(versions.hasUnconfirmedSave).toBe(false)
+    expect(f.info.hasUnconfirmedSave).toBe(true)
+    expect(versions.hasUnconfirmedSave).toBe(true)
     expect(f.info.getEditingPatch('R1')).toMatchObject({RptDesc: '稍后补充的说明'})
     const persisted = await readPersistedReport(scenario, f.http)
     expect(f.http.saves).toHaveLength(saves)
@@ -782,17 +818,17 @@ describe('报表多记录修改的失败收敛', () => {
     expect(f.http.saves).toHaveLength(saves)
     await f.click('取消')
     await f.click('核验原保存结果')
-    expect(document.body.textContent).not.toContain('SPARK_SAVE_UNVERIFIABLE')
-    expect(f.instance.isDirty).toBe(false)
-    expect(f.info.hasUnconfirmedSave).toBe(false)
-    expect(f.report.hasUnconfirmedSave).toBe(false)
+    expect(document.body.textContent).toContain('仍缺少原请求终态')
+    expect(f.instance.isDirty).toBe(true)
+    expect(f.info.hasUnconfirmedSave).toBe(true)
+    expect(f.report.hasUnconfirmedSave).toBe(true)
     const persisted = await readPersistedReport(scenario, f.http)
     expect(f.http.saves).toHaveLength(saves)
     expect(persisted.info.rows).toMatchObject([{rowid: 'R1', version_dataid: 'D2'}])
     expect(persisted.versions.rows.find(row => row['rowid'] === 'V1')?.['DataFormID']).toBe('D2')
   })
 
-  it('模型对话框派发后核验清除未知时保留同一行后续编辑', async () => {
+  it('模型对话框派发后直接核验仍保留原待定批次及同一行后续编辑', async () => {
     const f = await open()
     await seed(f)
     await rowAction(f, '模型', infoRow(f))
@@ -824,8 +860,8 @@ describe('报表多记录修改的失败收敛', () => {
       f.info.updateEditingValue('R1', 'RptDesc', '保存后补充的说明')
       release?.()
       await vi.waitFor(() => expect(document.body.textContent).toContain('绑定模型失败'))
-      expect(f.info.hasUnconfirmedSave).toBe(false)
-      expect(f.report.hasUnconfirmedSave).toBe(false)
+      expect(f.info.hasUnconfirmedSave).toBe(true)
+      expect(f.report.hasUnconfirmedSave).toBe(true)
       expect(f.info.getEditingPatch('R1')).toMatchObject({RptDesc: '保存后补充的说明'})
       expect(f.http.saves).toHaveLength(2)
       const persisted = await readPersistedReport(scenario, f.http)
@@ -881,7 +917,7 @@ it('keeps the original report receipt in its own runtime when the same record is
     const batchId = first.dataSet.saveJournal.batchId
     if (!batchId) throw new Error('Missing original report save batch')
     await expect(first.dataSet.verifySaveJournalAndRead({batchId, receiptViews: [first.info], readbackViews: []}))
-      .resolves.toMatchObject({settlement: 'confirmed', journal: {batchId, completed: true}})
+      .resolves.toMatchObject({settlement: 'unknown', journal: {batchId, completed: false}})
     expect(http.reads).toHaveLength(readsBefore + 1)
     expect(http.saves).toHaveLength(1)
     const reopened = await readPersistedReport(scenario, http)

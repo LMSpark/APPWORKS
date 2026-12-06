@@ -38,6 +38,7 @@ describe('FormalTableRequestConfig', () => {
     {api: {list: {url: '/api/list', body: {}}}},
     {crudConfig: {timeout: 0}}, {crudConfig: {timeout: 1.5}},
     {crudConfig: {retryCount: 1}}, {crudConfig: {validateData: false}},
+    {crudConfig: {requireOriginalReceipt: false}}, {crudConfig: {requireOriginalReceipt: 'true'}},
     {crudConfig: {transformRequest: () => ({})}},
   ])('rejects unsupported request configuration %j', input => {
     expect(() => FormalTableRequestConfig.parse(input)).toThrow('SPARK_SAVE_CONFIG')

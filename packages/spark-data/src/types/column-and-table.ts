@@ -469,6 +469,8 @@ export type CrudOperationConfig = {
   // ── 数据处理 ──
   /** 是否校验数据 */
   validateData?: boolean
+  /** 原查询保存回执未知时，必须核验原请求终态才能结算；当前行读回仅用于诊断。 */
+  requireOriginalReceipt?: true
   /** 请求数据转换函数 */
   transformRequest?: (data: unknown) => unknown
   /** 响应数据转换函数 */

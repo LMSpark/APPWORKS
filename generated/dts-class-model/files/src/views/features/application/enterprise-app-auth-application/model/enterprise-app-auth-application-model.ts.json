@@ -9,9 +9,415 @@
     "modulePath": "views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model",
     "jsdoc": "@module app:views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model\n职责：企业应用授权三页共用的正式场景身份、会话参数、申请时间呈现及单条记录提交。\n边界：只读取当前会话的企业简称与用户ID作为查询参数和操作人，不判断身份放行；提交只经所属DataSet按记录ID保存。",
     "jsdocSource": "leading-jsdoc",
-    "symbols": []
+    "symbols": [
+      "ConfirmedAppAuthSubmission",
+      "ConfirmedAppAuthDecision",
+      "ConfirmedAppAuthRequestUpdate"
+    ]
   },
-  "$defs": {},
-  "generatedAt": "2026-12-02T08:03:15.573Z",
-  "models": {}
+  "$defs": {
+    "ConfirmedAppAuthSubmission": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "ConfirmedAppAuthSubmission",
+      "properties": {
+        "appId": {
+          "type": "string"
+        },
+        "entShortName": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "relationId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "required": [
+        "appId",
+        "entShortName",
+        "userId"
+      ],
+      "additionalProperties": false
+    },
+    "ConfirmedAppAuthDecision": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "ConfirmedAppAuthDecision",
+      "properties": {
+        "appId": {
+          "type": "string"
+        },
+        "entShortName": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "relationId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "decision": {
+          "enum": [
+            "approve",
+            "reject"
+          ]
+        },
+        "targetEnterpriseId": {
+          "type": "string"
+        },
+        "targetEntShortName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "appId",
+        "entShortName",
+        "userId",
+        "relationId",
+        "decision",
+        "targetEnterpriseId",
+        "targetEntShortName"
+      ],
+      "additionalProperties": false
+    },
+    "ConfirmedAppAuthRequestUpdate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "ConfirmedAppAuthRequestUpdate",
+      "properties": {
+        "appId": {
+          "type": "string"
+        },
+        "entShortName": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "relationId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "requestUpdate": {
+          "enum": [
+            "CANCELLED",
+            "PENDING"
+          ]
+        }
+      },
+      "required": [
+        "appId",
+        "entShortName",
+        "userId",
+        "relationId",
+        "requestUpdate"
+      ],
+      "additionalProperties": false
+    },
+    "AppAuthRelationReadTarget": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "AppAuthRelationReadTarget",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "fields": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "fields"
+      ],
+      "additionalProperties": false
+    },
+    "AppAuthRelationQuery": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "AppAuthRelationQuery",
+      "properties": {
+        "queryContext": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        },
+        "target": {
+          "$ref": "#/$defs/AppAuthRelationReadTarget"
+        }
+      },
+      "required": [
+        "queryContext",
+        "target"
+      ],
+      "additionalProperties": false
+    },
+    "AppAuthRelationInspection": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "AppAuthRelationInspection",
+      "properties": {
+        "view": {
+          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+        },
+        "row": {
+          "$ref": "../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
+        },
+        "status": {
+          "type": "string"
+        },
+        "assertRow": {
+          "type": "object",
+          "title": "() => void"
+        }
+      },
+      "required": [
+        "view",
+        "row",
+        "status",
+        "assertRow"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-05T19:55:41.653Z",
+  "models": {
+    "ConfirmedAppAuthSubmission": {
+      "name": "ConfirmedAppAuthSubmission",
+      "jsdoc": "已确认的一次新增提交。关系键缺失时，由页面呈现已确认且无法精确读取。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    appId: string;\n    entShortName: string;\n    userId: string;\n    relationId?: string | number;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    appId: string;\n    entShortName: string;\n    userId: string;\n    relationId?: string | number;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "appId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "entShortName",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "userId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "relationId",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "ConfirmedAppAuthDecision": {
+      "name": "ConfirmedAppAuthDecision",
+      "jsdoc": "已收到原审核行的更新回执。查询范围为办理来源，目标企业继续按原值核对。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "ConfirmedAppAuthSubmission & Readonly<{\n    relationId: string | number;\n    decision: 'approve' | 'reject';\n    targetEnterpriseId: string;\n    targetEntShortName: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "intersection",
+            "typeText": "ConfirmedAppAuthSubmission",
+            "targetName": "ConfirmedAppAuthSubmission"
+          },
+          {
+            "kind": "intersection",
+            "typeText": "Readonly<{\n    relationId: string | number;\n    decision: 'approve' | 'reject';\n    targetEnterpriseId: string;\n    targetEntShortName: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "relationId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "decision",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "targetEnterpriseId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "targetEntShortName",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "ConfirmedAppAuthRequestUpdate": {
+      "name": "ConfirmedAppAuthRequestUpdate",
+      "jsdoc": "申请方更新原关系的已确认动作；当前关系状态由正式视图另读。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "ConfirmedAppAuthSubmission & Readonly<{\n    relationId: string | number;\n    requestUpdate: 'CANCELLED' | 'PENDING';\n}>",
+        "declarationRelations": [
+          {
+            "kind": "intersection",
+            "typeText": "ConfirmedAppAuthSubmission",
+            "targetName": "ConfirmedAppAuthSubmission"
+          },
+          {
+            "kind": "intersection",
+            "typeText": "Readonly<{\n    relationId: string | number;\n    requestUpdate: 'CANCELLED' | 'PENDING';\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "relationId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "requestUpdate",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "AppAuthRelationReadTarget": {
+      "name": "AppAuthRelationReadTarget",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    id: string | number;\n    fields: Readonly<Record<string, string>>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    id: string | number;\n    fields: Readonly<Record<string, string>>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "id",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "fields",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "AppAuthRelationQuery": {
+      "name": "AppAuthRelationQuery",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    queryContext: DataView['queryContext'];\n    target: AppAuthRelationReadTarget;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    queryContext: DataView['queryContext'];\n    target: AppAuthRelationReadTarget;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "queryContext",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "target",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "AppAuthRelationInspection": {
+      "name": "AppAuthRelationInspection",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    view: DataView;\n}> & ReturnType<typeof verifyAppAuthRelationRead>",
+        "declarationRelations": [
+          {
+            "kind": "intersection",
+            "typeText": "Readonly<{\n    view: DataView;\n}>",
+            "targetName": "Readonly"
+          },
+          {
+            "kind": "intersection",
+            "typeText": "ReturnType<typeof verifyAppAuthRelationRead>",
+            "targetName": "ReturnType"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "view",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
 }

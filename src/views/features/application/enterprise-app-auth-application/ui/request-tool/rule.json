@@ -33,6 +33,7 @@
             "showExpressionEditor": false,
             "showDataViewMeta": false,
             "children": [
+              {"type": "r-text", "props": {"field": "id", "label": "申请关系键", "placeholder": "输入申请关系键", "filterOp": "eq", "filterTrim": true, "width": 200}},
               {"type": "r-select", "props": {"field": "auth_status", "label": "状态", "placeholder": "全部状态", "clearable": true, "width": 160, "optionDataViewKey": "47DA54EA853C8780976D43CF2369B096@app_auth_status@default", "optionValueField": "val", "optionLabelField": "txt"}}
             ]
           },
@@ -40,6 +41,7 @@
             "wrap": false,
             "gap": 4,
             "children": [
+              {"type": "r-button", "props": {"dataViewKey": "47DA54EA853C8780976D43CF2369B096@enterprise_app_auth@default", "label": "查看当前结果", "link": true, "onClick": "openRequestResult"}},
               {"type": "r-button", "props": {"dataViewKey": "47DA54EA853C8780976D43CF2369B096@enterprise_app_auth@default", "label": "取消申请", "link": true, "buttonType": "danger", "onBeforeRender": "bindCancel", "onClick": "cancelRequest"}},
               {"type": "r-button", "props": {"dataViewKey": "47DA54EA853C8780976D43CF2369B096@enterprise_app_auth@default", "label": "重新申请", "link": true, "buttonType": "primary", "onBeforeRender": "bindReapply", "onClick": "reapplyRequest"}}
             ]
@@ -51,7 +53,7 @@
           {"type": "r-select", "props": {"field": "request_type", "label": "发起方式", "readonly": true, "width": 110, "valueAlign": "center", "optionDataViewKey": "47DA54EA853C8780976D43CF2369B096@app_request_type@default", "optionValueField": "val", "optionLabelField": "txt"}},
           {"type": "r-select", "props": {"field": "auth_status", "label": "状态", "readonly": true, "width": 120, "valueAlign": "center", "optionDataViewKey": "47DA54EA853C8780976D43CF2369B096@app_auth_status@default", "optionValueField": "val", "optionLabelField": "txt", "valueTagTypes": {"ACTIVE": "success", "PENDING": "warning", "FAILED": "danger", "REJECTED": "danger"}}},
           {"type": "r-text", "props": {"field": "requested_at", "label": "申请时间", "readonly": true, "width": 160, "valueAlign": "center", "emptyText": "-", "onBeforeRender": "bindRequestedAt"}},
-          {"type": "r-text", "props": {"field": "noteText", "label": "说明/失败原因", "readonly": true, "minWidth": 180, "sortable": false, "showOverflowTooltip": true}}
+          {"type": "r-text", "props": {"field": "review_comment", "label": "记录备注", "readonly": true, "minWidth": 180, "sortable": false, "showOverflowTooltip": true}}
         ]
       }
     ]

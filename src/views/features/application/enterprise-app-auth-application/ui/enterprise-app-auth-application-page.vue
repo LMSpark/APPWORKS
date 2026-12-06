@@ -11,23 +11,23 @@ AI用途：变更审核页面时沿原生入口绑定已登记 C06D 场景，通
     <p v-if="error" role="alert">{{ error }}</p>
     <RendererButton v-if="error && !loading && !ready" label="重试" @click="loadCurrentRoute" />
   </RendererSection>
+  <AppAuthSubmissionResult v-if="ready && confirmedDecision" :submission="confirmedDecision" />
 </template>
 
 <script setup lang="ts">
-import {computed} from 'vue'
+import {computed, shallowRef, watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {buildDataViewKey} from '@spark-appworks/spark-data'
 import {PageTool} from '@spark-appworks/spark-project-model'
-import {RendererButton, RendererSection, SparkPageRenderer, consumeRequiredPageService, useSparkComponent} from '@spark-appworks/spark-component'
+import {RendererButton, RendererSection, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
-import {APP_AUTH_SCENARIOS, readAppAuthSession} from '../model/enterprise-app-auth-application-model'
+import {APP_AUTH_SCENARIOS, readAppAuthSession, type ConfirmedAppAuthDecision} from '../model/enterprise-app-auth-application-model'
 import {createAppAuthReview} from './app-auth-review'
+import AppAuthSubmissionResult from './app-auth-submission-result.vue'
 import rule from './review-tool/rule.json?raw'
 import script from './review-tool/script.js?raw'
 import style from './review-tool/style.css?raw'
 
-const {sparkConsume} = useSparkComponent({type: 'enterprise-app-auth-application-page'})
-const pageService = consumeRequiredPageService(sparkConsume, 'enterprise-app-auth-application-page')
 const scenarioId = APP_AUTH_SCENARIOS.review
 const modelName = 'enterprise_app_auth'
 const byShortNameKey = buildDataViewKey('Base_Enterprise_Info', 'byShortName', scenarioId)
@@ -50,6 +50,8 @@ const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePa
   optionModels: ['Base_Enterprise_Info', 'Base_AppSystemList', 'app_auth_status'], optionViews: [byShortNameKey],
   queryContext: () => ({entShortName: readAppAuthSession().entShortName}),
 })
+const confirmedDecision = shallowRef<ConfirmedAppAuthDecision>()
+watch(ready, value => {if (!value) confirmedDecision.value = undefined})
 
 const rendererHost = computed(() => {
   const runtime = ready.value ? session.runtime : undefined
@@ -61,7 +63,7 @@ const rendererHost = computed(() => {
   const assertCurrent = () => {
     if (!isCurrent()) throw new Error('申请审核运行实例已失效')
   }
-  const review = createAppAuthReview({list, audit, isCurrent, showSuccess: message => pageService.showMessage(message, 'success')})
+  const review = createAppAuthReview({list, audit, isCurrent, onConfirmed: decision => {confirmedDecision.value = decision}})
   return {runtime, assertCurrent, invoke(command: string) {
     assertCurrent()
     return command === 'review.connect' ? review : undefined

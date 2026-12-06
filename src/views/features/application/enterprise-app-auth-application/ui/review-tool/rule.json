@@ -26,7 +26,7 @@
           {"type": "r-select", "props": {"field": "source_ent", "label": "来源企业", "width": 180, "readonly": true, "showOverflowTooltip": true, "unmatchedText": "-", "cellTitleField": "source_ent", "optionDataViewKey": "C06D41607B6258106F35A0A319B71804@Base_Enterprise_Info@byShortName", "optionValueField": "ShortName", "optionLabelField": "CName"}},
           {"type": "r-text", "props": {"field": "requested_at", "label": "申请时间", "width": 160, "readonly": true, "valueAlign": "center", "emptyText": "-", "onBeforeRender": "bindRequestedAt"}},
           {"type": "r-select", "props": {"field": "auth_status", "label": "状态", "width": 110, "readonly": true, "valueAlign": "center", "optionDataViewKey": "C06D41607B6258106F35A0A319B71804@app_auth_status@default", "optionValueField": "val", "optionLabelField": "txt", "valueTagTypes": {"PENDING": "warning"}}},
-          {"type": "r-text", "props": {"field": "review_comment", "label": "申请说明", "minWidth": 200, "readonly": true, "showOverflowTooltip": true}}
+          {"type": "r-text", "props": {"field": "review_comment", "label": "记录备注", "minWidth": 200, "readonly": true, "showOverflowTooltip": true}}
         ]
       }
     ]
@@ -47,8 +47,8 @@
       {"type": "r-text-display", "props": {"tag": "p", "role": "status", "value": "正在读取申请…", "onBeforeRender": "bindLoading"}},
       {"type": "r-alert", "props": {"alertType": "error", "closable": false, "onBeforeRender": "bindAuditError"}},
       {
-        "type": "r-form",
-        "props": {"dataViewKey": "C06D41607B6258106F35A0A319B71804@enterprise_app_auth@default", "autoColumns": false, "showDataViewMeta": false, "gridColumns": 2, "onBeforeRender": "bindRecord"},
+        "type": "r-detail",
+        "props": {"dataViewKey": "C06D41607B6258106F35A0A319B71804@enterprise_app_auth@audit", "contextDataMember": "currentRow", "autoColumns": false, "showDataViewMeta": false, "gridColumns": 2, "onBeforeRender": "bindSummary"},
         "children": [
           {"type": "r-select", "props": {"field": "enterprise_id", "label": "申请企业", "readonly": true, "sortable": false, "unmatchedText": "-", "optionDataViewKey": "C06D41607B6258106F35A0A319B71804@Base_Enterprise_Info@default", "optionValueField": "rowid", "optionLabelField": "CName"}},
           {"type": "r-text", "props": {"field": "ent_shortname", "label": "企业简称", "readonly": true, "sortable": false, "emptyText": "-", "displayFallbackFields": ["enterprise_id"]}},
@@ -57,12 +57,12 @@
           {"type": "r-select", "props": {"field": "source_ent", "label": "来源企业", "readonly": true, "sortable": false, "unmatchedText": "-", "optionDataViewKey": "C06D41607B6258106F35A0A319B71804@Base_Enterprise_Info@byShortName", "optionValueField": "ShortName", "optionLabelField": "CName"}},
           {"type": "r-text", "props": {"field": "source_ent", "label": "来源企业简称", "readonly": true, "sortable": false, "emptyText": "-"}},
           {"type": "r-text", "props": {"field": "requested_at", "label": "申请时间", "readonly": true, "sortable": false, "emptyText": "-", "onBeforeRender": "bindRequestedAt"}},
-          {"type": "r-text", "props": {"field": "review_comment", "label": "申请说明", "readonly": true, "sortable": false, "emptyText": "-"}}
+          {"type": "r-text", "props": {"field": "review_comment", "label": "记录备注", "readonly": true, "sortable": false, "emptyText": "-", "onBeforeRender": "bindOriginalComment"}}
         ]
       },
       {
         "type": "r-form",
-        "props": {"dataViewKey": "C06D41607B6258106F35A0A319B71804@enterprise_app_auth@audit", "autoColumns": false, "showDataViewMeta": false, "gridColumns": 1, "onBeforeRender": "bindRecord"},
+        "props": {"dataViewKey": "C06D41607B6258106F35A0A319B71804@enterprise_app_auth@audit", "autoColumns": false, "showDataViewMeta": false, "gridColumns": 1, "onBeforeRender": "bindCommentInput"},
         "children": [
           {"type": "r-textarea", "props": {"field": "review_comment", "label": "拒绝原因（不通过时填写）", "rows": 3, "maxlength": 500, "showWordLimit": true, "placeholder": "可选，拒绝时将写入审批意见"}}
         ]

@@ -181,16 +181,36 @@
           "type": "object",
           "title": "(projectId: string) => Promise<void>"
         },
-        "method.navigateDefaultApplication.params": {
+        "method.navigateBusinessHome.params": {
           "type": "object",
           "properties": {
-            "projectId": {
-              "type": "string"
+            "options": {
+              "type": "object",
+              "properties": {
+                "projectId": {
+                  "type": "string"
+                },
+                "mode": {
+                  "enum": [
+                    "push",
+                    "replace"
+                  ]
+                },
+                "assertSourceCurrent": {
+                  "type": "object",
+                  "title": "() => void"
+                }
+              },
+              "required": [
+                "projectId",
+                "mode"
+              ],
+              "additionalProperties": false
             }
           },
           "additionalProperties": false
         },
-        "method.navigateDefaultApplication.return": {
+        "method.navigateBusinessHome.return": {
           "type": "object",
           "title": "Promise<NavigationFailure | void>"
         },
@@ -229,7 +249,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T03:24:31.354Z",
+  "generatedAt": "2026-12-05T20:56:21.223Z",
   "models": {
     "NavigationRouter": {
       "name": "NavigationRouter",
@@ -486,14 +506,19 @@
               }
             },
             {
-              "name": "navigateDefaultApplication",
-              "jsdoc": "捕获当前登录页和会话，登记一次默认应用跳转。",
+              "name": "navigateBusinessHome",
               "parameters": [
                 {
-                  "name": "projectId",
+                  "name": "options",
                   "type": {
-                    "type": "intrinsic",
-                    "name": "string"
+                    "type": "reference",
+                    "name": "Readonly",
+                    "typeArguments": [
+                      {
+                        "type": "unknown",
+                        "name": "{\n        projectId: string;\n        mode: 'push' | 'replace';\n        assertSourceCurrent?: () => void;\n    }"
+                      }
+                    ]
                   }
                 }
               ],

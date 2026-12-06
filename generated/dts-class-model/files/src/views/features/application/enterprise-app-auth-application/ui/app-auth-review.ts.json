@@ -38,27 +38,27 @@
         "method.isCurrent.return": {
           "type": "boolean"
         },
-        "method.showSuccess.params": {
+        "method.onConfirmed.params": {
           "type": "object",
           "properties": {
-            "message": {
-              "type": "string"
+            "decision": {
+              "$ref": "../model/enterprise-app-auth-application-model.ts.json#/$defs/ConfirmedAppAuthDecision"
             }
           },
           "additionalProperties": false
         },
-        "method.showSuccess.return": true
+        "method.onConfirmed.return": true
       }
     }
   },
-  "generatedAt": "2026-11-27T17:38:33.715Z",
+  "generatedAt": "2026-12-05T19:55:11.326Z",
   "models": {
     "ReviewOptions": {
       "name": "ReviewOptions",
       "jsdoc": "Single-call bindings supplied by the native review entry after it resolves both formal views.",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "{\n    /** Original list view for finding the selected request and retaining its read proof. */\n    list: DataView;\n    /** Record-scoped view for reading the formal request and saving authorized decision fields. */\n    audit: DataView;\n    /** Confirm that this review tool still belongs to the authorized page invocation. */\n    isCurrent: () => boolean;\n    /** Present the business message after the original save receipt confirms the decision. */\n    showSuccess: (message: string) => void;\n}",
+        "declarationTypeText": "{\n    /** Original list view for finding the selected request and retaining its read proof. */\n    list: DataView;\n    /** Record-scoped view for reading the formal request and saving authorized decision fields. */\n    audit: DataView;\n    /** Confirm that this review tool still belongs to the authorized page invocation. */\n    isCurrent: () => boolean;\n    /** Continue from the confirmed original audit row into the independent result read. */\n    onConfirmed: (decision: ConfirmedAppAuthDecision) => void;\n}",
         "members": {
           "attributes": [
             {
@@ -85,14 +85,15 @@
               }
             },
             {
-              "name": "showSuccess",
-              "jsdoc": "Present the business message after the original save receipt confirms the decision.",
+              "name": "onConfirmed",
+              "jsdoc": "Continue from the confirmed original audit row into the independent result read.",
               "parameters": [
                 {
-                  "name": "message",
+                  "name": "decision",
                   "type": {
-                    "type": "intrinsic",
-                    "name": "string"
+                    "type": "reference",
+                    "name": "ConfirmedAppAuthDecision",
+                    "sourcePath": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts"
                   }
                 }
               ],

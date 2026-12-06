@@ -1,0 +1,63 @@
+<!--
+@module app:views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry
+职责：从申请方本次获准读取的应用关系进入正式业务首页。
+边界：以原可读主键发起导航，目录、个人导航及发布装配均由项目守卫核对。
+-->
+<template>
+  <RendererButton v-if="canEnter" label="进入应用" :disabled="opening" @click="enter" />
+  <p v-if="error" role="alert">{{ error }}</p>
+</template>
+
+<script setup lang="ts">
+import {computed, onBeforeUnmount, ref} from 'vue'
+import {isNavigationFailure, NavigationFailureType, useRouter} from 'vue-router'
+import type {DataView} from '@spark-appworks/spark-data'
+import {RendererButton} from '@spark-appworks/spark-component'
+import {isCommittedApplicationPage} from '@/platform-adapters/project/project-shell'
+import {pushApplicationBusinessHome} from '@/services/project/navigation/project-navigation-guard'
+import {APP_AUTH_SCENARIOS, readAppAuthSession} from '../model/enterprise-app-auth-application-model'
+
+const props = defineProps<{view: DataView}>()
+const router = useRouter()
+const opening = ref(false), error = ref('')
+let active = true
+
+function captureEntry(view: DataView) {
+  const row = view.currentRow
+  if (!row || view.primaryKey !== 'id' || view.dataTable?.modelBinding?.modelName !== 'enterprise_app_auth'
+    || view.getDataSet()?.scenarioId !== APP_AUTH_SCENARIOS.myRequests
+    || (view.viewId !== 'byId' && view.viewId !== 'bySubmittedId')) throw Error('缺少正式申请关系')
+  const assertRow = view.captureReadRow(row, ['id', 'ent_shortname', 'request_type', 'auth_status', 'app_id'])
+  const current = readAppAuthSession(), appId = row['app_id']
+  if (row['ent_shortname'] !== current.entShortName || row['request_type'] !== 'REQUEST' || row['auth_status'] !== 'ACTIVE'
+    || typeof appId !== 'string' || !appId.trim()) throw Error('当前申请关系无法定位可进入的应用')
+  return {appId, assertCurrent() {
+    if (!active || props.view !== view || view.currentRow !== row) throw Error('原申请读取已失效')
+    const session = readAppAuthSession()
+    if (session.entShortName !== current.entShortName || session.userId !== current.userId) throw Error('原申请会话已失效')
+    assertRow()
+  }}
+}
+
+const canEnter = computed(() => {
+  try {return Boolean(captureEntry(props.view))} catch {return false}
+})
+
+async function enter(): Promise<void> {
+  if (opening.value) return
+  opening.value = true
+  error.value = ''
+  try {
+    const entry = captureEntry(props.view)
+    const failure = await pushApplicationBusinessHome(router, entry.appId, entry.assertCurrent)
+    if (!active || isNavigationFailure(failure, NavigationFailureType.cancelled)) return
+    if (failure || !isCommittedApplicationPage(router.currentRoute.value, entry.appId)) {
+      throw Error('未打开当前用户获准的应用业务首页')
+    }
+  } catch (cause) {
+    if (active) error.value = cause instanceof Error ? cause.message : String(cause)
+  } finally {opening.value = false}
+}
+
+onBeforeUnmount(() => {active = false})
+</script>

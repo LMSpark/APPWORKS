@@ -60,11 +60,13 @@ type PreparedDefaultHome = {
   committedRoute?: RouteLocationNormalized
 }
 type DefaultHomeIntent = {
+  mode: 'push' | 'replace'
   path: string
   token: string
   from: RouteLocationNormalized
   submission: RouteLocationPathRaw
   authenticationIsCurrent: () => boolean
+  assertSourceCurrent?: () => void
   origin?: RouteLocationNormalized
   home?: PreparedDefaultHome
   recovery?: Promise<void>
@@ -90,7 +92,14 @@ export function captureEnterpriseLandingNavigation(router: DefaultLandingRouter)
 export function replaceEnterpriseDefaultApplication(router: DefaultLandingRouter, projectId: string): ReturnType<Router['replace']> {
   const guard = installedGuards.get(router)
   if (!guard) throw new Error('默认应用导航缺少正式路由守卫')
-  return guard.navigateDefaultApplication(projectId)
+  return guard.navigateBusinessHome({projectId, mode:'replace'})
+}
+
+/** 显式打开个人业务首页。来源读取证明仅在应用选择提交前使用。 */
+export function pushApplicationBusinessHome(router: NavigationRouter, projectId: string, assertSourceCurrent: () => void): ReturnType<Router['push']> {
+  const guard = installedGuards.get(router)
+  if (!guard) throw new Error('应用入口缺少正式路由守卫')
+  return guard.navigateBusinessHome({projectId, mode:'push', assertSourceCurrent})
 }
 
 export class ProjectNavigationGuard {
@@ -237,19 +246,28 @@ export class ProjectNavigationGuard {
     this.defaultHomeIntent = undefined
   }
 
-  /** 捕获当前登录页和会话，登记一次默认应用跳转。 */
-  async navigateDefaultApplication(projectId: string): Promise<NavigationFailure | void> {
+  async navigateBusinessHome(options: Readonly<{projectId: string; mode: 'push' | 'replace'; assertSourceCurrent?: () => void}>): Promise<NavigationFailure | void> {
+    const {projectId, mode, assertSourceCurrent} = options
     const router = this.options.router
     const path = buildApplicationRootPath({projectId})
     const from = router.currentRoute.value
-    if (this.defaultHomeIntent !== undefined) this.cancelDefaultLanding()
+    if (mode === 'push') {
+      if (!projectId || projectId === APPLICATION_CATALOG_PROJECT_ID || router.resolve(path).path !== path
+        || resolveExecutionProjectId(path) !== projectId || stripApplicationPath(path)) throw Error('申请关系的应用键无法用于正式导航')
+      this.cancelDefaultLanding()
+      const generation = this.externalSubmission
+      await this.waitForHistoryRecovery({generation, source:from})
+      if (generation !== this.externalSubmission || router.currentRoute.value !== from) return
+      assertSourceCurrent?.()
+    } else if (this.defaultHomeIntent !== undefined) this.cancelDefaultLanding()
     const token = crypto.randomUUID()
     const submission = {path, query:{[defaultHomeIntentQuery]:token}}
-    const request: DefaultHomeIntent = {path, token, from, submission,
+    const request: DefaultHomeIntent = {path, token, from, submission, mode,
+      ...(assertSourceCurrent ? {assertSourceCurrent} : {}),
       authenticationIsCurrent:lowcodeApi.platform.captureAuthenticationScope()}
     this.defaultHomeIntent = request
     try {
-      return await router.replace(submission)
+      return await router[mode](submission)
     } finally {
       await request.recovery
       request.home?.runtime?.dispose()
@@ -351,6 +369,7 @@ export class ProjectNavigationGuard {
       } catch (cause) {
         home.runtime?.dispose()
         delete request.home
+        if (request.mode === 'push') throw cause
         const dynamic = getDynamicRouter()
         if (dynamic === null) throw cause
         try {
@@ -528,7 +547,7 @@ export class ProjectNavigationGuard {
       assertPendingRoute()
       return location
     }
-    const message = '企业默认应用没有当前用户获准的业务首页，已进入应用列表'
+    const message = request.mode === 'push' ? '目标应用没有当前用户获准的业务首页' : '企业默认应用没有当前用户获准的业务首页，已进入应用列表'
     throw new AggregateError(unavailable, unavailable.length === 1 ? `${message}。${unavailable[0]?.message}` : message)
   }
 
@@ -567,7 +586,9 @@ export class ProjectNavigationGuard {
     const starting = from === START_LOCATION && dynamic.getApplicationNavTree() === null
     let assertTargetCurrent: (() => void) | undefined
     try {
-      const receipt = await this.chooseProject(projectId, dynamic, intent)
+      const assertSourceCurrent = defaultLanding?.assertSourceCurrent
+      const selection = assertSourceCurrent ? {...intent, assertCurrent() {intent.assertCurrent(); assertSourceCurrent()}} : intent
+      const receipt = await this.chooseProject(projectId, dynamic, selection)
       assertTargetCurrent = (): void => {
         intent.assertCurrent()
         receipt.assertCurrent()
@@ -586,7 +607,7 @@ export class ProjectNavigationGuard {
       }
       intent.assertCurrent()
       const sourceProject = resolveExecutionProjectId(from.path)
-      const recoverSource = !this.deniedApplicationRoutes.has(from) && !intent.businessHomeOnly
+      const recoverSource = !this.deniedApplicationRoutes.has(from) && (!intent.businessHomeOnly || defaultLanding?.mode === 'push')
       if (recoverSource && assertTargetCurrent === undefined && !starting) {
         const principal = readLowcodePrincipal()
         // A superseded intent can select another application before replacing the source route.

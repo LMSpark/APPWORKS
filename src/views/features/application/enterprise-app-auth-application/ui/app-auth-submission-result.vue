@@ -1,0 +1,82 @@
+<!--
+@module app:views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result
+职责：按已确认提交中的正式关系键核对当前可读关系。
+边界：分别消费申请方和审核方的正式视图，保持各自的原执行范围及目标。
+-->
+<template>
+  <RendererSection class="app-auth-submission-result" :title="title" :bordered="false" :grid-columns="1"
+    :status="status" :error="error">
+    <p v-if="loading" role="status">正在读取申请关系…</p>
+    <RendererDetail v-if="ready" :data-view-key="resultKey" context-data-member="currentRow"
+      :children="fields" :auto-columns="false" :show-data-view-meta="false" />
+    <AppAuthApplicationEntry v-if="!review && ready && view" :view="view" />
+    <RendererButton v-if="(error || (review || requestUpdate) && ready) && submission.relationId !== undefined && !loading"
+      label="重新核对关系" @click="read" />
+  </RendererSection>
+</template>
+
+<script setup lang="ts">
+import {computed, onBeforeUnmount, ref, watch} from 'vue'
+import {buildDataViewKey, type SparkNode} from '@spark-appworks/spark-data'
+import {PAGE_RUNTIME, RendererButton, RendererDetail, RendererSection, useSparkComponent} from '@spark-appworks/spark-component'
+import {APP_AUTH_SCENARIOS, readAppAuthSession, verifyAppAuthRelationRead, type ConfirmedAppAuthDecision,
+  type ConfirmedAppAuthRequestUpdate, type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
+import AppAuthApplicationEntry from './app-auth-application-entry.vue'
+
+const props = defineProps<{submission: ConfirmedAppAuthSubmission | ConfirmedAppAuthDecision | ConfirmedAppAuthRequestUpdate}>()
+const review = 'decision' in props.submission
+const requestUpdate = computed(() => 'requestUpdate' in props.submission ? props.submission.requestUpdate : undefined)
+const title = computed(() => review ? '审核提交结果' : requestUpdate.value ? '申请办理结果' : '申请提交结果')
+const {sparkConsume} = useSparkComponent({type: 'app-auth-submission-result'})
+const runtime = sparkConsume(PAGE_RUNTIME)
+const scenarioId = review ? APP_AUTH_SCENARIOS.review : APP_AUTH_SCENARIOS.myRequests
+const resultKey = buildDataViewKey('enterprise_app_auth', review ? 'byDecisionId' : 'bySubmittedId', scenarioId)
+const statusKey = buildDataViewKey('app_auth_status', 'default', scenarioId)
+const view = runtime?.resolveView(resultKey)
+const status = ref('已收到保存回执'), error = ref(''), ready = ref(false), loading = ref(false)
+let generation = 0
+const fields: SparkNode[] = [
+  {type: 'r-text', props: {field: 'id', label: '申请关系键', readonly: true}},
+  {type: 'r-select', props: {field: 'auth_status', label: '当前关系状态', readonly: true,
+    optionDataViewKey: statusKey, optionValueField: 'val', optionLabelField: 'txt'}},
+]
+
+async function read(): Promise<void> {
+  const submission = props.submission, id = submission.relationId, own = ++generation
+  const decision = 'decision' in submission ? submission : undefined
+  error.value = ''; ready.value = false; loading.value = false
+  status.value = id === undefined ? '已收到保存回执，未取得可核对的关系键' : '已收到保存回执'
+  if (decision) status.value = `已收到「${decision.decision === 'approve' ? '通过' : '不通过'}」的保存回执`
+  if (requestUpdate.value) status.value = `已收到「${requestUpdate.value === 'CANCELLED' ? '取消申请' : '重新申请'}」的保存回执`
+  if (id === undefined) return
+  const assertScope = () => {
+    const {entShortName, userId} = readAppAuthSession()
+    if (runtime?.destroyed || props.submission !== submission || Boolean(decision) !== review
+      || entShortName !== submission.entShortName || userId !== submission.userId) {
+      throw Error('原申请的会话范围已失效')
+    }
+  }
+  loading.value = true
+  try {
+    assertScope()
+    if (!view || view.primaryKey !== 'id') throw Error('缺少正式申请关系查询')
+    view.queryContext = {entShortName: submission.entShortName, [review ? 'decisionRecordId' : 'recordId']: id}
+    const result = await view.requestRefresh({defer: false})
+    if (own !== generation) return
+    assertScope()
+    if (!result.success || result.refreshStatus !== 'read') throw view.loadingError ?? Error('申请关系读取未完成')
+    const scope = decision
+      ? {source_ent: decision.entShortName, enterprise_id: decision.targetEnterpriseId, ent_shortname: decision.targetEntShortName}
+      : {ent_shortname: submission.entShortName}
+    const {row, assertRow} = verifyAppAuthRelationRead(view, {id, fields: {...scope, app_id: submission.appId, request_type: 'REQUEST'}})
+    view.setCurrentRow(row)
+    assertScope(); assertRow()
+    ready.value = true
+  } catch (cause) {
+    if (own === generation) error.value = cause instanceof Error ? cause.message : String(cause)
+  } finally {if (own === generation) loading.value = false}
+}
+
+watch(() => props.submission, read, {immediate: true})
+onBeforeUnmount(() => {generation++; if (view && !view.destroyed) view.resetState()})
+</script>

@@ -3,6 +3,7 @@ let review
 
 async function __init__() { review = await $page.invokeHostCommand('review.connect') }
 function bindRequestedAt() { return {displayFormatter: review?.formatRequestedAt} }
+function bindOriginalComment() { return {displayFormatter: review?.originalComment} }
 function bindAuditAction({row}) { return review?.canAudit(row) === true }
 
 function bindOpenError() {
@@ -18,9 +19,10 @@ function bindAuditError() {
   const error = review?.state().error
   return {visible: !!error, title: error ?? ''}
 }
-function bindRecord() {
+function bindSummary() { return {visible: review?.state().ready === true} }
+function bindCommentInput() {
   const state = review?.state()
-  return {visible: state?.ready === true && state.recordId !== undefined, contextRowId: state?.recordId}
+  return {visible: state?.ready === true && state.commentEditable, contextRowId: state?.recordId}
 }
 function bindCancel() { return {disabled: review?.state().busy !== false} }
 function bindDecision() {

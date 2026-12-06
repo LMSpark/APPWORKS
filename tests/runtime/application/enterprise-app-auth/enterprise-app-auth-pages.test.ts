@@ -3,15 +3,19 @@ import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h, type Component} from 'vue'
 import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import ElementPlus, {ElDialog} from 'element-plus'
-import {SparkNodeTree} from '@spark-appworks/spark-data'
+import {SparkNodeTree, type DataView} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
-import {RendererButton, RendererDialog, RendererForm, RendererTable, Spark, SparkPageRenderer, registerAllRenderers} from '@spark-appworks/spark-component'
+import {RendererButton, RendererDetail, RendererDialog, RendererForm, RendererTable, Spark, SparkPageRenderer, registerAllRenderers} from '@spark-appworks/spark-component'
 import {api, APPLY, BASE, MY, pagedataText, resetEnterpriseAppAuthFixture, REVIEW, session} from './enterprise-app-auth.fixture'
 import {provideTestPageService} from '../../../support/helpers/page-service-host'
 import myRequests from '../../../../config/pages/application/enterprise-app-auth/my-requests/pagedata.json'
 import reviewRequests from '../../../../config/pages/application/enterprise-app-auth/review/pagedata.json'
 
 const confirmBox = vi.hoisted(() => vi.fn<(message: string, title: string) => Promise<string>>())
+const openBusinessHome = vi.hoisted(() => vi.fn())
+vi.mock('@/services/project/navigation/project-navigation-guard', () => ({
+  pushApplicationBusinessHome: openBusinessHome,
+}))
 vi.mock('element-plus', async importOriginal => {
   const original = await importOriginal<typeof import('element-plus')>()
   return {...original, ElMessageBox: {...original.ElMessageBox, confirm: confirmBox}}
@@ -52,7 +56,9 @@ let http: ReturnType<typeof resetEnterpriseAppAuthFixture>
 beforeEach(() => {
   http = resetEnterpriseAppAuthFixture()
   session.enterprise.shortName = 'ME'
+  session.identity.userId = 'U1'
   confirmBox.mockReset().mockResolvedValue('confirm')
+  openBusinessHome.mockReset()
   registerAllRenderers()
   const stubs = {...originalStubs}
   for (const key of ['el-button', 'el-table', 'el-table-column', 'SparkComponentRenderer', 'spark-component-renderer']) delete stubs[key]
@@ -119,7 +125,56 @@ async function type(placeholder: string, value: string): Promise<void> {
 }
 const authReads = () => http.reads.filter(read => read.table === 'enterprise_app_auth').map(read => JSON.stringify(read.data))
 
+function expectOriginalRelationQuery(enterprise: string, id: string): void {
+  const query = http.reads.filter(read => read.table === 'enterprise_app_auth').at(-1)?.data
+  const required = Object.entries({ent_shortname: enterprise, request_type: 'REQUEST', id}).map(([field, value]) =>
+    expect.objectContaining({Field: field, Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: value}}))
+  expect(query).toMatchObject({Table: [{Filter: {Type: 'and', Filters: expect.arrayContaining(required)}}],
+    PageParam: {index: 1, size: 2}})
+  expect(JSON.stringify(query)).not.toContain('"Value":"PENDING"')
+}
+
+/** Wait until the real formal write reaches the transport, then add another draft before its rejection. */
+async function declineAfterAnotherDraft(view: DataView, id: string | number, label: string): Promise<void> {
+  let reject = () => {}
+  const response = new Promise<void>(resolve => {reject = resolve})
+  const arrived = vi.fn(() => response)
+  http.beforeDeclinedWrite = arrived
+  const pending = click(label)
+  try {
+    await vi.waitFor(() => expect(arrived).toHaveBeenCalledTimes(1))
+    view.updateEditingValue(id, 'review_comment', '后来编辑的申请草稿')
+  } finally {reject(); await pending}
+  await vi.waitFor(() => expect(document.body.textContent).toContain('保存失败'))
+}
+
 describe('我的申请', () => {
+  it('在独立打开的原申请详情中只提交正式应用键，并呈现当前目录拒绝', async () => {
+    const original = http.records['enterprise_app_auth']?.find(row => row['id'] === 'A1')
+    if (!original) throw Error('缺少原申请关系')
+    original['auth_status'] = 'ACTIVE'
+    openBusinessHome.mockRejectedValueOnce(Error('当前应用不存在或无权访问'))
+    await open(MyPage, MY)
+    await click('查看当前结果')
+    await click('进入应用')
+    expect(openBusinessHome).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'APP-X', expect.any(Function))
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('当前应用不存在或无权访问')
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it.each(['non-active', 'hidden-app'] as const)('申请详情 %s 时没有应用打开按钮', async mode => {
+    if (mode === 'hidden-app') {
+      const original = http.records['enterprise_app_auth']?.find(row => row['id'] === 'A1')
+      if (!original) throw Error('缺少原申请关系')
+      original['auth_status'] = 'ACTIVE'
+      http.hiddenFieldsById['enterprise_app_auth'] = {A1: ['app_id']}
+    }
+    await open(MyPage, MY)
+    await click('查看当前结果')
+    expect(buttons('进入应用')).toHaveLength(0)
+    expect(openBusinessHome).not.toHaveBeenCalled()
+  })
+
   it('uses formal view identities for initial queries, dictionary labels and the original request action', async () => {
     const original = pagedataText[MY]!
     const {enterprise_app_auth: requestRows, app_auth_status: statusOptions, ...other} = myRequests.tables
@@ -160,7 +215,8 @@ describe('我的申请', () => {
     }
     expect(authReads()[0]).toContain('{"Name":"entShortName","Value":"ME"}')
     const text = document.body.textContent ?? ''
-    for (const expected of ['客户管理[crm]', '资源计划[erp]', '办公[oa]', '他企业', '待审批', '初始化超时', '不合适', '2026-11-01 10:00:00']) expect(text).toContain(expected)
+    for (const expected of ['客户管理[crm]', '资源计划[erp]', '办公[oa]', '他企业', '待审批', '记录备注', '不合适', '2026-11-01 10:00:00']) expect(text).toContain(expected)
+    expect(text).not.toContain('初始化超时')
     expect(text).not.toContain('请批准')
     const tags = [...document.body.querySelectorAll('.el-tag-global-stub')].map(tag => tag.getAttribute('type'))
     expect(tags).toEqual(['warning', 'danger', 'danger'])
@@ -171,6 +227,106 @@ describe('我的申请', () => {
     await open(MyPage, MY)
     expect(document.body.textContent).toContain('当前会话缺少企业英文简称或用户身份')
     expect(authReads()).toHaveLength(0)
+  })
+
+  it('独立重开我的申请按原关系键定位并读取审核后的当前状态', async () => {
+    api.service.readRequestScope.mockImplementation(() => ({
+      token: session.identity.userId === 'U1' ? 'reviewer-fixture-scope' : 'applicant-fixture-scope',
+      headers: {'X-AppId': 'APP'},
+    }))
+    const {wrapper: reviewer} = await open(ReviewPage, REVIEW)
+    await click('审核')
+    await click('不通过')
+    expect(http.saves[0]?.changed).toEqual([expect.objectContaining({id: 'R1', auth_status: 'REJECTED'})])
+    reviewer.unmount()
+    const original = http.records['enterprise_app_auth']?.find(row => row['id'] === 'R1')
+    if (!original) throw Error('缺少原申请关系')
+    original['init_error'] = '上一轮初始化错误'
+    http.records['enterprise_app_auth']?.push({...original, id: 'R-NEXT', auth_status: 'PENDING',
+      requested_at: '2026-11-02 09:45:00', review_comment: '另一笔新申请'},
+    {...original, ent_shortname: 'THIRD', review_comment: '同键异企'})
+    session.enterprise.shortName = 'OTHER'
+    session.identity.userId = 'U-APPLICANT'
+    const {rows} = await open(MyPage, MY)
+    expect(rows(`${MY}@enterprise_app_auth@default`)).toContain('R-NEXT')
+    await type('输入申请关系键', 'R1')
+    await click('查询')
+    expect(rows(`${MY}@enterprise_app_auth@default`)).toEqual(['R1'])
+    const beforeDetail = authReads().length
+    await click('查看当前结果')
+    expect(authReads()).toHaveLength(beforeDetail + 1)
+    expectOriginalRelationQuery('OTHER', 'R1')
+    const result = document.querySelector('[role="dialog"]')?.textContent ?? ''
+    for (const expected of ['申请关系当前结果', 'R1', '已拒绝', '记录备注', '请批准']) expect(result).toContain(expected)
+    for (const absent of ['上一轮初始化错误', '另一笔新申请', '同键异企', '拒绝原因']) expect(result).not.toContain(absent)
+    expect(http.saves).toHaveLength(1)
+  })
+
+  it.each(['readable', 'hidden'] as const)('初始化失败详情按本次字段许可显示信息 %s', async mode => {
+    if (mode === 'hidden') http.hiddenFieldsById['enterprise_app_auth'] = {A3: ['init_error', 'review_comment']}
+    await open(MyPage, MY)
+    await click('查看当前结果', 2)
+    const result = document.querySelector('[role="dialog"]')?.textContent ?? ''
+    expect(result).toContain('初始化失败')
+    if (mode === 'hidden') {
+      expect(result).not.toContain('初始化超时')
+      expect(result).not.toContain('说明')
+    } else {
+      expect(result).toContain('初始化超时')
+      expect(result).toContain('说明')
+    }
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('当前结果采用原关系的新状态，不继承列表的待审筛选', async () => {
+    const {runtime} = await open(MyPage, MY)
+    const list = runtime().resolveView(`${MY}@enterprise_app_auth@default`)
+    if (!list) throw Error('缺少正式申请列表')
+    await list.setFilter({field: 'auth_status', operator: 'eq', value: 'PENDING'})
+    await settle()
+    expect(list.rows.map(row => row['id'])).toEqual(['A1'])
+    const original = http.records['enterprise_app_auth']?.find(row => row['id'] === 'A1')
+    if (!original) throw Error('缺少原申请关系')
+    original['auth_status'] = 'REJECTED'
+    await click('查看当前结果')
+    expectOriginalRelationQuery('ME', 'A1')
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('已拒绝')
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it.each(['duplicate', 'missing'] as const)('关系回读 %s 时不将列表旧值呈现为当前结果', async mode => {
+    await open(MyPage, MY)
+    const original = http.records['enterprise_app_auth']?.find(row => row['id'] === 'A1')
+    if (!original) throw Error('缺少原申请关系')
+    if (mode === 'duplicate') http.records['enterprise_app_auth']?.push({...original, review_comment: '重复关系'})
+    else http.records['enterprise_app_auth'] = http.records['enterprise_app_auth']!.filter(row => row !== original)
+    await click('查看当前结果')
+    const result = document.querySelector('[role="dialog"]')?.textContent ?? ''
+    expect(result).toContain('未能按原申请关系键确认唯一详情')
+    expect(result).not.toContain('申请甲')
+    expect(result).not.toContain('重复关系')
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('原列表刷新后关闭尚未完成的申请关系读取', async () => {
+    const {runtime} = await open(MyPage, MY)
+    let release = () => {}
+    const pending = new Promise<void>(resolve => {release = resolve})
+    const arrived = vi.fn(() => pending)
+    http.beforeDefinitionRead = async model => {
+      if (model === 'enterprise_app_auth' && authReads().length === 2) await arrived()
+    }
+    const button = buttons('查看当前结果')[0]
+    expect(button).toBeDefined()
+    button?.click()
+    try {
+      await vi.waitFor(() => expect(arrived).toHaveBeenCalledTimes(1))
+      const list = runtime().resolveView(`${MY}@enterprise_app_auth@default`)
+      expect((await list?.requestRefresh({defer: false}))?.refreshStatus).toBe('read')
+      await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
+    } finally {release(); await settle()}
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(http.saves).toHaveLength(0)
   })
 
   it('取消申请与重新申请经确认后只提交本行状态与操作人；确认取消不写入', async () => {
@@ -190,6 +346,84 @@ describe('我的申请', () => {
       changed: [expect.objectContaining({id: 'A2', auth_status: 'PENDING', operator: 'U1'})]})
     expect(http.records['enterprise_app_auth']?.find(row => row['id'] === 'A2')?.['review_comment']).toBe('不合适')
   })
+
+  it.each([
+    {action: '取消申请', id: 'A1', status: '已取消'},
+    {action: '重新申请', id: 'A2', status: '待审批'},
+  ])('reads the original relation after acknowledging $action', async ({action, id, status}) => {
+    const {wrapper} = await open(MyPage, MY)
+
+    await click(action)
+
+    const result = wrapper.get('.app-auth-submission-result')
+    expect(result.text()).toContain(`已收到「${action}」的保存回执`)
+    expect(result.text()).toContain(id)
+    expect(result.text()).toContain(status)
+    expect(authReads().filter(query => query.includes(`"Name":"recordId","Value":"${id}"`))).toHaveLength(2)
+    expect(http.saves).toHaveLength(1)
+  })
+
+  it('preserves a cancellation receipt when the original relation read fails and only retries reading', async () => {
+    const {wrapper} = await open(MyPage, MY)
+    const isExactRead = (query: string) => query.includes('"Name":"recordId","Value":"A1"')
+    http.beforeDefinitionRead = async table => {
+      if (table === 'enterprise_app_auth' && http.saves.length > 0 && authReads().at(-1)?.includes('"Name":"recordId","Value":"A1"')) {
+        throw Error('原关系查询暂不可用')
+      }
+    }
+
+    await click('取消申请')
+
+    const result = wrapper.get('.app-auth-submission-result')
+    expect(result.text()).toContain('已收到「取消申请」的保存回执')
+    expect(result.text()).toContain('原关系查询暂不可用')
+    expect(result.text()).not.toContain('已取消')
+    expect(http.saves).toHaveLength(1)
+
+    delete http.beforeDefinitionRead
+    await click('重新核对关系')
+
+    expect(result.text()).toContain('A1')
+    expect(result.text()).toContain('已取消')
+    expect(authReads().filter(isExactRead)).toHaveLength(3)
+    expect(http.saves).toHaveLength(1)
+  })
+
+  it('does not send cancellation when the original pending relation is already active', async () => {
+    await open(MyPage, MY)
+    const original = http.records['enterprise_app_auth']?.find(row => row['id'] === 'A1')
+    if (!original) throw Error('缺少原待审申请')
+    confirmBox.mockImplementationOnce(async () => {
+      original['auth_status'] = 'ACTIVE'
+      return 'confirm'
+    })
+
+    await click('取消申请')
+
+    expect(http.saves).toHaveLength(0)
+    expect(original['auth_status']).toBe('ACTIVE')
+    expect(document.body.textContent).toContain('原申请状态已变化')
+  })
+
+  it('shows an acknowledged reapplication separately from its later active state', async () => {
+    const {wrapper} = await open(MyPage, MY)
+    const original = http.records['enterprise_app_auth']?.find(row => row['id'] === 'A2')
+    if (!original) throw Error('缺少原重申关系')
+    http.beforeDefinitionRead = async table => {
+      if (table === 'enterprise_app_auth' && http.saves.length > 0 && authReads().at(-1)?.includes('"Name":"recordId","Value":"A2"')) {
+        original['auth_status'] = 'ACTIVE'
+      }
+    }
+
+    await click('重新申请')
+
+    const result = wrapper.get('.app-auth-submission-result')
+    expect(result.text()).toContain('已收到「重新申请」的保存回执')
+    expect(result.text()).toContain('已生效')
+    expect(result.text()).not.toContain('待审批')
+    expect(http.saves).toHaveLength(1)
+  })
+
   it.each([
     {change: 'principal', action: '取消申请', title: '取消申请确认', id: 'A1', status: 'PENDING'},
     {change: 'query', action: '重新申请', title: '重新申请确认', id: 'A2', status: 'REJECTED'},
@@ -271,6 +505,54 @@ describe('我的申请', () => {
     expect(http.saves).toHaveLength(0)
   })
 
+  it.each([['取消申请', 'A1', 'PENDING'], ['重新申请', 'A2', 'REJECTED']])
+  ('preserves a newer exact-row draft after a declined formal request %s', async (label, id, status) => {
+    const {runtime} = await open(MyPage, MY)
+    const view = runtime().resolveView(`${MY}@enterprise_app_auth@default`)
+    if (!view) throw Error('缺少原申请视图')
+    view.updateEditingValue('A3', 'review_comment', '同视图其他申请草稿')
+    await declineAfterAnotherDraft(view, id, label)
+    expect(view.getEditingRow(id)?.['review_comment']).toBe('后来编辑的申请草稿')
+    expect(view.getEditingRow('A3')?.['review_comment']).toBe('同视图其他申请草稿')
+    expect(view.dataSet?.saveJournal.batchId).toBeNull()
+    expect(http.records['enterprise_app_auth']?.find(row => row['id'] === id)?.['auth_status']).toBe(status)
+    expect(http.saves).toHaveLength(0)
+    const appName = id === 'A1' ? '客户管理' : '资源计划'
+    const row = [...document.querySelectorAll('tbody tr')].find(item => item.textContent?.includes(appName))
+    const retry = [...row?.querySelectorAll('button') ?? []].find(item => item.textContent?.trim() === label)
+    retry?.click()
+    await settle()
+    expect(view.getEditingRow(id)?.['review_comment']).toBe('后来编辑的申请草稿')
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('leaves a different original batch and both drafts intact when single-record save is blocked', async () => {
+    const {runtime} = await open(MyPage, MY)
+    const view = runtime().resolveView(`${MY}@enterprise_app_auth@default`), dataSet = view?.dataSet
+    if (!view || !dataSet) throw Error('缺少原申请视图和 DataSet')
+    view.updateEditingValue('A2', 'review_comment', '前一笔原草稿')
+    view.updateEditingValue('A1', 'review_comment', '另一笔仍待提交的草稿')
+    const batch = dataSet.prepareSaveJournal({views: [{tableName: view.tableName, viewId: view.viewId, ids: ['A2']}]})
+    const {commitAppAuthRecord} = await import('@/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model')
+    await expect(commitAppAuthRecord(view, 'A1')).rejects.toThrow('原保存批次尚未结算')
+    expect(dataSet.saveJournal.batchId).toBe(batch.batchId)
+    expect(view.getEditingRow('A2')?.['review_comment']).toBe('前一笔原草稿')
+    expect(view.getEditingRow('A1')?.['review_comment']).toBe('另一笔仍待提交的草稿')
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('keeps the default single-record save draft when the caller does not select rejection cleanup', async () => {
+    const {runtime} = await open(MyPage, MY)
+    const view = runtime().resolveView(`${MY}@enterprise_app_auth@default`), dataSet = view?.dataSet
+    if (!view || !dataSet) throw Error('缺少原申请视图和 DataSet')
+    view.updateEditingValue('A1', 'review_comment', '由原调用方继续处理的草稿')
+    http.rejectNextSave = true
+    await expect(dataSet.saveRecord(view, 'A1')).rejects.toThrow()
+    expect(view.getEditingRow('A1')?.['review_comment']).toBe('由原调用方继续处理的草稿')
+    expect(dataSet.saveJournal.batchId).toBeNull()
+    expect(http.saves).toHaveLength(0)
+  })
+
   it('rejects a staged deletion before dispatching the authorization save', async () => {
     const {runtime} = await open(MyPage, MY)
     const view = runtime().resolveView(`${MY}@enterprise_app_auth@default`)
@@ -302,6 +584,95 @@ describe('申请应用授权', () => {
     if (!dialog) throw new Error('缺少内嵌申请外层弹窗')
     return dialog
   }
+
+  const submissionCard = (wrapper: VueWrapper) => wrapper.get('.app-auth-submission-result')
+
+  it.each([false, true])('跟随保存回执的正式关系键显示已有生效关系 (embedded=%s)', async embedded => {
+    const {wrapper} = await open(embedded ? MyPage : ApplyPage, MY)
+    if (embedded) await click('申请应用授权')
+    await click('申请')
+    http.confirmRequest = () => ({id: 'A1', ent_shortname: 'ME', app_id: 'APP-X', source_ent: 'OTHER',
+      request_type: 'REQUEST', auth_status: 'ACTIVE', operator: null})
+    http.records['enterprise_app_auth']?.push({id: 'NEWER', ent_shortname: 'ME', app_id: 'APP-X', source_ent: 'OTHER',
+      request_type: 'REQUEST', auth_status: 'PENDING', requested_at: '2026-12-06 00:00:00'})
+    await click('提交申请')
+    expect(http.saves).toHaveLength(1)
+    expect(http.saves[0]?.added[0]?.['id']).not.toBe('A1')
+    const card = submissionCard(wrapper)
+    expect(card.text()).toContain('A1')
+    expect(card.text()).toContain('已生效')
+    expect(card.text()).not.toContain('NEWER')
+    expect(card.text()).not.toContain('等待审批')
+    expect(card.text()).toContain('进入应用')
+    if (embedded) expect(outerApplyDialog(wrapper).props('modelValue')).toBe(false)
+    const reads = authReads().filter(query => query.includes('"Name":"recordId","Value":"A1"')
+      && query.includes('"Name":"entShortName","Value":"ME"'))
+    expect(reads).toHaveLength(1)
+  })
+
+  it('回执确认后的关系读取失败只重试同一关系，保留原申请表刷新次数', async () => {
+    const {wrapper, runtime} = await open(ApplyPage, MY)
+    await click('申请')
+    const form = runtime().resolveView(applyKey)
+    if (!form) throw Error('缺少原申请表单视图')
+    const refresh = vi.spyOn(form, 'requestRefresh')
+    http.confirmRequest = () => ({id: 'R-SAVED', ent_shortname: 'ME', app_id: 'APP-X', source_ent: 'OTHER',
+      request_type: 'REQUEST', auth_status: 'PENDING', operator: null})
+    http.beforeDefinitionRead = async table => {
+      if (table === 'enterprise_app_auth' && authReads().at(-1)?.includes('"Name":"recordId","Value":"R-SAVED"')) {
+        throw Error('本次关系读取暂不可用')
+      }
+    }
+    await click('提交申请')
+    expect(submissionCard(wrapper).text()).toContain('已收到保存回执')
+    expect(submissionCard(wrapper).text()).toContain('本次关系读取暂不可用')
+    delete http.beforeDefinitionRead
+    await click('重新核对关系')
+    expect(submissionCard(wrapper).text()).toContain('R-SAVED')
+    expect(submissionCard(wrapper).text()).toContain('待审批')
+    expect(submissionCard(wrapper).text()).not.toContain('本次关系读取暂不可用')
+    expect(refresh).toHaveBeenCalledExactlyOnceWith({defer: false})
+    expect(http.saves).toHaveLength(1)
+  })
+
+  it.each(['other-app', 'hidden-status'] as const)('已确认回执仍须验证返回行 %s', async mode => {
+    const {wrapper} = await open(ApplyPage, MY)
+    await click('申请')
+    http.confirmRequest = () => ({id: 'R-SAVED', ent_shortname: 'ME', app_id: 'APP-X',
+      request_type: 'REQUEST', auth_status: 'ACTIVE', operator: null})
+    http.beforeDefinitionRead = async table => {
+      if (table !== 'enterprise_app_auth' || !authReads().at(-1)?.includes('"Name":"recordId","Value":"R-SAVED"')) return
+      if (mode === 'other-app') {
+        const saved = http.records['enterprise_app_auth']?.find(row => row['id'] === 'R-SAVED')
+        if (saved) saved['app_id'] = 'APP-Y'
+      } else http.hiddenFieldsById['enterprise_app_auth'] = {'R-SAVED': ['auth_status']}
+    }
+    await click('提交申请')
+    const card = submissionCard(wrapper)
+    expect(card.text()).toContain('已收到保存回执')
+    expect(card.text()).toContain('重新核对关系')
+    expect(card.text()).not.toContain('已生效')
+    expect(card.text()).not.toContain('R-SAVED')
+    expect(http.saves).toHaveLength(1)
+  })
+
+  it.each([false, true])('keeps the original application form with a newer draft after declined save (embedded=%s)', async embedded => {
+    const {wrapper, runtime} = await open(embedded ? MyPage : ApplyPage, MY)
+    if (embedded) await click('申请应用授权')
+    const original = embedded ? outerApplyDialog(wrapper).getComponent(SparkPageRenderer).props('pageRuntime') : runtime()
+    await click('申请')
+    const view = original.resolveView(applyKey), row = view?.rows[0]
+    if (!view || !row) throw Error('缺少原申请表单视图')
+    const id = view.getPkKey(row)
+    if (id === undefined) throw Error('缺少原申请记录键')
+    await declineAfterAnotherDraft(view, id, '提交申请')
+    expect(view.getEditingRow(id)?.['review_comment']).toBe('后来编辑的申请草稿')
+    expect(view.dirtyTracking.isPendingCreate(id)).toBe(true)
+    expect(view.dataSet?.saveJournal.batchId).toBeNull()
+    expect(buttons('提交申请')).toHaveLength(1)
+    expect(document.body.textContent).toContain('保存失败')
+    expect(http.saves).toHaveLength(0)
+  })
 
   it('独立路由与内嵌入口各自调用同一申请工具，表格读 C06D，表单编辑本次 0221', async () => {
     const embedded = await open(MyPage, MY)
@@ -485,6 +856,7 @@ describe('申请应用授权', () => {
     expect(refresh).not.toHaveBeenCalled()
     expect(view.hasUnconfirmedSaveFor([originalId])).toBe(true)
     expect(document.body.textContent).toContain('保存结果未知')
+    expect(authReads().filter(query => query.includes('"Name":"recordId"'))).toHaveLength(0)
     expect(buttons('申请').filter(button => !button.disabled)).toHaveLength(0)
     expect(http.saves).toHaveLength(1)
   })
@@ -513,6 +885,231 @@ describe('申请应用授权', () => {
 })
 
 describe('申请列表', () => {
+  const decisionCard = (wrapper: VueWrapper) => wrapper.get('.app-auth-submission-result')
+  const decisionReads = () => authReads().filter(query => query.includes('"Name":"decisionRecordId"'))
+
+  it.each([['INITIALIZING', '初始化中'], ['ACTIVE', '已生效'], ['FAILED', '初始化失败']])(
+    '审核回执和原关系现态 %s 分开显示', async (state, label) => {
+      const {wrapper} = await open(ReviewPage, REVIEW)
+      await click('审核')
+      http.beforeDefinitionRead = async table => {
+        if (table !== 'enterprise_app_auth' || !authReads().at(-1)?.includes('"Name":"decisionRecordId"')) return
+        const original = http.records['enterprise_app_auth']?.find(row => row['id'] === 'R1')
+        if (original) original['auth_status'] = state
+      }
+      await click('通过')
+      const card = decisionCard(wrapper)
+      expect(card.text()).toContain('已收到「通过」的保存回执')
+      expect(card.text()).toContain('R1')
+      expect(card.text()).toContain(label)
+      expect(decisionReads()).toHaveLength(1)
+      expect(decisionReads()[0]).toContain('"Name":"decisionRecordId","Value":"R1"')
+      expect(decisionReads()[0]).toContain('"Name":"entShortName","Value":"ME"')
+      expect(decisionReads()[0]).not.toContain('"Value":"PENDING"')
+      expect(http.saves).toHaveLength(1)
+    },
+  )
+
+  it('审核已确认且关系读取失败，重试读取原决定目标不再次提交', async () => {
+    const {wrapper} = await open(ReviewPage, REVIEW)
+    await click('审核')
+    http.beforeDefinitionRead = async table => {
+      if (table === 'enterprise_app_auth' && authReads().at(-1)?.includes('"Name":"decisionRecordId"')) {
+        throw Error('审核结果隔离读取失败')
+      }
+    }
+    await click('不通过')
+    expect(decisionCard(wrapper).text()).toContain('已收到「不通过」的保存回执')
+    expect(decisionCard(wrapper).text()).toContain('审核结果隔离读取失败')
+    delete http.beforeDefinitionRead
+    await click('重新核对关系')
+    expect(decisionCard(wrapper).text()).toContain('已拒绝')
+    expect(decisionReads()).toHaveLength(2)
+    expect(http.saves).toHaveLength(1)
+  })
+
+  it('待审列表刷新未响应时仍可核对原关系和更新初始化状态', async () => {
+    const {wrapper} = await open(ReviewPage, REVIEW)
+    await click('审核')
+    let release = () => {}
+    const pending = new Promise<void>(resolve => {release = resolve})
+    const listRefresh = vi.fn(() => pending)
+    http.beforeDefinitionRead = async table => {
+      const query = authReads().at(-1)
+      if (table === 'enterprise_app_auth' && http.saves.length > 0 && query?.includes('"Value":"PENDING"')
+        && !query.includes('"Name":"recordId"')) await listRefresh()
+    }
+    try {
+      buttons('通过')[0]?.click()
+      await vi.waitFor(() => expect(listRefresh).toHaveBeenCalledTimes(1))
+      await vi.waitFor(() => expect(decisionCard(wrapper).text()).toContain('初始化中'))
+      const original = http.records['enterprise_app_auth']?.find(row => row['id'] === 'R1')
+      if (!original) throw Error('缺少已确认的原审核关系')
+      original['auth_status'] = 'ACTIVE'
+      buttons('重新核对关系')[0]?.click()
+      await vi.waitFor(() => expect(decisionCard(wrapper).text()).toContain('已生效'))
+      expect(decisionReads()).toHaveLength(2)
+      expect(http.saves).toHaveLength(1)
+    } finally {release(); await settle()}
+  })
+
+  it.each(['other-enterprise', 'hidden-status'] as const)('审核结果不会接纳 %s', async mode => {
+    const {wrapper} = await open(ReviewPage, REVIEW)
+    await click('审核')
+    http.beforeDefinitionRead = async table => {
+      if (table !== 'enterprise_app_auth' || !authReads().at(-1)?.includes('"Name":"decisionRecordId"')) return
+      if (mode === 'other-enterprise') {
+        const original = http.records['enterprise_app_auth']?.find(row => row['id'] === 'R1')
+        if (original) original['enterprise_id'] = 'E-THIRD'
+      } else http.hiddenFieldsById['enterprise_app_auth'] = {R1: ['auth_status']}
+    }
+    await click('通过')
+    const card = decisionCard(wrapper)
+    expect(card.text()).toContain('已收到「通过」的保存回执')
+    expect(card.text()).toContain('重新核对关系')
+    expect(card.text()).not.toContain('R1')
+    expect(card.text()).not.toContain('初始化中')
+    expect(http.saves).toHaveLength(1)
+  })
+
+  it.each([
+    {action: '通过', field: 'auth_status', changed: 'ACTIVE'},
+    {action: '不通过', field: 'enterprise_id', changed: 'E-THIRD'},
+    {action: '不通过', field: 'review_comment', changed: '待审期间申请方补充说明'},
+  ])('rechecks the exact pending relation after opening the audit when $field changes', async ({action, field, changed}) => {
+    const {runtime} = await open(ReviewPage, REVIEW)
+    await click('审核')
+    await type('可选，拒绝时将写入审批意见', '本次办理意见草稿')
+    const audit = runtime().resolveView(`${REVIEW}@enterprise_app_auth@audit`)
+    const original = http.records['enterprise_app_auth']?.find(row => row['id'] === 'R1')
+    if (!audit || !original) throw Error('缺少原待审关系')
+    original[field] = changed
+
+    await click(action)
+
+    expect(http.saves).toHaveLength(0)
+    expect(audit.getEditingRow('R1')?.['review_comment']).toBe('本次办理意见草稿')
+    expect(audit.getEditingRow('R1')?.['auth_status']).toBe('PENDING')
+    expect(authReads().filter(query => query.includes('"Name":"recordId","Value":"R1"'))).toHaveLength(2)
+    expect(decisionReads()).toHaveLength(0)
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('原待审关系复核失败')
+  })
+
+  it('keeps newer audit input if the draft changes while checking the pending relation', async () => {
+    const {runtime} = await open(ReviewPage, REVIEW)
+    await click('审核')
+    await type('可选，拒绝时将写入审批意见', '确认前意见')
+    const audit = runtime().resolveView(`${REVIEW}@enterprise_app_auth@audit`)
+    if (!audit) throw Error('缺少原审核视图')
+    let release = () => {}, entered = false
+    const held = new Promise<void>(resolve => {release = resolve})
+    http.beforeDefinitionRead = async table => {
+      if (table !== 'enterprise_app_auth' || !authReads().at(-1)?.includes('"Name":"recordId","Value":"R1"')) return
+      entered = true
+      await held
+    }
+    try {
+      buttons('不通过')[0]?.click()
+      await vi.waitFor(() => expect(entered).toBe(true))
+      audit.updateEditingValue('R1', 'review_comment', '后来编辑的意见')
+      release()
+      await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain('审核意见已变化'))
+      expect(audit.getEditingRow('R1')?.['review_comment']).toBe('后来编辑的意见')
+      expect(http.saves).toHaveLength(0)
+    } finally {release()}
+  })
+
+  it.each([{action: '通过', writesComment: false}, {action: '不通过', writesComment: true}])(
+    'checks opinion permission only when the decision writes it ($action)', async ({action, writesComment}) => {
+      const {runtime} = await open(ReviewPage, REVIEW)
+      await click('审核')
+      await type('可选，拒绝时将写入审批意见', '本次审核意见')
+      const audit = runtime().resolveView(`${REVIEW}@enterprise_app_auth@audit`)
+      if (!audit) throw Error('缺少原审核视图')
+      http.readonlyFields = {enterprise_app_auth: ['review_comment']}
+
+      await click(action)
+
+      if (writesComment) {
+        expect(http.saves).toHaveLength(0)
+        expect(audit.getEditingRow('R1')?.['review_comment']).toBe('本次审核意见')
+        expect(document.querySelector('[role="dialog"]')?.textContent).toContain('无权修改审核意见')
+      } else {
+        expect(http.saves).toHaveLength(1)
+        expect(http.saves[0]?.changed[0]).toMatchObject({id: 'R1', auth_status: 'INITIALIZING'})
+        expect(http.saves[0]?.changed[0]).not.toHaveProperty('review_comment')
+      }
+    },
+  )
+
+  it.each([
+    ['requested_at', '2026-11-01 10:00:00.9'],
+    ['review_comment', '同一时点重申的说明'],
+    ['app_id', 'APP-X'],
+    ['enterprise_id', 'E-THIRD'],
+  ])('审核前发现同关系的可读 %s 已变化时停在原提交之前', async (field, value) => {
+    await open(ReviewPage, REVIEW)
+    const original = http.records['enterprise_app_auth']!.find(row => row['id'] === 'R1')!
+    original[field] = value
+    await click('审核')
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog?.textContent).toContain('申请内容已变化')
+    expect(dialog?.textContent).not.toContain('请批准')
+    expect(buttons('不通过').filter(button => !button.disabled)).toHaveLength(0)
+    expect(http.saves).toHaveLength(0)
+    await click('取消')
+    await click('审核')
+    expect(buttons('不通过').filter(button => !button.disabled)).toHaveLength(1)
+  })
+
+  it('待审范围出现同键异企时拒绝两条结果，不开放办理', async () => {
+    await open(ReviewPage, REVIEW)
+    const original = http.records['enterprise_app_auth']!.find(row => row['id'] === 'R1')!
+    http.records['enterprise_app_auth']?.push({...original, enterprise_id: 'E-THIRD', ent_shortname: 'THIRD', review_comment: '另一企业同键'})
+    await click('审核')
+    const detail = http.reads.filter(read => read.table === 'enterprise_app_auth').at(-1)?.data
+    const constraints = Object.entries({source_ent: 'ME', request_type: 'REQUEST', auth_status: 'PENDING', id: 'R1'})
+      .map(([field, value]) => expect.objectContaining({Field: field, Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: value}}))
+    expect(detail).toMatchObject({Table: [{Filter: {Type: 'and', Filters: expect.arrayContaining(constraints)}}],
+      PageParam: {index: 1, size: 2}})
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('唯一可读的原申请记录')
+    expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain('请批准')
+    expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain('另一企业同键')
+    expect(buttons('不通过').filter(button => !button.disabled)).toHaveLength(0)
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('审核窗口显示审核查询获准读取的原备注，意见草稿不改变摘要', async () => {
+    await open(ReviewPage, REVIEW)
+    await click('审核')
+    const dialog = () => document.querySelector('[role="dialog"]')
+    expect(dialog()?.textContent).toContain('请批准')
+    await type('可选，拒绝时将写入审批意见', '刚填写的处理草稿')
+    expect(dialog()?.textContent).toContain('请批准')
+    expect(http.saves).toHaveLength(0)
+    await click('取消')
+    const list = http.reads.filter(read => read.table === 'enterprise_app_auth')
+    expect(list.length).toBeGreaterThan(2)
+    http.hiddenFieldsById['enterprise_app_auth'] = {R1: ['review_comment']}
+    await click('审核')
+    expect(document.body.textContent).toContain('请批准')
+    expect(dialog()?.textContent).not.toContain('请批准')
+    expect(dialog()?.querySelector('[placeholder="可选，拒绝时将写入审批意见"]')).toBeNull()
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it.each(['不通过', '通过'])('preserves a newer audit draft after a declined formal decision %s', async label => {
+    const {runtime} = await open(ReviewPage, REVIEW)
+    await click('审核')
+    const audit = runtime().resolveView(`${REVIEW}@enterprise_app_auth@audit`)
+    if (!audit) throw Error('缺少原审核视图')
+    await declineAfterAnotherDraft(audit, 'R1', label)
+    expect(audit.getEditingRow('R1')?.['review_comment']).toBe('后来编辑的申请草稿')
+    expect(audit.dataSet?.saveJournal.batchId).toBeNull()
+    expect(buttons(label)).toHaveLength(1)
+    expect(http.records['enterprise_app_auth']?.find(row => row['id'] === 'R1')?.['auth_status']).toBe('PENDING')
+    expect(http.saves).toHaveLength(0)
+  })
   it.each([['auth_status', 'ACTIVE'], ['source_ent', 'OTHER'], ['request_type', 'GRANT'], ['hidden request_type', null]])('refuses to start a review with an invalid pending scope (%s)', async (field, value) => {
     const {runtime, rows} = await open(ReviewPage, REVIEW)
     expect(rows(`${REVIEW}@enterprise_app_auth@default`)).toEqual(['R1'])
@@ -544,7 +1141,8 @@ describe('申请列表', () => {
       const rule = SparkNodeTree.fromRuleJson(current.materialize().rule)
       expect(rule.findByType({type: 'r-table'}).total).toBe(1)
       expect(rule.findByType({type: 'r-dialog'}).total).toBe(1)
-      expect(rule.findByType({type: 'r-form'}).total).toBe(2)
+      expect(rule.findByType({type: 'r-form'}).total).toBe(1)
+      expect(rule.findByType({type: 'r-detail'}).total).toBe(1)
       const listKey = `${REVIEW}@enterprise_app_auth@default`
       const auditKey = `${REVIEW}@enterprise_app_auth@audit`
       const requests = current.getDataSet(REVIEW)
@@ -564,8 +1162,10 @@ describe('申请列表', () => {
       expect(observed.size).toBe(1)
       const forms = renderer.getComponent(RendererDialog).findAllComponents(RendererForm)
       expect(forms.map(form => [form.props('dataViewKey'), form.props('contextRowId')]))
-        .toEqual(expect.arrayContaining([[listKey, 'R1'], [auditKey, 'R1']]))
-      expect(forms).toHaveLength(2)
+        .toEqual([[auditKey, 'R1']])
+      const summary = renderer.getComponent(RendererDialog).getComponent(RendererDetail)
+      expect(summary.props('dataViewKey')).toBe(auditKey)
+      expect(summary.props('contextDataMember')).toBe('currentRow')
       expect(auditView?.queryContext['recordId']).toBe('R1')
       expect(auditView?.queryContext['entShortName']).toBe('ME')
       const detailRequest = authReads().find(request => request.includes('"recordId"'))
@@ -624,6 +1224,7 @@ describe('申请列表', () => {
     await click('不通过')
     expect(document.body.textContent).toContain('保存结果未知')
     expect(audit.hasUnconfirmedSaveFor(['R1'])).toBe(true)
+    expect(decisionReads()).toHaveLength(0)
     expect(buttons('不通过')[0]?.disabled).toBe(true)
     expect(http.saves).toHaveLength(1)
     expect(http.records['enterprise_app_auth']?.find(row => row['id'] === 'R1')?.['auth_status']).toBe('REJECTED')

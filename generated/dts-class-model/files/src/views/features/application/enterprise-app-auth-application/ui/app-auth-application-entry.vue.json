@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry",
+    "sourcePath": "src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue",
+    "sourceFile": "src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue",
+    "packageName": "app",
+    "modulePath": "views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry",
+    "jsdoc": "@module app:views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry\n职责：从申请方本次获准读取的应用关系进入正式业务首页。\n边界：以原可读主键发起导航，目录、个人导航及发布装配均由项目守卫核对。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-05T16:48:36.071Z",
+  "models": {}
+}

@@ -1,5 +1,6 @@
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
-import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
+import { DataSpaceRuntimeApi, isDataRow, type DataRow } from '@spark-appworks/spark-data'
+import type {HttpResponse, RequestConfig} from '@spark-appworks/spark-utils'
 import myRequests from '../../../../config/pages/application/enterprise-app-auth/my-requests/pagedata.json'
 import apply from '../../../../config/pages/application/enterprise-app-auth/apply/pagedata.json'
 import review from '../../../../config/pages/application/enterprise-app-auth/review/pagedata.json'
@@ -69,12 +70,38 @@ export const seed = {
 export const api = createApiService()
 export const session = {enterprise: {shortName: 'ME'}, identity: {userId: 'U1'}}
 
+class AppAuthBackend extends ApiBackend {
+  beforeDeclinedWrite?: () => Promise<void>
+  /** 由本测试指定服务认定的关系，保留原传输新增内容用于断言。 */
+  confirmRequest?: (row: DataRow) => DataRow
+
+  protected override async executeRequest(request: RequestConfig): Promise<HttpResponse<unknown>> {
+    const postpone = this.beforeDeclinedWrite
+    if (request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD' && postpone) {
+      delete this.beforeDeclinedWrite
+      await postpone()
+      this.rejectNextSave = true
+    }
+    const previousSaveCount = this.saves.length
+    const response = await super.executeRequest(request)
+    if (!this.confirmRequest || request.url !== '/api/DataOperation/BatchTableOperateRequestByCRUD'
+      || this.saves.length === previousSaveCount || !isDataRow(response.data)) return response
+    const save = this.saves.at(-1), result = response.data['Result']
+    const added = save?.table === 'enterprise_app_auth' ? save.added[0] : undefined
+    if (!added || !isDataRow(result)) return response
+    const confirmed = this.confirmRequest(added)
+    const records = this.records['enterprise_app_auth']!.filter(row => row['id'] !== added['id'] && row['id'] !== confirmed['id'])
+    this.records['enterprise_app_auth'] = [...records, confirmed]
+    return {...response, data: {...response.data, Result: {...result, maplistadd: [{enterprise_app_auth: [confirmed]}]}}}
+  }
+}
+
 /** 每个用例重建内存后端；三场景共用同一物理授权表。 */
-export function resetEnterpriseAppAuthFixture(): ApiBackend {
+export function resetEnterpriseAppAuthFixture(): AppAuthBackend {
   api.reset(structuredClone(seed))
   api.service.readModelBatch.mockImplementation(({dataSpaceId, metaNames}: {dataSpaceId: string; metaNames: string[]}) =>
     Promise.resolve(formalModels(dataSpaceId).filter(model => metaNames.includes(model.metaName))))
-  const http = new ApiBackend()
+  const http = new AppAuthBackend()
   http.primaryKeys['enterprise_app_auth'] = 'id'
   http.records = structuredClone(seed)
   api.state.http = http

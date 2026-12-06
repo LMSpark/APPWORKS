@@ -12,7 +12,7 @@ import type { LowcodeApplicationSelectionReceipt } from '@/platform-adapters/api
 import { createDynamicRouter, type DynamicRouterOptions } from '../../../../packages/spark-app/src/router/dynamic'
 import type { BusinessHomeCandidate } from '@/platform-adapters/application-access/lowcode-navigation'
 import { setDynamicRouter } from '../../../../packages/spark-app/src/navigation/nav-access'
-import { captureEnterpriseLandingNavigation, ProjectNavigationGuard, replaceEnterpriseDefaultApplication } from '@/services/project/navigation/project-navigation-guard'
+import { captureEnterpriseLandingNavigation, ProjectNavigationGuard, pushApplicationBusinessHome, replaceEnterpriseDefaultApplication } from '@/services/project/navigation/project-navigation-guard'
 import { activateLowcodeApplication, enterLowcodeApplicationCatalog } from '@/platform-adapters/application-access/lowcode-application-entry'
 
 type GuardPrincipal = { enterpriseName: string; applicationId: string | null }
@@ -83,10 +83,10 @@ const platformNavigation: RuntimeNavigation = {
 }
 
 type TestPageRuntimeOptions = Pick<DynamicRouterOptions, 'resolvePageNavigationReceipt' | 'loadScenario' | 'pageComponent'>
-type GuardFixtureOptions = Partial<TestPageRuntimeOptions> & Readonly<{formalRefreshRecovery?: boolean; requiresStartupLogin?: boolean}>
+type GuardFixtureOptions = Partial<TestPageRuntimeOptions> & Readonly<{requiresStartupLogin?: boolean; formalRefreshRecovery?: boolean}>
 
 async function createGuardRouter(withPlatformNavigation = false, history = createMemoryHistory(), options: GuardFixtureOptions = {}) {
-  const {formalRefreshRecovery = false, requiresStartupLogin = false, ...runtime} = options
+  const {requiresStartupLogin = false, formalRefreshRecovery = false, ...runtime} = options
   const router = createRouter({ history, routes: [
     { path: '/', component: page },
     { path: '/login', component: page },
@@ -101,8 +101,8 @@ async function createGuardRouter(withPlatformNavigation = false, history = creat
     reportRecovery,
     publicPaths: new Set(['/','/login','/about']),
     publicHomePath: '/',
-    isPlatformWorkspacePath: (path) => path === '/platform' || path.startsWith('/platform/'),
     requiresStartupLogin,
+    isPlatformWorkspacePath: (path) => path === '/platform' || path.startsWith('/platform/'),
     readBusinessHomeCandidates: tree => readBusinessHomeCandidates(tree),
   })
   const dynamic = createDynamicRouter({
@@ -1235,6 +1235,79 @@ describe('enterprise default application business landing', () => {
     expect(router.currentRoute.value.fullPath).toBe(`/apps/${project}${path}`)
     expect(reportRecovery).not.toHaveBeenCalled()
     expect(testState.principal?.applicationId).toBe(project)
+  })
+
+  it('opens a formally authorized business node from an explicit request and keeps the previous history entry', async () => {
+    const {router, setLoadNavigation, setReadBusinessHomeCandidates, reportRecovery} = await openLogin()
+    await router.push('/about')
+    const businessNode = {id:'audit', title:'业务入口', itemKind:'system-page' as const,path:'/audit'}
+    setLoadNavigation(async () => {
+      const tree = navigationFor(testState.principal?.applicationId ?? 'homepage')
+      return {...tree, items:[...tree.items,businessNode]}
+    })
+    const path = `/audit?${SYSTEM_PAGE_NAVIGATION_ID_QUERY}=audit`
+    setReadBusinessHomeCandidates(tree => tree.projectId === 'APP-B' ? [{nodeId:'audit',path}] : [])
+    await pushApplicationBusinessHome(router, 'APP-B', () => undefined)
+    expect(router.currentRoute.value.fullPath).toBe(`/apps/APP-B${path}`)
+    expect(router.currentRoute.value.meta['nodeId']).toBe('audit')
+    expect(reportRecovery).not.toHaveBeenCalled()
+    router.back()
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/about'))
+  })
+
+  it('prepares the next published business configuration for an explicit application entry', async () => {
+    const lookup = vi.fn<NonNullable<TestPageRuntimeOptions['resolvePageNavigationReceipt']>>(async ({pageId, nodeId}) =>
+      nodeId === 'FIRST' ? {state:'MANIFEST_MISSING', unavailableForLanding:true, assertCurrent:() => {}}
+        : readyReceipt(pageId))
+    const {router, dynamic, mountedRuntime, loadScenario} = await openConfigLogin({resolvePageNavigationReceipt:lookup})
+    await router.push('/about')
+    const wrapper = mount(RouterView, {global:{plugins:[router]}})
+    try {
+      await pushApplicationBusinessHome(router, 'APP-B', () => undefined)
+      expect(router.currentRoute.value.fullPath).toBe('/apps/APP-B/__page/SECOND?scenarioId=SCENE')
+      const current = dynamic.getPageRuntime(router.currentRoute.value)
+      expect(current?.isLoaded).toBe(true)
+      await vi.waitFor(() => expect(mountedRuntime).toHaveBeenCalledExactlyOnceWith(current))
+      expect(lookup.mock.calls.map(([command]) => command.nodeId)).toEqual(['FIRST', 'SECOND'])
+      expect(loadScenario).toHaveBeenCalledOnce()
+    } finally {
+      wrapper.unmount()
+      dynamic.disposePageRuntimes()
+    }
+  })
+
+  it('restores the previous application when a manually opened project has no authorized business target', async () => {
+    const {router, reportRecovery} = await openLogin()
+    await router.push('/apps/APP-A/dashboard')
+    const origin = router.currentRoute.value.fullPath
+    await pushApplicationBusinessHome(router, 'APP-B', () => undefined)
+    expect(router.currentRoute.value.fullPath).toBe(origin)
+    expect(testState.principal?.applicationId).toBe('APP-A')
+    expect(reportRecovery).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      message:expect.stringContaining('没有当前用户获准的业务首页'),
+    }))
+  })
+
+  it('checks the source application relation again before selecting the application after a delayed catalog read', async () => {
+    const {router} = await openLogin()
+    await router.push('/apps/APP-A/dashboard')
+    const origin = router.currentRoute.value.fullPath
+    const held = deferred<void>(), started = deferred<void>()
+    const activate = testState.activation
+    testState.activation = async (project, signal, beforeCommit) => {
+      if (project === 'APP-B') {started.resolve(); await held.promise}
+      return activate(project, signal, beforeCommit)
+    }
+    let current = true
+    const opening = pushApplicationBusinessHome(router, 'APP-B', () => {
+      if (!current) throw Error('原申请读取已失效')
+    })
+    await started.promise
+    current = false
+    held.resolve()
+    await expect(opening).rejects.toThrow('原申请读取已失效')
+    expect(router.currentRoute.value.fullPath).toBe(origin)
+    expect(testState.principal?.applicationId).toBe('APP-A')
   })
 
   it.each(['APP-A','APP-B'])('returns to the directory when %s has only a manual landing and keeps manual entry working', async project => {

@@ -6,6 +6,7 @@ AI用途：复用同一个申请宿主接入入口，保存和核验均保留原
 -->
 <template>
   <div class="apply-app-auth" :class="{'apply-app-auth--embedded': embedded}">
+    <AppAuthSubmissionResult v-if="ready && confirmedSubmission" :submission="confirmedSubmission" />
     <SparkPageRenderer v-if="rendererHost" :page-runtime="rendererHost.runtime" :route-snapshot="routeSnapshot" :host="rendererHost" :auto-load="false" />
     <template v-else>
       <p v-if="loading" role="status">正在读取已发布应用…</p>
@@ -16,13 +17,14 @@ AI用途：复用同一个申请宿主接入入口，保存和核验均保留原
 </template>
 
 <script setup lang="ts">
-import {computed, ref, toRaw, watch, watchEffect} from 'vue'
+import {computed, ref, shallowRef, toRaw, watch, watchEffect} from 'vue'
 import {useRoute} from 'vue-router'
 import {buildDataViewKey, isDataRow, type DataRow, type DataView} from '@spark-appworks/spark-data'
-import {RendererButton, SparkPageRenderer, consumeRequiredPageService, useSparkComponent} from '@spark-appworks/spark-component'
+import {RendererButton, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
-import {APP_AUTH_SCENARIOS, commitAppAuthRecord, readAppAuthSession} from '../model/enterprise-app-auth-application-model'
+import {APP_AUTH_SCENARIOS, commitAppAuthRecord, readAppAuthSession, type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
+import AppAuthSubmissionResult from './app-auth-submission-result.vue'
 import rule from './apply-tool/rule.json?raw'
 import script from './apply-tool/script.js?raw'
 import style from './apply-tool/style.css?raw'
@@ -31,9 +33,7 @@ const props = defineProps<{
   /** Enables the embedded container size and delegates success to the parent request list. */
   embedded?: boolean
 }>()
-const emit = defineEmits<{applied: []; busyChange: [value: boolean]}>()
-const {sparkConsume} = useSparkComponent({type: 'apply-app-auth-content'})
-const pageService = consumeRequiredPageService(sparkConsume, 'apply-app-auth-content')
+const emit = defineEmits<{applied: [submission: ConfirmedAppAuthSubmission]; busyChange: [value: boolean]}>()
 const publishedKey = buildDataViewKey('Base_AppSystemList', 'published', APP_AUTH_SCENARIOS.review)
 const authKey = buildDataViewKey('enterprise_app_auth', 'default', APP_AUTH_SCENARIOS.apply)
 const route = useRoute()
@@ -53,17 +53,21 @@ const {session, ready, loading, error: loadError, loadCurrentRoute} = useFeature
   title: '申请应用授权',
   tool,
   peerScenarioIds: [APP_AUTH_SCENARIOS.apply, APP_AUTH_SCENARIOS.review],
+  optionModels: props.embedded ? [] : ['app_auth_status'],
   optionViews: [publishedKey, authKey],
   queryContext: () => ({entShortName: readAppAuthSession().entShortName}),
 })
 
 const applyId = ref<string | number>(), appName = ref(''), revision = ref(0)
 const busy = ref(false), error = ref(''), applyError = ref('')
+const confirmedSubmission = shallowRef<ConfirmedAppAuthSubmission>()
+let applicationTarget: Omit<ConfirmedAppAuthSubmission, 'relationId'> | undefined
 let failedFormRefresh: DataView | undefined
 const published = computed(() => ready.value ? session.runtime?.resolveView(publishedKey) : undefined)
 const auths = computed(() => ready.value ? session.runtime?.resolveView(authKey) : undefined)
 const bump = () => {revision.value++}
 watch(busy, value => emit('busyChange', value), {flush: 'sync'})
+watch(ready, value => {if (!value) confirmedSubmission.value = undefined})
 watchEffect(onCleanup => {
   const view = auths.value
   if (!view) return
@@ -114,13 +118,14 @@ async function open(row: unknown): Promise<void> {
     source.captureReadRow(original, ['rowid'])()
     if (!canApply(original)) throw new Error('当前应用不可申请')
     const appId = readText(source, original, 'rowid')
-    const {userId} = readAppAuthSession()
+    const {userId, entShortName} = readAppAuthSession()
     const label = readText(source, original, 'displayName') || appId
     const added = await view.addRow({app_id: appId, operator: userId})
     if (!session.isCurrent(runtime)) return
     const id = view.getPkKey(added)
     if (id === undefined || id === '') throw new Error('新增申请缺少原生身份')
     appName.value = label
+    applicationTarget = {appId, entShortName, userId}
     applyId.value = id
   } catch (cause) {
     if (session.isCurrent(runtime)) error.value = `申请无法打开：${cause instanceof Error ? cause.message : String(cause)}`
@@ -136,28 +141,41 @@ function cancel(): boolean {
   if (view.hasUnconfirmedSaveFor([id])) error.value = applyError.value
   else view.discardPendingChanges([id])
   applyId.value = undefined
+  applicationTarget = undefined
   applyError.value = ''
   return true
 }
 async function submit(): Promise<void> {
   const runtime = session.runtime, view = auths.value, id = applyId.value
-  if (!runtime || !view || id === undefined || busy.value || unconfirmed()) return
+  const target = applicationTarget
+  if (!runtime || !view || id === undefined || !target || busy.value || unconfirmed()) return
   busy.value = true
   applyError.value = ''
   try {
-    await commitAppAuthRecord(view, id)
+    const {entShortName, userId} = readAppAuthSession()
+    const draft = view.getEditingRow(id) ?? view.rows.find(row => view.getPkKey(row) === id)
+    if (target.entShortName !== entShortName || target.userId !== userId || draft?.['app_id'] !== target.appId
+      || !view.dirtyTracking.isPendingCreate(id)) throw Error('原申请目标或会话已变化，请重新打开申请')
+    const result = await commitAppAuthRecord(view, id)
     if (!session.isCurrent(runtime)) return
-    pageService.showMessage('已提交申请，等待审批', 'success')
     applyId.value = undefined
-    if (!await refreshConfirmedForm(view)) return
-    emit('applied')
-    if (!props.embedded) await published.value?.refresh()
+    applicationTarget = undefined
+    const receipt = result.viewResults[0], identities = receipt?.createdIdentities
+    const identity = identities?.length === 1 ? identities[0] : undefined
+    const savedId = receipt?.createdCount === 1 && identity?.submittedId === id ? identity.savedId : undefined
+    const hasRelationId = typeof savedId === 'string' ? Boolean(savedId.trim()) : typeof savedId === 'number' && Number.isFinite(savedId)
+    const relationId = hasRelationId ? savedId : undefined
+    const submission = relationId === undefined ? target : {...target, relationId}
+    if (props.embedded) emit('applied', submission)
+    else confirmedSubmission.value = submission
+    if (await refreshConfirmedForm(view) && !props.embedded) await published.value?.refresh()
   } catch (cause) {
     if (!session.isCurrent(runtime)) return
     const message = cause instanceof Error ? cause.message : String(cause)
-    if (view.hasUnconfirmedSaveFor([id])) applyError.value = message
+    if (view.hasUnconfirmedSaveFor([id]) || view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id)) applyError.value = message
     else {
       applyId.value = undefined
+      applicationTarget = undefined
       error.value = message
     }
   } finally {

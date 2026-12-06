@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result",
+    "sourcePath": "src/views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result.vue",
+    "sourceFile": "src/views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result.vue",
+    "packageName": "app",
+    "modulePath": "views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result",
+    "jsdoc": "@module app:views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result\n职责：按已确认提交中的正式关系键核对当前可读关系。\n边界：分别消费申请方和审核方的正式视图，保持各自的原执行范围及目标。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-05T19:47:22.003Z",
+  "models": {}
+}

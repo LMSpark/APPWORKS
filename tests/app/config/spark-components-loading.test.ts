@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { createServer } from 'vite'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { ASYNC_PATH_PREFIXES } from '../../../packages/vite-plugin-spark-catalog/src/scan-config'
+import { APPWORKS_ASYNC_COMPONENT_PATHS } from '../../../tools/appworks-component-loading'
 import { sparkComponentsPlugin } from '../../../tools/vite-plugin-spark-components'
 
 const temporaryRoots: string[] = []
@@ -15,7 +15,7 @@ afterEach(async () => {
 
 describe('SPARK component loading strategy', () => {
   it.each([
-    { label: 'configured view prefix', asyncPathPrefixes: [...ASYNC_PATH_PREFIXES] },
+    { label: 'configured view prefix', asyncPathPrefixes: [...APPWORKS_ASYNC_COMPONENT_PATHS] },
     { label: 'normalized view prefix', asyncPathPrefixes: ['./src\\views\\'] },
   ])('loads view pages on demand with $label', async ({ asyncPathPrefixes }) => {
     const root = await mkdtemp(join(tmpdir(), 'spark-components-loading-'))

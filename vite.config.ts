@@ -3,6 +3,7 @@ import vue from '@vitejs/plugin-vue'
 import path from 'path'
 import { fileURLToPath } from 'node:url'
 import { sparkComponentsPlugin } from './tools/vite-plugin-spark-components'
+import { APPWORKS_ASYNC_COMPONENT_PATHS } from './tools/appworks-component-loading'
 import { classModelStaticPlugin } from './tools/vite-plugin-class-model-static'
 import {repositoryScenarioPlugin} from './tools/vite-plugin-repository-scenarios'
 import systemScenarios from './config/pages/system-scenarios.json'
@@ -11,9 +12,8 @@ import {
   COMPONENT_EXCLUDE_PATTERNS,
   SYNC_COMPONENTS,
   ASYNC_COMPONENTS,
-  ASYNC_PATH_PREFIXES,
   SIZE_THRESHOLD
-} from './packages/vite-plugin-spark-catalog/src/scan-config'
+} from '@spark-appworks/vite-plugin-spark-catalog'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const viteCacheDir = process.env['VITE_CACHE_DIR'] ?? path.resolve(root, 'node_modules', '.vite')
@@ -142,7 +142,7 @@ export default defineConfig(({ command, mode }) => {
       patterns: [...COMPONENT_SCAN_PATTERNS],
       syncComponents: [...SYNC_COMPONENTS],
       asyncComponents: [...ASYNC_COMPONENTS],
-      asyncPathPrefixes: [...ASYNC_PATH_PREFIXES],
+      asyncPathPrefixes: [...APPWORKS_ASYNC_COMPONENT_PATHS],
       sizeThreshold: SIZE_THRESHOLD,
       exclude: [...COMPONENT_EXCLUDE_PATTERNS],
       verbose: false

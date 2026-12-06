@@ -12,6 +12,10 @@
             "types": "./src/index.ts"
         }
     },
+    "imports": {
+        "#scan-config": "./src/scan-config.ts",
+        "#utils": "./src/utils.ts"
+    },
     "scripts": {
         "typecheck": "tsc --noEmit -p tsconfig.json"
     },

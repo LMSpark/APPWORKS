@@ -4,7 +4,7 @@ export {
   COMPONENT_SCAN_PATTERNS,
   SIZE_THRESHOLD,
   SYNC_COMPONENTS,
-} from './scan-config'
+} from '#scan-config'
 
 export {
   buildImplicitSkillDescription,
@@ -13,4 +13,4 @@ export {
   normalizePath,
   parseSkillMeta,
   toKebabCase,
-} from './utils'
+} from '#utils'

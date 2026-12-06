@@ -46,7 +46,7 @@ import type { Plugin, ResolvedConfig } from 'vite'
 import { existsSync, statSync } from 'node:fs'
 import { resolve, basename } from 'node:path'
 import { globSync } from 'glob'
-import { toKebabCase } from '../packages/vite-plugin-spark-catalog/src/utils'
+import { toKebabCase } from '@spark-appworks/vite-plugin-spark-catalog'
 
 /* -----------------------------------------------------------------------------
  * 简单日志工具

@@ -488,6 +488,111 @@ it('reads the original department row and exposes its recorded parent only when 
 
 const departmentDialog = () => document.querySelector('[role="dialog"]')
 
+function openDirectReports(): void {
+  const action = Array.from(departmentDialog()?.querySelectorAll('button') ?? [])
+    .find(button => button.textContent?.trim() === '查看直接下级')
+  if (!action) throw Error('Missing direct reports action')
+  action.click()
+}
+
+function directReportsReads(http: ApiBackend) {
+  return http.reads.filter(read => read.table === departments.model && JSON.stringify(read.data).includes('"Field":"Prowid"'))
+}
+
+it('reads and pages direct reports by the original department number alongside its appointments', async () => {
+  const f = await open()
+  try {
+    for (let index = 1; index <= 21; index++) {
+      f.http.records[departments.model]?.push({rowid: `D-REPORT-${index}`, DepID: `D-R-${index}`, DepName: `直接下级 ${index}`,
+        Prowid: 'D-101', DepCode: 100 + index})
+    }
+    f.http.records[departments.model]?.push({rowid: 'D-GRANDCHILD', DepID: 'D-G', DepName: '孙级机构', Prowid: 'D-R-1', DepCode: 200})
+    await f.navigate(departments)
+    await openRowDetail(f.wrapper, '经营中心')
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-KEY-1'))
+    expect(directReportsReads(f.http)).toHaveLength(0)
+    openDirectReports()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('直接下级 20'))
+    expect(departmentDialog()?.textContent).not.toMatch(/直接下级 21|孙级机构/u)
+    expect(directReportsReads(f.http)[0]?.data).toMatchObject({
+      Table: [{Name: departments.model, Filter: {Field: 'Prowid', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'D-101'}}}],
+      PageParam: {index: 1, size: 20},
+    })
+    openDepartmentRoster()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('合同复核'))
+    departmentDialog()?.querySelector<HTMLButtonElement>('button.btn-next:not([disabled])')?.click()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('直接下级 21'))
+    expect(departmentDialog()?.textContent).toContain('合同复核')
+    expect(directReportsReads(f.http)[1]?.data).toMatchObject({PageParam: {index: 2, size: 20}})
+    expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
+it.each(['hidden', 'duplicate', 'root'] as const)('does not read children of an unconfirmed parent (%s)', async fault => {
+  const f = await open()
+  try {
+    if (fault === 'hidden') f.http.hiddenFieldsById[departments.model]!['D-KEY-1'] = ['DepID']
+    if (fault === 'duplicate') f.http.records[departments.model]?.push({rowid: 'OTHER-D-101', DepID: 'D-101', DepName: '同编号机构'})
+    if (fault === 'root') Object.assign(f.http.records[departments.model]?.[0] ?? {}, {DepID: '000000'})
+    await f.navigate(departments)
+    await openRowDetail(f.wrapper, '经营中心')
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-KEY-1'))
+    if (fault === 'duplicate') openDirectReports()
+    const expected = fault === 'duplicate' ? '无法确认直接下级对象' : fault === 'hidden' ? '机构编号不可读取' : '机构编号是根占位值'
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(expected))
+    expect(departmentDialog()?.textContent).toContain('直接下级')
+    expect(directReportsReads(f.http)).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
+it('retries a direct report page after its parent field becomes readable', async () => {
+  const f = await open()
+  try {
+    f.http.records[departments.model]?.push({rowid: 'D-CHILD', DepID: 'D-101-A', DepName: '隔离直辖机构', Prowid: 'D-101', DepCode: 30})
+    f.http.hiddenFieldsById[departments.model]!['D-CHILD'] = ['Prowid']
+    await f.navigate(departments)
+    await openRowDetail(f.wrapper, '经营中心')
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-KEY-1'))
+    openDirectReports()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('下级结果含有无法核对的上级编号或机构键'))
+    expect(departmentDialog()?.textContent).not.toContain('隔离直辖机构')
+    delete f.http.hiddenFieldsById[departments.model]?.['D-CHILD']
+    openDirectReports()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('隔离直辖机构'))
+    expect(directReportsReads(f.http)).toHaveLength(2)
+  } finally {f.wrapper.unmount()}
+})
+
+it('discards a late direct report response when another department detail has opened', async () => {
+  const f = await open()
+  let release: () => void = () => undefined
+  try {
+    f.http.records[departments.model]?.push(
+      {rowid: 'D-CHILD-A', DepID: 'D-A', DepName: '经营组下级', Prowid: 'D-101', DepCode: 30},
+      {rowid: 'D-CHILD-B', DepID: 'D-B', DepName: '研发组下级', Prowid: 'D-102', DepCode: 40},
+    )
+    const pending = new Promise<void>(resolve => {release = resolve})
+    f.http.beforeDefinitionRead = async model => {
+      if (model !== departments.model) return
+      const reports = directReportsReads(f.http)
+      if (reports.length === 1 && f.http.reads.at(-1) === reports[0]) await pending
+    }
+    await f.navigate(departments)
+    await openRowDetail(f.wrapper, '经营中心')
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-KEY-1'))
+    openDirectReports()
+    await vi.waitFor(() => expect(directReportsReads(f.http)).toHaveLength(1))
+    await openRowDetail(f.wrapper, '研发中心')
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-KEY-2'))
+    openDirectReports()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('研发组下级'))
+    release()
+    await flushPromises()
+    expect(departmentDialog()?.textContent).not.toContain('经营组下级')
+    expect(directReportsReads(f.http)).toHaveLength(2)
+  } finally {release(); f.wrapper.unmount()}
+})
+
 function openDepartmentPositions(): void {
   const button = Array.from(departmentDialog()?.querySelectorAll('button') ?? [])
     .find(candidate => candidate.textContent?.trim() === '查看适用岗位')

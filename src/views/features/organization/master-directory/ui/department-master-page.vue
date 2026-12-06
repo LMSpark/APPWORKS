@@ -8,6 +8,7 @@
     :editable-field="DEPARTMENT_ORDER_FIELD">
     <template #detail="{detailKey}">
       <DepartmentParentCheck :detail-key="detailKey" />
+      <DepartmentRelatedRegister :detail-key="detailKey" kind="directReports" />
       <DepartmentRelatedRegister :detail-key="detailKey" kind="positions" />
       <DepartmentRelatedRegister :detail-key="detailKey" kind="appointments" />
     </template>

@@ -24,6 +24,17 @@
           "scopeFilter": {"field": "DepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "parentCode"}},
           "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName"]}
         },
+        "byChildParentCode": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 2,
+          "scopeFilter": {"field": "DepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentCode"}},
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID"]}
+        },
+        "directReports": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 20,
+          "scopeFilter": {"field": "Prowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentCode"}},
+          "sortExpression": [{"field": "DepCode", "direction": "asc"}, {"field": "DepName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "DepCode", "Prowid"]}
+        },
         "byRosterCode": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 2,
           "scopeFilter": {"field": "DepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentCode"}},

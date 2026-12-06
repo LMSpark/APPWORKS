@@ -1,8 +1,7 @@
 <!--
 @module app:views/features/organization/master-directory/ui/department-related-register
-职责：按当前机构档案装配适用岗位或任职登记的只读列表。
-边界：两类查询各自核对原机构编号和结果范围，也各自保留本次查询的权限、分页与释放。
-AI用途：编排或核查机构详情中的岗位适用范围与任职记录时，从这里定位机构核验和两个原表的正式视图。
+职责：按当前机构档案查询直接下级、适用岗位或任职登记。
+边界：各命名视图持有独立的原机构编号核验、权限、分页与释放。直接下级只描述当次可见的登记关系。
 -->
 <template>
   <RendererSection :title="title" :bordered="false" :grid-columns="1" :error="error"
@@ -15,52 +14,99 @@ AI用途：编排或核查机构详情中的岗位适用范围与任职记录时
 
 <script setup lang="ts">
 import {onBeforeUnmount, ref} from 'vue'
-import {buildDataViewKey, RequestState, type DataView, type SparkNode} from '@spark-appworks/spark-data'
+import {buildDataViewKey, RequestState, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererSection, RendererTable, useSparkComponent} from '@spark-appworks/spark-component'
 import {assertMasterDataRelationPage} from '../model/relationship-page'
 
-const props = defineProps<{detailKey: string; kind: 'positions' | 'appointments'}>()
-const positions = props.kind === 'positions'
-const title = positions ? '适用岗位' : '任职登记'
-const qualifierField = positions ? 'DepLevelCode' : 'DepName'
-const qualifierLabel = positions ? '级别' : '名称'
-const qualifierParam = positions ? 'departmentLevelCode' : 'departmentName'
-const targetModel = positions ? 'Base_JobInfo' : 'Base_User_DJ'
-const primaryKey = positions ? 'ID' : 'rowid'
+const generalPosition = (value: unknown): boolean => value === null || value === ''
+const rootParentCodes = new Set(['0', '000000', 'null', 'undefined'])
+
+type DepartmentReference = Readonly<{id: string; code: string; qualifierValue: string | undefined; assertCurrent: () => void}>
+type DepartmentRegister = Readonly<{
+  title: string
+  model: string
+  view: string
+  codeCheckView: string
+  primaryKey: string
+  qualifier?: Readonly<{field: string; label: string; param: string}>
+  resultScopeFields: readonly string[]
+  matchesScope: (row: DataRow, reference: DepartmentReference) => boolean
+  invalidRowMessage: string
+  fields: SparkNode[]
+}>
+
+type RegisterKind = 'directReports' | 'positions' | 'appointments'
+const registers: Record<RegisterKind, DepartmentRegister> = {
+  directReports: {
+    title: '直接下级', model: 'Base_DepartInfo', view: 'directReports', codeCheckView: 'byChildParentCode', primaryKey: 'rowid',
+    resultScopeFields: ['Prowid'],
+    matchesScope: (row, reference) => row['Prowid'] === reference.code && row['rowid'] !== reference.id,
+    invalidRowMessage: '下级结果含有无法核对的上级编号或机构键',
+    fields: [
+      {type: 'r-text', props: {field: 'DepName', label: '机构名称', readonly: true}},
+      {type: 'r-text', props: {field: 'DepID', label: '机构编号', readonly: true}},
+    ],
+  },
+  positions: {
+    title: '适用岗位', model: 'Base_JobInfo', view: 'default', codeCheckView: 'byPositionCode', primaryKey: 'ID',
+    qualifier: {field: 'DepLevelCode', label: '级别', param: 'departmentLevelCode'},
+    resultScopeFields: ['Depid', 'DepLevelCode'],
+    matchesScope: (row, reference) => row['DepLevelCode'] === reference.qualifierValue
+      && (row['Depid'] === reference.code || generalPosition(row['Depid'])),
+    invalidRowMessage: '岗位结果含有无法核对的适用范围或岗位键',
+    fields: [
+      {type: 'r-text', props: {field: 'JobName', label: '岗位名称', readonly: true}},
+      {type: 'r-text', props: {field: 'JobCode', label: '岗位编号', readonly: true}},
+      {type: 'r-text', props: {field: 'Depid', label: '适用范围', readonly: true,
+        emptyText: '级别通用', displayFormatter: (value: unknown) => generalPosition(value) ? '级别通用' : '本机构'}},
+    ],
+  },
+  appointments: {
+    title: '任职登记', model: 'Base_User_DJ', view: 'default', codeCheckView: 'byRosterCode', primaryKey: 'rowid',
+    qualifier: {field: 'DepName', label: '名称', param: 'departmentName'},
+    resultScopeFields: ['DepID', 'DepName'],
+    matchesScope: (row, reference) => row['DepID'] === reference.code && row['DepName'] === reference.qualifierValue,
+    invalidRowMessage: '任职结果含有无法核对的机构登记或任职键',
+    fields: [
+      {type: 'r-text', props: {field: 'JobName', label: '登记岗位', readonly: true}},
+      {type: 'r-text', props: {field: 'UserName', label: '登记人员', readonly: true}},
+    ],
+  },
+}
+
+const props = defineProps<{detailKey: string; kind: RegisterKind}>()
+const relation = registers[props.kind]
+const {title, qualifier, primaryKey, fields} = relation
 const {sparkConsume} = useSparkComponent({type: `department-${props.kind}`})
-const registrationFields = ['rowid', 'DepID', qualifierField] as const
-const resultScopeFields = positions ? ['Depid', 'DepLevelCode'] : ['DepID', 'DepName']
+const registrationFields = qualifier ? ['rowid', 'DepID', qualifier.field] : ['rowid', 'DepID']
+const referenceLabel = qualifier ? `机构编号或${qualifier.label}` : '机构编号'
 const runtime = sparkConsume(PAGE_RUNTIME), detail = runtime?.resolveView(props.detailKey), record = detail?.currentRow
 const dataSet = detail?.getDataSet()
-const registerKey = dataSet ? buildDataViewKey(targetModel, 'default', dataSet.scenarioId) : ''
+const registerKey = dataSet ? buildDataViewKey(relation.model, relation.view, dataSet.scenarioId) : ''
 const register = registerKey ? runtime?.resolveView(registerKey) : undefined
-const codeCheck = dataSet ? runtime?.resolveView(buildDataViewKey('Base_DepartInfo', positions ? 'byPositionCode' : 'byRosterCode', dataSet.scenarioId)) : undefined
+const codeCheck = dataSet ? runtime?.resolveView(buildDataViewKey('Base_DepartInfo', relation.codeCheckView, dataSet.scenarioId)) : undefined
 const status = ref(''), error = ref(''), loading = ref(false), ready = ref(false)
-const generalPosition = (value: unknown): boolean => value === null || value === ''
-const fields: SparkNode[] = positions ? [
-  {type: 'r-text', props: {field: 'JobName', label: '岗位名称', readonly: true}},
-  {type: 'r-text', props: {field: 'JobCode', label: '岗位编号', readonly: true}},
-  {type: 'r-text', props: {field: 'Depid', label: '适用范围', readonly: true,
-    emptyText: '级别通用', displayFormatter: (value: unknown) => generalPosition(value) ? '级别通用' : '本机构'}},
-] : [
-  {type: 'r-text', props: {field: 'JobName', label: '登记岗位', readonly: true}},
-  {type: 'r-text', props: {field: 'UserName', label: '登记人员', readonly: true}},
-]
 
-function captureDepartment(): {id: string; code: string; qualifier: string; assertCurrent: () => void} | undefined {
+function captureDepartment(): DepartmentReference | undefined {
   if (!detail?.dataTable || !record || detail.primaryKey !== 'rowid') throw Error('缺少原机构档案')
-  if (detail.fieldAccess(record, 'DepID').read !== 'visible' || detail.fieldAccess(record, qualifierField).read !== 'visible') {
-    status.value = `机构编号或${qualifierLabel}不可读取`
+  if (registrationFields.slice(1).some(field => detail.fieldAccess(record, field).read !== 'visible')) {
+    status.value = `${referenceLabel}不可读取`
     return undefined
   }
-  const id = record['rowid'], code = record['DepID'], qualifier = record[qualifierField]
+  const id = record['rowid'], code = record['DepID']
+  const seenQualifier = qualifier ? record[qualifier.field] : undefined
+  const qualifierValue = typeof seenQualifier === 'string' && seenQualifier.trim() ? seenQualifier : undefined
   if (typeof id !== 'string' || !id.trim() || detail.getPkKey(record) !== id) throw Error('无法确认原机构档案键')
-  if (typeof code !== 'string' || !code.trim() || typeof qualifier !== 'string' || !qualifier.trim()) {
-    status.value = `原档案缺少机构编号或${qualifierLabel}`
+  if (typeof code !== 'string' || !code.trim() || (qualifier && qualifierValue === undefined)) {
+    status.value = `原档案缺少${referenceLabel}`
+    return undefined
+  }
+  if (props.kind === 'directReports' && rootParentCodes.has(code.trim().toLowerCase())) {
+    status.value = '机构编号是根占位值，无法确认直接下级'
     return undefined
   }
   const assertRow = detail.captureReadRow(record, registrationFields)
-  return {id, code, qualifier, assertCurrent() {
+  return {id, code, qualifierValue, assertCurrent() {
     if (runtime?.destroyed || detail.currentRow !== record) throw Error('原机构档案已失效')
     assertRow()
   }}
@@ -85,13 +131,10 @@ const validateRegister: NonNullable<DataView['validateQueryResult']> = async res
   assertDepartment()
   if (!department || !assertCodeCheck || !register) throw Error('缺少本次机构编号核对')
   assertCodeCheck()
-  const {code, qualifier} = department
+  const reference = department
   assertMasterDataRelationPage({
-    view: register, result, title, primaryKey, scopeFields: resultScopeFields,
-    matchesScope: row => positions
-      ? row['DepLevelCode'] === qualifier && (row['Depid'] === code || generalPosition(row['Depid']))
-      : row['DepID'] === code && row['DepName'] === qualifier,
-    invalidRowMessage: positions ? '岗位结果含有无法核对的适用范围或岗位键' : '任职结果含有无法核对的机构登记或任职键',
+    view: register, result, title, primaryKey, scopeFields: relation.resultScopeFields,
+    matchesScope: row => relation.matchesScope(row, reference), invalidRowMessage: relation.invalidRowMessage,
   })
 }
 
@@ -143,7 +186,7 @@ async function checkRegistration(): Promise<() => void> {
   if (codeCheck.countReported !== true || codeCheck.total !== 1 || codeCheck.nextPageAvailable === true || codeCheck.rows.length !== 1
     || !row || registrationFields.some(field => codeCheck.fieldAccess(row, field).read !== 'visible')
     || row['rowid'] !== department.id || codeCheck.getPkKey(row) !== department.id
-    || row['DepID'] !== department.code || row[qualifierField] !== department.qualifier) {
+    || row['DepID'] !== department.code || (qualifier && row[qualifier.field] !== department.qualifierValue)) {
     throw Error('未能按编号确认同一原机构档案')
   }
   const assertResult = codeCheck.captureReadResult(), assertRow = codeCheck.captureReadRow(row, registrationFields)
@@ -168,7 +211,8 @@ async function read(): Promise<void> {
       register.validateQueryResult = validateRegister
       register.events.on('requestStateChanged', registerStateChanged)
     }
-    register.queryContext = {...originalRegisterContext, departmentCode: department.code, [qualifierParam]: department.qualifier}
+    register.queryContext = {...originalRegisterContext, departmentCode: department.code,
+      ...(qualifier ? {[qualifier.param]: department.qualifierValue} : {})}
     const result = await register.requestRefresh({defer: false})
     assertDepartment(); assertCodeCheck()
     if (!result.success || result.refreshStatus !== 'read') throw register.loadingError ?? Error(`${title}读取未完成`)

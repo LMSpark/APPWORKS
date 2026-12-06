@@ -44,6 +44,7 @@ import {computed, onBeforeUnmount, ref} from 'vue'
 import * as Components from '@spark-appworks/spark-component'
 import type {DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
+import {saveEnterpriseConfiguration} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-dispatch'
 import {verifyEnterpriseDefaultCandidate} from '../model/enterprise-default-candidate'
 import {assertEnterpriseConfigDraft, captureEnterpriseConfigSubmission, ENTERPRISE_CONFIG_FIELDS, ENTERPRISE_DEFAULT_APPLICATION,
   verifyEnterpriseConfig, type EnterpriseConfigSubmission} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback'
@@ -172,7 +173,8 @@ async function submit(): Promise<void> {
       assertCurrent()
     }
     submitted = submission
-    await save()
+    if (submission) await saveEnterpriseConfiguration(view, () => assertOriginalScope(enterpriseId), save)
+    else await save()
     if (receiptConfirmed.value) await verifyReadback()
   } catch (cause) {
     if (active) hint.value = cause instanceof Error ? cause.message : String(cause)

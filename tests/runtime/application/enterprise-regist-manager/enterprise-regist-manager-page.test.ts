@@ -296,7 +296,7 @@ it.each(['missing', 'wrong-key', 'different-value', 'failed', 'hidden-field'] as
   expect(backend.saves).toHaveLength(1)
 })
 
-it('verifies an unknown configuration receipt before rereading the submitted enterprise without resending', async () => {
+it('retains an unknown configuration receipt even after reading the intended default', async () => {
   const {row, backend, runtime} = await mountEnterpriseWorkspace()
   await row.findAll('button').find(button => button.text() === '配置')?.trigger('click')
   await flushPromises()
@@ -308,16 +308,34 @@ it('verifies an unknown configuration receipt before rereading the submitted ent
   expect(view?.hasUnconfirmedSave).toBe(true)
   expect(backend.saves).toHaveLength(1)
 
+  const reads = backend.reads.length
   await clickDialogAction('核验原保存结果')
 
-  await vi.waitFor(() => expect(document.body.textContent).not.toContain('企业配置 - 乙企业'))
-  expect(view?.hasUnconfirmedSave).toBe(false)
+  expect(document.body.textContent).toContain('仍缺少原请求终态')
+  expect(document.body.textContent).toContain('企业配置 - 乙企业')
+  expect(view?.hasUnconfirmedSave).toBe(true)
   expect(backend.saves).toHaveLength(1)
-  expect(backend.reads.filter(read => read.table === 'Base_Enterprise_Info').at(-1)?.data).toMatchObject({
-    Table: [{Fields: [{Name: 'rowid'}, {Name: 'ent_config'}], Filter: {
-      Field: 'rowid', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'E-SECOND'},
-    }}],
-  })
+  expect(backend.reads).toHaveLength(reads + 1)
+  expect(JSON.stringify(backend.reads.at(-1)?.data)).toContain('E-SECOND')
+})
+
+it('stops configuration dispatch when the original login changes during HTTP preparation', async () => {
+  const {row, backend, runtime} = await mountEnterpriseWorkspace()
+  await row.findAll('button').find(button => button.text() === '配置')?.trigger('click')
+  await flushPromises()
+  await selectDefaultProject('乙企业应用')
+  const release = backend.interceptors.request.use({onRequest(request) {
+    if (request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD') authentication.revision++
+    return request
+  }})
+  try {
+    await clickDialogAction('保存配置')
+  } finally {release()}
+  expect(authentication.revision).toBe(1)
+  expect(backend.saves).toEqual([])
+  const view = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@currentEnterprise`)
+  expect(view?.hasUnconfirmedSave).toBe(false)
+  expect(document.body.textContent).toContain('原企业配置办理范围已失效')
 })
 
 it('does not acknowledge a readback or query again after the original login identity changes', async () => {

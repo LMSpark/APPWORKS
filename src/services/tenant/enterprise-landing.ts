@@ -12,6 +12,7 @@ import { getFormalModelView } from '@/platform-adapters/data-space/catalog-datav
 import { loadLowcodeEnterpriseCatalog } from '@/platform-adapters/tenant/enterprise-catalog'
 import {assertEnterpriseConfigValues, captureEnterpriseConfigSubmission, ENTERPRISE_DEFAULT_APPLICATION,
   readEnterpriseConfigRow, type EnterpriseConfigSubmission} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback'
+import {saveEnterpriseConfiguration} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-dispatch'
 import { findLowcodeApplicationById, getDefaultApplicationStatusIssue } from '@/platform-adapters/application-access/lowcode-application-catalog'
 import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath} from '@/platform-adapters/application-access/application-scope'
 import {isCommittedApplicationPage} from '../../platform-adapters/project/project-shell'
@@ -152,7 +153,10 @@ export class EnterpriseDefaultApplication {
       const edited = this.view.updateEditingMember(this.recordId, {...ENTERPRISE_DEFAULT_APPLICATION, value: applicationId ?? undefined})
       const submission = captureEnterpriseConfigSubmission(this.view, this.recordId, {opening, edited})
       if (!submission) throw Error('本次默认项目修改未进入原企业编辑态')
-      try {await this.dataSet.saveRecord(this.view, this.recordId, {discardNotApplied: true})} catch (cause) {
+      try {
+        await saveEnterpriseConfiguration(this.view, this.assertCurrent,
+          () => this.dataSet.saveRecord(this.view, this.recordId, {discardNotApplied: true}))
+      } catch (cause) {
         if (this.view.hasUnconfirmedSaveFor([this.recordId])) {
           const journal = this.dataSet.saveJournal
           if (journal.batchId && this.originalJournalRow(journal)?.state === 'unknown') {

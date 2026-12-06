@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1761,
+  "scannedFileCount": 1762,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -18959,6 +18959,19 @@
         "packageName": "app",
         "modulePath": "platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback",
         "jsdoc": "@module app:platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback\n职责：审核通过和不通过共用原企业审核状态的只读核验。\n边界：消费本次 DataView 的完整结果。任务回执和开通就绪由各自的服务合同确认。\nAI用途：办理结果需要复核企业状态时，使用当前审核实例的具名视图和原企业主键。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-dispatch.ts": {
+      "file": "files/src/platform-adapters/resources/system/enterprise-registration/enterprise-config-dispatch.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/system/enterprise-registration/enterprise-config-dispatch",
+        "sourcePath": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-dispatch.ts",
+        "sourceFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-dispatch.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/system/enterprise-registration/enterprise-config-dispatch",
+        "jsdoc": "企业配置写入沿持有原查询的 DataView。两个办理入口共用正式派发前的会话与查询检查，\n同表上的其他管理视图沿各自的原操作约束。",
         "jsdocSource": "leading-jsdoc",
         "symbols": []
       }

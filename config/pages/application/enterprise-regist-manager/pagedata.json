@@ -5,6 +5,7 @@
   "tables": {
     "Base_Enterprise_Info": {
       "modelBinding": {"modelId": "fd8f5854-4169-4597-9d8e-80f3bbe54e73", "modelName": "Base_Enterprise_Info"},
+      "crudConfig": {"requireOriginalReceipt": true},
       "views": {
         "default": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "pageSize": 20,

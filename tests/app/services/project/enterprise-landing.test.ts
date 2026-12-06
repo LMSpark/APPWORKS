@@ -4,6 +4,7 @@ import {EnterpriseDefaultApplication, enterEnterpriseLanding} from '@/services/t
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {defineComponent} from 'vue'
 import {DataFieldMember, type DataFieldMemberEdit} from '@spark-appworks/spark-data'
+import registration from '../../../../config/pages/application/enterprise-regist-manager/pagedata.json'
 
 type EnterpriseRow = Record<string, unknown>
 type LandingState = {
@@ -30,6 +31,7 @@ const state = vi.hoisted((): LandingState => ({
 
 const view = vi.hoisted(() => ({
   tableName: 'Base_Enterprise_Info',
+  dataTable: {modelBinding: {modelName: 'Base_Enterprise_Info'}, bindFormalSaveGuard: vi.fn()},
   viewId: 'tenantEnterprise',
   queryContext: {},
   get rows() { return state.rows },
@@ -38,6 +40,7 @@ const view = vi.hoisted(() => ({
   getPkKey: (row: EnterpriseRow) => row['rowid'],
   requestRefresh: vi.fn(async () => state.refresh),
   fieldAccess: () => ({read: 'visible', write: state.write}),
+  captureReadResult: () => () => undefined,
   captureReadRow: () => () => undefined,
   readFieldMember: (_row: EnterpriseRow, member: {path: readonly string[]}) => state.config[member.path[0]!],
   hasEditingChanges: () => false,
@@ -410,7 +413,8 @@ it('does not submit a default application when a newer navigation is still on th
 })
 
 it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise','wrong-enterprise','hidden-config','different-value','confirmed',
-  'clear-retired', 'clear-conflict', 'reject-exact-default-draft', 'reject-with-later-same-row-draft', 'unknown-confirmed', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry',
+  'clear-retired', 'clear-conflict', 'reject-exact-default-draft', 'reject-with-later-same-row-draft', 'unknown-matching-config',
+  'unknown-different-config', 'unknown-changed-login', 'unknown-cleared-config', 'late-login-before-dispatch', 'confirmed-readback-retry',
   'set-with-missing-sibling', 'clear-with-missing-sibling',
   'missing-config-login', 'missing-config-save', 'missing-config-exit', 'missing-config-clear-readback'] as const)(
   'keeps actual enterprise default receipts distinct (%s)', async mode => {
@@ -422,18 +426,20 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
   const model='Base_Enterprise_Info', id='ENT-1'
   const clearing = mode === 'clear-retired' || mode === 'clear-conflict' || mode === 'missing-config-clear-readback' || mode === 'clear-with-missing-sibling'
   const missingSibling = mode === 'set-with-missing-sibling' || mode === 'clear-with-missing-sibling'
-  backend.records[model]=[{rowid:id,ent_config:clearing ? '{"defaultApplicationId":"APP-REMOVED","registerAudit":false}' : '{}'}]
+  const lostClear = mode === 'unknown-cleared-config'
+  backend.records[model]=[{rowid:id,ent_config:clearing || lostClear ? '{"defaultApplicationId":"APP-REMOVED","registerAudit":false}' : '{}'}]
   const ds=DataSet.fromJson({scenarioId:'ENT-SCENE',tables:{enterpriseRows:{
-    modelBinding:{modelId:'ENT-MODEL',modelName:model},
+    ...registration.tables.Base_Enterprise_Info,
     columns:[{name:'rowid',type:'string',isPrimaryKey:true},{name:'ent_config',type:'string'}],
     views:{default:{autoLoad:false},tenantEnterprise:{autoLoad:false,commitMode:'staged',queryConfig:{pagination:'none'}}},
   }}})
   const formal=ds.getView('enterpriseRows','tenantEnterprise')
   if(!formal)throw Error('Missing formal enterprise fixture view')
   const runtime=new DataSpaceRuntimeApi({http:backend,readScope:()=>({token:'CATALOG',headers:{}})})
-  runtime.bindModelView(formal,{id:'ENT-MODEL',name:model,metaName:model,sourceName:model,
+  const modelId = registration.tables.Base_Enterprise_Info.modelBinding.modelId
+  runtime.bindModelView(formal,{id:modelId,name:model,metaName:model,sourceName:model,
     sourceId:'DATABASE',sourceType:'table',primaryKey:'rowid',businessMain:false,raw:{},
-    fields:['rowid','ent_config'].map(name=>({id:name,modelId:'ENT-MODEL',name,canonicalName:name,
+    fields:['rowid','ent_config'].map(name=>({id:name,modelId,name,canonicalName:name,
       type:'varchar',description:name,primaryKey:name==='rowid',output:true,computed:false,order:0,orderType:'',raw:{}})),
   })
   vi.mocked(loadLowcodeEnterpriseCatalog).mockResolvedValueOnce(ds)
@@ -517,9 +523,20 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
         expect(JSON.parse(value)).toEqual({registerAudit: true, policy: {length: 12}})
         expect(backend.reads).toHaveLength(3)
       }
-    } else if (mode === 'unknown-confirmed' || mode === 'unknown-different-config' || mode === 'unknown-changed-login') {
+    } else if (mode === 'late-login-before-dispatch') {
+      const release = backend.interceptors.request.use({onRequest(request) {
+        if (request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD') state.authenticationVersion++
+        return request
+      }})
+      try {
+        await expect(config.save('APP-A')).rejects.toThrow('登录会话已变化')
+      } finally {release()}
+      expect(state.authenticationVersion).toBe(1)
+      expect(backend.saves).toEqual([])
+      expect(formal.hasUnconfirmedSave).toBe(false)
+    } else if (mode === 'unknown-matching-config' || mode === 'unknown-different-config' || mode === 'unknown-changed-login' || lostClear) {
       backend.failAfterWrite = true
-      await expect(config.save('APP-A')).rejects.toThrow()
+      await expect(config.save(lostClear ? null : 'APP-A')).rejects.toThrow()
       expect(config.recoveryAction).toBe('receipt')
       expect(config.blocksDeparture).toBe(true)
       expect(backend.saves).toHaveLength(1)
@@ -540,10 +557,14 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
         expect(backend.saves).toHaveLength(1)
         backend.records[model] = [{rowid: id, ent_config: backend.saves[0]?.changed[0]?.['ent_config']}]
       }
-      await config.verifyOriginalSave()
-      expect(config.recoveryAction).toBeNull()
-      expect(config.blocksDeparture).toBe(false)
-      expect(config.applicationId).toBe('APP-A')
+      const reads = backend.reads.length
+      await expect(config.verifyOriginalSave()).rejects.toThrow('原默认项目提交仍未确认')
+      expect(config.recoveryAction).toBe('receipt')
+      expect(config.blocksDeparture).toBe(true)
+      expect(ds.saveJournal).toMatchObject({currentRecoverableAction:'verify-original-receipt',views:[{ids:[id],state:'unknown'}]})
+      expect(backend.reads).toHaveLength(reads + 1)
+      expect(JSON.stringify(backend.reads.at(-1)?.data)).toContain(id)
+      await expect(config.save(lostClear ? null : 'APP-A')).rejects.toThrow('上一次企业配置尚未保存或确认')
       expect(backend.saves).toHaveLength(1)
     } else if (mode === 'reject-exact-default-draft' || mode === 'reject-with-later-same-row-draft') {
       backend.rejectNextSave = true

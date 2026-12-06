@@ -15,6 +15,7 @@
 | `src/platform-adapters/page-delivery/page-tool-publication.ts` | 生成并解析 v1 与 dataset 两套发布 manifest。`PageToolPublication` 把指针放在 `Storage`；指针仍是 `pending` 时不能当成已确认的发布 |
 | `packages/spark-project-model/src/scenario/scenario-definition-resource.ts` | 场景 `pagedata` 的文件 owner：`executeQuery`、`save`、`hasUnconfirmedSave` |
 | `src/platform-adapters/project/blueprint-node-read.ts` | 运行导航和蓝图保存前核验共用 `savedProjectNodes` 的项目范围、原键与分页证明。配置页读取发布指针和装配后复核，原生工作 Plan 核对入口，均按项目和节点使用 `savedProjectNode`。同一视图按调用用途选取正式可读字段。 |
+| `src/platform-adapters/project/blueprint-saved-data-set.ts` | 从目录登记装配唯一的已保存蓝图模型，供配置页、原生入口和项目引用读取并释放数据集。引用按目标项目过滤，保持原工作区的请求域。 |
 | `src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts` | `BlueprintWorkspaceDataView` 持有 `Base_NavigationInfo` 的 DataView |
 | `src/views/features/application/application-function-management/ui/blueprint-state/useDevState.ts` | 持有目录场景的 `PageRuntime` 和 `DataSet`，组合蓝图、页面文件和两套 AI |
 | `src/platform-adapters/data-space/view-design/lowcode-data-space-view-design.ts` | `LowcodeDataSpaceDesignSession` |

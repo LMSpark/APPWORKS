@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1755,
+  "scannedFileCount": 1757,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -14843,9 +14843,8 @@
         "packageName": "app",
         "modulePath": "platform-adapters/data-space/lowcode-data-space-runtime",
         "jsdoc": "@module app:lowcode/data-space/runtime\n职责：读取场景绑定的正式模型与关系后装配独立运行空间。边界：应用身份由既有请求 scope 提供，异步返回检查调用代次；AI 可用此入口实现 PageRuntime 的 loadScenario。",
-        "jsdocSource": "leading-jsdoc",
+        "jsdocSource": "source-file-jsdoc",
         "symbols": [
-          "LoadScenarioDataSetInput",
           "AssembleLowcodeRuntimeScenarioInput",
           "RuntimeDataSetPlanModelBindingChangedError"
         ]
@@ -14890,6 +14889,21 @@
         "jsdoc": "@module app:lowcode/data-space/lowcode-runtime-command-bindings\n职责：汇集一次运行场景的命令 owner 工厂及缓存模型首次绑定所需适配。\n边界：资源身份用于定位。场景和许可约束仍由各领域工厂校验，实例状态仅存在于绑定后的 owner。\nAI用途：定位场景声明与正式资源的装配入口，新增命令时在这里核对是否已有同资源工厂。",
         "jsdocSource": "leading-jsdoc",
         "symbols": []
+      }
+    },
+    "src/platform-adapters/data-space/lowcode-scenario-data-set.ts": {
+      "file": "files/src/platform-adapters/data-space/lowcode-scenario-data-set.ts.json",
+      "module": {
+        "name": "app:platform-adapters/data-space/lowcode-scenario-data-set",
+        "sourcePath": "src/platform-adapters/data-space/lowcode-scenario-data-set.ts",
+        "sourceFile": "src/platform-adapters/data-space/lowcode-scenario-data-set.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/data-space/lowcode-scenario-data-set",
+        "jsdoc": "@module app:lowcode/data-space/lowcode-scenario-data-set\n职责：将已声明的场景与正式数据空间、模型及关系装配成独立 DataSet。\n边界：调用方提供本次执行域和资源绑定，并负责释放装配结果。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "LoadScenarioDataSetInput"
+        ]
       }
     },
     "src/platform-adapters/data-space/model-source/array/lowcode-data-space-array-configuration.ts": {
@@ -16073,6 +16087,19 @@
         "modulePath": "platform-adapters/project/blueprint-record-tree",
         "jsdoc": "@module app:lowcode/project/blueprint-record-tree\n职责：从正式蓝图记录投影工作区树，并复用根与排序规则。",
         "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/platform-adapters/project/blueprint-saved-data-set.ts": {
+      "file": "files/src/platform-adapters/project/blueprint-saved-data-set.ts.json",
+      "module": {
+        "name": "app:platform-adapters/project/blueprint-saved-data-set",
+        "sourcePath": "src/platform-adapters/project/blueprint-saved-data-set.ts",
+        "sourceFile": "src/platform-adapters/project/blueprint-saved-data-set.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/project/blueprint-saved-data-set",
+        "jsdoc": "@module app:lowcode/project/blueprint-saved-data-set\n职责：从已登记的目录场景装配已保存蓝图模型，读取完成后释放临时 DataSet。",
+        "jsdocSource": "source-file-jsdoc",
         "symbols": []
       }
     },
@@ -33109,8 +33136,8 @@
       "file": "files/packages/spark-utils/src/http/FileLoader.ts.json"
     },
     "LoadScenarioDataSetInput": {
-      "sourcePath": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "file": "files/src/platform-adapters/data-space/lowcode-data-space-runtime.ts.json"
+      "sourcePath": "src/platform-adapters/data-space/lowcode-scenario-data-set.ts",
+      "file": "files/src/platform-adapters/data-space/lowcode-scenario-data-set.ts.json"
     },
     "LocalFilterDelegate": {
       "sourcePath": "packages/spark-data/src/strategies/query/local-filter-delegate.ts",

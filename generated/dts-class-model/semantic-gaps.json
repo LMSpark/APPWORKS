@@ -1,5 +1,5 @@
 {
-  "gapCount": 11653,
+  "gapCount": 11655,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -52635,61 +52635,13 @@
     },
     {
       "kind": "attribute",
-      "className": "LoadScenarioDataSetInput",
-      "memberName": "scenarioId",
-      "reason": "missing-jsdoc",
-      "chainBreak": "LoadScenarioDataSetInput.scenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/data-space/lowcode-data-space-runtime.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationLine": 13,
-      "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationKind": "interface"
-    },
-    {
-      "kind": "attribute",
-      "className": "LoadScenarioDataSetInput",
-      "memberName": "designScenarioId",
-      "reason": "missing-jsdoc",
-      "chainBreak": "LoadScenarioDataSetInput.designScenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/data-space/lowcode-data-space-runtime.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationLine": 14,
-      "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationKind": "interface"
-    },
-    {
-      "kind": "attribute",
-      "className": "LoadScenarioDataSetInput",
-      "memberName": "config",
-      "reason": "missing-jsdoc",
-      "chainBreak": "LoadScenarioDataSetInput.config 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/data-space/lowcode-data-space-runtime.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationLine": 15,
-      "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationKind": "interface"
-    },
-    {
-      "kind": "method",
-      "className": "LoadScenarioDataSetInput",
-      "memberName": "assertCurrent",
-      "reason": "missing-jsdoc",
-      "chainBreak": "LoadScenarioDataSetInput.assertCurrent 的成员语义链断开：method 声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/data-space/lowcode-data-space-runtime.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationLine": 28,
-      "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
-      "kind": "attribute",
       "className": "AssembleLowcodeRuntimeScenarioInput",
       "memberName": "projectId",
       "reason": "missing-jsdoc",
       "chainBreak": "AssembleLowcodeRuntimeScenarioInput.projectId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/lowcode-data-space-runtime.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationLine": 65,
+      "declarationLine": 35,
       "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
       "declarationKind": "interface"
     },
@@ -52701,7 +52653,7 @@
       "chainBreak": "AssembleLowcodeRuntimeScenarioInput.scenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/lowcode-data-space-runtime.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationLine": 66,
+      "declarationLine": 36,
       "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
       "declarationKind": "interface"
     },
@@ -52713,7 +52665,7 @@
       "chainBreak": "AssembleLowcodeRuntimeScenarioInput.config 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/lowcode-data-space-runtime.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationLine": 67,
+      "declarationLine": 37,
       "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
       "declarationKind": "interface"
     },
@@ -52725,7 +52677,7 @@
       "chainBreak": "AssembleLowcodeRuntimeScenarioInput.assertCurrent 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/lowcode-data-space-runtime.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationLine": 68,
+      "declarationLine": 38,
       "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
       "declarationKind": "typeAlias"
     },
@@ -52737,7 +52689,7 @@
       "chainBreak": "AssembleLowcodeRuntimeScenarioInput.getPage 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/lowcode-data-space-runtime.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationLine": 69,
+      "declarationLine": 39,
       "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
       "declarationKind": "interface"
     },
@@ -52749,7 +52701,7 @@
       "chainBreak": "AssembleLowcodeRuntimeScenarioInput.owner 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/lowcode-data-space-runtime.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationLine": 70,
+      "declarationLine": 40,
       "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
       "declarationKind": "interface"
     },
@@ -52761,7 +52713,7 @@
       "chainBreak": "AssembleLowcodeRuntimeScenarioInput.blueprintTreeProjection 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/lowcode-data-space-runtime.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationLine": 71,
+      "declarationLine": 41,
       "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
       "declarationKind": "typeAlias"
     },
@@ -52773,7 +52725,7 @@
       "chainBreak": "NativeWorkingPlanSource.nodeId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/lowcode-data-space-runtime.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationLine": 76,
+      "declarationLine": 46,
       "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
       "declarationKind": "interface"
     },
@@ -52785,7 +52737,7 @@
       "chainBreak": "NativeWorkingPlanSource.routePath 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/lowcode-data-space-runtime.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationLine": 77,
+      "declarationLine": 47,
       "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
       "declarationKind": "interface"
     },
@@ -52797,7 +52749,7 @@
       "chainBreak": "NativeWorkingPlanSource.assertCurrent 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/lowcode-data-space-runtime.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationLine": 78,
+      "declarationLine": 48,
       "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
       "declarationKind": "typeAlias"
     },
@@ -52809,7 +52761,7 @@
       "chainBreak": "RuntimeDataSetPlanModelBindingChangedError.constructor 的构造语义链断开：构造签名没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/lowcode-data-space-runtime.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationLine": 82,
+      "declarationLine": 52,
       "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
       "declarationKind": "class"
     },
@@ -52820,7 +52772,7 @@
       "chainBreak": "RuntimeDataSetPlanModelBinding 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/lowcode-data-space-runtime.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationLine": 84,
+      "declarationLine": 54,
       "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
       "declarationKind": "typeAlias"
     },
@@ -52832,7 +52784,7 @@
       "chainBreak": "RuntimeDataSetPlanModelBinding.version 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/lowcode-data-space-runtime.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationLine": 85,
+      "declarationLine": 55,
       "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
       "declarationKind": "interface"
     },
@@ -52844,7 +52796,7 @@
       "chainBreak": "RuntimeDataSetPlanModelBinding.expectedSha256 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/lowcode-data-space-runtime.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationLine": 86,
+      "declarationLine": 56,
       "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
       "declarationKind": "interface"
     },
@@ -52856,7 +52808,7 @@
       "chainBreak": "RuntimeDataSetPlanModelBinding.capture 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/lowcode-data-space-runtime.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
-      "declarationLine": 87,
+      "declarationLine": 57,
       "sourceFile": "src/platform-adapters/data-space/lowcode-data-space-runtime.ts",
       "declarationKind": "typeAlias"
     },
@@ -53059,6 +53011,65 @@
       "declarationFile": "src/platform-adapters/data-space/lowcode-public-scenario.ts",
       "declarationLine": 7,
       "sourceFile": "src/platform-adapters/data-space/lowcode-public-scenario.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:platform-adapters/data-space/lowcode-scenario-data-set",
+      "moduleName": "app:platform-adapters/data-space/lowcode-scenario-data-set",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:platform-adapters/data-space/lowcode-scenario-data-set 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/platform-adapters/data-space/lowcode-scenario-data-set.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/data-space/lowcode-scenario-data-set.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/data-space/lowcode-scenario-data-set.ts"
+    },
+    {
+      "kind": "attribute",
+      "className": "LoadScenarioDataSetInput",
+      "memberName": "scenarioId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LoadScenarioDataSetInput.scenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/data-space/lowcode-scenario-data-set.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/data-space/lowcode-scenario-data-set.ts",
+      "declarationLine": 12,
+      "sourceFile": "src/platform-adapters/data-space/lowcode-scenario-data-set.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "LoadScenarioDataSetInput",
+      "memberName": "designScenarioId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LoadScenarioDataSetInput.designScenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/data-space/lowcode-scenario-data-set.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/data-space/lowcode-scenario-data-set.ts",
+      "declarationLine": 13,
+      "sourceFile": "src/platform-adapters/data-space/lowcode-scenario-data-set.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "LoadScenarioDataSetInput",
+      "memberName": "config",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LoadScenarioDataSetInput.config 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/data-space/lowcode-scenario-data-set.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/data-space/lowcode-scenario-data-set.ts",
+      "declarationLine": 14,
+      "sourceFile": "src/platform-adapters/data-space/lowcode-scenario-data-set.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "method",
+      "className": "LoadScenarioDataSetInput",
+      "memberName": "assertCurrent",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LoadScenarioDataSetInput.assertCurrent 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/data-space/lowcode-scenario-data-set.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/data-space/lowcode-scenario-data-set.ts",
+      "declarationLine": 27,
+      "sourceFile": "src/platform-adapters/data-space/lowcode-scenario-data-set.ts",
       "declarationKind": "typeAlias"
     },
     {
@@ -69281,7 +69292,7 @@
       "chainBreak": "LowcodePrincipal.userId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/lowcode-http.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/lowcode-http.ts",
-      "declarationLine": 11,
+      "declarationLine": 10,
       "sourceFile": "src/platform-adapters/lowcode-http.ts",
       "declarationKind": "interface"
     },
@@ -69293,7 +69304,7 @@
       "chainBreak": "LowcodePrincipal.username 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/lowcode-http.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/lowcode-http.ts",
-      "declarationLine": 12,
+      "declarationLine": 11,
       "sourceFile": "src/platform-adapters/lowcode-http.ts",
       "declarationKind": "interface"
     },
@@ -69305,7 +69316,7 @@
       "chainBreak": "LowcodePrincipal.displayName 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/lowcode-http.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/lowcode-http.ts",
-      "declarationLine": 13,
+      "declarationLine": 12,
       "sourceFile": "src/platform-adapters/lowcode-http.ts",
       "declarationKind": "interface"
     },
@@ -69317,7 +69328,7 @@
       "chainBreak": "LowcodePrincipal.enterpriseName 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/lowcode-http.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/lowcode-http.ts",
-      "declarationLine": 14,
+      "declarationLine": 13,
       "sourceFile": "src/platform-adapters/lowcode-http.ts",
       "declarationKind": "interface"
     },
@@ -69329,7 +69340,7 @@
       "chainBreak": "LowcodePrincipal.applicationId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/lowcode-http.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/lowcode-http.ts",
-      "declarationLine": 15,
+      "declarationLine": 14,
       "sourceFile": "src/platform-adapters/lowcode-http.ts",
       "declarationKind": "interface"
     },
@@ -70802,6 +70813,17 @@
       "declarationFile": "src/platform-adapters/project/blueprint-record-tree.ts",
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/project/blueprint-record-tree.ts"
+    },
+    {
+      "kind": "module",
+      "className": "app:platform-adapters/project/blueprint-saved-data-set",
+      "moduleName": "app:platform-adapters/project/blueprint-saved-data-set",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:platform-adapters/project/blueprint-saved-data-set 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/platform-adapters/project/blueprint-saved-data-set.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/project/blueprint-saved-data-set.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/project/blueprint-saved-data-set.ts"
     },
     {
       "kind": "module",

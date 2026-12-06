@@ -3,7 +3,9 @@
  * 职责：从正式蓝图记录投影工作区树，并复用根与排序规则。
  */
 import type * as ProjectModel from '@spark-appworks/spark-project-model'
-import { lowcodeApi, lowcodeBlueprintRecords } from '../lowcode-http'
+import { lowcodeApi } from '../lowcode-http'
+import {BLUEPRINT_NODE_FIELDS, projectBlueprintNodeRows, readSavedBlueprintNodeView} from './blueprint-node-read'
+import {withSavedBlueprintDataSet} from './blueprint-saved-data-set'
 
 export function isRootBlueprintParent(parentId: string): boolean {
   return parentId === '' || parentId === '0' || parentId === '000000'
@@ -33,8 +35,15 @@ function projectBlueprintRecordNode(
   }
 }
 
-export async function readLowcodeProjectBlueprintEditorTree(projectId: string): Promise<ProjectModel.ProjectBlueprintTreeData> {
-  const records = await lowcodeBlueprintRecords.readRecords(projectId)
+/** 引用目标只进入项目过滤，工作区提供原请求作用域，读回后投影独立蓝图。 */
+export async function readLowcodeProjectBlueprintEditorTree(targetProjectId: string, assertCurrent: () => void): Promise<ProjectModel.ProjectBlueprintTreeData> {
+  const projectId = targetProjectId.trim()
+  if (!projectId) throw Error('引用蓝图缺少目标项目身份')
+  const records = await withSavedBlueprintDataSet(assertCurrent, async dataSet => {
+    const view = await readSavedBlueprintNodeView(dataSet, {projectId, assertCurrent, fields: BLUEPRINT_NODE_FIELDS})
+    const outputs = new Set(view.queryColumns.map(column => column.name))
+    return projectBlueprintNodeRows({view, projectId, hasOutput: field => outputs.has(field)})
+  })
   const recordIds = new Set(records.map(record => record.nodeId))
   const childrenByParent = new Map<string, ProjectModel.ProjectBlueprintRecord[]>()
   for (const record of records) {

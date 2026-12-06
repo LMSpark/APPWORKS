@@ -42,7 +42,8 @@ vi.mock('@/platform-adapters/lowcode-http', async () => {
   }, lowcodeDesignFileUpload: mocks.fileUpload }
 })
 
-import { loadLowcodeDataSpaceMetadata, loadScenarioDataSet } from '@/platform-adapters/data-space/lowcode-data-space-runtime'
+import {loadLowcodeDataSpaceMetadata} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
+import {loadScenarioDataSet} from '@/platform-adapters/data-space/lowcode-scenario-data-set'
 import {LowcodeDataSpaceMetadata} from '@/platform-adapters/data-space/lowcode-data-space-metadata'
 import { LowcodeDataSpaceModelSourceReader } from '@/platform-adapters/data-space/model-source/lowcode-data-space-model-source-reader'
 import { LowcodeDataSpaceViewDesign, type LowcodeDataSpaceDesignSession } from '@/platform-adapters/data-space/view-design/lowcode-data-space-view-design'

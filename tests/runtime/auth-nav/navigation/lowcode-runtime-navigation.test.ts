@@ -10,6 +10,8 @@ import { ApplicationNavigationGuard } from '@/services/application-entry/applica
 import { APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath } from '@/platform-adapters/application-access/application-scope'
 import { DataSet, type DataRow } from '@spark-appworks/spark-data'
 import { loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/lowcode-data-space-runtime'
+import * as repositoryScenarios from '@/platform-adapters/resources/repository/scenarios/resource'
+import blueprintConfig from '../../../../config/pages/application/project-blueprint/pagedata.json'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY, LowcodeApiError } from '@/platform-adapters/api'
 import { PageRuntime, ProjectWorkspace, type ProjectBlueprintRecord } from '@spark-appworks/spark-project-model'
 import { createLowcodeProjectGateways } from '@/platform-adapters/project/project-gateways'
@@ -27,7 +29,7 @@ vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', ()
   readLowcodeNavigationRootId: navigationRootReader.read,
 }))
 
-import { lowcodeEnterpriseDisplayName, lowcodeApi, lowcodeBlueprintRecords } from '@/platform-adapters/lowcode-http'
+import { lowcodeEnterpriseDisplayName, lowcodeApi, lowcodeHttp } from '@/platform-adapters/lowcode-http'
 import { assembleLowcodeRuntimeNavigation, readLowcodeRuntimeNavigation } from '@/platform-adapters/application-access/lowcode-navigation'
 import { verifyLowcodeNativeApplicationPlan } from '@/platform-adapters/application-access/blueprint-navigation-authorization'
 import { activateLowcodeApplication, enterLowcodeApplicationCatalog } from '@/platform-adapters/application-access/lowcode-application-entry'
@@ -158,6 +160,38 @@ beforeEach(() => {
   vi.mocked(loadLowcodeRuntimeScenario).mockImplementation(async () => createNavigationDataSet().dataSet)
 })
 
+type SavedReferenceFixture = Readonly<{rows: DataRow[]; withoutCount?: true}>
+
+function wireReferenceRows({rows, withoutCount}: SavedReferenceFixture) {
+  return {status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result: {
+    primaryKeyField: 'rowid', data: withoutCount ? {Items: rows} : {Count: rows.length, Items: rows},
+  }}}
+}
+
+function mockReferenceBlueprintMetadata() {
+  const scenarioId = blueprintConfig.scenarioId
+  const {modelId, modelName} = blueprintConfig.tables.Base_NavigationInfo.modelBinding
+  const config = vi.spyOn(repositoryScenarios, 'readRepositoryScenarioText').mockResolvedValue(JSON.stringify(blueprintConfig))
+  vi.spyOn(lowcodeApi.dataSpace.design, 'readSpaceDefinition').mockResolvedValue({dataSpaceId: scenarioId, name: '蓝图'})
+  vi.spyOn(lowcodeApi.dataSpace.design, 'readRelations').mockResolvedValue([])
+  vi.spyOn(lowcodeApi.dataSpace.design, 'readModelBatch').mockResolvedValue([{
+    id: modelId, metaName: modelName, name: modelName, sourceType: '数据库表', sourceId: 'DB', sourceName: modelName,
+    primaryKey: 'rowid', businessMain: false, raw: {},
+    fields: ['rowid', 'SysId', 'prowid', 'FunOrderValue', 'name', 'FunName', 'conType', 'NavigationUrl', 'IsShowAtNav', 'memo']
+      .map(name => ({id: name, modelId, name, canonicalName: name, type: name === 'FunOrderValue' ? 'int' : 'varchar',
+        description: '', output: true, computed: false, order: 0, orderType: '', primaryKey: name === 'rowid', raw: {}})),
+  }])
+  return config
+}
+
+const referenceRows: DataRow[] = [
+  {rowid: 'TARGET-ROOT', SysId: 'APP-TARGET', prowid: '000000', FunOrderValue: 0, FunName: '目标蓝图',
+    conType: 'Model', NavigationUrl: '', IsShowAtNav: '0'},
+  {rowid: 'TARGET-PAGE', SysId: 'APP-TARGET', prowid: 'TARGET-ROOT', FunOrderValue: 1, FunName: '目标页面',
+    conType: 'Navitem', NavigationUrl: 'cfg:report', IsShowAtNav: '0', memo: 'fixture hidden',
+    lingma_sys_params: {e: [], h: ['memo'], m: [], d: false}},
+]
+
 describe('project reference application catalog owner', () => {
   it('does not expose the unscoped legacy application directory API', () => {
     expect(Reflect.get(lowcodeApi.platform, 'listApplications')).toBeUndefined()
@@ -219,15 +253,67 @@ describe('project reference application catalog owner', () => {
 
   it('preserves target-project blueprint reads behind the project reference gateway', async () => {
     saveExecutionScope('APP-CURRENT')
-    const readBlueprint = vi.spyOn(lowcodeBlueprintRecords, 'readRecords').mockResolvedValue([
-      record({nodeId: 'TARGET-PAGE', name: 'report', title: '目标页面', kind: 'page', target: 'cfg:report', order: 1}),
-    ])
+    mockReferenceBlueprintMetadata()
+    const savedView = vi.spyOn(DataSet.prototype, 'getView')
+    const request = vi.spyOn(lowcodeHttp, 'request').mockResolvedValue(wireReferenceRows({rows: referenceRows}))
     const gateway = createLowcodeProjectGateways('APP-CURRENT')
-
     const blueprint = await gateway.projectReferences.loadProjectBlueprint('APP-TARGET')
 
-    expect(readBlueprint).toHaveBeenCalledWith('APP-TARGET')
-    expect(blueprint.nodeId).toBe('TARGET-PAGE')
+    expect(savedView).toHaveBeenCalledWith('Base_NavigationInfo', 'savedProjectNodes')
+    const ownerIndex = savedView.mock.calls.findIndex(([, viewId]) => viewId === 'savedProjectNodes')
+    expect(savedView.mock.contexts[ownerIndex]).toMatchObject({destroyed: true})
+    expect(blueprint.children).toEqual([expect.objectContaining({nodeId: 'TARGET-PAGE', projectId: 'APP-TARGET',
+      navigation: expect.objectContaining({publishInMenu: false})})])
+    expect(blueprint.children?.[0]?.source).not.toHaveProperty('memo')
+    expect(lowcodeApi.application.get()?.application.id).toBe('APP-CURRENT')
+    const workspace = new ProjectWorkspace({projectId: 'APP-CURRENT', blueprint: {}, projectReferences: gateway.projectReferences})
+    try {
+      await expect(workspace.listReferenceProjectPages('APP-TARGET')).resolves.toEqual([expect.objectContaining({
+        projectId: 'APP-TARGET', nodeId: 'TARGET-PAGE', pageId: 'report', title: '目标页面',
+      })])
+    } finally {
+      workspace.dispose()
+    }
+    expect(request).toHaveBeenCalledTimes(2)
+    for (const [dispatched] of request.mock.calls) {
+      expect(dispatched).toMatchObject({url: '/api/DataOperation/GetData', headers: {'X-AppId': 'APP-CURRENT'}})
+      const body = JSON.stringify(dispatched.data)
+      expect(body).toContain('"Field":"SysId"')
+      expect(body).toContain('"Value":"APP-TARGET"')
+    }
+  })
+
+  it.each(['missing view','missing count','wrong project'] as const)('refuses a reference blueprint with %s', async mode => {
+    saveExecutionScope('APP-CURRENT')
+    const config = mockReferenceBlueprintMetadata()
+    if (mode === 'missing view') {
+      const definition = structuredClone(blueprintConfig)
+      const {savedProjectNodes: _ignored, ...views} = definition.tables.Base_NavigationInfo.views
+      config.mockResolvedValue(JSON.stringify({...definition, tables: {...definition.tables,
+        Base_NavigationInfo: {...definition.tables.Base_NavigationInfo, views}}}))
+    }
+    const rows = mode === 'wrong project' ? [{...referenceRows[0], SysId: 'APP-OTHER'}] : referenceRows
+    const request = vi.spyOn(lowcodeHttp, 'request').mockResolvedValue(wireReferenceRows({
+      rows, ...(mode === 'missing count' ? {withoutCount:true as const} : {}),
+    }))
+    const gateway = createLowcodeProjectGateways('APP-CURRENT')
+    const error = {'missing view': '缺少 savedProjectNodes', 'missing count': '缺少后端总数', 'wrong project': '跨项目'}
+    await expect(gateway.projectReferences.loadProjectBlueprint('APP-TARGET')).rejects.toThrow(error[mode])
+    if (mode === 'missing view') expect(request).not.toHaveBeenCalled()
+  })
+
+  it('discards target blueprint rows after the original workspace changes application', async () => {
+    saveExecutionScope('APP-CURRENT')
+    mockReferenceBlueprintMetadata()
+    const response = deferred<ReturnType<typeof wireReferenceRows>>()
+    const request = vi.spyOn(lowcodeHttp, 'request').mockReturnValue(response.promise)
+    const gateway = createLowcodeProjectGateways('APP-CURRENT')
+    const outcome = gateway.projectReferences.loadProjectBlueprint('APP-TARGET')
+    const rejected = expect(outcome).rejects.toThrow('SPARK_EXECUTION_SCOPE_STALE')
+    await vi.waitFor(() => expect(request).toHaveBeenCalledOnce())
+    lowcodeApi.application.save({application: application('APP-OTHER'), navigationRootId: 'ROOT-OTHER'})
+    response.resolve(wireReferenceRows({rows: referenceRows}))
+    await rejected
   })
 })
 
@@ -397,7 +483,7 @@ describe('lowcode project navigation projection', () => {
   it.each(['session-reset', 'application-round-trip', 'navigation-root-change'] as const)(
     'rejects navigation when %s changes while authorization is pending', async (change) => {
       saveExecutionScope('APP-A')
-      vi.spyOn(lowcodeBlueprintRecords, 'readRecords').mockResolvedValue([])
+
       const authorization = deferred<Awaited<ReturnType<typeof lowcodeNavigationAuthorization.readNavigationAuthorization>>>()
       vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockReturnValue(authorization.promise)
       const navigation = readLowcodeRuntimeNavigation()
@@ -446,7 +532,6 @@ describe('lowcode project navigation projection', () => {
     const row: DataRow = {rowid: 'NODE-B', SysId: 'APP-B', prowid: '000000', FunOrderValue: 1, name: 'Page B', FunName: 'Page B',
       conType: 'Navitem', NavigationUrl: 'vue:dashboard', IsShowAtNav: 1}
     vi.mocked(loadLowcodeRuntimeScenario).mockImplementation(async () => createNavigationDataSet({rows: [row]}).dataSet)
-    const records = vi.spyOn(lowcodeBlueprintRecords, 'readRecords')
     const authorization = vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization')
       .mockResolvedValue({items: [{id: 'NODE-B', target: 'vue:dashboard', targetKind: 'vue', formKey: null, children: []}], contexts: []})
 
@@ -456,7 +541,6 @@ describe('lowcode project navigation projection', () => {
     expect(lastNavigationDataSet?.filters[0]).toMatchObject({field: 'SysId', operator: 'eq', value: {Type: 'GetInputParam', ParamName: 'projectId'}})
     expect(lastNavigationDataSet?.reads).toEqual([{viewId: 'savedProjectNodes', projectId: 'APP-B', allPages: true}])
     expect(lowcodeApi.readRequestScope().headers['X-AppId']).toBe('APP-A')
-    expect(records).not.toHaveBeenCalled()
     expect(resolveRoot).toHaveBeenCalledWith('APP-B', expect.any(Function))
     expect(authorization).toHaveBeenCalledWith('APP-B', 'ROOT-B')
     expect(lowcodeApi.application.get()?.application.id).toBe('APP-A')
@@ -851,7 +935,6 @@ describe('lowcode project navigation projection', () => {
     const deferredApplication = deferred<unknown>()
     applicationCatalogReader.read.mockReturnValue(deferredApplication.promise)
     const resolveRoot = navigationRootReader.read
-    const records = vi.spyOn(lowcodeBlueprintRecords, 'readRecords')
 
     const navigation = readLowcodeRuntimeNavigation('APP-B')
     await vi.waitFor(() => expect(applicationCatalogReader.read).toHaveBeenCalledOnce())
@@ -860,7 +943,6 @@ describe('lowcode project navigation projection', () => {
 
     await expect(navigation).rejects.toThrow('SPARK_EXECUTION_SCOPE_STALE')
     expect(resolveRoot).not.toHaveBeenCalled()
-    expect(records).not.toHaveBeenCalled()
   })
 
   it('stops before blueprint reads when navigation-root resolution becomes stale', async () => {
@@ -872,7 +954,6 @@ describe('lowcode project navigation projection', () => {
       return value
     }))
     navigationRootReader.read.mockReturnValue(root.promise)
-    const records = vi.spyOn(lowcodeBlueprintRecords, 'readRecords')
 
     const navigation = readLowcodeRuntimeNavigation('APP-B')
     await vi.waitFor(() => expect(navigationRootReader.read).toHaveBeenCalledWith('APP-B', expect.any(Function)))
@@ -881,7 +962,6 @@ describe('lowcode project navigation projection', () => {
 
     await expect(navigation).rejects.toThrow('SPARK_EXECUTION_SCOPE_STALE')
     expect(navigationRootReader.read).toHaveBeenCalledWith('APP-B', expect.any(Function))
-    expect(records).not.toHaveBeenCalled()
   })
 
   it('rechecks immediately after application lookup before resolving the target root', async () => {
@@ -901,7 +981,7 @@ describe('lowcode project navigation projection', () => {
 
   it('rechecks after the authorization response before assembling navigation', async () => {
     saveExecutionScope('APP-A')
-    vi.spyOn(lowcodeBlueprintRecords, 'readRecords').mockResolvedValue([])
+
     const authorization = deferred<Awaited<ReturnType<typeof lowcodeNavigationAuthorization.readNavigationAuthorization>>>()
     vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockReturnValue(authorization.promise)
 
@@ -917,7 +997,7 @@ describe('lowcode project navigation projection', () => {
 
   it('turns a late request failure into stale-scope failure after the execution application changes', async () => {
     saveExecutionScope('APP-A')
-    vi.spyOn(lowcodeBlueprintRecords, 'readRecords').mockResolvedValue([])
+
     const authorization = deferred<Awaited<ReturnType<typeof lowcodeNavigationAuthorization.readNavigationAuthorization>>>()
     vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockReturnValue(authorization.promise)
     const navigation = readLowcodeRuntimeNavigation()
@@ -933,7 +1013,7 @@ describe('lowcode project navigation projection', () => {
     const originalSession = lowcodeApi.session.get()
     if (originalSession === null) throw new Error('session fixture missing')
     const authorization = deferred<Awaited<ReturnType<typeof lowcodeNavigationAuthorization.readNavigationAuthorization>>>()
-    vi.spyOn(lowcodeBlueprintRecords, 'readRecords').mockResolvedValue([])
+
     vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockReturnValue(authorization.promise)
     const navigation = readLowcodeRuntimeNavigation()
     await vi.waitFor(() => expect(lowcodeNavigationAuthorization.readNavigationAuthorization).toHaveBeenCalledOnce())
@@ -949,13 +1029,11 @@ describe('lowcode project navigation projection', () => {
   it('uses the local catalog without reading a request scope when no application is selected', async () => {
     lowcodeApi.application.clear()
     const scope = vi.spyOn(lowcodeApi, 'readRequestScope')
-    const records = vi.spyOn(lowcodeBlueprintRecords, 'readRecords')
     const authorization = vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization')
 
     await expect(readLowcodeRuntimeNavigation()).resolves.toEqual(lowcodeEnterpriseNavigation())
 
     expect(scope).not.toHaveBeenCalled()
-    expect(records).not.toHaveBeenCalled()
     expect(authorization).not.toHaveBeenCalled()
     expect(lowcodeEnterpriseNavigation().projectId).toBe(APPLICATION_CATALOG_PROJECT_ID)
     expect(lowcodeApi.application.get()).toBeNull()

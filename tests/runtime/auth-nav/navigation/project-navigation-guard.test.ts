@@ -83,10 +83,10 @@ const platformNavigation: RuntimeNavigation = {
 }
 
 type TestPageRuntimeOptions = Pick<DynamicRouterOptions, 'resolvePageNavigationReceipt' | 'loadScenario' | 'pageComponent'>
-type GuardFixtureOptions = Partial<TestPageRuntimeOptions> & Readonly<{formalRefreshRecovery?: boolean}>
+type GuardFixtureOptions = Partial<TestPageRuntimeOptions> & Readonly<{formalRefreshRecovery?: boolean; requiresStartupLogin?: boolean}>
 
 async function createGuardRouter(withPlatformNavigation = false, history = createMemoryHistory(), options: GuardFixtureOptions = {}) {
-  const {formalRefreshRecovery = false, ...runtime} = options
+  const {formalRefreshRecovery = false, requiresStartupLogin = false, ...runtime} = options
   const router = createRouter({ history, routes: [
     { path: '/', component: page },
     { path: '/login', component: page },
@@ -102,6 +102,7 @@ async function createGuardRouter(withPlatformNavigation = false, history = creat
     publicPaths: new Set(['/','/login','/about']),
     publicHomePath: '/',
     isPlatformWorkspacePath: (path) => path === '/platform' || path.startsWith('/platform/'),
+    requiresStartupLogin,
     readBusinessHomeCandidates: tree => readBusinessHomeCandidates(tree),
   })
   const dynamic = createDynamicRouter({
@@ -338,6 +339,18 @@ describe('ProjectNavigationGuard', () => {
     },
   )
 
+  it.each([['/', '/login'], ['/apps/APP-A/dashboard', '/login'], ['/login', '/login'], ['/about', '/about']])(
+    'opens an appropriate public route for %s on recovered startup', async (initial, expected) => {
+      testState.loggedIn = false
+      const {router} = await createGuardRouter(false, undefined, {requiresStartupLogin:true})
+      await router.push(initial)
+      expect(router.currentRoute.value.path).toBe(expected)
+      expect(activateLowcodeApplication).not.toHaveBeenCalled()
+      await router.push('/about')
+      await router.push('/')
+      expect(router.currentRoute.value.path).toBe('/')
+    },
+  )
   it.each(['leaf', 'root'])('preserves back and forward entries on a cross-app %s push', async target => {
     const { router, dynamic, errors } = await createGuardRouter(false, createBrowserHistoryFixture())
     const source = '/apps/APP-A/dashboard?tab=original#source'

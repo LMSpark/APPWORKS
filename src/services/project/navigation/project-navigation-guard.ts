@@ -22,6 +22,8 @@ type ProjectNavigationGuardOptions = {
   publicPaths: ReadonlySet<string>
   publicHomePath: string
   isPlatformWorkspacePath: (path: string) => boolean
+  /** 损坏的启动会话已清除，首次进入根地址或受保护地址时直接显示登录。 */
+  requiresStartupLogin?: boolean
   readBusinessHomeCandidates?: (navigation: RuntimeNavigation) => Iterable<BusinessHomeCandidate>
   /** 由仍有效的切换报告原始失败，供界面展示恢复原因。 */
   reportRecovery: (cause: unknown) => void
@@ -404,6 +406,8 @@ export class ProjectNavigationGuard {
     const { publicPaths, publicHomePath, isPlatformWorkspacePath } = this.options
     const isPublicPath = publicPaths.has(to.path)
     if (!hasLowcodeSession()) {
+      if (from === START_LOCATION && this.options.requiresStartupLogin === true && to.path !== '/login'
+        && (!isPublicPath || to.path === publicHomePath)) return '/login'
       if (to.path.startsWith('/apps/') || isPlatformWorkspacePath(to.path)) return publicHomePath
       return isPublicPath ? undefined : publicHomePath
     }

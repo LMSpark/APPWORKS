@@ -9,6 +9,7 @@ AI用途：需要理解未登录时如何经 SPARK data 命令视图登录、注
     <div class="login-card">
       <h1 class="login-title">SPARK 应用工场</h1>
       <p class="login-subtitle">配置驱动，快速配系统</p>
+      <p v-if="startupNotice" class="login-status" role="status">{{ startupNotice }}</p>
       <p v-if="loadError" class="login-error" role="alert">{{ loadError }}</p>
       <p v-else-if="!ready" class="login-status" role="status">正在准备登录…</p>
       <template v-else>
@@ -29,7 +30,7 @@ AI用途：需要理解未登录时如何经 SPARK data 命令视图登录、注
 </template>
 
 <script setup lang="ts">
-import {onBeforeUnmount, onMounted, ref} from 'vue'
+import {inject, onBeforeUnmount, onMounted, ref} from 'vue'
 import {useRouter} from 'vue-router'
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import {buildDataViewKey, type DataRow, type DataView} from '@spark-appworks/spark-data'
@@ -37,6 +38,7 @@ import {PAGE_RUNTIME, RendererButton, useSparkComponent, type DataViewRecordEdit
 import {getPublicScenarioResource} from '@/registries/system-scenario-registry'
 import {loadLowcodePublicScenario} from '@/platform-adapters/data-space/lowcode-public-scenario'
 import {enterEnterpriseLanding} from '@/services/tenant/enterprise-landing'
+import {LOGIN_STARTUP_NOTICE} from '@/services/tenant/enterprise-session-startup'
 import LoginForm from './login/login-form.vue'
 import UserRegistrationDrawer from './login/user-registration-drawer.vue'
 import TenantRegistrationDrawer from './login/tenant-registration-drawer.vue'
@@ -53,6 +55,7 @@ const keys = {catalog: buildDataViewKey(tables.catalog, 'default', scenarioId), 
   code: buildDataViewKey(tables.code, 'default', scenarioId)}
 
 const router = useRouter()
+const startupNotice = inject(LOGIN_STARTUP_NOTICE, null)?.()
 const requestedTab = sessionStorage.getItem(LOGIN_TAB_KEY)
 if (requestedTab) sessionStorage.removeItem(LOGIN_TAB_KEY)
 const {sparkProvide, sparkRemove, sparkConsume} = useSparkComponent({type: 'platform-login-page'})

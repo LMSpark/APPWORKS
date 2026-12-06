@@ -1,5 +1,5 @@
 {
-  "gapCount": 11389,
+  "gapCount": 11394,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -49238,7 +49238,7 @@
       "chainBreak": "LowcodeSessionStorage.getItem 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-session-store.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-session-store.ts",
-      "declarationLine": 4,
+      "declarationLine": 5,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-session-store.ts",
       "declarationKind": "interface"
     },
@@ -49250,7 +49250,7 @@
       "chainBreak": "LowcodeSessionStorage.setItem 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-session-store.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-session-store.ts",
-      "declarationLine": 5,
+      "declarationLine": 6,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-session-store.ts",
       "declarationKind": "interface"
     },
@@ -49262,7 +49262,7 @@
       "chainBreak": "LowcodeSessionStorage.removeItem 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-session-store.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-session-store.ts",
-      "declarationLine": 6,
+      "declarationLine": 7,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-session-store.ts",
       "declarationKind": "interface"
     },
@@ -49274,7 +49274,7 @@
       "chainBreak": "LowcodeSessionStoreOptions.storage 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-session-store.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-session-store.ts",
-      "declarationLine": 12,
+      "declarationLine": 13,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-session-store.ts",
       "declarationKind": "interface"
     },
@@ -49286,9 +49286,21 @@
       "chainBreak": "LowcodeSessionStoreOptions.sessionKey 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-session-store.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-session-store.ts",
-      "declarationLine": 13,
+      "declarationLine": 14,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-session-store.ts",
       "declarationKind": "interface"
+    },
+    {
+      "kind": "constructor",
+      "className": "LowcodePersistedSessionError",
+      "memberName": "constructor",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LowcodePersistedSessionError.constructor 的构造语义链断开：构造签名没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/api/platform/lowcode-session-store.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/api/platform/lowcode-session-store.ts",
+      "declarationLine": 18,
+      "sourceFile": "src/platform-adapters/api/platform/lowcode-session-store.ts",
+      "declarationKind": "class"
     },
     {
       "kind": "attribute",
@@ -49298,7 +49310,7 @@
       "chainBreak": "LowcodeSessionStore.revision 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-session-store.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-session-store.ts",
-      "declarationLine": 24,
+      "declarationLine": 29,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-session-store.ts",
       "declarationKind": "class"
     },
@@ -49310,7 +49322,7 @@
       "chainBreak": "LowcodeSessionStore.constructor 的构造语义链断开：构造签名没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-session-store.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-session-store.ts",
-      "declarationLine": 25,
+      "declarationLine": 30,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-session-store.ts",
       "declarationKind": "class"
     },
@@ -90564,7 +90576,7 @@
       "chainBreak": "ProjectNavigationGuardOptions.readBusinessHomeCandidates 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/services/project/navigation/project-navigation-guard.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/project/navigation/project-navigation-guard.ts",
-      "declarationLine": 12,
+      "declarationLine": 14,
       "sourceFile": "src/services/project/navigation/project-navigation-guard.ts",
       "declarationKind": "typeAlias"
     },
@@ -90575,7 +90587,7 @@
       "chainBreak": "ProjectNavigationGuard 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/services/project/navigation/project-navigation-guard.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/project/navigation/project-navigation-guard.ts",
-      "declarationLine": 20,
+      "declarationLine": 22,
       "sourceFile": "src/services/project/navigation/project-navigation-guard.ts",
       "declarationKind": "class"
     },
@@ -90587,7 +90599,7 @@
       "chainBreak": "ProjectNavigationGuard.constructor 的构造语义链断开：构造签名没有 JSDoc。",
       "fixHint": "在 src/services/project/navigation/project-navigation-guard.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/project/navigation/project-navigation-guard.ts",
-      "declarationLine": 34,
+      "declarationLine": 36,
       "sourceFile": "src/services/project/navigation/project-navigation-guard.ts",
       "declarationKind": "class"
     },
@@ -90599,7 +90611,7 @@
       "chainBreak": "ProjectNavigationGuard.captureSubmission 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/services/project/navigation/project-navigation-guard.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/project/navigation/project-navigation-guard.ts",
-      "declarationLine": 44,
+      "declarationLine": 46,
       "sourceFile": "src/services/project/navigation/project-navigation-guard.ts",
       "declarationKind": "class"
     },
@@ -90611,7 +90623,7 @@
       "chainBreak": "ProjectNavigationGuard.resolve 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/services/project/navigation/project-navigation-guard.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/project/navigation/project-navigation-guard.ts",
-      "declarationLine": 54,
+      "declarationLine": 56,
       "sourceFile": "src/services/project/navigation/project-navigation-guard.ts",
       "declarationKind": "class"
     },
@@ -109043,6 +109055,52 @@
       "declarationLine": 45,
       "sourceFile": "src/services/tenant/enterprise-landing.ts",
       "declarationKind": "class"
+    },
+    {
+      "kind": "module",
+      "className": "app:services/tenant/enterprise-session-startup",
+      "moduleName": "app:services/tenant/enterprise-session-startup",
+      "reason": "inferred-module-jsdoc",
+      "chainBreak": "app:services/tenant/enterprise-session-startup 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
+      "fixHint": "在 src/services/tenant/enterprise-session-startup.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/tenant/enterprise-session-startup.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/tenant/enterprise-session-startup.ts"
+    },
+    {
+      "kind": "model",
+      "className": "StartupSession",
+      "reason": "missing-jsdoc",
+      "chainBreak": "StartupSession 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/tenant/enterprise-session-startup.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/tenant/enterprise-session-startup.ts",
+      "declarationLine": 5,
+      "sourceFile": "src/services/tenant/enterprise-session-startup.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "StartupSession",
+      "memberName": "session",
+      "reason": "missing-jsdoc",
+      "chainBreak": "StartupSession.session 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/services/tenant/enterprise-session-startup.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/tenant/enterprise-session-startup.ts",
+      "declarationLine": 6,
+      "sourceFile": "src/services/tenant/enterprise-session-startup.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "StartupSession",
+      "memberName": "loginNotice",
+      "reason": "missing-jsdoc",
+      "chainBreak": "StartupSession.loginNotice 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/services/tenant/enterprise-session-startup.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/tenant/enterprise-session-startup.ts",
+      "declarationLine": 7,
+      "sourceFile": "src/services/tenant/enterprise-session-startup.ts",
+      "declarationKind": "interface"
     },
     {
       "kind": "model",

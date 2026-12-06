@@ -12,6 +12,7 @@
     "symbols": [
       "LowcodeSessionStorage",
       "LowcodeSessionStoreOptions",
+      "LowcodePersistedSessionError",
       "LowcodeSessionStore"
     ]
   },
@@ -83,6 +84,22 @@
         "method.onScopeChange.return": true
       }
     },
+    "LowcodePersistedSessionError": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "LowcodePersistedSessionError",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
     "LowcodeSessionStore": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -149,7 +166,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.296Z",
+  "generatedAt": "2026-12-06T03:24:31.349Z",
   "models": {
     "LowcodeSessionStorage": {
       "name": "LowcodeSessionStorage",
@@ -274,6 +291,33 @@
         }
       }
     },
+    "LowcodePersistedSessionError": {
+      "name": "LowcodePersistedSessionError",
+      "jsdoc": "仅指已读取的持久化会话无法通过 JSON 或身份字段校验。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(message: string)",
+          "parameters": [
+            {
+              "name": "message",
+              "type": {
+                "type": "intrinsic",
+                "name": "string"
+              }
+            }
+          ]
+        },
+        "declarationRelations": [
+          {
+            "kind": "extends",
+            "typeText": "LowcodeApiError",
+            "targetName": "LowcodeApiError"
+          }
+        ],
+        "members": {}
+      }
+    },
     "LowcodeSessionStore": {
       "name": "LowcodeSessionStore",
       "jsdoc": "低代码会话读写；get 首次命中 storage 后写入内存，后续读内存副本。",
@@ -306,7 +350,7 @@
           "methods": [
             {
               "name": "get",
-              "jsdoc": "读取当前会话；无数据返回 null，JSON 或字段非法时抛 LowcodeApiError。",
+              "jsdoc": "读取当前会话；无数据返回 null，JSON 或字段非法时抛 LowcodePersistedSessionError。",
               "parameters": [],
               "type": {
                 "type": "union",

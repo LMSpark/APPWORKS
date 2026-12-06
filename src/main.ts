@@ -69,6 +69,7 @@ import {
   stripApplicationPath,
 } from './platform-adapters/application-access/application-scope'
 import { ProjectNavigationGuard } from './services/project/navigation/project-navigation-guard'
+import { LOGIN_STARTUP_NOTICE, restoreEnterpriseSessionAtStartup } from './services/tenant/enterprise-session-startup'
 const {
   SparkApp,
   PluginManager,
@@ -108,8 +109,7 @@ const HOST_PAGE_NODE_CONFIG = {
   homePath: '/home',
 }
 
-function resolveLowcodeBootstrapContext(config: AppConfig): AppContext {
-  const session = lowcodeApi.session.get()
+function resolveLowcodeBootstrapContext(config: AppConfig, session: ReturnType<typeof restoreEnterpriseSessionAtStartup>['session']): AppContext {
   const mode = import.meta.env.MODE === 'test'
     ? 'test'
     : import.meta.env.DEV ? 'development' : 'production'
@@ -205,6 +205,8 @@ function mountStartupError(error: unknown, fallbackMessage: string): void {
  */
 async function startApp() {
   try {
+    const startup = restoreEnterpriseSessionAtStartup(lowcodeApi)
+
     // 🔧 清除损坏的页面缓存（仅处理当前 spark_page_ 前缀）
     if (typeof localStorage !== 'undefined') {
       const badKeys = Object.keys(localStorage).filter(k => {
@@ -364,7 +366,7 @@ async function startApp() {
       config: HOST_APP_CONFIG,
 
       // 认证会话只由 lowcode 前端 API 解释，spark-app 不再绑定旧认证协议。
-      authenticate: resolveLowcodeBootstrapContext,
+      authenticate: config => resolveLowcodeBootstrapContext(config, startup.session),
 
       // === 生命周期钩子 ===
 
@@ -376,6 +378,12 @@ async function startApp() {
       // 挂载前钩子
       beforeMount: async (context) => {
         const { router } = context
+        let loginNotice = startup.loginNotice
+        if (loginNotice) context.app.provide(LOGIN_STARTUP_NOTICE, () => {
+          const notice = loginNotice
+          loginNotice = undefined
+          return notice
+        })
 
         // 尽早注入 pageId 上下文
         // mount 阶段渲染页面时产生的错误需要正确的 pageId 标记，
@@ -394,6 +402,7 @@ async function startApp() {
           publicPaths,
           publicHomePath: preAuthNavTree.homePath ?? '/',
           isPlatformWorkspacePath,
+          requiresStartupLogin: startup.loginNotice !== undefined,
           readBusinessHomeCandidates: readLowcodeBusinessHomeCandidates,
         })
         navigationGuard.installRouteSubmission()

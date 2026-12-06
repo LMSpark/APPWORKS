@@ -93,6 +93,12 @@
         },
         "publicHomePath": {
           "type": "string"
+        },
+        "requiresStartupLogin": {
+          "enum": [
+            false,
+            true
+          ]
         }
       },
       "required": [
@@ -223,7 +229,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T02:13:05.015Z",
+  "generatedAt": "2026-12-06T03:24:31.354Z",
   "models": {
     "NavigationRouter": {
       "name": "NavigationRouter",
@@ -313,7 +319,7 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "{\n    /** 在当前路由注册表解析恢复目标，确认其仍有实际匹配记录。 */\n    router: NavigationRouter;\n    publicPaths: ReadonlySet<string>;\n    publicHomePath: string;\n    isPlatformWorkspacePath: (path: string) => boolean;\n    readBusinessHomeCandidates?: (navigation: RuntimeNavigation) => Iterable<BusinessHomeCandidate>;\n    /** 由仍有效的切换报告原始失败，供界面展示恢复原因。 */\n    reportRecovery: (cause: unknown) => void;\n}",
+        "declarationTypeText": "{\n    /** 在当前路由注册表解析恢复目标，确认其仍有实际匹配记录。 */\n    router: NavigationRouter;\n    publicPaths: ReadonlySet<string>;\n    publicHomePath: string;\n    isPlatformWorkspacePath: (path: string) => boolean;\n    /** 损坏的启动会话已清除，首次进入根地址或受保护地址时直接显示登录。 */\n    requiresStartupLogin?: boolean;\n    readBusinessHomeCandidates?: (navigation: RuntimeNavigation) => Iterable<BusinessHomeCandidate>;\n    /** 由仍有效的切换报告原始失败，供界面展示恢复原因。 */\n    reportRecovery: (cause: unknown) => void;\n}",
         "members": {
           "attributes": [
             {
@@ -331,6 +337,12 @@
               "name": "publicHomePath",
               "readable": true,
               "writable": true
+            },
+            {
+              "name": "requiresStartupLogin",
+              "jsdoc": "损坏的启动会话已清除，首次进入根地址或受保护地址时直接显示登录。",
+              "readable": true,
+              "writable": false
             }
           ],
           "methods": [

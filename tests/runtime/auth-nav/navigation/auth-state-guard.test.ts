@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DataSet } from '@spark-appworks/spark-data'
 import type { HttpResponse, RequestConfig } from '@spark-appworks/spark-utils'
 import appConfig from '../../../../config/pages/application/project-blueprint/pagedata.json'
-import { DataSpaceDesignApi } from '@/platform-adapters/api'
+import { DataSpaceDesignApi, LowcodePersistedSessionError } from '@/platform-adapters/api'
+import { restoreEnterpriseSessionAtStartup } from '@/services/tenant/enterprise-session-startup'
 import { loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/lowcode-data-space-runtime'
 import { createPageFileResourceView } from '../../../../src/platform-adapters/page-delivery/page-tool-file-dataview'
 import { enterLowcodeApplicationCatalog } from '../../../../src/platform-adapters/application-access/lowcode-application-entry'
@@ -20,14 +21,67 @@ describe('lowcode session guard', () => {
     lowcodeApi.application.clear()
     lowcodeApi.session.clear()
   })
+  afterEach(() => {
+    sessionStorage.removeItem('startup-fixture-tab')
+    localStorage.removeItem('spark_lowcode_session')
+    vi.restoreAllMocks()
+  })
 
   it('returns false when the persisted session is absent', () => {
     expect(hasLowcodeSession()).toBe(false)
   })
 
-  it('returns false when the persisted session is malformed', () => {
+  it('ignores the old localStorage slot', () => {
     localStorage.setItem('spark_lowcode_session', '{malformed')
     expect(hasLowcodeSession()).toBe(false)
+  })
+
+  it('rejects malformed data in the actual sessionStorage slot outside startup', () => {
+    sessionStorage.setItem('spark_lowcode_session', '{malformed')
+    expect(() => hasLowcodeSession()).toThrow(LowcodePersistedSessionError)
+    expect(sessionStorage.getItem('spark_lowcode_session')).toBe('{malformed')
+  })
+
+  it.each(['invalid JSON', 'missing identity'] as const)('clears only the current tab session and application at startup for %s', kind => {
+    const session = sessionFixture()
+    const raw = kind === 'invalid JSON' ? '{malformed' : JSON.stringify({...session, identity:{...session.identity, userId:undefined}})
+    sessionStorage.setItem('spark_lowcode_session', raw)
+    selectApplicationFixture('APP-A')
+    sessionStorage.setItem('startup-fixture-tab', 'preserved')
+    localStorage.setItem('spark_lowcode_session', 'unowned legacy value')
+    expect(restoreEnterpriseSessionAtStartup(lowcodeApi)).toEqual({session:null, loginNotice:expect.stringContaining('请重新登录')})
+    expect(lowcodeApi.session.get()).toBeNull()
+    expect(lowcodeApi.application.get()).toBeNull()
+    expect(sessionStorage.getItem('spark_lowcode_session')).toBeNull()
+    expect(sessionStorage.getItem('spark_lowcode_application')).toBeNull()
+    expect(sessionStorage.getItem('startup-fixture-tab')).toBe('preserved')
+    expect(localStorage.getItem('spark_lowcode_session')).toBe('unowned legacy value')
+    expect(restoreEnterpriseSessionAtStartup(lowcodeApi)).toEqual({session:null})
+  })
+
+  it.each([true,false])('preserves a structurally valid session when the refresh deadline is expired=%s', expired => {
+    const fixture = {...sessionFixture(), accessExpiresAt:Date.now() - 1000,
+      refreshExpiresAt:Date.now() + (expired ? -1000 : 120_000)}
+    sessionStorage.setItem('spark_lowcode_session', JSON.stringify(fixture))
+    selectApplicationFixture('APP-A')
+    expect(restoreEnterpriseSessionAtStartup(lowcodeApi)).toEqual({session:expired ? null : fixture})
+    expect(lowcodeApi.session.get()).toEqual(fixture)
+    expect(lowcodeApi.application.get()?.application.id).toBe('APP-A')
+  })
+
+  it('lets storage faults propagate while preserving the session and selected project', () => {
+    const raw = JSON.stringify(sessionFixture())
+    sessionStorage.setItem('spark_lowcode_session', raw)
+    selectApplicationFixture('APP-A')
+    const denied = new DOMException('Storage unavailable', 'SecurityError')
+    const realGet = sessionStorage.getItem
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key) {
+      if (this === sessionStorage && key === 'spark_lowcode_session') throw denied
+      return realGet.call(this, key)
+    })
+    expect(() => restoreEnterpriseSessionAtStartup(lowcodeApi)).toThrow(denied)
+    expect(realGet.call(sessionStorage, 'spark_lowcode_session')).toBe(raw)
+    expect(lowcodeApi.application.get()?.application.id).toBe('APP-A')
   })
 
   it('returns true only for a complete lowcode token and identity session', () => {

@@ -24,33 +24,41 @@ export type LowcodeSessionStoreOptions = Readonly<{
   sessionKey?: string
 }>
 
+/** 仅指已读取的持久化会话无法通过 JSON 或身份字段校验。 */
+export class LowcodePersistedSessionError extends LowcodeApiError {
+  constructor(message: string) {
+    super(0, message)
+    this.name = 'LowcodePersistedSessionError'
+  }
+}
+
 function requiredString(record: Record<string, unknown>, key: string, context: string): string {
   const value = record[key]
   if (typeof value === 'string' && value.trim() !== '') return value
-  throw new LowcodeApiError(0, `${context}.${key} 缺少有效字符串`)
+  throw new LowcodePersistedSessionError(`${context}.${key} 缺少有效字符串`)
 }
 
 function nullableString(record: Record<string, unknown>, key: string, context: string): string | null {
   const value = record[key]
   if (value === null) return null
   if (typeof value === 'string') return value
-  throw new LowcodeApiError(0, `${context}.${key} 不是字符串或 null`)
+  throw new LowcodePersistedSessionError(`${context}.${key} 不是字符串或 null`)
 }
 
 function requiredNumber(record: Record<string, unknown>, key: string, context: string): number {
   const value = record[key]
   if (typeof value === 'number' && Number.isFinite(value)) return value
-  throw new LowcodeApiError(0, `${context}.${key} 缺少有效数字`)
+  throw new LowcodePersistedSessionError(`${context}.${key} 缺少有效数字`)
 }
 
 function requiredRecord(record: Record<string, unknown>, key: string, context: string): Record<string, unknown> {
   const value = record[key]
   if (isRecord(value)) return value
-  throw new LowcodeApiError(0, `${context}.${key} 缺少有效对象`)
+  throw new LowcodePersistedSessionError(`${context}.${key} 缺少有效对象`)
 }
 
 function parseSession(value: unknown): LowcodeSession {
-  if (!isRecord(value)) throw new LowcodeApiError(0, '持久化 lowcode 会话不是对象')
+  if (!isRecord(value)) throw new LowcodePersistedSessionError('持久化 lowcode 会话不是对象')
   const identity = requiredRecord(value, 'identity', '持久化会话')
   const enterprise = requiredRecord(value, 'enterprise', '持久化会话')
   return {
@@ -96,7 +104,7 @@ export class LowcodeSessionStore {
     this.sessionKey = options.sessionKey ?? DEFAULT_SESSION_KEY
   }
 
-  /** 读取当前会话；无数据返回 null，JSON 或字段非法时抛 LowcodeApiError。 */
+  /** 读取当前会话；无数据返回 null，JSON 或字段非法时抛 LowcodePersistedSessionError。 */
   public get(): LowcodeSession | null {
     if (this.memorySession !== null) return this.memorySession
     const raw = this.storage?.getItem(this.sessionKey)
@@ -105,7 +113,7 @@ export class LowcodeSessionStore {
     try {
       parsed = JSON.parse(raw)
     } catch {
-      throw new LowcodeApiError(0, '持久化 lowcode 会话不是合法 JSON')
+      throw new LowcodePersistedSessionError('持久化 lowcode 会话不是合法 JSON')
     }
     this.memorySession = parseSession(parsed)
     return this.memorySession

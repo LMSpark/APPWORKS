@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1737,
+  "scannedFileCount": 1738,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -14315,6 +14315,7 @@
         "symbols": [
           "LowcodeSessionStorage",
           "LowcodeSessionStoreOptions",
+          "LowcodePersistedSessionError",
           "LowcodeSessionStore"
         ]
       }
@@ -21789,6 +21790,19 @@
         "symbols": [
           "EnterpriseDefaultApplication"
         ]
+      }
+    },
+    "src/services/tenant/enterprise-session-startup.ts": {
+      "file": "files/src/services/tenant/enterprise-session-startup.ts.json",
+      "module": {
+        "name": "app:services/tenant/enterprise-session-startup",
+        "sourcePath": "src/services/tenant/enterprise-session-startup.ts",
+        "sourceFile": "src/services/tenant/enterprise-session-startup.ts",
+        "packageName": "app",
+        "modulePath": "services/tenant/enterprise-session-startup",
+        "jsdoc": "app 的 services/tenant/enterprise-session-startup 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+        "jsdocSource": "inferred",
+        "symbols": []
       }
     },
     "src/services/workflow-designs.ts": {
@@ -33253,6 +33267,10 @@
     "LowcodePdfInspect": {
       "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/resource.ts",
       "file": "files/src/platform-adapters/resources/semi-structured/pdf-inspect/resource.ts.json"
+    },
+    "LowcodePersistedSessionError": {
+      "sourcePath": "src/platform-adapters/api/platform/lowcode-session-store.ts",
+      "file": "files/src/platform-adapters/api/platform/lowcode-session-store.ts.json"
     },
     "LowcodePlatformApi": {
       "sourcePath": "src/platform-adapters/api/platform/lowcode-platform-api.ts",

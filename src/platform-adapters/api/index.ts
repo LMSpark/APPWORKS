@@ -60,7 +60,7 @@ export type { PermissionRuntimeSnapshot } from './platform/permission/runtime/pe
 export { PERMISSION_DESIGN_FORM_KEY } from './platform/permission/permission-wire.js'
 export { LowcodeApplicationStore } from './platform/lowcode-application-store.js'
 export { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from './platform/lowcode-application.js'
-export { LowcodeSessionStore } from './platform/lowcode-session-store.js'
+export { LowcodePersistedSessionError, LowcodeSessionStore } from './platform/lowcode-session-store.js'
 export type {
   LowcodeEnterprise,
   LowcodeIdentity,

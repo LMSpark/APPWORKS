@@ -99,7 +99,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T13:05:13.009Z",
+  "generatedAt": "2026-12-06T13:22:12.000Z",
   "models": {
     "LowcodeDictionary": {
       "name": "LowcodeDictionary",
@@ -136,7 +136,8 @@
                   "name": "workspace",
                   "type": {
                     "type": "reference",
-                    "name": "DictionaryWorkspace"
+                    "name": "DictionaryWorkspace",
+                    "sourcePath": "src/platform-adapters/resources/structured-config/dictionary/workspace.ts"
                   }
                 }
               ],

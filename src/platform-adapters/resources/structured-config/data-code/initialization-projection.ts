@@ -1,12 +1,12 @@
 /**
- * @module @/platform-adapters/api:platform/resources/structured-config/data-code/initialization-projection
+ * @module app:lowcode/resources/structured-config/data-code/initialization-projection
  * 职责：把服务端初始化组合与原正式记录基线对应，保持语义身份及权限来源。
  * 边界：不补节点归属、不创建正式行、不持编辑草稿，不将函数结果当权限。
  * AI用途：初始化资源查询与保存回读共用同一身份校验。
  */
 import type {DataRow,DataView} from '@spark-appworks/spark-data'
 import type {DataSpaceQueryContext} from '@spark-appworks/spark-data'
-import type {CodeInitializationInput} from './initialization-client.js'
+import type {CodeInitializationInput} from '@/platform-adapters/api/platform/resources/structured-config/data-code/initialization-client'
 
 export type CodeInitializationTarget=CodeInitializationInput&Readonly<{format:string;increment:number;loopColumns:readonly string[]}>
 export type InitializationCandidate=Readonly<{row:DataRow;recordId:string;prefix:string}>

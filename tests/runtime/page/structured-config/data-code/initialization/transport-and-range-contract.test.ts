@@ -1,8 +1,8 @@
 // @vitest-environment node
 import {describe, expect, it} from 'vitest'
 import {HttpClientBase, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
-import {CodeSequenceRange} from '../code-sequence-range.js'
-import {CodeInitializationClient} from '../initialization-client.js'
+import {CodeSequenceRange} from '@/platform-adapters/resources/structured-config/data-code/code-sequence-range'
+import {CodeInitializationClient} from '@/platform-adapters/api'
 
 class Service extends HttpClientBase {
   body: unknown = {Code:200,Result:[{'1':'A',min:'001',max:'999',InitVal:'003',rowid:null}]}

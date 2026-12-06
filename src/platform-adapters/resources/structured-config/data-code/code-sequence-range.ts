@@ -1,5 +1,5 @@
 /**
- * @module @/platform-adapters/api:platform/resources/structured-config/data-code/code-sequence-range
+ * @module app:lowcode/resources/structured-config/data-code/code-sequence-range
  * 职责：校验待用顺序值并转换为正式Code的前驱，遵循本行格式与增量。
  * 边界：不查询、不聚合、不保存；null表示尚无已用值，不把最小值减成无效字母。
  * AI用途：初始化语义资源提交InitVal时使用，禁止固定减1或浮点转换长整数。

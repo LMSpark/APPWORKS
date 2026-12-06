@@ -4,7 +4,8 @@
  * 边界：不持候选草稿、不提交设计、不绕过资源unknown与目标守卫。
  * AI用途：原生弹窗只绑定这两个视图；宿主按DataSet复用本实例。
  */
-import { createCodeInitializationView, type CodeInitializationClient } from '@/platform-adapters/api'
+import type {CodeInitializationClient} from '@/platform-adapters/api'
+import {createCodeInitializationView} from './initialization-resource'
 import {ensureDataSetStaticInputTable,type CrudResult,type DataSet,type DataSetSaveChangesResult,type DataSpaceRuntimeApi,type DataView} from '@spark-appworks/spark-data'
 import {getCodeInitializationPlan,type CodeInitializationPlan} from './initialization-plan'
 import {resolveCodeInitializationDate,type InitializationDate} from './initialization-date'

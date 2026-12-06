@@ -14535,21 +14535,6 @@
         ]
       }
     },
-    "src/platform-adapters/api/platform/resources/structured-config/data-code/code-sequence-range.ts": {
-      "file": "files/src/platform-adapters/api/platform/resources/structured-config/data-code/code-sequence-range.ts.json",
-      "module": {
-        "name": "app:platform-adapters/api/platform/resources/structured-config/data-code/code-sequence-range",
-        "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/data-code/code-sequence-range.ts",
-        "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/data-code/code-sequence-range.ts",
-        "packageName": "app",
-        "modulePath": "platform-adapters/api/platform/resources/structured-config/data-code/code-sequence-range",
-        "jsdoc": "@module @/platform-adapters/api:platform/resources/structured-config/data-code/code-sequence-range\n职责：校验待用顺序值并转换为正式Code的前驱，遵循本行格式与增量。\n边界：不查询、不聚合、不保存；null表示尚无已用值，不把最小值减成无效字母。\nAI用途：初始化语义资源提交InitVal时使用，禁止固定减1或浮点转换长整数。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": [
-          "CodeSequenceRange"
-        ]
-      }
-    },
     "src/platform-adapters/api/platform/resources/structured-config/data-code/example-client.ts": {
       "file": "files/src/platform-adapters/api/platform/resources/structured-config/data-code/example-client.ts.json",
       "module": {
@@ -14581,35 +14566,6 @@
           "CodeInitializationInput",
           "CodeInitializationClient"
         ]
-      }
-    },
-    "src/platform-adapters/api/platform/resources/structured-config/data-code/initialization-projection.ts": {
-      "file": "files/src/platform-adapters/api/platform/resources/structured-config/data-code/initialization-projection.ts.json",
-      "module": {
-        "name": "app:platform-adapters/api/platform/resources/structured-config/data-code/initialization-projection",
-        "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/data-code/initialization-projection.ts",
-        "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/data-code/initialization-projection.ts",
-        "packageName": "app",
-        "modulePath": "platform-adapters/api/platform/resources/structured-config/data-code/initialization-projection",
-        "jsdoc": "@module @/platform-adapters/api:platform/resources/structured-config/data-code/initialization-projection\n职责：把服务端初始化组合与原正式记录基线对应，保持语义身份及权限来源。\n边界：不补节点归属、不创建正式行、不持编辑草稿，不将函数结果当权限。\nAI用途：初始化资源查询与保存回读共用同一身份校验。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": [
-          "CodeInitializationTarget",
-          "InitializationCandidate"
-        ]
-      }
-    },
-    "src/platform-adapters/api/platform/resources/structured-config/data-code/initialization-resource.ts": {
-      "file": "files/src/platform-adapters/api/platform/resources/structured-config/data-code/initialization-resource.ts.json",
-      "module": {
-        "name": "app:platform-adapters/api/platform/resources/structured-config/data-code/initialization-resource",
-        "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/data-code/initialization-resource.ts",
-        "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/data-code/initialization-resource.ts",
-        "packageName": "app",
-        "modulePath": "platform-adapters/api/platform/resources/structured-config/data-code/initialization-resource",
-        "jsdoc": "@module @/platform-adapters/api:platform/resources/structured-config/data-code/initialization-resource\n职责：编码初始化组合接入唯一DataView编辑及保存链，适配原正式分配记录owner。\n边界：仅持查询/提交基线；不创建第二草稿、不补历史节点归属、不重放未知写入。\nAI用途：宿主传当前SparkData.DataSet、正式runtime和目标读取器，标准组件绑定返回视图。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": []
       }
     },
     "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-query.ts": {
@@ -17819,6 +17775,21 @@
         "symbols": []
       }
     },
+    "src/platform-adapters/resources/structured-config/data-code/code-sequence-range.ts": {
+      "file": "files/src/platform-adapters/resources/structured-config/data-code/code-sequence-range.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/structured-config/data-code/code-sequence-range",
+        "sourcePath": "src/platform-adapters/resources/structured-config/data-code/code-sequence-range.ts",
+        "sourceFile": "src/platform-adapters/resources/structured-config/data-code/code-sequence-range.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/structured-config/data-code/code-sequence-range",
+        "jsdoc": "@module app:lowcode/resources/structured-config/data-code/code-sequence-range\n职责：校验待用顺序值并转换为正式Code的前驱，遵循本行格式与增量。\n边界：不查询、不聚合、不保存；null表示尚无已用值，不把最小值减成无效字母。\nAI用途：初始化语义资源提交InitVal时使用，禁止固定减1或浮点转换长整数。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "CodeSequenceRange"
+        ]
+      }
+    },
     "src/platform-adapters/resources/structured-config/data-code/design-ops.ts": {
       "file": "files/src/platform-adapters/resources/structured-config/data-code/design-ops.ts.json",
       "module": {
@@ -17891,6 +17862,35 @@
           "InitializationNode",
           "CodeInitializationPlan"
         ]
+      }
+    },
+    "src/platform-adapters/resources/structured-config/data-code/initialization-projection.ts": {
+      "file": "files/src/platform-adapters/resources/structured-config/data-code/initialization-projection.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/structured-config/data-code/initialization-projection",
+        "sourcePath": "src/platform-adapters/resources/structured-config/data-code/initialization-projection.ts",
+        "sourceFile": "src/platform-adapters/resources/structured-config/data-code/initialization-projection.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/structured-config/data-code/initialization-projection",
+        "jsdoc": "@module app:lowcode/resources/structured-config/data-code/initialization-projection\n职责：把服务端初始化组合与原正式记录基线对应，保持语义身份及权限来源。\n边界：不补节点归属、不创建正式行、不持编辑草稿，不将函数结果当权限。\nAI用途：初始化资源查询与保存回读共用同一身份校验。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "CodeInitializationTarget",
+          "InitializationCandidate"
+        ]
+      }
+    },
+    "src/platform-adapters/resources/structured-config/data-code/initialization-resource.ts": {
+      "file": "files/src/platform-adapters/resources/structured-config/data-code/initialization-resource.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/structured-config/data-code/initialization-resource",
+        "sourcePath": "src/platform-adapters/resources/structured-config/data-code/initialization-resource.ts",
+        "sourceFile": "src/platform-adapters/resources/structured-config/data-code/initialization-resource.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/structured-config/data-code/initialization-resource",
+        "jsdoc": "@module app:lowcode/resources/structured-config/data-code/initialization-resource\n职责：编码初始化组合接入唯一DataView编辑及保存链，适配原正式分配记录owner。\n边界：仅持查询/提交基线；不创建第二草稿、不补历史节点归属、不重放未知写入。\nAI用途：宿主传当前SparkData.DataSet、正式runtime和目标读取器，标准组件绑定返回视图。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
       }
     },
     "src/platform-adapters/resources/structured-config/data-code/initialization-workspace.ts": {
@@ -29345,8 +29345,8 @@
       "file": "files/src/platform-adapters/resources/structured-config/data-code/initialization-plan.ts.json"
     },
     "CodeInitializationTarget": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/data-code/initialization-projection.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/structured-config/data-code/initialization-projection.ts.json"
+      "sourcePath": "src/platform-adapters/resources/structured-config/data-code/initialization-projection.ts",
+      "file": "files/src/platform-adapters/resources/structured-config/data-code/initialization-projection.ts.json"
     },
     "CodeInitializationWorkspace": {
       "sourcePath": "src/platform-adapters/resources/structured-config/data-code/initialization-workspace.ts",
@@ -29361,8 +29361,8 @@
       "file": "files/backend-api-contracts/common.ts.json"
     },
     "CodeSequenceRange": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/data-code/code-sequence-range.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/structured-config/data-code/code-sequence-range.ts.json"
+      "sourcePath": "src/platform-adapters/resources/structured-config/data-code/code-sequence-range.ts",
+      "file": "files/src/platform-adapters/resources/structured-config/data-code/code-sequence-range.ts.json"
     },
     "CodeStoredReference": {
       "sourcePath": "src/platform-adapters/resources/structured-config/data-code/reference-ops.ts",
@@ -32809,8 +32809,8 @@
       "file": "files/packages/spark-data/src/types/column-and-table.ts.json"
     },
     "InitializationCandidate": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/data-code/initialization-projection.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/structured-config/data-code/initialization-projection.ts.json"
+      "sourcePath": "src/platform-adapters/resources/structured-config/data-code/initialization-projection.ts",
+      "file": "files/src/platform-adapters/resources/structured-config/data-code/initialization-projection.ts.json"
     },
     "InitializationDate": {
       "sourcePath": "src/platform-adapters/resources/structured-config/data-code/initialization-date.ts",

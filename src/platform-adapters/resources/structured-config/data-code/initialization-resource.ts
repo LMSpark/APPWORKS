@@ -1,11 +1,11 @@
 /**
- * @module @/platform-adapters/api:platform/resources/structured-config/data-code/initialization-resource
+ * @module app:lowcode/resources/structured-config/data-code/initialization-resource
  * 职责：编码初始化组合接入唯一DataView编辑及保存链，适配原正式分配记录owner。
  * 边界：仅持查询/提交基线；不创建第二草稿、不补历史节点归属、不重放未知写入。
  * AI用途：宿主传当前SparkData.DataSet、正式runtime和目标读取器，标准组件绑定返回视图。
  */
 import * as SparkData from '@spark-appworks/spark-data'
-import type {CodeInitializationClient} from './initialization-client.js'
+import type {CodeInitializationClient} from '@/platform-adapters/api/platform/resources/structured-config/data-code/initialization-client'
 import {CodeSequenceRange} from './code-sequence-range.js'
 import {initializationDenied,projectInitialization,type CodeInitializationTarget} from './initialization-projection.js'
 

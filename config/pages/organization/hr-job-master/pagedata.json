@@ -28,7 +28,10 @@
         },
         "byId": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 2,
-          "scopeFilter": {"field": "ID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "jobRecordId"}},
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "ID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "jobRecordId"}},
+            {"field": "DepLevelCode", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentLevelCode"}}
+          ]},
           "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["ID", "JobCode", "JobName", "JobType", "DepName", "DepLevelCode", "JobDuty", "JobQualifications"]}
         }
       }

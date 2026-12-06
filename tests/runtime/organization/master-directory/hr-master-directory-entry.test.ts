@@ -242,13 +242,59 @@ it('opens the original job entry with its own dictionaries and reads only the se
     await openRowDetail(f.wrapper, '部门运营')
     await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain('组织部门运营'))
     expect(f.http.reads.at(-1)?.data).toMatchObject({Table: [{Filter: {
-      Field: 'ID', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'JOB-B'},
+      Type: 'and', Filters: [
+        {Field: 'ID', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'JOB-B'}},
+        {Field: 'DepLevelCode', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: '20'}},
+      ],
     }}]})
     expect(f.http.reads.some(read => read.table === 'Base_DepartInfo')).toBe(false)
     expect(f.http.saves).toHaveLength(0)
     await f.changeJobScope(departments.scenarioId)
     await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
     expect(f.dataSets[0]?.destroyed).toBe(true)
+  } finally {f.wrapper.unmount()}
+})
+
+
+it('does not open the original job detail when the same job has moved to another level', async () => {
+  const f = await open()
+  try {
+    await f.navigate(jobs)
+    await selectJobLevel(f.wrapper, '总部级')
+    await vi.waitFor(() => expect(f.wrapper.text()).toContain('总部统筹'))
+    const moved = f.http.records[jobs.model]?.find(row => row['ID'] === 'JOB-A')
+    if (!moved) throw Error('Missing job record for the level change')
+    moved['DepLevelCode'] = '20'
+    moved['JobDuty'] = '调级后的岗位职责'
+    await openRowDetail(f.wrapper, '总部统筹')
+    const dialog = () => document.querySelector('[role="dialog"]')?.textContent
+    await vi.waitFor(() => expect(dialog()).toContain('未能按原岗位键确认唯一详情'))
+    expect(dialog()).not.toContain('调级后的岗位职责')
+    expect(f.http.reads.filter(read => read.table === jobs.model)).toHaveLength(2)
+    expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
+it.each(['list', 'detail'] as const)('requires a readable original job level on the %s result', async (phase) => {
+  const f = await open()
+  try {
+    await f.navigate(jobs)
+    const hideLevel = () => {f.http.hiddenFieldsById[jobs.model] = {'JOB-A': ['DepLevelCode']}}
+    if (phase === 'list') hideLevel()
+    await selectJobLevel(f.wrapper, '总部级')
+    await vi.waitFor(() => expect(f.wrapper.text()).toContain('总部统筹'))
+    if (phase === 'detail') hideLevel()
+    await openRowDetail(f.wrapper, '总部统筹')
+    if (phase === 'list') {
+      await vi.waitFor(() => expect(f.wrapper.text()).toContain('当前查询的原岗位键不可读取或已失效'))
+      expect(f.http.reads.filter(read => read.table === jobs.model)).toHaveLength(1)
+      expect(document.querySelector('[role="dialog"]')).toBeNull()
+    } else {
+      await vi.waitFor(() => expect(document.querySelector('[role="dialog"] [role="alert"]')).not.toBeNull())
+      expect(f.http.reads.filter(read => read.table === jobs.model)).toHaveLength(2)
+      expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain('总部业务统筹')
+    }
+    expect(f.http.saves).toHaveLength(0)
   } finally {f.wrapper.unmount()}
 })
 

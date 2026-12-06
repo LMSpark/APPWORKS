@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**C／第 17 包 · 人力资源岗位详情保留原机构级别。** 从领码科技的人力资源工作台及原岗位节点进入 8F8C。详情同时查询原岗位 ID 与当前机构级别，列表和新详情都核对可读级别。同键调级后旧级别无详情，独立重开后选新级别才可读取。改前四项反例，定向 38 项、组织及相邻消费者 198 项通过。Edge 正式菜单配合隔离岗位覆盖正常读取、调级、独立重开及不可读级别。实服人员、组织和岗位业务读写为零。 [实施记录](../artifacts/.responsibility-layout-implementation/c-hr-job-detail-original-scope-release/stage-log.md) · [Edge 烟测](../artifacts/.responsibility-layout-implementation/c-hr-job-detail-original-scope-release/hr-job-browser-1796553848783.json) · [远端核验](../artifacts/.responsibility-layout-implementation/c-hr-job-detail-original-scope-release/remote-delivery.json)
+
 **F／第 16 包 · 流程设计的数据库及文件分阶段保存。** 从 87F0 打开 6E462 后，数据库分项齐全才派发同一批次的原设计文件。文件按正式目标及提交字节核验。五个数据库模型的回执中断只读原键、等待正式终态，明确拒绝保留原草稿。已确认、工作区回读失败可独立重试读取。工程合并 1,039 项、Spark Data 1,672 项通过。实服数据库原请求终态及写入仍待源服务合同。 [本批记录](plan-spark-data-save-batch-recovery.md#2026-12-06-第-16-包流程设计的数据库和文件原回执)
 
 **F／第 16 包 · 流程模型目录按单行提交及回读。** 87F0 的新增、编辑、删除均按原流程模型键保存。收到回执后独立读正式键，遗漏或错值单独报告。编辑窗和目录共用原提交核验，回执中断时保留草稿、实例和原批次，避免重发。合并 1,036 项通过。领码科技用正式菜单和隔离样本复验新增及重开、编辑断线和删除断线，实服流程行零读写。真实保存与服务端原终态待验。 [本批记录](plan-spark-data-save-batch-recovery.md#2026-12-06-第-16-包流程模型目录的原提交核验)

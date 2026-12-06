@@ -64,6 +64,13 @@ const {loadingError: typeError} = useDataViewState(types)
 const levelCode = ref(''), levelSelectionError = ref('')
 const {opening, selectionError, detailError, detailLoading, detailReady, openDetail, closeDetail} = useScopedRecordDetail({
   host: {...host, viewKey: computed(() => jobKey)}, detailKey, keyParameter: 'jobRecordId', primaryKey: 'ID', recordName: '岗位',
+  readScope(list) {
+    const departmentLevelCode = levelCode.value
+    if (!departmentLevelCode || list.queryContext['departmentLevelCode'] !== departmentLevelCode) {
+      throw Error('原岗位列表的机构级别已变化')
+    }
+    return {queryContext: {departmentLevelCode}, rowConditions: {DepLevelCode: departmentLevelCode}}
+  },
 })
 async function retryTypes(): Promise<void> {await types.value?.requestRefresh({defer: false})}
 watch(level, () => {levelCode.value = ''; levelSelectionError.value = ''})

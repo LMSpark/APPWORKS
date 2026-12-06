@@ -2,7 +2,7 @@
  * @module app:lowcode/data-space/runtime
  * 职责：读取场景绑定的正式模型与关系后装配独立运行空间。边界：应用身份由既有请求 scope 提供，异步返回检查调用代次；AI 可用此入口实现 PageRuntime 的 loadScenario。
  */
-import { DATA_SPACE_DESIGN_FORM_KEY, type DataSpaceApi } from '@/platform-adapters/api'
+import { DATA_SPACE_DESIGN_FORM_KEY, LOWCODE_APPLICATION_CATALOG_FORM_KEY, type DataSpaceApi } from '@/platform-adapters/api'
 import {
   lowcodeApi,
   lowcodeCatalogRuntimeDataSpace,
@@ -11,6 +11,7 @@ import {
   readLowcodeCatalogRuntimeRequestScope,
 } from '../lowcode-http'
 import { createLowcodeProjectGateways } from '../project/project-gateways'
+import {readSavedBlueprintNodeRecord, type SavedBlueprintNodeQuery} from '../project/blueprint-node-read'
 import { verifyLowcodeNativeApplicationPlan } from '../application-access/blueprint-navigation-authorization'
 import { APPLICATION_CATALOG_PROJECT_ID } from '@/platform-adapters/application-access/application-scope'
 import { readRepositoryScenarioText } from '../resources/repository/scenarios/resource'
@@ -164,6 +165,22 @@ export function readLowcodeExecutionProject(): Readonly<{projectId: string; asse
    throw new Error('SPARK_EXECUTION_SCOPE_STALE: 场景请求所属应用已失效')
   }
  }}
+}
+
+/** 从当前应用登记的目录场景装配蓝图模型，以一次独立查询读取已保存原节点。 */
+export async function readLowcodeSavedBlueprintNode(input: SavedBlueprintNodeQuery) {
+ const execution = readLowcodeExecutionProject()
+ if (execution.projectId !== input.projectId) throw Error('SPARK_EXECUTION_SCOPE_STALE: 蓝图原节点不在当前应用')
+ const assertCurrent = () => {input.assertCurrent(); execution.assertCurrent()}
+ assertCurrent()
+ const scenarioId = LOWCODE_APPLICATION_CATALOG_FORM_KEY
+ const resource = resolveSystemScenarioResource(scenarioId)
+ if (!resource) throw Error('正式蓝图查询缺少已登记的应用目录场景')
+ const text = await readRepositoryScenarioText(resource, assertCurrent)
+ const config = new ScenarioViewConfig(scenarioId, text)
+ const {dataSet} = await loadScenarioDataSet({scenarioId, config, modelScope: 'Base_NavigationInfo', assertCurrent})
+ try {return await readSavedBlueprintNodeRecord(dataSet, {...input, assertCurrent})}
+ finally {dataSet.destroy()}
 }
 
 /** 用已解析的场景配置装配运行 DataSet。预览传入未保存定义，正式入口先读已保存文件再调用。 */
@@ -458,7 +475,7 @@ export async function loadLowcodeRuntimeScenario(command: Readonly<{
    execution.assertCurrent()
   }
   assertCurrent()
-  await verifyLowcodeNativeApplicationPlan({...expected, assertCurrent})
+  await verifyLowcodeNativeApplicationPlan({...expected, assertCurrent, readBlueprintNode: readLowcodeSavedBlueprintNode})
   assertCurrent()
   const text = await readWorkingDataSetPlan(scenarioId, assertCurrent)
   assertCurrent()

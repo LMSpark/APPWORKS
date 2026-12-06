@@ -15,6 +15,17 @@
         }
       ],
       "views": {
+        "savedProjectNode": {
+          "autoLoad": false,
+          "autoCurrentFirst": false,
+          "autoSelectFirst": false,
+          "pageSize": 2,
+          "filterExpression": {"logic": "and", "filters": [
+            {"field": "SysId", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "projectId"}},
+            {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "nodeId"}}
+          ]},
+          "queryConfig": {"allPages": false}
+        },
         "savedProjectNodes": {
           "autoLoad": false,
           "autoCurrentFirst": false,

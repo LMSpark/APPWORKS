@@ -16058,7 +16058,9 @@
         "modulePath": "platform-adapters/project/blueprint-node-read",
         "jsdoc": "@module app:lowcode/project/blueprint-node-read\n职责：读取正式已保存蓝图，并按原查询的字段许可投影蓝图节点。\n边界：已保存节点使用场景声明的命名视图。只有设计工作区的当前树可提供编辑覆层。",
         "jsdocSource": "leading-jsdoc",
-        "symbols": []
+        "symbols": [
+          "SavedBlueprintNodeQuery"
+        ]
       }
     },
     "src/platform-adapters/project/blueprint-record-tree.ts": {
@@ -35969,6 +35971,10 @@
     "SaveDataSetAction": {
       "sourcePath": "packages/spark-component/src/page/actions/action-types.ts",
       "file": "files/packages/spark-component/src/page/actions/action-types.ts.json"
+    },
+    "SavedBlueprintNodeQuery": {
+      "sourcePath": "src/platform-adapters/project/blueprint-node-read.ts",
+      "file": "files/src/platform-adapters/project/blueprint-node-read.ts.json"
     },
     "SavedContentDraftComparison": {
       "sourcePath": "src/views/features/application/smart-bid/domain/content/draft/content-draft-save-recovery.ts",

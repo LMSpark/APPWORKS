@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**F／第 02、20 包 · 发布页和原生工作 Plan 按同一蓝图视图读取原节点。** 配置页首读和装配后回读、原生入口的工作 Plan 前置核验共用目录场景的 savedProjectNode。项目、节点、唯一结果和所需字段以同次正式查询为准。原生入口只查目标节点，维护节点停止后续授权及 Plan 读取。 [本批验收](../artifacts/.responsibility-layout-implementation/f-exact-blueprint-view-release/stage-log.md)
+
 **F／第 20 包 · 已发布页面的清单与三文件共用正式文件资源。** 按当前人的应用、蓝图节点和正式导航核对版本指针后，同一个目录场景 DataSet 的 ProjectToolFile 依序读取清单及对应的规则、脚本和样式。缺正式文件资源时零文件读取，清单缺失与不可读分别呈现，独立重开重新装配。工作版本继续使用原设计入口。 [本批验收](../artifacts/.responsibility-layout-implementation/f-publication-file-owner-release/stage-log.md)
 
 **D／第 01、02 包 · 应用入口归位并复用项目蓝图登记。** 应用切换、历史恢复和离页保护归入应用入口。企业应用管理与维度来源从同一系统页登记组装项目蓝图目标，保留原项目与节点定位。登记缺失即在发起跳转前提示。 [本批验收](../artifacts/.responsibility-layout-implementation/d-application-entry-placement-release/stage-log.md)

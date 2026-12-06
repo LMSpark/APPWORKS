@@ -64,6 +64,57 @@ export async function readSavedBlueprintNodeView(dataSet: DataSet, input: SavedB
   return view
 }
 
+const SAVED_NODE_FILTER = DataViewFilter.group({logic: 'and', filters: [
+  {field: 'SysId', operator: 'eq', value: {Type: 'GetInputParam', ParamName: 'projectId'}},
+  {field: 'rowid', operator: 'eq', value: {Type: 'GetInputParam', ParamName: 'nodeId'}},
+]}).serialize()
+const ENTRY_FIELDS = ['rowid', 'SysId', 'conid', 'NavigationUrl', 'IsShowAtNav', 'status'] as const
+const ENTRY_LABEL_FIELDS = ['prowid', 'conType', 'FunName', 'name'] as const
+
+export type SavedBlueprintNodeQuery = Readonly<{
+  projectId: string
+  nodeId: string
+  assertCurrent: () => void
+  includePublication?: true
+}>
+
+/** 正式入口只读取已保存原节点，要求项目、原键和本次所需字段的查询证明。 */
+export async function readSavedBlueprintNodeRecord(dataSet: DataSet, input: SavedBlueprintNodeQuery): Promise<ProjectBlueprintRecord | undefined> {
+  input.assertCurrent()
+  const {projectId, nodeId} = input
+  if (dataSet.scenarioId !== LOWCODE_APPLICATION_CATALOG_FORM_KEY || !projectId.trim() || projectId.trim() !== projectId
+    || !nodeId.trim() || nodeId.trim() !== nodeId) throw Error('正式蓝图原节点查询缺少场景、项目或原键')
+  const view = dataSet.getView(BLUEPRINT_MODEL, 'savedProjectNode')
+  if (!view) throw Error('蓝图运行时缺少 savedProjectNode 视图')
+  const binding = view.dataTable?.modelBinding
+  if (binding?.modelName !== BLUEPRINT_MODEL || !binding.modelId.trim() || view.primaryKey !== 'rowid'
+    || view.page !== 1 || view.pageSize !== 2 || view.queryConfig.allPages !== false
+    || JSON.stringify(view.filterExpression) !== SAVED_NODE_FILTER || view.scopeFilter !== undefined) {
+    throw Error('正式蓝图原节点查询的模型、主键或范围无效')
+  }
+  const required = [...ENTRY_FIELDS, ...(input.includePublication ? ['VersionId'] : [])]
+  const outputs = new Set(view.queryColumns.map(column => column.name))
+  if (required.some(field => !outputs.has(field))) throw Error('正式蓝图原节点缺少入口证明字段')
+  const fields = [...required, ...ENTRY_LABEL_FIELDS.filter(field => outputs.has(field))]
+  view.queryConfig = {...view.queryConfig, autoQuery: false, fields}
+  view.queryContext = {projectId, nodeId}
+  const result = await view.requestRefresh({defer: false})
+  input.assertCurrent()
+  if (!result.success || result.refreshStatus !== 'read') throw result.error ?? Error(result.message ?? '正式蓝图原节点查询失败')
+  if (view.reportedPrimaryKey !== 'rowid' || view.countReported !== true || view.nextPageAvailable === true
+    || view.total !== view.rows.length || view.rows.length > 1) throw Error('正式蓝图原节点查询不完整或不唯一')
+  view.captureReadResult()()
+  const row = view.rows[0]
+  if (!row) return undefined
+  if (view.getPkKey(row) !== nodeId || row['rowid'] !== nodeId || row['SysId'] !== projectId) {
+    throw Error('正式蓝图返回的并非原项目和原节点')
+  }
+  view.captureReadRow(row, required)()
+  const visible = Object.fromEntries(fields.filter(field => Object.hasOwn(row, field) && view.fieldAccess(row, field).read === 'visible')
+    .map(field => [field, row[field]]))
+  return validateProjectBlueprintRecords(projectId, decodeProjectBlueprintRows([visible]))[0]
+}
+
 type BlueprintProjection = Readonly<{
   view: DataView
   projectId: string

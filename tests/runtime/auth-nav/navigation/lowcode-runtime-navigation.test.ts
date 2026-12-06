@@ -1292,13 +1292,14 @@ describe('D99 working Plan navigation admission uses formal node and current aut
   const nodeId = 'B9EB9A416B3AFC711E3787399368D247'
   const routePath = '/features/integration/mp-open/ui/application-page'
   const target = `vue:${routePath}`
-  const command = {projectId, nodeId, scenarioId: nodeId, routePath, assertCurrent: () => undefined}
   const leaf = {...record({nodeId, name: '审批', title: '审批', target, scenarioId: nodeId}), projectId}
+  const readBlueprintNode = vi.fn<() => Promise<typeof leaf | undefined>>()
+  const command = {projectId, nodeId, scenarioId: nodeId, routePath, assertCurrent: () => undefined, readBlueprintNode}
   const item = {id: nodeId, target, targetKind: 'vue' as const, formKey: nodeId, children: []}
 
   beforeEach(() => {
     saveExecutionScope(projectId)
-    vi.spyOn(lowcodeBlueprintRecords, 'readRecords').mockResolvedValue([leaf])
+    readBlueprintNode.mockReset().mockResolvedValue(leaf)
     vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({items: [item], contexts: []})
   })
 
@@ -1315,12 +1316,12 @@ describe('D99 working Plan navigation admission uses formal node and current aut
   })
 
   it('requires a matching blueprint owner before authorization lookup', async () => {
-    vi.mocked(lowcodeBlueprintRecords.readRecords).mockResolvedValueOnce([])
+    readBlueprintNode.mockResolvedValueOnce(undefined)
     await expect(verifyLowcodeNativeApplicationPlan(command)).rejects.toThrow('原生入口与正式应用蓝图不一致')
     expect(lowcodeNavigationAuthorization.readNavigationAuthorization).not.toHaveBeenCalled()
-    vi.mocked(lowcodeBlueprintRecords.readRecords).mockResolvedValueOnce([leaf, leaf])
+    readBlueprintNode.mockResolvedValueOnce({...leaf, nodeId: 'wrong-node'})
     await expect(verifyLowcodeNativeApplicationPlan(command)).rejects.toThrow('原生入口与正式应用蓝图不一致')
-    vi.mocked(lowcodeBlueprintRecords.readRecords).mockResolvedValueOnce([{...leaf, projectId: 'another-app'}])
+    readBlueprintNode.mockResolvedValueOnce({...leaf, projectId: 'another-app'})
     await expect(verifyLowcodeNativeApplicationPlan(command)).rejects.toThrow('原生入口与正式应用蓝图不一致')
   })
 

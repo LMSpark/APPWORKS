@@ -4,10 +4,12 @@ import {createMemoryHistory, createRouter} from 'vue-router'
 import {createDynamicRouter} from '@spark-appworks/spark-app'
 import {buildRuntimeDataSetPlanText, DataSet, parseRuntimeDataSetPlanFile} from '@spark-appworks/spark-data'
 import * as runtimeSpace from '@/platform-adapters/data-space/lowcode-data-space-runtime'
+import * as repositoryScenarios from '@/platform-adapters/resources/repository/scenarios/resource'
+import {verifyLowcodeNativeApplicationPlan} from '@/platform-adapters/application-access/blueprint-navigation-authorization'
 import blueprintFileConfig from '../../../../config/pages/application/project-blueprint/pagedata.json'
 import { DataSpaceDesignApi, LowcodeApiError } from '@/platform-adapters/api'
 import {PageRuntime, PageTool, type ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
-import { lowcodeApi, lowcodeBlueprintRecords, lowcodeHttp } from '@/platform-adapters/lowcode-http'
+import { lowcodeApi, lowcodeHttp } from '@/platform-adapters/lowcode-http'
 import { resolveLowcodePageNavigationReceipt, type readLowcodePageFiles } from '@/platform-adapters/page-delivery/runtime-read'
 import { assembleLowcodeRuntimeNavigation } from '@/platform-adapters/application-access/lowcode-navigation'
 import {lowcodeNavigationAuthorization} from '@/platform-adapters/resources/shared/navigation-authorization-resource'
@@ -27,6 +29,22 @@ function saveExecutionScope(applicationId: string): void {
       enterpriseId: 'TENANT', enterpriseShortName: 'tenant', isDefault: false},
     navigationRootId: 'ROOT',
   })
+}
+
+function mockRegisteredBlueprintMetadata() {
+  const scenarioId = blueprintFileConfig.scenarioId
+  const {modelId, modelName} = blueprintFileConfig.tables.Base_NavigationInfo.modelBinding
+  const config = vi.spyOn(repositoryScenarios, 'readRepositoryScenarioText').mockResolvedValue(JSON.stringify(blueprintFileConfig))
+  vi.spyOn(lowcodeApi.dataSpace.design, 'readSpaceDefinition').mockResolvedValue({dataSpaceId: scenarioId, name: 'Blueprint'})
+  vi.spyOn(lowcodeApi.dataSpace.design, 'readRelations').mockResolvedValue([])
+  const models = vi.spyOn(lowcodeApi.dataSpace.design, 'readModelBatch').mockResolvedValue([{
+    id: modelId, metaName: modelName, name: modelName, sourceType: '数据库表', sourceId: 'DB', sourceName: modelName,
+    primaryKey: 'rowid', businessMain: false, raw: {},
+    fields: ['rowid', 'SysId', 'conid', 'NavigationUrl', 'IsShowAtNav', 'status', 'VersionId', 'prowid', 'conType', 'FunName', 'name']
+      .map(name => ({id: name, modelId, name, canonicalName: name, type: 'varchar', description: '', output: true, computed: false,
+        order: 0, orderType: '', primaryKey: name === 'rowid', raw: {}})),
+  }])
+  return {config, models}
 }
 
 function blueprintRecord(applicationId: string, pageId: string, versionId: string): ProjectBlueprintRecord {
@@ -298,7 +316,7 @@ describe('lowcode page publication resolver', () => {
             models: [], modelFields: [], views: [], viewFields: [], relations: [], linkage: {edges: []}}),
         }))})
       vi.spyOn(lowcodeApi.design, 'readFileBytes').mockResolvedValue(new TextEncoder().encode(JSON.stringify(manifest)))
-      const records = vi.spyOn(lowcodeBlueprintRecords, 'readRecord')
+      const records = vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode')
       const authorize = vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization')
       const loads: string[] = []
       async function open(main: string, companion: string, input?: string) {
@@ -353,7 +371,7 @@ describe('lowcode page publication resolver', () => {
     ] as const)('reports %s before materializing a page', async (state, authorization) => {
       if (state === 'BLUEPRINT_ONLY') {
         saveExecutionScope('APP-RECEIPT')
-        vi.spyOn(lowcodeBlueprintRecords, 'readRecord').mockResolvedValue(blueprintRecord('APP-RECEIPT', 'TOOL', ''))
+        vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockResolvedValue(blueprintRecord('APP-RECEIPT', 'TOOL', ''))
         vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({
           items: authorization, contexts: [],
         })
@@ -370,7 +388,7 @@ describe('lowcode page publication resolver', () => {
       vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({
         items: [authorizedNode], contexts: [],
       })
-      const records = vi.spyOn(lowcodeBlueprintRecords, 'readRecord')
+      const records = vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode')
       records.mockResolvedValue(blueprintRecord('APP-STATES', 'TOOL', ''))
       const command = {
         projectId: 'APP-STATES', nodeId: 'NODE', pageId: 'TOOL',
@@ -391,7 +409,7 @@ describe('lowcode page publication resolver', () => {
     it.each(['OLD-SCENE', null])('rejects a direct configuration page call before file reads when the granted form is %s', async formKey => {
       const projectId = 'APP-CONFIG-FORM'
       saveExecutionScope(projectId)
-      vi.spyOn(lowcodeBlueprintRecords, 'readRecord').mockResolvedValue(blueprintRecord(projectId, 'TOOL', 'rule=2;script=3;style=4;manifest=6'))
+      vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockResolvedValue(blueprintRecord(projectId, 'TOOL', 'rule=2;script=3;style=4;manifest=6'))
       vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({
         items: [{...authorizedNode, formKey}], contexts: [],
       })
@@ -407,6 +425,8 @@ describe('lowcode page publication resolver', () => {
     it('reads only the requested formal blueprint row before opening a configuration page', async () => {
       const projectId = 'APP-EXACT-PUBLICATION'
       saveExecutionScope(projectId)
+      const {models} = mockRegisteredBlueprintMetadata()
+      const views = vi.spyOn(DataSet.prototype, 'getView')
       vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({
         items: [authorizedNode], contexts: [],
       })
@@ -435,6 +455,8 @@ describe('lowcode page publication resolver', () => {
 
       expect(result).toMatchObject({state: 'READY', publication: {publicationRef: 'rule=2;script=3;style=4;manifest=6'}})
       expect(query).toHaveBeenCalledOnce()
+      expect(views).toHaveBeenCalledWith('Base_NavigationInfo', 'savedProjectNode')
+      expect(models).toHaveBeenCalledWith(expect.objectContaining({metaNames: ['Base_NavigationInfo']}), undefined)
       const request = query.mock.calls[0]?.[0]
       expect(request).toMatchObject({url: '/api/DataOperation/GetData', headers: {'X-AppId': projectId},
         data: {Table: [{Name: 'Base_NavigationInfo'}], PageParam: {index: 1, size: 2}}})
@@ -445,6 +467,70 @@ describe('lowcode page publication resolver', () => {
       expect(readBytes).toHaveBeenCalledExactlyOnceWith({
         appType: 'designfile', customPath: `${projectId}/TOOL`, fileName: '6__publication-manifest.json',
       })
+    })
+
+    it.each(['missing view', 'wrong project', 'partial count', 'hidden status'] as const)(
+      'stops the published entry before authorization if the saved node has %s', async variant => {
+        const projectId = 'APP-EXACT-FAILURE'
+        saveExecutionScope(projectId)
+        const {config} = mockRegisteredBlueprintMetadata()
+        if (variant === 'missing view') {
+          const definition = structuredClone(blueprintFileConfig)
+          const {savedProjectNode: _absent, ...remaining} = definition.tables.Base_NavigationInfo.views
+          config.mockResolvedValue(JSON.stringify({...definition, tables: {...definition.tables,
+            Base_NavigationInfo: {...definition.tables.Base_NavigationInfo, views: remaining}}}))
+        }
+        const authorize = vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization')
+        const files = vi.spyOn(lowcodeApi.design, 'readFileBytes')
+        const query = vi.spyOn(lowcodeHttp, 'request').mockResolvedValue({
+          status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result: {
+            primaryKeyField: 'rowid', data: {Count: variant === 'partial count' ? 2 : 1, Items: [{
+              rowid: 'NODE', SysId: variant === 'wrong project' ? 'OTHER' : projectId, conType: 'Navitem',
+              NavigationUrl: 'cfg:TOOL', IsShowAtNav: 1, status: 'ready', conid: 'SCENE',
+              ...(variant === 'hidden status' ? {lingma_sys_params: {h: ['status']}} : {}),
+              VersionId: 'rule=2;script=3;style=4;manifest=6',
+            }]},
+          }},
+        })
+        await expect(resolveLowcodePageNavigationReceipt({
+          projectId, nodeId: 'NODE', pageId: 'TOOL', mainScenarioId: 'SCENE', scenarioIds: ['SCENE'],
+        })).rejects.toThrow(/savedProjectNode|原项目|不完整或不唯一|不可读/u)
+        if (variant === 'missing view') expect(query).not.toHaveBeenCalled()
+        expect(authorize).not.toHaveBeenCalled()
+        expect(files).not.toHaveBeenCalled()
+      },
+    )
+
+    it.each(['ready', 'maintenance'] as const)('native working Plan reads exactly one saved node in %s state', async status => {
+      const projectId = 'APP-EXACT-NATIVE'
+      const routePath = '/native-page', target = `vue:${routePath}`
+      saveExecutionScope(projectId)
+      mockRegisteredBlueprintMetadata()
+      const authorize = vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({
+        items: [{...authorizedNode, targetKind: 'vue', target}], contexts: [],
+      })
+      const query = vi.spyOn(lowcodeHttp, 'request').mockResolvedValue({
+        status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result: {
+          primaryKeyField: 'rowid', data: {Count: 1, Items: [{
+            rowid: 'NODE', SysId: projectId, conType: 'Navitem', NavigationUrl: target,
+            IsShowAtNav: 1, status, conid: 'SCENE',
+          }]},
+        }},
+      })
+      const pending = verifyLowcodeNativeApplicationPlan({projectId, nodeId: 'NODE', routePath, scenarioId: 'SCENE',
+        assertCurrent: () => undefined, readBlueprintNode: runtimeSpace.readLowcodeSavedBlueprintNode})
+      if (status === 'maintenance') {
+        await expect(pending).rejects.toThrow('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED')
+        expect(authorize).not.toHaveBeenCalled()
+      } else {
+        await expect(pending).resolves.toBeUndefined()
+        expect(authorize).toHaveBeenCalledOnce()
+      }
+      expect(query).toHaveBeenCalledOnce()
+      const request = query.mock.calls[0]?.[0]
+      expect(request).toMatchObject({data: {PageParam:{index: 1, size: 2}}})
+      expect(JSON.stringify(request?.data)).toContain('"Value":"NODE"')
+      expect(JSON.stringify(request?.data)).not.toContain('VersionId')
     })
 
     it('returns READY only after the authorized manifest and every file proof match', async () => {
@@ -462,7 +548,7 @@ describe('lowcode page publication resolver', () => {
           text: JSON.stringify({scenarioId: 'SCENE', tables: {}}),
         }],
       })
-      vi.spyOn(lowcodeBlueprintRecords, 'readRecord').mockResolvedValue(blueprintRecord('APP-READY', 'TOOL', 'rule=2;script=3;style=4;manifest=6'))
+      vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockResolvedValue(blueprintRecord('APP-READY', 'TOOL', 'rule=2;script=3;style=4;manifest=6'))
       vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({
         items: [authorizedNode], contexts: [],
       })
@@ -499,7 +585,7 @@ describe('lowcode page publication resolver', () => {
         async commands => commands.map(command => files[command.fileName]),
       )
       const loadScenario = vi.fn(async () => DataSet.fromJson(pagedata))
-      const currentRecord = vi.spyOn(lowcodeBlueprintRecords, 'readRecord').mockResolvedValue(record)
+      const currentRecord = vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockResolvedValue(record)
       vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue(authorization)
       const router = createRouter({history: createMemoryHistory(), routes: []})
       const dynamic = createDynamicRouter({router, pageComponent: defineComponent({render: () => null}),
@@ -553,7 +639,7 @@ describe('lowcode page publication resolver', () => {
           text: JSON.stringify({scenarioId: 'SCENE', tables: {}}),
         }],
       })
-      vi.spyOn(lowcodeBlueprintRecords, 'readRecord').mockResolvedValue(blueprintRecord('APP-PROOF', 'TOOL', 'rule=2;script=3;style=4;manifest=6'))
+      vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockResolvedValue(blueprintRecord('APP-PROOF', 'TOOL', 'rule=2;script=3;style=4;manifest=6'))
       vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({
         items: [authorizedNode], contexts: [],
       })
@@ -582,7 +668,7 @@ describe('lowcode page publication resolver', () => {
       pagedata: [{scenarioId: 'SCENE', version: 5, sourceRevision: 'proof',
         text: JSON.stringify({scenarioId: 'SCENE', tables: {}})}],
     })
-    vi.spyOn(lowcodeBlueprintRecords, 'readRecord').mockResolvedValue(blueprintRecord('APP-CONFLICT', 'TOOL', 'rule=9;script=3;style=4;manifest=6'))
+    vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockResolvedValue(blueprintRecord('APP-CONFLICT', 'TOOL', 'rule=9;script=3;style=4;manifest=6'))
     vi.spyOn(lowcodeApi.design, 'readFileBytes')
       .mockResolvedValue(new TextEncoder().encode(JSON.stringify(manifest)))
 
@@ -596,7 +682,7 @@ describe('lowcode page publication resolver', () => {
     vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({
       items: [authorizedNode], contexts: [],
     })
-    vi.spyOn(lowcodeBlueprintRecords, 'readRecord').mockResolvedValue(blueprintRecord('APP-MISSING', 'TOOL', 'rule=2;script=3;style=4;manifest=6'))
+    vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockResolvedValue(blueprintRecord('APP-MISSING', 'TOOL', 'rule=2;script=3;style=4;manifest=6'))
     vi.spyOn(lowcodeApi.design, 'readFileBytes').mockRejectedValue(new LowcodeApiError(404, 'missing'))
 
     await expect(resolveLowcodePageNavigationReceipt({
@@ -609,7 +695,7 @@ describe('lowcode page publication resolver', () => {
     vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({
       items: [{...authorizedNode, target: 'cfg:LEGACY'}], contexts: [],
     })
-    vi.spyOn(lowcodeBlueprintRecords, 'readRecord').mockResolvedValue(blueprintRecord('APP-LEGACY', 'LEGACY', '8'))
+    vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockResolvedValue(blueprintRecord('APP-LEGACY', 'LEGACY', '8'))
     const readBytes = vi.spyOn(lowcodeApi.design, 'readFileBytes')
 
     await expect(resolveLowcodePageNavigationReceipt({
@@ -623,7 +709,7 @@ describe('a new production navigation receipt reads original snapshot bytes agai
   it.each(['missing', 'wrong resource'] as const)('does not read publication files without their formal file owner (%s)', async mode => {
     const projectId = 'APP-FILE-OWNER'
     saveExecutionScope(projectId)
-    vi.spyOn(lowcodeBlueprintRecords, 'readRecord').mockResolvedValue(blueprintRecord(projectId, 'TOOL', 'r=2;s=3;t=4;m=6'))
+    vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockResolvedValue(blueprintRecord(projectId, 'TOOL', 'r=2;s=3;t=4;m=6'))
     vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization')
       .mockResolvedValue({items: [authorizedNode], contexts: []})
     const fileOwner = DataSet.fromJson({scenarioId: blueprintFileConfig.scenarioId, tables: mode === 'missing' ? {} : {
@@ -652,7 +738,7 @@ describe('a new production navigation receipt reads original snapshot bytes agai
       scenarioId:'SCENE',version:5,sourceRevision:'proof',text:JSON.stringify({scenarioId:'SCENE',tables:{}}),
     }]})
     const versionId='rule=2;script=3;style=4;manifest=6'
-    vi.spyOn(lowcodeBlueprintRecords,'readRecord').mockResolvedValue(blueprintRecord(applicationId,'TOOL',versionId))
+    vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockResolvedValue(blueprintRecord(applicationId,'TOOL',versionId))
     vi.spyOn(lowcodeNavigationAuthorization,'readNavigationAuthorization').mockResolvedValue({items:[authorizedNode],contexts:[]})
     const owners:DataSet[]=[]
     const reads: Array<{fileName: unknown; versionId: unknown}> = []

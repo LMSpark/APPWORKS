@@ -3,7 +3,8 @@
  * 职责：按正式蓝图节点及当前人的授权结果核对导航入口。
  */
 import type { ProjectBlueprintRecord } from '@spark-appworks/spark-project-model'
-import { lowcodeApi, lowcodeBlueprintRecords } from '../lowcode-http'
+import { lowcodeApi } from '../lowcode-http'
+import type {SavedBlueprintNodeQuery} from '../project/blueprint-node-read'
 import { readNavigationAuthorizationDataView } from '../resources/shared/navigation-authorization-resource'
 import type { LowcodeNavigationAuthorizationItem } from '../resources/shared/navigation-authorization-wire'
 
@@ -37,18 +38,18 @@ export async function verifyLowcodeNativeApplicationPlan(command: Readonly<{
   routePath: string
   scenarioId: string
   assertCurrent: () => void
+  readBlueprintNode: (input: SavedBlueprintNodeQuery) => Promise<ProjectBlueprintRecord | undefined>
 }>): Promise<void> {
   command.assertCurrent()
   const active = lowcodeApi.application.get()
   if (active?.application.id !== command.projectId || !active.navigationRootId) {
     throw new Error('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED: 当前应用没有正式导航根')
   }
-  const records = await lowcodeBlueprintRecords.readRecords(command.projectId)
-  command.assertCurrent()
-  const leaves = records.filter(record => record.nodeId === command.nodeId)
-  const leaf = leaves.length === 1 ? leaves[0] : undefined
+  const {projectId, nodeId, assertCurrent} = command
+  const leaf = await command.readBlueprintNode({projectId, nodeId, assertCurrent})
+  assertCurrent()
   const target = `vue:${command.routePath}`
-  if (leaf?.projectId !== command.projectId || leaf.dataSpace?.scenarioId !== command.scenarioId
+  if (leaf?.projectId !== projectId || leaf.nodeId !== nodeId || isBlueprintNodeInMaintenance(leaf) || leaf.dataSpace?.scenarioId !== command.scenarioId
     || leaf.navigation?.publishInMenu !== true || leaf.navigation.target !== target) {
     throw new Error('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED: 原生入口与正式应用蓝图不一致')
   }

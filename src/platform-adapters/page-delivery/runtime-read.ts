@@ -6,8 +6,8 @@ import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
 import type { RuntimePageNavigationReceipt, RuntimePagePublicationResolution } from '@spark-appworks/spark-app'
 import type {DataSet} from '@spark-appworks/spark-data'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
-import { loadLowcodeRuntimeScenario, readLowcodeExecutionProject } from '../data-space/lowcode-data-space-runtime'
-import { lowcodeApi, lowcodeBlueprintRecords } from '../lowcode-http'
+import { loadLowcodeRuntimeScenario, readLowcodeExecutionProject, readLowcodeSavedBlueprintNode } from '../data-space/lowcode-data-space-runtime'
+import { lowcodeApi } from '../lowcode-http'
 import {PublishedToolFileMissingError} from './page-tool-file-dataview'
 import { readPageToolFileText } from './page-tool-file-operations'
 import { parsePageToolPublicationManifest } from './page-tool-publication'
@@ -116,7 +116,8 @@ export async function resolveLowcodePageNavigationReceipt(
   if (execution.projectId !== command.projectId) {
     throw new Error('PAGE_NAVIGATION_RECEIPT_SCOPE_STALE: 发布解析所属应用已失效')
   }
-  const record = await lowcodeBlueprintRecords.readRecord(command.projectId, command.nodeId)
+  const record = await readLowcodeSavedBlueprintNode({projectId: command.projectId, nodeId: command.nodeId,
+    assertCurrent: execution.assertCurrent, includePublication: true})
   execution.assertCurrent()
   if (record === undefined) {
     return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '导航节点没有匹配的蓝图记录'})
@@ -273,7 +274,8 @@ async function resolveAuthorizedPublication(
     const recheck = async (): Promise<RuntimePageNavigationReceipt | undefined> => {
       execution.assertCurrent()
       const [currentRecord, currentAuthorization] = await Promise.all([
-        lowcodeBlueprintRecords.readRecord(command.projectId, command.nodeId),
+        readLowcodeSavedBlueprintNode({projectId: command.projectId, nodeId: command.nodeId,
+          assertCurrent: execution.assertCurrent, includePublication: true}),
         readNavigationAuthorizationDataView({applicationId: command.projectId,
           navigationRootId, assertCurrent: execution.assertCurrent}),
       ])

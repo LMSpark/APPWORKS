@@ -37,6 +37,7 @@ export {
   addFlowDesignEdge,
   addFlowDesignNode,
   removeFlowDesignGraphSelection,
+  captureFlowDesignNodeAuthSelection,
   defaultFlowDesignNodeAuthRow,
   syncFlowDesignNodeAuthView,
   type FlowDesignNodeAuthRowSeed,

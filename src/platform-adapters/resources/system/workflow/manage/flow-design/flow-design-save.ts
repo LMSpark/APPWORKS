@@ -9,6 +9,7 @@ import {FLOW_DESIGN_SCENARIO_ID,assertFlowDesignTarget} from '../flow-design-cli
 import {captureFlowDesignModel} from '../flow-design-file-context'
 import {buildFlowDesignGraphLayout,serializeFlowDesignGraphJson,type FlowDesignLayoutOverride} from '../flow-design-graph-projection'
 import {FLOW_DESIGN_DOCUMENT_TABLE} from './flow-design-document-resource'
+import {captureFlowDesignNodeAuthSelection} from './flow-design-node-auth'
 
 export type SaveFlowDesignCommand=Readonly<{runtime:PageRuntime;flowModelId:string;assertCurrent?:()=>void}>
 /** 只定位当前工作区，不装载未展示数据或收集其他空间的草稿。 */
@@ -87,6 +88,8 @@ export async function saveFlowDesignInfo(command:SaveFlowDesignCommand):Promise<
  command.assertCurrent?.()
  const current=context(command),dataSet=current.dataSet,recovering=current.views.some(view=>view.hasUnconfirmedSave)
  if(!recovering){
+  const authorization = current.views.find(view => view.tableName === 'FunctionNodeAuth' && dirty(view))
+  if (authorization) captureFlowDesignNodeAuthSelection(authorization)
   if(dirty(current.nodeView)||dirty(current.edgeView)||dirty(current.document)){
    await stageFlowDesignGraph(command)
   }

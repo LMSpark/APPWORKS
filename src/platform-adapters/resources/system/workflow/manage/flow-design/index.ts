@@ -8,6 +8,7 @@ export {
   type RemoveFlowDesignGraphSelectionCommand,
 } from './flow-design-graph-edit'
 export {
+  captureFlowDesignNodeAuthSelection,
   defaultFlowDesignNodeAuthRow,
   syncFlowDesignNodeAuthView,
   type FlowDesignNodeAuthRowSeed,

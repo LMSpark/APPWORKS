@@ -193,7 +193,13 @@
           "properties": {},
           "additionalProperties": false
         },
-        "method.assertDispatchCurrent.return": true
+        "method.assertDispatchCurrent.return": true,
+        "method.assertNewWriteCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertNewWriteCurrent.return": true
       }
     },
     "DataSpaceRuntimeSaveResult": {
@@ -490,7 +496,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T02:36:24.778Z",
+  "generatedAt": "2026-12-06T05:38:29.517Z",
   "models": {
     "DataSpaceRuntimeApiOptions": {
       "name": "DataSpaceRuntimeApiOptions",
@@ -560,11 +566,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    assertDispatchCurrent?: () => void;\n    changes: readonly DataSpaceRuntimeSaveChange[];\n    signal?: AbortSignal;\n}>",
+        "declarationTypeText": "Readonly<{\n    assertDispatchCurrent?: () => void;\n    assertNewWriteCurrent?: () => void;\n    changes: readonly DataSpaceRuntimeSaveChange[];\n    signal?: AbortSignal;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    assertDispatchCurrent?: () => void;\n    changes: readonly DataSpaceRuntimeSaveChange[];\n    signal?: AbortSignal;\n}>",
+            "typeText": "Readonly<{\n    assertDispatchCurrent?: () => void;\n    assertNewWriteCurrent?: () => void;\n    changes: readonly DataSpaceRuntimeSaveChange[];\n    signal?: AbortSignal;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -584,6 +590,14 @@
           "methods": [
             {
               "name": "assertDispatchCurrent",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertNewWriteCurrent",
               "parameters": [],
               "type": {
                 "type": "intrinsic",

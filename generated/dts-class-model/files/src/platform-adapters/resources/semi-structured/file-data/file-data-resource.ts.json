@@ -230,6 +230,10 @@
           "type": "object",
           "title": "() => void"
         },
+        "assertNewWriteCurrent": {
+          "type": "object",
+          "title": "() => void"
+        },
         "changes": {
           "type": "array",
           "items": {
@@ -438,7 +442,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T02:23:53.000Z",
+  "generatedAt": "2026-12-06T05:30:15.000Z",
   "models": {
     "Executor": {
       "name": "Executor",
@@ -681,6 +685,11 @@
           "attributes": [
             {
               "name": "assertDispatchCurrent",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "assertNewWriteCurrent",
               "readable": true,
               "writable": false
             },

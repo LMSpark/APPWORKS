@@ -24,6 +24,7 @@ import { assertNoSeparator, resolveApi } from './core/utils'
 
 type DataTableQueryExecutor = Parameters<DataView['bindQueryExecutor']>[0]
 type DataTableQueryExecutorFactory = (view: DataView) => DataTableQueryExecutor
+type DataTableFormalSaveGuard = (view: DataView) => () => void
 type DataTableQueryBindingOptions = Readonly<{
   resource: NonNullable<Parameters<DataView['bindQueryExecutor']>[1]>['resource']
 }>
@@ -201,6 +202,21 @@ export class DataTable {
   validator?: DataValidator
 
   #querySaveRule: DataTableQuerySaveRule | undefined
+  #formalSaveGuard: DataTableFormalSaveGuard | undefined
+
+  /**
+   * 由模型适配器绑定首次保存的来源证明。对每个实际提交视图捕获一次，正式派发前复核。
+   * 原批次核验继续使用原查询和回执，无需重新取得业务选择。
+   */
+  bindFormalSaveGuard(capture: DataTableFormalSaveGuard): void {
+    if (this.#formalSaveGuard && this.#formalSaveGuard !== capture) {
+      throw new Error('DATA_TABLE_SAVE_GUARD: 已绑定正式保存检查')
+    }
+    this.#formalSaveGuard = capture
+  }
+
+  /** 模型的正式保存证明捕获器。 */
+  get formalSaveGuard(): DataTableFormalSaveGuard | undefined { return this.#formalSaveGuard }
 
   /** 当前模型实例的领域保存约束；所有命名视图共用，其他DataTable实例不继承。 */
   get querySaveRule(): DataTableQuerySaveRule | undefined { return this.#querySaveRule }
@@ -592,6 +608,7 @@ export class DataTable {
    */
   destroy(): void {
     this.#querySaveRule = undefined
+    this.#formalSaveGuard = undefined
     this._queryBinding = undefined
     for (const view of Object.values(this.views)) {
       view.destroy()

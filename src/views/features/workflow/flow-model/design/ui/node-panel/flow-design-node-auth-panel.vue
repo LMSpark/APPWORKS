@@ -16,7 +16,7 @@
 
 <script setup lang="ts">
 import {computed, ref} from 'vue'
-import {buildDataViewKey, type DataView, type SparkNode} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type SparkNode} from '@spark-appworks/spark-data'
 import {
   DisplayAlert,
   PAGE_RUNTIME,
@@ -24,10 +24,12 @@ import {
   RendererTable,
   consumeRequiredPageService,
   useSparkComponent,
+  useDataViewState,
   type RToolbarProps,
 } from '@spark-appworks/spark-component'
 import {
   FLOW_DESIGN_SCENARIO_ID,
+  captureFlowDesignNodeAuthSelection,
   defaultFlowDesignNodeAuthRow,
 } from '@/platform-adapters/resources/system/workflow/manage'
 import {
@@ -43,20 +45,9 @@ const busy = ref(false)
 
 const optionDataViewKey = buildDataViewKey('_Base_FunctionNode', 'flowDesignOptions', FLOW_DESIGN_SCENARIO_ID)
 
-const modelMissing = computed(() => {
-  const runtime = sparkConsume(PAGE_RUNTIME)
-  if (!runtime || !props.viewKey) return false
-  const view = runtime.resolveView(props.viewKey)
-  return !view || view.destroyed
-})
-
-function authView(): DataView {
-  const runtime = sparkConsume(PAGE_RUNTIME)
-  if (!runtime) throw new Error('流程设计缺少运行实例')
-  const view = runtime.resolveView(props.viewKey)
-  if (!view || view.destroyed) throw new Error('节点权限视图尚未就绪')
-  return view
-}
+const view = computed(() => props.viewKey ? sparkConsume(PAGE_RUNTIME)?.resolveView(props.viewKey) ?? null : null)
+const modelMissing = computed(() => !!props.viewKey && !view.value)
+const viewState = useDataViewState(view)
 
 const columns: SparkNode[] = [
   {type: 'r-select', props: {field: 'functionoption', label: '功能标签', minWidth: 160, filterable: true, optionDataViewKey}},
@@ -69,13 +60,15 @@ const columns: SparkNode[] = [
 ]
 
 const toolbar = computed((): RToolbarProps => {
-  const runtime = sparkConsume(PAGE_RUNTIME)
-  const view = props.viewKey ? runtime?.resolveView(props.viewKey) : undefined
-  if (!view || view.destroyed) return {children: []}
+  viewState.currentRow.value
+  viewState.editingRows.value
+  viewState.resultReplacementBlocked.value
+  const original = view.value
+  if (!original || original.destroyed) return {children: []}
   return featureTableToolbar({
-    view,
+    view: original,
     order: ['add', 'remove', 'save', 'cancel'],
-    locked: busy.value,
+    locked: busy.value || viewState.mutating.value,
     addBlocked: !props.selectedNodeId.trim(),
     run: action => void runAuthAction(action),
   })
@@ -85,16 +78,18 @@ async function runAuthAction(action: FeatureTableAction): Promise<void> {
   if (busy.value) return
   busy.value = true
   try {
-    const view = authView()
+    const original = view.value
+    if (!original || original.destroyed) throw new Error('节点权限视图尚未就绪')
+    if (action !== 'cancel') captureFlowDesignNodeAuthSelection(original)
     if (action === 'add') {
       const defaults = defaultFlowDesignNodeAuthRow({
         flowModelId: props.flowModelId,
         selectedNodeId: props.selectedNodeId,
       })
-      view.setCurrentRow(await view.addRow(defaults))
+      original.setCurrentRow(await original.addRow(defaults))
       return
     }
-    await runFeatureTableAction(view, action, {ui: pageService})
+    await runFeatureTableAction(original, action, {ui: pageService})
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause)
     pageService.showMessage(message, 'error')

@@ -8,7 +8,7 @@
     "packageName": "app",
     "modulePath": "platform-adapters/resources/system/workflow/manage/flow-design/flow-design-node-auth",
     "jsdoc": "@module app:lowcode/resources/system/workflow/manage/flow-design/flow-design-node-auth\n职责：刷新设计场景节点权限视图 queryContext（FunctionNodeAuth@nodeAuth）。",
-    "jsdocSource": "source-file-jsdoc",
+    "jsdocSource": "leading-jsdoc",
     "symbols": [
       "SyncFlowDesignNodeAuthCommand",
       "FlowDesignNodeAuthRowSeed"
@@ -27,7 +27,14 @@
           "type": "string"
         },
         "selectedNodeId": {
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -59,18 +66,18 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-27T18:12:46.839Z",
+  "generatedAt": "2026-12-06T05:37:38.525Z",
   "models": {
     "SyncFlowDesignNodeAuthCommand": {
       "name": "SyncFlowDesignNodeAuthCommand",
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    runtime: PageRuntime;\n    flowModelId: string;\n    selectedNodeId: string;\n    assertCurrent?: () => void;\n}>",
+        "declarationTypeText": "Readonly<{\n    runtime: PageRuntime;\n    flowModelId: string;\n    selectedNodeId: string | number;\n    assertCurrent?: () => void;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    runtime: PageRuntime;\n    flowModelId: string;\n    selectedNodeId: string;\n    assertCurrent?: () => void;\n}>",
+            "typeText": "Readonly<{\n    runtime: PageRuntime;\n    flowModelId: string;\n    selectedNodeId: string | number;\n    assertCurrent?: () => void;\n}>",
             "targetName": "Readonly"
           }
         ],

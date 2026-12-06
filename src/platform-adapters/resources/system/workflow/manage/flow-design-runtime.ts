@@ -7,6 +7,7 @@ import {buildDataViewKey, type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {assertFlowDesignTarget, FLOW_DESIGN_SCENARIO_ID} from './flow-design-client'
 import {openFlowDesignDocumentView} from './flow-design/flow-design-document-resource'
+import {bindFlowDesignNodeAuthSaveGuard} from './flow-design/flow-design-node-auth'
 import {captureFlowDesignModel,resolveFlowDesignFileContext} from './flow-design-file-context'
 import {buildFlowDesignGraphLayout, type FlowDesignGraphLayout} from './flow-design-graph-projection'
 
@@ -56,6 +57,7 @@ export async function prepareFlowDesignViews(
   options.assertCurrent?.()
   const dataSet = runtime.getDataSet(FLOW_DESIGN_SCENARIO_ID)
   if (!dataSet) throw new Error('流程设计场景尚未装配，请从流程模型列表刷新后重开设计')
+  bindFlowDesignNodeAuthSaveGuard(dataSet)
   const previous=[...DESIGN_TABLES.map(name=>dataSet.getView(name)),...dataSet.getTable('FlowDesignDocument')?.viewList??[],dataSet.getView('FunctionNodeAuth','nodeAuth')]
   if(previous.some(view=>view&&(view.mutating||view.hasUnconfirmedSave||view.hasEditingChanges()||view.dirtyTracking.hasPendingChanges())))throw Error('流程设计仍有未保存修改或原提交待核验，不能刷新或切换目标')
   const queryContext = {FLOWID: targetId, rowid: targetId}

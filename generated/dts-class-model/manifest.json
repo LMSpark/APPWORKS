@@ -19048,7 +19048,7 @@
         "packageName": "app",
         "modulePath": "platform-adapters/resources/system/workflow/manage/flow-design/flow-design-node-auth",
         "jsdoc": "@module app:lowcode/resources/system/workflow/manage/flow-design/flow-design-node-auth\n职责：刷新设计场景节点权限视图 queryContext（FunctionNodeAuth@nodeAuth）。",
-        "jsdocSource": "source-file-jsdoc",
+        "jsdocSource": "leading-jsdoc",
         "symbols": [
           "SyncFlowDesignNodeAuthCommand",
           "FlowDesignNodeAuthRowSeed"

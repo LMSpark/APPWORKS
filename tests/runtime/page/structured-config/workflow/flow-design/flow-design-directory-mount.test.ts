@@ -309,6 +309,93 @@ it.each(['removed', 'refreshed', 'authorization response'])('keeps node authoriz
   } finally {releaseCandidates(); releaseOldSelection(); releaseStaleNode(); wrapper.unmount(); load.mockReset()}
 })
 
+it.each(['replaced before save', 'removed during panel save', 'removed during design save', 'receipt lost after save'] as const)(
+  'settles node authorization against the selected formal node (%s)', async situation => {
+  const catalog = catalogFixture(), design = buildFlowDesignScenario()
+  design.http.records['FunctionNodeAuth'] = [
+    {rowid: 'AUTH1', pageID: 'FM-1', FunCodeID: 'N1', contenttype: 1, QID: 'initial-subject'},
+  ]
+  const load = vi.mocked(loadLowcodeRuntimeScenario)
+  load.mockImplementation(async args => args.scenarioId === catalogId ? catalog.ds : design.ds)
+  const router = createRouter({history: createMemoryHistory(), routes: [{path, component: FlowModelList,
+    meta: {nodeId: catalogId, blueprintScenarioId: catalogId, systemPageIdentityState: 'resolved'}}]})
+  await router.push(path); await router.isReady()
+  const page = new SystemPageIdentityPool().get(router.currentRoute.value, {scope: 'application', projectId: 'APP',
+    nodeId: catalogId, pageId: catalogId, path, title: '流程模型', explicitQuery: {}, component: FlowModelList})
+  const wrapper = mount(withTestPageService(page.view, router), {attachTo: document.body,
+    global: {plugins: [router, ElementPlus, Spark.createPlugin()]}})
+  const body = new DOMWrapper(document.body)
+  const button = (label: string) => body.findAll('button').find(item => item.text().trim() === label)
+  let releaseSave: () => void = () => undefined
+  const requestPreparation = new Promise<void>(resolve => { releaseSave = resolve })
+  let preparing = false
+  try {
+    await vi.waitFor(() => expect(button('设计')).toBeDefined())
+    await button('设计')!.trigger('click')
+    await vi.waitFor(() => expect(wrapper.findComponent(RendererGraph).exists()).toBe(true))
+    const graph = wrapper.getComponent(RendererGraph)
+    const select = () => graph.vm.$emit('select', {kind: 'node', id: 'N1'})
+    select()
+    await vi.waitFor(() => expect(body.text()).toContain('initial-subject'))
+    const auth = design.ds.getView('FunctionNodeAuth', 'nodeAuth')!
+    const nodes = design.http.records['WFM_FLOW_NODE']!
+    const replace = async (remove: boolean) => {
+      design.nodes.autoCurrentFirst = false
+      design.nodes.selection.setCurrentRow(null)
+      await flushPromises()
+      design.http.records['WFM_FLOW_NODE'] = remove ? [] : nodes.map(row => ({...row, TITLE: 'Reloaded node'}))
+      expect((await design.nodes.requestRefresh({defer: false})).refreshStatus).toBe('read')
+      await flushPromises()
+    }
+    auth.updateEditingValue('AUTH1', 'QID', 'updated-subject')
+    await flushPromises()
+
+    if (situation === 'receipt lost after save') {
+      design.http.failAfterWrite = true
+      await button('保存设计')!.trigger('click')
+      await vi.waitFor(() => expect(button('核验原提交')).toBeDefined())
+      expect(auth.hasUnconfirmedSave).toBe(true)
+      await replace(true)
+      await button('核验原提交')!.trigger('click')
+      await vi.waitFor(() => expect(auth.hasUnconfirmedSave).toBe(false))
+      expect(design.http.saves).toMatchObject([{table: 'FunctionNodeAuth', changed: [{rowid: 'AUTH1', QID: 'updated-subject'}]}])
+      return
+    }
+    if (situation === 'replaced before save') {
+      await replace(false)
+      expect(body.text()).not.toContain('updated-subject')
+      await button('保存设计')!.trigger('click')
+    } else {
+      design.http.interceptors.request.use({onRequest: async request => {
+        if (request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD') {
+          preparing = true
+          await requestPreparation
+        }
+        return request
+      }})
+      const saveButton = situation === 'removed during panel save' ? '保存' : '保存设计'
+      await vi.waitFor(() => expect(button(saveButton)?.attributes('disabled')).toBeUndefined())
+      expect(button(saveButton)).toBeDefined()
+      await button(saveButton)!.trigger('click')
+      await vi.waitFor(() => expect(preparing).toBe(true))
+      await replace(true)
+      releaseSave()
+    }
+    await flushPromises()
+    expect(design.http.saves).toHaveLength(0)
+    expect(auth.hasUnconfirmedSave).toBe(false)
+    expect(auth.getEditingRow('AUTH1')?.['QID']).toBe('updated-subject')
+    expect(storage.writes).toBe(0)
+    await button('取消修改')!.trigger('click')
+    await vi.waitFor(() => expect(auth.hasEditingChanges()).toBe(false))
+    design.http.records['WFM_FLOW_NODE'] = nodes
+    expect((await design.nodes.requestRefresh({defer: false})).refreshStatus).toBe('read')
+    select()
+    await vi.waitFor(() => expect(body.text()).toContain('initial-subject'))
+    expect(design.http.saves).toHaveLength(0)
+  } finally {releaseSave(); wrapper.unmount(); load.mockReset()}
+})
+
 it.each(['in-flight', 'accepted', 'filter changed', 'filter restored', 'sort changed'] as const)('rejects an invalidated peer while the approval directory is pending (%s)', async window => {
   const catalog = catalogFixture(), design = buildFlowDesignScenario()
   const view = design.ds.getView('Base_AppSystemList')

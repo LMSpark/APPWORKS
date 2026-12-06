@@ -51,6 +51,7 @@ type DataSpaceRequestSaveChange = Readonly<{
 /** 同场景且模型不重复的批量保存目标；无实际变更不能提交。 */
 type DataSpaceRequestSaveCommand = Readonly<{
   assertDispatchCurrent?: () => void
+  assertNewWriteCurrent?: () => void
   changes: readonly DataSpaceRequestSaveChange[]
   config?: DataSpaceRequestConfig
   signal?: AbortSignal
@@ -177,8 +178,9 @@ export class DataSpaceRequest {
     const config = command.config ?? DataSpaceRequestConfig.resolveSave([])
     const headers = config.mergeHeaders(this.scenarioHeaders(scope, scenarioId))
     this.assertCurrent(captured)
-    const {assertDispatchCurrent} = command
+    const {assertDispatchCurrent, assertNewWriteCurrent} = command
     assertDispatchCurrent?.()
+    assertNewWriteCurrent?.()
     // 缺少传输观测时保守核验。只有观察到请求在进入适配器前停止，才确认本次未发送。
     const transport: {attempted?: boolean} = {}
     let response: unknown
@@ -191,6 +193,7 @@ export class DataSpaceRequest {
           transport.attempted ??= false
           if (!started) return
           assertDispatchCurrent?.()
+          assertNewWriteCurrent?.()
           this.assertCurrent(captured)
           for (const target of targets) target.context.assertIdentity(target.identity)
           transport.attempted = true

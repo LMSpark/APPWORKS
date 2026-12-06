@@ -159,6 +159,8 @@ export type DataViewQuerySaveChange = Readonly<{
 export type DataViewQuerySaveCommand = Readonly<{
   /** Recheck the originating page before dispatch or an additional recovery read. */
   assertDispatchCurrent?: () => void
+  /** Verify the captured business selection only before a new transport write. */
+  assertNewWriteCurrent?: () => void
   changes: readonly DataViewQuerySaveChange[]
 }>
 /** 模型保存回执；真实接受行、逐行更新字段和新上下文用于接纳结果并保留在途新编辑。 */

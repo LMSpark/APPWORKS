@@ -387,6 +387,10 @@
         "validator": {
           "$ref": "validation/validation.ts.json#/$defs/DataValidator"
         },
+        "formalSaveGuard": {
+          "type": "object",
+          "title": "DataTableFormalSaveGuard"
+        },
         "querySaveRule": {
           "$ref": "#/$defs/DataTableQuerySaveRule"
         },
@@ -439,6 +443,17 @@
         "method.captureExecutionConfig.return": {
           "$ref": "#/$defs/DataTableExecutionConfig"
         },
+        "method.bindFormalSaveGuard.params": {
+          "type": "object",
+          "properties": {
+            "capture": {
+              "type": "object",
+              "title": "DataTableFormalSaveGuard"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.bindFormalSaveGuard.return": true,
         "method.setQuerySaveRule.params": {
           "type": "object",
           "properties": {
@@ -677,7 +692,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T06:57:31.403Z",
+  "generatedAt": "2026-12-06T05:37:38.523Z",
   "models": {
     "DataTableQueryExecutor": {
       "name": "DataTableQueryExecutor",
@@ -772,6 +787,15 @@
       "declarationKind": "typeAlias",
       "typeAlias": {
         "declarationTypeText": "(view: DataView) => DataTableQueryExecutor",
+        "members": {}
+      }
+    },
+    "DataTableFormalSaveGuard": {
+      "name": "DataTableFormalSaveGuard",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "(view: DataView) => () => void",
         "members": {}
       }
     },
@@ -1196,6 +1220,12 @@
               "writable": false
             },
             {
+              "name": "formalSaveGuard",
+              "jsdoc": "模型的正式保存证明捕获器。",
+              "readable": true,
+              "writable": false
+            },
+            {
               "name": "querySaveRule",
               "jsdoc": "当前模型实例的领域保存约束；所有命名视图共用，其他DataTable实例不继承。",
               "readable": true,
@@ -1229,6 +1259,24 @@
                 "type": "reference",
                 "name": "DataTableExecutionConfig",
                 "sourcePath": "packages/spark-data/src/data-table.ts"
+              }
+            },
+            {
+              "name": "bindFormalSaveGuard",
+              "jsdoc": "由模型适配器绑定首次保存的来源证明。对每个实际提交视图捕获一次，正式派发前复核。\n原批次核验继续使用原查询和回执，无需重新取得业务选择。",
+              "parameters": [
+                {
+                  "name": "capture",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataTableFormalSaveGuard",
+                    "sourcePath": "packages/spark-data/src/data-table.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
               }
             },
             {

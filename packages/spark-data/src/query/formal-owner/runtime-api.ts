@@ -50,6 +50,7 @@ type DataSpaceRuntimePreparedSaveChange = DataSpaceRuntimeSaveChange & Readonly<
 }>
 type DataSpaceRuntimeSaveCommand = Readonly<{
   assertDispatchCurrent?: () => void
+  assertNewWriteCurrent?: () => void
   changes: readonly DataSpaceRuntimeSaveChange[]
   signal?: AbortSignal
 }>
@@ -582,7 +583,7 @@ export class DataSpaceRuntimeApi {
 
   public async save(command: DataSpaceRuntimeSaveCommand): Promise<DataSpaceRuntimeSaveResult> {
     const scope = this.currentScope()
-    const {signal, assertDispatchCurrent} = command
+    const {signal, assertDispatchCurrent, assertNewWriteCurrent} = command
     signal?.throwIfAborted()
     const targets = command.changes.map(change => ({...change,
       identity: new DataSpaceQueryTable(change.identity).identity, changes: structuredClone(change.changes)}))
@@ -647,7 +648,8 @@ export class DataSpaceRuntimeApi {
           return receipts
         }
         receipts = await this.#saveRequest.save({ changes, config, ...(signal === undefined ? {} : { signal }),
-          ...(assertDispatchCurrent === undefined ? {} : {assertDispatchCurrent}) })
+          ...(assertDispatchCurrent === undefined ? {} : {assertDispatchCurrent}),
+          ...(assertNewWriteCurrent === undefined ? {} : {assertNewWriteCurrent}) })
         responseAccepted = true
         this.assertScope(scope)
         for (const [index, receipt] of receipts.entries()) {

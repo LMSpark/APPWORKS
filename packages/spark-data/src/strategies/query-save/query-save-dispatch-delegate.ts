@@ -182,7 +182,12 @@ export class QuerySaveDispatchDelegate {
       if (recovering && ids !== undefined && [...capture.added, ...capture.changed, ...capture.deleted].some(row => !ids.includes(row.id))) {
         throw new Error('DATA_VIEW_SAVE_RECOVERY: 核验须包含原提交的全部记录')
       }
-      return {view: target.view, capture}
+      const {view} = target
+      const hasChanges = capture.added.length + capture.changed.length + capture.deleted.length > 0
+      const assertSourceCurrent = !recovering && hasChanges
+        ? view.dataTable?.formalSaveGuard?.(view)
+        : undefined
+      return {view, capture, assertSourceCurrent}
     })
     for (const { view, capture } of captures) this.host.resolve(view).validation.validateQuerySaveColumns(capture)
     if (!recovering) for (const { view, capture } of captures) this.host.resolve(view).validation.validateQuerySaveDomain(capture)
@@ -258,10 +263,15 @@ export class QuerySaveDispatchDelegate {
               changed: capture.changed.map(item => structuredClone(item.row)), deleted: capture.deleted.map(item => structuredClone(item.row)) } }
           })
           const guards = new Set(batch.map(({view}) => view.dataSet?.formalQueryGuard).filter(guard => guard !== undefined))
+          const writeGuards = batch.flatMap(({assertSourceCurrent}) => assertSourceCurrent ? [assertSourceCurrent] : [])
+          const assertNewWriteCurrent = writeGuards.length ? () => {
+            writeGuards.forEach(assertSource => assertSource())
+          } : undefined
           const assertDispatchCurrent = guards.size === 0 ? undefined : () => {
             for (const guard of guards) guard()
           }
           assertDispatchCurrent?.()
+          assertNewWriteCurrent?.()
           batch.forEach(({view},index)=>{
             const change=changes[index]
             if(!change)throw new Error('DATA_VIEW_SAVE_CAPTURE: 缺少本次派发输入')
@@ -286,7 +296,8 @@ export class QuerySaveDispatchDelegate {
             }
           }
           const receipts = await save.call(executor, {changes,
-            ...(assertDispatchCurrent === undefined ? {} : {assertDispatchCurrent})})
+            ...(assertDispatchCurrent === undefined ? {} : {assertDispatchCurrent}),
+            ...(assertNewWriteCurrent === undefined ? {} : {assertNewWriteCurrent})})
           batch.forEach(({view})=>returned.add(view))
           if (receipts.length !== batch.length) throw new Error('DATA_VIEW_SAVE_RECEIPT: 模型回执不完整')
           const acceptances = batch.map(({ view, capture }, index) => {

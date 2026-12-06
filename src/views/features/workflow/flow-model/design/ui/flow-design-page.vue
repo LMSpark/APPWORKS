@@ -21,6 +21,7 @@ import {
   prepareFlowDesignViews,
   removeFlowDesignGraphSelection,
   saveFlowDesignInfo,flowDesignWorkspaceViews,flowDesignGraphLayout,stageFlowDesignGraph,cancelFlowDesignChanges,hasFlowDesignChanges,
+  captureFlowDesignNodeAuthSelection,
   syncFlowDesignNodeAuthView,
   type FlowDesignPreparedViews,
 } from '@/platform-adapters/resources/system/workflow/manage'
@@ -39,7 +40,19 @@ const {sparkConsume} = useSparkComponent({type: 'flow-design-page'})
 const ready = ref(false), loading = ref(false), saving = ref(false), acting=ref(false),error = ref(''),revision=ref(0)
 let off:(()=>void)|undefined
 const prepared = shallowRef<FlowDesignPreparedViews>(),loadedTarget=ref('')
-const nodeAuthViewKey = ref('')
+const acceptedNodeAuthKey = ref('')
+const nodeAuthViewKey = computed(() => {
+  revision.value
+  const key = acceptedNodeAuthKey.value
+  const view = key ? sparkConsume(PAGE_RUNTIME)?.resolveView(key) : undefined
+  if (!view) return ''
+  try {
+    captureFlowDesignNodeAuthSelection(view)
+    return key
+  } catch {
+    return ''
+  }
+})
 let nodeAuthSelectionVersion = 0
 const graphSelection = ref<Readonly<{kind: 'node' | 'edge'; id: string | number}> | null>(null)
 const selectedNodeId = computed(() => {
@@ -158,7 +171,7 @@ function assertNodeAuthCanChangeSelection(): void {
 
 function applyGraphSelection(selection: Pick<GraphSelection, 'kind' | 'id'> | null): void {
   nodeAuthSelectionVersion++
-  nodeAuthViewKey.value = ''
+  acceptedNodeAuthKey.value = ''
   graphSelection.value = selection
   if (selection?.kind !== 'node') return
   const viewKey = prepared.value?.nodeViewKey
@@ -218,27 +231,22 @@ async function refreshNodeAuth(selectedId: string | number, selectionVersion: nu
   const isSelected = () => selectionVersion === nodeAuthSelectionVersion && selectedNodeId.value === nodeId
   const targetId = loadedTarget.value
   try {
-    const command = currentCommand()
-    const nodeKey = prepared.value?.nodeViewKey
-    const nodeView = nodeKey ? command.runtime.resolveView(nodeKey) : undefined
-    const row = nodeView?.rows.find(item => nodeView.getPkKey(item) === selectedId)
-    if (!nodeKey || !nodeView || !row) throw Error('未读取到原流程节点')
-    const assertNodeRead = nodeView.captureReadRow(row, [nodeView.primaryKey])
+    const {runtime} = currentCommand()
     const assertCurrent = () => {
-      command.assertCurrent()
-      if (!isSelected() || prepared.value?.nodeViewKey !== nodeKey || command.runtime.resolveView(nodeKey) !== nodeView) {
+      props.assertOpen?.()
+      if (!active || !isSelected() || flowModelId.value !== targetId || loadedTarget.value !== targetId
+        || sparkConsume(PAGE_RUNTIME) !== runtime) {
         throw Error('原节点配置目标已变化')
       }
-      assertNodeRead()
     }
     const viewKey = await syncFlowDesignNodeAuthView({
-      runtime: command.runtime,
-      flowModelId: command.flowModelId,
-      selectedNodeId: nodeId,
+      runtime,
+      flowModelId: targetId,
+      selectedNodeId: selectedId,
       assertCurrent,
     })
     assertCurrent()
-    nodeAuthViewKey.value = viewKey
+    acceptedNodeAuthKey.value = viewKey
   } catch (cause) {
     if (isSelected() && active && loadedTarget.value === targetId && flowModelId.value === targetId) {
       error.value = cause instanceof Error ? cause.message : String(cause)

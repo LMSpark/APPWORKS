@@ -1,4 +1,4 @@
-import {afterEach, describe, expect, it, vi} from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {defineComponent} from 'vue'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {createDynamicRouter} from '@spark-appworks/spark-app'
@@ -54,6 +54,14 @@ afterEach(() => {
 })
 
 describe('lowcode page publication resolver', () => {
+  beforeEach(() => {
+    const load = runtimeSpace.loadLowcodeRuntimeScenario
+    vi.spyOn(runtimeSpace, 'loadLowcodeRuntimeScenario').mockImplementation(async command => {
+      if (command.scenarioId !== blueprintFileConfig.scenarioId) return load(command)
+      return DataSet.fromJson({scenarioId:command.scenarioId,tables:{ProjectToolFile:blueprintFileConfig.tables.ProjectToolFile}})
+    })
+  })
+
   it('cold opens the released Dataset after the working Plan changes or is removed', async () => {
     const projectId = 'APP', scenarioId = 'SCENE'
     saveExecutionScope(projectId)
@@ -612,7 +620,27 @@ describe('lowcode page publication resolver', () => {
 })
 
 describe('a new production navigation receipt reads original snapshot bytes again',()=>{
-  it.each(['same-session-denied','same-person-new-session','exact-snapshot-missing','still-authorized'] as const)('uses the current file result for %s',async variant=>{
+  it.each(['missing', 'wrong resource'] as const)('does not read publication files without their formal file owner (%s)', async mode => {
+    const projectId = 'APP-FILE-OWNER'
+    saveExecutionScope(projectId)
+    vi.spyOn(lowcodeBlueprintRecords, 'readRecord').mockResolvedValue(blueprintRecord(projectId, 'TOOL', 'r=2;s=3;t=4;m=6'))
+    vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization')
+      .mockResolvedValue({items: [authorizedNode], contexts: []})
+    const fileOwner = DataSet.fromJson({scenarioId: blueprintFileConfig.scenarioId, tables: mode === 'missing' ? {} : {
+      ProjectToolFile: {...blueprintFileConfig.tables.ProjectToolFile, resourceId: 'UnexpectedFileResource'},
+    }})
+    const load = vi.spyOn(runtimeSpace, 'loadLowcodeRuntimeScenario').mockResolvedValue(fileOwner)
+    const rawRead = vi.spyOn(lowcodeApi.design, 'readFileBytes').mockResolvedValue(new TextEncoder().encode('{}'))
+
+    await expect(resolveLowcodePageNavigationReceipt({
+      projectId, nodeId: 'NODE', pageId: 'TOOL', mainScenarioId: 'SCENE', scenarioIds: ['SCENE'],
+    })).resolves.toMatchObject({state: 'MANIFEST_MISSING'})
+    expect(rawRead).not.toHaveBeenCalled()
+    expect(load).toHaveBeenCalledExactlyOnceWith({projectId, scenarioId: blueprintFileConfig.scenarioId})
+    expect(fileOwner.destroyed).toBe(true)
+  })
+
+  it.each(['same-session-denied','same-person-new-session','exact-snapshot-missing','manifest-missing','still-authorized'] as const)('uses the current file result for %s',async variant=>{
     const applicationId=`APP-REOPEN-${variant}`
     saveExecutionScope(applicationId)
     const files=[
@@ -627,10 +655,19 @@ describe('a new production navigation receipt reads original snapshot bytes agai
     vi.spyOn(lowcodeBlueprintRecords,'readRecord').mockResolvedValue(blueprintRecord(applicationId,'TOOL',versionId))
     vi.spyOn(lowcodeNavigationAuthorization,'readNavigationAuthorization').mockResolvedValue({items:[authorizedNode],contexts:[]})
     const owners:DataSet[]=[]
+    const reads: Array<{fileName: unknown; versionId: unknown}> = []
     vi.spyOn(runtimeSpace,'loadLowcodeRuntimeScenario').mockImplementation(async command=>{
       expect(command.projectId).toBe(applicationId)
       const owner=DataSet.fromJson({scenarioId:command.scenarioId,tables:{ProjectToolFile:blueprintFileConfig.tables.ProjectToolFile}})
       owners.push(owner)
+      const destroy = owner.destroy.bind(owner)
+      vi.spyOn(owner, 'destroy').mockImplementation(() => {
+        for (const view of owner.getTable('ProjectToolFile')!.viewList) {
+          if (view.viewId === 'default') continue
+          reads.push({fileName: view.queryContext['fileName'], versionId: view.queryContext['versionId']})
+        }
+        destroy()
+      })
       return owner
     })
     const encoder=new TextEncoder()
@@ -651,6 +688,8 @@ describe('a new production navigation receipt reads original snapshot bytes agai
     expect(owners).toHaveLength(1)
     expect(owners[0]?.destroyed).toBe(true)
     expect(rawRead).toHaveBeenCalledTimes(4)
+    expect(reads).toEqual(['publication-manifest.json', 'rule.json', 'script.js', 'style.css']
+      .map(fileName => ({fileName, versionId})))
     if(variant==='same-person-new-session'){
       const session=lowcodeApi.session.get()
       if(!session)throw new Error('fixture session missing')
@@ -659,10 +698,12 @@ describe('a new production navigation receipt reads original snapshot bytes agai
       denied=manifestName
     }else if(variant==='same-session-denied')denied='4__style.css'
     else if(variant==='exact-snapshot-missing')absent='4__style.css'
+    else if(variant==='manifest-missing')absent=manifestName
     const next=await resolveLowcodePageNavigationReceipt(command)
     expect(next.state).toBe(variant==='still-authorized'?'READY':'MANIFEST_MISSING')
-    expect(rawRead).toHaveBeenCalledTimes(variant==='same-person-new-session'?5:8)
-    expect(owners).toHaveLength(variant==='same-person-new-session'?1:2)
+    if(variant==='manifest-missing')expect(next.reason).toBe('发布清单文件不存在')
+    expect(rawRead).toHaveBeenCalledTimes(denied===manifestName||absent===manifestName?5:8)
+    expect(owners).toHaveLength(2)
     expect(owners.every(owner=>owner.destroyed)).toBe(true)
   })
 })

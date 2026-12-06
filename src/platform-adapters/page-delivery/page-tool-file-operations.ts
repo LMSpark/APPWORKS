@@ -1,6 +1,6 @@
 import {listDetachedFileResourceDeletionTargets, listPendingFileResourceHistoryTargets, verifyDetachedFileResourceDeletion, type DataSet, type DataSetSaveChangesResult, type DataView} from '@spark-appworks/spark-data'
 import {PageTool, PAGE_TOOL_FILE_NAMES, ProjectToolResource, type PageToolFileName} from '@spark-appworks/spark-project-model'
-import {createPageFileDirectoryEntryView, createPageFileDirectoryView, createPageFileResourceTarget, createPageFileResourceView, isSafePageToolFileBasename,
+import {createPageFileDirectoryEntryView, createPageFileDirectoryView, createPageFileResourceTarget, createPageFileResourceView, createPagePublicationManifestFileView, isSafePageToolFileBasename,
   isValidPageToolFilePageId,pageFileResourceViewId,type PageToolFileBindingScope} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 
 const TABLE='ProjectToolFile'
@@ -15,15 +15,20 @@ export type PageFileOperationScope=Readonly<{
   viewScope?:PageToolFileBindingScope
 }>
 
-/** Read an exact working file or release pointer through the formal tool DataView. */
+type PageToolFileRead = Readonly<{fileName: PageToolFileName; versionId?: string}>
+  | Readonly<{fileName: 'publication-manifest.json'; versionId: string}>
+
+/** 通过正式视图读取指定工作文件或发布版本。发布清单必须提供明确指针。 */
 export async function readPageToolFileText(
-  input: PageFileOperationScope & Readonly<{fileName: PageToolFileName; versionId?: string}>,
+  input: PageFileOperationScope & PageToolFileRead,
 ): Promise<string> {
   assertPageTarget(input)
-  if (input.versionId !== undefined && !input.versionId.trim()) {
+  if (input.fileName === 'publication-manifest.json' ? !input.versionId.trim() : input.versionId !== undefined && !input.versionId.trim()) {
     throw new Error('PAGE_TOOL_FILE_VERSION_SCOPE: 发布指针不能为空')
   }
-  const view = createPageFileResourceView({...input,...input.viewScope})
+  const view = input.fileName === 'publication-manifest.json'
+    ? createPagePublicationManifestFileView({...input,...input.viewScope})
+    : createPageFileResourceView({...input,...input.viewScope})
   await view.refresh()
   assertPageTarget(input)
   if (view.loadingError) throw view.loadingError

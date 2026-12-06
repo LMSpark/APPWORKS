@@ -4,10 +4,11 @@
  */
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
 import type { RuntimePageNavigationReceipt, RuntimePagePublicationResolution } from '@spark-appworks/spark-app'
+import type {DataSet} from '@spark-appworks/spark-data'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { loadLowcodeRuntimeScenario, readLowcodeExecutionProject } from '../data-space/lowcode-data-space-runtime'
 import { lowcodeApi, lowcodeBlueprintRecords } from '../lowcode-http'
-import { createPageToolFilesIo, toolFilePath } from './file-transport'
+import {PublishedToolFileMissingError} from './page-tool-file-dataview'
 import { readPageToolFileText } from './page-tool-file-operations'
 import { parsePageToolPublicationManifest } from './page-tool-publication'
 import { readConfigPageScenarioCall } from '../application-access/application-scope'
@@ -28,17 +29,25 @@ export async function readLowcodePageFiles(commands: readonly ProjectModel.PageF
     scenarioId: LOWCODE_APPLICATION_CATALOG_FORM_KEY,
   })
   try {
-    const results = await Promise.allSettled(commands.map(command => readPageToolFileText({
-      ...command, dataSet, appId: execution.projectId, assertCurrent: execution.assertCurrent,
-    })))
-    execution.assertCurrent()
-    return results.map(result => {
-      if (result.status === 'rejected') throw result.reason
-      return result.value
-    })
+    return await readBoundToolFiles(commands, {dataSet, execution})
   } finally {
     dataSet.destroy()
   }
+}
+
+type RuntimeExecution = ReturnType<typeof readLowcodeExecutionProject>
+type RuntimeToolFiles = Readonly<{dataSet: DataSet; execution: RuntimeExecution}>
+
+async function readBoundToolFiles(commands: readonly ProjectModel.PageFileReadCommand[], owner: RuntimeToolFiles): Promise<string[]> {
+  const {dataSet, execution} = owner
+  const results = await Promise.allSettled(commands.map(command => readPageToolFileText({
+    ...command, dataSet, appId: execution.projectId, assertCurrent: execution.assertCurrent,
+  })))
+  execution.assertCurrent()
+  return results.map(result => {
+    if (result.status === 'rejected') throw result.reason
+    return result.value
+  })
 }
 
 /** 记录文件对象和登录代次，保留原导航指针供精确回读。 */
@@ -85,7 +94,7 @@ async function proofDigest(text: string): Promise<string> {
  */
 export async function resolveLowcodePageNavigationReceipt(
   command: LowcodePageNavigationReceiptCommand,
-  readFiles: LowcodeReceiptFileReader = readLowcodePageFiles,
+  readFiles?: LowcodeReceiptFileReader,
 ): Promise<RuntimePageNavigationReceipt> {
   if (!lowcodeApi.session.isAuthenticated()) {
     return receipt('AUTH_MISSING', {assertCurrent: () => {
@@ -152,118 +161,149 @@ export async function resolveLowcodePageNavigationReceipt(
     return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent,
       ...(legacyOnly ? {unavailableForLanding: true} : {}), reason: '当前导航发布仅有旧三文件指针或指针不完整'})
   }
-  const io = createPageToolFilesIo(command.projectId)
-  let manifestText: string | null
+  return resolveAuthorizedPublication({
+    command, execution, navigationRootId: active.navigationRootId, target, blueprintScenarioId, raw, versionId, versions,
+  }, readFiles)
+}
+
+type AuthorizedPublication = Readonly<{
+  command: LowcodePageNavigationReceiptCommand
+  execution: RuntimeExecution
+  navigationRootId: string
+  target: string
+  blueprintScenarioId: string
+  raw: unknown
+  versionId: string
+  versions: ReturnType<typeof ProjectModel.parsePageToolPublicationVersions>
+}>
+
+/** 清单和工具版本由当前已授权调用的同一正式文件 DataSet 读取。 */
+async function resolveAuthorizedPublication(
+  input: AuthorizedPublication,
+  readFiles?: LowcodeReceiptFileReader,
+): Promise<RuntimePageNavigationReceipt> {
+  const {command, execution, navigationRootId, target, blueprintScenarioId, raw, versionId, versions} = input
+  let dataSet: DataSet
   try {
-    manifestText = await io.readVersion({
-      appId: command.projectId, customPath: toolFilePath(command.projectId, command.pageId),
-      fileName: 'publication-manifest.json', version: versions.manifest,
+    dataSet = await loadLowcodeRuntimeScenario({
+      projectId: execution.projectId, scenarioId: LOWCODE_APPLICATION_CATALOG_FORM_KEY,
     })
   } catch {
     execution.assertCurrent()
-    return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent, reason: '发布清单不可读'})
+    return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent, reason: '正式发布文件数据空间不可用'})
   }
-  execution.assertCurrent()
-  if (manifestText === null) {
-    return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent, reason: '发布清单文件不存在'})
-  }
-  let manifest: Awaited<ReturnType<typeof parsePageToolPublicationManifest>>
   try {
-    manifest = await parsePageToolPublicationManifest(manifestText)
-  } catch {
+    let manifestText: string
+    try {
+      manifestText = await readPageToolFileText({
+        dataSet, appId: command.projectId, pageId: command.pageId, fileName: 'publication-manifest.json', versionId,
+        assertCurrent: execution.assertCurrent,
+      })
+    } catch (cause) {
+      execution.assertCurrent()
+      return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent,
+        reason: cause instanceof PublishedToolFileMissingError ? '发布清单文件不存在' : '发布清单不可读'})
+    }
+    let manifest: Awaited<ReturnType<typeof parsePageToolPublicationManifest>>
+    try {
+      manifest = await parsePageToolPublicationManifest(manifestText)
+    } catch {
+      execution.assertCurrent()
+      return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent, reason: '发布清单格式或内置 proof 不可读'})
+    }
     execution.assertCurrent()
-    return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent, reason: '发布清单格式或内置 proof 不可读'})
-  }
-  execution.assertCurrent()
-  if (manifest.pageId !== command.pageId) {
-    return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '发布清单工具身份冲突'})
-  }
-  if (manifest.scenarioIds.length !== command.scenarioIds.length
-    || manifest.scenarioIds.some(id => !command.scenarioIds.includes(id))) {
-    const missing = command.scenarioIds.some(id => !manifest.scenarioIds.includes(id))
-    return receipt(missing ? 'SCENARIO_MISSING' : 'IDENTITY_CONFLICT', {
-      assertCurrent: execution.assertCurrent, reason: '发布清单场景集合与调用不一致',
+    if (manifest.pageId !== command.pageId) {
+      return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '发布清单工具身份冲突'})
+    }
+    if (manifest.scenarioIds.length !== command.scenarioIds.length
+      || manifest.scenarioIds.some(id => !command.scenarioIds.includes(id))) {
+      const missing = command.scenarioIds.some(id => !manifest.scenarioIds.includes(id))
+      return receipt(missing ? 'SCENARIO_MISSING' : 'IDENTITY_CONFLICT', {
+        assertCurrent: execution.assertCurrent, reason: '发布清单场景集合与调用不一致',
+      })
+    }
+    if (manifest.call) {
+      const call = manifest.call
+      if (call.mainScenarioId !== blueprintScenarioId) {
+        return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '发布清单的主场景与当前蓝图不一致'})
+      }
+      const declaration = readConfigPageScenarioCall(target, blueprintScenarioId)
+      if (declaration.scenarioIds.length !== command.scenarioIds.length
+        || declaration.scenarioIds.some(id => !command.scenarioIds.includes(id))
+        || declaration.inputText !== command.scenarioInputText) {
+        return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '正式蓝图的场景声明或静态入参与调用不一致'})
+      }
+      const navigationSha256 = await proofDigest(target)
+      execution.assertCurrent()
+      if (call.projectId !== command.projectId || call.nodeId !== command.nodeId || call.navigationSha256 !== navigationSha256) {
+        return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '发布清单的项目、节点或导航声明与当前蓝图不一致'})
+      }
+    }
+    const expectedVersions = { 'rule.json': versions.rule, 'script.js': versions.script, 'style.css': versions.style } as const
+    if (manifest.files.some(file => expectedVersions[file.fileName] !== file.version)) {
+      return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '发布清单文件版本与蓝图指针冲突'})
+    }
+    const fileCommands = ProjectModel.PAGE_TOOL_FILE_NAMES.map(fileName => ({
+      projectId: command.projectId, pageId: command.pageId, fileName, versionId,
+    }))
+    let texts: string[]
+    try {
+      texts = await (readFiles ? readFiles(fileCommands) : readBoundToolFiles(fileCommands, {dataSet, execution}))
+    } catch {
+      execution.assertCurrent()
+      return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent, reason: '发布工具文件不可读'})
+    }
+    execution.assertCurrent()
+    if (texts.length !== fileCommands.length) {
+      return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent, reason: '发布工具文件 proof 不完整'})
+    }
+    const files: Array<NonNullable<RuntimePageNavigationReceipt['files']>[number]> = []
+    for (const [index, fileName] of ProjectModel.PAGE_TOOL_FILE_NAMES.entries()) {
+      const text = texts[index]
+      const proof = manifest.files.find(file => file.fileName === fileName)
+      if (text === undefined || proof === undefined) {
+        return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent, reason: `${fileName} 发布 proof 不完整`})
+      }
+      if (await proofDigest(text) !== proof.sha256) {
+        return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: `${fileName} 发布 proof 冲突`})
+      }
+      files.push({fileName, version: proof.version, text})
+    }
+    execution.assertCurrent()
+    const recheck = async (): Promise<RuntimePageNavigationReceipt | undefined> => {
+      execution.assertCurrent()
+      const [currentRecord, currentAuthorization] = await Promise.all([
+        lowcodeBlueprintRecords.readRecord(command.projectId, command.nodeId),
+        readNavigationAuthorizationDataView({applicationId: command.projectId,
+          navigationRootId, assertCurrent: execution.assertCurrent}),
+      ])
+      execution.assertCurrent()
+      if (lowcodeApi.application.get()?.navigationRootId !== navigationRootId) {
+        throw Error('PAGE_NAVIGATION_RECEIPT_SCOPE_STALE: 原导航根已失效')
+      }
+      const grant = findBlueprintNavigationGrant(currentAuthorization.items, command.nodeId)
+      if (!currentRecord?.navigation?.publishInMenu || !grant || isBlueprintNodeInMaintenance(currentRecord)) {
+        return receipt('BLUEPRINT_ONLY', {assertCurrent: execution.assertCurrent, unavailableForLanding: true,
+          reason: '打开页面期间，原页面入口已撤下或失去授权'})
+      }
+      const currentPointer = currentRecord.source['VersionId'] ?? currentRecord.source['versionId']
+      if (currentRecord.projectId !== command.projectId || currentRecord.nodeId !== command.nodeId
+        || currentRecord.navigation.target !== target || currentRecord.dataSpace?.scenarioId !== blueprintScenarioId
+        || currentPointer !== raw || !matchesConfigPageGrant(grant, target, blueprintScenarioId)) {
+        return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent,
+          reason: '打开页面期间，原节点指针、场景声明或个人授权已改变'})
+      }
+      return undefined
+    }
+    return receipt('READY', {
+      assertCurrent: execution.assertCurrent,
+      reason: '导航发布四文件 proof 已确认',
+      proof: {
+        publication: {publicationRef: versionId, manifest, manifestFile: capturePublicationManifestFile(versions), assertCurrent: execution.assertCurrent},
+        files, recheck,
+      },
     })
+  } finally {
+    dataSet.destroy()
   }
-  if (manifest.call) {
-    const call = manifest.call
-    if (call.mainScenarioId !== blueprintScenarioId) {
-      return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '发布清单的主场景与当前蓝图不一致'})
-    }
-    const declaration = readConfigPageScenarioCall(target, blueprintScenarioId)
-    if (declaration.scenarioIds.length !== command.scenarioIds.length
-      || declaration.scenarioIds.some(id => !command.scenarioIds.includes(id))
-      || declaration.inputText !== command.scenarioInputText) {
-      return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '正式蓝图的场景声明或静态入参与调用不一致'})
-    }
-    const navigationSha256 = await proofDigest(target)
-    execution.assertCurrent()
-    if (call.projectId !== command.projectId || call.nodeId !== command.nodeId || call.navigationSha256 !== navigationSha256) {
-      return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '发布清单的项目、节点或导航声明与当前蓝图不一致'})
-    }
-  }
-  const expectedVersions = { 'rule.json': versions.rule, 'script.js': versions.script, 'style.css': versions.style } as const
-  if (manifest.files.some(file => expectedVersions[file.fileName] !== file.version)) {
-    return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '发布清单文件版本与蓝图指针冲突'})
-  }
-  const fileCommands = ProjectModel.PAGE_TOOL_FILE_NAMES.map(fileName => ({
-    projectId: command.projectId, pageId: command.pageId, fileName, versionId,
-  }))
-  let texts: string[]
-  try {
-    texts = await readFiles(fileCommands)
-  } catch {
-    execution.assertCurrent()
-    return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent, reason: '发布工具文件不可读'})
-  }
-  execution.assertCurrent()
-  if (texts.length !== fileCommands.length) {
-    return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent, reason: '发布工具文件 proof 不完整'})
-  }
-  const files: Array<NonNullable<RuntimePageNavigationReceipt['files']>[number]> = []
-  for (const [index, fileName] of ProjectModel.PAGE_TOOL_FILE_NAMES.entries()) {
-    const text = texts[index]
-    const proof = manifest.files.find(file => file.fileName === fileName)
-    if (text === undefined || proof === undefined) {
-      return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent, reason: `${fileName} 发布 proof 不完整`})
-    }
-    if (await proofDigest(text) !== proof.sha256) {
-      return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: `${fileName} 发布 proof 冲突`})
-    }
-    files.push({fileName, version: proof.version, text})
-  }
-  execution.assertCurrent()
-  const recheck = async (): Promise<RuntimePageNavigationReceipt | undefined> => {
-    execution.assertCurrent()
-    const [currentRecord, currentAuthorization] = await Promise.all([
-      lowcodeBlueprintRecords.readRecord(command.projectId, command.nodeId),
-      readNavigationAuthorizationDataView({applicationId: command.projectId,
-        navigationRootId: active.navigationRootId, assertCurrent: execution.assertCurrent}),
-    ])
-    execution.assertCurrent()
-    if (lowcodeApi.application.get()?.navigationRootId !== active.navigationRootId) {
-      throw Error('PAGE_NAVIGATION_RECEIPT_SCOPE_STALE: 原导航根已失效')
-    }
-    const grant = findBlueprintNavigationGrant(currentAuthorization.items, command.nodeId)
-    if (!currentRecord?.navigation?.publishInMenu || !grant || isBlueprintNodeInMaintenance(currentRecord)) {
-      return receipt('BLUEPRINT_ONLY', {assertCurrent: execution.assertCurrent, unavailableForLanding: true,
-        reason: '打开页面期间，原页面入口已撤下或失去授权'})
-    }
-    const currentPointer = currentRecord.source['VersionId'] ?? currentRecord.source['versionId']
-    if (currentRecord.projectId !== command.projectId || currentRecord.nodeId !== command.nodeId
-      || currentRecord.navigation.target !== target || currentRecord.dataSpace?.scenarioId !== blueprintScenarioId
-      || currentPointer !== raw || !matchesConfigPageGrant(grant, target, blueprintScenarioId)) {
-      return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent,
-        reason: '打开页面期间，原节点指针、场景声明或个人授权已改变'})
-    }
-    return undefined
-  }
-  return receipt('READY', {
-    assertCurrent: execution.assertCurrent,
-    reason: '导航发布四文件 proof 已确认',
-    proof: {
-      publication: {publicationRef: versionId, manifest, manifestFile: capturePublicationManifestFile(versions), assertCurrent: execution.assertCurrent},
-      files, recheck,
-    },
-  })
 }

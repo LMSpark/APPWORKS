@@ -10,12 +10,25 @@
     "jsdoc": "@module app:lowcode/page-delivery/page-tool-file-dataview\n职责：将正式 ProjectToolFile DataTable 绑定到工作文件存储适配器。\n边界：只提供 SPARK data 的 FileResource 适配，不提供页面级读写或保存入口。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
+      "PublishedToolFileMissingError",
       "PageToolFileBindingScope",
       "PagePublicationFileName",
       "PendingPageToolFileTarget"
     ]
   },
   "$defs": {
+    "PublishedToolFileMissingError": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "PublishedToolFileMissingError",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      }
+    },
     "PageToolFileBindingScope": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -69,8 +82,28 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-05T22:42:32.002Z",
+  "generatedAt": "2026-12-06T17:06:42.173Z",
   "models": {
+    "PublishedToolFileMissingError": {
+      "name": "PublishedToolFileMissingError",
+      "jsdoc": "存储已明确确认该发布快照不存在。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "jsdoc": "存储已明确确认该发布快照不存在。",
+          "signatureText": "constructor()",
+          "parameters": []
+        },
+        "declarationRelations": [
+          {
+            "kind": "extends",
+            "typeText": "Error",
+            "targetName": "Error"
+          }
+        ],
+        "members": {}
+      }
+    },
     "PageToolFileBindingScope": {
       "name": "PageToolFileBindingScope",
       "jsdoc": "A binding can outlive a workspace holder. Capture the holder separately for each file request.",

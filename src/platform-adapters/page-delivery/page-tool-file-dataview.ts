@@ -15,6 +15,9 @@ import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-fil
 const TABLE='ProjectToolFile'
 type PageFileIo=ReturnType<typeof createPageToolFilesIo>
 class PageToolSnapshotNotAppliedError extends Error {}
+
+/** 存储已明确确认该发布快照不存在。 */
+export class PublishedToolFileMissingError extends Error {}
 /** A binding can outlive a workspace holder. Capture the holder separately for each file request. */
 export type PageToolFileBindingScope=Readonly<{
   assertCurrent:()=>void
@@ -68,6 +71,7 @@ export function createPagePublicationManifestFileView(input:Readonly<{
   dataSet:DataSet
   appId:string
   pageId:string
+  versionId?:string
   workspace?:ProjectWorkspace
 }>&PageToolFileBindingScope):DataView{
   return createPageFileView({...input,fileName:'publication-manifest.json',io:createPageToolFilesIo(input.appId),
@@ -356,7 +360,7 @@ function createPageFileTransport(input:Readonly<{appId:string;io:PageFileIo;work
         const customPath = `${appId}/${filePage}`
         text = await io.readVersion({appId, customPath, fileName, version})
         assertCurrent()
-        if (text === null) throw new Error(`FILE_RESOURCE_VERSION_MISSING: 发布快照 ${customPath}/${formatFileSnapshotName(version,fileName)} 不存在`)
+        if (text === null) throw new PublishedToolFileMissingError(`FILE_RESOURCE_VERSION_MISSING: 发布快照 ${customPath}/${formatFileSnapshotName(version,fileName)} 不存在`)
       } else {
         text = await io.read(appId, filePage, fileName)
         assertCurrent()

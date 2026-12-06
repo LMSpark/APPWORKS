@@ -15990,6 +15990,7 @@
         "jsdoc": "@module app:lowcode/page-delivery/page-tool-file-dataview\n职责：将正式 ProjectToolFile DataTable 绑定到工作文件存储适配器。\n边界：只提供 SPARK data 的 FileResource 适配，不提供页面级读写或保存入口。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
+          "PublishedToolFileMissingError",
           "PageToolFileBindingScope",
           "PagePublicationFileName",
           "PendingPageToolFileTarget"
@@ -35060,6 +35061,10 @@
     "PublishedPageSession": {
       "sourcePath": "src/views/features/application/smart-bid/authoring/ui/entry/publication/published-page-binding.ts",
       "file": "files/src/views/features/application/smart-bid/authoring/ui/entry/publication/published-page-binding.ts.json"
+    },
+    "PublishedToolFileMissingError": {
+      "sourcePath": "src/platform-adapters/page-delivery/page-tool-file-dataview.ts",
+      "file": "files/src/platform-adapters/page-delivery/page-tool-file-dataview.ts.json"
     },
     "PublishRuntimeDataSetPlanInput": {
       "sourcePath": "src/platform-adapters/data-space/runtime-data-set-plan-file.ts",

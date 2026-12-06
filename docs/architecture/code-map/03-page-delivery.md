@@ -22,7 +22,7 @@
 
 实例键是：`published` 或 `design`、`projectId`、`nodeId`、`pageId`、蓝图场景、排序后的 query、hash。同键且未销毁则复用。只有发布实例，或带了 `preparePageCall` 的实例，复用时才会 `assertCurrent`。设计页且没有页面准备函数时，这个检查是空的。
 
-发布运行的 `resolveSource` 走 `resolveLowcodePageNavigationReceipt`。回执不是 `READY`、缺文件 proof、缺 manifest 或 `publicationRef` 都抛错。设计运行不读发布清单，`sourceRevision` 用 `working:` 加上项目、页面、`instanceId` 和 generation。
+发布运行的 `resolveSource` 走 `resolveLowcodePageNavigationReceipt`。回执不是 `READY`、缺文件 proof、缺 manifest 或 `publicationRef` 都抛错。授权入口与发布指针通过后，同一个目录场景 DataSet 的 ProjectToolFile 版本视图先读清单，再读取对应的规则、脚本和样式，完成或失败均释放该 DataSet。设计运行不读发布清单，`sourceRevision` 用 `working:` 加上项目、页面、`instanceId` 和 generation。
 
 `loadTool` 核对 manifest 的 `pageId`、场景集合和文件数。schema v2 用 dataset proof，v1 用 pagedata 全文并校验 sha256。两种 proof 不能同时出现。文件文本来自 READY 回执，否则来自注入的读取器，再按 sha256 核对。
 

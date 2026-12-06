@@ -30,7 +30,12 @@
         },
         "method.refreshIdentity.params": {
           "type": "object",
-          "properties": {},
+          "properties": {
+            "responsePagination": {
+              "type": "object",
+              "title": "Pick<DataViewServerRowsPayload, 'page' | 'pageSize'>"
+            }
+          },
           "additionalProperties": false
         },
         "method.refreshIdentity.return": {
@@ -65,6 +70,22 @@
         "method.ownsLoadRequest.return": {
           "type": "boolean"
         },
+        "method.completeLoadRequest.params": {
+          "type": "object",
+          "properties": {
+            "requestId": {
+              "type": "number"
+            },
+            "isScopeCurrent": {
+              "type": "object",
+              "title": "() => boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.completeLoadRequest.return": {
+          "type": "boolean"
+        },
         "method.assertResultReplacementAllowed.params": {
           "type": "object",
           "properties": {},
@@ -82,7 +103,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T02:58:24.087Z",
+  "generatedAt": "2026-12-06T04:07:33.055Z",
   "models": {
     "QueryScopeDelegate": {
       "name": "QueryScopeDelegate",
@@ -107,7 +128,38 @@
             {
               "name": "refreshIdentity",
               "jsdoc": "视图查询输入与配置的稳定身份；autoQuery 只影响是否自动查询，不属于输入身份。",
-              "parameters": [],
+              "parameters": [
+                {
+                  "name": "responsePagination",
+                  "type": {
+                    "type": "reference",
+                    "name": "Pick",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "DataViewServerRowsPayload",
+                        "sourcePath": "packages/spark-data/src/data-view-public-types.ts"
+                      },
+                      {
+                        "type": "union",
+                        "types": [
+                          {
+                            "type": "literal",
+                            "value": "page"
+                          },
+                          {
+                            "type": "literal",
+                            "value": "pageSize"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
               "type": {
                 "type": "intrinsic",
                 "name": "string"
@@ -146,6 +198,40 @@
             {
               "name": "ownsLoadRequest",
               "jsdoc": "只允许原代次失效自身。筛选等配置变更可以仅通知消费者，未必开启一笔查询。",
+              "parameters": [
+                {
+                  "name": "requestId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "number"
+                  }
+                },
+                {
+                  "name": "isScopeCurrent",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "boolean"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "completeLoadRequest",
+              "jsdoc": "自动定位与状态通知可同步切换查询。完成事件只属于回调返回后仍有效的原查询。",
               "parameters": [
                 {
                   "name": "requestId",

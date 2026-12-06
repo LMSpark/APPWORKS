@@ -99,6 +99,7 @@ export class QueryLoadDelegate {
       }
 
       if (result.success && result.data !== undefined) {
+        let assertPublishedParent: (() => void) | undefined
         if (queryResult !== undefined) {
           queryResult.assertIdentity(this.host.queryIdentity())
           parentCapture?.assertCurrent()
@@ -114,17 +115,23 @@ export class QueryLoadDelegate {
           if (parentCapture && parentCapture.result !== queryResult) throw new Error('DATA_VIEW_PARENT_SOURCE: owner返回了不同父结果')
           const previousGuard = this.host.getParentResultGuard()
           const captured = parentCapture
-          this.host.replaceParentResultGuard(captured ? () => {assertParentInputs?.(); captured.assertCurrent()} : undefined)
+          assertPublishedParent = captured ? () => {assertParentInputs?.(); captured.assertCurrent()} : undefined
+          this.host.replaceParentResultGuard(assertPublishedParent)
           try {this.ingest.ingestQueryResult(queryResult, resultRefreshIdentity)} catch (error) {this.host.replaceParentResultGuard(previousGuard); throw error}
         } else {
           assertOriginalResult()
-          view.updateFromServer(normalizeServerRowsData(result.data, `DataView.loadFromServer ${view.tableName}@${view.viewId}`))
+          const response = normalizeServerRowsData(result.data, `DataView.loadFromServer ${view.tableName}@${view.viewId}`)
+          // 只接纳服务响应明确给出的分页，后续通知不能改变本次完成证明。
+          if (!Array.isArray(response)) isScopeCurrent = this.scope.captureQueryScope(this.scope.refreshIdentity(response))
+          view.updateFromServer(response)
         }
         // 确保树形数据的所有子节点计算列已求值，再触发 autoFirst（会级联到子视图）
         this.host.applyComputedColumns(view.rows)
-        this.host.applyAutoFirst()
-        this.host.setRequestState(RequestState.Loaded)
-        if (requestId === this.host.getLoadRequestId()) this.host.emitRequestCompleted()
+        const canComplete = () => {
+          if (!isScopeCurrent()) return false
+          try {assertPublishedParent?.(); return true} catch {return false}
+        }
+        if (!this.scope.completeLoadRequest(requestId, canComplete)) return this.host.createRequestSupersededResult()
       } else {
         this.host.setRequestState(RequestState.Failed)
       }

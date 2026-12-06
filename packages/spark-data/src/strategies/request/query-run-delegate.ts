@@ -47,10 +47,9 @@ export class QueryRunDelegate {
     // 没有输入依赖的本地视图可直接完成；其余视图走同一输入编排。
     if (this.host.shouldApplyStaticLocalFilter() && !view.queryConfig.parentResult && !view.queryConfig.filterLookups?.length
       && !view.dataSet?.getParentCascades(view.tableName, view.viewId).length) {
+      const isScopeCurrent = this.scope.captureQueryScope()
       this.host.syncStaticLocalFilterRows()
-      this.host.applyAutoFirst()
-      this.host.setRequestState(RequestState.Loaded)
-      this.host.emitRequestCompleted()
+      this.scope.completeLoadRequest(requestId, isScopeCurrent)
       return requestId
     }
 
@@ -121,9 +120,7 @@ export class QueryRunDelegate {
         this.host.rebuildColumnMap()
         this.host.ensurePrimaryKeyColumn()
         view.updateFromServer([])
-        this.host.applyAutoFirst()
-        this.host.setRequestState(RequestState.Loaded)
-        this.host.emitRequestCompleted()
+        this.scope.completeLoadRequest(requestId, isScopeCurrent)
         return requestId
       }
 

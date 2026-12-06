@@ -166,6 +166,28 @@ describe('requested refresh lifecycle', () => {
     } finally {f.ds.destroy()}
   })
 
+  it.each([false, true])('does not emit a file owner completion after Loaded changes scope (%s)', async restored => {
+    const f = fixture(), completed = vi.fn()
+    const switchFilter = (state: RequestState) => {
+      if (state !== RequestState.Loaded) return
+      f.view.events.off('requestStateChanged', switchFilter)
+      const before = f.view.filterExpression
+      f.view.filterExpression = {field: 'id', operator: 'eq', value: 'another scope'}
+      if (restored) f.view.filterExpression = before
+    }
+    try {
+      await f.view.refresh()
+      f.view.events.on('requestCompleted', completed)
+      f.view.events.on('requestStateChanged', switchFilter)
+      await expect(f.view.requestRefresh({defer:false})).resolves.toMatchObject({success:false, refreshStatus:'invalidated'})
+      expect(completed).not.toHaveBeenCalled()
+      expect(f.executor.executeQuery).toHaveBeenCalledTimes(2)
+      await expect(f.view.requestRefresh({defer:false})).resolves.toMatchObject({success:true, refreshStatus:'read'})
+      expect(completed).toHaveBeenCalledOnce()
+      expect(f.executor.executeQuery).toHaveBeenCalledTimes(3)
+    } finally {f.ds.destroy()}
+  })
+
   it.each([RequestState.Idle, RequestState.Preparing, RequestState.Loading] as const)(
     'keeps a same-key refresh started by the synchronous %s notification separate', async stage => {
       const f = fixture()

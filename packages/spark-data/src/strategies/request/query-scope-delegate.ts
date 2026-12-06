@@ -5,6 +5,7 @@
  */
 
 import { DataViewUnsavedChangesError } from '../../data-view-unsaved-changes-error'
+import type { DataViewServerRowsPayload } from '../../data-view-public-types'
 import { RequestState } from '../../types'
 import type { QueryRequestHost } from './query-request-host'
 
@@ -13,11 +14,12 @@ export class QueryScopeDelegate {
   constructor(private readonly host: QueryRequestHost) {}
 
   /** 视图查询输入与配置的稳定身份；autoQuery 只影响是否自动查询，不属于输入身份。 */
-  refreshIdentity(): string {
+  refreshIdentity(responsePagination?: Pick<DataViewServerRowsPayload, 'page' | 'pageSize'>): string {
     const view = this.host.getView()
     const {autoQuery: _autoQuery, ...queryConfig} = view.queryConfig
     return JSON.stringify([this.host.getQueryExecutor() ? this.host.queryIdentity() : [view.dataSet?.scenarioId, view.tableName],
-      view.viewId, view.queryContext, queryConfig, view.newRowFields, view.scopeFilter, view.filterExpression, view.sortExpression, view.page, view.pageSize])
+      view.viewId, view.queryContext, queryConfig, view.newRowFields, view.scopeFilter, view.filterExpression, view.sortExpression, view.treeConfig,
+      responsePagination?.page ?? view.page, responsePagination?.pageSize ?? view.pageSize])
   }
 
   /** 固定当前查询输入与过滤代次；返回的校验函数在输入变化、过滤变化或视图销毁后为 false。 */
@@ -38,6 +40,17 @@ export class QueryScopeDelegate {
     this.host.markResultStale()
     this.host.setRequestState(RequestState.Idle)
     return false
+  }
+
+  /** 自动定位与状态通知可同步切换查询。完成事件只属于回调返回后仍有效的原查询。 */
+  completeLoadRequest(requestId: number, isScopeCurrent: () => boolean): boolean {
+    if (!this.ownsLoadRequest(requestId, isScopeCurrent)) return false
+    this.host.applyAutoFirst()
+    if (!this.ownsLoadRequest(requestId, isScopeCurrent)) return false
+    this.host.setRequestState(RequestState.Loaded)
+    if (!this.ownsLoadRequest(requestId, isScopeCurrent) || this.host.getView().requestState !== RequestState.Loaded) return false
+    this.host.emitRequestCompleted()
+    return true
   }
 
   /**

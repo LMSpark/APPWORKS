@@ -1912,17 +1912,19 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
     }
     if (this.requestState === RequestState.Loading) return { success: false, message: 'Already loading' }
 
-    this.loadingError = null
-    this.setRequestState(RequestState.Loading)
-
+    const scope = this.requestDelegate.scope
     const requestId = ++this.currentLoadRequestId
+    const isScopeCurrent = scope.captureQueryScope()
+    this.loadingError = null
 
     try {
+      this.setRequestState(RequestState.Loading)
+      if (!scope.ownsLoadRequest(requestId, isScopeCurrent)) return this._createRequestSupersededResult()
       const treeManager: TreeManager = this._ensureTreeManager()
       const rows = await treeManager.fetchNested({ rootId, limit, depthLimit, treeMode: 'nested' })
       this.assertTreeManagerCurrent(treeManager)
 
-      if (requestId !== this.currentLoadRequestId) {
+      if (!scope.ownsLoadRequest(requestId, isScopeCurrent)) {
         this.logger.debug(`loadTreeNested 请求 ${requestId} 被更新的请求 ${this.currentLoadRequestId} 替代，忽略响应`)
         return this._createRequestSupersededResult()
       }
@@ -1930,12 +1932,10 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
       this.updateFromServer(rows.map(dataViewRowFromRecord))
       // 确保树形数据的所有子节点计算列已求值，再触发 autoFirst（会级联到子视图）
       this._applyComputedColumns(this.rows)
-      this.selectionDelegate.applyAutoFirst()
-      this.setRequestState(RequestState.Loaded)
-      if (requestId === this.currentLoadRequestId) this.emitRequestCompleted()
+      if (!scope.completeLoadRequest(requestId, isScopeCurrent)) return this._createRequestSupersededResult()
       return { success: true, data: rows }
     } catch (error) {
-      if (requestId !== this.currentLoadRequestId) {
+      if (!scope.ownsLoadRequest(requestId, isScopeCurrent)) {
         this.logger.debug(`loadTreeNested 请求 ${requestId} 异常被忽略（已被新请求替代）`)
         return this._createRequestSupersededResult()
       }
@@ -2034,11 +2034,11 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
       filteredRows = srcRows.filter(row => local.matches(row))
     }
 
+    const scope = this.requestDelegate.scope
+    const requestId = this.currentLoadRequestId
+    const isScopeCurrent = scope.captureQueryScope()
     this.updateFromServer(filteredRows)
-    this.selectionDelegate.applyAutoFirst()
-    // 内存级联不走网络，requestState 直接 Loaded。
-    this.setRequestState(RequestState.Loaded)
-    this.emitRequestCompleted()
+    scope.completeLoadRequest(requestId, isScopeCurrent)
   }
 
   // ─────────────────────────────────────────────

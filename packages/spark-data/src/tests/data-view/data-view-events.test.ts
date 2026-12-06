@@ -72,6 +72,128 @@ describe('query completion lifecycle', () => {
     } finally {off(); ds.destroy()}
   })
 
+  it.each([['list', false], ['list', true], ['nested', false], ['nested', true]] as const)(
+    'does not emit %s completion after Loaded changes scope (restored: %s)', async (operation, restored) => {
+      const {ds, view, list} = fixture(), completed = vi.fn()
+      const fetchNested = vi.fn().mockResolvedValue([{id: 1, children: [{id: 2}]}])
+      if (operation === 'nested') setMember(view, 'treeManager', {fetchNested})
+      const load = () => operation === 'nested' ? view.loadTreeNested() : view.loadFromServer()
+      const switchFilter = (state: RequestState) => {
+        if (state !== RequestState.Loaded) return
+        view.events.off('requestStateChanged', switchFilter)
+        const before = view.filterExpression
+        view.filterExpression = {field: 'id', operator: 'eq', value: 2}
+        if (restored) view.filterExpression = before
+      }
+      try {
+        view.events.on('requestCompleted', completed)
+        view.events.on('requestStateChanged', switchFilter)
+        const original = await load()
+        expect(completed).not.toHaveBeenCalled()
+        expect(original.success).toBe(false)
+        expect(() => view.readSnapshot()).toThrow('DATA_VIEW_READ_RESULT')
+        const executed = operation === 'nested' ? fetchNested : list
+        expect(executed).toHaveBeenCalledOnce()
+        await expect(load()).resolves.toMatchObject({success:true})
+        expect(completed).toHaveBeenCalledOnce()
+        expect(executed).toHaveBeenCalledTimes(2)
+      } finally {
+        if (operation === 'nested') setMember(view, 'treeManager', undefined)
+        ds.destroy()
+      }
+    },
+  )
+  it.each(['page', 'sort'] as const)('requires the same %s when publishing completion', async field => {
+    const {ds, view, list} = fixture(), completed = vi.fn()
+    const changeScope = (state: RequestState) => {
+      if (state !== RequestState.Loaded) return
+      view.events.off('requestStateChanged', changeScope)
+      if (field === 'page') view.page = 2
+      else view.sortExpression = [{field: 'id', direction: 'desc'}]
+    }
+    try {
+      view.events.on('requestCompleted', completed)
+      view.events.on('requestStateChanged', changeScope)
+      await expect(view.requestRefresh({defer:false})).resolves.toMatchObject({refreshStatus:'invalidated'})
+      expect(completed).not.toHaveBeenCalled()
+      expect(list).toHaveBeenCalledOnce()
+      await expect(view.requestRefresh({defer:false})).resolves.toMatchObject({refreshStatus:'read'})
+      expect(completed).toHaveBeenCalledOnce()
+      expect(list).toHaveBeenCalledTimes(2)
+    } finally {ds.destroy()}
+  })
+
+  it('still completes when the accepted list response sets the effective page and limit', async () => {
+    const {ds, view, list} = fixture(), completed = vi.fn(() => [view.page, view.pageSize])
+    list.mockResolvedValueOnce({success:true, data:{rows:[{id:1}], total:15, page:3, pageSize:4}})
+    try {
+      view.events.on('requestCompleted', completed)
+      await expect(view.requestRefresh({defer:false})).resolves.toMatchObject({refreshStatus:'read'})
+      expect(completed).toHaveBeenCalledOnce()
+      expect(completed.mock.results[0]?.value).toEqual([3,4])
+    } finally {ds.destroy()}
+  })
+
+  it('rejects a list when auto-positioning changes the sort after accepting server pagination', async () => {
+    const {ds, view, list} = fixture(), completed = vi.fn()
+    list.mockResolvedValueOnce({success: true, data: {rows: [{id: 1}], total: 15, page: 3, pageSize: 4}})
+    view.events.on('requestCompleted', completed)
+    const changeSort = () => {
+      view.events.off('currentRowChanged', changeSort)
+      view.sortExpression = [{field: 'id', direction: 'desc'}]
+    }
+    view.events.on('currentRowChanged', changeSort)
+    try {
+      await expect(view.loadFromServer()).resolves.toMatchObject({success: false})
+      expect(completed).not.toHaveBeenCalled()
+      expect([view.page, view.pageSize]).toEqual([3, 4])
+      await expect(view.loadFromServer()).resolves.toMatchObject({success: true})
+      expect(completed).toHaveBeenCalledOnce()
+    } finally {ds.destroy()}
+  })
+
+  it('gives the completion notification to the newer query started by a Loaded observer', async () => {
+    const {ds, view, list} = fixture(), completed = vi.fn(() => view.rows[0]?.['id'])
+    list.mockResolvedValueOnce({success: true, data: {rows: [{id: 1}], total: 1}})
+    list.mockResolvedValueOnce({success: true, data: {rows: [{id: 2}], total: 1}})
+    let newer: Promise<CrudResult> | undefined
+    const reload = (state: RequestState) => {
+      if (state !== RequestState.Loaded) return
+      view.events.off('requestStateChanged', reload)
+      newer = view.loadFromServer()
+    }
+    view.events.on('requestStateChanged', reload)
+    view.events.on('requestCompleted', completed)
+    try {
+      const original = await view.loadFromServer()
+      expect(await newer).toMatchObject({success: true})
+      expect(original).toMatchObject({success: false})
+      expect(completed).toHaveBeenCalledOnce()
+      expect(completed).toHaveReturnedWith(2)
+    } finally {ds.destroy()}
+  })
+
+  it('does not dispatch an independent tree query if its Loading observer changes scope', async () => {
+    const {ds, view} = fixture(), completed = vi.fn()
+    const fetchNested = vi.fn().mockResolvedValue([{id: 1, children: [{id: 2}]}])
+    setMember(view, 'treeManager', {fetchNested})
+    view.events.on('requestCompleted', completed)
+    const changePage = (state: RequestState) => {
+      if (state !== RequestState.Loading) return
+      view.events.off('requestStateChanged', changePage)
+      view.page = 2
+    }
+    view.events.on('requestStateChanged', changePage)
+    try {
+      await expect(view.loadTreeNested()).resolves.toMatchObject({success: false})
+      expect(fetchNested).not.toHaveBeenCalled()
+      expect(completed).not.toHaveBeenCalled()
+      await expect(view.loadTreeNested()).resolves.toMatchObject({success: true})
+      expect(fetchNested).toHaveBeenCalledOnce()
+      expect(completed).toHaveBeenCalledOnce()
+    } finally {setMember(view, 'treeManager', undefined); ds.destroy()}
+  })
+
   it('does not complete failed, superseded or disposed requests', async () => {
     const {ds, view, list} = fixture(), completed = vi.fn()
     view.events.on('requestCompleted', completed)

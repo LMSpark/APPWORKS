@@ -16,12 +16,13 @@ import { captureEnterpriseLandingNavigation, ProjectNavigationGuard, pushApplica
 import { activateLowcodeApplication, enterLowcodeApplicationCatalog } from '@/platform-adapters/application-access/lowcode-application-entry'
 
 type GuardPrincipal = { enterpriseName: string; applicationId: string | null }
+type BeforeAppCommit = Parameters<typeof activateLowcodeApplication>[2]
 type GuardTestState = {
   loggedIn: boolean
   principal: GuardPrincipal | null
   receiptError: Error | null
   cancelPendingSelection: () => void
-  activation: (applicationId: string, signal?: AbortSignal, beforeCommit?: () => void) => Promise<LowcodeApplicationSelectionReceipt>
+  activation: (applicationId: string, signal?: AbortSignal, beforeCommit?: BeforeAppCommit) => Promise<LowcodeApplicationSelectionReceipt>
   catalog: () => LowcodeApplicationSelectionReceipt
   makeReceipt: () => LowcodeApplicationSelectionReceipt
 }
@@ -36,7 +37,7 @@ const testState = vi.hoisted((): GuardTestState => ({
   } }),
   activation: async (applicationId, signal, beforeCommit) => {
     signal?.throwIfAborted()
-    beforeCommit?.()
+    beforeCommit?.({id: applicationId, appType: '4'})
     testState.principal = { enterpriseName: 'acme', applicationId }
     return testState.makeReceipt()
   },
@@ -52,7 +53,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   readLowcodePrincipal: () => testState.principal,
 }))
 vi.mock('@/platform-adapters/application-access/lowcode-application-entry', () => ({
-  activateLowcodeApplication: vi.fn(async (applicationId: string, signal?: AbortSignal, beforeCommit?: () => void) => {
+  activateLowcodeApplication: vi.fn(async (applicationId: string, signal?: AbortSignal, beforeCommit?: BeforeAppCommit) => {
     return testState.activation(applicationId, signal, beforeCommit)
   }),
   enterLowcodeApplicationCatalog: vi.fn(() => testState.catalog()),
@@ -166,8 +167,8 @@ class ScopeStorage {
 
 const scopeApi = new LowcodeApi({ http: new ScopeHttpClient(), sessionStorage: new ScopeStorage() })
 
-function rememberSession(): void {
-  scopeApi.session.save({
+function rememberSession(api = scopeApi): void {
+  api.session.save({
     accessToken: 'fixture-access', refreshToken: 'fixture-refresh',
     accessExpiresAt: Date.now() + 60_000, refreshExpiresAt: Date.now() + 120_000,
     identity: { userId: 'USER-1', account: 'fixture', displayName: 'fixture', enterpriseId: 'TENANT-1',
@@ -188,10 +189,10 @@ function rememberApplication(applicationId: string): void {
 function completeActivation(
   applicationId: string,
   signal?: AbortSignal,
-  beforeCommit?: () => void,
+  beforeCommit?: BeforeAppCommit,
 ): LowcodeApplicationSelectionReceipt {
   signal?.throwIfAborted()
-  beforeCommit?.()
+  beforeCommit?.({id: applicationId, appType: '4'})
   rememberApplication(applicationId)
   return testState.makeReceipt()
 }
@@ -243,7 +244,7 @@ afterEach(() => {
   testState.receiptError = null
   testState.activation = async (applicationId, signal, beforeCommit) => {
     signal?.throwIfAborted()
-    beforeCommit?.()
+    beforeCommit?.({id: applicationId, appType: '4'})
     testState.principal = { enterpriseName: 'acme', applicationId }
     return testState.makeReceipt()
   }
@@ -673,7 +674,7 @@ describe('ProjectNavigationGuard', () => {
     const gate = deferred<LowcodeApplicationSelectionReceipt>()
     testState.activation = async (_id, _signal, beforeCommit) => {
       const receipt = await gate.promise
-      beforeCommit?.()
+      beforeCommit?.({id: _id, appType: '4'})
       return receipt
     }
     const clean = vi.spyOn(dynamic, 'assertPageRuntimesClean')
@@ -1235,6 +1236,42 @@ describe('enterprise default application business landing', () => {
     expect(router.currentRoute.value.fullPath).toBe(`/apps/${project}${path}`)
     expect(reportRecovery).not.toHaveBeenCalled()
     expect(testState.principal?.applicationId).toBe(project)
+  })
+
+
+  it.each([
+    {status: '6', message: '企业默认应用已停用'},
+    {status: undefined, message: '企业默认应用的系统状态不可读取'},
+  ])('rejects a current default project status of $status before committing its application', async ({status, message}) => {
+    const {router, dynamic, reportRecovery, setReadBusinessHomeCandidates} = await openLogin()
+    const directoryApplication = vi.fn(async (id: string, assertCurrent: () => void) => {
+      assertCurrent()
+      return {id, name: '目标项目', ...(status === undefined ? {} : {appType: status})}
+    })
+    const api = new LowcodeApi({
+      http: new ScopeHttpClient(), sessionStorage: new ScopeStorage(), readApplicationById: directoryApplication,
+      readNavigationRootId: async (id, assertCurrent) => {assertCurrent(); return `ROOT-${id}`},
+    })
+    rememberSession(api)
+    testState.principal = {enterpriseName: 'acme', applicationId: null}
+    testState.activation = async (id, signal, beforeCommit) => {
+      const receipt = await api.platform.activateApplication(id, signal, beforeCommit)
+      testState.principal = {enterpriseName: 'acme', applicationId: id}
+      return receipt
+    }
+    const saveApplication = vi.spyOn(api.application, 'save')
+    const businessHomes = vi.fn(() => [{nodeId: 'dashboard', path: `/dashboard?${SYSTEM_PAGE_NAVIGATION_ID_QUERY}=dashboard`}])
+    setReadBusinessHomeCandidates(businessHomes)
+
+    await replaceEnterpriseDefaultApplication(router, 'APP-B')
+
+    expect(directoryApplication).toHaveBeenCalledExactlyOnceWith('APP-B', expect.any(Function))
+    expect(router.currentRoute.value.fullPath).toBe('/apps/homepage/app-list')
+    expect(dynamic.getApplicationNavTree()?.projectId).toBe('homepage')
+    expect(saveApplication).not.toHaveBeenCalled()
+    expect(api.application.get()).toBeNull()
+    expect(businessHomes).not.toHaveBeenCalled()
+    expect(reportRecovery).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({message}))
   })
 
   it('opens a formally authorized business node from an explicit request and keeps the previous history entry', async () => {

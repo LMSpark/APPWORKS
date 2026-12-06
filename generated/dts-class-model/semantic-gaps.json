@@ -1,5 +1,5 @@
 {
-  "gapCount": 11551,
+  "gapCount": 11552,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -48797,6 +48797,17 @@
       "declarationKind": "interface"
     },
     {
+      "kind": "model",
+      "className": "ApplicationActivationCheck",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ApplicationActivationCheck 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
+      "declarationLine": 20,
+      "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
       "kind": "attribute",
       "className": "LowcodeVerificationRequest",
       "memberName": "enterpriseName",
@@ -48804,7 +48815,7 @@
       "chainBreak": "LowcodeVerificationRequest.enterpriseName 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 22,
+      "declarationLine": 23,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -48816,7 +48827,7 @@
       "chainBreak": "LowcodeVerificationRequest.channel 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 23,
+      "declarationLine": 24,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -48828,7 +48839,7 @@
       "chainBreak": "LowcodeVerificationRequest.account 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 24,
+      "declarationLine": 25,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -48840,7 +48851,7 @@
       "chainBreak": "LowcodeVerificationRequest.scene 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 25,
+      "declarationLine": 26,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -48852,7 +48863,7 @@
       "chainBreak": "LowcodeUserRegistration.enterpriseName 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 29,
+      "declarationLine": 30,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -48864,7 +48875,7 @@
       "chainBreak": "LowcodeUserRegistration.account 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 30,
+      "declarationLine": 31,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -48876,7 +48887,7 @@
       "chainBreak": "LowcodeUserRegistration.displayName 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 31,
+      "declarationLine": 32,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -48888,7 +48899,7 @@
       "chainBreak": "LowcodeUserRegistration.password 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 32,
+      "declarationLine": 33,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -48900,7 +48911,7 @@
       "chainBreak": "LowcodeUserRegistration.sex 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 33,
+      "declarationLine": 34,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -48912,7 +48923,7 @@
       "chainBreak": "LowcodeUserRegistration.channel 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 34,
+      "declarationLine": 35,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -48924,7 +48935,7 @@
       "chainBreak": "LowcodeUserRegistration.phone 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 35,
+      "declarationLine": 36,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -48936,7 +48947,7 @@
       "chainBreak": "LowcodeUserRegistration.email 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 36,
+      "declarationLine": 37,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -48948,7 +48959,7 @@
       "chainBreak": "LowcodeUserRegistration.verificationCode 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 37,
+      "declarationLine": 38,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -48960,7 +48971,7 @@
       "chainBreak": "LowcodeUserRegistration.userType 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 38,
+      "declarationLine": 39,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -48972,7 +48983,7 @@
       "chainBreak": "LowcodeUserRegistration.departmentId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 39,
+      "declarationLine": 40,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -48984,7 +48995,7 @@
       "chainBreak": "LowcodeUserRegistration.jobId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 40,
+      "declarationLine": 41,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -48996,7 +49007,7 @@
       "chainBreak": "LowcodeEnterpriseRegistration.englishName 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 44,
+      "declarationLine": 45,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49008,7 +49019,7 @@
       "chainBreak": "LowcodeEnterpriseRegistration.chineseName 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 45,
+      "declarationLine": 46,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49020,7 +49031,7 @@
       "chainBreak": "LowcodeEnterpriseRegistration.domainKey 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 46,
+      "declarationLine": 47,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49032,7 +49043,7 @@
       "chainBreak": "LowcodeEnterpriseRegistration.chineseShortName 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 47,
+      "declarationLine": 48,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49044,7 +49055,7 @@
       "chainBreak": "LowcodeEnterpriseRegistration.administratorAccount 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 48,
+      "declarationLine": 49,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49056,7 +49067,7 @@
       "chainBreak": "LowcodeEnterpriseRegistration.administratorPassword 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 49,
+      "declarationLine": 50,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49068,7 +49079,7 @@
       "chainBreak": "LowcodeEnterpriseRegistration.channel 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 50,
+      "declarationLine": 51,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49080,7 +49091,7 @@
       "chainBreak": "LowcodeEnterpriseRegistration.verificationAccount 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 51,
+      "declarationLine": 52,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49092,7 +49103,7 @@
       "chainBreak": "LowcodeEnterpriseRegistration.verificationCode 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 52,
+      "declarationLine": 53,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49104,7 +49115,7 @@
       "chainBreak": "LowcodeEnterpriseRegistration.phone 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 53,
+      "declarationLine": 54,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49116,7 +49127,7 @@
       "chainBreak": "LowcodeEnterpriseRegistration.email 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 54,
+      "declarationLine": 55,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49128,7 +49139,7 @@
       "chainBreak": "LowcodeRegistrationResult.id 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 58,
+      "declarationLine": 59,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49140,7 +49151,7 @@
       "chainBreak": "LowcodeRegistrationResult.raw 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 59,
+      "declarationLine": 60,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49152,7 +49163,7 @@
       "chainBreak": "LowcodeIdentity.userId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 63,
+      "declarationLine": 64,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49164,7 +49175,7 @@
       "chainBreak": "LowcodeIdentity.account 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 64,
+      "declarationLine": 65,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49176,7 +49187,7 @@
       "chainBreak": "LowcodeIdentity.displayName 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 65,
+      "declarationLine": 66,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49188,7 +49199,7 @@
       "chainBreak": "LowcodeIdentity.enterpriseId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 66,
+      "declarationLine": 67,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49200,7 +49211,7 @@
       "chainBreak": "LowcodeIdentity.enterpriseShortName 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 67,
+      "declarationLine": 68,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49212,7 +49223,7 @@
       "chainBreak": "LowcodeIdentity.role 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 68,
+      "declarationLine": 69,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49224,7 +49235,7 @@
       "chainBreak": "LowcodeIdentity.raw 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 69,
+      "declarationLine": 70,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49236,7 +49247,7 @@
       "chainBreak": "LowcodeEnterprise.id 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 73,
+      "declarationLine": 74,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49248,7 +49259,7 @@
       "chainBreak": "LowcodeEnterprise.name 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 74,
+      "declarationLine": 75,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49260,7 +49271,7 @@
       "chainBreak": "LowcodeEnterprise.code 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 75,
+      "declarationLine": 76,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49272,7 +49283,7 @@
       "chainBreak": "LowcodeEnterprise.shortName 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 76,
+      "declarationLine": 77,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49284,7 +49295,7 @@
       "chainBreak": "LowcodeEnterprise.shortCode 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 77,
+      "declarationLine": 78,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49296,7 +49307,7 @@
       "chainBreak": "LowcodeEnterprise.raw 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 78,
+      "declarationLine": 79,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49308,7 +49319,7 @@
       "chainBreak": "LowcodeSession.accessToken 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 85,
+      "declarationLine": 86,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49320,7 +49331,7 @@
       "chainBreak": "LowcodeSession.refreshToken 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 86,
+      "declarationLine": 87,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49332,7 +49343,7 @@
       "chainBreak": "LowcodeSession.accessExpiresAt 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 87,
+      "declarationLine": 88,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49344,7 +49355,7 @@
       "chainBreak": "LowcodeSession.refreshExpiresAt 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 88,
+      "declarationLine": 89,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49356,7 +49367,7 @@
       "chainBreak": "LowcodeSession.identity 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 89,
+      "declarationLine": 90,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49368,7 +49379,7 @@
       "chainBreak": "LowcodeSession.enterprise 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 90,
+      "declarationLine": 91,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49380,7 +49391,7 @@
       "chainBreak": "LowcodePlatformApiOptions.http 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 98,
+      "declarationLine": 99,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49392,7 +49403,7 @@
       "chainBreak": "LowcodePlatformApiOptions.session 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 99,
+      "declarationLine": 100,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49404,7 +49415,7 @@
       "chainBreak": "LowcodePlatformApiOptions.application 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 100,
+      "declarationLine": 101,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49416,7 +49427,7 @@
       "chainBreak": "LowcodeApplicationSelectionReceipt.assertCurrent 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 108,
+      "declarationLine": 109,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49427,7 +49438,7 @@
       "chainBreak": "LowcodeApplicationActivation 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 110,
+      "declarationLine": 111,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "typeAlias"
     },
@@ -49439,7 +49450,7 @@
       "chainBreak": "LowcodeApplicationActivation.application 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 111,
+      "declarationLine": 112,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49451,7 +49462,7 @@
       "chainBreak": "LowcodeApplicationActivation.navigationRootId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 112,
+      "declarationLine": 113,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "interface"
     },
@@ -49463,7 +49474,7 @@
       "chainBreak": "LowcodePlatformApi.constructor 的构造语义链断开：构造签名没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 126,
+      "declarationLine": 127,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "class"
     },
@@ -49475,7 +49486,7 @@
       "chainBreak": "LowcodePlatformApi.session 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 132,
+      "declarationLine": 133,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "class"
     },
@@ -49487,7 +49498,7 @@
       "chainBreak": "LowcodePlatformApi.application 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/api/platform/lowcode-platform-api.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "declarationLine": 133,
+      "declarationLine": 134,
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
       "declarationKind": "class"
     },

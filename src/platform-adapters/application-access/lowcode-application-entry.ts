@@ -12,11 +12,11 @@ lowcodeApi.registerCatalogReaders({
   readNavigationRootId: readLowcodeNavigationRootId,
 })
 
-/** 选择应用并返回当前性凭据；beforeCommit在应用会话保存前同步核宿主条件，异步恢复后仍须检查凭据。 */
+/** 选择应用并返回当前性凭据；beforeCommit 可在会话保存前核对本次项目目录结果与原宿主条件。 */
 export async function activateLowcodeApplication(
   applicationId: string,
   signal?: AbortSignal,
-  beforeCommit?: () => void,
+  beforeCommit?: Parameters<LowcodePlatform.LowcodePlatformApi['activateApplication']>[2],
 ): Promise<LowcodePlatform.LowcodeApplicationSelectionReceipt> {
   const normalizedId = applicationId.trim()
   if (!normalizedId) throw new Error('应用 ID 不能为空')

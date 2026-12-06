@@ -2,6 +2,7 @@ import { getDynamicRouter, getNavHomePath, SYSTEM_PAGE_NAVIGATION_ID_QUERY, type
 import { isNavigationFailure, NavigationFailureType, START_LOCATION, type NavigationFailure, type RouteLocationNormalized, type NavigationGuardReturn, type RouteLocationPathRaw, type RouteLocationRaw, type Router } from 'vue-router'
 import { hasLowcodeSession, lowcodeApi, readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
 import { activateLowcodeApplication, enterLowcodeApplicationCatalog } from '@/platform-adapters/application-access/lowcode-application-entry'
+import { getDefaultApplicationStatusIssue } from '@/platform-adapters/application-access/lowcode-application-catalog'
 import type { BusinessHomeCandidate } from '@/platform-adapters/application-access/lowcode-navigation'
 import {
   APPLICATION_CATALOG_PROJECT_ID,
@@ -46,7 +47,7 @@ type CatalogRecoveryInput = Readonly<{
   failures: [unknown, ...unknown[]]
   catalogCurrent?: (() => void) | undefined
 }>
-type ProjectSelectionIntent = Readonly<{signal?: AbortSignal; assertCurrent(): void}>
+type ProjectSelectionIntent = Readonly<{signal?: AbortSignal; requireAvailableDefault?: boolean; assertCurrent(): void}>
 
 const catalogHome = buildApplicationPath({ projectId: APPLICATION_CATALOG_PROJECT_ID }, '/app-list')
 const defaultHomeIntentQuery = '_defaultHomeIntent'
@@ -552,13 +553,19 @@ export class ProjectNavigationGuard {
   }
 
   private chooseProject(projectId: string, dynamic: DynamicRouter, intent: ProjectSelectionIntent) {
-    const beforeCommit = (): void => {
+    const assertSelection = (): void => {
       intent.assertCurrent()
       dynamic.assertPageRuntimesClean()
     }
-    beforeCommit()
+    assertSelection()
     if (projectId === APPLICATION_CATALOG_PROJECT_ID) return enterLowcodeApplicationCatalog()
-    return activateLowcodeApplication(projectId, intent.signal, beforeCommit)
+    return activateLowcodeApplication(projectId, intent.signal, application => {
+      assertSelection()
+      if (intent.requireAvailableDefault) {
+        const issue = getDefaultApplicationStatusIssue(application)
+        if (issue) throw Error(issue.landing)
+      }
+    })
   }
 
   private async registerProject(projectId: string, dynamic: DynamicRouter, assertCurrent: () => void): Promise<void> {
@@ -587,7 +594,11 @@ export class ProjectNavigationGuard {
     let assertTargetCurrent: (() => void) | undefined
     try {
       const assertSourceCurrent = defaultLanding?.assertSourceCurrent
-      const selection = assertSourceCurrent ? {...intent, assertCurrent() {intent.assertCurrent(); assertSourceCurrent()}} : intent
+      const selection: ProjectSelectionIntent = {
+        signal: intent.signal,
+        requireAvailableDefault: defaultLanding?.mode === 'replace',
+        assertCurrent() {intent.assertCurrent(); assertSourceCurrent?.()},
+      }
       const receipt = await this.chooseProject(projectId, dynamic, selection)
       assertTargetCurrent = (): void => {
         intent.assertCurrent()

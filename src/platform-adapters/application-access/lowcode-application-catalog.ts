@@ -17,6 +17,15 @@ const APPLICATION_ID_FIELD = 'rowid'
 /** 正式应用系统状态字典中的停用值。 */
 export const STOPPED_APPLICATION_STATUS = '6'
 
+/** 默认项目设置与登录落点共同核对正式目录的系统状态。 */
+export function getDefaultApplicationStatusIssue(application: Pick<LowcodeApplication, 'appType'>) {
+  if (!application.appType) return {setting: '无法确认目标应用的系统状态', landing: '企业默认应用的系统状态不可读取'}
+  if (application.appType === STOPPED_APPLICATION_STATUS) {
+    return {setting: '停用的应用不能设为企业默认项目', landing: '企业默认应用已停用'}
+  }
+  return undefined
+}
+
 /** Read the unique visible root through the catalog scenario's formal DataView. */
 export async function readLowcodeNavigationRootId(
   systemId: string,

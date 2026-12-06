@@ -301,6 +301,22 @@ describe('LowcodePlatformApi', () => {
     expect(api.application.get()).toEqual(previous)
     expect(api.application.revision).toBe(revision)
   })
+  it('passes the original directory status to activation checks without persisting it in the session', async () => {
+    const api = authenticatedFileApi(new FixtureHttpClient({}))
+    const catalogRow = {id: 'APP-B', name: 'Beta', appType: '4'}
+    api.applicationDirectoryReader.mockResolvedValueOnce(catalogRow)
+    const root = deferred<string>()
+    api.navigationRootReader.mockImplementationOnce(() => root.promise)
+    const check = vi.fn()
+    const selecting = api.platform.activateApplication('APP-B', undefined, check)
+    await vi.waitFor(() => expect(api.navigationRootReader).toHaveBeenCalledOnce())
+    catalogRow.appType = '6'
+    root.resolve('ROOT-B')
+    await selecting
+    expect(check).toHaveBeenCalledExactlyOnceWith({id: 'APP-B', appType: '4'})
+    expect(api.application.get()?.application).not.toHaveProperty('appType')
+  })
+
   it('rechecks selection intent after the synchronous host condition', async () => {
     const api = authenticatedFileApi(new FixtureHttpClient({}))
     const save = vi.spyOn(api.application, 'save')

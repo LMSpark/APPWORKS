@@ -590,7 +590,7 @@
             },
             "beforeCommit": {
               "type": "object",
-              "title": "() => void"
+              "title": "ApplicationActivationCheck"
             }
           },
           "additionalProperties": false
@@ -616,7 +616,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T06:57:55.659Z",
+  "generatedAt": "2026-12-06T11:09:20.715Z",
   "models": {
     "LowcodeLoginCredentials": {
       "name": "LowcodeLoginCredentials",
@@ -665,6 +665,15 @@
             "targetName": "Extract"
           }
         ],
+        "members": {}
+      }
+    },
+    "ApplicationActivationCheck": {
+      "name": "ApplicationActivationCheck",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "(application: Pick<LowcodeApplication, 'id' | 'appType'>) => void",
         "members": {}
       }
     },
@@ -1464,7 +1473,7 @@
             },
             {
               "name": "activateApplication",
-              "jsdoc": "拉取目录、解析唯一应用并提交应用+导航根；receipt用于await恢复后的同步复核。\n@param beforeCommit 所有异步读取完成后、保存应用会话前同步复核宿主条件；抛错则不保存，不能传异步函数。",
+              "jsdoc": "拉取目录、解析唯一应用并提交应用+导航根；receipt用于await恢复后的同步复核。\n@param beforeCommit 保存应用会话前核对本次正式目录的项目身份及可读状态，并同步复核宿主条件；抛错则不保存。",
               "parameters": [
                 {
                   "name": "applicationId",
@@ -1486,18 +1495,9 @@
                 {
                   "name": "beforeCommit",
                   "type": {
-                    "type": "reflection",
-                    "declaration": {
-                      "signatures": [
-                        {
-                          "parameters": [],
-                          "type": {
-                            "type": "intrinsic",
-                            "name": "void"
-                          }
-                        }
-                      ]
-                    }
+                    "type": "reference",
+                    "name": "ApplicationActivationCheck",
+                    "sourcePath": "src/platform-adapters/api/platform/lowcode-platform-api.ts"
                   },
                   "flags": {
                     "isOptional": true

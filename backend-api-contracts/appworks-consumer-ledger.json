@@ -1057,91 +1057,91 @@
     {
       "expression": "/api/LoginAuthority/UserLoginByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
-      "sourceLine": 1087,
+      "sourceLine": 1103,
       "scope": "app-composition"
     },
     {
       "expression": "/api/DataOperation/GetBaseData",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
-      "sourceLine": 1131,
+      "sourceLine": 1147,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/refresh",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
-      "sourceLine": 1185,
+      "sourceLine": 1201,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/UserLogoutByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
-      "sourceLine": 1228,
+      "sourceLine": 1244,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/refresh",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
-      "sourceLine": 1317,
+      "sourceLine": 1333,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/content/text",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
-      "sourceLine": 1324,
+      "sourceLine": 1340,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/register",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
-      "sourceLine": 1376,
+      "sourceLine": 1392,
       "scope": "app-composition"
     },
     {
       "expression": "/api/Ent/AddEnterprise",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.test.ts",
-      "sourceLine": 1411,
+      "sourceLine": 1427,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/UserLoginByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 283,
+      "sourceLine": 285,
       "scope": "app-composition"
     },
     {
       "expression": "/api/DataOperation/GetBaseData",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 317,
+      "sourceLine": 319,
       "scope": "app-composition"
     },
     {
       "expression": "/api/message/code/send/public",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 328,
+      "sourceLine": 330,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/register",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 343,
+      "sourceLine": 345,
       "scope": "app-composition"
     },
     {
       "expression": "/api/Ent/AddEnterprise",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 367,
+      "sourceLine": 369,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/refresh",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 416,
+      "sourceLine": 418,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/UserLogoutByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 446,
+      "sourceLine": 448,
       "scope": "app-composition"
     },
     {

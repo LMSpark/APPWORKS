@@ -95,8 +95,8 @@ vi.mock('@/platform-adapters/tenant/enterprise-catalog', () => ({
 vi.mock('@/platform-adapters/data-space/catalog-dataview', () => ({
   getFormalModelView: vi.fn(() => view),
 }))
-vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', () => ({
-  STOPPED_APPLICATION_STATUS: '6',
+vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/platform-adapters/application-access/lowcode-application-catalog')>()),
   findLowcodeApplicationById: vi.fn(async (id: string, assertCurrent: () => void) => {
     assertCurrent()
     return state.applications.find(application => application.id === id) ?? null
@@ -168,6 +168,15 @@ describe('enterprise landing', () => {
     const {router} = await land()
     expect(router.replace).toHaveBeenCalledExactlyOnceWith(catalogPath)
     expect(state.messages).toEqual(['warning:企业默认应用已停用，已进入应用列表'])
+  })
+
+
+  it('falls back with a warning when the configured default has no readable system status', async () => {
+    state.config['defaultApplicationId'] = 'APP-A'
+    state.applications = [{id: 'APP-A'}]
+    const {router} = await land()
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith(catalogPath)
+    expect(state.messages).toEqual(['warning:企业默认应用的系统状态不可读取，已进入应用列表'])
   })
 
   it('reports a read failure instead of silently landing on an empty default', async () => {

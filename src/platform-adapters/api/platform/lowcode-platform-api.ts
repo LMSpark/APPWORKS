@@ -27,6 +27,8 @@ export type LowcodeLoginCredentials = Readonly<{
 /** 验证码业务场景；本门面仅支持注册子集（全集见 contracts SendCodeScene）。 */
 export type LowcodeVerificationScene = Extract<SendCodeScene, 'REGISTER' | 'REGISTER_ENT'>
 
+type ApplicationActivationCheck = (application: Pick<LowcodeApplication, 'id' | 'appType'>) => void
+
 /** 发送验证码请求；wire 字段 ent、type、account、scene。 */
 export type LowcodeVerificationRequest = Readonly<{
   enterpriseName: string
@@ -503,9 +505,9 @@ export class LowcodePlatformApi {
 
   /**
    * 拉取目录、解析唯一应用并提交应用+导航根；receipt用于await恢复后的同步复核。
-   * @param beforeCommit 所有异步读取完成后、保存应用会话前同步复核宿主条件；抛错则不保存，不能传异步函数。
+   * @param beforeCommit 保存应用会话前核对本次正式目录的项目身份及可读状态，并同步复核宿主条件；抛错则不保存。
    */
-  public async activateApplication(applicationId: string, signal?: AbortSignal, beforeCommit?: () => void): Promise<LowcodeApplicationActivation> {
+  public async activateApplication(applicationId: string, signal?: AbortSignal, beforeCommit?: ApplicationActivationCheck): Promise<LowcodeApplicationActivation> {
     const fence = this.beginApplicationSelection(signal)
     try {
       const normalizedId = applicationId.trim()
@@ -596,7 +598,7 @@ export class LowcodePlatformApi {
   private async commitApplicationSelection(
     application: LowcodeApplication,
     fence: ApplicationSelectionFence,
-    beforeCommit?: () => void,
+    beforeCommit?: ApplicationActivationCheck,
   ): Promise<LowcodeApplicationActivation> {
     const selectedApplication: LowcodeApplication = Object.freeze({
       id: application.id,
@@ -607,6 +609,7 @@ export class LowcodePlatformApi {
       ...(application.enterpriseShortName === undefined ? {} : {enterpriseShortName: application.enterpriseShortName}),
       ...(application.isDefault === undefined ? {} : {isDefault: application.isDefault}),
     })
+    const appType = application.appType
     let navigationRootId: string
     try {
       const readNavigationRootId = this.readNavigationRootId
@@ -627,7 +630,7 @@ export class LowcodePlatformApi {
       throw error
     }
     this.assertApplicationSelectionCurrent(fence)
-    beforeCommit?.()
+    beforeCommit?.(Object.freeze({id: selectedApplication.id, ...(appType === undefined ? {} : {appType})}))
     this.assertApplicationSelectionCurrent(fence)
     this.application.save({ application: selectedApplication, navigationRootId })
     const currentReceipt = this.createApplicationSelectionReceipt(fence, {

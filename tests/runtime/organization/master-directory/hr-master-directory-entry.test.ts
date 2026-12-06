@@ -11,6 +11,7 @@ import {ScenarioViewConfig, type ProjectBlueprintRecord} from '@spark-appworks/s
 import {assembleLowcodeRuntimeNavigation} from '@/platform-adapters/application-access/lowcode-navigation'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
+import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {resolveSystemScenarioResource} from '@/registries/system-scenario-registry'
 import {buildComponentMap} from '@/registries/vue-page-registry'
 import {ApiBackend} from '../../page/api-provider/api-provider.fixture'
@@ -21,7 +22,7 @@ vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime', () => ({loa
 const projectId = '902A722C766EEBC5ED3DE4CBE3924645'
 const departments = {path: '/depmangement', scenarioId: 'DE97A27F48FE1F590179B5056B8E4673', title: '部门管理',
   model: 'Base_DepartInfo', modelId: '06b8ecc4-7840-4577-90b4-3e9ebeeb42a7', key: 'rowid',
-  fields: ['rowid', 'DepID', 'DepName', 'Prowid', 'DepLevelCode', 'lingma_sys_is_delete']}
+  fields: ['rowid', 'DepID', 'DepName', 'DepCode', 'Prowid', 'DepLevelCode', 'lingma_sys_is_delete']}
 const people = {path: '/usermangement', scenarioId: '4119F3A7046AA680AF67BBF02094EDE8', title: '人员管理',
   model: 'Base_UserInfo', modelId: 'c20bb77f-7166-4c20-b3f1-3608700a4874', key: 'ID', fields: ['ID', 'rowid', 'UserName', 'lingma_sys_is_delete']}
 const assignmentModel = 'view_hr_user_dj', assignmentModelId = '6884b915-90be-45df-aed1-d12c1f9b85a0'
@@ -73,9 +74,9 @@ async function open(http = new ApiBackend()) {
   http.primaryKeys[jobs.model] = 'ID'
   http.primaryKeys[assignmentModel] = ''
   for (const dictionary of dictionaryModels) http.primaryKeys[dictionary.metaName] = ''
-  http.records[departments.model] = [{rowid: 'D-KEY-1', DepID: 'D-101', DepName: '经营中心', Prowid: 'D-PARENT',
+  http.records[departments.model] = [{rowid: 'D-KEY-1', DepID: 'D-101', DepName: '经营中心', DepCode: 10, Prowid: 'D-PARENT',
     DepLevelCode: 'D-LVL-A', lingma_sys_is_delete: 0}, {rowid: 'D-KEY-2', DepID: 'D-102', DepName: '研发中心',
-    Prowid: 'D-HIDDEN-PARENT', DepLevelCode: 'D-LVL-B', lingma_sys_is_delete: 0}]
+    DepCode: 20, Prowid: 'D-HIDDEN-PARENT', DepLevelCode: 'D-LVL-B', lingma_sys_is_delete: 0}]
   http.records[people.model] = [{ID: 'P-KEY-A', rowid: 'U-111', UserName: '无任职人员甲', lingma_sys_is_delete: 0},
     {ID: 'P-KEY-B', rowid: 'U-222', UserName: '人员乙', lingma_sys_is_delete: 0},
     {ID: 'P-KEY-C', rowid: 'U-333', UserName: '隐藏姓名', lingma_sys_is_delete: 0},
@@ -117,7 +118,7 @@ async function open(http = new ApiBackend()) {
     if (typeof source !== 'string') throw Error('Missing original HR scenario')
     const models = buildFormalModels({[entry.model]: entry.fields}).map(model => ({...model, id: entry.modelId, primaryKey: entry.key,
       fields: model.fields.map(field => ({...field, modelId: entry.modelId, primaryKey: field.name === entry.key,
-        type: field.name === 'lingma_sys_is_delete' ? 'bigint' : 'varchar'}))}))
+        type: field.name === 'lingma_sys_is_delete' || field.name === 'DepCode' ? 'bigint' : 'varchar'}))}))
     const extraModels = entry === jobs ? dictionaryModels : entry === people ? assignmentModels : [...departmentRosterModels, ...departmentPositionModels]
     const result = new LowcodeDataSpaceAssembler(executor, http).assemble({config: new ScenarioViewConfig(entry.scenarioId, source),
       space: {dataSpaceId: entry.scenarioId, name: entry.title}, models: [...models, ...extraModels], relations: []})
@@ -214,6 +215,132 @@ async function openRowDetail(wrapper: Awaited<ReturnType<typeof open>>['wrapper'
   if (!button) throw Error(`Missing detail action for ${text}`)
   await button.trigger('click')
 }
+
+async function departmentOrderButton(label: string): Promise<HTMLButtonElement> {
+  return vi.waitFor(() => {
+    const button = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
+      .find(item => item.textContent?.trim() === label)
+    if (!button || button.disabled) throw Error(`Missing department order action ${label}`)
+    return button
+  })
+}
+
+async function openDepartmentOrder(f: Awaited<ReturnType<typeof open>>): Promise<HTMLInputElement> {
+  await f.navigate(departments)
+  await openRowDetail(f.wrapper, '经营中心')
+  const edit = await departmentOrderButton('调整部门排序')
+  edit.click()
+  return vi.waitFor(() => {
+    const input = document.querySelector<HTMLInputElement>('[role="dialog"] input[placeholder="输入整数排序"]')
+    if (!input) throw Error('Missing department order field')
+    return input
+  })
+}
+
+async function changeDepartmentOrder(input: HTMLInputElement, value: string): Promise<void> {
+  input.value = value
+  input.dispatchEvent(new Event('input', {bubbles: true}))
+  input.dispatchEvent(new Event('change', {bubbles: true}))
+  input.dispatchEvent(new FocusEvent('blur'))
+  await flushPromises()
+}
+
+it.each(['confirmed', 'precise', 'lost', 'readback-mismatch', 'invalid'] as const)(
+  'maintains department ordering through its original formal details (%s)', async outcome => {
+    const f = await open()
+    try {
+      const input = await openDepartmentOrder(f)
+      expect(input.value).toBe('10')
+      const order = outcome === 'precise' ? '9999999999999999' : '30'
+      await changeDepartmentOrder(input, outcome === 'invalid' ? '123xyz' : order)
+      if (outcome === 'lost') f.http.failAfterWrite = true
+      if (outcome === 'readback-mismatch') {
+        f.http.beforeDefinitionRead = async table => {
+          if (table !== departments.model || f.http.saves.length !== 1) return
+          const original = f.http.records[table]?.find(row => row['rowid'] === 'D-KEY-1')
+          if (original) original['DepCode'] = 29
+        }
+      }
+      const save = await departmentOrderButton('保存部门排序')
+      save.click()
+      if (outcome === 'invalid') {
+        await vi.waitFor(() => expect(document.body.textContent).toContain('请输入有效的整数排序'))
+        expect(f.http.saves).toEqual([])
+        return
+      }
+      await vi.waitFor(() => expect(f.http.saves).toHaveLength(1))
+      expect(f.http.saves[0]).toMatchObject({table: departments.model, changed: [{rowid:'D-KEY-1'}], added: [], deleted: []})
+      expect(String(f.http.saves[0]?.changed[0]?.['DepCode'])).toBe(order)
+      expect(Object.keys(f.http.saves[0]?.changed[0] ?? {}).sort()).toEqual(['DepCode','rowid'])
+      if (outcome === 'lost') {
+        const verify = await departmentOrderButton('核验原保存结果')
+        const reads = f.http.reads.length
+        verify.click()
+        await vi.waitFor(() => expect(document.body.textContent).toContain('仍缺少原请求终态'))
+        expect(f.http.reads).toHaveLength(reads + 1)
+        expect(JSON.stringify(f.http.reads.at(-1)?.data)).toContain('D-KEY-1')
+        expect(f.dataSets[0]?.getView(departments.model,'byId')?.hasUnconfirmedSave).toBe(true)
+        expect(f.http.saves).toHaveLength(1)
+        return
+      }
+      if (outcome === 'readback-mismatch') {
+        await vi.waitFor(() => expect(document.body.textContent).toContain('排序已保存，原部门回读未完成'))
+        delete f.http.beforeDefinitionRead
+        const row = f.http.records[departments.model]?.find(record => record['rowid'] === 'D-KEY-1')
+        if (!row) throw Error('Missing original department fixture')
+        row['DepCode'] = 30
+        const readOnly = await departmentOrderButton('核对部门排序')
+        readOnly.click()
+      }
+      await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
+      await vi.waitFor(() => expect(f.http.reads.at(-1)?.data).toMatchObject({
+        Table: [{Fields: expect.arrayContaining([expect.objectContaining({Name:'DepCode', IsOutput:true, OrderType:'ascending', Order:3})])}],
+      }))
+      await openRowDetail(f.wrapper,'经营中心')
+      await departmentOrderButton('调整部门排序')
+      expect(document.querySelector('[role="dialog"]')?.textContent).toContain(order)
+      expect(f.http.saves).toHaveLength(1)
+    } finally {f.wrapper.unmount()}
+  },
+)
+
+it.each(['denied','hidden'] as const)('requires a readable and writable department ordering field (%s)', async access => {
+  const f = await open()
+  try {
+    if (access === 'denied') f.http.readonlyFields[departments.model]=['DepCode']
+    else f.http.hiddenFieldsById[departments.model]={'D-KEY-1':['DepCode']}
+    await f.navigate(departments)
+    await openRowDetail(f.wrapper,'经营中心')
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain('档案键'))
+    expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain('调整部门排序')
+    expect(f.http.saves).toEqual([])
+  } finally {f.wrapper.unmount()}
+})
+
+it('stops department ordering dispatch if its original login changes during HTTP preparation', async () => {
+  const f = await open()
+  let authenticationRevision = 0
+  const auth = vi.spyOn(lowcodeApi.platform,'captureAuthenticationScope').mockImplementation(() => {
+    const original = authenticationRevision
+    return () => authenticationRevision === original
+  })
+  try {
+    const input = await openDepartmentOrder(f)
+    await changeDepartmentOrder(input,'32')
+    const release = f.http.interceptors.request.use({onRequest(request) {
+      if (request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD') authenticationRevision++
+      return request
+    }})
+    try {
+      const save = await departmentOrderButton('保存部门排序')
+      save.click()
+      await vi.waitFor(() => expect(document.body.textContent).toContain('原部门排序办理范围已失效'))
+    } finally {release()}
+    expect(authenticationRevision).toBe(1)
+    expect(f.http.saves).toEqual([])
+    expect(f.dataSets[0]?.getView(departments.model,'byId')?.hasUnconfirmedSave).toBe(false)
+  } finally {auth.mockRestore(); f.wrapper.unmount()}
+})
 
 async function selectJobLevel(wrapper: Awaited<ReturnType<typeof open>>['wrapper'], name: string): Promise<void> {
   await vi.waitFor(() => expect(wrapper.text()).toContain(name))

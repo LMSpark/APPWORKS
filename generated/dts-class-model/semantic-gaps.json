@@ -1,5 +1,5 @@
 {
-  "gapCount": 11671,
+  "gapCount": 11677,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -87223,6 +87223,17 @@
     },
     {
       "kind": "module",
+      "className": "app:platform-adapters/resources/system/organization/department-order",
+      "moduleName": "app:platform-adapters/resources/system/organization/department-order",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:platform-adapters/resources/system/organization/department-order 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/platform-adapters/resources/system/organization/department-order.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/system/organization/department-order.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/resources/system/organization/department-order.ts"
+    },
+    {
+      "kind": "module",
       "className": "app:platform-adapters/resources/system/platform-auth/runtime-bindings",
       "moduleName": "app:platform-adapters/resources/system/platform-auth/runtime-bindings",
       "reason": "weak-module-jsdoc",
@@ -138244,6 +138255,17 @@
     },
     {
       "kind": "module",
+      "className": "app:views/features/organization/master-directory/ui/department-order-edit",
+      "moduleName": "app:views/features/organization/master-directory/ui/department-order-edit",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/organization/master-directory/ui/department-order-edit 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/organization/master-directory/ui/department-order-edit.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/organization/master-directory/ui/department-order-edit.vue",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/organization/master-directory/ui/department-order-edit.vue"
+    },
+    {
+      "kind": "module",
       "className": "app:views/features/organization/master-directory/ui/department-parent-check",
       "moduleName": "app:views/features/organization/master-directory/ui/department-parent-check",
       "reason": "weak-module-jsdoc",
@@ -138263,6 +138285,53 @@
       "declarationFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
       "declarationLine": 1,
       "sourceFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue"
+    },
+    {
+      "kind": "model",
+      "className": "EditableDirectoryField",
+      "reason": "missing-jsdoc",
+      "chainBreak": "EditableDirectoryField 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/organization/master-directory/ui/hr-master-directory.vue 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "EditableDirectoryField",
+      "memberName": "name",
+      "reason": "missing-jsdoc",
+      "chainBreak": "EditableDirectoryField.name 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/organization/master-directory/ui/hr-master-directory.vue 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
+      "declarationLine": 2,
+      "sourceFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "EditableDirectoryField",
+      "memberName": "label",
+      "reason": "missing-jsdoc",
+      "chainBreak": "EditableDirectoryField.label 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/organization/master-directory/ui/hr-master-directory.vue 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
+      "declarationLine": 3,
+      "sourceFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "EditableDirectoryField",
+      "memberName": "actionLabel",
+      "reason": "missing-jsdoc",
+      "chainBreak": "EditableDirectoryField.actionLabel 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/organization/master-directory/ui/hr-master-directory.vue 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
+      "declarationLine": 4,
+      "sourceFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
+      "declarationKind": "interface"
     },
     {
       "kind": "module",

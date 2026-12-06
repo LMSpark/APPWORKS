@@ -9,27 +9,34 @@
     <RendererTable v-if="ready" :data-view-key="viewKey" :children="fields" :filter="filter" :actions="actions"
       :auto-columns="false" :show-data-view-meta="false" :stripe="true" :pagination="{pageSizes: [10, 20, 50, 100]}" />
     <RendererDialog v-if="opening" :model-value="true" :data-view-key="detailKey" :title="`${title}详情`"
-      :append-to-body="true" @update:model-value="closeDetail">
+      :append-to-body="true" :close-disabled="editorRecordId !== undefined" @update:model-value="closeDisplay">
       <p v-if="detailLoading" role="status">正在读取主档详情…</p>
       <p v-if="detailError" role="alert">{{ detailError }}</p>
       <RendererDetail v-if="detailReady" :data-view-key="detailKey" context-data-member="currentRow"
         :children="detailFields" :auto-columns="false" :show-data-view-meta="false" />
       <slot v-if="detailReady" name="detail" :detail-key="detailKey" />
-      <template #footer><RendererButton label="关闭" @click="closeDetail(false)" /></template>
+      <template #footer>
+        <RendererButton v-if="editableRecordId !== undefined" :label="editableField?.actionLabel ?? ''"
+          :disabled="editorRecordId !== undefined" @click="editorRecordId = editableRecordId" />
+        <RendererButton label="关闭" :disabled="editorRecordId !== undefined" @click="closeDisplay(false)" />
+      </template>
     </RendererDialog>
+    <slot v-if="editorRecordId !== undefined && opening" name="edit" :detail-key="detailKey"
+      :record-id="editorRecordId" :finish="finishEdit" />
   </RendererSection>
 </template>
 
 <script setup lang="ts">
-import {computed} from 'vue'
+import {computed, ref, watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {RendererButton, RendererDetail, RendererDialog, RendererSection, RendererTable, type RFilterProps, type RToolbarProps} from '@spark-appworks/spark-component'
-import {buildDataViewKey, type SparkNode} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataRow, type SparkNode} from '@spark-appworks/spark-data'
 import {resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import {getVuePageEntry, matchesLegacyVueTarget} from '@/registries/vue-page-registry'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
 
+type EditableDirectoryField = Readonly<{name: string; label: string; actionLabel: string}>
 const props = defineProps<{
   entryPath: string
   title: string
@@ -39,6 +46,7 @@ const props = defineProps<{
   codeField: string
   parentField?: string
   searchLabel: string
+  editableField?: EditableDirectoryField
 }>()
 
 const route = useRoute(), entry = getVuePageEntry(props.entryPath)
@@ -59,15 +67,50 @@ const detailKey = buildDataViewKey(props.modelName, 'byId', entry.dataSpaceId)
 const {opening, selectionError, detailError, detailLoading, detailReady, openDetail, closeDetail} = useScopedRecordDetail({
   host, detailKey, keyParameter: 'masterRecordId', primaryKey: props.primaryKey, recordName: props.title,
 })
+const editorRecordId = ref<string | number>()
+const editableRecordId = computed(() => {
+  const view = opening.value?.view, row = view?.currentRow, field = props.editableField?.name
+  if (!detailReady.value || !view || !row || !field) return undefined
+  const access = view.fieldAccess(row, field)
+  if (access.read !== 'visible' || access.write !== 'allowed' || view.hasUnconfirmedSave) return undefined
+  return view.getPkKey(row)
+})
+watch(opening, value => {if (!value) editorRecordId.value = undefined})
+
+function closeDisplay(open: boolean): void {
+  if (editorRecordId.value === undefined) closeDetail(open)
+}
+
+async function openDisplay(row: DataRow): Promise<void> {
+  if (editorRecordId.value === undefined) await openDetail(row)
+}
+
+async function finishEdit(saved: boolean): Promise<void> {
+  editorRecordId.value = undefined
+  if (!saved) return
+  const runtime = host.session.runtime
+  const list = runtime?.resolveView(viewKey.value)
+  if (!runtime || !list || !host.session.isCurrent(runtime)) return
+  closeDetail(false)
+  try {
+    const result = await list.requestRefresh({defer: false})
+    if (result.refreshStatus !== 'read') throw result.error ?? Error(result.message ?? '列表读取未完成')
+  } catch (cause) {
+    if (host.session.isCurrent(runtime)) {
+      selectionError.value = `${props.title}修改已确认，列表读取未完成：${cause instanceof Error ? cause.message : String(cause)}`
+    }
+  }
+}
 
 const fields: SparkNode[] = [
   {type: 'r-text', props: {field: props.nameField, label: '名称', readonly: true}},
   {type: 'r-text', props: {field: props.codeField, label: '编号', readonly: true}},
 ]
+if (props.editableField) fields.push({type: 'r-text', props: {field: props.editableField.name, label: props.editableField.label, readonly: true}})
 const detailFields: SparkNode[] = [...fields, {type: 'r-text', props: {field: props.primaryKey, label: '档案键', readonly: true}}]
 if (props.parentField) detailFields.push({type: 'r-text', props: {field: props.parentField, label: '登记的上级机构编号', readonly: true}})
 const actions = computed<RToolbarProps>(() => ({children: [
-  {type: 'r-button', props: {dataViewKey: viewKey.value, label: '查看详情', link: true, onClick: openDetail}},
+  {type: 'r-button', props: {dataViewKey: viewKey.value, label: '查看详情', link: true, onClick: openDisplay}},
 ]}))
 const filter: RFilterProps = {autoQuery: false, firstPageOnSearch: true, queryOnReset: true, showExpressionEditor: false,
   showDataViewMeta: false, children: [{type: 'r-text', props: {field: props.nameField, label: props.searchLabel,

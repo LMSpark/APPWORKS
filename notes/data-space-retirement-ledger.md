@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**C／第 17 包 · 独立人力资源项目维护原部门排序。** 机构详情按原行键和当次字段读写许可提供排序调整，只提交 Base_DepartInfo 原行的 DepCode。在正式派发前核原会话与原查询，已确认后按原键回读，目录按正式排序字段重新读取。丢回执只核原批次，现态相同仍待请求终态。另核人员主档的正式模型和角色所在场景。 [本批记录](../artifacts/.responsibility-layout-implementation/c-hr-master-maintenance-release/stage-log.md)
+
 **D／第 01、02、03 包 · 默认项目保存与登录按正式企业配置衔接。** 企业应用管理设定、清除和入驻配置共用正式企业模型的原回执要求，提交实际派发前复核原会话和原查询。回执丢失后只读原键，配置现态一致仍等原请求终态。已确认的整字段回读与独立登录继续按正式默认项目读取。六条改前反例，定向 132 项通过。 [本批记录](../artifacts/.responsibility-layout-implementation/d-default-project-original-receipt-release/stage-log.md)
 
 **B／第 03 包 · 入驻管理直授与撤销在派发前复核原会话及办理对象。** 授权新增、恢复授权、撤销应用和撤销模块共用正式模型派发校验，并与申请审核复用同一保存入口。原页面分别保留企业、原应用、模块和父授权的查询证明。原请求丢回执后只按原批次核验，看到关系现态仍等待原请求终态。九条改前反例，定向 173 项通过。 [本批记录](../artifacts/.responsibility-layout-implementation/b-enterprise-direct-authorization-dispatch-release/stage-log.md)

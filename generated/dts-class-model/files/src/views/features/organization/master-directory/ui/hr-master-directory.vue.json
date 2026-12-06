@@ -11,7 +11,65 @@
     "jsdocSource": "source-file-jsdoc",
     "symbols": []
   },
-  "$defs": {},
-  "generatedAt": "2026-12-06T00:27:12.000Z",
-  "models": {}
+  "$defs": {
+    "EditableDirectoryField": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "EditableDirectoryField",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "actionLabel": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "label",
+        "actionLabel"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-06T21:01:15.808Z",
+  "models": {
+    "EditableDirectoryField": {
+      "name": "EditableDirectoryField",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    name: string;\n    label: string;\n    actionLabel: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    name: string;\n    label: string;\n    actionLabel: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "name",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "label",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "actionLabel",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
 }

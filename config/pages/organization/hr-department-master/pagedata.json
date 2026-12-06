@@ -3,6 +3,7 @@
   "tables": {
     "Base_DepartInfo": {
       "modelBinding": {"modelId": "06b8ecc4-7840-4577-90b4-3e9ebeeb42a7", "modelName": "Base_DepartInfo"},
+      "crudConfig": {"requireOriginalReceipt": true},
       "views": {
         "default": {
           "autoLoad": false,
@@ -10,13 +11,13 @@
           "autoSelectFirst": false,
           "page": 1,
           "pageSize": 20,
-          "sortExpression": [{"field": "DepName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
-          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName"]}
+          "sortExpression": [{"field": "DepCode", "direction": "asc"}, {"field": "DepName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "DepCode"]}
         },
         "byId": {
-          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 2,
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "pageSize": 2,
           "scopeFilter": {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "masterRecordId"}},
-          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "Prowid", "DepLevelCode"]}
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "Prowid", "DepLevelCode", "DepCode"]}
         },
         "byParentCode": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 2,

@@ -465,6 +465,70 @@ describe('lowcode page publication resolver', () => {
       expect(receipt.files?.map(file => file.fileName)).toEqual(['rule.json', 'script.js', 'style.css'])
     })
 
+    it.each(['cold entry', 'open page'] as const)('honors current maintenance behind a cached menu: %s', async entry => {
+      const projectId = 'APP-MAINTENANCE'
+      saveExecutionScope(projectId)
+      const record = blueprintRecord(projectId, 'TOOL', 'r=1;s=1;t=1;m=1')
+      const maintenance = {...record, capability: {...record.capability, deliveryStatus: 'Maintenance'}}
+      const authorization = {items: [authorizedNode], contexts: []}
+      const navigation = assembleLowcodeRuntimeNavigation({
+        projectId, applicationName: projectId, navigationRootId: 'ROOT', records: [record], authorization,
+      })
+      const pagedata = {scenarioId: 'SCENE', tables: {}}
+      const files = {'rule.json': '[]', 'script.js': '', 'style.css': ''} as const
+      const manifest = await createPageToolPublicationManifest({pageId: 'TOOL', files: [
+        {fileName: 'rule.json', version: 1, text: files['rule.json']},
+        {fileName: 'script.js', version: 1, text: files['script.js']},
+        {fileName: 'style.css', version: 1, text: files['style.css']},
+      ], pagedata: [{scenarioId: 'SCENE', version: 1, sourceRevision: 'original', text: JSON.stringify(pagedata)}]})
+      const readManifest = vi.spyOn(lowcodeApi.design, 'readFileBytes')
+        .mockResolvedValue(new TextEncoder().encode(JSON.stringify(manifest)))
+      const readToolFiles = vi.fn<typeof import('@/platform-adapters/page-delivery/runtime-read').readLowcodePageFiles>(
+        async commands => commands.map(command => files[command.fileName]),
+      )
+      const loadScenario = vi.fn(async () => DataSet.fromJson(pagedata))
+      const records = vi.spyOn(lowcodeBlueprintRecords, 'readRecords').mockResolvedValue([record])
+      const currentRecord = vi.spyOn(lowcodeBlueprintRecords, 'readRecord').mockResolvedValue(record)
+      vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue(authorization)
+      const router = createRouter({history: createMemoryHistory(), routes: []})
+      const dynamic = createDynamicRouter({router, pageComponent: defineComponent({render: () => null}),
+        applicationPathPrefix: '/apps/:projectId', loadNavigation: async () => navigation, loadScenario,
+        resolvePageNavigationReceipt: command => resolveLowcodePageNavigationReceipt(command, readToolFiles),
+      })
+      try {
+        await dynamic.registerRoutes()
+        const path = navigation.items.find(node => node.id === 'NODE')?.path
+        if (!path) throw Error('缺少已登记的配置页入口')
+        await router.push(`/apps/${projectId}${path}`)
+        const route = router.currentRoute.value
+        const runtime = dynamic.getPageRuntime(route)
+        if (!runtime) throw Error('缺少已登记的配置页实例')
+        if (entry === 'open page') {
+          await runtime.load()
+          expect(loadScenario).toHaveBeenCalledOnce()
+          readManifest.mockClear()
+          readToolFiles.mockClear()
+          loadScenario.mockClear()
+        }
+
+        records.mockResolvedValue([maintenance])
+        currentRecord.mockResolvedValue(maintenance)
+        if (entry === 'cold entry') {
+          await expect.soft(runtime.load()).rejects.toThrow('配置页正在维护')
+          const landing = await dynamic.preparePageRuntime(route, () => undefined)
+          if ('dispose' in landing) landing.dispose()
+          expect.soft(landing).toHaveProperty('unavailable')
+        } else {
+          await expect.soft(dynamic.checkPublishedPageConfiguration(route, 'TOOL')).resolves.toBe('unavailable')
+        }
+        expect(readManifest).not.toHaveBeenCalled()
+        expect(readToolFiles).not.toHaveBeenCalled()
+        expect(loadScenario).not.toHaveBeenCalled()
+      } finally {
+        dynamic.disposePageRuntimes()
+      }
+    })
+
     it('downgrades a readable manifest to IDENTITY_CONFLICT when a file proof was altered', async () => {
       saveExecutionScope('APP-PROOF')
       const manifest = await createPageToolPublicationManifest({

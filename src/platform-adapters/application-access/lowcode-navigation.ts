@@ -65,6 +65,10 @@ function matchesConfigPageGrant(item: LowcodeNavigationAuthorizationItem, target
   return item.targetKind === 'cfg' && item.target === target && item.formKey === scenarioId
 }
 
+function isBlueprintNodeInMaintenance(record: ProjectModel.ProjectBlueprintRecord): boolean {
+  return record.capability.deliveryStatus?.toLowerCase() === 'maintenance'
+}
+
 async function proofDigest(text: string): Promise<string> {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
@@ -128,6 +132,10 @@ export async function resolveLowcodePageNavigationReceipt(
   }
   if (blueprintScenarioId !== command.mainScenarioId || !command.scenarioIds.includes(blueprintScenarioId)) {
     return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '蓝图主场景与页面调用场景不一致'})
+  }
+  if (isBlueprintNodeInMaintenance(record)) {
+    return receipt('BLUEPRINT_ONLY', {assertCurrent: execution.assertCurrent, unavailableForLanding: true,
+      reason: '配置页正在维护'})
   }
   const raw = record.source['VersionId'] ?? record.source['versionId']
   const versionId = typeof raw === 'string' ? raw.trim() : ''
@@ -233,7 +241,7 @@ export async function resolveLowcodePageNavigationReceipt(
       throw Error('PAGE_NAVIGATION_RECEIPT_SCOPE_STALE: 原导航根已失效')
     }
     const grant = findAuthorization(currentAuthorization.items, command.nodeId)
-    if (!currentRecord?.navigation?.publishInMenu || !grant || currentRecord.capability.deliveryStatus?.toLowerCase() === 'maintenance') {
+    if (!currentRecord?.navigation?.publishInMenu || !grant || isBlueprintNodeInMaintenance(currentRecord)) {
       return receipt('BLUEPRINT_ONLY', {assertCurrent: execution.assertCurrent, unavailableForLanding: true,
         reason: '打开页面期间，原页面入口已撤下或失去授权'})
     }
@@ -383,7 +391,7 @@ function buildRuntimeNavigationItem(
     ...(target.linkTarget === undefined ? {} : { linkTarget: target.linkTarget }),
     ...(record.navigation?.icon === undefined ? {} : { icon: record.navigation.icon }),
     order: (record.navigation?.order ?? 0),
-    disabled: (record.capability.deliveryStatus ?? '').toLowerCase() === 'maintenance',
+    disabled: isBlueprintNodeInMaintenance(record),
     children,
   }
 }

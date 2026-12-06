@@ -122,6 +122,15 @@ export class LocalFilterDelegate {
     return DataViewFilter.group({ logic: 'and', filters: [cascadeFilter, userFilter] }).toJSON()
   }
 
+  /** 本地级联的输入已经合并；沿表的静态行投影当前视图。 */
+  filterCascadeRows(filter: DataViewFilterTree | undefined): DataRow[] {
+    const source = this.host.getDataTable()?.rows ?? []
+    if (filter === undefined) return source.slice()
+    const local = new DataViewFilterLocal(this.parseFilter(filter))
+    local.validateFields(this.getAvailableLocalFilterFields())
+    return source.filter(row => local.matches(row))
+  }
+
   filteredLocalRows(input: DataViewFilter | undefined, context = this.host.getQueryContext()): DataRow[] {
     const sourceRows = this.getStaticLocalFilterSourceRows()
     const scope = this.host.getAppliedScopeFilter()

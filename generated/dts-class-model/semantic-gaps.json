@@ -1,5 +1,5 @@
 {
-  "gapCount": 11590,
+  "gapCount": 11600,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -34558,7 +34558,7 @@
       "chainBreak": "LocalFilterDelegate.filteredLocalRows 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/query/local-filter-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/query/local-filter-delegate.ts",
-      "declarationLine": 51,
+      "declarationLine": 53,
       "sourceFile": "packages/spark-data/src/strategies/query/local-filter-delegate.ts",
       "declarationKind": "class"
     },
@@ -34570,7 +34570,7 @@
       "chainBreak": "LocalFilterDelegate.replaceLocalFilterRows 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/query/local-filter-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/query/local-filter-delegate.ts",
-      "declarationLine": 52,
+      "declarationLine": 54,
       "sourceFile": "packages/spark-data/src/strategies/query/local-filter-delegate.ts",
       "declarationKind": "class"
     },
@@ -34582,7 +34582,7 @@
       "chainBreak": "LocalFilterDelegate.syncStaticLocalFilterRows 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/query/local-filter-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/query/local-filter-delegate.ts",
-      "declarationLine": 53,
+      "declarationLine": 55,
       "sourceFile": "packages/spark-data/src/strategies/query/local-filter-delegate.ts",
       "declarationKind": "class"
     },
@@ -36183,7 +36183,7 @@
       "chainBreak": "QueryLoadDelegate.constructor 的构造语义链断开：构造签名没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-load-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-load-delegate.ts",
-      "declarationLine": 15,
+      "declarationLine": 17,
       "sourceFile": "packages/spark-data/src/strategies/request/query-load-delegate.ts",
       "declarationKind": "class"
     },
@@ -36195,7 +36195,7 @@
       "chainBreak": "QueryLoadDelegate.buildTreeModeParams 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-load-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-load-delegate.ts",
-      "declarationLine": 27,
+      "declarationLine": 33,
       "sourceFile": "packages/spark-data/src/strategies/request/query-load-delegate.ts",
       "declarationKind": "class"
     },
@@ -36241,7 +36241,7 @@
       "chainBreak": "QueryRefreshDelegate.constructor 的构造语义链断开：构造签名没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-refresh-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-refresh-delegate.ts",
-      "declarationLine": 14,
+      "declarationLine": 15,
       "sourceFile": "packages/spark-data/src/strategies/request/query-refresh-delegate.ts",
       "declarationKind": "class"
     },
@@ -36253,7 +36253,67 @@
       "chainBreak": "QueryRefreshDelegate.reloadQuery 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-refresh-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-refresh-delegate.ts",
-      "declarationLine": 21,
+      "declarationLine": 22,
+      "sourceFile": "packages/spark-data/src/strategies/request/query-refresh-delegate.ts",
+      "declarationKind": "class"
+    },
+    {
+      "kind": "method",
+      "className": "QueryRefreshDelegate",
+      "memberName": "setPage",
+      "reason": "missing-jsdoc",
+      "chainBreak": "QueryRefreshDelegate.setPage 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/strategies/request/query-refresh-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/strategies/request/query-refresh-delegate.ts",
+      "declarationLine": 23,
+      "sourceFile": "packages/spark-data/src/strategies/request/query-refresh-delegate.ts",
+      "declarationKind": "class"
+    },
+    {
+      "kind": "method",
+      "className": "QueryRefreshDelegate",
+      "memberName": "setPageSize",
+      "reason": "missing-jsdoc",
+      "chainBreak": "QueryRefreshDelegate.setPageSize 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/strategies/request/query-refresh-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/strategies/request/query-refresh-delegate.ts",
+      "declarationLine": 24,
+      "sourceFile": "packages/spark-data/src/strategies/request/query-refresh-delegate.ts",
+      "declarationKind": "class"
+    },
+    {
+      "kind": "method",
+      "className": "QueryRefreshDelegate",
+      "memberName": "setSort",
+      "reason": "missing-jsdoc",
+      "chainBreak": "QueryRefreshDelegate.setSort 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/strategies/request/query-refresh-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/strategies/request/query-refresh-delegate.ts",
+      "declarationLine": 25,
+      "sourceFile": "packages/spark-data/src/strategies/request/query-refresh-delegate.ts",
+      "declarationKind": "class"
+    },
+    {
+      "kind": "method",
+      "className": "QueryRefreshDelegate",
+      "memberName": "setFilter",
+      "reason": "missing-jsdoc",
+      "chainBreak": "QueryRefreshDelegate.setFilter 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/strategies/request/query-refresh-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/strategies/request/query-refresh-delegate.ts",
+      "declarationLine": 26,
+      "sourceFile": "packages/spark-data/src/strategies/request/query-refresh-delegate.ts",
+      "declarationKind": "class"
+    },
+    {
+      "kind": "method",
+      "className": "QueryRefreshDelegate",
+      "memberName": "executeFilter",
+      "reason": "missing-jsdoc",
+      "chainBreak": "QueryRefreshDelegate.executeFilter 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/strategies/request/query-refresh-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/strategies/request/query-refresh-delegate.ts",
+      "declarationLine": 27,
       "sourceFile": "packages/spark-data/src/strategies/request/query-refresh-delegate.ts",
       "declarationKind": "class"
     },
@@ -36265,7 +36325,7 @@
       "chainBreak": "QueryRefreshDelegate.prepareQueryReload 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-refresh-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-refresh-delegate.ts",
-      "declarationLine": 22,
+      "declarationLine": 28,
       "sourceFile": "packages/spark-data/src/strategies/request/query-refresh-delegate.ts",
       "declarationKind": "class"
     },
@@ -36371,7 +36431,7 @@
       "chainBreak": "QueryResultIngestBaseline.context 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 13,
+      "declarationLine": 14,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "interface"
     },
@@ -36383,7 +36443,7 @@
       "chainBreak": "QueryResultIngestBaseline.refreshIdentity 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 14,
+      "declarationLine": 15,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "interface"
     },
@@ -36395,7 +36455,7 @@
       "chainBreak": "QueryResultIngestBaseline.computedToken 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 15,
+      "declarationLine": 16,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "interface"
     },
@@ -36407,7 +36467,7 @@
       "chainBreak": "QueryResultIngestBaseline.originalRows 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 16,
+      "declarationLine": 17,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "interface"
     },
@@ -36419,7 +36479,7 @@
       "chainBreak": "QueryRequestHost.checkDestroyed 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 32,
+      "declarationLine": 33,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "typeAlias"
     },
@@ -36431,7 +36491,7 @@
       "chainBreak": "QueryRequestHost.setRequestState 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 49,
+      "declarationLine": 50,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "typeAlias"
     },
@@ -36443,7 +36503,7 @@
       "chainBreak": "QueryRequestHost.emitRequestCompleted 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 50,
+      "declarationLine": 51,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "typeAlias"
     },
@@ -36455,7 +36515,7 @@
       "chainBreak": "QueryRequestHost.queryIdentity 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 59,
+      "declarationLine": 60,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "typeAlias"
     },
@@ -36467,7 +36527,7 @@
       "chainBreak": "QueryRequestHost.createRequestSupersededResult 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 60,
+      "declarationLine": 61,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "typeAlias"
     },
@@ -36479,7 +36539,7 @@
       "chainBreak": "QueryRequestHost.logDebug 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 61,
+      "declarationLine": 62,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "typeAlias"
     },
@@ -36491,7 +36551,19 @@
       "chainBreak": "QueryRequestHost.logError 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 62,
+      "declarationLine": 63,
+      "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "method",
+      "className": "QueryRequestHost",
+      "memberName": "emitConfigChanged",
+      "reason": "missing-jsdoc",
+      "chainBreak": "QueryRequestHost.emitConfigChanged 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
+      "declarationLine": 64,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "typeAlias"
     },
@@ -36503,7 +36575,19 @@
       "chainBreak": "QueryRequestHost.shouldApplyStaticLocalFilter 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 63,
+      "declarationLine": 65,
+      "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "method",
+      "className": "QueryRequestHost",
+      "memberName": "shouldApplySynchronousLocalFilter",
+      "reason": "missing-jsdoc",
+      "chainBreak": "QueryRequestHost.shouldApplySynchronousLocalFilter 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
+      "declarationLine": 66,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "typeAlias"
     },
@@ -36515,9 +36599,45 @@
       "chainBreak": "QueryRequestHost.syncStaticLocalFilterRows 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 64,
+      "declarationLine": 67,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "method",
+      "className": "QueryRequestHost",
+      "memberName": "isSameFilterExpression",
+      "reason": "missing-jsdoc",
+      "chainBreak": "QueryRequestHost.isSameFilterExpression 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
+      "declarationLine": 68,
+      "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "method",
+      "className": "QueryRequestHost",
+      "memberName": "filterCascadeRows",
+      "reason": "missing-jsdoc",
+      "chainBreak": "QueryRequestHost.filterCascadeRows 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
+      "declarationLine": 69,
+      "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "QueryRequestHost",
+      "memberName": "fetchNestedTree",
+      "reason": "missing-jsdoc",
+      "chainBreak": "QueryRequestHost.fetchNestedTree 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
+      "declarationLine": 70,
+      "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
+      "declarationKind": "interface"
     },
     {
       "kind": "method",
@@ -36527,7 +36647,7 @@
       "chainBreak": "QueryRequestHost.mergeRemoteFilters 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 65,
+      "declarationLine": 71,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "typeAlias"
     },
@@ -36539,7 +36659,7 @@
       "chainBreak": "QueryRequestHost.applyComputedColumns 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 70,
+      "declarationLine": 76,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "typeAlias"
     },
@@ -36551,7 +36671,7 @@
       "chainBreak": "QueryRequestHost.rebuildColumnMap 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 71,
+      "declarationLine": 77,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "typeAlias"
     },
@@ -36563,7 +36683,7 @@
       "chainBreak": "QueryRequestHost.ensurePrimaryKeyColumn 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 72,
+      "declarationLine": 78,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "typeAlias"
     },
@@ -36575,7 +36695,7 @@
       "chainBreak": "QueryRequestHost.withViewQueryDefaults 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 87,
+      "declarationLine": 93,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "typeAlias"
     },
@@ -36587,7 +36707,7 @@
       "chainBreak": "QueryRequestHost.withScopeFilter 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 88,
+      "declarationLine": 94,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "typeAlias"
     },
@@ -36599,7 +36719,7 @@
       "chainBreak": "QueryRequestHost.syncRetrievedRow 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/request/query-request-host.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
-      "declarationLine": 95,
+      "declarationLine": 101,
       "sourceFile": "packages/spark-data/src/strategies/request/query-request-host.ts",
       "declarationKind": "typeAlias"
     },

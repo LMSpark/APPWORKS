@@ -5,11 +5,11 @@
  */
 
 import { DataTreeField } from '../../core/tree-field'
-import { TreeManager } from '../../node-tree/tree-manager'
+import { TreeManager, type FetchNestedInput } from '../../node-tree/tree-manager'
 import { dataViewRowFromRecord } from '../../data-view/data-view-rows'
 import type { DataTable } from '../../data-table'
 import type {
-  DataRow, FlatTreeNode, NestedTreeSearchResult, TreeConfig, TreeFieldSelector, TreePath,
+  DataRow, FlatTreeNode, NestedTreeNode, NestedTreeSearchResult, TreeConfig, TreeFieldSelector, TreePath,
 } from '../../types'
 
 /** 树委托宿主。 */
@@ -106,6 +106,16 @@ export class TreeDelegate {
 
   assertTreeManagerCurrent(manager: TreeManager): void {
     if (this.host.isDestroyed() || this.host.getTreeManager() !== manager) throw new Error('TREE_RESULT_STALE: 树视图或配置已失效')
+  }
+
+  /** 读取原 TreeManager 的嵌套树，接纳前由查询加载方复核原实例。 */
+  async fetchNestedTree(input: FetchNestedInput): Promise<Readonly<{
+    rows: NestedTreeNode[]
+    assertCurrent: () => void
+  }>> {
+    const manager = this.ensureTreeManager()
+    const rows = await manager.fetchNested(input)
+    return {rows, assertCurrent: () => this.assertTreeManagerCurrent(manager)}
   }
 
   /**

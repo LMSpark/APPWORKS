@@ -44,6 +44,13 @@
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "title": "QueryRequestHost",
+      "properties": {
+        "fetchNestedTree": {
+          "type": "object",
+          "title": "(input: FetchNestedInput) => Promise<Readonly<{ rows: NestedTreeNode[]; assertCurrent: () => void; }>>"
+        }
+      },
+      "additionalProperties": false,
       "$defs": {
         "method.getView.params": {
           "type": "object",
@@ -216,6 +223,12 @@
           "additionalProperties": false
         },
         "method.logError.return": true,
+        "method.emitConfigChanged.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.emitConfigChanged.return": true,
         "method.shouldApplyStaticLocalFilter.params": {
           "type": "object",
           "properties": {},
@@ -224,12 +237,50 @@
         "method.shouldApplyStaticLocalFilter.return": {
           "type": "boolean"
         },
+        "method.shouldApplySynchronousLocalFilter.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.shouldApplySynchronousLocalFilter.return": {
+          "type": "boolean"
+        },
         "method.syncStaticLocalFilterRows.params": {
           "type": "object",
           "properties": {},
           "additionalProperties": false
         },
         "method.syncStaticLocalFilterRows.return": true,
+        "method.isSameFilterExpression.params": {
+          "type": "object",
+          "properties": {
+            "left": {
+              "$ref": "../../query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterTree"
+            },
+            "right": {
+              "$ref": "../../query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterTree"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.isSameFilterExpression.return": {
+          "type": "boolean"
+        },
+        "method.filterCascadeRows.params": {
+          "type": "object",
+          "properties": {
+            "filter": {
+              "$ref": "../../query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterTree"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.filterCascadeRows.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+          }
+        },
         "method.mergeRemoteFilters.params": {
           "type": "object",
           "properties": {
@@ -479,7 +530,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:52:33.562Z",
+  "generatedAt": "2026-12-06T15:42:24.668Z",
   "models": {
     "QueryResultIngestBaseline": {
       "name": "QueryResultIngestBaseline",
@@ -525,15 +576,22 @@
       "jsdoc": "请求宿主：由 DataView 的懒 getter 以闭包对象构造，每个视图一份。\n共享私有状态（查询 owner、结果、父结果守卫、结果过期标志、请求代次）只经具名 getter 读取；\n写入共享私有状态各只有一个窄方法：\n- `#queryResult`/`#queryResultRefreshIdentity`/`#computedQueryToken`/`#queryOriginalRows`/`#ingestingQueryResult`：\ninstallQueryResult、restoreQueryResult、finishQueryResultIngest、clearQueryResult；\n- `#parentResultGuard`：replaceParentResultGuard；\n- `currentLoadRequestId`：advanceLoadRequestId；`_resultStale`：markResultStale。\n经 `this.` 调用 DataView 公开成员之处（loadFromServer、requestData、updateFromServer、hasUnconfirmedSave 等），委托一律经 getView() 回到同一公开成员，\n保证外部对这些成员的替换与监视仍然生效。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 视图自身；委托只经它访问公开成员，不读取其私有状态。 */\n    readonly getView: () => DataView;\n    readonly checkDestroyed: () => void;\n    /** 对应 `_isDisposing`。 */\n    readonly isDisposing: () => boolean;\n    /** 对应 `_isDestroyed` 原始标志（不含正在释放）。 */\n    readonly isDestroyedFlag: () => boolean;\n    /** 对应 `#refreshingSavedRowPermissions`。 */\n    readonly isRefreshingSavedRowPermissions: () => boolean;\n    /** 对应 `_dataTable` 原始引用（不经 dataTable 公开 getter）。 */\n    readonly getDataTable: () => DataTable | null;\n    /** 对应 `filterRevision`。 */\n    readonly getFilterRevision: () => number;\n    /** 对应 `currentLoadRequestId`。 */\n    readonly getLoadRequestId: () => number;\n    /** `++currentLoadRequestId`，返回自增后的代次。 */\n    readonly advanceLoadRequestId: () => number;\n    /** `_resultStale = true`。 */\n    readonly markResultStale: () => void;\n    readonly setRequestState: (state: RequestState) => void;\n    readonly emitRequestCompleted: () => void;\n    /** 对应 `_dirtyTrackingDelegate?.hasPendingChanges()`：委托未创建时为 undefined，不为此装配委托。 */\n    readonly hasPendingTrackedChanges: () => boolean | undefined;\n    /** 读取 `#queryExecutor`。 */\n    readonly getQueryExecutor: () => DataViewQueryExecutor | undefined;\n    /** 读取 `#parentResultGuard`。 */\n    readonly getParentResultGuard: () => (() => void) | undefined;\n    /** 写入 `#parentResultGuard`：安装本次结果的守卫，或在摄取失败时恢复原守卫。 */\n    readonly replaceParentResultGuard: (guard: (() => void) | undefined) => void;\n    readonly queryIdentity: () => DataViewQueryIdentity;\n    readonly createRequestSupersededResult: () => CrudResult;\n    readonly logDebug: (message: string) => void;\n    readonly logError: (message: string) => void;\n    readonly shouldApplyStaticLocalFilter: () => boolean;\n    readonly syncStaticLocalFilterRows: () => void;\n    readonly mergeRemoteFilters: (cascade: DataViewFilterTree | undefined, user: DataViewFilterTree | undefined) => DataViewFilterTree | undefined;\n    /** 对应 selectionDelegate.applyAutoFirst。 */\n    readonly applyAutoFirst: () => void;\n    /** 对应 cascadeDelegate.applyInputs。 */\n    readonly applyCascadeInputs: () => boolean;\n    readonly applyComputedColumns: (rows: DataRow[]) => void;\n    readonly rebuildColumnMap: () => void;\n    readonly ensurePrimaryKeyColumn: () => void;\n    /** `#queryResult = undefined`：父视图无选中行时的空结果路径。 */\n    readonly clearQueryResult: () => void;\n    /** 捕获 `#queryResult` 等四个字段的当前值，供摄取失败时恢复。 */\n    readonly captureQueryResultBaseline: () => QueryResultIngestBaseline;\n    /** 依次接纳结果、刷新身份、列映射、主键列、计算令牌与原行登记，并标记摄取中。 */\n    readonly installQueryResult: (input: Readonly<{\n        context: DataViewQueryResult;\n        refreshIdentity: string;\n        originalRows: WeakMap<DataRow, DataViewQueryRow>;\n    }>) => void;\n    /** 摄取失败：按备忘恢复结果、刷新身份、列映射、主键列、计算令牌与原行登记。 */\n    readonly restoreQueryResult: (baseline: QueryResultIngestBaseline) => void;\n    /** `#ingestingQueryResult = false`。 */\n    readonly finishQueryResultIngest: () => void;\n    readonly withViewQueryDefaults: (params: QueryParams) => QueryParams;\n    readonly withScopeFilter: (params: QueryParams) => QueryParams;\n    /** 对应 crudDelegate.list。 */\n    readonly crudList: (params: QueryParams) => Promise<CrudResult>;\n    /** 对应 crudDelegate.retrieveRecord。 */\n    readonly crudRetrieveRecord: (pk: Record<string, unknown>) => Promise<CrudResult<DataRow>>;\n    /** 对应 getRowById（DataView 内私有）。 */\n    readonly getRowById: (id: string | number) => DataRow | null;\n    readonly syncRetrievedRow: (row: DataRow, options?: RetrieveRecordOptions, fallbackId?: string | number) => void;\n    /** 对应 requestData 公开方法。 */\n    readonly requestData: () => Promise<void>;\n    /** 对应 runRequestData（DataView 内私有转发）。 */\n    readonly runRequestData: () => Promise<number>;\n    /** 读取另一视图（父视图）正在进行的 requestData，用于级联等待；不修改它。 */\n    readonly pendingRequestOf: (view: DataView) => Promise<number> | null;\n}>",
+        "declarationTypeText": "Readonly<{\n    /** 视图自身；委托只经它访问公开成员，不读取其私有状态。 */\n    readonly getView: () => DataView;\n    readonly checkDestroyed: () => void;\n    /** 对应 `_isDisposing`。 */\n    readonly isDisposing: () => boolean;\n    /** 对应 `_isDestroyed` 原始标志（不含正在释放）。 */\n    readonly isDestroyedFlag: () => boolean;\n    /** 对应 `#refreshingSavedRowPermissions`。 */\n    readonly isRefreshingSavedRowPermissions: () => boolean;\n    /** 对应 `_dataTable` 原始引用（不经 dataTable 公开 getter）。 */\n    readonly getDataTable: () => DataTable | null;\n    /** 对应 `filterRevision`。 */\n    readonly getFilterRevision: () => number;\n    /** 对应 `currentLoadRequestId`。 */\n    readonly getLoadRequestId: () => number;\n    /** `++currentLoadRequestId`，返回自增后的代次。 */\n    readonly advanceLoadRequestId: () => number;\n    /** `_resultStale = true`。 */\n    readonly markResultStale: () => void;\n    readonly setRequestState: (state: RequestState) => void;\n    readonly emitRequestCompleted: () => void;\n    /** 对应 `_dirtyTrackingDelegate?.hasPendingChanges()`：委托未创建时为 undefined，不为此装配委托。 */\n    readonly hasPendingTrackedChanges: () => boolean | undefined;\n    /** 读取 `#queryExecutor`。 */\n    readonly getQueryExecutor: () => DataViewQueryExecutor | undefined;\n    /** 读取 `#parentResultGuard`。 */\n    readonly getParentResultGuard: () => (() => void) | undefined;\n    /** 写入 `#parentResultGuard`：安装本次结果的守卫，或在摄取失败时恢复原守卫。 */\n    readonly replaceParentResultGuard: (guard: (() => void) | undefined) => void;\n    readonly queryIdentity: () => DataViewQueryIdentity;\n    readonly createRequestSupersededResult: <T = unknown>() => CrudResult<T>;\n    readonly logDebug: (message: string) => void;\n    readonly logError: (message: string) => void;\n    readonly emitConfigChanged: () => void;\n    readonly shouldApplyStaticLocalFilter: () => boolean;\n    readonly shouldApplySynchronousLocalFilter: () => boolean;\n    readonly syncStaticLocalFilterRows: () => void;\n    readonly isSameFilterExpression: (left: DataViewFilterTree | undefined, right: DataViewFilterTree | undefined) => boolean;\n    readonly filterCascadeRows: (filter: DataViewFilterTree | undefined) => DataRow[];\n    readonly fetchNestedTree: TreeDelegate['fetchNestedTree'];\n    readonly mergeRemoteFilters: (cascade: DataViewFilterTree | undefined, user: DataViewFilterTree | undefined) => DataViewFilterTree | undefined;\n    /** 对应 selectionDelegate.applyAutoFirst。 */\n    readonly applyAutoFirst: () => void;\n    /** 对应 cascadeDelegate.applyInputs。 */\n    readonly applyCascadeInputs: () => boolean;\n    readonly applyComputedColumns: (rows: DataRow[]) => void;\n    readonly rebuildColumnMap: () => void;\n    readonly ensurePrimaryKeyColumn: () => void;\n    /** `#queryResult = undefined`：父视图无选中行时的空结果路径。 */\n    readonly clearQueryResult: () => void;\n    /** 捕获 `#queryResult` 等四个字段的当前值，供摄取失败时恢复。 */\n    readonly captureQueryResultBaseline: () => QueryResultIngestBaseline;\n    /** 依次接纳结果、刷新身份、列映射、主键列、计算令牌与原行登记，并标记摄取中。 */\n    readonly installQueryResult: (input: Readonly<{\n        context: DataViewQueryResult;\n        refreshIdentity: string;\n        originalRows: WeakMap<DataRow, DataViewQueryRow>;\n    }>) => void;\n    /** 摄取失败：按备忘恢复结果、刷新身份、列映射、主键列、计算令牌与原行登记。 */\n    readonly restoreQueryResult: (baseline: QueryResultIngestBaseline) => void;\n    /** `#ingestingQueryResult = false`。 */\n    readonly finishQueryResultIngest: () => void;\n    readonly withViewQueryDefaults: (params: QueryParams) => QueryParams;\n    readonly withScopeFilter: (params: QueryParams) => QueryParams;\n    /** 对应 crudDelegate.list。 */\n    readonly crudList: (params: QueryParams) => Promise<CrudResult>;\n    /** 对应 crudDelegate.retrieveRecord。 */\n    readonly crudRetrieveRecord: (pk: Record<string, unknown>) => Promise<CrudResult<DataRow>>;\n    /** 对应 getRowById（DataView 内私有）。 */\n    readonly getRowById: (id: string | number) => DataRow | null;\n    readonly syncRetrievedRow: (row: DataRow, options?: RetrieveRecordOptions, fallbackId?: string | number) => void;\n    /** 对应 requestData 公开方法。 */\n    readonly requestData: () => Promise<void>;\n    /** 对应 runRequestData（DataView 内私有转发）。 */\n    readonly runRequestData: () => Promise<number>;\n    /** 读取另一视图（父视图）正在进行的 requestData，用于级联等待；不修改它。 */\n    readonly pendingRequestOf: (view: DataView) => Promise<number> | null;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    /** 视图自身；委托只经它访问公开成员，不读取其私有状态。 */\n    readonly getView: () => DataView;\n    readonly checkDestroyed: () => void;\n    /** 对应 `_isDisposing`。 */\n    readonly isDisposing: () => boolean;\n    /** 对应 `_isDestroyed` 原始标志（不含正在释放）。 */\n    readonly isDestroyedFlag: () => boolean;\n    /** 对应 `#refreshingSavedRowPermissions`。 */\n    readonly isRefreshingSavedRowPermissions: () => boolean;\n    /** 对应 `_dataTable` 原始引用（不经 dataTable 公开 getter）。 */\n    readonly getDataTable: () => DataTable | null;\n    /** 对应 `filterRevision`。 */\n    readonly getFilterRevision: () => number;\n    /** 对应 `currentLoadRequestId`。 */\n    readonly getLoadRequestId: () => number;\n    /** `++currentLoadRequestId`，返回自增后的代次。 */\n    readonly advanceLoadRequestId: () => number;\n    /** `_resultStale = true`。 */\n    readonly markResultStale: () => void;\n    readonly setRequestState: (state: RequestState) => void;\n    readonly emitRequestCompleted: () => void;\n    /** 对应 `_dirtyTrackingDelegate?.hasPendingChanges()`：委托未创建时为 undefined，不为此装配委托。 */\n    readonly hasPendingTrackedChanges: () => boolean | undefined;\n    /** 读取 `#queryExecutor`。 */\n    readonly getQueryExecutor: () => DataViewQueryExecutor | undefined;\n    /** 读取 `#parentResultGuard`。 */\n    readonly getParentResultGuard: () => (() => void) | undefined;\n    /** 写入 `#parentResultGuard`：安装本次结果的守卫，或在摄取失败时恢复原守卫。 */\n    readonly replaceParentResultGuard: (guard: (() => void) | undefined) => void;\n    readonly queryIdentity: () => DataViewQueryIdentity;\n    readonly createRequestSupersededResult: () => CrudResult;\n    readonly logDebug: (message: string) => void;\n    readonly logError: (message: string) => void;\n    readonly shouldApplyStaticLocalFilter: () => boolean;\n    readonly syncStaticLocalFilterRows: () => void;\n    readonly mergeRemoteFilters: (cascade: DataViewFilterTree | undefined, user: DataViewFilterTree | undefined) => DataViewFilterTree | undefined;\n    /** 对应 selectionDelegate.applyAutoFirst。 */\n    readonly applyAutoFirst: () => void;\n    /** 对应 cascadeDelegate.applyInputs。 */\n    readonly applyCascadeInputs: () => boolean;\n    readonly applyComputedColumns: (rows: DataRow[]) => void;\n    readonly rebuildColumnMap: () => void;\n    readonly ensurePrimaryKeyColumn: () => void;\n    /** `#queryResult = undefined`：父视图无选中行时的空结果路径。 */\n    readonly clearQueryResult: () => void;\n    /** 捕获 `#queryResult` 等四个字段的当前值，供摄取失败时恢复。 */\n    readonly captureQueryResultBaseline: () => QueryResultIngestBaseline;\n    /** 依次接纳结果、刷新身份、列映射、主键列、计算令牌与原行登记，并标记摄取中。 */\n    readonly installQueryResult: (input: Readonly<{\n        context: DataViewQueryResult;\n        refreshIdentity: string;\n        originalRows: WeakMap<DataRow, DataViewQueryRow>;\n    }>) => void;\n    /** 摄取失败：按备忘恢复结果、刷新身份、列映射、主键列、计算令牌与原行登记。 */\n    readonly restoreQueryResult: (baseline: QueryResultIngestBaseline) => void;\n    /** `#ingestingQueryResult = false`。 */\n    readonly finishQueryResultIngest: () => void;\n    readonly withViewQueryDefaults: (params: QueryParams) => QueryParams;\n    readonly withScopeFilter: (params: QueryParams) => QueryParams;\n    /** 对应 crudDelegate.list。 */\n    readonly crudList: (params: QueryParams) => Promise<CrudResult>;\n    /** 对应 crudDelegate.retrieveRecord。 */\n    readonly crudRetrieveRecord: (pk: Record<string, unknown>) => Promise<CrudResult<DataRow>>;\n    /** 对应 getRowById（DataView 内私有）。 */\n    readonly getRowById: (id: string | number) => DataRow | null;\n    readonly syncRetrievedRow: (row: DataRow, options?: RetrieveRecordOptions, fallbackId?: string | number) => void;\n    /** 对应 requestData 公开方法。 */\n    readonly requestData: () => Promise<void>;\n    /** 对应 runRequestData（DataView 内私有转发）。 */\n    readonly runRequestData: () => Promise<number>;\n    /** 读取另一视图（父视图）正在进行的 requestData，用于级联等待；不修改它。 */\n    readonly pendingRequestOf: (view: DataView) => Promise<number> | null;\n}>",
+            "typeText": "Readonly<{\n    /** 视图自身；委托只经它访问公开成员，不读取其私有状态。 */\n    readonly getView: () => DataView;\n    readonly checkDestroyed: () => void;\n    /** 对应 `_isDisposing`。 */\n    readonly isDisposing: () => boolean;\n    /** 对应 `_isDestroyed` 原始标志（不含正在释放）。 */\n    readonly isDestroyedFlag: () => boolean;\n    /** 对应 `#refreshingSavedRowPermissions`。 */\n    readonly isRefreshingSavedRowPermissions: () => boolean;\n    /** 对应 `_dataTable` 原始引用（不经 dataTable 公开 getter）。 */\n    readonly getDataTable: () => DataTable | null;\n    /** 对应 `filterRevision`。 */\n    readonly getFilterRevision: () => number;\n    /** 对应 `currentLoadRequestId`。 */\n    readonly getLoadRequestId: () => number;\n    /** `++currentLoadRequestId`，返回自增后的代次。 */\n    readonly advanceLoadRequestId: () => number;\n    /** `_resultStale = true`。 */\n    readonly markResultStale: () => void;\n    readonly setRequestState: (state: RequestState) => void;\n    readonly emitRequestCompleted: () => void;\n    /** 对应 `_dirtyTrackingDelegate?.hasPendingChanges()`：委托未创建时为 undefined，不为此装配委托。 */\n    readonly hasPendingTrackedChanges: () => boolean | undefined;\n    /** 读取 `#queryExecutor`。 */\n    readonly getQueryExecutor: () => DataViewQueryExecutor | undefined;\n    /** 读取 `#parentResultGuard`。 */\n    readonly getParentResultGuard: () => (() => void) | undefined;\n    /** 写入 `#parentResultGuard`：安装本次结果的守卫，或在摄取失败时恢复原守卫。 */\n    readonly replaceParentResultGuard: (guard: (() => void) | undefined) => void;\n    readonly queryIdentity: () => DataViewQueryIdentity;\n    readonly createRequestSupersededResult: <T = unknown>() => CrudResult<T>;\n    readonly logDebug: (message: string) => void;\n    readonly logError: (message: string) => void;\n    readonly emitConfigChanged: () => void;\n    readonly shouldApplyStaticLocalFilter: () => boolean;\n    readonly shouldApplySynchronousLocalFilter: () => boolean;\n    readonly syncStaticLocalFilterRows: () => void;\n    readonly isSameFilterExpression: (left: DataViewFilterTree | undefined, right: DataViewFilterTree | undefined) => boolean;\n    readonly filterCascadeRows: (filter: DataViewFilterTree | undefined) => DataRow[];\n    readonly fetchNestedTree: TreeDelegate['fetchNestedTree'];\n    readonly mergeRemoteFilters: (cascade: DataViewFilterTree | undefined, user: DataViewFilterTree | undefined) => DataViewFilterTree | undefined;\n    /** 对应 selectionDelegate.applyAutoFirst。 */\n    readonly applyAutoFirst: () => void;\n    /** 对应 cascadeDelegate.applyInputs。 */\n    readonly applyCascadeInputs: () => boolean;\n    readonly applyComputedColumns: (rows: DataRow[]) => void;\n    readonly rebuildColumnMap: () => void;\n    readonly ensurePrimaryKeyColumn: () => void;\n    /** `#queryResult = undefined`：父视图无选中行时的空结果路径。 */\n    readonly clearQueryResult: () => void;\n    /** 捕获 `#queryResult` 等四个字段的当前值，供摄取失败时恢复。 */\n    readonly captureQueryResultBaseline: () => QueryResultIngestBaseline;\n    /** 依次接纳结果、刷新身份、列映射、主键列、计算令牌与原行登记，并标记摄取中。 */\n    readonly installQueryResult: (input: Readonly<{\n        context: DataViewQueryResult;\n        refreshIdentity: string;\n        originalRows: WeakMap<DataRow, DataViewQueryRow>;\n    }>) => void;\n    /** 摄取失败：按备忘恢复结果、刷新身份、列映射、主键列、计算令牌与原行登记。 */\n    readonly restoreQueryResult: (baseline: QueryResultIngestBaseline) => void;\n    /** `#ingestingQueryResult = false`。 */\n    readonly finishQueryResultIngest: () => void;\n    readonly withViewQueryDefaults: (params: QueryParams) => QueryParams;\n    readonly withScopeFilter: (params: QueryParams) => QueryParams;\n    /** 对应 crudDelegate.list。 */\n    readonly crudList: (params: QueryParams) => Promise<CrudResult>;\n    /** 对应 crudDelegate.retrieveRecord。 */\n    readonly crudRetrieveRecord: (pk: Record<string, unknown>) => Promise<CrudResult<DataRow>>;\n    /** 对应 getRowById（DataView 内私有）。 */\n    readonly getRowById: (id: string | number) => DataRow | null;\n    readonly syncRetrievedRow: (row: DataRow, options?: RetrieveRecordOptions, fallbackId?: string | number) => void;\n    /** 对应 requestData 公开方法。 */\n    readonly requestData: () => Promise<void>;\n    /** 对应 runRequestData（DataView 内私有转发）。 */\n    readonly runRequestData: () => Promise<number>;\n    /** 读取另一视图（父视图）正在进行的 requestData，用于级联等待；不修改它。 */\n    readonly pendingRequestOf: (view: DataView) => Promise<number> | null;\n}>",
             "targetName": "Readonly"
           }
         ],
         "members": {
+          "attributes": [
+            {
+              "name": "fetchNestedTree",
+              "readable": true,
+              "writable": false
+            }
+          ],
           "methods": [
             {
               "name": "getView",
@@ -752,7 +810,14 @@
               "type": {
                 "type": "reference",
                 "name": "CrudResult",
-                "sourcePath": "packages/spark-data/src/types.ts"
+                "sourcePath": "packages/spark-data/src/types.ts",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "T",
+                    "refersToTypeParameter": true
+                  }
+                ]
               }
             },
             {
@@ -788,7 +853,23 @@
               }
             },
             {
+              "name": "emitConfigChanged",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
               "name": "shouldApplyStaticLocalFilter",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "shouldApplySynchronousLocalFilter",
               "parameters": [],
               "type": {
                 "type": "intrinsic",
@@ -801,6 +882,61 @@
               "type": {
                 "type": "intrinsic",
                 "name": "void"
+              }
+            },
+            {
+              "name": "isSameFilterExpression",
+              "parameters": [
+                {
+                  "name": "left",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataViewFilterTree",
+                      "sourcePath": "packages/spark-data/src/query/filter/data-view-filter-contract.ts"
+                    }
+                  }
+                },
+                {
+                  "name": "right",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataViewFilterTree",
+                      "sourcePath": "packages/spark-data/src/query/filter/data-view-filter-contract.ts"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "filterCascadeRows",
+              "parameters": [
+                {
+                  "name": "filter",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataViewFilterTree",
+                      "sourcePath": "packages/spark-data/src/query/filter/data-view-filter-contract.ts"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "array",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataRow",
+                  "sourcePath": "packages/spark-data/src/types.ts"
+                }
               }
             },
             {

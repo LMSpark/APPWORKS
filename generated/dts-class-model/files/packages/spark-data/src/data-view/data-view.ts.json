@@ -2230,7 +2230,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:52:33.510Z",
+  "generatedAt": "2026-12-06T15:42:24.667Z",
   "models": {
     "DataViewSaveNotAppliedError": {
       "name": "DataViewSaveNotAppliedError",
@@ -4151,7 +4151,7 @@
             },
             {
               "name": "loadTreeNested",
-              "jsdoc": "无未保存修改时加载嵌套树；拒绝发生在请求前，不改变原查询状态。",
+              "jsdoc": "无未保存修改时加载嵌套树；原展示变化时拒绝覆盖。",
               "parameters": [
                 {
                   "name": "rootId",

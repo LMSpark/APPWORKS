@@ -336,6 +336,21 @@
         "method.mergeRemoteFilters.return": {
           "$ref": "../../query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterTree"
         },
+        "method.filterCascadeRows.params": {
+          "type": "object",
+          "properties": {
+            "filter": {
+              "$ref": "../../query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterTree"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.filterCascadeRows.return": {
+          "type": "array",
+          "items": {
+            "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+          }
+        },
         "method.filteredLocalRows.params": {
           "type": "object",
           "properties": {
@@ -377,7 +392,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T22:51:41.886Z",
+  "generatedAt": "2026-12-06T15:40:20.092Z",
   "models": {
     "LocalFilterHost": {
       "name": "LocalFilterHost",
@@ -836,6 +851,31 @@
                   "type": "reference",
                   "name": "DataViewFilterTree",
                   "sourcePath": "packages/spark-data/src/query/filter/data-view-filter-contract.ts"
+                }
+              }
+            },
+            {
+              "name": "filterCascadeRows",
+              "jsdoc": "本地级联的输入已经合并；沿表的静态行投影当前视图。",
+              "parameters": [
+                {
+                  "name": "filter",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataViewFilterTree",
+                      "sourcePath": "packages/spark-data/src/query/filter/data-view-filter-contract.ts"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "array",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataRow",
+                  "sourcePath": "packages/spark-data/src/types.ts"
                 }
               }
             },

@@ -7,7 +7,7 @@
     "sourceFile": "packages/spark-data/src/strategies/request/query-load-delegate.ts",
     "packageName": "@spark-appworks/spark-data",
     "modulePath": "strategies/request/query-load-delegate",
-    "jsdoc": "@module @spark-appworks/spark-data:strategies/request/query-load-delegate\n职责：从原查询 owner 或 CRUD 列表接口拉取一页结果，带防重入、请求代次竞态保护与原展示行保护，并组装树模式查询参数。\n边界：无状态；请求代次、结果与父结果守卫归 DataView，经 QueryRequestHost 读取，写入各走一个窄宿主方法。",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/request/query-load-delegate\n职责：编排列表、独立树和本地级联的加载及结果接纳，核对请求代次与原展示行。\n边界：无状态；请求代次、结果与父结果守卫归 DataView，经 QueryRequestHost 读取，写入各走一个窄宿主方法。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "QueryLoadDelegate"
@@ -47,15 +47,29 @@
           "type": "object",
           "title": "Promise<CrudResult>"
         },
-        "method.captureQueryReplacementGuard.params": {
+        "method.loadTreeNested.params": {
           "type": "object",
-          "properties": {},
+          "properties": {
+            "input": {
+              "$ref": "../../node-tree/tree-manager.ts.json#/$defs/FetchNestedInput"
+            }
+          },
           "additionalProperties": false
         },
-        "method.captureQueryReplacementGuard.return": {
+        "method.loadTreeNested.return": {
           "type": "object",
-          "title": "() => void"
+          "title": "Promise<CrudResult<NestedTreeNode[]>>"
         },
+        "method.applyInMemoryCascade.params": {
+          "type": "object",
+          "properties": {
+            "filter": {
+              "$ref": "../../query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterTree"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.applyInMemoryCascade.return": true,
         "method.buildTreeModeParams.params": {
           "type": "object",
           "properties": {
@@ -77,7 +91,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T02:59:29.190Z",
+  "generatedAt": "2026-12-06T15:41:27.981Z",
   "models": {
     "QueryLoadDelegate": {
       "name": "QueryLoadDelegate",
@@ -144,22 +158,59 @@
               }
             },
             {
-              "name": "captureQueryReplacementGuard",
-              "jsdoc": "Request-local proof only; does not create an editable row store or change dirty tracking.",
-              "parameters": [],
-              "type": {
-                "type": "reflection",
-                "declaration": {
-                  "signatures": [
-                    {
-                      "parameters": [],
-                      "type": {
-                        "type": "intrinsic",
-                        "name": "void"
-                      }
-                    }
-                  ]
+              "name": "loadTreeNested",
+              "jsdoc": "独立树接口沿本视图的加载代次和原展示行接纳结果。",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "FetchNestedInput",
+                    "sourcePath": "packages/spark-data/src/node-tree/tree-manager.ts"
+                  }
                 }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "CrudResult",
+                    "sourcePath": "packages/spark-data/src/types.ts",
+                    "typeArguments": [
+                      {
+                        "type": "array",
+                        "elementType": {
+                          "type": "reference",
+                          "name": "NestedTreeNode",
+                          "sourcePath": "packages/spark-data/src/types.ts"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "name": "applyInMemoryCascade",
+              "jsdoc": "本地级联也在原查询范围内接纳结果、定位并发送完成事件。",
+              "parameters": [
+                {
+                  "name": "filter",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataViewFilterTree",
+                      "sourcePath": "packages/spark-data/src/query/filter/data-view-filter-contract.ts"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
               }
             },
             {

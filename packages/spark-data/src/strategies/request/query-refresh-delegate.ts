@@ -9,7 +9,8 @@ import type { DataView } from '../../data-view/data-view'
 import type { DataViewRefreshRequest } from '../../data-view/data-view-query-save-types'
 import { DataViewUnsavedChangesError } from '../../data-view/data-view-unsaved-changes-error'
 import { RequestState } from '../../types'
-import type { DataViewRefreshResult } from '../../types'
+import type { DataViewFilterTree } from '../../query/filter/data-view-filter-contract'
+import type { DataViewRefreshResult, SortExpression } from '../../types'
 import type { QueryRequestHost } from './query-request-host'
 import type { QueryScopeDelegate } from './query-scope-delegate'
 
@@ -37,6 +38,60 @@ export class QueryRefreshDelegate {
   async reloadQuery(): Promise<void> {
     this.prepareQueryReload()
     return this.host.requestData()
+  }
+
+  async setPage(page: number): Promise<void> {
+    const view = this.view
+    view.assertResultReplacementAllowed()
+    view.page = page
+    this.host.emitConfigChanged()
+    if (!this.host.shouldApplySynchronousLocalFilter()) await this.reloadQuery()
+  }
+
+  async setPageSize(pageSize: number): Promise<void> {
+    const view = this.view
+    view.assertResultReplacementAllowed()
+    view.pageSize = pageSize
+    view.page = 1
+    this.host.emitConfigChanged()
+    if (!this.host.shouldApplySynchronousLocalFilter()) await this.reloadQuery()
+  }
+
+  async setSort(sort: SortExpression | undefined): Promise<void> {
+    const view = this.view
+    if (!view.supportsQuerySorting) throw new Error('DATA_VIEW_PARENT_QUERY: 子结果排序须修改父查询计划')
+    view.assertResultReplacementAllowed()
+    if (sort === undefined) delete view.sortExpression
+    else view.sortExpression = sort
+    this.host.emitConfigChanged()
+    if (!this.host.shouldApplySynchronousLocalFilter()) await this.reloadQuery()
+  }
+
+  async setFilter(filter: DataViewFilterTree | undefined): Promise<void> {
+    const view = this.view
+    if (!view.supportsQueryFiltering) throw new Error('DATA_VIEW_PARENT_QUERY: 子结果过滤须修改父查询计划')
+    if (this.host.isSameFilterExpression(view.filterExpression, filter)) return
+    view.filterExpression = filter
+    if (!this.host.shouldApplySynchronousLocalFilter()) await this.reloadQuery()
+  }
+
+  async executeFilter(filter: DataViewFilterTree | undefined, firstPage: boolean): Promise<void> {
+    const view = this.view
+    if (!view.supportsQueryFiltering) throw new Error('DATA_VIEW_PARENT_QUERY: 子结果过滤须修改父查询计划')
+    if (!this.host.isSameFilterExpression(view.filterExpression, filter)) {
+      await view.setFilter(filter)
+      return
+    }
+    if (firstPage && view.page !== 1) {
+      view.assertResultReplacementAllowed()
+      view.page = 1
+      this.host.emitConfigChanged()
+    }
+    if (this.host.shouldApplySynchronousLocalFilter()) {
+      this.host.syncStaticLocalFilterRows()
+      return
+    }
+    await view.refresh()
   }
 
   prepareQueryReload(invalidateCache = false): number {

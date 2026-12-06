@@ -59,6 +59,74 @@
           "type": "object",
           "title": "Promise<void>"
         },
+        "method.setPage.params": {
+          "type": "object",
+          "properties": {
+            "page": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setPage.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.setPageSize.params": {
+          "type": "object",
+          "properties": {
+            "pageSize": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setPageSize.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.setSort.params": {
+          "type": "object",
+          "properties": {
+            "sort": {
+              "$ref": "../../types/view-and-query.ts.json#/$defs/SortExpression"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setSort.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.setFilter.params": {
+          "type": "object",
+          "properties": {
+            "filter": {
+              "$ref": "../../query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterTree"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.setFilter.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.executeFilter.params": {
+          "type": "object",
+          "properties": {
+            "filter": {
+              "$ref": "../../query/filter/data-view-filter-contract.ts.json#/$defs/DataViewFilterTree"
+            },
+            "firstPage": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.executeFilter.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
         "method.prepareQueryReload.params": {
           "type": "object",
           "properties": {
@@ -87,7 +155,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T03:00:24.648Z",
+  "generatedAt": "2026-12-06T15:40:20.093Z",
   "models": {
     "QueryRefreshDelegate": {
       "name": "QueryRefreshDelegate",
@@ -149,6 +217,135 @@
             {
               "name": "reloadQuery",
               "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "setPage",
+              "parameters": [
+                {
+                  "name": "page",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "number"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "setPageSize",
+              "parameters": [
+                {
+                  "name": "pageSize",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "number"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "setSort",
+              "parameters": [
+                {
+                  "name": "sort",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "SortExpression",
+                      "sourcePath": "packages/spark-data/src/types.ts"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "setFilter",
+              "parameters": [
+                {
+                  "name": "filter",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataViewFilterTree",
+                      "sourcePath": "packages/spark-data/src/query/filter/data-view-filter-contract.ts"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "executeFilter",
+              "parameters": [
+                {
+                  "name": "filter",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "DataViewFilterTree",
+                      "sourcePath": "packages/spark-data/src/query/filter/data-view-filter-contract.ts"
+                    }
+                  }
+                },
+                {
+                  "name": "firstPage",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  }
+                }
+              ],
               "type": {
                 "type": "reference",
                 "name": "Promise",

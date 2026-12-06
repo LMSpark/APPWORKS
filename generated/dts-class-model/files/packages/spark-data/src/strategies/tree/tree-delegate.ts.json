@@ -251,6 +251,19 @@
           "additionalProperties": false
         },
         "method.assertTreeManagerCurrent.return": true,
+        "method.fetchNestedTree.params": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "../../node-tree/tree-manager.ts.json#/$defs/FetchNestedInput"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.fetchNestedTree.return": {
+          "type": "object",
+          "title": "Promise<Readonly<{\n        rows: NestedTreeNode[];\n        assertCurrent: () => void;\n    }>>"
+        },
         "method.loadTreeChildren.params": {
           "type": "object",
           "properties": {
@@ -372,7 +385,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T22:54:09.725Z",
+  "generatedAt": "2026-12-06T15:41:07.103Z",
   "models": {
     "TreeDelegateHost": {
       "name": "TreeDelegateHost",
@@ -728,6 +741,36 @@
               "type": {
                 "type": "intrinsic",
                 "name": "void"
+              }
+            },
+            {
+              "name": "fetchNestedTree",
+              "jsdoc": "读取原 TreeManager 的嵌套树，接纳前由查询加载方复核原实例。",
+              "parameters": [
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "FetchNestedInput",
+                    "sourcePath": "packages/spark-data/src/node-tree/tree-manager.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "Readonly",
+                    "typeArguments": [
+                      {
+                        "type": "unknown",
+                        "name": "{\n        rows: NestedTreeNode[];\n        assertCurrent: () => void;\n    }"
+                      }
+                    ]
+                  }
+                ]
               }
             },
             {

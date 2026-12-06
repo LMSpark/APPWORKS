@@ -10,6 +10,7 @@ import type {
   DataViewQueryExecutor, DataViewQueryIdentity, DataViewQueryResult, DataViewQueryRow,
 } from '../../data-view/data-view-query-save-types'
 import type { DataViewFilterTree } from '../../query/filter/data-view-filter-contract'
+import type { TreeDelegate } from '../tree/tree-delegate'
 import type { CrudResult, DataRow, QueryParams, RequestState, RetrieveRecordOptions } from '../../types'
 
 /** 接纳新查询结果之前的状态备忘：仅供摄取失败时原样恢复，委托不读取其中的值。 */
@@ -62,11 +63,16 @@ export type QueryRequestHost = Readonly<{
   /** 写入 `#parentResultGuard`：安装本次结果的守卫，或在摄取失败时恢复原守卫。 */
   readonly replaceParentResultGuard: (guard: (() => void) | undefined) => void
   readonly queryIdentity: () => DataViewQueryIdentity
-  readonly createRequestSupersededResult: () => CrudResult
+  readonly createRequestSupersededResult: <T = unknown>() => CrudResult<T>
   readonly logDebug: (message: string) => void
   readonly logError: (message: string) => void
+  readonly emitConfigChanged: () => void
   readonly shouldApplyStaticLocalFilter: () => boolean
+  readonly shouldApplySynchronousLocalFilter: () => boolean
   readonly syncStaticLocalFilterRows: () => void
+  readonly isSameFilterExpression: (left: DataViewFilterTree | undefined, right: DataViewFilterTree | undefined) => boolean
+  readonly filterCascadeRows: (filter: DataViewFilterTree | undefined) => DataRow[]
+  readonly fetchNestedTree: TreeDelegate['fetchNestedTree']
   readonly mergeRemoteFilters: (cascade: DataViewFilterTree | undefined, user: DataViewFilterTree | undefined) => DataViewFilterTree | undefined
   /** 对应 selectionDelegate.applyAutoFirst。 */
   readonly applyAutoFirst: () => void

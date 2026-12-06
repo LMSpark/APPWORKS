@@ -35,7 +35,6 @@ import type {
   DataViewSourceSnapshot, DataViewSourceAdoptOptions,
   DataViewSourceVersion, DataViewSourceHistoryStatus, DataViewSourceWriteAttemptStatus,
 } from '../query/data-view-source'
-import { DataViewFilterLocal } from '../query/filter/data-view-filter-local'
 import type { DataViewFilterTree } from '../query/filter/data-view-filter-contract'
 import { RequestState } from '../types'
 import type { TreeManager } from '../node-tree/tree-manager'
@@ -82,7 +81,7 @@ import type {
   DataViewQuerySaveValidationInput, DataViewResourceIdentity,
 } from './data-view-query-save-types'
 import {
-  dataRowFromPartial, dataViewRowFromRecord, withoutPermissionWireFields,
+  dataRowFromPartial, withoutPermissionWireFields,
 } from './data-view-rows'
 import type { DataSetSaveResolution } from './data-view-save-resolution'
 import type {
@@ -769,15 +768,9 @@ sortExpression?: SortExpression
   /** 远端数据来源的行是查询结果，不属于配置，序列化时不写出。 */
   private _holdsRemoteRows(): boolean { return this.localFilterDelegate.holdsRemoteRows() }
 
-  private _getAvailableLocalFilterFields(): ReadonlySet<string> { return this.localFilterDelegate.getAvailableLocalFilterFields() }
-
   private _parseFilter(input: unknown): DataViewFilter { return this.localFilterDelegate.parseFilter(input) }
 
   private _validateRemoteFilterFields(tree: DataViewFilterTree): void { this.localFilterDelegate.validateRemoteFilterFields(tree) }
-
-  private _isSameFilterExpression(left: DataViewFilterTree | undefined, right: DataViewFilterTree | undefined): boolean {
-    return this.localFilterDelegate.isSameFilterExpression(left, right)
-  }
 
   private _createRequestSupersededResult<T = unknown>(): CrudResult<T> { return this.localFilterDelegate.createRequestSupersededResult() }
 
@@ -1235,11 +1228,16 @@ treeManager?: TreeManager | undefined
       getParentResultGuard: () => this.#parentResultGuard,
       replaceParentResultGuard: (guard) => { this.#parentResultGuard = guard },
       queryIdentity: () => this.queryIdentity(),
-      createRequestSupersededResult: () => this._createRequestSupersededResult(),
+      createRequestSupersededResult: <T>() => this._createRequestSupersededResult<T>(),
       logDebug: (message) => { this.logger.debug(message) },
       logError: (message) => { this.logger.error(message) },
+      emitConfigChanged: () => this.emitConfigChanged(),
       shouldApplyStaticLocalFilter: () => this._shouldApplyStaticLocalFilter(),
+      shouldApplySynchronousLocalFilter: () => this._shouldApplySynchronousLocalFilter(),
       syncStaticLocalFilterRows: () => this._syncStaticLocalFilterRows(),
+      isSameFilterExpression: (left, right) => this.localFilterDelegate.isSameFilterExpression(left, right),
+      filterCascadeRows: (filter) => this.localFilterDelegate.filterCascadeRows(filter),
+      fetchNestedTree: (input) => this.treeDelegate.fetchNestedTree(input),
       mergeRemoteFilters: (cascade, user) => this._mergeRemoteFilters(cascade, user),
       applyAutoFirst: () => this.selectionDelegate.applyAutoFirst(),
       applyCascadeInputs: () => this.cascadeDelegate.applyInputs(),
@@ -1904,46 +1902,9 @@ protected logger = Logger('DataView')
     return this.requestDelegate.record.retrieveRecordById(id, options)
   }
 
-    /** 无未保存修改时加载嵌套树；拒绝发生在请求前，不改变原查询状态。 */
-async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit?: number): Promise<CrudResult<NestedTreeNode[]>> {
-    this.assertResultReplacementAllowed()
-    if (this.queryConfig.cacheType && this.queryConfig.cacheType !== 'none') {
-      throw new Error('DATA_VIEW_QUERY_CACHE_UNSUPPORTED: 独立树API未接入结果缓存，请使用已支持的视图查询链')
-    }
-    if (this.requestState === RequestState.Loading) return { success: false, message: 'Already loading' }
-
-    const scope = this.requestDelegate.scope
-    const requestId = ++this.currentLoadRequestId
-    const isScopeCurrent = scope.captureQueryScope()
-    this.loadingError = null
-
-    try {
-      this.setRequestState(RequestState.Loading)
-      if (!scope.ownsLoadRequest(requestId, isScopeCurrent)) return this._createRequestSupersededResult()
-      const treeManager: TreeManager = this._ensureTreeManager()
-      const rows = await treeManager.fetchNested({ rootId, limit, depthLimit, treeMode: 'nested' })
-      this.assertTreeManagerCurrent(treeManager)
-
-      if (!scope.ownsLoadRequest(requestId, isScopeCurrent)) {
-        this.logger.debug(`loadTreeNested 请求 ${requestId} 被更新的请求 ${this.currentLoadRequestId} 替代，忽略响应`)
-        return this._createRequestSupersededResult()
-      }
-
-      this.updateFromServer(rows.map(dataViewRowFromRecord))
-      // 确保树形数据的所有子节点计算列已求值，再触发 autoFirst（会级联到子视图）
-      this._applyComputedColumns(this.rows)
-      if (!scope.completeLoadRequest(requestId, isScopeCurrent)) return this._createRequestSupersededResult()
-      return { success: true, data: rows }
-    } catch (error) {
-      if (!scope.ownsLoadRequest(requestId, isScopeCurrent)) {
-        this.logger.debug(`loadTreeNested 请求 ${requestId} 异常被忽略（已被新请求替代）`)
-        return this._createRequestSupersededResult()
-      }
-
-      this.loadingError = toError(error)
-      this.setRequestState(RequestState.Failed)
-      throw error
-    }
+  /** 无未保存修改时加载嵌套树；原展示变化时拒绝覆盖。 */
+  loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit?: number): Promise<CrudResult<NestedTreeNode[]>> {
+    return this.requestDelegate.load.loadTreeNested({rootId, limit, depthLimit})
   }
 
   /**
@@ -1952,10 +1913,6 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    */
   refresh(): Promise<void> {
     return this.requestDelegate.refresh.refresh()
-  }
-
-  private reloadQuery(): Promise<void> {
-    return this.requestDelegate.refresh.reloadQuery()
   }
 
   /** 是否存在等待本视图编辑、提交或查询结束的刷新请求；仅为运行状态，不序列化。 */
@@ -2024,21 +1981,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    * @param filter 已合并所有输入值与视图自身条件的过滤表达式。
    */
   applyInMemoryCascade(filter: DataViewFilterTree | undefined): void {
-    // 从 DataTable.rows 读取全量静态源数据（可在多次父行切换中反复过滤）
-    const srcRows: DataRow[] = this._dataTable?.rows ?? []
-    let filteredRows = srcRows.slice()
-
-    if (filter !== undefined) {
-      const local = new DataViewFilterLocal(this._parseFilter(filter))
-      local.validateFields(this._getAvailableLocalFilterFields())
-      filteredRows = srcRows.filter(row => local.matches(row))
-    }
-
-    const scope = this.requestDelegate.scope
-    const requestId = this.currentLoadRequestId
-    const isScopeCurrent = scope.captureQueryScope()
-    this.updateFromServer(filteredRows)
-    scope.completeLoadRequest(requestId, isScopeCurrent)
+    this.requestDelegate.load.applyInMemoryCascade(filter)
   }
 
   // ─────────────────────────────────────────────
@@ -2579,11 +2522,6 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
   // 树操作（委托给 TreeManager）
   // ─────────────────────────────────────────────
 
-  /** 懒初始化 TreeManager（传入 treeConfig 字段映射 + DataTable 的 api 和 HTTP 客户端） */
-  private _ensureTreeManager(): TreeManager { return this.treeDelegate.ensureTreeManager() }
-
-  private assertTreeManagerCurrent(manager: TreeManager): void { this.treeDelegate.assertTreeManagerCurrent(manager) }
-
   /**
    * 拉取直接子节点并写入缓存（对应 /tree/children）。
    *
@@ -2692,11 +2630,8 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    *
    * @param page 新页码。
    */
-  async setPage(page: number): Promise<void> {
-    this.assertResultReplacementAllowed()
-    this.page = page
-    this.emitConfigChanged()
-    if (!this._shouldApplySynchronousLocalFilter()) await this.reloadQuery()
+  setPage(page: number): Promise<void> {
+    return this.requestDelegate.refresh.setPage(page)
   }
 
   /**
@@ -2704,12 +2639,8 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    *
    * @param pageSize 新每页行数。
    */
-  async setPageSize(pageSize: number): Promise<void> {
-    this.assertResultReplacementAllowed()
-    this.pageSize = pageSize
-    this.page = 1
-    this.emitConfigChanged()
-    if (!this._shouldApplySynchronousLocalFilter()) await this.reloadQuery()
+  setPageSize(pageSize: number): Promise<void> {
+    return this.requestDelegate.refresh.setPageSize(pageSize)
   }
 
   /**
@@ -2717,16 +2648,8 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    *
    * @param sort 新排序表达式；undefined 表示清除排序。
    */
-  async setSort(sort: SortExpression | undefined): Promise<void> {
-    if (!this.supportsQuerySorting) throw new Error('DATA_VIEW_PARENT_QUERY: 子结果排序须修改父查询计划')
-    this.assertResultReplacementAllowed()
-    if (sort === undefined) {
-      delete this.sortExpression
-    } else {
-      this.sortExpression = sort
-    }
-    this.emitConfigChanged()
-    if (!this._shouldApplySynchronousLocalFilter()) await this.reloadQuery()
+  setSort(sort: SortExpression | undefined): Promise<void> {
+    return this.requestDelegate.refresh.setSort(sort)
   }
 
   /**
@@ -2734,11 +2657,8 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    *
    * @param filter 新过滤表达式；undefined 表示清除过滤。
    */
-  async setFilter(filter: DataViewFilterTree | undefined): Promise<void> {
-    if (!this.supportsQueryFiltering) throw new Error('DATA_VIEW_PARENT_QUERY: 子结果过滤须修改父查询计划')
-    if (this._isSameFilterExpression(this.filterExpression, filter)) return
-    this.filterExpression = filter
-    if (!this._shouldApplySynchronousLocalFilter()) await this.reloadQuery()
+  setFilter(filter: DataViewFilterTree | undefined): Promise<void> {
+    return this.requestDelegate.refresh.setFilter(filter)
   }
 
   /**
@@ -2747,26 +2667,8 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    * @param filter 要执行的过滤表达式；undefined 表示清除过滤。
    * @param firstPage 显式查询时从第一页开始；默认沿用当前页。
    */
-  async executeFilter(filter: DataViewFilterTree | undefined, firstPage = false): Promise<void> {
-    if (!this.supportsQueryFiltering) throw new Error('DATA_VIEW_PARENT_QUERY: 子结果过滤须修改父查询计划')
-    const unchanged = this._isSameFilterExpression(this.filterExpression, filter)
-    if (!unchanged) {
-      await this.setFilter(filter)
-      return
-    }
-
-    if (firstPage && this.page !== 1) {
-      this.assertResultReplacementAllowed()
-      this.page = 1
-      this.emitConfigChanged()
-    }
-
-    if (this._shouldApplySynchronousLocalFilter()) {
-      this._syncStaticLocalFilterRows()
-      return
-    }
-
-    await this.refresh()
+  executeFilter(filter: DataViewFilterTree | undefined, firstPage = false): Promise<void> {
+    return this.requestDelegate.refresh.executeFilter(filter, firstPage)
   }
 
   /** 级联委托（setupCascade / teardownCascade） */

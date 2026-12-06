@@ -2,15 +2,15 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 3,
   "module": {
-    "name": "app:services/project/navigation/project-navigation-guard",
-    "sourcePath": "src/services/project/navigation/project-navigation-guard.ts",
-    "sourceFile": "src/services/project/navigation/project-navigation-guard.ts",
+    "name": "app:services/application-entry/application-navigation-guard",
+    "sourcePath": "src/services/application-entry/application-navigation-guard.ts",
+    "sourceFile": "src/services/application-entry/application-navigation-guard.ts",
     "packageName": "app",
-    "modulePath": "services/project/navigation/project-navigation-guard",
-    "jsdoc": "app 的 services/project/navigation/project-navigation-guard 模块。\n导出 DtsTypeDeclarationModel symbol: ProjectNavigationGuard（共 1 个 symbol）。",
-    "jsdocSource": "inferred",
+    "modulePath": "services/application-entry/application-navigation-guard",
+    "jsdoc": "@module app:services/application-entry/application-navigation-guard\n职责：在应用入口核对会话、目标和历史提交，并安排原路由或应用目录的恢复。",
+    "jsdocSource": "leading-jsdoc",
     "symbols": [
-      "ProjectNavigationGuard"
+      "ApplicationNavigationGuard"
     ]
   },
   "$defs": {
@@ -79,10 +79,10 @@
       ],
       "additionalProperties": false
     },
-    "ProjectNavigationGuardOptions": {
+    "ApplicationNavigationGuardOptions": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
-      "title": "ProjectNavigationGuardOptions",
+      "title": "ApplicationNavigationGuardOptions",
       "properties": {
         "router": {
           "$ref": "#/$defs/NavigationRouter"
@@ -124,7 +124,7 @@
           "type": "object",
           "properties": {
             "navigation": {
-              "$ref": "../../../../packages/spark-app/src/navigation/runtime-navigation.ts.json#/$defs/RuntimeNavigation"
+              "$ref": "../../../packages/spark-app/src/navigation/runtime-navigation.ts.json#/$defs/RuntimeNavigation"
             }
           },
           "additionalProperties": false
@@ -143,16 +143,16 @@
         "method.reportRecovery.return": true
       }
     },
-    "ProjectNavigationGuard": {
+    "ApplicationNavigationGuard": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
-      "title": "ProjectNavigationGuard",
+      "title": "ApplicationNavigationGuard",
       "$defs": {
         "constructor.params": {
           "type": "object",
           "properties": {
             "options": {
-              "$ref": "#/$defs/ProjectNavigationGuardOptions"
+              "$ref": "#/$defs/ApplicationNavigationGuardOptions"
             }
           },
           "additionalProperties": false
@@ -249,7 +249,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-05T20:56:21.223Z",
+  "generatedAt": "2026-12-06T16:54:42.679Z",
   "models": {
     "NavigationRouter": {
       "name": "NavigationRouter",
@@ -334,8 +334,8 @@
         }
       }
     },
-    "ProjectNavigationGuardOptions": {
-      "name": "ProjectNavigationGuardOptions",
+    "ApplicationNavigationGuardOptions": {
+      "name": "ApplicationNavigationGuardOptions",
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
@@ -425,20 +425,20 @@
         }
       }
     },
-    "ProjectNavigationGuard": {
-      "name": "ProjectNavigationGuard",
+    "ApplicationNavigationGuard": {
+      "name": "ApplicationNavigationGuard",
       "jsdoc": "",
       "declarationKind": "class",
       "classDecl": {
         "constructorMeta": {
-          "signatureText": "constructor(options: ProjectNavigationGuardOptions)",
+          "signatureText": "constructor(options: ApplicationNavigationGuardOptions)",
           "parameters": [
             {
               "name": "options",
               "type": {
                 "type": "reference",
-                "name": "ProjectNavigationGuardOptions",
-                "sourcePath": "src/services/project/navigation/project-navigation-guard.ts"
+                "name": "ApplicationNavigationGuardOptions",
+                "sourcePath": "src/services/application-entry/application-navigation-guard.ts"
               }
             }
           ]

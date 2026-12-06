@@ -13,7 +13,7 @@ import { loadLowcodeEnterpriseCatalog } from '@/platform-adapters/tenant/enterpr
 import { findLowcodeApplicationById, getDefaultApplicationStatusIssue } from '@/platform-adapters/application-access/lowcode-application-catalog'
 import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath} from '@/platform-adapters/application-access/application-scope'
 import {isCommittedApplicationPage} from '../../platform-adapters/project/project-shell'
-import {captureEnterpriseLandingNavigation, replaceEnterpriseDefaultApplication} from '../project/navigation/project-navigation-guard'
+import {captureEnterpriseLandingNavigation, replaceEnterpriseDefaultApplication} from '../application-entry/application-navigation-guard'
 
 const DEFAULT_APPLICATION = {field: 'ent_config', path: ['defaultApplicationId']} as const
 type DefaultApplicationRecovery =

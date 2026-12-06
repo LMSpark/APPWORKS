@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:services/application-entry/application-history-recovery",
+    "sourcePath": "src/services/application-entry/application-history-recovery.ts",
+    "sourceFile": "src/services/application-entry/application-history-recovery.ts",
+    "packageName": "app",
+    "modulePath": "services/application-entry/application-history-recovery",
+    "jsdoc": "@module app:services/application-entry/application-history-recovery\n职责：等待浏览器返回应用导航实际提交过的历史条目。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-06T16:54:42.680Z",
+  "models": {}
+}

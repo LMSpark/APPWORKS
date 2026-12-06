@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**D／第 01、02 包 · 应用入口归位并复用项目蓝图登记。** 应用切换、历史恢复和离页保护归入应用入口。企业应用管理与维度来源从同一系统页登记组装项目蓝图目标，保留原项目与节点定位。登记缺失即在发起跳转前提示。 [本批验收](../artifacts/.responsibility-layout-implementation/d-application-entry-placement-release/stage-log.md)
+
 **D／第 01、02 包 · 应用导航读取正式已保存蓝图。** 运行导航与设计发布前核验共用已保存节点 DataView。运行入口只读取同项目已保存节点和当前人的授权菜单，编辑覆层由设计工作区使用。视图缺失或无法证明完整结果时，停止后续菜单查询。 [实施与验收](../artifacts/.responsibility-layout-implementation/d-runtime-blueprint-saved-view-release/stage-log.md)
 
 **C／第 02 包 · 蓝图工作区与页面文件归位。** 正式蓝图 DataView、租约、节点模型及命令协作者集中到已有工作区目录。蓝图负责核验租约持有者和操作代次，页面交付负责把核验接入文件 DataView。功能管理、授权导航、项目策划和数据空间设计沿各自原入口使用。 [本批验收](../artifacts/.responsibility-layout-implementation/c-blueprint-workspace-placement-release/stage-log.md)

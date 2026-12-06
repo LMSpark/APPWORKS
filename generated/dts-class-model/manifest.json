@@ -19637,6 +19637,60 @@
         ]
       }
     },
+    "src/services/application-entry/application-blueprint-target.ts": {
+      "file": "files/src/services/application-entry/application-blueprint-target.ts.json",
+      "module": {
+        "name": "app:services/application-entry/application-blueprint-target",
+        "sourcePath": "src/services/application-entry/application-blueprint-target.ts",
+        "sourceFile": "src/services/application-entry/application-blueprint-target.ts",
+        "packageName": "app",
+        "modulePath": "services/application-entry/application-blueprint-target",
+        "jsdoc": "@module app:services/application-entry/application-blueprint-target\n职责：按项目蓝图的系统页登记构造应用入口，保留来源节点的定位参数。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/services/application-entry/application-history-recovery.ts": {
+      "file": "files/src/services/application-entry/application-history-recovery.ts.json",
+      "module": {
+        "name": "app:services/application-entry/application-history-recovery",
+        "sourcePath": "src/services/application-entry/application-history-recovery.ts",
+        "sourceFile": "src/services/application-entry/application-history-recovery.ts",
+        "packageName": "app",
+        "modulePath": "services/application-entry/application-history-recovery",
+        "jsdoc": "@module app:services/application-entry/application-history-recovery\n职责：等待浏览器返回应用导航实际提交过的历史条目。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/services/application-entry/application-navigation-guard.ts": {
+      "file": "files/src/services/application-entry/application-navigation-guard.ts.json",
+      "module": {
+        "name": "app:services/application-entry/application-navigation-guard",
+        "sourcePath": "src/services/application-entry/application-navigation-guard.ts",
+        "sourceFile": "src/services/application-entry/application-navigation-guard.ts",
+        "packageName": "app",
+        "modulePath": "services/application-entry/application-navigation-guard",
+        "jsdoc": "@module app:services/application-entry/application-navigation-guard\n职责：在应用入口核对会话、目标和历史提交，并安排原路由或应用目录的恢复。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "ApplicationNavigationGuard"
+        ]
+      }
+    },
+    "src/services/application-entry/page-unload-protection.ts": {
+      "file": "files/src/services/application-entry/page-unload-protection.ts.json",
+      "module": {
+        "name": "app:services/application-entry/page-unload-protection",
+        "sourcePath": "src/services/application-entry/page-unload-protection.ts",
+        "sourceFile": "src/services/application-entry/page-unload-protection.ts",
+        "packageName": "app",
+        "modulePath": "services/application-entry/page-unload-protection",
+        "jsdoc": "@module app:services/application-entry/page-unload-protection\n职责：浏览器离页前复用当前路由管理器的运行实例检查。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
     "src/services/class-model-artifacts/artifact-urls.ts": {
       "file": "files/src/services/class-model-artifacts/artifact-urls.ts.json",
       "module": {
@@ -19877,60 +19931,6 @@
         "symbols": [
           "BlueprintOwnerRequestScope",
           "BlueprintOwnerSession"
-        ]
-      }
-    },
-    "src/services/project/navigation/application-history-recovery.ts": {
-      "file": "files/src/services/project/navigation/application-history-recovery.ts.json",
-      "module": {
-        "name": "app:services/project/navigation/application-history-recovery",
-        "sourcePath": "src/services/project/navigation/application-history-recovery.ts",
-        "sourceFile": "src/services/project/navigation/application-history-recovery.ts",
-        "packageName": "app",
-        "modulePath": "services/project/navigation/application-history-recovery",
-        "jsdoc": "app 的 services/project/navigation/application-history-recovery 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
-        "jsdocSource": "inferred",
-        "symbols": []
-      }
-    },
-    "src/services/project/navigation/page-unload-protection.ts": {
-      "file": "files/src/services/project/navigation/page-unload-protection.ts.json",
-      "module": {
-        "name": "app:services/project/navigation/page-unload-protection",
-        "sourcePath": "src/services/project/navigation/page-unload-protection.ts",
-        "sourceFile": "src/services/project/navigation/page-unload-protection.ts",
-        "packageName": "app",
-        "modulePath": "services/project/navigation/page-unload-protection",
-        "jsdoc": "@module app:services/project/navigation/page-unload-protection\n职责：浏览器离页前复用当前路由管理器的运行实例检查。",
-        "jsdocSource": "source-file-jsdoc",
-        "symbols": []
-      }
-    },
-    "src/services/project/navigation/project-management-target.ts": {
-      "file": "files/src/services/project/navigation/project-management-target.ts.json",
-      "module": {
-        "name": "app:services/project/navigation/project-management-target",
-        "sourcePath": "src/services/project/navigation/project-management-target.ts",
-        "sourceFile": "src/services/project/navigation/project-management-target.ts",
-        "packageName": "app",
-        "modulePath": "services/project/navigation/project-management-target",
-        "jsdoc": "@module app:services/project/navigation/project-management-target\n职责：项目管理系统页的唯一导航身份及蓝图来源节点路由。\n边界：仅构造路由；应用选择、未保存保护及节点归属由现有路由守卫和目标宿主处理。",
-        "jsdocSource": "source-file-jsdoc",
-        "symbols": []
-      }
-    },
-    "src/services/project/navigation/project-navigation-guard.ts": {
-      "file": "files/src/services/project/navigation/project-navigation-guard.ts.json",
-      "module": {
-        "name": "app:services/project/navigation/project-navigation-guard",
-        "sourcePath": "src/services/project/navigation/project-navigation-guard.ts",
-        "sourceFile": "src/services/project/navigation/project-navigation-guard.ts",
-        "packageName": "app",
-        "modulePath": "services/project/navigation/project-navigation-guard",
-        "jsdoc": "app 的 services/project/navigation/project-navigation-guard 模块。\n导出 DtsTypeDeclarationModel symbol: ProjectNavigationGuard（共 1 个 symbol）。",
-        "jsdocSource": "inferred",
-        "symbols": [
-          "ProjectNavigationGuard"
         ]
       }
     },
@@ -28661,6 +28661,10 @@
       "sourcePath": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "file": "files/src/views/features/application/application-manager/model/application-manager-model.ts.json"
     },
+    "ApplicationNavigationGuard": {
+      "sourcePath": "src/services/application-entry/application-navigation-guard.ts",
+      "file": "files/src/services/application-entry/application-navigation-guard.ts.json"
+    },
     "ApplicationOwnerRelation": {
       "sourcePath": "src/views/features/application/application-manager/model/application-owner-relation.ts",
       "file": "files/src/views/features/application/application-manager/model/application-owner-relation.ts.json"
@@ -34912,10 +34916,6 @@
     "ProjectionSite": {
       "sourcePath": "packages/spark-ai/src/class-model/class-model/declaration/declaration-projection-types.ts",
       "file": "files/packages/spark-ai/src/class-model/class-model/declaration/declaration-projection-types.ts.json"
-    },
-    "ProjectNavigationGuard": {
-      "sourcePath": "src/services/project/navigation/project-navigation-guard.ts",
-      "file": "files/src/services/project/navigation/project-navigation-guard.ts.json"
     },
     "ProjectPageFileWriteCommand": {
       "sourcePath": "packages/spark-project-model/src/project/project-types.ts",

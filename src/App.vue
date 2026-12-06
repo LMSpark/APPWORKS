@@ -122,7 +122,7 @@ AI用途：需要理解应用入口、平台视图或业务服务接线时，用
 </template>
 
 <script setup lang="ts">
-import {protectPageChanges} from '@/services/project/navigation/page-unload-protection'
+import {protectPageChanges} from '@/services/application-entry/page-unload-protection'
 import { computed, onMounted, onUnmounted, provide, reactive, ref, watch, type ComponentPublicInstance } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import * as SparkAppRuntime from '@spark-appworks/spark-app'

@@ -1,3 +1,7 @@
+/**
+ * @module app:services/application-entry/application-navigation-guard
+ * 职责：在应用入口核对会话、目标和历史提交，并安排原路由或应用目录的恢复。
+ */
 import { getDynamicRouter, getNavHomePath, SYSTEM_PAGE_NAVIGATION_ID_QUERY, type RuntimeNavigation } from '@spark-appworks/spark-app'
 import { isNavigationFailure, NavigationFailureType, START_LOCATION, type NavigationFailure, type RouteLocationNormalized, type NavigationGuardReturn, type RouteLocationPathRaw, type RouteLocationRaw, type Router } from 'vue-router'
 import { hasLowcodeSession, lowcodeApi, readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
@@ -17,7 +21,7 @@ import { recoverCommittedHistoryEntry } from './application-history-recovery'
 type NavigationRouter = Pick<Router, 'resolve' | 'options' | 'push' | 'replace' | 'currentRoute' | 'afterEach' | 'onError'>
 type DefaultLandingRouter = Pick<NavigationRouter, 'replace' | 'currentRoute'>
 
-type ProjectNavigationGuardOptions = {
+type ApplicationNavigationGuardOptions = {
   /** 在当前路由注册表解析恢复目标，确认其仍有实际匹配记录。 */
   router: NavigationRouter
   publicPaths: ReadonlySet<string>
@@ -51,7 +55,7 @@ type ProjectSelectionIntent = Readonly<{signal?: AbortSignal; requireAvailableDe
 
 const catalogHome = buildApplicationPath({ projectId: APPLICATION_CATALOG_PROJECT_ID }, '/app-list')
 const defaultHomeIntentQuery = '_defaultHomeIntent'
-const installedGuards = new WeakMap<DefaultLandingRouter, ProjectNavigationGuard>()
+const installedGuards = new WeakMap<DefaultLandingRouter, ApplicationNavigationGuard>()
 type PreparedRuntime = Exclude<Awaited<ReturnType<DynamicRouter['preparePageRuntime']>>, {unavailable: Error}>
 type PreparedDefaultHome = {
   runtime?: PreparedRuntime
@@ -103,7 +107,7 @@ export function pushApplicationBusinessHome(router: NavigationRouter, projectId:
   return guard.navigateBusinessHome({projectId, mode:'push', assertSourceCurrent})
 }
 
-export class ProjectNavigationGuard {
+export class ApplicationNavigationGuard {
   private activeNavigation: AbortController | null = null
   private resolvingNavigation: RouteSubmission | undefined
   private submissionInstalled = false
@@ -117,7 +121,7 @@ export class ProjectNavigationGuard {
   private readonly deniedApplicationRoutes = new WeakSet<RouteLocationNormalized>()
   private readonly prepared = new WeakMap<RouteLocationNormalized, NavigationLocation & { isCurrent: () => boolean }>()
 
-  public constructor(private readonly options: ProjectNavigationGuardOptions) {}
+  public constructor(private readonly options: ApplicationNavigationGuardOptions) {}
 
   /**
    * 在途切换再次提交当前历史条目时，于 Vue Router 的重复判定前用 replace 重入守卫。

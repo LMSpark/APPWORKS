@@ -7,7 +7,7 @@ import { createDynamicRouter } from '../../../../packages/spark-app/src/router/d
 import { setDynamicRouter } from '../../../../packages/spark-app/src/navigation/nav-access'
 import { NAVIGATION_ACTION_REGISTRY_KEY, type NavigationActionRegistry } from '../../../../packages/spark-app/src/navigation/action-registry'
 import { activateLowcodeApplication } from '@/platform-adapters/application-access/lowcode-application-entry'
-import { ProjectNavigationGuard } from '@/services/project/navigation/project-navigation-guard'
+import { ApplicationNavigationGuard } from '@/services/application-entry/application-navigation-guard'
 import type { RuntimeNavigation } from '@spark-appworks/spark-app'
 import App from '@/App.vue'
 import AppList from '@/views/app/AppList.vue'
@@ -232,7 +232,7 @@ afterEach(() => {
 async function mountMixedNavigation(mountShell = true) {
   const { router, dynamic, wrapper } = await mountRealApp(mountShell)
   const reportRecovery = vi.fn()
-  const guard = new ProjectNavigationGuard({
+  const guard = new ApplicationNavigationGuard({
     router,
     reportRecovery,
     publicPaths: new Set(['/login', '/']),

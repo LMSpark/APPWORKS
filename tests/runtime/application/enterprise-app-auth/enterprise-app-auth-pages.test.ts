@@ -14,7 +14,7 @@ import reviewRequests from '../../../../config/pages/application/enterprise-app-
 const confirmBox = vi.hoisted(() => vi.fn<(message: string, title: string) => Promise<string>>())
 const openBusinessHome = vi.hoisted(() => vi.fn())
 let authenticationGeneration = 0
-vi.mock('@/services/project/navigation/project-navigation-guard', () => ({
+vi.mock('@/services/application-entry/application-navigation-guard', () => ({
   pushApplicationBusinessHome: openBusinessHome,
 }))
 vi.mock('element-plus', async importOriginal => {

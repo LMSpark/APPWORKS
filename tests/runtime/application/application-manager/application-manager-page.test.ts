@@ -9,9 +9,9 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import {SystemPageIdentityPool} from '../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
 import {PAGE_SERVICE, RendererButton, RendererTable, Spark, registerAllRenderers, useSparkComponent, type PageServiceCapability} from '@spark-appworks/spark-component'
 import {createDynamicRouter, getNavHomePath, type DynamicRouter, type RuntimeNavigation} from '@spark-appworks/spark-app'
-import {ProjectNavigationGuard} from '@/services/project/navigation/project-navigation-guard'
+import {ApplicationNavigationGuard} from '@/services/application-entry/application-navigation-guard'
 import {buildApplicationRootPath} from '@/platform-adapters/application-access/application-scope'
-import {getVuePageEntry} from '@/registries/vue-page-registry'
+import * as VuePageRegistry from '@/registries/vue-page-registry'
 import * as Fixture from './application-manager.fixture'
 import {pagedata} from '../../page/api-provider/api-provider.fixture'
 import applicationScenario from '../../../../config/pages/application/application-manager/pagedata.json'
@@ -231,7 +231,7 @@ async function pickDatabase(server: string): Promise<void> {
 
 describe('application manager restored with standard components and formal DataViews', () => {
   it('declares the list, form, companion and navigation views with constant owner scope and no cascades', () => {
-    const page = getVuePageEntry(APPLICATION_MANAGER_PATH)
+    const page = VuePageRegistry.getVuePageEntry(APPLICATION_MANAGER_PATH)
     const text = readFileSync('config/pages/application/application-manager/pagedata.json', 'utf8')
     const scenario: {viewCascades: unknown[]; tables: Record<string, {views: Record<string, {commitMode?: string; scopeFilter?: unknown; queryConfig?: {fields?: string[]}}>}>} = JSON.parse(text)
     const views = (table: string) => scenario.tables[table]?.views ?? {}
@@ -1370,6 +1370,32 @@ describe('application manager restored with standard components and formal DataV
     expect(Object.values(router.currentRoute.value.query)).toContain('7AB874097A1E8711A42FD845939A6E05')
     expect(http.saves).toHaveLength(0)
   })
+  it.each(['updated', 'missing'] as const)('takes project management route identity from the system page registration (%s)', async mode => {
+    const {wrapper, router} = await open()
+    const path = '/features/application/application-function-management/ui/application-function-page'
+    const registered = VuePageRegistry.getVuePageEntry(path)
+    if (!registered) throw Error('缺少项目蓝图用例登记')
+
+    const original = router.currentRoute.value.fullPath
+    const updatedId = 'FECE04A1E05A4F9DB0633A1130B2EE06'
+    const getPage = VuePageRegistry.getVuePageEntry
+    vi.spyOn(VuePageRegistry, 'getVuePageEntry').mockImplementation(requested => {
+      if (requested !== path) return getPage(requested)
+      return mode === 'updated' ? {...registered, navigationId: updatedId} : undefined
+    })
+    rowButtonFor(wrapper, 'needle description', '项目管理').click()
+    await settle()
+
+    if (mode === 'updated') {
+      expect(router.currentRoute.value.path).toBe(`/apps/APP-1${path}`)
+      expect(Object.values(router.currentRoute.value.query)).toContain(updatedId)
+    } else {
+      expect(router.currentRoute.value.fullPath).toBe(original)
+      expect(pageUi.showMessage).toHaveBeenCalledWith(expect.stringContaining('项目蓝图缺少正式系统页登记'), 'error')
+    }
+    expect(http.saves).toHaveLength(0)
+  })
+
   it('does not preselect another application when project navigation is cancelled', async () => {
     const {wrapper, router} = await open()
     const original = router.currentRoute.value.fullPath
@@ -1508,7 +1534,7 @@ async function setupEntry(hasSamePath: boolean, hasTargetHome = true) {
   await dynamic.registerRoutes()
   entryState.dynamic = dynamic
   expect(getNavHomePath()).toBe(sourceHome)
-  const guard = new ProjectNavigationGuard({router, publicPaths: new Set(['/login', '/']), publicHomePath: '/',
+  const guard = new ApplicationNavigationGuard({router, publicPaths: new Set(['/login', '/']), publicHomePath: '/',
     isPlatformWorkspacePath: () => false, reportRecovery})
   guard.installRouteSubmission()
   router.beforeEach((to, from) => {

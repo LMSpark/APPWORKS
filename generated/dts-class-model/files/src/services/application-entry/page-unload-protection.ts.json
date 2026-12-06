@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:services/application-entry/page-unload-protection",
+    "sourcePath": "src/services/application-entry/page-unload-protection.ts",
+    "sourceFile": "src/services/application-entry/page-unload-protection.ts",
+    "packageName": "app",
+    "modulePath": "services/application-entry/page-unload-protection",
+    "jsdoc": "@module app:services/application-entry/page-unload-protection\n职责：浏览器离页前复用当前路由管理器的运行实例检查。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-06T16:54:42.323Z",
+  "models": {}
+}

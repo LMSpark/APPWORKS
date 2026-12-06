@@ -12,7 +12,7 @@ import type { LowcodeApplicationSelectionReceipt } from '@/platform-adapters/api
 import { createDynamicRouter, type DynamicRouterOptions } from '../../../../packages/spark-app/src/router/dynamic'
 import type { BusinessHomeCandidate } from '@/platform-adapters/application-access/lowcode-navigation'
 import { setDynamicRouter } from '../../../../packages/spark-app/src/navigation/nav-access'
-import { captureEnterpriseLandingNavigation, ProjectNavigationGuard, pushApplicationBusinessHome, replaceEnterpriseDefaultApplication } from '@/services/project/navigation/project-navigation-guard'
+import { captureEnterpriseLandingNavigation, ApplicationNavigationGuard, pushApplicationBusinessHome, replaceEnterpriseDefaultApplication } from '@/services/application-entry/application-navigation-guard'
 import { activateLowcodeApplication, enterLowcodeApplicationCatalog } from '@/platform-adapters/application-access/lowcode-application-entry'
 
 type GuardPrincipal = { enterpriseName: string; applicationId: string | null }
@@ -97,7 +97,7 @@ async function createGuardRouter(withPlatformNavigation = false, history = creat
   let loadNavigation: () => Promise<RuntimeNavigation> = async () => navigationFor(testState.principal?.applicationId ?? 'homepage')
   let readBusinessHomeCandidates: (tree: RuntimeNavigation) => readonly BusinessHomeCandidate[] = () => []
   const reportRecovery = vi.fn()
-  const guard = new ProjectNavigationGuard({
+  const guard = new ApplicationNavigationGuard({
     router,
     reportRecovery,
     publicPaths: new Set(['/','/login','/about']),
@@ -255,7 +255,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe('ProjectNavigationGuard', () => {
+describe('ApplicationNavigationGuard', () => {
   it('leaves a denied open application using the authorized enterprise directory', async () => {
     const {router, dynamic, setLoadNavigation} = await createGuardRouter(false, createBrowserHistoryFixture(), {formalRefreshRecovery: true})
     await router.push('/apps/APP-A/dashboard')
@@ -1482,7 +1482,7 @@ describe('initial application navigation', () => {
     await dynamic.registerRoutes()
     setDynamicRouter(dynamic)
     const reportRecovery = vi.fn()
-    const guard = new ProjectNavigationGuard({
+    const guard = new ApplicationNavigationGuard({
       router,
       publicPaths: new Set(['/']),
       publicHomePath: '/',

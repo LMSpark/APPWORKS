@@ -11,7 +11,7 @@ import {
 import { setDynamicRouter } from '../../../../packages/spark-app/src/navigation/nav-access'
 import { useTabPages } from '../../../../packages/spark-app/src/navigation/useTabPages'
 import { RendererButton, Spark, SparkPageRenderer, registerAllRenderers } from '@spark-appworks/spark-component'
-import { protectPageChanges } from '@/services/project/navigation/page-unload-protection'
+import { protectPageChanges } from '@/services/application-entry/page-unload-protection'
 import { SparkData } from '@spark-appworks/spark-data'
 
 async function sha256(text: string): Promise<string> {

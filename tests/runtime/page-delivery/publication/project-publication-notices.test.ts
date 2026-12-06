@@ -6,7 +6,7 @@ import {createDynamicRouter, setDynamicRouter} from '@spark-appworks/spark-app'
 import {DataSet,DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import type {LowcodeRealtimeEvent} from '@spark-appworks/spark-ai/agent'
-import {ProjectNavigationGuard} from '@/services/project/navigation/project-navigation-guard'
+import {ApplicationNavigationGuard} from '@/services/application-entry/application-navigation-guard'
 import {preparePublishedContentAuthoringCall} from '@/views/features/application/smart-bid/authoring/ui/entry/content-authoring-target'
 import {preparePublishedSmartBidPageCall} from '@/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call'
 import {createPageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
@@ -139,7 +139,7 @@ async function mountWorld(otherTool=pageId, formalSnapshots=false){
     }
   })
   setDynamicRouter(dynamic)
-  const guard=new ProjectNavigationGuard({router,publicPaths:new Set(),publicHomePath:'/',
+  const guard=new ApplicationNavigationGuard({router,publicPaths:new Set(),publicHomePath:'/',
     isPlatformWorkspacePath:()=>false,reportRecovery:recovery})
   router.beforeEach((to,from)=>guard.resolve(to,from))
   router.beforeResolve(to=>guard.commit(to))

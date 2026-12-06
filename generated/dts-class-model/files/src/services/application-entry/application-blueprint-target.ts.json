@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:services/application-entry/application-blueprint-target",
+    "sourcePath": "src/services/application-entry/application-blueprint-target.ts",
+    "sourceFile": "src/services/application-entry/application-blueprint-target.ts",
+    "packageName": "app",
+    "modulePath": "services/application-entry/application-blueprint-target",
+    "jsdoc": "@module app:services/application-entry/application-blueprint-target\n职责：按项目蓝图的系统页登记构造应用入口，保留来源节点的定位参数。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-06T16:54:42.678Z",
+  "models": {}
+}

@@ -189,7 +189,7 @@ Page05 的验收需要同时覆盖场景、宿主和原件。补齐资料历史�
 
 **当前证据边界**。宿主以 `hasLowcodeSession` 启用平台菜单，系统菜单来自本地登记。个人平台管理授权和部署委派需要正式服务证明。
 
-入口：[main.ts](../../src/main.ts)、[应用 scope](../../src/platform-adapters/application-access/application-scope.ts)、[路由守卫](../../src/services/project/navigation/project-navigation-guard.ts)、[系统菜单登记](../../config/navigation/vue-pages.json)、[Lowcode 应用入口](../../src/platform-adapters/application-access/lowcode-application-entry.ts)、[Lowcode 导航](../../src/platform-adapters/application-access/lowcode-navigation.ts)、[路由合同](platform-application-routing.md)。
+入口：[main.ts](../../src/main.ts)、[应用 scope](../../src/platform-adapters/application-access/application-scope.ts)、[路由守卫](../../src/services/application-entry/application-navigation-guard.ts)、[系统菜单登记](../../config/navigation/vue-pages.json)、[Lowcode 应用入口](../../src/platform-adapters/application-access/lowcode-application-entry.ts)、[Lowcode 导航](../../src/platform-adapters/application-access/lowcode-navigation.ts)、[路由合同](platform-application-routing.md)。
 
 ### 4.3 应用、页面与数据身份
 
@@ -327,7 +327,7 @@ sequenceDiagram
 | 检查位置 | 应确认的事 | 现有入口 |
 | --- | --- | --- |
 | 策划与配置 | 先写业务输入、正式目标、可验输出，再选标准组件和场景视图。对仓内已知的键、组件属性和声明关系，用实际解析器或已有用例验证 | 场景装配用例、ClassModel、`verify:page-thin` 的页面职责规则。当前 `verify:pages-config` 检查特征夹具目录，覆盖范围按脚本认定 |
-| 运行入口 | 核对当前域、正式入口、发布引用及本实例绑定。异步响应只有在原执行上下文仍有效时才能应用 | ProjectNavigationGuard、PageRuntimePool、PageRuntime、场景装配器 |
+| 运行入口 | 核对当前域、正式入口、发布引用及本实例绑定。异步响应只有在原执行上下文仍有效时才能应用 | ApplicationNavigationGuard、PageRuntimePool、PageRuntime、场景装配器 |
 | 正式服务 | 证实指定人在指定域内能查询或提交。写入结束后，用独立实例按正式键重开，核验下游消费 | 正式查询、原 owner 分项回执、必要的服务权威终态及精确回读 |
 
 开发排障优先保留现有错误发生的位置和可公开的定位信息，按需使用应用、节点、实例、场景、视图或提交批次标识。面向使用者的提示说明失败环节和可执行的下一步。原查询凭据及业务数据按原 owner 和授权边界处理。
@@ -361,7 +361,7 @@ sequenceDiagram
 
 每批验收记录使用同一条路径描述“谁在何域 → 进入哪个节点 → 装载何版本与视图 → 原查询及目标 → 分项回执 → 重开结果”。评估是否降低出错时，记录同一组反例中**首个失败点是否正确、失败是否被显示为正常结果、核验是否引发重复派发、已确认项是否能独立回读**。上线前后有可比较样本时，再比较定位到责任层所需时间。
 
-源码与现有用例入口：[报表模型弹窗](../../src/views/features/integration/report/ui/report-model-dialog.vue)、[报表保存](../../src/views/features/integration/report/ui/report-save.ts)、[报表管理用例](../../tests/runtime/application/report/report-management-page.test.ts)、[导航守卫用例](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts)、[发布用例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts)、[场景装配用例](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts)、[保存模式用例](../../packages/spark-data/src/tests/crud/commit-mode.test.ts)。
+源码与现有用例入口：[报表模型弹窗](../../src/views/features/integration/report/ui/report-model-dialog.vue)、[报表保存](../../src/views/features/integration/report/ui/report-save.ts)、[报表管理用例](../../tests/runtime/application/report/report-management-page.test.ts)、[导航守卫用例](../../tests/runtime/auth-nav/navigation/application-navigation-guard.test.ts)、[发布用例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts)、[场景装配用例](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts)、[保存模式用例](../../packages/spark-data/src/tests/crud/commit-mode.test.ts)。
 
 ### 5.4 当前证据边界与待核事项
 

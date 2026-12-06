@@ -6,7 +6,7 @@ import { SYSTEM_PAGE_NAVIGATION_ID_QUERY, type RuntimeNavigation, type RuntimeNa
 import { createDynamicRouter } from '../../../../packages/spark-app/src/router/dynamic'
 import { setDynamicRouter } from '../../../../packages/spark-app/src/navigation/nav-access'
 
-import { ProjectNavigationGuard } from '@/services/project/navigation/project-navigation-guard'
+import { ApplicationNavigationGuard } from '@/services/application-entry/application-navigation-guard'
 import { APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath } from '@/platform-adapters/application-access/application-scope'
 import { DataSet, type DataRow } from '@spark-appworks/spark-data'
 import { loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/lowcode-data-space-runtime'
@@ -596,7 +596,7 @@ describe('lowcode project navigation projection', () => {
     })
     await dynamic.registerRoutes()
     setDynamicRouter(dynamic)
-    const guard = new ProjectNavigationGuard({
+    const guard = new ApplicationNavigationGuard({
       router, reportRecovery: () => undefined,
       publicPaths: new Set(['/login']),
       publicHomePath: '/login',
@@ -647,7 +647,7 @@ describe('lowcode project navigation projection', () => {
     })
     await dynamic.registerRoutes()
     setDynamicRouter(dynamic)
-    const guard = new ProjectNavigationGuard({
+    const guard = new ApplicationNavigationGuard({
       router, reportRecovery: () => undefined,
       publicPaths: new Set(['/login']),
       publicHomePath: '/login',
@@ -709,7 +709,7 @@ describe('lowcode project navigation projection', () => {
     })
     await dynamic.registerRoutes()
     setDynamicRouter(dynamic)
-    const guard = new ProjectNavigationGuard({
+    const guard = new ApplicationNavigationGuard({
       router, reportRecovery: () => undefined,
       publicPaths: new Set(['/login']),
       publicHomePath: '/login',
@@ -747,7 +747,7 @@ describe('lowcode project navigation projection', () => {
     })
     await dynamic.registerRoutes()
     setDynamicRouter(dynamic)
-    const guard = new ProjectNavigationGuard({
+    const guard = new ApplicationNavigationGuard({
       router, reportRecovery: () => undefined,
       publicPaths: new Set(['/login']),
       publicHomePath: '/login',

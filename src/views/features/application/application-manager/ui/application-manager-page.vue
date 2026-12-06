@@ -31,15 +31,15 @@ AI用途：恢复应用管理入口时复用本地正式场景、标准组件与
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
-import {isNavigationFailure, NavigationFailureType, onBeforeRouteLeave, onBeforeRouteUpdate, useRouter} from 'vue-router'
-import {SYSTEM_PAGE_NAVIGATION_ID_QUERY, useSystemPageDirtySource} from '@spark-appworks/spark-app'
+import {isNavigationFailure, NavigationFailureType, onBeforeRouteLeave, onBeforeRouteUpdate, useRouter, type RouteLocationRaw} from 'vue-router'
+import {useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {buildDataViewKey, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {RendererButton, RendererSection, RendererTable, useSparkComponent, type RFilterProps, type RToolbarProps, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {lowcodeApi, readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 import {submitBlueprintDocument} from '@/platform-adapters/resources/application/project-blueprint-document'
-import {buildApplicationPath, buildApplicationRootPath} from '@/platform-adapters/application-access/application-scope'
+import {buildApplicationRootPath} from '@/platform-adapters/application-access/application-scope'
 import {isCommittedApplicationPage} from '@/platform-adapters/project/project-shell'
-import {PROJECT_MANAGEMENT_PATH, PROJECT_MANAGEMENT_NODE_ID} from '@/services/project/navigation/project-management-target'
+import {buildApplicationBlueprintTarget} from '@/services/application-entry/application-blueprint-target'
 import {EnterpriseDefaultApplication} from '@/services/tenant/enterprise-landing'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import type {ApplicationDeletion} from '../model/application-delete-settlement'
@@ -122,7 +122,6 @@ const filter: RFilterProps = {
 }
 type RowGuard = (row: DataRow, view: DataView) => boolean
 type RowButtonOptions = Readonly<{visible?: RowGuard; buttonType?: string; disabled?: boolean}>
-type ApplicationTarget = Readonly<{path: string; query?: Record<string, string>}>
 type RowRenderContext = Readonly<{row?: DataRow | null; dataSource?: DataView | null}>
 const rowButton = (label: string, onClick: (row: DataRow) => unknown, options: RowButtonOptions = {}) =>
   ({type: 'r-button', props: {dataViewKey: viewKey.value, label, link: true, onClick,
@@ -352,15 +351,13 @@ async function recoverDefaultApplication(): Promise<void> {
 }
 
 /** 由正式路由守卫核未保存状态并切换应用，取消导航不会预先更换应用会话。 */
-async function enterApplication(row: DataRow, target?: ApplicationTarget): Promise<boolean> {
+async function enterApplication(row: DataRow, resolveTarget?: (projectId: string) => RouteLocationRaw): Promise<boolean> {
   const source = pageView(), assertCurrent = source.captureReadRow(row, ['rowid'])
   const projectId = readApplicationId(row, source)
   if (!projectId) throw new Error('应用目录缺少可读的应用身份')
   if (!readLowcodePrincipal()) throw new Error('未登录，无法切换应用')
   assertCurrent()
-  const destination = target
-    ? {path:buildApplicationPath({projectId},target.path), ...(target.query ? {query:target.query} : {})}
-    : buildApplicationRootPath({projectId})
+  const destination = resolveTarget?.(projectId) ?? buildApplicationRootPath({projectId})
   const failed = await router.push(destination)
   if (isNavigationFailure(failed, NavigationFailureType.cancelled)) return false
   if (failed) throw new Error('应用页面导航未完成')
@@ -373,7 +370,7 @@ async function openApplication(row: DataRow): Promise<void> {
 }
 async function openProjectManagement(row: DataRow): Promise<void> {
   try {
-    await enterApplication(row, {path: PROJECT_MANAGEMENT_PATH, query: {[SYSTEM_PAGE_NAVIGATION_ID_QUERY]: PROJECT_MANAGEMENT_NODE_ID}})
+    await enterApplication(row, buildApplicationBlueprintTarget)
   } catch (cause) { pageService.showMessage(`进入项目管理失败：${failure(cause)}`, 'error') }
 }
 

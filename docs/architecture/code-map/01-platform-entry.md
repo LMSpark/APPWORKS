@@ -9,7 +9,8 @@
 | `src/main.ts` | 调用 `SparkApp.start`。注入场景装载、工具文件读取、导航回执、页面准备、导航加载和启动认证 |
 | `packages/spark-app/src/app/start.ts` | `createApp` 创建 Vue 应用。`main.ts` 里的 `createApp` 只用于启动失败时的错误页 |
 | `src/platform-adapters/application-access/application-scope.ts` | `resolveExecutionProjectId`：`/apps/{projectId}/` 取路径中的项目；`/platform` 取目录项目 `homepage`；其余路径没有执行项目 |
-| `src/services/project/navigation/project-navigation-guard.ts` | `ProjectNavigationGuard`。`beforeEach` 走 `resolve`，`beforeResolve` 走 `commit` |
+| `src/services/application-entry/application-navigation-guard.ts` | `ApplicationNavigationGuard`。`beforeEach` 走 `resolve`，`beforeResolve` 走 `commit` |
+| `src/services/application-entry/application-blueprint-target.ts` | 应用管理与维度来源共用项目蓝图登记及原项目、节点的目标路由 |
 | `src/platform-adapters/lowcode-runtime.ts` | 传输、平台门面、导航读取、导航回执、工具文件读取、应用激活 |
 | `packages/spark-app/src/router/dynamic.ts` | 登记路由，并把发布回执、文件读取交给 `PageRuntimePool` |
 | `packages/spark-app/src/navigation/useNavigation.ts` | 应用壳调用一次 `useNavigation`，经 provide 注入导航上下文。`useNav` 只消费。它做跳转、区域和动态路由刷新，不定义 DataSet |
@@ -31,7 +32,7 @@
 
 启动时 `SparkApp.start` 先 `registerRoutes()`，再 `bootstrap`。这时 `isAuthenticated` 仍为假，第一次登记只提交登录前导航树。`main.ts` 在 `beforeMount` 里装上守卫之后，认证导航才在第一次跳转时提交。
 
-`ProjectNavigationGuard.resolve` 读目标路径的执行项目。没有执行项目就改去 `/apps/{已选应用或 homepage}`。已选应用或当前导航树的 `projectId` 和目标不一致时，`chooseProject` 再登记：
+`ApplicationNavigationGuard.resolve` 读目标路径的执行项目。没有执行项目就改去 `/apps/{已选应用或 homepage}`。已选应用或当前导航树的 `projectId` 和目标不一致时，`chooseProject` 再登记：
 
 1. `beforeCommit` 先确认意图仍有效，并要求已开页面没有未提交修改。
 2. 目标是 `homepage` 时调用 `enterLowcodeApplicationCatalog`，否则调用 `activateLowcodeApplication`。

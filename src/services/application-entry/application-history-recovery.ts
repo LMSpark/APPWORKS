@@ -1,3 +1,7 @@
+/**
+ * @module app:services/application-entry/application-history-recovery
+ * 职责：等待浏览器返回应用导航实际提交过的历史条目。
+ */
 import type { RouterHistory } from 'vue-router'
 
 const historyRecoveryTimeoutMs = 5_000

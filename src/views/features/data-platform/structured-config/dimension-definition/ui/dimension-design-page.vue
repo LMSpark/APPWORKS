@@ -98,7 +98,7 @@ import DimensionRuleEditor from './dimension-rule-editor.vue'
 import {abandonRuleDeletion, retryRuleDeletionReadback, settleRuleDeletion, stageRuleDeletion, submitRuleDeletion,
   verifyRuleDeletion, type DimensionRuleDeletion} from './dimension-rule-deletion'
 import {CATEGORY_SPECS, DEFINITION_SPECS, FLAG_DISPLAY, YES_NO_DISPLAY, text} from './dimension-field-spec'
-import {buildBlueprintNodeTarget} from '@/services/project/navigation/project-management-target'
+import {buildApplicationBlueprintTarget} from '@/services/application-entry/application-blueprint-target'
 
 const scenarioId = '88A4D51B01702C3856F4632E234BF34B'
 const router = useRouter()
@@ -231,7 +231,7 @@ async function openBlueprintNode(viewKey: string, row: DataRow): Promise<void> {
     const assertCurrent = targetView.captureReadRow(row, ['source_application_id', 'source_node_id'])
     const projectId = row['source_application_id'], nodeId = row['source_node_id']
     if (typeof projectId !== 'string' || typeof nodeId !== 'string') throw new Error('来源应用或节点身份缺失或无效')
-    const target = buildBlueprintNodeTarget(projectId, nodeId)
+    const target = buildApplicationBlueprintTarget(projectId, nodeId)
     assertCurrent()
     const failed = await router.push(target)
     if (failed && session.runtime === owner) message.value = '来源节点导航未完成，当前编辑和数据已保留'

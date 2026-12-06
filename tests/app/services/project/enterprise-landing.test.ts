@@ -68,7 +68,7 @@ const ui = vi.hoisted(() => ({
   showMessage: (message: string, type: 'info' | 'warning' = 'info') => state.messages.push(`${type}:${message}`),
 }))
 const navigationState = vi.hoisted(() => ({revision:0}))
-vi.mock('@/services/project/navigation/project-navigation-guard', () => ({
+vi.mock('@/services/application-entry/application-navigation-guard', () => ({
   captureEnterpriseLandingNavigation: () => {
     const revision = navigationState.revision
     return () => navigationState.revision === revision

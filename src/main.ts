@@ -68,7 +68,7 @@ import {
   parseApplicationPathScope,
   stripApplicationPath,
 } from './platform-adapters/application-access/application-scope'
-import { ProjectNavigationGuard } from './services/project/navigation/project-navigation-guard'
+import { ApplicationNavigationGuard } from './services/application-entry/application-navigation-guard'
 import { LOGIN_STARTUP_NOTICE, restoreEnterpriseSessionAtStartup } from './services/tenant/enterprise-session-startup'
 const {
   SparkApp,
@@ -308,7 +308,7 @@ async function startApp() {
     const publicPaths = getPublicPaths()
     startupLogger.info(`✅ componentMap: ${Object.keys(componentMap).length} 个组件, preAuthNav: ${preAuthNavTree.items.length} 个节点, publicPaths: ${publicPaths.size} 个`)
 
-    let installedNavigationGuard: ProjectNavigationGuard | undefined
+    let installedNavigationGuard: ApplicationNavigationGuard | undefined
 
     // 6. 启动 SPARK 应用
     startupLogger.info('🚀 启动 SPARK 应用...')
@@ -396,7 +396,7 @@ async function startApp() {
         // ── 认证路由守卫（应用路径） ──
         // publicPaths 从 Vue page registry scope='public' 自动派生，消除硬编码
         const navigationUi = buildPageService(router)
-        const navigationGuard = new ProjectNavigationGuard({
+        const navigationGuard = new ApplicationNavigationGuard({
           router,
           reportRecovery: (cause) => navigationUi.showMessage(cause instanceof Error ? cause.message : String(cause), 'error'),
           publicPaths,

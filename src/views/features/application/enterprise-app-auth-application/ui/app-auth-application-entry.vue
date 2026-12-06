@@ -14,7 +14,7 @@ import {isNavigationFailure, NavigationFailureType, useRouter} from 'vue-router'
 import type {DataView} from '@spark-appworks/spark-data'
 import {RendererButton} from '@spark-appworks/spark-component'
 import {isCommittedApplicationPage} from '@/platform-adapters/project/project-shell'
-import {pushApplicationBusinessHome} from '@/services/project/navigation/project-navigation-guard'
+import {pushApplicationBusinessHome} from '@/services/application-entry/application-navigation-guard'
 import {APP_AUTH_SCENARIOS, readAppAuthSession} from '../model/enterprise-app-auth-application-model'
 
 const props = defineProps<{view: DataView; authenticationIsCurrent?: () => boolean}>()

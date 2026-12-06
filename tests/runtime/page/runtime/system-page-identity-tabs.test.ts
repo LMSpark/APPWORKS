@@ -10,7 +10,7 @@ import { SystemPageIdentityResolver } from '../../../../packages/spark-app/src/r
 import { setDynamicRouter } from '../../../../packages/spark-app/src/navigation/nav-access'
 import { NAVIGATION_ACTION_REGISTRY_KEY, type NavigationActionRegistry } from '../../../../packages/spark-app/src/navigation/action-registry'
 import { activateLowcodeApplication } from '@/platform-adapters/application-access/lowcode-application-entry'
-import { ProjectNavigationGuard } from '@/services/project/navigation/project-navigation-guard'
+import { ApplicationNavigationGuard } from '@/services/application-entry/application-navigation-guard'
 import App from '../../../../src/App.vue'
 
 const ThemeConfiguratorModeProbe = defineComponent({
@@ -547,7 +547,7 @@ describe('system page identity pool', () => {
     await flushPromises()
     const assertClean = vi.spyOn(dynamic, 'assertPageRuntimesClean').mockImplementation(() => { throw new Error('dirty cfg page') })
     const resetNative = vi.spyOn(dynamic, 'resetSystemPageInstances')
-    const guard = new ProjectNavigationGuard({
+    const guard = new ApplicationNavigationGuard({
       router,
       publicPaths: new Set(['/login', '/']),
       publicHomePath: '/',

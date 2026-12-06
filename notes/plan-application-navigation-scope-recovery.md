@@ -6,7 +6,7 @@
 
 ## 当前实现与反例
 
-1. `ProjectNavigationGuard` 在进入前校验待办编辑，通过平台正式目录和导航根读取提交目标应用。平台签发的 receipt 约束会话、应用与选择意图的当前性。
+1. `ApplicationNavigationGuard` 在进入前校验待办编辑，通过平台正式目录和导航根读取提交目标应用。平台签发的 receipt 约束会话、应用与选择意图的当前性。
 2. 守卫在目标应用已经持久化后，释放原系统页实例和配置页运行时，再异步刷新导航。已有探针在目标导航读取环节注入异常，证明原地址和旧导航仍属来源应用而请求头已切到目标。生产 `main.ts` 同时传入 `preAuthNavTree`。按当前 `DynamicRouter` 分支，最新刷新失败会提交公开树并清理原应用路由，之后才抛出原错误。两种路由注册条件都要覆盖。 [失败探针](archive/ledger/ledger-history-part-02.md#dimension-source-scope-20261125)
 3. 应用选择的 store 已有执行域代次。重新选择来源应用即便回到同一应用 ID，也应重新查询并装配 PageRuntime，不能恢复旧数据、旧权限或旧写入凭据。
 4. 目录按钮、顶栏、跨应用页签和企业默认应用先走 `App.vue` 注入的 `switchAndReload()`，再执行真正的路由导航。该流程在刷新失败时判断壳自己的 `projectSwitchIntent`，随后可重新选择来源。直接路由守卫使用另一个控制器。隔离环境用实际壳、守卫、导航同步与带公开树的动态路由复现两例。经壳选择 B 并等待刷新时，直接路由已稳定提交 C，B 的迟到失败仍把选择序列变为 B、C、A、C。直接进入 B 且刷新失败时，A 的地址仍在，匹配记录由一条变为零，装配导航清空，正式请求作用域仍指向 B。 [运行证据](archive/ledger/ledger-history-part-01.md#application-navigation-entry-ownership-20261125)
@@ -14,7 +14,7 @@
 
 ## 第一阶段 统一运行中的应用切换
 
-由 `ProjectNavigationGuard` 统一接收前进、后退、直接跳转及壳层动作。进入应用首页的动作使用现有 `/apps/{projectId}` 路径构造器。守卫在同一应用的正式导航提交后确定首页，验证首页归属并保留导航声明的身份参数。指定页面的动作保留原 URL、query 和 hash。原入口有权限要求时仍经过相同的后端导航与数据查询。
+由 `ApplicationNavigationGuard` 统一接收前进、后退、直接跳转及壳层动作。进入应用首页的动作使用现有 `/apps/{projectId}` 路径构造器。守卫在同一应用的正式导航提交后确定首页，验证首页归属并保留导航声明的身份参数。指定页面的动作保留原 URL、query 和 hash。原入口有权限要求时仍经过相同的后端导航与数据查询。
 
 切换前捕获来源路由、正式应用执行域和已提交导航身份。提交前失败且来源路由、当前应用及已装配导航仍一致时，保留原实例和错误。若被取代的切换已经选择另一个应用，最新切换即使在取得目标回执前失败，也由最新意图承担恢复。恢复来源应用时重新读取正式目录、导航根和授权导航，恢复来源平台或企业目录时走无应用执行域。任一读取迟到后都要复核当前登录、意图及已取得的选择回执。来源失效或无法安全重匹配时，回到企业目录的正式注册入口。后发切换、退出或重登使旧流程结束，旧流程的错误不能触发另一轮应用选择。
 
@@ -24,11 +24,11 @@
 
 | 文件 | 职责及拟改内容 |
 | --- | --- |
-| `src/services/project/navigation/project-navigation-guard.ts`、`src/main.ts` | 接收 Vue Router 的 `to`、`from`。选择或恢复只使用原有平台 receipt。应用根通过已验证归属的导航首页落位，指定目标保留原输入。失败恢复使用当前意图，保留原始失败原因。 |
+| `src/services/application-entry/application-navigation-guard.ts`、`src/main.ts` | 接收 Vue Router 的 `to`、`from`。选择或恢复只使用原有平台 receipt。应用根通过已验证归属的导航首页落位，指定目标保留原输入。失败恢复使用当前意图，保留原始失败原因。 |
 | `packages/spark-app/src/router/dynamic.ts` | 为受控应用切换提供只登记路由的刷新选项，保留现有普通刷新默认行为及过期加载处理。核对公开方法变化、包类型及 ClassModel 生成影响。 |
 | `src/App.vue`、`src/layout/AppTabBar.vue`、`src/views/app/AppList.vue` | 壳动作、页签和目录按钮提交导航意图，统一使用已提交路由更新应用壳。目录按最终应用和可用首页确认成功。移除本身没有后续用途的壳切换、恢复计数及注入入口。 |
 | `src/services/project/project-shell.ts`、`src/services/project/enterprise-landing.ts`、`src/views/platform/LoginView.vue` | 保留授权导航同步和蓝图工作区职责。默认应用读取继续按正式目录，进入目标交给同一路由，核最终位置。登录落点的异常处理不覆盖更新的导航。 |
-| `tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts`、`tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts` | 覆盖生产公开树回退、实际路由提交、原实例失效与新实例加载、目录兜底、并发意图和会话代次。普通刷新保留晚注册重匹配。 |
+| `tests/runtime/auth-nav/navigation/application-navigation-guard.test.ts`、`tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts` | 覆盖生产公开树回退、实际路由提交、原实例失效与新实例加载、目录兜底、并发意图和会话代次。普通刷新保留晚注册重匹配。 |
 | `tests/runtime/auth-nav/navigation/lowcode-runtime-navigation.test.ts` | 同步守卫入参，用真实平台适配及 DataView 的用例核对切域、旧实例释放和目标导航读取。 |
 | `tests/app/services/project/application-switch.test.ts`、`tests/app/services/project/enterprise-landing.test.ts`、`tests/runtime/page/runtime/system-page-identity-tabs.test.ts` | 使用真实壳入口或真实组件消费者，验证目录、页签、顶栏及企业默认应用均经同一守卫，保留脏页保护、准确状态提示和最新导航优先。 |
 | `tests/runtime/application/application-manager/application-manager-page.test.ts`、`tests/app/views/platform/login-view.test.ts` | 移除已淘汰的注入夹具，核对目录按钮进入和登录后默认应用导航。 |
@@ -84,7 +84,7 @@
 
 启动隔离反例已验证目标选择失败和首次导航失败。两例仍显示目标地址，仅能打开启动错误页。选择失败时实际执行域仍为来源应用。首次导航失败时实际执行域已切到目标。两例均未读取目录。接续候选以公开树初次注册路由，安装正常守卫后用浏览器原地址发起首次导航。仅初始状态没有已提交应用导航时，目标选择失败也允许装配正式无应用目录。目录有已登记页面才提交；失败到目录时保留初始 `redirectedFrom` 与原错误。合法直链按原 `path/query/hash` 装配；登录后按现有入口处理恢复。 [启动反例](archive/ledger/ledger-history-part-01.md#application-navigation-entry-ownership-20261125)
 
-`main.ts` 删除守卫前的应用预选择和手动改历史路径，保留真实应用和公开页的运行装配。`DynamicRouter` 对尚未导航的合成 `START_LOCATION` 跳过当前页重匹配，对已正常提交的页面保留迟注册重匹配。`ProjectNavigationGuard` 仅在首次启动且没有已装配应用时处理前置选择失败，目录读取失败则保留错误。启动接线已随 `0a02ae27a` 进入远端，后续浏览器历史修订随 `736f6dcce` 进入远端。原轮次的真实启动器隔离五项及联合根门禁已通过。本轮复验应用选择、原路由及动态登记的三套共 77 项通过。部署版仍须按唯一台账验证正式导航、执行域和独立重开。失败后的原地址保留在本次路由重定向中。未登录先走公开入口，登录沿企业落地合同。 [回归证据](archive/ledger/ledger-history-part-01.md#application-navigation-entry-ownership-20261125)
+`main.ts` 删除守卫前的应用预选择和手动改历史路径，保留真实应用和公开页的运行装配。`DynamicRouter` 对尚未导航的合成 `START_LOCATION` 跳过当前页重匹配，对已正常提交的页面保留迟注册重匹配。`ApplicationNavigationGuard` 仅在首次启动且没有已装配应用时处理前置选择失败，目录读取失败则保留错误。启动接线已随 `0a02ae27a` 进入远端，后续浏览器历史修订随 `736f6dcce` 进入远端。原轮次的真实启动器隔离五项及联合根门禁已通过。本轮复验应用选择、原路由及动态登记的三套共 77 项通过。部署版仍须按唯一台账验证正式导航、执行域和独立重开。失败后的原地址保留在本次路由重定向中。未登录先走公开入口，登录沿企业落地合同。 [回归证据](archive/ledger/ledger-history-part-01.md#application-navigation-entry-ownership-20261125)
 
 ### 2026-12-06 应用切换的实际浏览器复验
 

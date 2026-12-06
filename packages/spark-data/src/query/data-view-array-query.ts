@@ -4,7 +4,7 @@
  * 边界：调用方负责来源读取与执行域；本类不授予数据库写权限、不保存原定义。
  * AI用途：正式数组来源复用过滤表达式、视图分页排序、绑定和选中，不在页面另写查询。
  */
-import type {DataView} from '../data-view'
+import type {DataView} from '../data-view/data-view'
 import type {DataColumn, DataRow, QueryParams} from '../types'
 import {DataViewLocalQuery} from './data-view-local-query'
 

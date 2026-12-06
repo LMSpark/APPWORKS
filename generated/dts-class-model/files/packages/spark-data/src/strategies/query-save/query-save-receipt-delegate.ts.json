@@ -35,7 +35,7 @@
           "type": "object",
           "properties": {
             "command": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveAcceptance"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveAcceptance"
             }
           },
           "additionalProperties": false
@@ -45,7 +45,7 @@
           "type": "object",
           "properties": {
             "command": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveAcceptance"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveAcceptance"
             }
           },
           "additionalProperties": false
@@ -56,7 +56,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T23:35:48.608Z",
+  "generatedAt": "2026-12-06T12:52:33.556Z",
   "models": {
     "QuerySaveReceiptDelegate": {
       "name": "QuerySaveReceiptDelegate",
@@ -94,7 +94,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQuerySaveAcceptance",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   }
                 }
               ],
@@ -111,7 +111,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQuerySaveAcceptance",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   }
                 }
               ],

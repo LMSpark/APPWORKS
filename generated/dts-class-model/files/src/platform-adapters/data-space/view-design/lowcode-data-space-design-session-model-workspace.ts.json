@@ -23,7 +23,7 @@
           "type": "string"
         },
         "metadataDataSet": {
-          "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "options": {
           "$ref": "lowcode-data-space-view-design-types.ts.json#/$defs/ViewDesignOptions"
@@ -196,7 +196,7 @@
             "views": {
               "type": "array",
               "items": {
-                "$ref": "../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+                "$ref": "../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
               }
             }
           },
@@ -228,7 +228,7 @@
             "views": {
               "type": "array",
               "items": {
-                "$ref": "../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+                "$ref": "../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
               }
             }
           },
@@ -289,7 +289,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T16:25:28.676Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "DesignSessionModelWorkspaceHost": {
       "name": "DesignSessionModelWorkspaceHost",

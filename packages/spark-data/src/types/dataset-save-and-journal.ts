@@ -1,4 +1,4 @@
-import type { DataView } from '../data-view'
+import type { DataView } from '../data-view/data-view'
 import type { HttpEndpoint, TableResourceType } from './column-and-table'
 import type { CrudResult, DataViewRefreshResult } from './view-and-query'
 

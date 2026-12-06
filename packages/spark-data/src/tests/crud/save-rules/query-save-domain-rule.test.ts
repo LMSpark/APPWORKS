@@ -1,7 +1,7 @@
 import {describe,it,expect,vi} from 'vitest'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {DataSet} from '../../../dataset'
-import {DataView} from '../../../data-view'
+import {DataSet} from '../../../dataset/dataset'
+import {DataView} from '../../../data-view/data-view'
 import type {DataTableQuerySaveRule,DataTableQuerySaveRuleGroup,DataTableQuerySaveReferences,DataTableQueryReferenceChange} from '../../../data-table'
 import type {DataRow} from '../../../types'
 async function fixture(options:Readonly<{layoutType?:string;declaredPk?:boolean;omitted?:string;undefinedChanges?:'clear';newRowsNeedAdd?:boolean}>={}){

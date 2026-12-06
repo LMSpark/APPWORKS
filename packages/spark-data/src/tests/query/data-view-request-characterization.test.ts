@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it} from 'vitest'
-import {captureDataViewReadbackScope, type DataView} from '../../data-view'
+import {captureDataViewReadbackScope, type DataView} from '../../data-view/data-view'
 import {RequestState} from '../../types'
 import type {DataViewFilterTree} from '../../query/filter/data-view-filter-contract'
 import type {SortExpression} from '../../types'

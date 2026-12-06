@@ -6,7 +6,7 @@
 
 import type { DataRow, ViewChangeHandlers } from '../../types'
 import { RequestState } from '../../types'
-import type { DataView } from '../../data-view'
+import type { DataView } from '../../data-view/data-view'
 import type { DataSetSubscriptionHost } from './dataset-subscription-host'
 
 /** onAnyViewChange 的一次活跃订阅：处理器与每个视图的清理函数。 */

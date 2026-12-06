@@ -9,12 +9,12 @@ import type {
   CrudResult, DataSetSaveChangesOptions, DataSetSaveChangesResult, DataSetSaveJournal, DataSetSaveJournalPhase,
   DataSetSaveJournalView, DataSetSaveRecoverableAction,
 } from '../../types'
-import { captureDataViewSaveIntent, captureDataViewPendingDraft, type DataView } from '../../data-view'
+import { captureDataViewSaveIntent, captureDataViewPendingDraft, type DataView } from '../../data-view/data-view'
 import type {
   DataSetSaveExecution, DataSetSaveJournalRecord, DataSetSaveJournalViewRecord,
-} from '../../dataset-save-journal-types'
-import { DataSetSavePreflightError } from '../../dataset-save-journal-types'
-import { confirmedSaveRowCount } from '../../dataset-save-journal-support'
+} from '../../dataset/dataset-save-journal-types'
+import { DataSetSavePreflightError } from '../../dataset/dataset-save-journal-types'
+import { confirmedSaveRowCount } from '../../dataset/dataset-save-journal-support'
 import type { DataSetSaveHost } from './dataset-save-host'
 import type { DataSetSaveScopeDelegate } from './dataset-save-scope-delegate'
 import type { DataSetSaveState } from './dataset-save-state'

@@ -29,18 +29,18 @@
       "title": "DatabaseCatalogDesignSavePendingInput",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "fieldView": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "objectView": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "extraViews": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+            "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
           }
         }
       },
@@ -51,7 +51,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-28T15:58:33.164Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "DatabaseCatalogFieldViewId": {
       "name": "DatabaseCatalogFieldViewId",

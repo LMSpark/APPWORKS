@@ -97,7 +97,7 @@
           "additionalProperties": false
         },
         "method.dataSpaceCatalog.return": {
-          "$ref": "../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "method.clearPendingRoot.params": {
           "type": "object",
@@ -223,7 +223,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T06:38:25.199Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "SelectedNodeSaveProgress": {
       "name": "SelectedNodeSaveProgress",

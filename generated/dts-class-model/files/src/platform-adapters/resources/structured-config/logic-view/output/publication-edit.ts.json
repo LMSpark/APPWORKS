@@ -20,7 +20,7 @@
       "title": "Input",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "viewId": {
           "type": "string"
@@ -107,7 +107,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.197Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "Input": {
       "name": "Input",

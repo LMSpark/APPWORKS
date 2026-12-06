@@ -1,6 +1,6 @@
 import { isRecord } from '@spark-appworks/spark-utils'
 import { DataMember, resolveDataViewMember } from '../../core/data-view-key'
-import type { DataSet } from '../../dataset'
+import type { DataSet } from '../../dataset/dataset'
 import { RequestState, type DataViewFieldCascade } from '../../types'
 
 type ValueSource = Pick<DataViewFieldCascade['parents'][number], 'tableName' | 'viewId' | 'field'>

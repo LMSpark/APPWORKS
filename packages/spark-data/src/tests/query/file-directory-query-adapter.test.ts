@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest'
-import {DataSet} from '../../dataset'
+import {DataSet} from '../../dataset/dataset'
 import type {DataColumn, DataViewFieldProjection} from '../../types'
 import {bindFileDirectoryQueryAdapter, type BindFileDirectoryQueryAdapterOptions, type FileResourceTarget} from '../../query/file-resource-adapter'
 

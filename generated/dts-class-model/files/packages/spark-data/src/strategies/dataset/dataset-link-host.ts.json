@@ -25,7 +25,7 @@
           "additionalProperties": false
         },
         "method.getDataSet.return": {
-          "$ref": "../../dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../dataset/dataset.ts.json#/$defs/DataSet"
         },
         "method.assertNotDestroyed.params": {
           "type": "object",
@@ -105,7 +105,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T01:15:25.002Z",
+  "generatedAt": "2026-12-06T12:52:33.550Z",
   "models": {
     "DataSetLinkHost": {
       "name": "DataSetLinkHost",
@@ -129,7 +129,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataSet",
-                "sourcePath": "packages/spark-data/src/dataset.ts"
+                "sourcePath": "packages/spark-data/src/dataset/dataset.ts"
               }
             },
             {

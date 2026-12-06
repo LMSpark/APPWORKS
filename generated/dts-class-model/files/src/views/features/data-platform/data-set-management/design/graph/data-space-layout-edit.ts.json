@@ -88,13 +88,13 @@
       "title": "DataSpaceLayoutEdit",
       "properties": {
         "nodes": {
-          "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "edges": {
-          "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "rebuildEdges": {
-          "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "rebuild": {
           "$ref": "#/$defs/RebuildPreview"
@@ -398,7 +398,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T13:42:11.148Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "DataSpaceLayoutPosition": {
       "name": "DataSpaceLayoutPosition",

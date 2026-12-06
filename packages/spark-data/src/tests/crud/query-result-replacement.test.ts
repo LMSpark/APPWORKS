@@ -1,6 +1,6 @@
 import {afterEach,describe,expect,it} from 'vitest'
-import {DataSet} from '../../dataset'
-import type {DataView} from '../../data-view'
+import {DataSet} from '../../dataset/dataset'
+import type {DataView} from '../../data-view/data-view'
 
 const dataSets:DataSet[]=[]
 afterEach(()=>dataSets.splice(0).forEach(dataSet=>dataSet.destroy()))

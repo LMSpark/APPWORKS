@@ -163,7 +163,7 @@
               "type": "null"
             },
             {
-              "$ref": "../../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             }
           ]
         },
@@ -222,7 +222,7 @@
       "title": "DataViewSavePermissionInput",
       "properties": {
         "view": {
-          "$ref": "../../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "ids": {
           "type": "array",
@@ -250,7 +250,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-23T18:45:48.650Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "PickActionTextInput": {
       "name": "PickActionTextInput",

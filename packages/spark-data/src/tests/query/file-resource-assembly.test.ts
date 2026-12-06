@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest'
-import {DataSet} from '../../dataset'
+import {DataSet} from '../../dataset/dataset'
 import {bindFileResourceAdapter, getOrCreateFileResourceView} from '../../query/file-resource-adapter'
 
 function setup() {

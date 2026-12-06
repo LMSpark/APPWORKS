@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest'
-import {DataSet} from '../../dataset'
-import {DataView} from '../../data-view'
+import {DataSet} from '../../dataset/dataset'
+import {DataView} from '../../data-view/data-view'
 import {RequestState} from '../../types'
 import type {DataViewSourceHistoryStatus} from '../../query/data-view-source'
 

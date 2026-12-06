@@ -20,10 +20,10 @@
       "title": "Options",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "runtime": {
-          "$ref": "../../../../../packages/spark-data/src/query/formal-owner/runtime-api.ts.json#/$defs/DataSpaceRuntimeApi"
+          "$ref": "../../../../../packages/spark-data/src/query/formal-owner/request/runtime-api.ts.json#/$defs/DataSpaceRuntimeApi"
         },
         "client": {
           "type": "object",
@@ -58,10 +58,10 @@
       "title": "CodeInitializationWorkspace",
       "properties": {
         "inputs": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "view": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "date": {
           "$ref": "initialization-date.ts.json#/$defs/InitializationDate"
@@ -129,7 +129,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-29T00:49:59.976Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "Options": {
       "name": "Options",

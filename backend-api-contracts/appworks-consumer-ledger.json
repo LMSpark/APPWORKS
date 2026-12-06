@@ -270,13 +270,13 @@
     },
     {
       "expression": "/api/DataOperation/BatchTableOperateRequestByCRUD",
-      "sourceFile": "packages/spark-data/src/query/formal-owner/request-config.ts",
+      "sourceFile": "packages/spark-data/src/query/formal-owner/request/request-config.ts",
       "sourceLine": 15,
       "scope": "tooling"
     },
     {
       "expression": "/api/DataOperation/GetData",
-      "sourceFile": "packages/spark-data/src/query/formal-owner/request-config.ts",
+      "sourceFile": "packages/spark-data/src/query/formal-owner/request/request-config.ts",
       "sourceLine": 25,
       "scope": "tooling"
     },

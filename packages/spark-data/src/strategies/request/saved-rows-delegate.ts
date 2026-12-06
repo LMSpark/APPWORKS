@@ -4,9 +4,9 @@
  * 边界：无状态；查询结果、原行登记与“正在回读新增行权限”标志归 DataView，只经 SavedRowsHost 读取，写入各走一个窄宿主方法。
  */
 
-import type { DataView } from '../../data-view'
-import { dataViewRowFromRecord } from '../../data-view-rows'
-import type { DataViewQueryExecutor, DataViewQueryIdentity, DataViewQueryResult, DataViewQueryRow } from '../../data-view-query-save-types'
+import type { DataView } from '../../data-view/data-view'
+import { dataViewRowFromRecord } from '../../data-view/data-view-rows'
+import type { DataViewQueryExecutor, DataViewQueryIdentity, DataViewQueryResult, DataViewQueryRow } from '../../data-view/data-view-query-save-types'
 import { DataViewQuery } from '../../query/data-view-query'
 import type { DataViewFilter } from '../../query/filter/data-view-filter'
 import type { DataViewFilterTree } from '../../query/filter/data-view-filter-contract'

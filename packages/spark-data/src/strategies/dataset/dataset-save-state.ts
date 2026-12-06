@@ -4,7 +4,7 @@
  * 边界：只维护状态，不判断批次是否可取消、放弃或续办；字段为真私有，仅经下列窄方法读写。
  */
 
-import type { DataSetSaveCompletionRegistration, DataSetSaveJournalRecord } from '../../dataset-save-journal-types'
+import type { DataSetSaveCompletionRegistration, DataSetSaveJournalRecord } from '../../dataset/dataset-save-journal-types'
 
 /** DataSet 保存状态对象；日志指针、在途计数与派发所有权只能经显式方法改写。 */
 export class DataSetSaveState {

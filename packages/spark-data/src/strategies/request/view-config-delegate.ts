@@ -4,8 +4,8 @@
  * 边界：无状态；查询 owner 与常驻范围过滤快照归 DataView，只经 ViewConfigHost 读取，写入常驻范围仅此一个窄方法。
  */
 
-import type { DataView } from '../../data-view'
-import type { DataViewQueryExecutor } from '../../data-view-query-save-types'
+import type { DataView } from '../../data-view/data-view'
+import type { DataViewQueryExecutor } from '../../data-view/data-view-query-save-types'
 import { DataViewQuery } from '../../query/data-view-query'
 import type { DataViewFilter } from '../../query/filter/data-view-filter'
 import type { DataViewFilterTree } from '../../query/filter/data-view-filter-contract'

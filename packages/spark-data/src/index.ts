@@ -24,10 +24,10 @@ export { SparkData } from './spark-data'
 
 // ===== 核心类（框架层必要直接引用）=====
 
-export { DataSet, DataSetSavePreflightError } from './dataset'
+export { DataSet, DataSetSavePreflightError } from './dataset/dataset'
 export { DataTable, type DataTableQuerySaveRule, type DataTableQuerySaveRuleGroup, type DataTableQuerySaveRuleInput, type DataTableQueryReferenceChange, type DataTableQuerySaveReferences } from './data-table'
 export { DataView, DataViewSaveNotAppliedError, type DataViewNewRowIdentity, type DataViewChildRowInput,
-  type DataViewSaveResolution, type DataSetSaveResolution } from './data-view'
+  type DataViewSaveResolution, type DataSetSaveResolution } from './data-view/data-view'
 export type {DataViewSourceHistoryStatus, DataViewSourceHistoryAttempt, DataViewSourceVersion, DataViewSourceWriteAttemptStatus} from './query/data-view-source'
 export {bindFileDirectoryQueryAdapter, bindFileResourceAdapter, createFileResourceAdapterExecutor, getOrCreateFileResourceView,isFileResourceReadbackConfirmed,listDetachedFileResourceDeletionTargets,listPendingFileResourceHistoryTargets,verifyDetachedFileResourceDeletion} from './query/file-resource-adapter'
 export type {BindFileDirectoryQueryAdapterOptions, BindFileResourceAdapterOptions, FileResourceHistoryAttempt, FileResourceSnapshot, FileResourceTarget, FileResourceTransport} from './query/file-resource-adapter'
@@ -51,42 +51,42 @@ export type {
   DataSpaceWireQueryOptions,
   DataSpaceWireQueryRequest,
 } from './query/formal-table-contract'
-export { DataSpaceRowPermission } from './query/formal-owner/row-permission'
-export type { DataSpaceFieldAccess, DataSpaceMissingAuthPolicy } from './query/formal-owner/row-permission'
-export { snapshotDataSpaceSaveActionOrder } from './query/formal-owner/save-order'
-export type { DataSpaceSaveAction } from './query/formal-owner/save-order'
-export { assertDataSpaceSaveSuccess, readDataSpaceSaveReceipt } from './query/formal-owner/save-result'
-export type { DataSpaceSavePlan, DataSpaceSaveReceipt } from './query/formal-owner/save-result'
-export { collectDataSpaceQueryPages, requireDataSpaceQueryPage } from './query/formal-owner/pagination'
-export { failDataSpaceMutationWithoutEffect, requireDataSpaceMutationInput } from './query/formal-owner/save-guard'
-export { parseDataSpaceValueFunction, parseOptionalDataSpaceValueFunction } from './query/formal-owner/value-function'
-export { encodeDataSpaceQueryTree } from './query/formal-owner/query-tree'
-export { captureDataSpaceViewQuery, encodeDataSpaceQueryOptions } from './query/formal-owner/query-options'
-export { DataSpaceQueryTable } from './query/formal-owner/query-table'
-export { DataSpaceRequestConfig } from './query/formal-owner/request-config'
-export { DataSpaceQueryContext } from './query/formal-owner/query-context'
-export { DataSpaceQueryNested } from './query/formal-owner/query-nested'
-export { DataSpaceApiError, DataSpaceRequest, DataSpaceSaveUnconfirmedError } from './query/formal-owner/request'
-export { DataSpaceQueryResource } from './query/formal-owner/query-resource'
-export { DataSpaceQueryCache } from './query/formal-owner/query-cache'
-export type { DataSpaceModelBindingOptions, DataSpaceModelReadAdapter } from './query/formal-owner/model-binding'
-export { DataSpaceModelCommandNotDispatchedError } from './query/formal-owner/model-command-error'
-export { DataSpaceSourceInput } from './query/formal-owner/source-input'
-export { DataSpaceQueryAggregation } from './query/formal-owner/query-aggregation'
-export { DataSpaceQueryGraph } from './query/formal-owner/query-graph'
-export { DataSpaceRuntimeApi } from './query/formal-owner/runtime-api'
+export { DataSpaceRowPermission } from './query/formal-owner/model/row-permission'
+export type { DataSpaceFieldAccess, DataSpaceMissingAuthPolicy } from './query/formal-owner/model/row-permission'
+export { snapshotDataSpaceSaveActionOrder } from './query/formal-owner/save/save-order'
+export type { DataSpaceSaveAction } from './query/formal-owner/save/save-order'
+export { assertDataSpaceSaveSuccess, readDataSpaceSaveReceipt } from './query/formal-owner/save/save-result'
+export type { DataSpaceSavePlan, DataSpaceSaveReceipt } from './query/formal-owner/save/save-result'
+export { collectDataSpaceQueryPages, requireDataSpaceQueryPage } from './query/formal-owner/query/pagination'
+export { failDataSpaceMutationWithoutEffect, requireDataSpaceMutationInput } from './query/formal-owner/save/save-guard'
+export { parseDataSpaceValueFunction, parseOptionalDataSpaceValueFunction } from './query/formal-owner/query/value-function'
+export { encodeDataSpaceQueryTree } from './query/formal-owner/query/query-tree'
+export { captureDataSpaceViewQuery, encodeDataSpaceQueryOptions } from './query/formal-owner/query/query-options'
+export { DataSpaceQueryTable } from './query/formal-owner/query/query-table'
+export { DataSpaceRequestConfig } from './query/formal-owner/request/request-config'
+export { DataSpaceQueryContext } from './query/formal-owner/query/query-context'
+export { DataSpaceQueryNested } from './query/formal-owner/query/query-nested'
+export { DataSpaceApiError, DataSpaceRequest, DataSpaceSaveUnconfirmedError } from './query/formal-owner/request/request'
+export { DataSpaceQueryResource } from './query/formal-owner/query/query-resource'
+export { DataSpaceQueryCache } from './query/formal-owner/query/query-cache'
+export type { DataSpaceModelBindingOptions, DataSpaceModelReadAdapter } from './query/formal-owner/model/model-binding'
+export { DataSpaceModelCommandNotDispatchedError } from './query/formal-owner/model/model-command-error'
+export { DataSpaceSourceInput } from './query/formal-owner/request/source-input'
+export { DataSpaceQueryAggregation } from './query/formal-owner/query/query-aggregation'
+export { DataSpaceQueryGraph } from './query/formal-owner/query/query-graph'
+export { DataSpaceRuntimeApi } from './query/formal-owner/request/runtime-api'
 export {
   createFormalFieldProjection,
   resolveFormalFields,
   resolveFormalNewRowFields,
   resolveFormalOutputFields,
   resolveFormalTableResource,
-} from './query/formal-owner/formal-model'
+} from './query/formal-owner/model/formal-model'
 export type {
   FormalModelDescriptor,
   FormalModelField,
   DataSpaceSourceInputBinding,
-} from './query/formal-owner/formal-model'
+} from './query/formal-owner/model/formal-model'
 export { DataViewArrayQuery } from './query/data-view-array-query'
 export { sortDataRowsByExpression } from './query/sort-expression'
 export { DataViewLocalQuery } from './query/data-view-local-query'
@@ -131,7 +131,7 @@ export type { DataFieldMemberEdit, DataFieldMemberFormat, DataFieldMemberPath, D
 export type { FieldRenderState, PermissionActionContext } from './script-types'
 
 export { TreeManager } from './node-tree/tree-manager'
-export { DataSetCrudTool } from './dataset-crud-tool'
+export { DataSetCrudTool } from './dataset/dataset-crud-tool'
 export { DataSetCommandAttempt } from './data-set-command/data-set-command-attempt'
 export { DataViewFieldCascadeDefinition } from './strategies/cascade/field-cascade-definition'
 export { DataViewSelectionValue } from './strategies/selection/data-view-selection-value'
@@ -217,7 +217,7 @@ export {
   getDataSetSnapshot,
   listDataSetSnapshots,
   resolveDataSetHistoryKey,
-} from './dataset-history'
+} from './dataset/dataset-history'
 export type {
   DataSetCommitSnapshotOptions,
   DataSetHistorySnapshot,
@@ -225,7 +225,7 @@ export type {
   DataSetHistoryScope,
   DataSetSnapshotSelector,
   DataSetHistoryStorageAdapter,
-} from './dataset-history'
+} from './dataset/dataset-history'
 
 // ===== DataViewKey / DataMember 统一解析 =====
 

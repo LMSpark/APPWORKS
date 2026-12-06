@@ -23,7 +23,7 @@
       "title": "PdfInspectionExecutionInput",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "configId": {
           "type": "string"
@@ -327,7 +327,7 @@
       "title": "RecoverPdfInspectionInput",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "requestId": true,
         "resolveUrl": {
@@ -346,7 +346,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T04:53:11.045Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "PdfInspectionExecutionInput": {
       "name": "PdfInspectionExecutionInput",

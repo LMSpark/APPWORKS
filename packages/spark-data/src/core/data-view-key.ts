@@ -17,7 +17,7 @@
  */
 
 import { deepClone, isRecord } from '@spark-appworks/spark-utils'
-import type { DataView } from '../data-view'
+import type { DataView } from '../data-view/data-view'
 import { isDataRow } from './data-row-guards'
 import type {
   AggregateResultRow,

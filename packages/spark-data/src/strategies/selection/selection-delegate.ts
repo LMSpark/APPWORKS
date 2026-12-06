@@ -8,7 +8,7 @@
 import { Logger } from '@spark-appworks/spark-utils'
 import { isDataRow } from '../../core/data-row-guards'
 import type { DataRow } from '../../types'
-import type { DataView } from '../../data-view'
+import type { DataView } from '../../data-view/data-view'
 import { pruneInvalidSelections } from '../../core/utils'
 import { DataViewSelectionValue } from './data-view-selection-value'
 

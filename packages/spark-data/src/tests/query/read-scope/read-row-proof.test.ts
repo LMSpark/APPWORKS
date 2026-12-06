@@ -1,5 +1,5 @@
 import {afterEach,expect,it} from 'vitest'
-import {DataSet} from '../../../dataset'
+import {DataSet} from '../../../dataset/dataset'
 const sets:DataSet[]=[]
 afterEach(()=>sets.splice(0).forEach(ds=>ds.destroy()))
 async function fixture(value:unknown=0,assertIdentity:()=>void=()=>undefined,empty=false){

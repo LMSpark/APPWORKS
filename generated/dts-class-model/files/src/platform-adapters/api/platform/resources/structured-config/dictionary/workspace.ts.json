@@ -20,7 +20,7 @@
       "title": "DictionaryWorkspaceInput",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "dictionaryId": {
           "type": "string"
@@ -51,10 +51,10 @@
       "title": "DictionaryWorkspace",
       "properties": {
         "definition": {
-          "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "entries": {
-          "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "pending": {
           "type": "boolean"
@@ -228,7 +228,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-25T10:25:32.419Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "DictionaryWorkspaceInput": {
       "name": "DictionaryWorkspaceInput",

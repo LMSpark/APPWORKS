@@ -110,7 +110,7 @@
             "views": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+                "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
               }
             }
           },
@@ -135,7 +135,7 @@
             "type": "object",
             "properties": {
               "view": {
-                "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+                "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
               },
               "ids": {
                 "type": "array",
@@ -162,7 +162,7 @@
       "title": "FieldRemoveHost",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "targetId": {
           "type": "string"
@@ -182,11 +182,11 @@
         "views": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+            "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
           }
         },
         "source": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "sourceContext": {
           "type": "string"
@@ -221,7 +221,7 @@
       "title": "FieldRemoveHostInput",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "targetId": {
           "type": "string"
@@ -336,7 +336,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T06:57:55.679Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "FieldRemoveStatus": {
       "name": "FieldRemoveStatus",

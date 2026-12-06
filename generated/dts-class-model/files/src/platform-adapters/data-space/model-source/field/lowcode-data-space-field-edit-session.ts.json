@@ -33,7 +33,7 @@
       "title": "FieldEditSessionInput",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "targetId": {
           "type": "string"
@@ -84,7 +84,7 @@
         "method.readDefinition.return": {
           "anyOf": [
             {
-              "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             {
               "$ref": "../../../../../packages/spark-project-model/src/scenario/scenario-view-config.ts.json#/$defs/ScenarioViewConfig"
@@ -183,7 +183,7 @@
       "title": "FieldEditSession",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "targetId": {
           "type": "string"
@@ -887,7 +887,7 @@
               "type": "object",
               "properties": {
                 "dataSet": {
-                  "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+                  "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
                 },
                 "targetId": {
                   "type": "string"
@@ -907,7 +907,7 @@
           "additionalProperties": false
         },
         "method.stagePrimaryKey.return": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "method.prepareSave.params": {
           "type": "object",
@@ -988,7 +988,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T06:57:55.676Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "FieldEditStatus": {
       "name": "FieldEditStatus",

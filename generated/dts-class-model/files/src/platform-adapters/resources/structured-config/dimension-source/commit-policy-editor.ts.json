@@ -21,7 +21,7 @@
       "title": "DimensionSourceCommitPolicyEditorInput",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "target": {
           "$ref": "view-support.ts.json#/$defs/DimensionSourceTarget"
@@ -48,22 +48,22 @@
       "title": "DimensionSourceCommitPolicyEditor",
       "properties": {
         "policies": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "fields": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "draft": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "facts": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "models": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "sourceFields": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "unknown": {
           "type": "boolean"
@@ -183,7 +183,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.087Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "DimensionSourceCommitPolicyEditorInput": {
       "name": "DimensionSourceCommitPolicyEditorInput",

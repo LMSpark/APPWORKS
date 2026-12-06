@@ -40,7 +40,7 @@
           ]
         },
         "dataSource": {
-          "$ref": "../../../../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "dataViewKey": {
           "type": "string"
@@ -191,7 +191,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:31.602Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "RListProps": {
       "name": "RListProps",

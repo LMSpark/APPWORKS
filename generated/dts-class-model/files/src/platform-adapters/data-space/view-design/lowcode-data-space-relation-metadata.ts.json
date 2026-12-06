@@ -27,7 +27,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             "resource": {
               "$ref": "../../../../packages/spark-project-model/src/scenario/scenario-definition-resource.ts.json#/$defs/ScenarioDefinitionResource"
@@ -97,7 +97,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T06:57:55.686Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "LowcodeDataSpaceRelationMetadata": {
       "name": "LowcodeDataSpaceRelationMetadata",

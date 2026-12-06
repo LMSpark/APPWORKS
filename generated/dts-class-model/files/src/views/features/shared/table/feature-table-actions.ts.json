@@ -42,7 +42,7 @@
           "additionalProperties": false
         },
         "method.readback.return": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         }
       }
     },
@@ -62,7 +62,7 @@
       "title": "FeatureTableToolbarInput",
       "properties": {
         "view": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "order": {
           "type": "array",
@@ -98,7 +98,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T21:59:01.263Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "FeatureTableActionOptions": {
       "name": "FeatureTableActionOptions",

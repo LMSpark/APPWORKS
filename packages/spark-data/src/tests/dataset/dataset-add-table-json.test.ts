@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest'
-import {DataSet} from '../../dataset'
+import {DataSet} from '../../dataset/dataset'
 import {RequestState, type TableMetadata} from '../../types'
 
 const candidate:TableMetadata={tableName:'Choices',resourceType:'database-table',resourceId:'DB',

@@ -26,7 +26,7 @@
               "type": "object",
               "properties": {
                 "view": {
-                  "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+                  "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
                 },
                 "assertCurrent": {
                   "type": "object",
@@ -152,7 +152,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.733Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "LogicViewNodeCommands": {
       "name": "LogicViewNodeCommands",

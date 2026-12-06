@@ -26,7 +26,7 @@
           "type": "number"
         },
         "definitionView": {
-          "$ref": "../../../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "definitionKey": {
           "anyOf": [
@@ -94,7 +94,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-23T08:02:15.288Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "DataSpaceBindingEditorProps": {
       "name": "DataSpaceBindingEditorProps",

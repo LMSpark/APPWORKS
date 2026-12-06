@@ -4,7 +4,7 @@
  * 边界：不读取存储、不复制业务行或授权、不发第二套请求。
  * AI用途：具名子视图沿原查询owner消费父行的正式子集合。
  */
-import type {DataView} from '../data-view'
+import type {DataView} from '../data-view/data-view'
 import {DataViewCascadeValueBinding} from '../strategies/cascade/cascade-value-binding'
 import type {DataViewFieldProjection, QueryParams, ViewMetadata} from '../types'
 import {RequestState} from '../types'

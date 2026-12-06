@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DataSet } from '../dataset'
+import { DataSet } from '../dataset/dataset'
 import { buildRuntimeDataSetPlan, buildRuntimeDataSetPlanText, compileRuntimeDataSetPlan, parseRuntimeDataSetPlanFile, stableRuntimeDataSetPlanText } from '../index'
 
 function planText(emptyValueMode: 'emptyResult' | 'omit' | 'asNull' = 'emptyResult') {

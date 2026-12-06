@@ -32,7 +32,7 @@
       "title": "Target",
       "properties": {
         "view": {
-          "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "ids": {
           "type": "array",
@@ -57,12 +57,12 @@
       "title": "DeleteCommand",
       "properties": {
         "rule": {
-          "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "children": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+            "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
           }
         },
         "id": {
@@ -85,7 +85,7 @@
           "$ref": "#/$defs/Id"
         },
         "dataSet": {
-          "$ref": "../../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "targets": {
           "type": "array",
@@ -125,7 +125,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-29T07:07:46.959Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "Id": {
       "name": "Id",

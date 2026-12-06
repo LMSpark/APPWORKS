@@ -499,7 +499,7 @@
         "method.getScenarioDefinitions.return": {
           "anyOf": [
             {
-              "$ref": "../../../spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             {
               "type": "null"
@@ -829,7 +829,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T06:27:31.547Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "ScenarioViewVersionAttempt": {
       "name": "ScenarioViewVersionAttempt",

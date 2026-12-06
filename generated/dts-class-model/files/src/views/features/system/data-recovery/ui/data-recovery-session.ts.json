@@ -21,13 +21,13 @@
       "title": "DataRecoveryOwners",
       "properties": {
         "table": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "database": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "application": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         }
       },
       "required": [
@@ -43,10 +43,10 @@
       "title": "DataRecoverySessionInput",
       "properties": {
         "target": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "source": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "owners": {
           "$ref": "#/$defs/DataRecoveryOwners"
@@ -266,7 +266,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-30T14:52:16.085Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "DataRecoveryOwners": {
       "name": "DataRecoveryOwners",

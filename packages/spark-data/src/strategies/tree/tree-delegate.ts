@@ -6,7 +6,7 @@
 
 import { DataTreeField } from '../../core/tree-field'
 import { TreeManager } from '../../node-tree/tree-manager'
-import { dataViewRowFromRecord } from '../../data-view-rows'
+import { dataViewRowFromRecord } from '../../data-view/data-view-rows'
 import type { DataTable } from '../../data-table'
 import type {
   DataRow, FlatTreeNode, NestedTreeSearchResult, TreeConfig, TreeFieldSelector, TreePath,

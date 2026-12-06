@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {DataSet} from '../../../dataset'
+import {DataSet} from '../../../dataset/dataset'
 import {DataViewFilter} from '../../../query/filter/data-view-filter'
 
 function fixture(formal = false) {

@@ -152,7 +152,7 @@
       "title": "Staged",
       "properties": {
         "view": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "id": {
           "type": "string"
@@ -280,7 +280,7 @@
             "type": "object",
             "properties": {
               "view": {
-                "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+                "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
               },
               "ids": {
                 "type": "array",
@@ -306,7 +306,7 @@
             "type": "object",
             "properties": {
               "view": {
-                "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+                "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
               },
               "ids": {
                 "type": "array",
@@ -395,13 +395,13 @@
       "title": "ModelCreateHost",
       "properties": {
         "models": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "fieldSource": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "fields": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "fieldContext": {
           "type": "string"
@@ -410,7 +410,7 @@
           "type": "string"
         },
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "targetId": {
           "type": "string"
@@ -446,7 +446,7 @@
       "title": "ModelCreateHostInput",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "targetId": {
           "type": "string"
@@ -501,7 +501,7 @@
                   "type": "string"
                 },
                 "fields": {
-                  "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+                  "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
                 }
               },
               "required": [
@@ -608,7 +608,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.599Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "ModelCreateSources": {
       "name": "ModelCreateSources",

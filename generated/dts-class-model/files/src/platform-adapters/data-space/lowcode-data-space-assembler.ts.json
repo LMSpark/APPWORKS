@@ -51,7 +51,7 @@
         "fields": {
           "type": "array",
           "items": {
-            "$ref": "../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/FormalModelField"
+            "$ref": "../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/FormalModelField"
           }
         },
         "raw": {
@@ -62,7 +62,7 @@
         "sourceInputBindings": {
           "type": "array",
           "items": {
-            "$ref": "../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/DataSpaceSourceInputBinding"
+            "$ref": "../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/DataSpaceSourceInputBinding"
           }
         }
       },
@@ -270,7 +270,7 @@
       "title": "LowcodeDataSpaceAssembly",
       "properties": {
         "dataSet": {
-          "$ref": "../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "diagnostics": {
           "type": "array",
@@ -294,7 +294,7 @@
           "type": "object",
           "properties": {
             "runtime": {
-              "$ref": "../../../packages/spark-data/src/query/formal-owner/runtime-api.ts.json#/$defs/DataSpaceRuntimeApi"
+              "$ref": "../../../packages/spark-data/src/query/formal-owner/request/runtime-api.ts.json#/$defs/DataSpaceRuntimeApi"
             },
             "http": {
               "$ref": "../../../packages/spark-utils/src/http/HttpClientBase.ts.json#/$defs/HttpClientBase"
@@ -361,7 +361,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T10:46:20.000Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "FormalModel": {
       "name": "FormalModel",

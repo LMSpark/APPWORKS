@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
-import type {DataView} from '../../data-view'
+import type {DataView} from '../../data-view/data-view'
 import type {DataViewFilterTree} from '../../query/filter/data-view-filter-contract'
 import {RequestState} from '../../types'
 import {buildResult, createQueryFixture, type FixtureExecutorExtras, type QueryFixture, type QueryFixtureOptions} from './query-characterization-fixture'

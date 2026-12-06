@@ -18,7 +18,7 @@
       "title": "ChannelAccountWorkspace",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "http": {
           "$ref": "../../../../../packages/spark-utils/src/http/HttpClientBase.ts.json#/$defs/HttpClientBase"
@@ -43,7 +43,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T06:57:55.698Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "ChannelAccountWorkspace": {
       "name": "ChannelAccountWorkspace",

@@ -18,7 +18,7 @@
       "title": "InterfaceOutputResetInput",
       "properties": {
         "outputs": {
-          "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         }
       },
       "additionalProperties": false,
@@ -32,7 +32,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-26T12:00:54.327Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "InterfaceOutputResetInput": {
       "name": "InterfaceOutputResetInput",

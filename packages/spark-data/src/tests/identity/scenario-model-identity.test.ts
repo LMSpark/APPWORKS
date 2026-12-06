@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { DataSet } from '../../dataset'
+import { DataSet } from '../../dataset/dataset'
 import { DataTable } from '../../data-table'
 
 const COLUMNS = [{ name: 'id', type: 'string' as const, label: 'id' }]

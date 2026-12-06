@@ -15,6 +15,20 @@ SPARK 的纯数据层包，提供 DataSet、DataTable、DataView、TreeManager �
 - `DataView`：独立查询、结果、选择、分页、树、编辑与权限消费
 - `TreeManager`：树节点缓存、路径展开与嵌套输出
 
+## 代码责任目录
+
+| 路径 | 职责 |
+| --- | --- |
+| `src/dataset/` | 场景数据集、级联、CRUD 工具及保存批次和续办。 |
+| `src/data-table.ts` | 正式模型与资源配置、CRUD 策略和命名视图。 |
+| `src/data-view/` | 单视图的读取结果、字段许可、选择与编辑，以及保存回执处理。 |
+| `src/query/formal-owner/model/` | 正式模型登记、字段投影与原查询许可。 |
+| `src/query/formal-owner/query/` | 查询参数、结果、分页及原结果归属。 |
+| `src/query/formal-owner/request/` | 请求封包、执行域与正式运行入口。 |
+| `src/query/formal-owner/save/` | 原批次归属、保存动作顺序及正式回执。 |
+
+调用方从 `@spark-appworks/spark-data` 的包入口使用这些能力。
+
 ## 开发命令
 
 ```bash

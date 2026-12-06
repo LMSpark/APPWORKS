@@ -6,13 +6,13 @@
  */
 
 import { saveRecoveryDigest } from '../../core/save-recovery-evidence'
-import { dataRowFromPartial } from '../../data-view-rows'
+import { dataRowFromPartial } from '../../data-view/data-view-rows'
 import type { DataRow } from '../../types'
 import type {
   DataViewSaveIntent, DataViewQueryResult, DataViewQueryRow, DataViewQuerySaveCapture, DataViewQuerySavePreview,
   DataViewQuerySaveRecovery, DataViewQuerySaveRecoveryEntry, DataViewQuerySaveRecoveryIdentity,
   DataViewQuerySaveRow, DataViewQuerySaveValidationInput,
-} from '../../data-view-query-save-types'
+} from '../../data-view/data-view-query-save-types'
 import type { QuerySaveHost } from './query-save-host'
 
 /** 提交行及其修改字段；新增行取非空输入字段，既有行与唯一原查询行比较。 */

@@ -104,10 +104,10 @@
       "title": "DataViewRecordEditing",
       "properties": {
         "view": {
-          "$ref": "../../../../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "dataSet": {
-          "$ref": "../../../../../../spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../../spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "dataViewKey": {
           "type": "string"
@@ -243,7 +243,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-29T04:28:14.453Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "DataViewRecordEditingFinish": {
       "name": "DataViewRecordEditingFinish",

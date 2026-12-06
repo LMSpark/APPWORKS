@@ -10,12 +10,12 @@ import type {
 } from '../../types'
 import type {
   DataSetSaveChangesTarget, DataSetTransactionOperationPlan, DataSetTransactionViewPlan,
-} from '../../dataset-save-journal-types'
+} from '../../dataset/dataset-save-journal-types'
 import {
   dataRowFromRecord, emptyDataSetSaveChangesResult, hasEditingChanges, hasPendingChanges, mergeViewResult, toUploadRecord,
-} from '../../dataset-save-journal-support'
-import { dataSetAsRecord } from '../../dataset-config-from-json'
-import type { DataView } from '../../data-view'
+} from '../../dataset/dataset-save-journal-support'
+import { dataSetAsRecord } from '../../dataset/dataset-config-from-json'
+import type { DataView } from '../../data-view/data-view'
 import { createCrudService } from '../crud/crud-service'
 import type { DataSetSaveHost } from './dataset-save-host'
 

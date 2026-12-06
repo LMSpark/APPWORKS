@@ -4,9 +4,9 @@
  */
 
 import { isDataRow } from '../../core/data-row-guards'
-import { DataSetCrudToolIsCrudResult as isCrudResult } from '../../dataset-crud-tool-support'
+import { DataSetCrudToolIsCrudResult as isCrudResult } from '../../dataset/dataset-crud-tool-support'
 import type { DataTable } from '../../data-table'
-import type { DataView } from '../../data-view'
+import type { DataView } from '../../data-view/data-view'
 import type { BatchResult, CrudResult, DataRow } from '../../types'
 import type {
   DataSetCrudToolCreateRowParams,
@@ -16,7 +16,7 @@ import type {
   DataSetCrudToolUpdateRowParams,
   DataSetCrudToolUpdateRowsParams,
   DataSetCrudToolViewSelectorParams,
-} from '../../dataset-crud-tool-types'
+} from '../../dataset/dataset-crud-tool-types'
 
 /** 行操作委托宿主。 */
 type CrudToolRowsHost = Readonly<{

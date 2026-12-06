@@ -24,7 +24,7 @@
           "type": "string"
         },
         "runtime": {
-          "$ref": "../../../packages/spark-data/src/query/formal-owner/runtime-api.ts.json#/$defs/DataSpaceRuntimeApi"
+          "$ref": "../../../packages/spark-data/src/query/formal-owner/request/runtime-api.ts.json#/$defs/DataSpaceRuntimeApi"
         },
         "http": {
           "$ref": "../../../packages/spark-utils/src/http/HttpClientBase.ts.json#/$defs/HttpClientBase"
@@ -65,7 +65,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T21:53:03.866Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "RuntimeCommandBindingsInput": {
       "name": "RuntimeCommandBindingsInput",

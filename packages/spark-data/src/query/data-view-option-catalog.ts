@@ -3,8 +3,8 @@
  * 职责：为标准组件提供本次实例的派生选项目录视图，不复制正式业务记录或保存草稿。
  * 边界：调用方从当次可读定义或代码登记的常量投影value/label及附加文本列；失效时清空，释放仅删除自有目录。
  */
-import type {DataSet} from '../dataset'
-import type {DataView} from '../data-view'
+import type {DataSet} from '../dataset/dataset'
+import type {DataView} from '../data-view/data-view'
 import {buildDataViewKey} from '../core/data-view-key'
 
 /**

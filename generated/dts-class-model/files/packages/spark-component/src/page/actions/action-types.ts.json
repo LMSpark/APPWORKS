@@ -2435,7 +2435,7 @@
         "method.resolveView.return": {
           "anyOf": [
             {
-              "$ref": "../../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             },
             {
               "type": "null"
@@ -2450,7 +2450,7 @@
         "method.getDataSource.return": {
           "anyOf": [
             {
-              "$ref": "../../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             },
             {
               "type": "null"
@@ -2567,7 +2567,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:31.942Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "ActionUiDecorator": {
       "name": "ActionUiDecorator",

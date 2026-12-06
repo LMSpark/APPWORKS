@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DataSet } from '../../dataset'
+import { DataSet } from '../../dataset/dataset'
 import type { DataRow, DataViewFieldCascade, QueryParams,TreeConfig } from '../../types'
 
 function result(tableName: string, rows: DataRow[], access?: { hidden?: string; targetWritable?: boolean }) {

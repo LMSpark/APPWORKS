@@ -6,15 +6,15 @@
 
 import { hasConfirmedFileDeletion } from '../../core/save-recovery-evidence'
 import { toError, toErrorMessage } from '@spark-appworks/spark-utils'
-import type { DataView } from '../../data-view'
+import type { DataView } from '../../data-view/data-view'
 import type { DataTable, DataTableQuerySaveRuleGroup } from '../../data-table'
-import type { DataSetSaveResolution, DataViewSaveResolution } from '../../data-view-save-resolution'
+import type { DataSetSaveResolution, DataViewSaveResolution } from '../../data-view/data-view-save-resolution'
 import type { CrudResult } from '../../types'
 import type {
   DataViewDomainDispatchCheck, DataViewDomainPreflight, DataViewDomainPreflightInput, DataViewDomainReferenceGroup,
   DataViewQueryExecutor, DataViewQueryResult, DataViewQuerySaveCapture, DataViewQuerySaveChange,
   DataViewQuerySaveTarget, DataViewSaveDispatchState,
-} from '../../data-view-query-save-types'
+} from '../../data-view/data-view-query-save-types'
 import type { SaveChangesData } from '../crud/dirty-tracking-delegate'
 import type { QuerySaveDelegate } from './query-save-delegate'
 

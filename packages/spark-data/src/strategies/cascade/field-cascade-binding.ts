@@ -1,6 +1,6 @@
 import { DataViewCascadeValueBinding } from './cascade-value-binding'
-import type { DataSet } from '../../dataset'
-import type { DataView } from '../../data-view'
+import type { DataSet } from '../../dataset/dataset'
+import type { DataView } from '../../data-view/data-view'
 import { RequestState } from '../../types'
 import type { DataRow, DataViewEditingFieldChangeEvent, DataViewFieldCascade } from '../../types'
 import { DataViewSelectionValue } from '../selection/data-view-selection-value'

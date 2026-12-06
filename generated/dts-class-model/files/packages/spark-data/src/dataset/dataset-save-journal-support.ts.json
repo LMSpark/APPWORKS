@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:dataset/dataset-save-journal-support",
+    "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-support.ts",
+    "sourceFile": "packages/spark-data/src/dataset/dataset-save-journal-support.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "dataset/dataset-save-journal-support",
+    "jsdoc": "@module @spark-appworks/spark-data:dataset-save-journal-support\n职责：DataSet 保存结果合并、行转换与历史范围等模块级纯辅助。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "DataSetHistoryScopeSource"
+    ]
+  },
+  "$defs": {
+    "DataSetHistoryScopeSource": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetHistoryScopeSource",
+      "properties": {
+        "dataSetName": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "dataSetName"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-06T12:52:33.515Z",
+  "models": {
+    "DataSetHistoryScopeSource": {
+      "name": "DataSetHistoryScopeSource",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    dataSetName: string;\n    pageId?: string | undefined;\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "dataSetName",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "pageId",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

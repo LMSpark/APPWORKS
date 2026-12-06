@@ -1,7 +1,7 @@
-import {DataSet} from '../../dataset'
-import type {DataView} from '../../data-view'
+import {DataSet} from '../../dataset/dataset'
+import type {DataView} from '../../data-view/data-view'
 import type {DataColumn, DataRow, QueryParams, ViewMetadata} from '../../types'
-import type {DataViewQueryExecutor, DataViewQueryResult, DataViewQueryRow} from '../../data-view-query-save-types'
+import type {DataViewQueryExecutor, DataViewQueryResult, DataViewQueryRow} from '../../data-view/data-view-query-save-types'
 
 /** Per-result switches for the executor fixture; every field maps to one observable DataViewQueryResult capability. */
 export type FixtureResultOptions = Readonly<{

@@ -29,7 +29,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../dataset/dataset.ts.json#/$defs/DataSet"
             },
             "definition": {
               "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewFieldCascade"
@@ -149,7 +149,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../data-view.ts.json#/$defs/DataView"
+              "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
             },
             "fields": {
               "type": "array",
@@ -177,7 +177,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.044Z",
+  "generatedAt": "2026-12-06T12:52:33.545Z",
   "models": {
     "DataViewFieldCascadeBinding": {
       "name": "DataViewFieldCascadeBinding",
@@ -192,7 +192,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataSet",
-                "sourcePath": "packages/spark-data/src/dataset.ts"
+                "sourcePath": "packages/spark-data/src/dataset/dataset.ts"
               }
             },
             {

@@ -4,7 +4,7 @@
  * 边界：固定目录上下文不可通过查询参数改写；每次请求保留自己的来源与scope，不提供保存入口。
  * AI用途：目录和派生/选项视图沿同一DataView读取，失败不以过滤后的空集合冒完整目录。
  */
-import type {DataView} from '../../data-view'
+import type {DataView} from '../../data-view/data-view'
 import type {DataColumn, DataViewFieldProjection, QueryParams} from '../../types'
 import {prepareDataSetReadonlyCommandQuery} from '../../data-set-command/data-set-command-view'
 import type {BindFileDirectoryQueryAdapterOptions, FileResourceTarget} from '../file-resource-adapter'

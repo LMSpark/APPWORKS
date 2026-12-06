@@ -20,19 +20,19 @@
       "title": "Input",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "targetId": {
           "type": "string"
         },
         "models": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "fields": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "relations": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "nodeIds": {
           "type": "array",
@@ -78,7 +78,7 @@
                   "type": "string"
                 },
                 "fields": {
-                  "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+                  "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
                 }
               },
               "required": [
@@ -285,7 +285,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.598Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "Input": {
       "name": "Input",

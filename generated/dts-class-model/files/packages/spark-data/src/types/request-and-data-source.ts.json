@@ -866,7 +866,7 @@
           "additionalProperties": false
         },
         "method.getView.return": {
-          "$ref": "../data-view.ts.json#/$defs/DataView"
+          "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
         },
         "method.saveChanges.params": {
           "type": "object",
@@ -964,7 +964,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T16:54:06.214Z",
+  "generatedAt": "2026-12-06T12:52:33.582Z",
   "models": {
     "DataSetAppServices": {
       "name": "DataSetAppServices",
@@ -2205,7 +2205,7 @@
                 "elementType": {
                   "type": "reference",
                   "name": "DataView",
-                  "sourcePath": "packages/spark-data/src/data-view.ts"
+                  "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                 }
               }
             },

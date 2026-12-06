@@ -5,7 +5,7 @@
  * AI用途：处理页面数据绑定、DataViewKey、行状态、树结构或 CRUD 行为时，用本模块确认数据层语义。
  */
 
-import { DataView } from './data-view'
+import { DataView } from './data-view/data-view'
 import type {
   DataRow,
   DataColumn,
@@ -16,7 +16,7 @@ import type {
   TableBusinessCategory,
   TableModelBinding,
 } from './types'
-import type { DataSet } from './dataset'
+import type { DataSet } from './dataset/dataset'
 import { DataValidator } from './validation/validation'
 import { type CrudService, createCrudService } from './strategies/crud/crud-service'
 import { parseTableMetadataInput } from './metadata'

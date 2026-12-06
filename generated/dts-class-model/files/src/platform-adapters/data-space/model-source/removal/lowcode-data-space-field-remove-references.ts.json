@@ -54,7 +54,7 @@
           "type": "string"
         },
         "fieldView": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         }
       },
       "additionalProperties": false
@@ -137,7 +137,7 @@
         "views": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+            "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
           }
         },
         "modelId": {
@@ -177,7 +177,7 @@
             "views": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+                "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
               }
             },
             "field": {
@@ -208,7 +208,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.280Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "FieldReferenceChange": {
       "name": "FieldReferenceChange",

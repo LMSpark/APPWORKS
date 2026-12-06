@@ -531,7 +531,7 @@
         "rows": {
           "type": "array",
           "items": {
-            "$ref": "../data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
+            "$ref": "../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
           }
         },
         "total": {
@@ -663,7 +663,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../data-view.ts.json#/$defs/DataView"
+              "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
             },
             "params": {
               "$ref": "../types/view-and-query.ts.json#/$defs/QueryParams"
@@ -679,7 +679,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../data-view.ts.json#/$defs/DataView"
+              "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
@@ -698,7 +698,7 @@
       "title": "EnsureDataSetResourceViewInput",
       "properties": {
         "dataSet": {
-          "$ref": "../dataset.ts.json#/$defs/DataSet"
+          "$ref": "../dataset/dataset.ts.json#/$defs/DataSet"
         },
         "tableName": {
           "type": "string"
@@ -867,7 +867,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T06:57:55.647Z",
+  "generatedAt": "2026-12-06T12:52:33.497Z",
   "models": {
     "DataSetCommandColumnSpec": {
       "name": "DataSetCommandColumnSpec",
@@ -1192,7 +1192,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 },
                 {
@@ -1224,7 +1224,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 }
               ],

@@ -207,7 +207,7 @@
         "changes": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveChange"
+            "$ref": "../../../../../packages/spark-data/src/data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveChange"
           }
         }
       },
@@ -227,19 +227,19 @@
         "added": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
+            "$ref": "../../../../../packages/spark-data/src/data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
           }
         },
         "changed": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
+            "$ref": "../../../../../packages/spark-data/src/data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
           }
         },
         "deleted": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
+            "$ref": "../../../../../packages/spark-data/src/data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
           }
         },
         "changedFields": {
@@ -270,7 +270,7 @@
           }
         },
         "context": {
-          "$ref": "../../../../../packages/spark-data/src/data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
         },
         "assertAcceptance": {
           "type": "object",
@@ -345,7 +345,7 @@
         "rows": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
+            "$ref": "../../../../../packages/spark-data/src/data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
           }
         },
         "total": {
@@ -530,7 +530,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
@@ -567,7 +567,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T10:46:20.000Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "AgentWorkflowFileName": {
       "name": "AgentWorkflowFileName",

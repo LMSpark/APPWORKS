@@ -65,7 +65,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../data-view.ts.json#/$defs/DataView"
+              "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
@@ -75,7 +75,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../data-view.ts.json#/$defs/DataView"
+              "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
@@ -96,7 +96,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T01:21:03.946Z",
+  "generatedAt": "2026-12-06T12:52:33.554Z",
   "models": {
     "DataSetSubscriptionDelegate": {
       "name": "DataSetSubscriptionDelegate",
@@ -217,7 +217,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 }
               ],
@@ -235,7 +235,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 }
               ],

@@ -117,7 +117,7 @@
           "additionalProperties": false
         },
         "method.resolveFileView.return": {
-          "$ref": "../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "method.resolveScenarioView.params": {
           "type": "object",
@@ -670,7 +670,7 @@
                   "$ref": "#/$defs/PageToolPublicationIntent"
                 },
                 "fileView": {
-                  "$ref": "../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+                  "$ref": "../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
                 },
                 "fileName": {
                   "$ref": "../../../packages/spark-project-model/src/page/page-tool-publication-version.ts.json#/$defs/PageToolPublicationFileName"
@@ -707,7 +707,7 @@
                   "type": "string"
                 },
                 "fileView": {
-                  "$ref": "../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+                  "$ref": "../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
                 },
                 "text": {
                   "type": "string"
@@ -755,7 +755,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T08:27:52.300Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "Progress": {
       "name": "Progress",

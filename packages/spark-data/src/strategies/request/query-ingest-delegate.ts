@@ -4,8 +4,8 @@
  * 边界：无状态；结果与登记归 DataView，只经 QueryRequestHost 的三个窄写入方法接纳、恢复与结束摄取。
  */
 
-import type { DataView } from '../../data-view'
-import type { DataViewQueryResult, DataViewQueryRow } from '../../data-view-query-save-types'
+import type { DataView } from '../../data-view/data-view'
+import type { DataViewQueryResult, DataViewQueryRow } from '../../data-view/data-view-query-save-types'
 import type { DataRow } from '../../types'
 import type { QueryRequestHost } from './query-request-host'
 

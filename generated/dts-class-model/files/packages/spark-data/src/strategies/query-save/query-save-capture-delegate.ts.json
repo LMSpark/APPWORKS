@@ -92,25 +92,25 @@
           "additionalProperties": false
         },
         "method.captureQuerySave.return": {
-          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveCapture"
+          "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveCapture"
         },
         "method.captureQuerySaveRecovery.params": {
           "type": "object",
           "properties": {
             "capture": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySavePreview"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySavePreview"
             }
           },
           "additionalProperties": false
         },
         "method.captureQuerySaveRecovery.return": {
-          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveRecovery"
+          "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveRecovery"
         },
         "method.querySaveRuleRows.params": {
           "type": "object",
           "properties": {
             "capture": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySavePreview"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySavePreview"
             }
           },
           "additionalProperties": false
@@ -125,7 +125,7 @@
           "type": "object",
           "properties": {
             "capture": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySavePreview"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySavePreview"
             }
           },
           "additionalProperties": false
@@ -164,7 +164,7 @@
           "type": "object",
           "properties": {
             "input": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveValidationInput"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveValidationInput"
             }
           },
           "additionalProperties": false
@@ -177,19 +177,19 @@
           "type": "object",
           "properties": {
             "input": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveValidationInput"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveValidationInput"
             }
           },
           "additionalProperties": false
         },
         "method.captureCompleteSaveIntent.return": {
-          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewSaveIntent"
+          "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewSaveIntent"
         },
         "method.getQuerySaveRowKeys.params": {
           "type": "object",
           "properties": {
             "input": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveValidationInput"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveValidationInput"
             }
           },
           "additionalProperties": false
@@ -204,22 +204,22 @@
           "type": "object",
           "properties": {
             "input": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveValidationInput"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveValidationInput"
             }
           },
           "additionalProperties": false
         },
         "method.previewQuerySave.return": {
-          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySavePreview"
+          "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySavePreview"
         },
         "method.querySaveKey.params": {
           "type": "object",
           "properties": {
             "context": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
             },
             "row": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
             }
           },
           "additionalProperties": false
@@ -252,7 +252,7 @@
               ]
             },
             "baseline": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
             }
           },
           "additionalProperties": false
@@ -262,10 +262,10 @@
           "type": "object",
           "properties": {
             "row": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
             },
             "baseline": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
             },
             "context": {
               "type": "object",
@@ -310,7 +310,7 @@
                 "rows": {
                   "type": "array",
                   "items": {
-                    "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
+                    "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
                   }
                 },
                 "total": {
@@ -332,7 +332,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T07:11:42.431Z",
+  "generatedAt": "2026-12-06T12:52:33.555Z",
   "models": {
     "QuerySaveRuleRow": {
       "name": "QuerySaveRuleRow",
@@ -422,7 +422,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataViewQuerySaveCapture",
-                "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
               }
             },
             {
@@ -433,7 +433,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQuerySavePreview",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   }
                 }
               ],
@@ -442,7 +442,7 @@
                 "elementType": {
                   "type": "reference",
                   "name": "DataViewQuerySaveRecovery",
-                  "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                 }
               }
             },
@@ -455,7 +455,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQuerySavePreview",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   }
                 }
               ],
@@ -477,7 +477,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQuerySavePreview",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   }
                 }
               ],
@@ -498,7 +498,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQuerySaveValidationInput",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   }
                 }
               ],
@@ -534,7 +534,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQuerySaveValidationInput",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   }
                 }
               ],
@@ -545,7 +545,7 @@
                   {
                     "type": "reference",
                     "name": "DataViewSaveIntent",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   }
                 ]
               }
@@ -559,7 +559,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQuerySaveValidationInput",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   }
                 }
               ],
@@ -577,14 +577,14 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQuerySaveValidationInput",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   }
                 }
               ],
               "type": {
                 "type": "reference",
                 "name": "DataViewQuerySavePreview",
-                "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
               }
             },
             {
@@ -595,7 +595,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQueryResult",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   }
                 },
                 {
@@ -603,7 +603,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQueryRow",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   }
                 }
               ],
@@ -659,7 +659,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQueryRow",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   }
                 }
               ],
@@ -676,7 +676,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQueryRow",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   }
                 },
                 {
@@ -684,7 +684,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQueryRow",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   }
                 },
                 {
@@ -697,7 +697,7 @@
                       "typeArguments": [
                         {
                           "type": "unknown",
-                          "name": "{\n        undefinedChanges?: \"clear\";\n        countReported?: boolean;\n        nextPageAvailable?: boolean | undefined;\n        hasPendingSavedRowPermissions?: boolean;\n        pendingSavedRowIds?: readonly unknown[];\n        resultKind?: \"entity\" | \"join\" | \"navigation\" | \"hierarchy\" | \"aggregate\";\n        reportedPrimaryKey?: string | undefined;\n        columns?: readonly import(\"../..\").DataColumn[] | undefined;\n        resultPrimaryKey?: string;\n        childResult?(parent: DataViewQueryRow | null, modelName: string): DataViewQueryResult;\n        rows: readonly DataViewQueryRow[];\n        total: number;\n        assertIdentity(identity: import(\"../../data-view-query-save-types\").DataViewQueryIdentity): void;\n        rowKey(row: DataViewQueryRow): unknown;\n        prepareNewRow?(row: DataViewQueryRow): Record<string, unknown>;\n        newRowFieldAccess?(field: string): Pick<import(\"../../data-view-field-access\").DataViewFieldAccess, \"read\" | \"write\" | \"required\">;\n        prepareNewRowWithIdentity?(row: DataViewQueryRow, identity: import(\"../..\").DataViewNewRowIdentity): Record<string, unknown>;\n        isFieldReadOnly?(field: string): boolean;\n        fieldAccess(rowKey: unknown, field: string): import(\"../../data-view-field-access\").DataViewFieldAccess;\n        readFieldAccess(row: DataViewQueryRow, field: string): import(\"../../data-view-field-access\").DataViewFieldAccess[\"read\"];\n        addActionState(available?: boolean): import(\"../../data-view-field-access\").DataViewActionState;\n        editActionState(rowKey: unknown, available?: boolean): import(\"../../data-view-field-access\").DataViewActionState;\n        deleteActionState(rowKey: unknown, available?: boolean): import(\"../../data-view-field-access\").DataViewActionState;\n        createChildActionState(rowKey: unknown, available?: boolean): import(\"../../data-view-field-access\").DataViewActionState;\n        viewActionState(rowKey: unknown, available?: boolean): import(\"../../data-view-field-access\").DataViewActionState;\n    }"
+                          "name": "{\n        undefinedChanges?: \"clear\";\n        countReported?: boolean;\n        nextPageAvailable?: boolean | undefined;\n        hasPendingSavedRowPermissions?: boolean;\n        pendingSavedRowIds?: readonly unknown[];\n        resultKind?: \"entity\" | \"join\" | \"navigation\" | \"hierarchy\" | \"aggregate\";\n        reportedPrimaryKey?: string | undefined;\n        columns?: readonly import(\"../..\").DataColumn[] | undefined;\n        resultPrimaryKey?: string;\n        childResult?(parent: DataViewQueryRow | null, modelName: string): DataViewQueryResult;\n        rows: readonly DataViewQueryRow[];\n        total: number;\n        assertIdentity(identity: import(\"../../data-view/data-view-query-save-types\").DataViewQueryIdentity): void;\n        rowKey(row: DataViewQueryRow): unknown;\n        prepareNewRow?(row: DataViewQueryRow): Record<string, unknown>;\n        newRowFieldAccess?(field: string): Pick<import(\"../../data-view/data-view-field-access\").DataViewFieldAccess, \"read\" | \"write\" | \"required\">;\n        prepareNewRowWithIdentity?(row: DataViewQueryRow, identity: import(\"../..\").DataViewNewRowIdentity): Record<string, unknown>;\n        isFieldReadOnly?(field: string): boolean;\n        fieldAccess(rowKey: unknown, field: string): import(\"../../data-view/data-view-field-access\").DataViewFieldAccess;\n        readFieldAccess(row: DataViewQueryRow, field: string): import(\"../../data-view/data-view-field-access\").DataViewFieldAccess[\"read\"];\n        addActionState(available?: boolean): import(\"../../data-view/data-view-field-access\").DataViewActionState;\n        editActionState(rowKey: unknown, available?: boolean): import(\"../../data-view/data-view-field-access\").DataViewActionState;\n        deleteActionState(rowKey: unknown, available?: boolean): import(\"../../data-view/data-view-field-access\").DataViewActionState;\n        createChildActionState(rowKey: unknown, available?: boolean): import(\"../../data-view/data-view-field-access\").DataViewActionState;\n        viewActionState(rowKey: unknown, available?: boolean): import(\"../../data-view/data-view-field-access\").DataViewActionState;\n    }"
                         }
                       ]
                     }

@@ -49,7 +49,7 @@
         "fields": {
           "type": "array",
           "items": {
-            "$ref": "../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/FormalModelField"
+            "$ref": "../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/FormalModelField"
           }
         },
         "raw": {
@@ -60,7 +60,7 @@
         "sourceInputBindings": {
           "type": "array",
           "items": {
-            "$ref": "../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/DataSpaceSourceInputBinding"
+            "$ref": "../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/DataSpaceSourceInputBinding"
           }
         }
       },
@@ -141,7 +141,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             "targetId": {
               "type": "string"
@@ -176,7 +176,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             "targetId": {
               "type": "string"
@@ -301,7 +301,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:43.921Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "Model": {
       "name": "Model",

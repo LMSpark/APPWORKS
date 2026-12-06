@@ -83,7 +83,7 @@
       "title": "LowcodeDataSpaceArrayDraft",
       "properties": {
         "view": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "key": {
           "type": "string"
@@ -95,7 +95,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             "initial": {
               "$ref": "#/$defs/ArrayDefinition"
@@ -283,7 +283,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.581Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "Header": {
       "name": "Header",

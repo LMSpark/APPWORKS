@@ -7,7 +7,7 @@
 import { DataViewFilter } from '../../query/filter/data-view-filter'
 import { DataViewFilterLocal } from '../../query/filter/data-view-filter-local'
 import type { DataViewFilterTree } from '../../query/filter/data-view-filter-contract'
-import { REQUEST_SUPERSEDED_MESSAGE } from '../../data-view-runtime-messages'
+import { REQUEST_SUPERSEDED_MESSAGE } from '../../data-view/data-view-runtime-messages'
 import type { DataTable } from '../../data-table'
 import type { DataViewFieldProjection } from '../../types'
 import type { CrudResult, DataColumn, DataRow, DataViewQueryContext } from '../../types'

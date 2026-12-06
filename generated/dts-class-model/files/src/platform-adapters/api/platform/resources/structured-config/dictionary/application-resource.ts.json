@@ -39,7 +39,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
@@ -82,7 +82,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.322Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "DictionaryResource": {
       "name": "DictionaryResource",

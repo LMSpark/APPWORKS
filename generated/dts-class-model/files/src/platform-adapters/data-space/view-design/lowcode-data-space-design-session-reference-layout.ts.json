@@ -23,7 +23,7 @@
           "type": "string"
         },
         "metadataDataSet": {
-          "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         }
       },
       "additionalProperties": false,
@@ -45,7 +45,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T14:32:24.294Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "DesignSessionReferenceLayoutHost": {
       "name": "DesignSessionReferenceLayoutHost",

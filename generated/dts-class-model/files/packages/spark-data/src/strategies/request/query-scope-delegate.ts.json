@@ -103,7 +103,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T04:07:33.055Z",
+  "generatedAt": "2026-12-06T12:52:33.563Z",
   "models": {
     "QueryScopeDelegate": {
       "name": "QueryScopeDelegate",
@@ -138,7 +138,7 @@
                       {
                         "type": "reference",
                         "name": "DataViewServerRowsPayload",
-                        "sourcePath": "packages/spark-data/src/data-view-public-types.ts"
+                        "sourcePath": "packages/spark-data/src/data-view/data-view-public-types.ts"
                       },
                       {
                         "type": "union",

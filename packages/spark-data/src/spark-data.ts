@@ -8,11 +8,11 @@
  * SparkData facade API - recommended entry point for consumers.
  */
 
-import { DataSet } from './dataset'
+import { DataSet } from './dataset/dataset'
 import { TreeManager } from './node-tree/tree-manager'
 import { DataTable } from './data-table'
-import { DataView } from './data-view'
-import { DataSetCrudTool } from './dataset-crud-tool'
+import { DataView } from './data-view/data-view'
+import { DataSetCrudTool } from './dataset/dataset-crud-tool'
 import { DataViewFilterCodec } from './query/filter/data-view-filter-codec'
 import {
   commitDataSetSnapshot,
@@ -20,7 +20,7 @@ import {
   formatPageDataSnapshot,
   getDataSetSnapshot,
   listDataSetSnapshots,
-} from './dataset-history'
+} from './dataset/dataset-history'
 import {
   DataMember,
   buildDataViewKey,

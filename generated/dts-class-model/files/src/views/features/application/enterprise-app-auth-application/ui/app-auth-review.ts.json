@@ -18,10 +18,10 @@
       "title": "ReviewOptions",
       "properties": {
         "list": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "audit": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         }
       },
       "required": [
@@ -51,7 +51,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-05T19:55:11.326Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "ReviewOptions": {
       "name": "ReviewOptions",

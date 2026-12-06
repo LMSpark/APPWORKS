@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest'
-import {DataSet} from '../../dataset'
+import {DataSet} from '../../dataset/dataset'
 import {RequestState} from '../../types'
 
 const columns = [{name: 'id', type: 'number' as const, isPrimaryKey: true}]

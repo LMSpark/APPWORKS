@@ -247,7 +247,7 @@
               "$ref": "#/$defs/PageDataSpaceModelSourceQuery"
             },
             "dataSet": {
-              "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             }
           },
           "additionalProperties": false
@@ -263,7 +263,7 @@
               "$ref": "#/$defs/PageDataSpaceModelSource"
             },
             "dataSet": {
-              "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             "options": {
               "type": "object",
@@ -381,7 +381,7 @@
               "$ref": "#/$defs/PageDataSpaceModelSourceType"
             },
             "context": {
-              "$ref": "../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             },
             "row": {
               "$ref": "../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
@@ -399,7 +399,7 @@
               "$ref": "#/$defs/PageDataSpaceModelSourceType"
             },
             "view": {
-              "$ref": "../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
@@ -410,7 +410,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-22T20:05:01.486Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "PageDataSpaceModelSourceType": {
       "name": "PageDataSpaceModelSourceType",

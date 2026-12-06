@@ -21,7 +21,7 @@
       "title": "ExcelTransformExportSource",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "node": {
           "type": "object",
@@ -115,7 +115,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.690Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "ExcelTransformExportSource": {
       "name": "ExcelTransformExportSource",

@@ -1,5 +1,5 @@
-import type {DataView} from '../data-view'
-import type {DataSet} from '../dataset'
+import type {DataView} from '../data-view/data-view'
+import type {DataSet} from '../dataset/dataset'
 import type {DataColumn} from '../types'
 import {DataViewLocalQuery} from './data-view-local-query'
 import type {DataViewSourceAdapter, DataViewSourceHistoryStatus} from './data-view-source'

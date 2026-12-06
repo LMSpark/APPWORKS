@@ -36,7 +36,7 @@
       "title": "ScenarioDefinitionSaveInput",
       "properties": {
         "dataSet": {
-          "$ref": "../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "scenarioId": {
           "type": "string"
@@ -80,7 +80,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T07:35:09.314Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "DefinitionSelector": {
       "name": "DefinitionSelector",

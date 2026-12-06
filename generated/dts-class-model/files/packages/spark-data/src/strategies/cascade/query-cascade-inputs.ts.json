@@ -72,7 +72,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../dataset/dataset.ts.json#/$defs/DataSet"
             },
             "cascade": {
               "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewQueryCascade"
@@ -119,7 +119,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../dataset/dataset.ts.json#/$defs/DataSet"
             },
             "cascade": {
               "$ref": "../../types/resource-relation-and-cascade.ts.json#/$defs/DataViewQueryCascade"
@@ -137,7 +137,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../data-view.ts.json#/$defs/DataView"
+              "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
             },
             "inputs": {
               "type": "array",
@@ -155,7 +155,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-22T17:12:22.356Z",
+  "generatedAt": "2026-12-06T12:52:33.546Z",
   "models": {
     "InputValue": {
       "name": "InputValue",
@@ -260,7 +260,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSet",
-                    "sourcePath": "packages/spark-data/src/dataset.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset.ts"
                   }
                 },
                 {
@@ -337,7 +337,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSet",
-                    "sourcePath": "packages/spark-data/src/dataset.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset.ts"
                   }
                 },
                 {
@@ -372,7 +372,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 },
                 {

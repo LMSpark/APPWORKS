@@ -4,8 +4,8 @@
  */
 
 import type { DataTable } from '../../data-table'
-import type { DataView } from '../../data-view'
-import type { DataSet } from '../../dataset'
+import type { DataView } from '../../data-view/data-view'
+import type { DataSet } from '../../dataset/dataset'
 import type { AggregateColumnConfig, DataColumn, ViewMetadata } from '../../types'
 import type {
   DataSetCrudToolAddAggregateParams,
@@ -19,7 +19,7 @@ import type {
   DataSetCrudToolUpdateColumnParams,
   DataSetCrudToolUpdateViewParams,
   DataSetCrudToolViewSelectorParams,
-} from '../../dataset-crud-tool-types'
+} from '../../dataset/dataset-crud-tool-types'
 
 /** 视图操作委托宿主。 */
 type CrudToolViewsHost = Readonly<{

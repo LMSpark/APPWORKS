@@ -18,7 +18,7 @@
       "title": "WorkflowDialogScopeInput",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "workflowId": {
           "type": "string"
@@ -38,7 +38,7 @@
           "additionalProperties": false
         },
         "method.getDataSet.return": {
-          "$ref": "../../../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "method.getWorkflowId.params": {
           "type": "object",
@@ -89,7 +89,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T08:03:15.578Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "WorkflowDialogScopeInput": {
       "name": "WorkflowDialogScopeInput",

@@ -21,7 +21,7 @@
       "title": "FieldValueScope",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "targetId": {
           "type": "string"
@@ -69,7 +69,7 @@
             "definition": {
               "anyOf": [
                 {
-                  "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+                  "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
                 },
                 {
                   "$ref": "../../../../../packages/spark-project-model/src/scenario/scenario-view-config.ts.json#/$defs/ScenarioViewConfig"
@@ -172,7 +172,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.272Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "FieldValueScope": {
       "name": "FieldValueScope",

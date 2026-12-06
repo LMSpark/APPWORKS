@@ -356,7 +356,7 @@
       "title": "DataTable",
       "properties": {
         "dataSet": {
-          "$ref": "dataset.ts.json#/$defs/DataSet"
+          "$ref": "dataset/dataset.ts.json#/$defs/DataSet"
         },
         "tableName": {
           "type": "string"
@@ -411,7 +411,7 @@
         "viewList": {
           "type": "array",
           "items": {
-            "$ref": "data-view.ts.json#/$defs/DataView"
+            "$ref": "data-view/data-view.ts.json#/$defs/DataView"
           }
         }
       },
@@ -472,7 +472,7 @@
           "type": "object",
           "properties": {
             "ds": {
-              "$ref": "dataset.ts.json#/$defs/DataSet"
+              "$ref": "dataset/dataset.ts.json#/$defs/DataSet"
             }
           },
           "additionalProperties": false
@@ -494,7 +494,7 @@
           "additionalProperties": false
         },
         "method.getView.return": {
-          "$ref": "data-view.ts.json#/$defs/DataView"
+          "$ref": "data-view/data-view.ts.json#/$defs/DataView"
         },
         "method.getOrCreateView.params": {
           "type": "object",
@@ -506,7 +506,7 @@
           "additionalProperties": false
         },
         "method.getOrCreateView.return": {
-          "$ref": "data-view.ts.json#/$defs/DataView"
+          "$ref": "data-view/data-view.ts.json#/$defs/DataView"
         },
         "method.forEachView.params": {
           "type": "object",
@@ -652,7 +652,7 @@
           "additionalProperties": false
         },
         "method.addView.return": {
-          "$ref": "data-view.ts.json#/$defs/DataView"
+          "$ref": "data-view/data-view.ts.json#/$defs/DataView"
         },
         "method.destroyView.params": {
           "type": "object",
@@ -696,7 +696,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T10:46:20.000Z",
+  "generatedAt": "2026-12-06T12:52:33.497Z",
   "models": {
     "DataTableQueryExecutor": {
       "name": "DataTableQueryExecutor",
@@ -1318,7 +1318,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSet",
-                    "sourcePath": "packages/spark-data/src/dataset.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset.ts"
                   }
                 }
               ],
@@ -1353,7 +1353,7 @@
                 "elementType": {
                   "type": "reference",
                   "name": "DataView",
-                  "sourcePath": "packages/spark-data/src/data-view.ts"
+                  "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                 }
               }
             },
@@ -1372,7 +1372,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataView",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
+                "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
               }
             },
             {
@@ -1392,7 +1392,7 @@
                               "type": {
                                 "type": "reference",
                                 "name": "DataView",
-                                "sourcePath": "packages/spark-data/src/data-view.ts"
+                                "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                               }
                             }
                           ],
@@ -1627,7 +1627,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataView",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
+                "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
               }
             },
             {

@@ -24,7 +24,7 @@
           "title": "NonNullable<RGraphProps['nodeCaptionOptions']>"
         },
         "view": {
-          "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         }
       },
       "additionalProperties": false,
@@ -33,7 +33,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             "targetId": {
               "type": "string"
@@ -52,7 +52,7 @@
             "type": "object",
             "properties": {
               "view": {
-                "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+                "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
               },
               "recordIndex": {
                 "type": "number"
@@ -74,7 +74,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:43.549Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "DataSpaceWorkbench": {
       "name": "DataSpaceWorkbench",

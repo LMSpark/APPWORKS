@@ -5,7 +5,7 @@
  */
 
 import { toErrorMessage } from '@spark-appworks/spark-utils'
-import type { DataView } from '../../data-view'
+import type { DataView } from '../../data-view/data-view'
 import { DataViewFilter } from '../../query/filter/data-view-filter'
 import { DataViewFilterLookup } from '../../query/filter/data-view-filter-lookup'
 import { DataViewParentResult } from '../../query/data-view-parent-result'

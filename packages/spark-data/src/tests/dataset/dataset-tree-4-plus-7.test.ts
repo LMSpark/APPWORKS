@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { HttpClientBase } from '@spark-appworks/spark-utils'
 import type { HttpResponse, RequestConfig } from '@spark-appworks/spark-utils'
-import { DataSet } from '../../dataset'
+import { DataSet } from '../../dataset/dataset'
 import { TreeManager } from '../../node-tree/tree-manager'
 import type { FlatTreeNode, TreeConfig } from '../../types'
 

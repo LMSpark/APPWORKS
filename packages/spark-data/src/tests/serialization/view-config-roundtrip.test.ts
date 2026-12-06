@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { DataSet } from '../../dataset'
-import { DataView } from '../../data-view'
+import { DataSet } from '../../dataset/dataset'
+import { DataView } from '../../data-view/data-view'
 
 const PERMISSION_WIRE_ROW = {
   id: '1',

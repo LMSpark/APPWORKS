@@ -384,7 +384,7 @@
           "additionalProperties": false
         },
         "method.getDataSet.return": {
-          "$ref": "../../../spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "method.resolveView.params": {
           "type": "object",
@@ -396,7 +396,7 @@
           "additionalProperties": false
         },
         "method.resolveView.return": {
-          "$ref": "../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "method.materialize.params": {
           "type": "object",
@@ -415,7 +415,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T11:45:06.534Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "PageScenarioInputs": {
       "name": "PageScenarioInputs",

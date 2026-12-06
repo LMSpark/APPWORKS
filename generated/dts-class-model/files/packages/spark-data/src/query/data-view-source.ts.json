@@ -61,7 +61,7 @@
         "discardViews": {
           "type": "array",
           "items": {
-            "$ref": "../data-view.ts.json#/$defs/DataView"
+            "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
           }
         }
       },
@@ -280,7 +280,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../data-view.ts.json#/$defs/DataView"
+              "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
@@ -288,14 +288,14 @@
         "method.views.return": {
           "type": "array",
           "items": {
-            "$ref": "../data-view.ts.json#/$defs/DataView"
+            "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
           }
         },
         "method.preview.params": {
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../data-view.ts.json#/$defs/DataView"
+              "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
@@ -308,7 +308,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../data-view.ts.json#/$defs/DataView"
+              "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
             },
             "snapshot": {
               "$ref": "#/$defs/DataViewSourceSnapshot"
@@ -327,7 +327,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../data-view.ts.json#/$defs/DataView"
+              "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
             },
             "hooks": {
               "type": "object",
@@ -344,7 +344,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../data-view.ts.json#/$defs/DataView"
+              "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
             },
             "hooks": {
               "type": "object",
@@ -361,7 +361,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../data-view.ts.json#/$defs/DataView"
+              "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
@@ -378,7 +378,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../data-view.ts.json#/$defs/DataView"
+              "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
             },
             "adapter": {
               "$ref": "#/$defs/DataViewSourceAdapter"
@@ -512,7 +512,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T06:27:31.542Z",
+  "generatedAt": "2026-12-06T12:52:33.520Z",
   "models": {
     "DataViewSourceSnapshot": {
       "name": "DataViewSourceSnapshot",
@@ -781,7 +781,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 }
               ],
@@ -799,7 +799,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 }
               ],
@@ -824,7 +824,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 },
                 {
@@ -864,7 +864,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 },
                 {
@@ -902,7 +902,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 },
                 {
@@ -939,7 +939,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 }
               ],
@@ -966,7 +966,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataView",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
+                "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
               }
             },
             {
@@ -990,7 +990,7 @@
                           "type": {
                             "type": "reference",
                             "name": "DataView",
-                            "sourcePath": "packages/spark-data/src/data-view.ts"
+                            "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                           }
                         }
                       ],

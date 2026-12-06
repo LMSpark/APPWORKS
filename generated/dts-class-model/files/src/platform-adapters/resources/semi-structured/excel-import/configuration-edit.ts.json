@@ -20,7 +20,7 @@
       "title": "Input",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "nodeId": {
           "type": "string"
@@ -58,7 +58,7 @@
                   "type": "object",
                   "properties": {
                     "source": {
-                      "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+                      "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
                     }
                   },
                   "required": [
@@ -110,7 +110,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
@@ -229,7 +229,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:02:15.457Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "Input": {
       "name": "Input",

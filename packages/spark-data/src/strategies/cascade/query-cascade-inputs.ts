@@ -5,8 +5,8 @@
  * AI用途：通过viewCascades.inputBindings配置多父值查询，不在业务页拼查询参数。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
-import type {DataSet} from '../../dataset'
-import type {DataView} from '../../data-view'
+import type {DataSet} from '../../dataset/dataset'
+import type {DataView} from '../../data-view/data-view'
 import type {DataViewCascadeFilterBinding, DataViewCascadeInputBinding, DataViewQueryCascade, DataViewQueryContext} from '../../types'
 import {DataViewQuery} from '../../query/data-view-query'
 import {DataViewCascadeValueBinding} from './cascade-value-binding'

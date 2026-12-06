@@ -49,7 +49,7 @@
       "title": "ApplicationManagerRecord",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "appId": {
           "type": "string"
@@ -58,7 +58,7 @@
           "type": "boolean"
         },
         "main": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "ownerId": {
           "anyOf": [
@@ -71,13 +71,13 @@
           ]
         },
         "relation": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "owner": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "root": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "hasUnconfirmedSave": {
           "type": "boolean"
@@ -115,7 +115,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             "appType": {
               "type": "string"
@@ -131,7 +131,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             "appId": {
               "type": "string"
@@ -178,7 +178,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-05T18:22:29.721Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "ApplicationManagerSaveOutcome": {
       "name": "ApplicationManagerSaveOutcome",

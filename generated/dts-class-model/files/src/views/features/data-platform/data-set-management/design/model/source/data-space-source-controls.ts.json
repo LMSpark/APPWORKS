@@ -266,28 +266,28 @@
       "title": "DataSpaceSourceControls",
       "properties": {
         "search": {
-          "$ref": "../../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "registration": {
-          "$ref": "../../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "fields": {
-          "$ref": "../../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "differences": {
-          "$ref": "../../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "modelChanges": {
-          "$ref": "../../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "viewChanges": {
-          "$ref": "../../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "inputParameters": {
-          "$ref": "../../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "results": {
-          "$ref": "../../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "specification": {
           "type": "object",
@@ -331,7 +331,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             "changed": {
               "type": "object",
@@ -411,7 +411,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
@@ -438,7 +438,7 @@
           "additionalProperties": false
         },
         "method.choice.return": {
-          "$ref": "../../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "method.sync.params": {
           "type": "object",
@@ -469,7 +469,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:02:15.292Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "SourceState": {
       "name": "SourceState",

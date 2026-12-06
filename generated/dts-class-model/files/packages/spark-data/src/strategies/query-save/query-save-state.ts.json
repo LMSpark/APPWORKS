@@ -23,10 +23,10 @@
       "title": "QuerySaveBatchEntry",
       "properties": {
         "view": {
-          "$ref": "../../data-view.ts.json#/$defs/DataView"
+          "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
         },
         "capture": {
-          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveCapture"
+          "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveCapture"
         }
       },
       "required": [
@@ -85,7 +85,7 @@
           "type": "number"
         },
         "unconfirmed": {
-          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveCapture"
+          "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveCapture"
         },
         "failure": {
           "$ref": "#/$defs/QuerySaveUnconfirmedFailure"
@@ -144,7 +144,7 @@
           "type": "object",
           "properties": {
             "capture": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveCapture"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveCapture"
             },
             "update": {
               "$ref": "#/$defs/QuerySaveUnconfirmedUpdate"
@@ -156,7 +156,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T23:39:36.483Z",
+  "generatedAt": "2026-12-06T12:52:33.556Z",
   "models": {
     "QuerySaveBatchEntry": {
       "name": "QuerySaveBatchEntry",
@@ -339,7 +339,7 @@
                     "elementType": {
                       "type": "reference",
                       "name": "DataViewQuerySaveCapture",
-                      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                     }
                   }
                 },

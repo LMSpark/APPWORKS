@@ -1,5 +1,5 @@
 import type { DataTable } from '../data-table'
-import type { DataView } from '../data-view'
+import type { DataView } from '../data-view/data-view'
 import type { LoggerApi } from '@spark-appworks/spark-utils'
 import type { DataRow } from './foundation'
 import type { DataColumn } from './column-and-table'

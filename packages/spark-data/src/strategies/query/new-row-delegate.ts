@@ -6,9 +6,9 @@
 
 import type {
   DataViewChildCreateProof, DataViewIdentityCreateOptions, DataViewQueryIdentity, DataViewQueryResult,
-} from '../../data-view-query-save-types'
-import type { DataViewChildRowInput, DataViewNewRowIdentity } from '../../data-view-public-types'
-import type { DataViewActionState, DataViewFieldAccess } from '../../data-view-field-access'
+} from '../../data-view/data-view-query-save-types'
+import type { DataViewChildRowInput, DataViewNewRowIdentity } from '../../data-view/data-view-public-types'
+import type { DataViewActionState, DataViewFieldAccess } from '../../data-view/data-view-field-access'
 import type { CrudResult, DataColumn, DataRow } from '../../types'
 
 /** 新行宿主：读取与调用入口；对共享私有状态没有写入入口（登记归本委托自己持有）。 */

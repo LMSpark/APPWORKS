@@ -25,7 +25,7 @@
           "additionalProperties": false
         },
         "method.getView.return": {
-          "$ref": "../../data-view.ts.json#/$defs/DataView"
+          "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
         },
         "method.checkDestroyed.params": {
           "type": "object",
@@ -75,7 +75,7 @@
           "additionalProperties": false
         },
         "method.getQueryExecutor.return": {
-          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryExecutor"
+          "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryExecutor"
         },
         "method.isLocalConfiguration.params": {
           "type": "object",
@@ -91,7 +91,7 @@
           "additionalProperties": false
         },
         "method.queryIdentity.return": {
-          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryIdentity"
+          "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryIdentity"
         },
         "method.mergeRemoteFilters.params": {
           "type": "object",
@@ -118,7 +118,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../data-view.ts.json#/$defs/DataView"
+              "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
@@ -130,13 +130,13 @@
           "additionalProperties": false
         },
         "method.getResourceIdentity.return": {
-          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewResourceIdentity"
+          "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewResourceIdentity"
         },
         "method.attachOptionQueryTableOn.params": {
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../data-view.ts.json#/$defs/DataView"
+              "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
             },
             "table": {
               "$ref": "../../data-table.ts.json#/$defs/DataTable"
@@ -152,7 +152,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../data-view.ts.json#/$defs/DataView"
+              "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
             },
             "rows": {
               "type": "array",
@@ -168,7 +168,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../data-view.ts.json#/$defs/DataView"
+              "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
             },
             "filter": {
               "$ref": "../../query/filter/data-view-filter.ts.json#/$defs/DataViewFilter"
@@ -201,19 +201,19 @@
           "additionalProperties": false
         },
         "method.createTemporaryView.return": {
-          "$ref": "../../data-view.ts.json#/$defs/DataView"
+          "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
         },
         "method.bindQueryExecutorOn.params": {
           "type": "object",
           "properties": {
             "temporary": {
-              "$ref": "../../data-view.ts.json#/$defs/DataView"
+              "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
             },
             "executor": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryExecutor"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryExecutor"
             },
             "resource": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewResourceIdentity"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewResourceIdentity"
             }
           },
           "additionalProperties": false
@@ -252,7 +252,7 @@
           "type": "object",
           "properties": {
             "options": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewOptionQueryOptions"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewOptionQueryOptions"
             }
           },
           "additionalProperties": false
@@ -287,7 +287,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T22:49:58.268Z",
+  "generatedAt": "2026-12-06T12:52:33.559Z",
   "models": {
     "OptionQueryHost": {
       "name": "OptionQueryHost",
@@ -310,7 +310,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataView",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
+                "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
               }
             },
             {
@@ -380,7 +380,7 @@
                 "elementType": {
                   "type": "reference",
                   "name": "DataViewQueryExecutor",
-                  "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                 }
               }
             },
@@ -398,7 +398,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataViewQueryIdentity",
-                "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
               }
             },
             {
@@ -452,7 +452,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 }
               ],
@@ -469,7 +469,7 @@
                 "elementType": {
                   "type": "reference",
                   "name": "DataViewResourceIdentity",
-                  "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                 }
               }
             },
@@ -481,7 +481,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 },
                 {
@@ -513,7 +513,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 },
                 {
@@ -541,7 +541,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 },
                 {
@@ -602,7 +602,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataView",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
+                "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
               }
             },
             {
@@ -613,7 +613,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 },
                 {
@@ -621,7 +621,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQueryExecutor",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   }
                 },
                 {
@@ -629,7 +629,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewResourceIdentity",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   },
                   "flags": {
                     "isOptional": true
@@ -698,7 +698,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewOptionQueryOptions",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   }
                 }
               ],

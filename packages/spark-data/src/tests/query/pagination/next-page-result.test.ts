@@ -1,5 +1,5 @@
 import {afterEach,expect,it} from 'vitest'
-import {DataSet} from '../../../dataset'
+import {DataSet} from '../../../dataset/dataset'
 const dataSets:DataSet[]=[]
 afterEach(()=>dataSets.splice(0).forEach(dataSet=>dataSet.destroy()))
 function fixture(){

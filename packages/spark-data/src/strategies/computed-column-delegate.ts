@@ -7,8 +7,8 @@
 
 import { Logger, toErrorMessage, createSafeProxy } from '@spark-appworks/spark-utils'
 import type { DataRow, ComputedColumnFn, DataResourceRelation } from '../types'
-import type { DataSet } from '../dataset'
-import type { DataView } from '../data-view'
+import type { DataSet } from '../dataset/dataset'
+import type { DataView } from '../data-view/data-view'
 import { ResourceRelationDefinition } from '../query/resource-relation-definition'
 
 const logger = Logger('DataView:Computed')

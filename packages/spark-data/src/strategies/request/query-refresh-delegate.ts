@@ -5,9 +5,9 @@
  */
 
 import { toError } from '@spark-appworks/spark-utils'
-import type { DataView } from '../../data-view'
-import type { DataViewRefreshRequest } from '../../data-view-query-save-types'
-import { DataViewUnsavedChangesError } from '../../data-view-unsaved-changes-error'
+import type { DataView } from '../../data-view/data-view'
+import type { DataViewRefreshRequest } from '../../data-view/data-view-query-save-types'
+import { DataViewUnsavedChangesError } from '../../data-view/data-view-unsaved-changes-error'
 import { RequestState } from '../../types'
 import type { DataViewRefreshResult } from '../../types'
 import type { QueryRequestHost } from './query-request-host'

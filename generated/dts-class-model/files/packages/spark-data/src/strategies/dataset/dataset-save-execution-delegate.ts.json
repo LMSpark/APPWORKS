@@ -67,7 +67,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../data-view.ts.json#/$defs/DataView"
+              "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
             },
             "id": {
               "anyOf": [
@@ -93,7 +93,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../data-view.ts.json#/$defs/DataView"
+              "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
@@ -161,7 +161,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T07:11:42.435Z",
+  "generatedAt": "2026-12-06T12:52:33.552Z",
   "models": {
     "DataSetSaveExecutionDelegateOptions": {
       "name": "DataSetSaveExecutionDelegateOptions",
@@ -241,7 +241,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 },
                 {
@@ -293,7 +293,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 }
               ],
@@ -364,7 +364,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSetSaveRecoveryHandler",
-                    "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts"
                   },
                   "flags": {
                     "isOptional": true

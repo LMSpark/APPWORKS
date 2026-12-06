@@ -4,9 +4,9 @@
  * 边界：不派发保存、不决定未确认状态；对 DataView 共享私有状态的写入只经宿主的窄写入方法。
  */
 
-import { dataViewRowFromRecord } from '../../data-view-rows'
+import { dataViewRowFromRecord } from '../../data-view/data-view-rows'
 import type { CrudResult, DataRow } from '../../types'
-import type { DataViewQuerySaveAcceptance } from '../../data-view-query-save-types'
+import type { DataViewQuerySaveAcceptance } from '../../data-view/data-view-query-save-types'
 import type { SaveChangesData } from '../crud/dirty-tracking-delegate'
 import type { QuerySaveCaptureDelegate } from './query-save-capture-delegate'
 import type { QuerySaveHost } from './query-save-host'

@@ -39,7 +39,7 @@
  */
 
 import type { DataRow, DataColumn, CrudResult } from '../../types'
-import type { DataView } from '../../data-view'
+import type { DataView } from '../../data-view/data-view'
 import type { CrudDelegate } from './crud-delegate'
 
 // ─────────────────────────────────────────────

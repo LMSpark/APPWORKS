@@ -64,13 +64,13 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             },
             "options": {
               "type": "object",
               "properties": {
                 "userView": {
-                  "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+                  "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
                 },
                 "assertCurrent": {
                   "type": "object",
@@ -220,7 +220,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T10:12:11.649Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "FlowModelListResult": {
       "name": "FlowModelListResult",

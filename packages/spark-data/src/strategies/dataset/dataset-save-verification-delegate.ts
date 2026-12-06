@@ -4,15 +4,15 @@
  * 边界：只回读、不重放写入；日志与派发所有权由共享的 DataSetSaveState 持有；续办未完成阶段归 DataSetSaveExecutionDelegate。
  */
 
-import { captureDataViewReadbackScope, DataView, type DataSetSaveResolution } from '../../data-view'
+import { captureDataViewReadbackScope, DataView, type DataSetSaveResolution } from '../../data-view/data-view'
 import type { SaveChangesData } from '../crud/dirty-tracking-delegate'
 import type {
   DataSetDiscardAndReloadOptions, DataSetSaveChangesViewResult, DataSetSaveJournal, DataSetSaveJournalReadOptions, DataSetSaveJournalReadResult,
 } from '../../types'
 import type {
   DataSetSaveExecution, DataSetSaveJournalRecord, DataSetSaveJournalViewRecord, DataSetSaveVerification,
-} from '../../dataset-save-journal-types'
-import { confirmedSaveRowCount, emptyDataSetSaveChangesResult, mergeViewResult } from '../../dataset-save-journal-support'
+} from '../../dataset/dataset-save-journal-types'
+import { confirmedSaveRowCount, emptyDataSetSaveChangesResult, mergeViewResult } from '../../dataset/dataset-save-journal-support'
 import { toError } from '@spark-appworks/spark-utils'
 import type { DataSetSaveHost } from './dataset-save-host'
 import type { DataSetSaveJournalDelegate } from './dataset-save-journal-delegate'

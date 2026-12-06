@@ -1,4 +1,4 @@
-import type { DataSet } from '../../dataset'
+import type { DataSet } from '../../dataset/dataset'
 import type { DataViewFieldCascade, DataViewFieldCascadeAddress, DataViewFieldCascadeState } from '../../types'
 import { Logger } from '@spark-appworks/spark-utils'
 import { DataViewFieldCascadeBinding } from './field-cascade-binding'

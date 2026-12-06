@@ -206,7 +206,7 @@
               "$ref": "page-file.ts.json#/$defs/PageToolFileName"
             },
             "view": {
-              "$ref": "../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             },
             "options": {
               "$ref": "#/$defs/PageToolFileBindingOptions"
@@ -310,7 +310,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.431Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "PageToolOptions": {
       "name": "PageToolOptions",

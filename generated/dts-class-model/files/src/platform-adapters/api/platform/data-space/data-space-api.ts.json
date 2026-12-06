@@ -42,7 +42,7 @@
           "$ref": "design/data-space-design-api.ts.json#/$defs/DataSpaceDesignApi"
         },
         "runtime": {
-          "$ref": "../../../../../packages/spark-data/src/query/formal-owner/runtime-api.ts.json#/$defs/DataSpaceRuntimeApi"
+          "$ref": "../../../../../packages/spark-data/src/query/formal-owner/request/runtime-api.ts.json#/$defs/DataSpaceRuntimeApi"
         }
       },
       "additionalProperties": false,
@@ -59,7 +59,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T07:34:28.406Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "DataSpaceApiOptions": {
       "name": "DataSpaceApiOptions",

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DataSet, DataSetSavePreflightError } from '../../../dataset'
-import { DataView, DataViewSaveNotAppliedError } from '../../../data-view'
+import { DataSet, DataSetSavePreflightError } from '../../../dataset/dataset'
+import { DataView, DataViewSaveNotAppliedError } from '../../../data-view/data-view'
 import type { DataRow } from '../../../types'
 import { DataValidator } from '../../../validation/validation'
 

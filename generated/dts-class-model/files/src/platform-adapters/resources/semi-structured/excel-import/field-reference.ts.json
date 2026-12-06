@@ -33,7 +33,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             "definitionViewId": {
               "enum": [
@@ -54,7 +54,7 @@
           "type": "object",
           "properties": {
             "source": {
-              "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             "definitionViewId": {
               "enum": [
@@ -126,7 +126,7 @@
       "title": "Target",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "nodeId": {
           "type": "string"
@@ -153,7 +153,7 @@
           "additionalProperties": false
         },
         "method.resolveSource.return": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         }
       }
     },
@@ -176,7 +176,7 @@
           ]
         },
         "source": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "dictionaryFields": {
           "$ref": "#/$defs/ExcelDictionaryReferenceFields"
@@ -242,7 +242,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.202Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "ExcelDictionaryReferenceFields": {
       "name": "ExcelDictionaryReferenceFields",

@@ -20,10 +20,10 @@
       "title": "Options",
       "properties": {
         "list": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "definition": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "runtime": {
           "type": "object",
@@ -70,7 +70,7 @@
           "type": "object",
           "properties": {
             "command": {
-              "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
@@ -81,7 +81,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:33:17.450Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "Options": {
       "name": "Options",

@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest'
-import {DataSet} from '../../dataset'
+import {DataSet} from '../../dataset/dataset'
 import {bindFileResourceAdapter, type FileResourceSnapshot, type FileResourceTarget, type FileResourceTransport} from '../../query/file-resource-adapter'
 
 type Gate<T>=Readonly<{promise:Promise<T>;release(value:T):void}>

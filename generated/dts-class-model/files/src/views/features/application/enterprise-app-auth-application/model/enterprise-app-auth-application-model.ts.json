@@ -192,7 +192,7 @@
       "title": "AppAuthRelationInspection",
       "properties": {
         "view": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "row": {
           "$ref": "../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
@@ -219,7 +219,7 @@
       "title": "PendingAppAuthReceipt",
       "properties": {
         "view": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "id": {
           "anyOf": [
@@ -390,7 +390,7 @@
       ]
     }
   },
-  "generatedAt": "2026-12-06T09:10:42.281Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "ConfirmedAppAuthSubmission": {
       "name": "ConfirmedAppAuthSubmission",

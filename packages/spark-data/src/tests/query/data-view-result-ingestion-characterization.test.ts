@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
-import {DataSet} from '../../dataset'
-import type {DataView} from '../../data-view'
+import {DataSet} from '../../dataset/dataset'
+import type {DataView} from '../../data-view/data-view'
 import {RequestState} from '../../types'
 import type {DataColumn, DataRow} from '../../types'
 import {createQueryFixture, type QueryFixture} from './query-characterization-fixture'

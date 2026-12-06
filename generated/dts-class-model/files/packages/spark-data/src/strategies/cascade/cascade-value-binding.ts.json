@@ -60,7 +60,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../dataset/dataset.ts.json#/$defs/DataSet"
             },
             "source": {
               "$ref": "#/$defs/ValueSource"
@@ -73,7 +73,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../dataset/dataset.ts.json#/$defs/DataSet"
             },
             "sources": {
               "type": "array",
@@ -91,7 +91,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.042Z",
+  "generatedAt": "2026-12-06T12:52:33.544Z",
   "models": {
     "ValueSource": {
       "name": "ValueSource",
@@ -170,7 +170,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSet",
-                    "sourcePath": "packages/spark-data/src/dataset.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset.ts"
                   }
                 },
                 {
@@ -195,7 +195,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSet",
-                    "sourcePath": "packages/spark-data/src/dataset.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset.ts"
                   }
                 },
                 {

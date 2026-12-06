@@ -5,7 +5,7 @@
  * AI用途：数组及文件资源适配器共享查询算法，业务页面不实现另一套查询。
  */
 import type {DataRow, QueryParams} from '../types'
-import type {DataView} from '../data-view'
+import type {DataView} from '../data-view/data-view'
 import {DataViewFilter} from './filter/data-view-filter'
 import {DataViewFilterLocal} from './filter/data-view-filter-local'
 import {DataViewQuery, DEFAULT_DATA_VIEW_MAX_ROWS} from './data-view-query'

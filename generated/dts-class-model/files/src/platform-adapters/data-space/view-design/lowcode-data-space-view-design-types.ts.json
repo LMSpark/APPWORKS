@@ -75,7 +75,7 @@
         "fields": {
           "type": "array",
           "items": {
-            "$ref": "../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/FormalModelField"
+            "$ref": "../../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/FormalModelField"
           }
         },
         "raw": {
@@ -86,7 +86,7 @@
         "sourceInputBindings": {
           "type": "array",
           "items": {
-            "$ref": "../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/DataSpaceSourceInputBinding"
+            "$ref": "../../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/DataSpaceSourceInputBinding"
           }
         }
       },
@@ -225,7 +225,7 @@
           "$ref": "../../../../packages/spark-project-model/src/scenario/scenario-view-config.ts.json#/$defs/ScenarioViewConfig"
         },
         "metadataDataSet": {
-          "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "fileExecutors": {
           "type": "object",
@@ -429,7 +429,7 @@
               "$ref": "#/$defs/PageDataSpaceViewModelInput"
             },
             "metadata": {
-              "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             }
           },
           "additionalProperties": false
@@ -762,7 +762,7 @@
           "type": "string"
         },
         "metadataDataSet": {
-          "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "design": {
           "$ref": "#/$defs/LowcodeDataSpaceViewDesignHost"
@@ -891,7 +891,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T10:46:20.000Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "RuntimeDataSetPlanStatus": {
       "name": "RuntimeDataSetPlanStatus",

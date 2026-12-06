@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest'
-import {DataSet} from '../../../dataset'
+import {DataSet} from '../../../dataset/dataset'
 describe('DataView configuration fragments',()=>{
   it('retains pagination when an unrelated fragment or only one paging property is applied',()=>{
     const ds=DataSet.fromJson({tables:{Rows:{columns:[{name:'id',type:'string',isPrimaryKey:true}],views:{default:{page:4,pageSize:10,autoLoad:false}}}}})

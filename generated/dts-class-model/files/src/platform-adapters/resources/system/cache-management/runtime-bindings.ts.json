@@ -21,7 +21,7 @@
           "$ref": "../../../../../packages/spark-project-model/src/scenario/scenario-view-config.ts.json#/$defs/ScenarioViewConfig"
         },
         "runtime": {
-          "$ref": "../../../../../packages/spark-data/src/query/formal-owner/runtime-api.ts.json#/$defs/DataSpaceRuntimeApi"
+          "$ref": "../../../../../packages/spark-data/src/query/formal-owner/request/runtime-api.ts.json#/$defs/DataSpaceRuntimeApi"
         }
       },
       "additionalProperties": false,
@@ -35,7 +35,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T01:11:22.992Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "Input": {
       "name": "Input",

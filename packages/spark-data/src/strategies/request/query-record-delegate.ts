@@ -4,7 +4,7 @@
  * 边界：无状态；记录读取经 CRUD 委托，行同步沿 DataView 既有同步入口，不读取查询 owner 与结果。
  */
 
-import type { DataView } from '../../data-view'
+import type { DataView } from '../../data-view/data-view'
 import type { CrudResult, DataRow, RetrieveRecordOptions } from '../../types'
 import type { QueryRequestHost } from './query-request-host'
 

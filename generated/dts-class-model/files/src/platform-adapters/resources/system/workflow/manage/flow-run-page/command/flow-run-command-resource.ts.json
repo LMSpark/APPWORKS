@@ -20,7 +20,7 @@
       "title": "Options",
       "properties": {
         "view": {
-          "$ref": "../../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         }
       },
       "additionalProperties": false,
@@ -94,7 +94,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             },
             "input": {
               "$ref": "../../../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
@@ -107,7 +107,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             },
             "key": {
               "type": "string"
@@ -134,7 +134,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T21:52:52.105Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "Options": {
       "name": "Options",

@@ -20,10 +20,10 @@
       "title": "BlueprintWorkspaceHost",
       "properties": {
         "view": {
-          "$ref": "../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "dataSet": {
-          "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "projectId": {
           "type": "string"
@@ -151,7 +151,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "BlueprintWorkspaceHost": {
       "name": "BlueprintWorkspaceHost",

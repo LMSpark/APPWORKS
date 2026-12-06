@@ -4,8 +4,8 @@
  * 边界：只维护状态，不判断来源是否仍待核验、不派发保存；字段为真私有，仅经下列窄方法读写。
  */
 
-import type { DataView } from '../../data-view'
-import type { DataViewQuerySaveCapture } from '../../data-view-query-save-types'
+import type { DataView } from '../../data-view/data-view'
+import type { DataViewQuerySaveCapture } from '../../data-view/data-view-query-save-types'
 
 /** 原始实际派发批中的一个视图及其捕获；保留上下文集合及次序。 */
 export type QuerySaveBatchEntry = Readonly<{view: DataView; capture: DataViewQuerySaveCapture}>

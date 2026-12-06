@@ -89,10 +89,10 @@
           "type": "object",
           "properties": {
             "journal": {
-              "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalRecord"
+              "$ref": "../../dataset/dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalRecord"
             },
             "execution": {
-              "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveExecution"
+              "$ref": "../../dataset/dataset-save-journal-types.ts.json#/$defs/DataSetSaveExecution"
             }
           },
           "additionalProperties": false
@@ -104,7 +104,7 @@
             "selected": {
               "type": "array",
               "items": {
-                "$ref": "../../data-view.ts.json#/$defs/DataView"
+                "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
               }
             }
           },
@@ -136,7 +136,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T07:11:42.435Z",
+  "generatedAt": "2026-12-06T12:52:33.554Z",
   "models": {
     "DataSetSaveVerificationDelegateOptions": {
       "name": "DataSetSaveVerificationDelegateOptions",
@@ -256,7 +256,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSetSaveJournalRecord",
-                    "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts"
                   }
                 },
                 {
@@ -264,7 +264,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSetSaveExecution",
-                    "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts"
                   }
                 }
               ],
@@ -295,7 +295,7 @@
                   {
                     "type": "reference",
                     "name": "DataSetSaveResolution",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 ]
               }

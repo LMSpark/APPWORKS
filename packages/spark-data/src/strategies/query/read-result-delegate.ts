@@ -4,14 +4,14 @@
  * 边界：不持有查询 owner、结果或原行登记，也不查询、不写入；只经 QueryReadResultHost 读取，写入共享私有状态的入口为零。
  */
 
-import type { DataSet } from '../../dataset'
+import type { DataSet } from '../../dataset/dataset'
 import type { DataTable } from '../../data-table'
-import type { DataView } from '../../data-view'
-import { sameQueryReplacementValue } from '../../data-view-query-replacement'
+import type { DataView } from '../../data-view/data-view'
+import { sameQueryReplacementValue } from '../../data-view/data-view-query-replacement'
 import type {
   DataViewQueryIdentity, DataViewQueryResult, DataViewQueryRow, DataViewResourceIdentity,
-} from '../../data-view-query-save-types'
-import type { DataViewFieldAccess } from '../../data-view-field-access'
+} from '../../data-view/data-view-query-save-types'
+import type { DataViewFieldAccess } from '../../data-view/data-view-field-access'
 import { RequestState } from '../../types'
 import type { DataColumn, DataRow } from '../../types'
 

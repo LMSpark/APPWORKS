@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest'
-import {DataSet} from '../../../dataset'
+import {DataSet} from '../../../dataset/dataset'
 import {DataViewArrayQuery} from '../../../query/data-view-array-query'
 import {DataViewFilter} from '../../../query/filter/data-view-filter'
 

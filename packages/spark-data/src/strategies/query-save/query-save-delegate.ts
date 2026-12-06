@@ -4,7 +4,7 @@
  * 边界：不跨视图派发（见 QuerySaveDispatchDelegate）；不拥有 DataView 的查询 owner、结果与新增身份登记，只经 QuerySaveHost 读写。
  */
 
-import type { DataViewSaveIntent, DataViewQuerySaveCapture, DataViewQuerySaveValidationInput } from '../../data-view-query-save-types'
+import type { DataViewSaveIntent, DataViewQuerySaveCapture, DataViewQuerySaveValidationInput } from '../../data-view/data-view-query-save-types'
 import { QuerySaveCaptureDelegate } from './query-save-capture-delegate'
 import type { QuerySaveHost } from './query-save-host'
 import { QuerySaveReceiptDelegate } from './query-save-receipt-delegate'

@@ -276,7 +276,7 @@ sequenceDiagram
 
 `resourceRelations` 表达稳定模型关系和完整的过滤表达式。 `viewCascades` 表达视图间的查询或字段值联动。选择主键集合或原生字段值得到级联输入，当前行是读取位置。保留 `DataView.value` 的序列化合同。切换快速输入时，用当前代际接纳结果，避免晚到的旧查询覆盖新查询。
 
-入口：[DataSet](../../packages/spark-data/src/dataset.ts)、[DataTable](../../packages/spark-data/src/data-table.ts)、[DataView](../../packages/spark-data/src/data-view.ts)、[场景运行](../../src/platform-adapters/data-space/lowcode-data-space-runtime.ts)、[场景装配器](../../src/platform-adapters/data-space/lowcode-data-space-assembler.ts)、[正式查询目录](../../packages/spark-data/src/query/formal-owner/)。
+入口：[DataSet](../../packages/spark-data/src/dataset/dataset.ts)、[DataTable](../../packages/spark-data/src/data-table.ts)、[DataView](../../packages/spark-data/src/data-view/data-view.ts)、[场景运行](../../src/platform-adapters/data-space/lowcode-data-space-runtime.ts)、[场景装配器](../../src/platform-adapters/data-space/lowcode-data-space-assembler.ts)、[正式查询目录](../../packages/spark-data/src/query/formal-owner/)。
 
 ### 4.6 权限、提交与结果恢复
 
@@ -317,7 +317,7 @@ sequenceDiagram
 
 原实例释放后的恢复依赖服务是否能按正式请求或目标提供权威证据。DataSet 日志在原实例内支持恢复，刷新浏览器后的持久查证需要部署侧正式合同。跨数据库、文件和命令按各自回执确认。
 
-入口：[权限主合同](PERMISSION_SYSTEM.md)、[queryContext](../../packages/spark-data/src/query/formal-owner/query-context.ts)、[行权限](../../packages/spark-data/src/query/formal-owner/row-permission.ts)、[保存守卫](../../packages/spark-data/src/query/formal-owner/save-guard.ts)、[保存结果](../../packages/spark-data/src/query/formal-owner/save-result.ts)、[DataSet 保存编排](../../packages/spark-data/src/dataset.ts#L1631)。
+入口：[权限主合同](PERMISSION_SYSTEM.md)、[queryContext](../../packages/spark-data/src/query/formal-owner/query/query-context.ts)、[行权限](../../packages/spark-data/src/query/formal-owner/model/row-permission.ts)、[保存守卫](../../packages/spark-data/src/query/formal-owner/save/save-guard.ts)、[保存结果](../../packages/spark-data/src/query/formal-owner/save/save-result.ts)、[DataSet 保存编排](../../packages/spark-data/src/dataset/dataset.ts#L1631)。
 
 ## 5. 验证与推广
 

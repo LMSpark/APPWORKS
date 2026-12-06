@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest'
-import {DataSet} from '../../../dataset'
+import {DataSet} from '../../../dataset/dataset'
 import type {DataRow} from '../../../types'
 import {bindFileResourceAdapter} from '../../../query/file-resource-adapter'
 import {bindDataSetCommandSubmit, ensureDataSetResourceView, submitDataSetCommand, type BindCommandSubmitOptions} from '../../../data-set-command/data-set-command-view'

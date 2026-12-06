@@ -9860,29 +9860,29 @@
         ]
       }
     },
-    "packages/spark-data/src/data-view-events.ts": {
-      "file": "files/packages/spark-data/src/data-view-events.ts.json",
+    "packages/spark-data/src/data-view/data-view-events.ts": {
+      "file": "files/packages/spark-data/src/data-view/data-view-events.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:data-view-events",
-        "sourcePath": "packages/spark-data/src/data-view-events.ts",
-        "sourceFile": "packages/spark-data/src/data-view-events.ts",
+        "name": "@spark-appworks/spark-data:data-view/data-view-events",
+        "sourcePath": "packages/spark-data/src/data-view/data-view-events.ts",
+        "sourceFile": "packages/spark-data/src/data-view/data-view-events.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "data-view-events",
-        "jsdoc": "@spark-appworks/spark-data 的 data-view-events 模块。\n导出 DtsTypeDeclarationModel symbol: DataViewEventMap（共 1 个 symbol）。",
+        "modulePath": "data-view/data-view-events",
+        "jsdoc": "@spark-appworks/spark-data 的 data-view/data-view-events 模块。\n导出 DtsTypeDeclarationModel symbol: DataViewEventMap（共 1 个 symbol）。",
         "jsdocSource": "inferred",
         "symbols": [
           "DataViewEventMap"
         ]
       }
     },
-    "packages/spark-data/src/data-view-field-access.ts": {
-      "file": "files/packages/spark-data/src/data-view-field-access.ts.json",
+    "packages/spark-data/src/data-view/data-view-field-access.ts": {
+      "file": "files/packages/spark-data/src/data-view/data-view-field-access.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:data-view-field-access",
-        "sourcePath": "packages/spark-data/src/data-view-field-access.ts",
-        "sourceFile": "packages/spark-data/src/data-view-field-access.ts",
+        "name": "@spark-appworks/spark-data:data-view/data-view-field-access",
+        "sourcePath": "packages/spark-data/src/data-view/data-view-field-access.ts",
+        "sourceFile": "packages/spark-data/src/data-view/data-view-field-access.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "data-view-field-access",
+        "modulePath": "data-view/data-view-field-access",
         "jsdoc": "后端权限与当前可用状态共同决定的动作呈现，不等价于保存授权。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": [
@@ -9891,15 +9891,15 @@
         ]
       }
     },
-    "packages/spark-data/src/data-view-public-types.ts": {
-      "file": "files/packages/spark-data/src/data-view-public-types.ts.json",
+    "packages/spark-data/src/data-view/data-view-public-types.ts": {
+      "file": "files/packages/spark-data/src/data-view/data-view-public-types.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:data-view-public-types",
-        "sourcePath": "packages/spark-data/src/data-view-public-types.ts",
-        "sourceFile": "packages/spark-data/src/data-view-public-types.ts",
+        "name": "@spark-appworks/spark-data:data-view/data-view-public-types",
+        "sourcePath": "packages/spark-data/src/data-view/data-view-public-types.ts",
+        "sourceFile": "packages/spark-data/src/data-view/data-view-public-types.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "data-view-public-types",
-        "jsdoc": "@spark-appworks/spark-data 的 data-view-public-types 模块。\n导出 DtsTypeDeclarationModel symbol: DataViewRecomputeColumnsOptions, DataViewServerRowsPayload, DataViewNewRowIdentity, DataViewChildRowInput（共 4 个 symbol）。",
+        "modulePath": "data-view/data-view-public-types",
+        "jsdoc": "@spark-appworks/spark-data 的 data-view/data-view-public-types 模块。\n导出 DtsTypeDeclarationModel symbol: DataViewRecomputeColumnsOptions, DataViewServerRowsPayload, DataViewNewRowIdentity, DataViewChildRowInput（共 4 个 symbol）。",
         "jsdocSource": "inferred",
         "symbols": [
           "DataViewRecomputeColumnsOptions",
@@ -9909,28 +9909,28 @@
         ]
       }
     },
-    "packages/spark-data/src/data-view-query-replacement.ts": {
-      "file": "files/packages/spark-data/src/data-view-query-replacement.ts.json",
+    "packages/spark-data/src/data-view/data-view-query-replacement.ts": {
+      "file": "files/packages/spark-data/src/data-view/data-view-query-replacement.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:data-view-query-replacement",
-        "sourcePath": "packages/spark-data/src/data-view-query-replacement.ts",
-        "sourceFile": "packages/spark-data/src/data-view-query-replacement.ts",
+        "name": "@spark-appworks/spark-data:data-view/data-view-query-replacement",
+        "sourcePath": "packages/spark-data/src/data-view/data-view-query-replacement.ts",
+        "sourceFile": "packages/spark-data/src/data-view/data-view-query-replacement.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "data-view-query-replacement",
+        "modulePath": "data-view/data-view-query-replacement",
         "jsdoc": "Compare private structured-clone proofs without losing undefined, dates or nested input.",
         "jsdocSource": "source-file-jsdoc",
         "symbols": []
       }
     },
-    "packages/spark-data/src/data-view-query-save-types.ts": {
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json",
+    "packages/spark-data/src/data-view/data-view-query-save-types.ts": {
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:data-view-query-save-types",
-        "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-        "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
+        "name": "@spark-appworks/spark-data:data-view/data-view-query-save-types",
+        "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+        "sourceFile": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "data-view-query-save-types",
-        "jsdoc": "@spark-appworks/spark-data 的 data-view-query-save-types 模块。\n导出 DtsTypeDeclarationModel symbol: DataViewQueryIdentity, DataViewIdentityCreateOptions, DataViewChildCreateProof, DataViewResourceIdentity, DataViewQueryBindingOptions, DataViewQueryRow, DataViewQueryResult, DataViewQueryExecutor 等（共 30 个 symbol）。",
+        "modulePath": "data-view/data-view-query-save-types",
+        "jsdoc": "@spark-appworks/spark-data 的 data-view/data-view-query-save-types 模块。\n导出 DtsTypeDeclarationModel symbol: DataViewQueryIdentity, DataViewIdentityCreateOptions, DataViewChildCreateProof, DataViewResourceIdentity, DataViewQueryBindingOptions, DataViewQueryRow, DataViewQueryResult, DataViewQueryExecutor 等（共 30 个 symbol）。",
         "jsdocSource": "inferred",
         "symbols": [
           "DataViewQueryIdentity",
@@ -9966,40 +9966,40 @@
         ]
       }
     },
-    "packages/spark-data/src/data-view-rows.ts": {
-      "file": "files/packages/spark-data/src/data-view-rows.ts.json",
+    "packages/spark-data/src/data-view/data-view-rows.ts": {
+      "file": "files/packages/spark-data/src/data-view/data-view-rows.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:data-view-rows",
-        "sourcePath": "packages/spark-data/src/data-view-rows.ts",
-        "sourceFile": "packages/spark-data/src/data-view-rows.ts",
+        "name": "@spark-appworks/spark-data:data-view/data-view-rows",
+        "sourcePath": "packages/spark-data/src/data-view/data-view-rows.ts",
+        "sourceFile": "packages/spark-data/src/data-view/data-view-rows.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "data-view-rows",
-        "jsdoc": "@spark-appworks/spark-data 的 data-view-rows 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+        "modulePath": "data-view/data-view-rows",
+        "jsdoc": "@spark-appworks/spark-data 的 data-view/data-view-rows 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
         "jsdocSource": "inferred",
         "symbols": []
       }
     },
-    "packages/spark-data/src/data-view-runtime-messages.ts": {
-      "file": "files/packages/spark-data/src/data-view-runtime-messages.ts.json",
+    "packages/spark-data/src/data-view/data-view-runtime-messages.ts": {
+      "file": "files/packages/spark-data/src/data-view/data-view-runtime-messages.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:data-view-runtime-messages",
-        "sourcePath": "packages/spark-data/src/data-view-runtime-messages.ts",
-        "sourceFile": "packages/spark-data/src/data-view-runtime-messages.ts",
+        "name": "@spark-appworks/spark-data:data-view/data-view-runtime-messages",
+        "sourcePath": "packages/spark-data/src/data-view/data-view-runtime-messages.ts",
+        "sourceFile": "packages/spark-data/src/data-view/data-view-runtime-messages.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "data-view-runtime-messages",
+        "modulePath": "data-view/data-view-runtime-messages",
         "jsdoc": "rowsChanged 事件按微任务合并，保证同一同步批次只通知一次，同时让 Vue nextTick 可观测。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": []
       }
     },
-    "packages/spark-data/src/data-view-save-resolution.ts": {
-      "file": "files/packages/spark-data/src/data-view-save-resolution.ts.json",
+    "packages/spark-data/src/data-view/data-view-save-resolution.ts": {
+      "file": "files/packages/spark-data/src/data-view/data-view-save-resolution.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:data-view-save-resolution",
-        "sourcePath": "packages/spark-data/src/data-view-save-resolution.ts",
-        "sourceFile": "packages/spark-data/src/data-view-save-resolution.ts",
+        "name": "@spark-appworks/spark-data:data-view/data-view-save-resolution",
+        "sourcePath": "packages/spark-data/src/data-view/data-view-save-resolution.ts",
+        "sourceFile": "packages/spark-data/src/data-view/data-view-save-resolution.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "data-view-save-resolution",
+        "modulePath": "data-view/data-view-save-resolution",
         "jsdoc": "一个原视图提交的核验结果；unknown保留原捕获，error为本次或原核验失败。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": [
@@ -10008,44 +10008,44 @@
         ]
       }
     },
-    "packages/spark-data/src/data-view-save-writeback.ts": {
-      "file": "files/packages/spark-data/src/data-view-save-writeback.ts.json",
+    "packages/spark-data/src/data-view/data-view-save-writeback.ts": {
+      "file": "files/packages/spark-data/src/data-view/data-view-save-writeback.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:data-view-save-writeback",
-        "sourcePath": "packages/spark-data/src/data-view-save-writeback.ts",
-        "sourceFile": "packages/spark-data/src/data-view-save-writeback.ts",
+        "name": "@spark-appworks/spark-data:data-view/data-view-save-writeback",
+        "sourcePath": "packages/spark-data/src/data-view/data-view-save-writeback.ts",
+        "sourceFile": "packages/spark-data/src/data-view/data-view-save-writeback.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "data-view-save-writeback",
-        "jsdoc": "@spark-appworks/spark-data 的 data-view-save-writeback 模块。\n导出 DtsTypeDeclarationModel symbol: DataViewSaveWriteback（共 1 个 symbol）。",
+        "modulePath": "data-view/data-view-save-writeback",
+        "jsdoc": "@spark-appworks/spark-data 的 data-view/data-view-save-writeback 模块。\n导出 DtsTypeDeclarationModel symbol: DataViewSaveWriteback（共 1 个 symbol）。",
         "jsdocSource": "inferred",
         "symbols": [
           "DataViewSaveWriteback"
         ]
       }
     },
-    "packages/spark-data/src/data-view-unsaved-changes-error.ts": {
-      "file": "files/packages/spark-data/src/data-view-unsaved-changes-error.ts.json",
+    "packages/spark-data/src/data-view/data-view-unsaved-changes-error.ts": {
+      "file": "files/packages/spark-data/src/data-view/data-view-unsaved-changes-error.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:data-view-unsaved-changes-error",
-        "sourcePath": "packages/spark-data/src/data-view-unsaved-changes-error.ts",
-        "sourceFile": "packages/spark-data/src/data-view-unsaved-changes-error.ts",
+        "name": "@spark-appworks/spark-data:data-view/data-view-unsaved-changes-error",
+        "sourcePath": "packages/spark-data/src/data-view/data-view-unsaved-changes-error.ts",
+        "sourceFile": "packages/spark-data/src/data-view/data-view-unsaved-changes-error.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "data-view-unsaved-changes-error",
-        "jsdoc": "@spark-appworks/spark-data 的 data-view-unsaved-changes-error 模块。\n导出 DtsTypeDeclarationModel symbol: DataViewUnsavedChangesError（共 1 个 symbol）。",
+        "modulePath": "data-view/data-view-unsaved-changes-error",
+        "jsdoc": "@spark-appworks/spark-data 的 data-view/data-view-unsaved-changes-error 模块。\n导出 DtsTypeDeclarationModel symbol: DataViewUnsavedChangesError（共 1 个 symbol）。",
         "jsdocSource": "inferred",
         "symbols": [
           "DataViewUnsavedChangesError"
         ]
       }
     },
-    "packages/spark-data/src/data-view.ts": {
-      "file": "files/packages/spark-data/src/data-view.ts.json",
+    "packages/spark-data/src/data-view/data-view.ts": {
+      "file": "files/packages/spark-data/src/data-view/data-view.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:data-view",
-        "sourcePath": "packages/spark-data/src/data-view.ts",
-        "sourceFile": "packages/spark-data/src/data-view.ts",
+        "name": "@spark-appworks/spark-data:data-view/data-view",
+        "sourcePath": "packages/spark-data/src/data-view/data-view.ts",
+        "sourceFile": "packages/spark-data/src/data-view/data-view.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "data-view",
+        "modulePath": "data-view/data-view",
         "jsdoc": "@module @spark-appworks/spark-data:data-view\n职责：提供 spark-data 数据管线中的 data view 能力，支撑 DataSet、DataTable、DataView、树或 CRUD 状态协作。\n边界：保持框架无关，只维护数据模型和操作协议，不导入 Vue、Element Plus 或应用路由。\nAI用途：处理页面数据绑定、DataViewKey、行状态、树结构或 CRUD 行为时，用本模块确认数据层语义。\n\nDataView — 数据视图，SPARK 数据层的统一交互枢纽。\n引用链：DataView → DataTable → DataSet。\n级联加载：子订阅父，父不知子。\n请求编排：requestData(上行) / refresh(下行) / requestState(唯一状态源)。\n委托分工：CrudDelegate / CascadeDelegate / SelectionDelegate / etc.",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
@@ -10054,14 +10054,14 @@
         ]
       }
     },
-    "packages/spark-data/src/dataset-config-from-json.ts": {
-      "file": "files/packages/spark-data/src/dataset-config-from-json.ts.json",
+    "packages/spark-data/src/dataset/dataset-config-from-json.ts": {
+      "file": "files/packages/spark-data/src/dataset/dataset-config-from-json.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:dataset-config-from-json",
-        "sourcePath": "packages/spark-data/src/dataset-config-from-json.ts",
-        "sourceFile": "packages/spark-data/src/dataset-config-from-json.ts",
+        "name": "@spark-appworks/spark-data:dataset/dataset-config-from-json",
+        "sourcePath": "packages/spark-data/src/dataset/dataset-config-from-json.ts",
+        "sourceFile": "packages/spark-data/src/dataset/dataset-config-from-json.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "dataset-config-from-json",
+        "modulePath": "dataset/dataset-config-from-json",
         "jsdoc": "@module @spark-appworks/spark-data:dataset-config-from-json\n职责：从 JSON / 运行时计划归一化 DataSet 构造配置。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
@@ -10069,27 +10069,27 @@
         ]
       }
     },
-    "packages/spark-data/src/dataset-crud-tool-support.ts": {
-      "file": "files/packages/spark-data/src/dataset-crud-tool-support.ts.json",
+    "packages/spark-data/src/dataset/dataset-crud-tool-support.ts": {
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-support.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:dataset-crud-tool-support",
-        "sourcePath": "packages/spark-data/src/dataset-crud-tool-support.ts",
-        "sourceFile": "packages/spark-data/src/dataset-crud-tool-support.ts",
+        "name": "@spark-appworks/spark-data:dataset/dataset-crud-tool-support",
+        "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-support.ts",
+        "sourceFile": "packages/spark-data/src/dataset/dataset-crud-tool-support.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "dataset-crud-tool-support",
+        "modulePath": "dataset/dataset-crud-tool-support",
         "jsdoc": "@module @spark-appworks/spark-data:dataset-crud-tool-support\nDataSetCrudTool 模块级纯辅助函数。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": []
       }
     },
-    "packages/spark-data/src/dataset-crud-tool-types.ts": {
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json",
+    "packages/spark-data/src/dataset/dataset-crud-tool-types.ts": {
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:dataset-crud-tool-types",
-        "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-        "sourceFile": "packages/spark-data/src/dataset-crud-tool-types.ts",
+        "name": "@spark-appworks/spark-data:dataset/dataset-crud-tool-types",
+        "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+        "sourceFile": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "dataset-crud-tool-types",
+        "modulePath": "dataset/dataset-crud-tool-types",
         "jsdoc": "@module @spark-appworks/spark-data:dataset-crud-tool-types\nDataSetCrudTool 方法参数与选项类型。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
@@ -10127,14 +10127,14 @@
         ]
       }
     },
-    "packages/spark-data/src/dataset-crud-tool.ts": {
-      "file": "files/packages/spark-data/src/dataset-crud-tool.ts.json",
+    "packages/spark-data/src/dataset/dataset-crud-tool.ts": {
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:dataset-crud-tool",
-        "sourcePath": "packages/spark-data/src/dataset-crud-tool.ts",
-        "sourceFile": "packages/spark-data/src/dataset-crud-tool.ts",
+        "name": "@spark-appworks/spark-data:dataset/dataset-crud-tool",
+        "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool.ts",
+        "sourceFile": "packages/spark-data/src/dataset/dataset-crud-tool.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "dataset-crud-tool",
+        "modulePath": "dataset/dataset-crud-tool",
         "jsdoc": "@module @spark-appworks/spark-data:dataset-crud-tool\n职责：提供数据层 dataset-crud-tool 能力，围绕 DataSetCrudToolCreateTableOptions、DataSetCrudToolColumnUpdate、DataSetCrudToolUpdateTableOptions 等 33 个公开契约 描述 DataSet、DataTable、DataView、策略委托或数据绑定键。\n边界：保持框架无关，只处理数据模型、校验和本地策略，不依赖 Vue、路由或 Element Plus。\nAI用途：生成页面数据绑定、DataViewKey 或数据策略调用时，用本模块确认 dataset-crud-tool 的数据语义。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
@@ -10142,14 +10142,14 @@
         ]
       }
     },
-    "packages/spark-data/src/dataset-history.ts": {
-      "file": "files/packages/spark-data/src/dataset-history.ts.json",
+    "packages/spark-data/src/dataset/dataset-history.ts": {
+      "file": "files/packages/spark-data/src/dataset/dataset-history.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:dataset-history",
-        "sourcePath": "packages/spark-data/src/dataset-history.ts",
-        "sourceFile": "packages/spark-data/src/dataset-history.ts",
+        "name": "@spark-appworks/spark-data:dataset/dataset-history",
+        "sourcePath": "packages/spark-data/src/dataset/dataset-history.ts",
+        "sourceFile": "packages/spark-data/src/dataset/dataset-history.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "dataset-history",
+        "modulePath": "dataset/dataset-history",
         "jsdoc": "@module @spark-appworks/spark-data:dataset-history\n职责：提供数据层 dataset-history 能力，围绕 DataSetHistoryStorageAdapter、DataSetHistoryScope、DataSetSnapshotSelector 等 7 个公开契约 描述 DataSet、DataTable、DataView、策略委托或数据绑定键。\n边界：保持框架无关，只处理数据模型、校验和本地策略，不依赖 Vue、路由或 Element Plus。\nAI用途：生成页面数据绑定、DataViewKey 或数据策略调用时，用本模块确认 dataset-history 的数据语义。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": [
@@ -10163,14 +10163,14 @@
         ]
       }
     },
-    "packages/spark-data/src/dataset-save-journal-support.ts": {
-      "file": "files/packages/spark-data/src/dataset-save-journal-support.ts.json",
+    "packages/spark-data/src/dataset/dataset-save-journal-support.ts": {
+      "file": "files/packages/spark-data/src/dataset/dataset-save-journal-support.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:dataset-save-journal-support",
-        "sourcePath": "packages/spark-data/src/dataset-save-journal-support.ts",
-        "sourceFile": "packages/spark-data/src/dataset-save-journal-support.ts",
+        "name": "@spark-appworks/spark-data:dataset/dataset-save-journal-support",
+        "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-support.ts",
+        "sourceFile": "packages/spark-data/src/dataset/dataset-save-journal-support.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "dataset-save-journal-support",
+        "modulePath": "dataset/dataset-save-journal-support",
         "jsdoc": "@module @spark-appworks/spark-data:dataset-save-journal-support\n职责：DataSet 保存结果合并、行转换与历史范围等模块级纯辅助。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
@@ -10178,14 +10178,14 @@
         ]
       }
     },
-    "packages/spark-data/src/dataset-save-journal-types.ts": {
-      "file": "files/packages/spark-data/src/dataset-save-journal-types.ts.json",
+    "packages/spark-data/src/dataset/dataset-save-journal-types.ts": {
+      "file": "files/packages/spark-data/src/dataset/dataset-save-journal-types.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:dataset-save-journal-types",
-        "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts",
-        "sourceFile": "packages/spark-data/src/dataset-save-journal-types.ts",
+        "name": "@spark-appworks/spark-data:dataset/dataset-save-journal-types",
+        "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts",
+        "sourceFile": "packages/spark-data/src/dataset/dataset-save-journal-types.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "dataset-save-journal-types",
+        "modulePath": "dataset/dataset-save-journal-types",
         "jsdoc": "@module @spark-appworks/spark-data:dataset-save-journal-types\n职责：DataSet 保存日志与分阶段提交相关的类型与预检错误。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
@@ -10204,14 +10204,14 @@
         ]
       }
     },
-    "packages/spark-data/src/dataset.ts": {
-      "file": "files/packages/spark-data/src/dataset.ts.json",
+    "packages/spark-data/src/dataset/dataset.ts": {
+      "file": "files/packages/spark-data/src/dataset/dataset.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:dataset",
-        "sourcePath": "packages/spark-data/src/dataset.ts",
-        "sourceFile": "packages/spark-data/src/dataset.ts",
+        "name": "@spark-appworks/spark-data:dataset/dataset",
+        "sourcePath": "packages/spark-data/src/dataset/dataset.ts",
+        "sourceFile": "packages/spark-data/src/dataset/dataset.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "dataset",
+        "modulePath": "dataset/dataset",
         "jsdoc": "@module @spark-appworks/spark-data:dataset\n职责：持有单场景或本地数据表、多视图、资源关系及输入级联，协调订阅和保存。\n边界：场景身份只读，场景保存使用既有查询 owner 且不保证事务，多空间由 PageRuntime 持有。\nAI用途：解析视图、组织级联或保存场景内多个模型时确认数据集的不变量。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
@@ -10700,15 +10700,15 @@
         ]
       }
     },
-    "packages/spark-data/src/query/formal-owner/formal-model.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/formal-model.ts.json",
+    "packages/spark-data/src/query/formal-owner/model/formal-model.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/model/formal-model.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/formal-model",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/formal-model.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/formal-model.ts",
+        "name": "@spark-appworks/spark-data:query/formal-owner/model/formal-model",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/model/formal-model.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/model/formal-model.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/formal-model",
-        "jsdoc": "@spark-appworks/spark-data 的 query/formal-owner/formal-model 模块。\n导出 DtsTypeDeclarationModel symbol: FormalModelField, DataSpaceSourceInputBinding, FormalModelDescriptor（共 3 个 symbol）。",
+        "modulePath": "query/formal-owner/model/formal-model",
+        "jsdoc": "@spark-appworks/spark-data 的 query/formal-owner/model/formal-model 模块。\n导出 DtsTypeDeclarationModel symbol: FormalModelField, DataSpaceSourceInputBinding, FormalModelDescriptor（共 3 个 symbol）。",
         "jsdocSource": "inferred",
         "symbols": [
           "FormalModelField",
@@ -10717,14 +10717,14 @@
         ]
       }
     },
-    "packages/spark-data/src/query/formal-owner/model-binding.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/model-binding.ts.json",
+    "packages/spark-data/src/query/formal-owner/model/model-binding.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/model/model-binding.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/model-binding",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/model-binding.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/model-binding.ts",
+        "name": "@spark-appworks/spark-data:query/formal-owner/model/model-binding",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/model/model-binding.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/model/model-binding.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/model-binding",
+        "modulePath": "query/formal-owner/model/model-binding",
         "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/data-space-model-binding\n职责：正式模型首次绑定时选择来源分页读取或服务命令模式。\n边界：读取适配只消费原正式读取结果，不提供保存能力或权限构造入口。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
@@ -10733,14 +10733,14 @@
         ]
       }
     },
-    "packages/spark-data/src/query/formal-owner/model-command-error.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/model-command-error.ts.json",
+    "packages/spark-data/src/query/formal-owner/model/model-command-error.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/model/model-command-error.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/model-command-error",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/model-command-error.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/model-command-error.ts",
+        "name": "@spark-appworks/spark-data:query/formal-owner/model/model-command-error",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/model/model-command-error.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/model/model-command-error.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/model-command-error",
+        "modulePath": "query/formal-owner/model/model-command-error",
         "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/data-space-model-command-error\n职责：标识正式模型命令进入一次执行能力之前的明确拒绝。\n边界：不用于传输、回执或派发后的身份失效，不能证明已进入执行能力的请求未生效。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
@@ -10748,205 +10748,15 @@
         ]
       }
     },
-    "packages/spark-data/src/query/formal-owner/pagination.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/pagination.ts.json",
+    "packages/spark-data/src/query/formal-owner/model/row-permission.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/model/row-permission.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/pagination",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/pagination.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/pagination.ts",
+        "name": "@spark-appworks/spark-data:query/formal-owner/model/row-permission",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/model/row-permission.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/model/row-permission.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/pagination",
-        "jsdoc": "@spark-appworks/spark-data 的 query/formal-owner/pagination 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
-        "jsdocSource": "inferred",
-        "symbols": []
-      }
-    },
-    "packages/spark-data/src/query/formal-owner/query-aggregation.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/query-aggregation.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/query-aggregation",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/query-aggregation.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/query-aggregation.ts",
-        "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/query-aggregation",
-        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-aggregation\n职责：校验既有ValueFun在GetData请求字段中的聚合适用范围。\n边界：复用单值函数解析；仅规范安全请求覆盖，不执行值函数、不改模型定义。",
-        "jsdocSource": "source-file-jsdoc",
-        "symbols": [
-          "DataSpaceQueryAggregation"
-        ]
-      }
-    },
-    "packages/spark-data/src/query/formal-owner/query-cache.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/query-cache.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/query-cache",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/query-cache.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/query-cache.ts",
-        "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/query-cache",
-        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-cache\n职责：复用当前请求域的执行器及在途查询，按DataView显式配置消费spark-data结果缓存。\n边界：默认不缓存完成结果；身份变化销毁旧资源，缓存不落Web Storage。\nAI用途：页面和浏览器会话复用同一正式查询上下文，保存和刷新清除缓存。",
-        "jsdocSource": "source-file-jsdoc",
-        "symbols": [
-          "DataSpaceQueryCache"
-        ]
-      }
-    },
-    "packages/spark-data/src/query/formal-owner/query-context.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/query-context.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/query-context",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/query-context.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/query-context.ts",
-        "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/query-context",
-        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-context\n职责：持有原查询快照、行身份与保存基线。\n边界：消费者不能替换凭据；保存回执创建独立基线，_pk 不提交。\nAI用途：从实际查询行消费权限并构造可验证的保存请求。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": [
-          "DataSpaceQueryContext"
-        ]
-      }
-    },
-    "packages/spark-data/src/query/formal-owner/query-graph.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/query-graph.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/query-graph",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/query-graph.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/query-graph.ts",
-        "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/query-graph",
-        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-graph\n职责：解析当前DataSet的显式SQL模型查询图及分层正式结果列。\n边界：不读取业务行、不推导连接关系或权限，不修改来源模型及视图。\nAI用途：沿正式模型绑定生成只读Join投影并拒绝失效模型图。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": [
-          "DataSpaceQueryGraph"
-        ]
-      }
-    },
-    "packages/spark-data/src/query/formal-owner/query-nested.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/query-nested.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/query-nested",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/query-nested.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/query-nested.ts",
-        "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/query-nested",
-        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-nested\n职责：沿正式模型路径将原层级响应拆成各自只读查询上下文。\n边界：不推导关联、不重新查询、不公开原嵌套凭据，不生成可提交实体身份。\nAI用途：由原查询owner承接Navigation及可唯一判定的HierarchyData子集合。",
-        "jsdocSource": "source-file-jsdoc",
-        "symbols": [
-          "DataSpaceQueryNested"
-        ]
-      }
-    },
-    "packages/spark-data/src/query/formal-owner/query-options.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/query-options.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/query-options",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/query-options.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/query-options.ts",
-        "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/query-options",
-        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-options\n职责：捕获 DataView 正式模型绑定与查询参数。\n边界：拒绝未知字段或重复输出，不用视图显示名推断场景模型。\nAI用途：把视图执行参数转为明确模型查询命令。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": []
-      }
-    },
-    "packages/spark-data/src/query/formal-owner/query-resource.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/query-resource.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/query-resource",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/query-resource.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/query-resource.ts",
-        "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/query-resource",
-        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-resource\n职责：拥有查询分页与结果上下文生命周期。\n边界：全部原始页核对通过才发布上下文，旧代次或 scope 不得继续使用。\nAI用途：执行模型查询并保留原查询强引用基线。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": [
-          "DataSpaceQueryResource"
-        ]
-      }
-    },
-    "packages/spark-data/src/query/formal-owner/query-table.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/query-table.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/query-table",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/query-table.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/query-table.ts",
-        "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/query-table",
-        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/protocol/data-space-query-table\n职责：构造模型查询封包并解码原结果快照。\n边界：保留后端权限与正式主键，不从普通 id 字段猜测身份。\nAI用途：核对请求模型 Name、输出投影与结果元数据。",
-        "jsdocSource": "source-file-jsdoc",
-        "symbols": [
-          "DataSpaceQueryTable"
-        ]
-      }
-    },
-    "packages/spark-data/src/query/formal-owner/query-tree.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/query-tree.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/query-tree",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/query-tree.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/query-tree.ts",
-        "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/query-tree",
-        "jsdoc": "@spark-appworks/spark-data 的 query/formal-owner/query-tree 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
-        "jsdocSource": "inferred",
-        "symbols": []
-      }
-    },
-    "packages/spark-data/src/query/formal-owner/request-config.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/request-config.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/request-config",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/request-config.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/request-config.ts",
-        "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/request-config",
-        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/protocol/data-space-request-config\n职责：捕获表级查询与提交端点及运行策略。\n边界：配置解析复用 FormalTableRequestConfig；平台默认端点、批次与 scope 仍归本 owner。\nAI用途：确认正式查询保存使用相同配置，且配置不能替代身份和数据权限。",
-        "jsdocSource": "source-file-jsdoc",
-        "symbols": [
-          "DataSpaceRequestConfig"
-        ]
-      }
-    },
-    "packages/spark-data/src/query/formal-owner/request-error.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/request-error.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/request-error",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/request-error.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/request-error.ts",
-        "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/request-error",
-        "jsdoc": "已由正式 SPARK 响应明确拒绝的请求；调用方不得将其转成 unknown save。",
-        "jsdocSource": "source-file-jsdoc",
-        "symbols": [
-          "DataSpaceApiError"
-        ]
-      }
-    },
-    "packages/spark-data/src/query/formal-owner/request.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/request.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/request",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/request.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/request.ts",
-        "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/request",
-        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/protocol/data-space-request\n职责：执行原始 SPARK 查询与同场景批量保存。\n边界：请求前后检查 scope 与代次，保存依据实际动作回执确认。\nAI用途：使用原封包和上下文组装统一 CRUD 请求。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": [
-          "DataSpaceSaveUnconfirmedError",
-          "DataSpaceRequest"
-        ]
-      }
-    },
-    "packages/spark-data/src/query/formal-owner/row-permission.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/row-permission.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/row-permission",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/row-permission.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/row-permission.ts",
-        "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/row-permission",
-        "jsdoc": "@spark-appworks/spark-data 的 query/formal-owner/row-permission 模块。\n导出 DtsTypeDeclarationModel symbol: DataSpaceMissingAuthPolicy, DataSpaceFieldAccess, DataSpaceRowPermission（共 3 个 symbol）。",
+        "modulePath": "query/formal-owner/model/row-permission",
+        "jsdoc": "@spark-appworks/spark-data 的 query/formal-owner/model/row-permission 模块。\n导出 DtsTypeDeclarationModel symbol: DataSpaceMissingAuthPolicy, DataSpaceFieldAccess, DataSpaceRowPermission（共 3 个 symbol）。",
         "jsdocSource": "inferred",
         "symbols": [
           "DataSpaceMissingAuthPolicy",
@@ -10955,14 +10765,217 @@
         ]
       }
     },
-    "packages/spark-data/src/query/formal-owner/runtime-api.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/runtime-api.ts.json",
+    "packages/spark-data/src/query/formal-owner/query/pagination.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/query/pagination.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/runtime-api",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/runtime-api.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/runtime-api.ts",
+        "name": "@spark-appworks/spark-data:query/formal-owner/query/pagination",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/query/pagination.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/query/pagination.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/runtime-api",
+        "modulePath": "query/formal-owner/query/pagination",
+        "jsdoc": "@spark-appworks/spark-data 的 query/formal-owner/query/pagination 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+        "jsdocSource": "inferred",
+        "symbols": []
+      }
+    },
+    "packages/spark-data/src/query/formal-owner/query/query-aggregation.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/query/query-aggregation.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:query/formal-owner/query/query-aggregation",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/query/query-aggregation.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/query/query-aggregation.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "query/formal-owner/query/query-aggregation",
+        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-aggregation\n职责：校验既有ValueFun在GetData请求字段中的聚合适用范围。\n边界：复用单值函数解析；仅规范安全请求覆盖，不执行值函数、不改模型定义。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "DataSpaceQueryAggregation"
+        ]
+      }
+    },
+    "packages/spark-data/src/query/formal-owner/query/query-cache.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/query/query-cache.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:query/formal-owner/query/query-cache",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/query/query-cache.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/query/query-cache.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "query/formal-owner/query/query-cache",
+        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-cache\n职责：复用当前请求域的执行器及在途查询，按DataView显式配置消费spark-data结果缓存。\n边界：默认不缓存完成结果；身份变化销毁旧资源，缓存不落Web Storage。\nAI用途：页面和浏览器会话复用同一正式查询上下文，保存和刷新清除缓存。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "DataSpaceQueryCache"
+        ]
+      }
+    },
+    "packages/spark-data/src/query/formal-owner/query/query-context.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/query/query-context.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:query/formal-owner/query/query-context",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/query/query-context.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/query/query-context.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "query/formal-owner/query/query-context",
+        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-context\n职责：持有原查询快照、行身份与保存基线。\n边界：消费者不能替换凭据；保存回执创建独立基线，_pk 不提交。\nAI用途：从实际查询行消费权限并构造可验证的保存请求。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "DataSpaceQueryContext"
+        ]
+      }
+    },
+    "packages/spark-data/src/query/formal-owner/query/query-graph.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/query/query-graph.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:query/formal-owner/query/query-graph",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/query/query-graph.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/query/query-graph.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "query/formal-owner/query/query-graph",
+        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-graph\n职责：解析当前DataSet的显式SQL模型查询图及分层正式结果列。\n边界：不读取业务行、不推导连接关系或权限，不修改来源模型及视图。\nAI用途：沿正式模型绑定生成只读Join投影并拒绝失效模型图。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "DataSpaceQueryGraph"
+        ]
+      }
+    },
+    "packages/spark-data/src/query/formal-owner/query/query-nested.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/query/query-nested.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:query/formal-owner/query/query-nested",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/query/query-nested.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/query/query-nested.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "query/formal-owner/query/query-nested",
+        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-nested\n职责：沿正式模型路径将原层级响应拆成各自只读查询上下文。\n边界：不推导关联、不重新查询、不公开原嵌套凭据，不生成可提交实体身份。\nAI用途：由原查询owner承接Navigation及可唯一判定的HierarchyData子集合。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "DataSpaceQueryNested"
+        ]
+      }
+    },
+    "packages/spark-data/src/query/formal-owner/query/query-options.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/query/query-options.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:query/formal-owner/query/query-options",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/query/query-options.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/query/query-options.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "query/formal-owner/query/query-options",
+        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-options\n职责：捕获 DataView 正式模型绑定与查询参数。\n边界：拒绝未知字段或重复输出，不用视图显示名推断场景模型。\nAI用途：把视图执行参数转为明确模型查询命令。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "packages/spark-data/src/query/formal-owner/query/query-resource.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/query/query-resource.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:query/formal-owner/query/query-resource",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/query/query-resource.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/query/query-resource.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "query/formal-owner/query/query-resource",
+        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-resource\n职责：拥有查询分页与结果上下文生命周期。\n边界：全部原始页核对通过才发布上下文，旧代次或 scope 不得继续使用。\nAI用途：执行模型查询并保留原查询强引用基线。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "DataSpaceQueryResource"
+        ]
+      }
+    },
+    "packages/spark-data/src/query/formal-owner/query/query-table.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/query/query-table.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:query/formal-owner/query/query-table",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/query/query-table.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/query/query-table.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "query/formal-owner/query/query-table",
+        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/protocol/data-space-query-table\n职责：构造模型查询封包并解码原结果快照。\n边界：保留后端权限与正式主键，不从普通 id 字段猜测身份。\nAI用途：核对请求模型 Name、输出投影与结果元数据。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "DataSpaceQueryTable"
+        ]
+      }
+    },
+    "packages/spark-data/src/query/formal-owner/query/query-tree.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/query/query-tree.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:query/formal-owner/query/query-tree",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/query/query-tree.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/query/query-tree.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "query/formal-owner/query/query-tree",
+        "jsdoc": "@spark-appworks/spark-data 的 query/formal-owner/query/query-tree 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+        "jsdocSource": "inferred",
+        "symbols": []
+      }
+    },
+    "packages/spark-data/src/query/formal-owner/query/value-function.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/query/value-function.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:query/formal-owner/query/value-function",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/query/value-function.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/query/value-function.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "query/formal-owner/query/value-function",
+        "jsdoc": "@spark-appworks/spark-data 的 query/formal-owner/query/value-function 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+        "jsdocSource": "inferred",
+        "symbols": []
+      }
+    },
+    "packages/spark-data/src/query/formal-owner/request/request-config.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/request/request-config.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:query/formal-owner/request/request-config",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/request/request-config.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/request/request-config.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "query/formal-owner/request/request-config",
+        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/protocol/data-space-request-config\n职责：捕获表级查询与提交端点及运行策略。\n边界：配置解析复用 FormalTableRequestConfig；平台默认端点、批次与 scope 仍归本 owner。\nAI用途：确认正式查询保存使用相同配置，且配置不能替代身份和数据权限。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "DataSpaceRequestConfig"
+        ]
+      }
+    },
+    "packages/spark-data/src/query/formal-owner/request/request-error.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/request/request-error.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:query/formal-owner/request/request-error",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/request/request-error.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/request/request-error.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "query/formal-owner/request/request-error",
+        "jsdoc": "已由正式 SPARK 响应明确拒绝的请求；调用方不得将其转成 unknown save。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "DataSpaceApiError"
+        ]
+      }
+    },
+    "packages/spark-data/src/query/formal-owner/request/request.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/request/request.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:query/formal-owner/request/request",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/request/request.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/request/request.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "query/formal-owner/request/request",
+        "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/protocol/data-space-request\n职责：执行原始 SPARK 查询与同场景批量保存。\n边界：请求前后检查 scope 与代次，保存依据实际动作回执确认。\nAI用途：使用原封包和上下文组装统一 CRUD 请求。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "DataSpaceSaveUnconfirmedError",
+          "DataSpaceRequest"
+        ]
+      }
+    },
+    "packages/spark-data/src/query/formal-owner/request/runtime-api.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/request/runtime-api.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:query/formal-owner/request/runtime-api",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/request/runtime-api.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/request/runtime-api.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "query/formal-owner/request/runtime-api",
         "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/data-space-runtime-api\n职责：拥有模型查询与统一保存的运行入口。\n边界：只接受当前 scope 中本 owner 登记的原查询基线。\nAI用途：把 DataView 查询与同场景模型保存接入实际运行 owner。\n\n数据空间运行态 API；按场景与模型 Name 拥有原查询、权限基线和统一保存。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
@@ -10970,58 +10983,14 @@
         ]
       }
     },
-    "packages/spark-data/src/query/formal-owner/save-guard.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/save-guard.ts.json",
+    "packages/spark-data/src/query/formal-owner/request/source-input.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/request/source-input.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/save-guard",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/save-guard.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/save-guard.ts",
+        "name": "@spark-appworks/spark-data:query/formal-owner/request/source-input",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/request/source-input.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/request/source-input.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/save-guard",
-        "jsdoc": "@spark-appworks/spark-data 的 query/formal-owner/save-guard 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
-        "jsdocSource": "inferred",
-        "symbols": []
-      }
-    },
-    "packages/spark-data/src/query/formal-owner/save-order.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/save-order.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/save-order",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/save-order.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/save-order.ts",
-        "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/save-order",
-        "jsdoc": "@spark-appworks/spark-data 的 query/formal-owner/save-order 模块。\n导出 DtsTypeDeclarationModel symbol: DataSpaceSaveAction（共 1 个 symbol）。",
-        "jsdocSource": "inferred",
-        "symbols": [
-          "DataSpaceSaveAction"
-        ]
-      }
-    },
-    "packages/spark-data/src/query/formal-owner/save-result.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/save-result.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/save-result",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/save-result.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/save-result.ts",
-        "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/save-result",
-        "jsdoc": "@spark-appworks/spark-data 的 query/formal-owner/save-result 模块。\n导出 DtsTypeDeclarationModel symbol: DataSpaceSavePlan, DataSpaceSaveReceipt（共 2 个 symbol）。",
-        "jsdocSource": "inferred",
-        "symbols": [
-          "DataSpaceSavePlan",
-          "DataSpaceSaveReceipt"
-        ]
-      }
-    },
-    "packages/spark-data/src/query/formal-owner/source-input.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/source-input.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/source-input",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/source-input.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/source-input.ts",
-        "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/source-input",
+        "modulePath": "query/formal-owner/request/source-input",
         "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-source-input\n职责：将正式来源入参映射应用到一次已捕获的业务输入。\n边界：只执行明确的输入引用和JSON常量，不模拟服务端系统值或身份。\nAI用途：保留输入类型、映射优先级和同次取值快照，拒绝无执行合同的函数。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": [
@@ -11029,17 +10998,48 @@
         ]
       }
     },
-    "packages/spark-data/src/query/formal-owner/value-function.ts": {
-      "file": "files/packages/spark-data/src/query/formal-owner/value-function.ts.json",
+    "packages/spark-data/src/query/formal-owner/save/save-guard.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/save/save-guard.ts.json",
       "module": {
-        "name": "@spark-appworks/spark-data:query/formal-owner/value-function",
-        "sourcePath": "packages/spark-data/src/query/formal-owner/value-function.ts",
-        "sourceFile": "packages/spark-data/src/query/formal-owner/value-function.ts",
+        "name": "@spark-appworks/spark-data:query/formal-owner/save/save-guard",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/save/save-guard.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/save/save-guard.ts",
         "packageName": "@spark-appworks/spark-data",
-        "modulePath": "query/formal-owner/value-function",
-        "jsdoc": "@spark-appworks/spark-data 的 query/formal-owner/value-function 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+        "modulePath": "query/formal-owner/save/save-guard",
+        "jsdoc": "@spark-appworks/spark-data 的 query/formal-owner/save/save-guard 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
         "jsdocSource": "inferred",
         "symbols": []
+      }
+    },
+    "packages/spark-data/src/query/formal-owner/save/save-order.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/save/save-order.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:query/formal-owner/save/save-order",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/save/save-order.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/save/save-order.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "query/formal-owner/save/save-order",
+        "jsdoc": "@spark-appworks/spark-data 的 query/formal-owner/save/save-order 模块。\n导出 DtsTypeDeclarationModel symbol: DataSpaceSaveAction（共 1 个 symbol）。",
+        "jsdocSource": "inferred",
+        "symbols": [
+          "DataSpaceSaveAction"
+        ]
+      }
+    },
+    "packages/spark-data/src/query/formal-owner/save/save-result.ts": {
+      "file": "files/packages/spark-data/src/query/formal-owner/save/save-result.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:query/formal-owner/save/save-result",
+        "sourcePath": "packages/spark-data/src/query/formal-owner/save/save-result.ts",
+        "sourceFile": "packages/spark-data/src/query/formal-owner/save/save-result.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "query/formal-owner/save/save-result",
+        "jsdoc": "@spark-appworks/spark-data 的 query/formal-owner/save/save-result 模块。\n导出 DtsTypeDeclarationModel symbol: DataSpaceSavePlan, DataSpaceSaveReceipt（共 2 个 symbol）。",
+        "jsdocSource": "inferred",
+        "symbols": [
+          "DataSpaceSavePlan",
+          "DataSpaceSaveReceipt"
+        ]
       }
     },
     "packages/spark-data/src/query/formal-table-contract.ts": {
@@ -30105,8 +30105,8 @@
       "file": "files/packages/spark-data/src/validation/validation.ts.json"
     },
     "DataSet": {
-      "sourcePath": "packages/spark-data/src/dataset.ts",
-      "file": "files/packages/spark-data/src/dataset.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset.ts.json"
     },
     "DataSetAppServices": {
       "sourcePath": "packages/spark-data/src/types/request-and-data-source.ts",
@@ -30145,140 +30145,140 @@
       "file": "files/packages/spark-data/src/data-set-command/data-set-command-view.ts.json"
     },
     "DataSetCommitSnapshotOptions": {
-      "sourcePath": "packages/spark-data/src/dataset-history.ts",
-      "file": "files/packages/spark-data/src/dataset-history.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-history.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-history.ts.json"
     },
     "DataSetConfig": {
-      "sourcePath": "packages/spark-data/src/dataset-config-from-json.ts",
-      "file": "files/packages/spark-data/src/dataset-config-from-json.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-config-from-json.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-config-from-json.ts.json"
     },
     "DataSetContract": {
       "sourcePath": "packages/spark-data/src/types/request-and-data-source.ts",
       "file": "files/packages/spark-data/src/types/request-and-data-source.ts.json"
     },
     "DataSetCrudTool": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool.ts.json"
     },
     "DataSetCrudToolAddAggregateParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolAggregateSelectorParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolCascadeFilter": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolColumnSelectorParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolColumnUpdate": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolCreateCascadeParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolCreateColumnParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolCreateRowParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolCreateRowsParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolCreateTableOptions": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolCreateViewParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolDeleteRowsParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolDeleteViewParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolRenameColumnParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolRenameTableParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolReplaceFromJsonOptions": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolRowSelectorParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolSetComputeExpressionParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolTableNameParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolUpdateAggregateParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolUpdateCascadeParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolUpdateColumnParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolUpdateResourceRelationParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolUpdateRowParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolUpdateRowsItem": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolUpdateRowsParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolUpdateTableOptions": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolUpdateTableParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolUpdateViewParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetCrudToolViewSelectorParams": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "DataSetDesignCell": {
       "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-data-set-design-hierarchy.ts",
@@ -30401,24 +30401,24 @@
       "file": "files/packages/spark-data/src/strategies/dataset/dataset-link-state.ts.json"
     },
     "DataSetHistoryListOptions": {
-      "sourcePath": "packages/spark-data/src/dataset-history.ts",
-      "file": "files/packages/spark-data/src/dataset-history.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-history.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-history.ts.json"
     },
     "DataSetHistoryScope": {
-      "sourcePath": "packages/spark-data/src/dataset-history.ts",
-      "file": "files/packages/spark-data/src/dataset-history.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-history.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-history.ts.json"
     },
     "DataSetHistoryScopeSource": {
-      "sourcePath": "packages/spark-data/src/dataset-save-journal-support.ts",
-      "file": "files/packages/spark-data/src/dataset-save-journal-support.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-support.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-save-journal-support.ts.json"
     },
     "DataSetHistorySnapshot": {
-      "sourcePath": "packages/spark-data/src/dataset-history.ts",
-      "file": "files/packages/spark-data/src/dataset-history.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-history.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-history.ts.json"
     },
     "DataSetHistoryStorageAdapter": {
-      "sourcePath": "packages/spark-data/src/dataset-history.ts",
-      "file": "files/packages/spark-data/src/dataset-history.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-history.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-history.ts.json"
     },
     "DataSetLayoutMetadata": {
       "sourcePath": "packages/spark-data/src/types/request-state-and-dataset-meta.ts",
@@ -30477,8 +30477,8 @@
       "file": "files/packages/spark-data/src/types/dataset-save-and-journal.ts.json"
     },
     "DataSetSaveChangesTarget": {
-      "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts",
-      "file": "files/packages/spark-data/src/dataset-save-journal-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-save-journal-types.ts.json"
     },
     "DataSetSaveChangesTransactionConfig": {
       "sourcePath": "packages/spark-data/src/types/dataset-save-and-journal.ts",
@@ -30501,16 +30501,16 @@
       "file": "files/packages/spark-data/src/types/dataset-save-and-journal.ts.json"
     },
     "DataSetSaveCompletionRegistration": {
-      "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts",
-      "file": "files/packages/spark-data/src/dataset-save-journal-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-save-journal-types.ts.json"
     },
     "DataSetSaveDelegate": {
       "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-save-delegate.ts",
       "file": "files/packages/spark-data/src/strategies/dataset/dataset-save-delegate.ts.json"
     },
     "DataSetSaveExecution": {
-      "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts",
-      "file": "files/packages/spark-data/src/dataset-save-journal-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-save-journal-types.ts.json"
     },
     "DataSetSaveExecutionDelegate": {
       "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-save-execution-delegate.ts",
@@ -30537,8 +30537,8 @@
       "file": "files/packages/spark-data/src/types/dataset-save-and-journal.ts.json"
     },
     "DataSetSaveJournalPhaseRecord": {
-      "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts",
-      "file": "files/packages/spark-data/src/dataset-save-journal-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-save-journal-types.ts.json"
     },
     "DataSetSaveJournalReadOptions": {
       "sourcePath": "packages/spark-data/src/types/dataset-save-and-journal.ts",
@@ -30549,20 +30549,20 @@
       "file": "files/packages/spark-data/src/types/dataset-save-and-journal.ts.json"
     },
     "DataSetSaveJournalRecord": {
-      "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts",
-      "file": "files/packages/spark-data/src/dataset-save-journal-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-save-journal-types.ts.json"
     },
     "DataSetSaveJournalView": {
       "sourcePath": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "file": "files/packages/spark-data/src/types/dataset-save-and-journal.ts.json"
     },
     "DataSetSaveJournalViewRecord": {
-      "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts",
-      "file": "files/packages/spark-data/src/dataset-save-journal-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-save-journal-types.ts.json"
     },
     "DataSetSavePreflightError": {
-      "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts",
-      "file": "files/packages/spark-data/src/dataset-save-journal-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-save-journal-types.ts.json"
     },
     "DataSetSaveRecordOptions": {
       "sourcePath": "packages/spark-data/src/types/dataset-save-and-journal.ts",
@@ -30573,12 +30573,12 @@
       "file": "files/packages/spark-data/src/types/dataset-save-and-journal.ts.json"
     },
     "DataSetSaveRecoveryHandler": {
-      "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts",
-      "file": "files/packages/spark-data/src/dataset-save-journal-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-save-journal-types.ts.json"
     },
     "DataSetSaveResolution": {
-      "sourcePath": "packages/spark-data/src/data-view-save-resolution.ts",
-      "file": "files/packages/spark-data/src/data-view-save-resolution.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-save-resolution.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-save-resolution.ts.json"
     },
     "DataSetSaveScopeDelegate": {
       "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-save-scope-delegate.ts",
@@ -30593,8 +30593,8 @@
       "file": "files/packages/spark-data/src/strategies/dataset/dataset-save-transaction-delegate.ts.json"
     },
     "DataSetSaveVerification": {
-      "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts",
-      "file": "files/packages/spark-data/src/dataset-save-journal-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-save-journal-types.ts.json"
     },
     "DataSetSaveVerificationDelegate": {
       "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-save-verification-delegate.ts",
@@ -30605,16 +30605,16 @@
       "file": "files/packages/spark-data/src/strategies/dataset/dataset-save-verification-delegate.ts.json"
     },
     "DataSetScenarioSavePlan": {
-      "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts",
-      "file": "files/packages/spark-data/src/dataset-save-journal-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-save-journal-types.ts.json"
     },
     "DataSetSnapshotCommitOptions": {
-      "sourcePath": "packages/spark-data/src/dataset-history.ts",
-      "file": "files/packages/spark-data/src/dataset-history.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-history.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-history.ts.json"
     },
     "DataSetSnapshotSelector": {
-      "sourcePath": "packages/spark-data/src/dataset-history.ts",
-      "file": "files/packages/spark-data/src/dataset-history.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-history.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-history.ts.json"
     },
     "DataSetSubscriptionDelegate": {
       "sourcePath": "packages/spark-data/src/strategies/dataset/dataset-subscription-delegate.ts",
@@ -30629,8 +30629,8 @@
       "file": "files/packages/spark-data/src/types/dataset-save-and-journal.ts.json"
     },
     "DataSetTransactionOperationPlan": {
-      "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts",
-      "file": "files/packages/spark-data/src/dataset-save-journal-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-save-journal-types.ts.json"
     },
     "DataSetTransactionOperationResult": {
       "sourcePath": "packages/spark-data/src/types/dataset-save-and-journal.ts",
@@ -30645,8 +30645,8 @@
       "file": "files/packages/spark-data/src/types/dataset-save-and-journal.ts.json"
     },
     "DataSetTransactionViewPlan": {
-      "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts",
-      "file": "files/packages/spark-data/src/dataset-save-journal-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-save-journal-types.ts.json"
     },
     "DataSetViewSaveOutcome": {
       "sourcePath": "packages/spark-data/src/types/dataset-save-and-journal.ts",
@@ -30661,8 +30661,8 @@
       "file": "files/src/platform-adapters/api/platform/data-space/data-space-api.ts.json"
     },
     "DataSpaceApiError": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/request-error.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/request-error.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/request/request-error.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/request/request-error.ts.json"
     },
     "DataSpaceArrayHeadersProps": {
       "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/node-panel/data-space-array-headers.props.ts",
@@ -30705,8 +30705,8 @@
       "file": "files/src/platform-adapters/api/platform/data-space/design/data-space-design-api.ts.json"
     },
     "DataSpaceFieldAccess": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/row-permission.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/row-permission.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/model/row-permission.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/model/row-permission.ts.json"
     },
     "DataSpaceFieldCreateProps": {
       "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/node-panel/fields/create/DataSpaceFieldCreate.props.ts",
@@ -30729,16 +30729,16 @@
       "file": "files/src/views/features/data-platform/data-set-management/design/graph/data-space-layout-edit.ts.json"
     },
     "DataSpaceMissingAuthPolicy": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/row-permission.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/row-permission.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/model/row-permission.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/model/row-permission.ts.json"
     },
     "DataSpaceModelBindingOptions": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/model-binding.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/model-binding.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/model/model-binding.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/model/model-binding.ts.json"
     },
     "DataSpaceModelCommandNotDispatchedError": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/model-command-error.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/model-command-error.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/model/model-command-error.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/model/model-command-error.ts.json"
     },
     "DataSpaceModelEditorProps": {
       "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/node-panel/data-set-design-node-panel.props.ts",
@@ -30753,8 +30753,8 @@
       "file": "files/src/platform-adapters/api/platform/data-space/design/data-space-model-not-found-error.ts.json"
     },
     "DataSpaceModelReadAdapter": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/model-binding.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/model-binding.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/model/model-binding.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/model/model-binding.ts.json"
     },
     "DataSpaceModelRemovalProps": {
       "sourcePath": "src/views/features/data-platform/data-set-management/design/model/removal/DataSpaceModelRemoval.props.ts",
@@ -30769,24 +30769,24 @@
       "file": "files/src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props.ts.json"
     },
     "DataSpaceQueryAggregation": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/query-aggregation.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/query-aggregation.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/query/query-aggregation.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/query/query-aggregation.ts.json"
     },
     "DataSpaceQueryCache": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/query-cache.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/query-cache.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/query/query-cache.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/query/query-cache.ts.json"
     },
     "DataSpaceQueryContext": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/query-context.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/query-context.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/query/query-context.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/query/query-context.ts.json"
     },
     "DataSpaceQueryField": {
       "sourcePath": "packages/spark-data/src/query/formal-table-contract.ts",
       "file": "files/packages/spark-data/src/query/formal-table-contract.ts.json"
     },
     "DataSpaceQueryGraph": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/query-graph.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/query-graph.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/query/query-graph.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/query/query-graph.ts.json"
     },
     "DataSpaceQueryIdentity": {
       "sourcePath": "packages/spark-data/src/query/formal-table-contract.ts",
@@ -30797,8 +30797,8 @@
       "file": "files/packages/spark-data/src/query/formal-table-contract.ts.json"
     },
     "DataSpaceQueryNested": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/query-nested.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/query-nested.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/query/query-nested.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/query/query-nested.ts.json"
     },
     "DataSpaceQueryNestedNode": {
       "sourcePath": "packages/spark-data/src/query/formal-table-contract.ts",
@@ -30821,12 +30821,12 @@
       "file": "files/packages/spark-data/src/query/formal-table-contract.ts.json"
     },
     "DataSpaceQueryResource": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/query-resource.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/query-resource.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/query/query-resource.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/query/query-resource.ts.json"
     },
     "DataSpaceQueryTable": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/query-table.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/query-table.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/query/query-table.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/query/query-table.ts.json"
     },
     "DataSpaceQueryTree": {
       "sourcePath": "packages/spark-data/src/query/formal-table-contract.ts",
@@ -30841,12 +30841,12 @@
       "file": "files/src/views/features/data-platform/data-set-management/design/ui/edge-panel/data-set-design-edge-panel.props.ts.json"
     },
     "DataSpaceRequest": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/request.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/request.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/request/request.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/request/request.ts.json"
     },
     "DataSpaceRequestConfig": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/request-config.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/request-config.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/request/request-config.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/request/request-config.ts.json"
     },
     "DataSpaceRequestScope": {
       "sourcePath": "packages/spark-data/src/query/formal-table-contract.ts",
@@ -30861,40 +30861,40 @@
       "file": "files/src/platform-adapters/api/platform/data-space/data-space-resource-type-wire.ts.json"
     },
     "DataSpaceRowPermission": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/row-permission.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/row-permission.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/model/row-permission.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/model/row-permission.ts.json"
     },
     "DataSpaceRuntimeApi": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/runtime-api.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/runtime-api.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/request/runtime-api.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/request/runtime-api.ts.json"
     },
     "DataSpaceSaveAction": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/save-order.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/save-order.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/save/save-order.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/save/save-order.ts.json"
     },
     "DataSpaceSavePlan": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/save-result.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/save-result.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/save/save-result.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/save/save-result.ts.json"
     },
     "DataSpaceSaveReceipt": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/save-result.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/save-result.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/save/save-result.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/save/save-result.ts.json"
     },
     "DataSpaceSaveUnconfirmedError": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/request.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/request.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/request/request.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/request/request.ts.json"
     },
     "DataSpaceSourceControls": {
       "sourcePath": "src/views/features/data-platform/data-set-management/design/model/source/data-space-source-controls.ts",
       "file": "files/src/views/features/data-platform/data-set-management/design/model/source/data-space-source-controls.ts.json"
     },
     "DataSpaceSourceInput": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/source-input.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/source-input.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/request/source-input.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/request/source-input.ts.json"
     },
     "DataSpaceSourceInputBinding": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/formal-model.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/formal-model.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/model/formal-model.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/model/formal-model.ts.json"
     },
     "DataSpaceSourceInputEditorProps": {
       "sourcePath": "src/views/features/data-platform/data-set-management/design/source-input/DataSpaceSourceInputEditor.props.ts",
@@ -30957,12 +30957,12 @@
       "file": "files/packages/spark-data/src/validation/validation.ts.json"
     },
     "DataView": {
-      "sourcePath": "packages/spark-data/src/data-view.ts",
-      "file": "files/packages/spark-data/src/data-view.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view.ts.json"
     },
     "DataViewActionState": {
-      "sourcePath": "packages/spark-data/src/data-view-field-access.ts",
-      "file": "files/packages/spark-data/src/data-view-field-access.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-field-access.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-field-access.ts.json"
     },
     "DataViewApplyEditingRowsResult": {
       "sourcePath": "packages/spark-data/src/types/request-and-data-source.ts",
@@ -31001,32 +31001,32 @@
       "file": "files/packages/spark-data/src/strategies/cascade/cascade-value-binding.ts.json"
     },
     "DataViewChildCreateProof": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewChildRowInput": {
-      "sourcePath": "packages/spark-data/src/data-view-public-types.ts",
-      "file": "files/packages/spark-data/src/data-view-public-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-public-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-public-types.ts.json"
     },
     "DataViewDisplayState": {
       "sourcePath": "packages/spark-component/src/components/containers/data-views/view-runtime-state.ts",
       "file": "files/packages/spark-component/src/components/containers/data-views/view-runtime-state.ts.json"
     },
     "DataViewDomainDispatchCheck": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewDomainPreflight": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewDomainPreflightInput": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewDomainReferenceGroup": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewEditingEventName": {
       "sourcePath": "packages/spark-component/src/components/fields/context/dataViewEditing.ts",
@@ -31057,12 +31057,12 @@
       "file": "files/packages/spark-component/src/components/containers/runtime/useDataViewEventBridge.ts.json"
     },
     "DataViewEventMap": {
-      "sourcePath": "packages/spark-data/src/data-view-events.ts",
-      "file": "files/packages/spark-data/src/data-view-events.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-events.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-events.ts.json"
     },
     "DataViewFieldAccess": {
-      "sourcePath": "packages/spark-data/src/data-view-field-access.ts",
-      "file": "files/packages/spark-data/src/data-view-field-access.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-field-access.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-field-access.ts.json"
     },
     "DataViewFieldCascade": {
       "sourcePath": "packages/spark-data/src/types/resource-relation-and-cascade.ts",
@@ -31201,8 +31201,8 @@
       "file": "files/packages/spark-data/src/query/filter/data-view-filter-codec.ts.json"
     },
     "DataViewIdentityCreateOptions": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewIdentityState": {
       "sourcePath": "packages/spark-component/src/components/containers/data-views/view-runtime-state.ts",
@@ -31257,8 +31257,8 @@
       "file": "files/packages/spark-data/src/core/data-view-key.ts.json"
     },
     "DataViewNewRowIdentity": {
-      "sourcePath": "packages/spark-data/src/data-view-public-types.ts",
-      "file": "files/packages/spark-data/src/data-view-public-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-public-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-public-types.ts.json"
     },
     "DataViewOptionCatalog": {
       "sourcePath": "packages/spark-data/src/query/data-view-option-catalog.ts",
@@ -31277,8 +31277,8 @@
       "file": "files/packages/spark-data/src/strategies/cascade/option-fill-runtime.ts.json"
     },
     "DataViewOptionQueryOptions": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewParentResult": {
       "sourcePath": "packages/spark-data/src/query/data-view-parent-result.ts",
@@ -31293,8 +31293,8 @@
       "file": "files/packages/spark-data/src/query/data-view-query.ts.json"
     },
     "DataViewQueryBindingOptions": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewQueryCache": {
       "sourcePath": "packages/spark-data/src/query/data-view-query-cache.ts",
@@ -31321,76 +31321,76 @@
       "file": "files/packages/spark-data/src/types/view-and-query.ts.json"
     },
     "DataViewQueryExecutor": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewQueryIdentity": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewQueryResult": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewQueryRow": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewQuerySaveAcceptance": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewQuerySaveCapture": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewQuerySaveChange": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewQuerySaveChanges": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewQuerySaveCommand": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewQuerySavePreview": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewQuerySaveReceipt": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewQuerySaveRecovery": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewQuerySaveRecoveryEntry": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewQuerySaveRecoveryIdentity": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewQuerySaveRow": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewQuerySaveTarget": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewQuerySaveValidationInput": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewRecomputeColumnsOptions": {
-      "sourcePath": "packages/spark-data/src/data-view-public-types.ts",
-      "file": "files/packages/spark-data/src/data-view-public-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-public-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-public-types.ts.json"
     },
     "DataViewRecordEditing": {
       "sourcePath": "packages/spark-component/src/components/containers/support/crud/useDataViewRecordEditing.ts",
@@ -31405,8 +31405,8 @@
       "file": "files/packages/spark-component/src/components/containers/support/crud/useDataViewRecordEditing.ts.json"
     },
     "DataViewRefreshRequest": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewRefreshResult": {
       "sourcePath": "packages/spark-data/src/types/view-and-query.ts",
@@ -31417,8 +31417,8 @@
       "file": "files/packages/spark-component/src/components/containers/data-views/view-runtime-state.ts.json"
     },
     "DataViewResourceIdentity": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewRowsState": {
       "sourcePath": "packages/spark-component/src/components/containers/data-views/view-runtime-state.ts",
@@ -31429,40 +31429,40 @@
       "file": "files/packages/spark-component/src/components/containers/data-views/view-runtime-state.ts.json"
     },
     "DataViewSaveDispatchProof": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewSaveDispatchState": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewSaveIntent": {
-      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts",
-      "file": "files/packages/spark-data/src/data-view-query-save-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-query-save-types.ts.json"
     },
     "DataViewSaveNotAppliedError": {
-      "sourcePath": "packages/spark-data/src/data-view.ts",
-      "file": "files/packages/spark-data/src/data-view.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view.ts.json"
     },
     "DataViewSavePermissionInput": {
       "sourcePath": "packages/spark-component/src/page/actions/executor-helpers.ts",
       "file": "files/packages/spark-component/src/page/actions/executor-helpers.ts.json"
     },
     "DataViewSaveResolution": {
-      "sourcePath": "packages/spark-data/src/data-view-save-resolution.ts",
-      "file": "files/packages/spark-data/src/data-view-save-resolution.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-save-resolution.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-save-resolution.ts.json"
     },
     "DataViewSaveWriteback": {
-      "sourcePath": "packages/spark-data/src/data-view-save-writeback.ts",
-      "file": "files/packages/spark-data/src/data-view-save-writeback.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-save-writeback.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-save-writeback.ts.json"
     },
     "DataViewSelectionValue": {
       "sourcePath": "packages/spark-data/src/strategies/selection/data-view-selection-value.ts",
       "file": "files/packages/spark-data/src/strategies/selection/data-view-selection-value.ts.json"
     },
     "DataViewServerRowsPayload": {
-      "sourcePath": "packages/spark-data/src/data-view-public-types.ts",
-      "file": "files/packages/spark-data/src/data-view-public-types.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-public-types.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-public-types.ts.json"
     },
     "DataViewSource": {
       "sourcePath": "packages/spark-data/src/query/data-view-source.ts",
@@ -31509,8 +31509,8 @@
       "file": "files/packages/spark-component/src/components/containers/runtime/container-ui.ts.json"
     },
     "DataViewUnsavedChangesError": {
-      "sourcePath": "packages/spark-data/src/data-view-unsaved-changes-error.ts",
-      "file": "files/packages/spark-data/src/data-view-unsaved-changes-error.ts.json"
+      "sourcePath": "packages/spark-data/src/data-view/data-view-unsaved-changes-error.ts",
+      "file": "files/packages/spark-data/src/data-view/data-view-unsaved-changes-error.ts.json"
     },
     "DatePickerType": {
       "sourcePath": "packages/spark-component/src/components/fields/data-components/datetime/FieldDate/FieldDate.props.ts",
@@ -32649,12 +32649,12 @@
       "file": "files/src/platform-adapters/resources/structured-config/dimension-source/view-support.ts.json"
     },
     "FormalModelDescriptor": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/formal-model.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/formal-model.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/model/formal-model.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/model/formal-model.ts.json"
     },
     "FormalModelField": {
-      "sourcePath": "packages/spark-data/src/query/formal-owner/formal-model.ts",
-      "file": "files/packages/spark-data/src/query/formal-owner/formal-model.ts.json"
+      "sourcePath": "packages/spark-data/src/query/formal-owner/model/formal-model.ts",
+      "file": "files/packages/spark-data/src/query/formal-owner/model/formal-model.ts.json"
     },
     "FormalTableRequestConfig": {
       "sourcePath": "packages/spark-data/src/core/formal-table-request-config.ts",
@@ -35421,8 +35421,8 @@
       "file": "files/packages/spark-data/src/query/resource-relation-definition.ts.json"
     },
     "ResourceRelationSelector": {
-      "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts",
-      "file": "files/packages/spark-data/src/dataset-crud-tool-types.ts.json"
+      "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts",
+      "file": "files/packages/spark-data/src/dataset/dataset-crud-tool-types.ts.json"
     },
     "ResourceUseDecision": {
       "sourcePath": "src/views/features/application/smart-bid/domain/operation/agent-module/models/authority-action-modules.ts",

@@ -168,7 +168,7 @@
           }
         },
         "metadataDataSet": {
-          "$ref": "../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "getPage": {
           "type": "object",
@@ -301,7 +301,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T10:46:20.000Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "LoadScenarioDataSetInput": {
       "name": "LoadScenarioDataSetInput",

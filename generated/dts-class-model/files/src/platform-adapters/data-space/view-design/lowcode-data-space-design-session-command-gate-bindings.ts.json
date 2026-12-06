@@ -58,7 +58,7 @@
         "method.getDefinition.return": {
           "anyOf": [
             {
-              "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             {
               "type": "null"
@@ -312,7 +312,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T14:47:25.344Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "DesignSessionCommandGateBindingHost": {
       "name": "DesignSessionCommandGateBindingHost",

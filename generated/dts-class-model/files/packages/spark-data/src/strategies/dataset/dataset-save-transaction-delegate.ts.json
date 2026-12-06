@@ -34,7 +34,7 @@
             "targets": {
               "type": "array",
               "items": {
-                "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveChangesTarget"
+                "$ref": "../../dataset/dataset-save-journal-types.ts.json#/$defs/DataSetSaveChangesTarget"
               }
             },
             "options": {
@@ -50,7 +50,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T01:33:26.529Z",
+  "generatedAt": "2026-12-06T12:52:33.554Z",
   "models": {
     "DataSetSaveTransactionDelegate": {
       "name": "DataSetSaveTransactionDelegate",
@@ -83,7 +83,7 @@
                     "elementType": {
                       "type": "reference",
                       "name": "DataSetSaveChangesTarget",
-                      "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
+                      "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts"
                     }
                   }
                 },

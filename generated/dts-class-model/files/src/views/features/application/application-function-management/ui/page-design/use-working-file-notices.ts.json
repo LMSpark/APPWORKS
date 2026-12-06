@@ -27,7 +27,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             }
           },
           "required": [
@@ -44,7 +44,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T03:11:02.829Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "WorkingFileScope": {
       "name": "WorkingFileScope",

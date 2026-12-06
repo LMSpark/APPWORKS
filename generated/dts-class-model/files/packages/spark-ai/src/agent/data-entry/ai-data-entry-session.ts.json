@@ -25,7 +25,7 @@
           "type": "object",
           "properties": {
             "targetView": {
-              "$ref": "../../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
@@ -35,7 +35,7 @@
           "type": "object",
           "properties": {
             "targetView": {
-              "$ref": "../../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             },
             "rows": {
               "type": "array",
@@ -51,7 +51,7 @@
           "type": "object",
           "properties": {
             "targetView": {
-              "$ref": "../../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             },
             "rows": {
               "type": "array",
@@ -74,10 +74,10 @@
       "title": "AiDataEntrySessionInput",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "targetView": {
-          "$ref": "../../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "turnResource": {
           "$ref": "../conversation/turn/ai-turn-resource.ts.json#/$defs/AiTurnResource"
@@ -103,16 +103,16 @@
       "title": "AiDataEntrySession",
       "properties": {
         "targetView": {
-          "$ref": "../../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "input": {
-          "$ref": "../../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "candidates": {
-          "$ref": "../../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "turn": {
-          "$ref": "../../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "turnId": {
           "type": "string"
@@ -233,7 +233,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T06:57:05.338Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "AiDataEntryAdapter": {
       "name": "AiDataEntryAdapter",

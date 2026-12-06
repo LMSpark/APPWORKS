@@ -23,7 +23,7 @@
           "type": "string"
         },
         "metadataDataSet": {
-          "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "options": {
           "$ref": "lowcode-data-space-view-design-types.ts.json#/$defs/ViewDesignOptions"
@@ -115,7 +115,7 @@
           "additionalProperties": false
         },
         "method.definitionSourceView.return": {
-          "$ref": "../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "method.getViewState.params": {
           "type": "object",
@@ -135,7 +135,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T14:32:19.899Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "DesignSessionAdoptHost": {
       "name": "DesignSessionAdoptHost",

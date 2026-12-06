@@ -6,15 +6,15 @@
 
 import { SaveRuleValidator } from '../../validation/save-rule-validator'
 import { isRecord } from '@spark-appworks/spark-utils'
-import { dataRowFromPartial } from '../../data-view-rows'
-import { recordSaveWriteback } from '../../data-view-save-writeback'
+import { dataRowFromPartial } from '../../data-view/data-view-rows'
+import { recordSaveWriteback } from '../../data-view/data-view-save-writeback'
 import type { DataTableQuerySaveRuleGroup } from '../../data-table'
 import type { DataColumnOptionSource, DataRow, DataViewQueryContext } from '../../types'
 import type { DataViewFilterTree } from '../../query/filter/data-view-filter-contract'
 import type {
   DataViewChildCreateProof, DataViewDomainReferenceGroup, DataViewQueryResult, DataViewQueryRow,
   DataViewQuerySavePreview, DataViewQuerySaveValidationInput,
-} from '../../data-view-query-save-types'
+} from '../../data-view/data-view-query-save-types'
 import type { QuerySaveCaptureDelegate } from './query-save-capture-delegate'
 import type { QuerySaveHost } from './query-save-host'
 

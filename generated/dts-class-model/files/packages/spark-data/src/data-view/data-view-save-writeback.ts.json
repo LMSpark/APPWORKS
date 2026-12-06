@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:data-view/data-view-save-writeback",
+    "sourcePath": "packages/spark-data/src/data-view/data-view-save-writeback.ts",
+    "sourceFile": "packages/spark-data/src/data-view/data-view-save-writeback.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "data-view/data-view-save-writeback",
+    "jsdoc": "@spark-appworks/spark-data 的 data-view/data-view-save-writeback 模块。\n导出 DtsTypeDeclarationModel symbol: DataViewSaveWriteback（共 1 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "DataViewSaveWriteback"
+    ]
+  },
+  "$defs": {
+    "DataViewSaveWriteback": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataViewSaveWriteback",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "field": {
+          "type": "string"
+        },
+        "value": true
+      },
+      "required": [
+        "id",
+        "field",
+        "value"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-06T12:52:33.507Z",
+  "models": {
+    "DataViewSaveWriteback": {
+      "name": "DataViewSaveWriteback",
+      "jsdoc": "仅由经正式列规则验证的字段写回推进严格批次的原捕获。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    id: string | number;\n    field: string;\n    value: unknown;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    id: string | number;\n    field: string;\n    value: unknown;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "id",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "field",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "value",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "SaveWritebackObserver": {
+      "name": "SaveWritebackObserver",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "(write: DataViewSaveWriteback) => void",
+        "members": {}
+      }
+    }
+  }
+}

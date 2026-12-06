@@ -44,7 +44,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../data-view.ts.json#/$defs/DataView"
+              "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
             },
             "filter": {
               "$ref": "data-view-filter-contract.ts.json#/$defs/DataViewFilterTree"
@@ -59,7 +59,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.035Z",
+  "generatedAt": "2026-12-06T12:52:33.521Z",
   "models": {
     "DataViewFilterLookup": {
       "name": "DataViewFilterLookup",
@@ -106,7 +106,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 },
                 {

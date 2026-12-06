@@ -38,7 +38,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../data-view.ts.json#/$defs/DataView"
+              "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
             },
             "ids": {
               "type": "array",
@@ -76,7 +76,7 @@
           "additionalProperties": false
         },
         "method.createSaveJournal.return": {
-          "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalRecord"
+          "$ref": "../../dataset/dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalRecord"
         },
         "method.selectSaveJournal.params": {
           "type": "object",
@@ -94,7 +94,7 @@
           "additionalProperties": false
         },
         "method.selectSaveJournal.return": {
-          "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalRecord"
+          "$ref": "../../dataset/dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalRecord"
         },
         "method.prepareSaveJournal.params": {
           "type": "object",
@@ -156,7 +156,7 @@
             "records": {
               "type": "array",
               "items": {
-                "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalViewRecord"
+                "$ref": "../../dataset/dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalViewRecord"
               }
             }
           },
@@ -171,7 +171,7 @@
             "records": {
               "type": "array",
               "items": {
-                "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalViewRecord"
+                "$ref": "../../dataset/dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalViewRecord"
               }
             },
             "checkDraft": {
@@ -227,7 +227,7 @@
           "type": "object",
           "properties": {
             "execution": {
-              "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveExecution"
+              "$ref": "../../dataset/dataset-save-journal-types.ts.json#/$defs/DataSetSaveExecution"
             },
             "error": true,
             "result": {
@@ -241,7 +241,7 @@
           "type": "object",
           "properties": {
             "journal": {
-              "$ref": "../../dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalRecord"
+              "$ref": "../../dataset/dataset-save-journal-types.ts.json#/$defs/DataSetSaveJournalRecord"
             }
           },
           "additionalProperties": false
@@ -274,7 +274,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T07:35:09.313Z",
+  "generatedAt": "2026-12-06T12:52:33.552Z",
   "models": {
     "DataSetSaveJournalDelegate": {
       "name": "DataSetSaveJournalDelegate",
@@ -321,7 +321,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 },
                 {
@@ -394,7 +394,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataSetSaveJournalRecord",
-                "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
+                "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts"
               }
             },
             {
@@ -421,7 +421,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataSetSaveJournalRecord",
-                "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
+                "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts"
               }
             },
             {
@@ -632,7 +632,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSetSaveExecution",
-                    "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts"
                   }
                 },
                 {
@@ -679,7 +679,7 @@
                     "elementType": {
                       "type": "reference",
                       "name": "DataSetSaveJournalRecord",
-                      "sourcePath": "packages/spark-data/src/dataset-save-journal-types.ts"
+                      "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts"
                     }
                   },
                   "flags": {

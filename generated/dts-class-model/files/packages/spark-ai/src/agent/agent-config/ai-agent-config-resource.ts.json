@@ -20,7 +20,7 @@
       "title": "AgentConfigResourceInput",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "http": {
           "$ref": "../../../../spark-utils/src/http/HttpClientBase.ts.json#/$defs/HttpClientBase"
@@ -42,10 +42,10 @@
       "title": "AiAgentConfigResource",
       "properties": {
         "requests": {
-          "$ref": "../../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "configuration": {
-          "$ref": "../../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         }
       },
       "additionalProperties": false,
@@ -62,7 +62,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T07:04:03.675Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "AgentConfigResourceInput": {
       "name": "AgentConfigResourceInput",

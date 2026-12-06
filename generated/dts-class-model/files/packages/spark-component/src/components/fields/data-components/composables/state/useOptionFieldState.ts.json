@@ -196,7 +196,7 @@
           "title": "(...args: unknown[]) => void | Promise<void>"
         },
         "dataSource": {
-          "$ref": "../../../../../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "filterable": {
           "enum": [
@@ -286,7 +286,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:31.856Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "OptionFieldStateProps": {
       "name": "OptionFieldStateProps",

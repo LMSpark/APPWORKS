@@ -1,5 +1,5 @@
 import type { DataColumn, QueryParams } from '../types'
-import type { FormalModelDescriptor } from './formal-owner/formal-model'
+import type { FormalModelDescriptor } from './formal-owner/model/formal-model'
 import type { DataViewFilter } from './filter/data-view-filter'
 import type { DataViewFilterJsonValue } from './filter/data-view-filter-contract'
 import type { DataViewFilterWire } from './filter/data-view-filter-codec'

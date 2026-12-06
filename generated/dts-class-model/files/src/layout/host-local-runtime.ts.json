@@ -136,7 +136,7 @@
           "additionalProperties": false
         },
         "method.view.return": {
-          "$ref": "../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "method.write.params": {
           "type": "object",
@@ -197,7 +197,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.567Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "HostLocalColumn": {
       "name": "HostLocalColumn",

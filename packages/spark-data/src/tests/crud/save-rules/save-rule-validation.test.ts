@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DataSet } from '../../../dataset'
+import { DataSet } from '../../../dataset/dataset'
 import type { DataRow, DataSetMetadata, DataColumn } from '../../../types'
 
 type Command = { changes: ReadonlyArray<{ identity: { metaName: string }; changes: { added?: readonly DataRow[]; changed?: readonly DataRow[] } }> }

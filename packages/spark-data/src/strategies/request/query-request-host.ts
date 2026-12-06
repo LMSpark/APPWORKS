@@ -4,11 +4,11 @@
  * 边界：只暴露具名读取入口与逐项窄写入入口；不暴露 `#private` 字段本身，也不提供通用 setter。
  */
 
-import type { DataView } from '../../data-view'
+import type { DataView } from '../../data-view/data-view'
 import type { DataTable } from '../../data-table'
 import type {
   DataViewQueryExecutor, DataViewQueryIdentity, DataViewQueryResult, DataViewQueryRow,
-} from '../../data-view-query-save-types'
+} from '../../data-view/data-view-query-save-types'
 import type { DataViewFilterTree } from '../../query/filter/data-view-filter-contract'
 import type { CrudResult, DataRow, QueryParams, RequestState, RetrieveRecordOptions } from '../../types'
 

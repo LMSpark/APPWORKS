@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:data-view/data-view-runtime-messages",
+    "sourcePath": "packages/spark-data/src/data-view/data-view-runtime-messages.ts",
+    "sourceFile": "packages/spark-data/src/data-view/data-view-runtime-messages.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "data-view/data-view-runtime-messages",
+    "jsdoc": "rowsChanged 事件按微任务合并，保证同一同步批次只通知一次，同时让 Vue nextTick 可观测。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-06T12:52:33.506Z",
+  "models": {}
+}

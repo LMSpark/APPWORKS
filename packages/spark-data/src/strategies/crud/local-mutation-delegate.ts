@@ -19,7 +19,7 @@
  */
 
 import type { DataRow } from '../../types'
-import type { DataView } from '../../data-view'
+import type { DataView } from '../../data-view/data-view'
 import { buildPkSet, pruneInvalidSelections } from '../../core/utils'
 
 /** Emit Rows Changed Fn 的语义模型。 */

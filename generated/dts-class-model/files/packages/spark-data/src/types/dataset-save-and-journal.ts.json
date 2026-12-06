@@ -798,13 +798,13 @@
         "receiptViews": {
           "type": "array",
           "items": {
-            "$ref": "../data-view.ts.json#/$defs/DataView"
+            "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
           }
         },
         "readbackViews": {
           "type": "array",
           "items": {
-            "$ref": "../data-view.ts.json#/$defs/DataView"
+            "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
           }
         },
         "requireOriginalReceipt": {
@@ -1001,7 +1001,7 @@
                 ]
               },
               "view": {
-                "$ref": "../data-view.ts.json#/$defs/DataView"
+                "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
               }
             },
             "required": [
@@ -1288,7 +1288,7 @@
       ]
     }
   },
-  "generatedAt": "2026-12-06T08:57:06.805Z",
+  "generatedAt": "2026-12-06T12:52:33.581Z",
   "models": {
     "DataSetSaveChangesViewSelector": {
       "name": "DataSetSaveChangesViewSelector",

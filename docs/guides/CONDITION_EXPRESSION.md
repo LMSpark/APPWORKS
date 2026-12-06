@@ -90,7 +90,7 @@ DataView 私有持有已应用的 `DataViewFilter`，`filterExpression` 返回�
 ## 4. 参考实现与验证
 
 - 公开合同与值对象：`packages/spark-data/src/query/filter/`。
-- 实际视图与级联：`packages/spark-data/src/data-view.ts`、`dataset.ts`。
+- 实际视图与级联：`packages/spark-data/src/data-view/data-view.ts`、`dataset/dataset.ts`。
 - 唯一存储codec：`packages/spark-data/src/query/filter/data-view-filter-codec.ts`。
 - 控件条件生成：`packages/spark-component/src/components/containers/runtime/container-filter.ts`。
 - 完整树及值函数编辑：`packages/spark-component/src/components/containers/filter/`，实际入口 `FilterExpressionEditor` 由 `RendererFilter` 消费。

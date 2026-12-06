@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:data-view/data-view-unsaved-changes-error",
+    "sourcePath": "packages/spark-data/src/data-view/data-view-unsaved-changes-error.ts",
+    "sourceFile": "packages/spark-data/src/data-view/data-view-unsaved-changes-error.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "data-view/data-view-unsaved-changes-error",
+    "jsdoc": "@spark-appworks/spark-data 的 data-view/data-view-unsaved-changes-error 模块。\n导出 DtsTypeDeclarationModel symbol: DataViewUnsavedChangesError（共 1 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "DataViewUnsavedChangesError"
+    ]
+  },
+  "$defs": {
+    "DataViewUnsavedChangesError": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataViewUnsavedChangesError",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-06T12:52:33.508Z",
+  "models": {
+    "DataViewUnsavedChangesError": {
+      "name": "DataViewUnsavedChangesError",
+      "jsdoc": "",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor()",
+          "parameters": []
+        },
+        "declarationRelations": [
+          {
+            "kind": "extends",
+            "typeText": "Error",
+            "targetName": "Error"
+          }
+        ],
+        "members": {}
+      }
+    }
+  }
+}

@@ -6,12 +6,12 @@
 
 import { DataTreeField } from '../../core/tree-field'
 import { DataViewFilter } from '../../query/filter/data-view-filter'
-import type { DataView } from '../../data-view'
+import type { DataView } from '../../data-view/data-view'
 import type { DataTable } from '../../data-table'
 import type {
   DataViewOptionQueryOptions, DataViewQueryExecutor, DataViewQueryIdentity,
   DataViewResourceIdentity,
-} from '../../data-view-query-save-types'
+} from '../../data-view/data-view-query-save-types'
 import type { DataFieldMemberRef } from '../../core/data-field-member'
 import type { DataRow, DataViewQueryContext, ViewMetadata } from '../../types'
 import type { DataViewFilterTree } from '../../query/filter/data-view-filter-contract'

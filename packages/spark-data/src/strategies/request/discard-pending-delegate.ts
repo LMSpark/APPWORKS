@@ -4,9 +4,9 @@
  * 边界：无状态；查询 owner、结果与原行均归 DataView，只经 DiscardPendingHost 读取，本委托不写入任何共享私有状态。
  */
 
-import type { DataView } from '../../data-view'
-import { dataViewRowFromRecord } from '../../data-view-rows'
-import type { DataViewQueryResult, DataViewQueryRow } from '../../data-view-query-save-types'
+import type { DataView } from '../../data-view/data-view'
+import { dataViewRowFromRecord } from '../../data-view/data-view-rows'
+import type { DataViewQueryResult, DataViewQueryRow } from '../../data-view/data-view-query-save-types'
 import { RequestState } from '../../types'
 import type { DataRow } from '../../types'
 import type { DirtyTrackingDelegate } from '../crud/dirty-tracking-delegate'

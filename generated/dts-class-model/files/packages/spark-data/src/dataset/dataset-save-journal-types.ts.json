@@ -1,0 +1,1200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:dataset/dataset-save-journal-types",
+    "sourcePath": "packages/spark-data/src/dataset/dataset-save-journal-types.ts",
+    "sourceFile": "packages/spark-data/src/dataset/dataset-save-journal-types.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "dataset/dataset-save-journal-types",
+    "jsdoc": "@module @spark-appworks/spark-data:dataset-save-journal-types\n职责：DataSet 保存日志与分阶段提交相关的类型与预检错误。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "DataSetSavePreflightError",
+      "DataSetSaveChangesTarget",
+      "DataSetScenarioSavePlan",
+      "DataSetTransactionOperationPlan",
+      "DataSetTransactionViewPlan",
+      "DataSetSaveJournalViewRecord",
+      "DataSetSaveJournalPhaseRecord",
+      "DataSetSaveJournalRecord",
+      "DataSetSaveRecoveryHandler",
+      "DataSetSaveCompletionRegistration",
+      "DataSetSaveVerification",
+      "DataSetSaveExecution"
+    ]
+  },
+  "$defs": {
+    "DataSetSavePreflightError": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetSavePreflightError",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "cause": true
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "DataSetSaveChangesTarget": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetSaveChangesTarget",
+      "properties": {
+        "view": {
+          "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
+        },
+        "ids": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "view"
+      ],
+      "additionalProperties": false
+    },
+    "DataSetScenarioSavePlan": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetScenarioSavePlan",
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/DataSetSaveChangesTarget"
+        },
+        "viewResult": {
+          "$ref": "../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesViewResult"
+        }
+      },
+      "required": [
+        "target",
+        "viewResult"
+      ],
+      "additionalProperties": false
+    },
+    "DataSetTransactionOperationPlan": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetTransactionOperationPlan",
+      "properties": {
+        "operation": {
+          "$ref": "../types/dataset-save-and-journal.ts.json#/$defs/DataSetTransactionOperation"
+        },
+        "view": {
+          "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "kind": {
+          "enum": [
+            "create",
+            "update",
+            "delete"
+          ]
+        }
+      },
+      "required": [
+        "operation",
+        "view",
+        "id",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "DataSetTransactionViewPlan": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetTransactionViewPlan",
+      "properties": {
+        "viewResult": {
+          "$ref": "../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesViewResult"
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DataSetTransactionOperationPlan"
+          }
+        }
+      },
+      "required": [
+        "viewResult",
+        "operations"
+      ],
+      "additionalProperties": false
+    },
+    "DataSetSaveJournalViewRecord": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetSaveJournalViewRecord",
+      "properties": {
+        "view": {
+          "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
+        },
+        "tableName": {
+          "type": "string"
+        },
+        "viewId": {
+          "type": "string"
+        },
+        "ids": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          }
+        },
+        "resourceType": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "toString": {
+                  "type": "object",
+                  "title": "() => string"
+                },
+                "charAt": {
+                  "type": "object",
+                  "title": "(pos: number) => string"
+                },
+                "charCodeAt": {
+                  "type": "object",
+                  "title": "(index: number) => number"
+                },
+                "concat": {
+                  "type": "object",
+                  "title": "(...strings: string[]) => string"
+                },
+                "indexOf": {
+                  "type": "object",
+                  "title": "(searchString: string, position?: number) => number"
+                },
+                "lastIndexOf": {
+                  "type": "object",
+                  "title": "(searchString: string, position?: number) => number"
+                },
+                "localeCompare": {
+                  "type": "object",
+                  "title": "{ (that: string): number; (that: string, locales?: string | string[], options?: Intl.CollatorOptions): number; (that: string, locales?: Intl.LocalesArgument, options?: Intl.CollatorOptions): number; }"
+                },
+                "match": {
+                  "type": "object",
+                  "title": "{ (regexp: string | RegExp): RegExpMatchArray | null; (matcher: { [Symbol.match](string: string): RegExpMatchArray | null; }): RegExpMatchArray | null; }"
+                },
+                "replace": {
+                  "type": "object",
+                  "title": "{ (searchValue: string | RegExp, replaceValue: string): string; (searchValue: string | RegExp, replacer: (substring: string, ...args: any[]) => string): string; (searchValue: { [Symbol.replace](string: string, replaceValue: string): string; }, replaceValue: string): string; (searchValue: { [Symbol.replace](string: s..."
+                },
+                "search": {
+                  "type": "object",
+                  "title": "{ (regexp: string | RegExp): number; (searcher: { [Symbol.search](string: string): number; }): number; }"
+                },
+                "slice": {
+                  "type": "object",
+                  "title": "(start?: number, end?: number) => string"
+                },
+                "split": {
+                  "type": "object",
+                  "title": "{ (separator: string | RegExp, limit?: number): string[]; (splitter: { [Symbol.split](string: string, limit?: number): string[]; }, limit?: number): string[]; }"
+                },
+                "substring": {
+                  "type": "object",
+                  "title": "(start: number, end?: number) => string"
+                },
+                "toLowerCase": {
+                  "type": "object",
+                  "title": "() => string"
+                },
+                "toLocaleLowerCase": {
+                  "type": "object",
+                  "title": "{ (locales?: string | string[]): string; (locales?: Intl.LocalesArgument): string; }"
+                },
+                "toUpperCase": {
+                  "type": "object",
+                  "title": "() => string"
+                },
+                "toLocaleUpperCase": {
+                  "type": "object",
+                  "title": "{ (locales?: string | string[]): string; (locales?: Intl.LocalesArgument): string; }"
+                },
+                "trim": {
+                  "type": "object",
+                  "title": "() => string"
+                },
+                "length": {
+                  "type": "number"
+                },
+                "substr": {
+                  "type": "object",
+                  "title": "(from: number, length?: number) => string"
+                },
+                "valueOf": {
+                  "type": "object",
+                  "title": "() => string"
+                },
+                "codePointAt": {
+                  "type": "object",
+                  "title": "(pos: number) => number | undefined"
+                },
+                "includes": {
+                  "type": "object",
+                  "title": "(searchString: string, position?: number) => boolean"
+                },
+                "endsWith": {
+                  "type": "object",
+                  "title": "(searchString: string, endPosition?: number) => boolean"
+                },
+                "normalize": {
+                  "type": "object",
+                  "title": "{ (form: \"NFC\" | \"NFD\" | \"NFKC\" | \"NFKD\"): string; (form?: string): string; }"
+                },
+                "repeat": {
+                  "type": "object",
+                  "title": "(count: number) => string"
+                },
+                "startsWith": {
+                  "type": "object",
+                  "title": "(searchString: string, position?: number) => boolean"
+                },
+                "anchor": {
+                  "type": "object",
+                  "title": "(name: string) => string"
+                },
+                "big": {
+                  "type": "object",
+                  "title": "() => string"
+                },
+                "blink": {
+                  "type": "object",
+                  "title": "() => string"
+                },
+                "bold": {
+                  "type": "object",
+                  "title": "() => string"
+                },
+                "fixed": {
+                  "type": "object",
+                  "title": "() => string"
+                },
+                "fontcolor": {
+                  "type": "object",
+                  "title": "(color: string) => string"
+                },
+                "fontsize": {
+                  "type": "object",
+                  "title": "{ (size: number): string; (size: string): string; }"
+                },
+                "italics": {
+                  "type": "object",
+                  "title": "() => string"
+                },
+                "link": {
+                  "type": "object",
+                  "title": "(url: string) => string"
+                },
+                "small": {
+                  "type": "object",
+                  "title": "() => string"
+                },
+                "strike": {
+                  "type": "object",
+                  "title": "() => string"
+                },
+                "sub": {
+                  "type": "object",
+                  "title": "() => string"
+                },
+                "sup": {
+                  "type": "object",
+                  "title": "() => string"
+                },
+                "padStart": {
+                  "type": "object",
+                  "title": "(maxLength: number, fillString?: string) => string"
+                },
+                "padEnd": {
+                  "type": "object",
+                  "title": "(maxLength: number, fillString?: string) => string"
+                },
+                "trimEnd": {
+                  "type": "object",
+                  "title": "() => string"
+                },
+                "trimStart": {
+                  "type": "object",
+                  "title": "() => string"
+                },
+                "trimLeft": {
+                  "type": "object",
+                  "title": "() => string"
+                },
+                "trimRight": {
+                  "type": "object",
+                  "title": "() => string"
+                },
+                "matchAll": {
+                  "type": "object",
+                  "title": "(regexp: RegExp) => RegExpStringIterator<RegExpExecArray>"
+                },
+                "replaceAll": {
+                  "type": "object",
+                  "title": "{ (searchValue: string | RegExp, replaceValue: string): string; (searchValue: string | RegExp, replacer: (substring: string, ...args: any[]) => string): string; }"
+                },
+                "at": {
+                  "type": "object",
+                  "title": "(index: number) => string | undefined"
+                }
+              },
+              "required": [
+                "toString",
+                "charAt",
+                "charCodeAt",
+                "concat",
+                "indexOf",
+                "lastIndexOf",
+                "localeCompare",
+                "match",
+                "replace",
+                "search",
+                "slice",
+                "split",
+                "substring",
+                "toLowerCase",
+                "toLocaleLowerCase",
+                "toUpperCase",
+                "toLocaleUpperCase",
+                "trim",
+                "length",
+                "substr",
+                "valueOf",
+                "codePointAt",
+                "includes",
+                "endsWith",
+                "normalize",
+                "repeat",
+                "startsWith",
+                "anchor",
+                "big",
+                "blink",
+                "bold",
+                "fixed",
+                "fontcolor",
+                "fontsize",
+                "italics",
+                "link",
+                "small",
+                "strike",
+                "sub",
+                "sup",
+                "padStart",
+                "padEnd",
+                "trimEnd",
+                "trimStart",
+                "trimLeft",
+                "trimRight",
+                "matchAll",
+                "replaceAll",
+                "at"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "const": "database-table"
+            },
+            {
+              "const": "database-view"
+            },
+            {
+              "const": "third-party-api"
+            },
+            {
+              "const": "static-data"
+            },
+            {
+              "const": "dictionary"
+            },
+            {
+              "const": "logical-view"
+            }
+          ]
+        },
+        "owner": {
+          "enum": [
+            "command",
+            "file",
+            "database",
+            "pagedata"
+          ]
+        },
+        "state": {
+          "enum": [
+            "applied",
+            "not-applied",
+            "unknown",
+            "pending"
+          ]
+        },
+        "confirmedCount": {
+          "type": "number"
+        },
+        "originalError": {
+          "type": "object",
+          "title": "Error"
+        },
+        "dispatch": {
+          "$ref": "../data-view/data-view-query-save-types.ts.json#/$defs/DataViewSaveDispatchProof"
+        },
+        "completeIntent": {
+          "$ref": "../data-view/data-view-query-save-types.ts.json#/$defs/DataViewSaveIntent"
+        },
+        "draftDiscarded": {
+          "enum": [
+            false,
+            true
+          ]
+        }
+      },
+      "required": [
+        "tableName",
+        "viewId",
+        "ids",
+        "resourceType",
+        "owner",
+        "state",
+        "confirmedCount",
+        "originalError",
+        "draftDiscarded"
+      ],
+      "additionalProperties": false,
+      "$defs": {
+        "method.matchesPendingDraft.params": {
+          "type": "object",
+          "properties": {
+            "allowWithdrawn": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.matchesPendingDraft.return": {
+          "type": "boolean"
+        },
+        "method.matchesStagedDraft.params": {
+          "type": "object",
+          "properties": {
+            "allowWithdrawn": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.matchesStagedDraft.return": {
+          "type": "boolean"
+        }
+      }
+    },
+    "DataSetSaveJournalPhaseRecord": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetSaveJournalPhaseRecord",
+      "properties": {
+        "options": {
+          "$ref": "../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DataSetSaveJournalViewRecord"
+          }
+        },
+        "preflight": true,
+        "dispatched": {
+          "const": true
+        }
+      },
+      "required": [
+        "options",
+        "views"
+      ],
+      "additionalProperties": false
+    },
+    "DataSetSaveJournalRecord": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetSaveJournalRecord",
+      "properties": {
+        "batchId": {
+          "type": "string"
+        },
+        "phases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DataSetSaveJournalPhaseRecord"
+          }
+        },
+        "prepared": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "completedPhases": {
+          "type": "number"
+        },
+        "completed": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "retainedDraft": {
+          "enum": [
+            false,
+            true
+          ]
+        }
+      },
+      "required": [
+        "batchId",
+        "phases",
+        "prepared",
+        "completedPhases",
+        "completed",
+        "retainedDraft"
+      ],
+      "additionalProperties": false
+    },
+    "DataSetSaveCompletionRegistration": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetSaveCompletionRegistration",
+      "properties": {
+        "handler": {
+          "type": "object",
+          "title": "DataSetSaveCompletionHandler"
+        },
+        "onRecovered": {
+          "type": "object",
+          "title": "DataSetSaveRecoveryHandler"
+        }
+      },
+      "required": [
+        "handler",
+        "onRecovered"
+      ],
+      "additionalProperties": false
+    },
+    "DataSetSaveVerification": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetSaveVerification",
+      "properties": {
+        "journal": {
+          "$ref": "../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
+        },
+        "confirmedViewResults": {
+          "type": "array",
+          "items": {
+            "$ref": "../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesViewResult"
+          }
+        },
+        "error": {
+          "type": "object",
+          "title": "Error"
+        }
+      },
+      "required": [
+        "journal"
+      ],
+      "additionalProperties": false
+    },
+    "DataSetSaveExecution": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetSaveExecution",
+      "properties": {
+        "options": {
+          "$ref": "../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DataSetSaveJournalViewRecord"
+          }
+        },
+        "dispatchDraftMatches": {
+          "type": "object",
+          "title": "ReadonlyMap<DataView, () => boolean>"
+        },
+        "dispatched": {
+          "type": "object",
+          "title": "Map<DataView, true | Readonly<{ matchesUnconfirmed(view: DataView): boolean; outcome(): import(\"../data-view/data-view-query-save-types\").DataViewSaveDispatchState; receipt(): import(\"../strategies/crud/dirty-tracking-delegate\").SaveChangesData | undefined; }>>"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.recordDispatch.params": {
+          "type": "object",
+          "properties": {
+            "view": {
+              "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
+            },
+            "proof": {
+              "anyOf": [
+                {
+                  "$ref": "../data-view/data-view-query-save-types.ts.json#/$defs/DataViewSaveDispatchProof"
+                },
+                {
+                  "const": true
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.recordDispatch.return": true,
+        "method.claimDispatch.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.claimDispatch.return": true,
+        "method.assertCompletePhase.params": {
+          "type": "object",
+          "properties": {
+            "checkpoint": {
+              "enum": [
+                "staged",
+                "dispatch"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.assertCompletePhase.return": true
+      }
+    }
+  },
+  "generatedAt": "2026-12-06T12:52:33.516Z",
+  "models": {
+    "DataSetSavePreflightError": {
+      "name": "DataSetSavePreflightError",
+      "jsdoc": "本次DataSet提交在派发任何保存前被原生预检拒绝；不表示其他提交或来源已回滚。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(cause: unknown)",
+          "parameters": [
+            {
+              "name": "cause",
+              "type": {
+                "type": "intrinsic",
+                "name": "unknown"
+              }
+            }
+          ]
+        },
+        "declarationRelations": [
+          {
+            "kind": "extends",
+            "typeText": "Error",
+            "targetName": "Error"
+          }
+        ],
+        "members": {}
+      }
+    },
+    "DataSetSaveChangesTarget": {
+      "name": "DataSetSaveChangesTarget",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    view: DataView;\n    ids?: Array<string | number>;\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "view",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "ids",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataSetScenarioSavePlan": {
+      "name": "DataSetScenarioSavePlan",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    target: DataSetSaveChangesTarget;\n    viewResult: DataSetSaveChangesViewResult;\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "target",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "viewResult",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    },
+    "DataSetTransactionOperationPlan": {
+      "name": "DataSetTransactionOperationPlan",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    operation: DataSetTransactionOperation;\n    view: DataView;\n    id: string | number;\n    kind: DataSetTransactionOperation['op'];\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "operation",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "view",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "id",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "kind",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    },
+    "DataSetTransactionViewPlan": {
+      "name": "DataSetTransactionViewPlan",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    viewResult: DataSetSaveChangesViewResult;\n    operations: DataSetTransactionOperationPlan[];\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "viewResult",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "operations",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    },
+    "DataSetSaveJournalViewRecord": {
+      "name": "DataSetSaveJournalViewRecord",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    readonly view: DataView;\n    tableName: string;\n    viewId: string;\n    ids: Array<string | number>;\n    resourceType: TableMetadata['resourceType'] | undefined;\n    owner: DataSetSaveJournalView['owner'];\n    state: DataSetSaveJournalView['state'];\n    confirmedCount: number;\n    originalError: Error | undefined;\n    dispatch?: DataViewSaveDispatchProof;\n    matchesPendingDraft: (allowWithdrawn?: boolean) => boolean;\n    matchesStagedDraft?: (allowWithdrawn?: boolean) => boolean;\n    completeIntent?: DataViewSaveIntent;\n    draftDiscarded: boolean;\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "view",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "tableName",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "viewId",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "ids",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "resourceType",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "owner",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "state",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "confirmedCount",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "originalError",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "dispatch",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "completeIntent",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "draftDiscarded",
+              "readable": true,
+              "writable": true
+            }
+          ],
+          "methods": [
+            {
+              "name": "matchesPendingDraft",
+              "parameters": [
+                {
+                  "name": "allowWithdrawn",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "matchesStagedDraft",
+              "parameters": [
+                {
+                  "name": "allowWithdrawn",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "DataSetSaveJournalPhaseRecord": {
+      "name": "DataSetSaveJournalPhaseRecord",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    readonly options: DataSetSaveChangesOptions;\n    readonly views: DataSetSaveJournalViewRecord[];\n    preflight?: symbol;\n    dispatched?: true;\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "options",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "views",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "preflight",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "dispatched",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataSetSaveJournalRecord": {
+      "name": "DataSetSaveJournalRecord",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    readonly batchId: string;\n    readonly phases: readonly DataSetSaveJournalPhaseRecord[];\n    prepared: boolean;\n    completedPhases: number;\n    completed: boolean;\n    retainedDraft: boolean;\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "batchId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "phases",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "prepared",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "completedPhases",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "completed",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "retainedDraft",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    },
+    "DataSetSaveRecoveryHandler": {
+      "name": "DataSetSaveRecoveryHandler",
+      "jsdoc": "原批次经核验或部分确认后的同步通知。仅登记后续工作，禁止在回调中派发。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "(result: DataSetSaveChangesResult) => undefined",
+        "members": {}
+      }
+    },
+    "DataSetSaveCompletionRegistration": {
+      "name": "DataSetSaveCompletionRegistration",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    handler: DataSetSaveCompletionHandler;\n    onRecovered: DataSetSaveRecoveryHandler | undefined;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    handler: DataSetSaveCompletionHandler;\n    onRecovered: DataSetSaveRecoveryHandler | undefined;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "handler",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "onRecovered",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataSetSaveVerification": {
+      "name": "DataSetSaveVerification",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    journal: DataSetSaveJournal;\n    confirmedViewResults?: readonly DataSetSaveChangesViewResult[];\n    error?: Error;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    journal: DataSetSaveJournal;\n    confirmedViewResults?: readonly DataSetSaveChangesViewResult[];\n    error?: Error;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "journal",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "confirmedViewResults",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "error",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataSetSaveExecution": {
+      "name": "DataSetSaveExecution",
+      "jsdoc": "同一次执行的局部派发证据，与公开日志当前指针独立。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    options: DataSetSaveChangesOptions;\n    records: readonly DataSetSaveJournalViewRecord[];\n    dispatchDraftMatches: ReadonlyMap<DataView, () => boolean>;\n    dispatched: Map<DataView, DataViewSaveDispatchProof | true>;\n    recordDispatch(view: DataView, proof: DataViewSaveDispatchProof | true): void;\n    claimDispatch(): void;\n    assertCompletePhase?: (checkpoint?: 'staged' | 'dispatch') => void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    options: DataSetSaveChangesOptions;\n    records: readonly DataSetSaveJournalViewRecord[];\n    dispatchDraftMatches: ReadonlyMap<DataView, () => boolean>;\n    dispatched: Map<DataView, DataViewSaveDispatchProof | true>;\n    recordDispatch(view: DataView, proof: DataViewSaveDispatchProof | true): void;\n    claimDispatch(): void;\n    assertCompletePhase?: (checkpoint?: 'staged' | 'dispatch') => void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "options",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "records",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "dispatchDraftMatches",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "dispatched",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "recordDispatch",
+              "parameters": [
+                {
+                  "name": "view",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataView",
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
+                  }
+                },
+                {
+                  "name": "proof",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "reference",
+                        "name": "DataViewSaveDispatchProof",
+                        "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
+                      },
+                      {
+                        "type": "literal",
+                        "value": true
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "claimDispatch",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertCompletePhase",
+              "parameters": [
+                {
+                  "name": "checkpoint",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "literal",
+                        "value": "staged"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "dispatch"
+                      }
+                    ]
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

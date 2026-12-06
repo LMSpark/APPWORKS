@@ -2,9 +2,9 @@
  * Metadata schema 测试 — v2 canonical 结构
  */
 import { describe, it, expect } from 'vitest'
-import { DataSet } from '../dataset'
+import { DataSet } from '../dataset/dataset'
 import { DataTable } from '../data-table'
-import { DataView } from '../data-view'
+import { DataView } from '../data-view/data-view'
 import {normalizeDataSetMetadata} from '../metadata'
 import type { DataViewFieldProjection, TableMetadata, ViewMetadata, DataSetMetadata } from '../types'
 

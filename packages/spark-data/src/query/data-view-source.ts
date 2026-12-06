@@ -4,7 +4,7 @@
  * 边界：不读取具体存储，不维护行草稿，不将来源采用当作保存或事务。
  * AI用途：扩展资源来源适配时复用DataView入口及同源修改保护，不在页面复制取消守卫。
  */
-import type {DataView} from '../data-view'
+import type {DataView} from '../data-view/data-view'
 import {RequestState} from '../types'
 
 /** 来源预览；只承载存储原文和本地基线版本，不是业务行或权限凭据。 */

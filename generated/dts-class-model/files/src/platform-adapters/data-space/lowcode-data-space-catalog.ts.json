@@ -20,19 +20,19 @@
       "title": "LowcodeDataSpaceCatalog",
       "properties": {
         "dataSet": {
-          "$ref": "../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "appCatalog": {
-          "$ref": "../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "view": {
-          "$ref": "../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "apps": {
-          "$ref": "../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "users": {
-          "$ref": "../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "editing": {
           "type": "object",
@@ -68,7 +68,7 @@
           ]
         },
         "bindings": {
-          "$ref": "../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "unresolvedCreatorCount": {
           "type": "number"
@@ -279,7 +279,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T06:57:55.665Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "LowcodeDataSpaceCatalog": {
       "name": "LowcodeDataSpaceCatalog",

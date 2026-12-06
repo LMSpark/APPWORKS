@@ -25,7 +25,7 @@
           "additionalProperties": false
         },
         "method.getDataSet.return": {
-          "$ref": "../../dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../dataset/dataset.ts.json#/$defs/DataSet"
         },
         "method.getScenarioId.params": {
           "type": "object",
@@ -73,7 +73,7 @@
           "additionalProperties": false
         },
         "method.getView.return": {
-          "$ref": "../../data-view.ts.json#/$defs/DataView"
+          "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
         },
         "method.getResourceRelations.params": {
           "type": "object",
@@ -194,7 +194,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T02:05:20.086Z",
+  "generatedAt": "2026-12-06T12:52:33.552Z",
   "models": {
     "DataSetSaveHost": {
       "name": "DataSetSaveHost",
@@ -218,7 +218,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataSet",
-                "sourcePath": "packages/spark-data/src/dataset.ts"
+                "sourcePath": "packages/spark-data/src/dataset/dataset.ts"
               }
             },
             {
@@ -292,7 +292,7 @@
                 "elementType": {
                   "type": "reference",
                   "name": "DataView",
-                  "sourcePath": "packages/spark-data/src/data-view.ts"
+                  "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                 }
               }
             },

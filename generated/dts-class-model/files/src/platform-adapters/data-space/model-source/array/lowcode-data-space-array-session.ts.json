@@ -83,7 +83,7 @@
             "fields": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/FormalModelField"
+                "$ref": "../../../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/FormalModelField"
               }
             },
             "raw": {
@@ -94,7 +94,7 @@
             "sourceInputBindings": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/DataSpaceSourceInputBinding"
+                "$ref": "../../../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/DataSpaceSourceInputBinding"
               }
             }
           },
@@ -145,7 +145,7 @@
             "fields": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/FormalModelField"
+                "$ref": "../../../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/FormalModelField"
               }
             },
             "raw": {
@@ -156,7 +156,7 @@
             "sourceInputBindings": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/DataSpaceSourceInputBinding"
+                "$ref": "../../../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/DataSpaceSourceInputBinding"
               }
             }
           },
@@ -246,7 +246,7 @@
             "views": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+                "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
               }
             }
           },
@@ -318,7 +318,7 @@
             "type": "object",
             "properties": {
               "view": {
-                "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+                "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
               },
               "id": {
                 "type": "string"
@@ -398,7 +398,7 @@
       "title": "ArraySessionHost",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "targetId": {
           "type": "string"
@@ -413,15 +413,15 @@
           ]
         },
         "models": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "fields": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "views": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+            "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
           }
         },
         "contexts": {
@@ -461,7 +461,7 @@
       "title": "ArraySessionHostInput",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "targetId": {
           "type": "string"
@@ -575,7 +575,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T06:57:55.672Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "ArrayFieldChange": {
       "name": "ArrayFieldChange",

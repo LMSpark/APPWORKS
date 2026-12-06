@@ -4,7 +4,7 @@
  */
 
 import { ResourceRelationDefinition } from '../../query/resource-relation-definition'
-import type { DataSet } from '../../dataset'
+import type { DataSet } from '../../dataset/dataset'
 import type {
   DataResourceRelation,
   DataResourceRelationInput,
@@ -17,7 +17,7 @@ import type {
   DataSetCrudToolUpdateCascadeParams,
   DataSetCrudToolUpdateResourceRelationParams,
   ResourceRelationSelector,
-} from '../../dataset-crud-tool-types'
+} from '../../dataset/dataset-crud-tool-types'
 
 /** 关系与级联委托宿主。 */
 type CrudToolRelationsHost = Readonly<{

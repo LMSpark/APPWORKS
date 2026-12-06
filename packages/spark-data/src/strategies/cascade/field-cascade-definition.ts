@@ -1,5 +1,5 @@
 import { isRecord } from '@spark-appworks/spark-utils'
-import type { DataSet } from '../../dataset'
+import type { DataSet } from '../../dataset/dataset'
 import type { DataViewFieldCascade } from '../../types'
 
 function object(value: unknown, path: string): Record<string, unknown> {

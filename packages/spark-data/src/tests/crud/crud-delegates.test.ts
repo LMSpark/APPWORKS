@@ -6,8 +6,8 @@
  * - L1: 子路径导出
  */
 import { describe, it, expect, vi } from 'vitest'
-import { DataSet } from '../../dataset'
-import { DataView } from '../../data-view'
+import { DataSet } from '../../dataset/dataset'
+import { DataView } from '../../data-view/data-view'
 import { CrudService, createCrudService } from '../../strategies/crud/crud-service'
 import { SelectionDelegate } from '../../strategies/selection/selection-delegate'
 import { LocalMutationDelegate } from '../../strategies/crud/local-mutation-delegate'

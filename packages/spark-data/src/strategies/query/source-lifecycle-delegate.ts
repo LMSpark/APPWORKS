@@ -4,7 +4,7 @@
  * 边界：不持有视图草稿，不替代查询结果；身份校验由宿主提供。
  */
 
-import type { DataView } from '../../data-view'
+import type { DataView } from '../../data-view/data-view'
 import {
   DataViewSource,
   type DataViewSourceAdapter,

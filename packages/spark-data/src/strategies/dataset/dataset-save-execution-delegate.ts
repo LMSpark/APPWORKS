@@ -7,8 +7,8 @@
 import { toError } from '@spark-appworks/spark-utils'
 import {
   captureDataViewSaveIntent, DataView, type DataViewSaveDispatchProof,
-} from '../../data-view'
-import { observeSaveWritebacks } from '../../data-view-save-writeback'
+} from '../../data-view/data-view'
+import { observeSaveWritebacks } from '../../data-view/data-view-save-writeback'
 import type {
   CrudResult, DataSetPhasedSaveResult, DataSetSaveChangesOptions, DataSetSaveChangesResult, DataSetSaveChangesViewResult,
   DataSetSaveCompletionHandler, DataSetSaveRecordOptions, DataSetViewSaveOutcome,
@@ -16,9 +16,9 @@ import type {
 import type {
   DataSetSaveExecution, DataSetSaveJournalPhaseRecord, DataSetSaveJournalRecord, DataSetSaveRecoveryHandler,
   DataSetScenarioSavePlan,
-} from '../../dataset-save-journal-types'
-import { DataSetSavePreflightError } from '../../dataset-save-journal-types'
-import { emptyDataSetSaveChangesResult, hasEditingChanges, hasPendingChanges, mergeViewResult } from '../../dataset-save-journal-support'
+} from '../../dataset/dataset-save-journal-types'
+import { DataSetSavePreflightError } from '../../dataset/dataset-save-journal-types'
+import { emptyDataSetSaveChangesResult, hasEditingChanges, hasPendingChanges, mergeViewResult } from '../../dataset/dataset-save-journal-support'
 import type { DataSetSaveHost } from './dataset-save-host'
 import type { DataSetSaveJournalDelegate } from './dataset-save-journal-delegate'
 import type { DataSetSaveScopeDelegate } from './dataset-save-scope-delegate'

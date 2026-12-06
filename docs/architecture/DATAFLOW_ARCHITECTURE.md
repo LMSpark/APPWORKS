@@ -388,9 +388,9 @@ modelName@viewId
 - `packages/spark-project-model/src/scenario/scenario-view-config.ts`
 - `packages/spark-project-model/src/scenario/scenario-definition-resource.ts`
 - `packages/spark-project-model/src/page/runtime-page.ts`
-- `packages/spark-data/src/dataset.ts`
+- `packages/spark-data/src/dataset/dataset.ts`
 - `packages/spark-data/src/data-table.ts`
-- `packages/spark-data/src/data-view.ts`
+- `packages/spark-data/src/data-view/data-view.ts`
 - `src/platform-adapters/api/platform/data-space/runtime/query/data-space-query-context.ts`
 - `src/platform-adapters/lowcode-runtime.ts`
 

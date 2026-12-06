@@ -20,10 +20,10 @@
       "title": "RegisteredInterfaceCallOptions",
       "properties": {
         "interfaces": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "parameters": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "http": {
           "$ref": "../../../../../../packages/spark-utils/src/http/HttpClientBase.ts.json#/$defs/HttpClientBase"
@@ -83,7 +83,7 @@
           "type": "object",
           "properties": {
             "command": {
-              "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
@@ -94,7 +94,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T06:57:55.660Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "RegisteredInterfaceCallOptions": {
       "name": "RegisteredInterfaceCallOptions",

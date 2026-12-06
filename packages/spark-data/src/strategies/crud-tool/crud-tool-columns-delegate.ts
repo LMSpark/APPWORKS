@@ -6,7 +6,7 @@
 import { deepClone, isRecord } from '@spark-appworks/spark-utils'
 import { ResourceRelationDefinition } from '../../query/resource-relation-definition'
 import type { DataTable } from '../../data-table'
-import type { DataSet } from '../../dataset'
+import type { DataSet } from '../../dataset/dataset'
 import type {
   DataColumn,
   DataResourceRelation,
@@ -20,7 +20,7 @@ import type {
   DataSetCrudToolReplaceFromJsonOptions,
   DataSetCrudToolTableNameParams,
   DataSetCrudToolUpdateColumnParams,
-} from '../../dataset-crud-tool-types'
+} from '../../dataset/dataset-crud-tool-types'
 
 /** 列操作委托宿主。 */
 type CrudToolColumnsHost = Readonly<{

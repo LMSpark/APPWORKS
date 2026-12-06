@@ -51,7 +51,7 @@
         "fields": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/FormalModelField"
+            "$ref": "../../../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/FormalModelField"
           }
         },
         "raw": {
@@ -62,7 +62,7 @@
         "sourceInputBindings": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/DataSpaceSourceInputBinding"
+            "$ref": "../../../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/DataSpaceSourceInputBinding"
           }
         }
       },
@@ -108,7 +108,7 @@
       "title": "PrimaryKeyScopeInput",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "targetId": {
           "type": "string"
@@ -120,10 +120,10 @@
           "type": "string"
         },
         "models": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "workspace": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         }
       },
       "additionalProperties": false,
@@ -142,7 +142,7 @@
       "title": "PrimaryKeyPrepareInput",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "targetId": {
           "type": "string"
@@ -154,7 +154,7 @@
           "type": "string"
         },
         "workspace": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         }
       },
       "additionalProperties": false,
@@ -173,7 +173,7 @@
       "title": "LowcodeDataSpacePrimaryKey",
       "properties": {
         "fields": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "changes": {
           "type": "array",
@@ -236,7 +236,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.273Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "FormalModel": {
       "name": "FormalModel",

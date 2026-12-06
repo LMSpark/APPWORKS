@@ -6,8 +6,8 @@
 import { deepClone } from '@spark-appworks/spark-utils'
 import { ResourceRelationDefinition } from '../../query/resource-relation-definition'
 import type { DataTable } from '../../data-table'
-import type { DataView } from '../../data-view'
-import type { DataSet } from '../../dataset'
+import type { DataView } from '../../data-view/data-view'
+import type { DataSet } from '../../dataset/dataset'
 import type { DataSetMetadata, TableMetadata, ViewMetadata } from '../../types'
 import type {
   DataSetCrudToolCreateTableOptions,
@@ -16,7 +16,7 @@ import type {
   DataSetCrudToolTableNameParams,
   DataSetCrudToolUpdateTableOptions,
   DataSetCrudToolUpdateTableParams,
-} from '../../dataset-crud-tool-types'
+} from '../../dataset/dataset-crud-tool-types'
 
 /** 表操作委托宿主。 */
 type CrudToolTablesHost = Readonly<{

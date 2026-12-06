@@ -1,0 +1,256 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:data-view/data-view-public-types",
+    "sourcePath": "packages/spark-data/src/data-view/data-view-public-types.ts",
+    "sourceFile": "packages/spark-data/src/data-view/data-view-public-types.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "data-view/data-view-public-types",
+    "jsdoc": "@spark-appworks/spark-data 的 data-view/data-view-public-types 模块。\n导出 DtsTypeDeclarationModel symbol: DataViewRecomputeColumnsOptions, DataViewServerRowsPayload, DataViewNewRowIdentity, DataViewChildRowInput（共 4 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "DataViewRecomputeColumnsOptions",
+      "DataViewServerRowsPayload",
+      "DataViewNewRowIdentity",
+      "DataViewChildRowInput"
+    ]
+  },
+  "$defs": {
+    "DataViewRecomputeColumnsOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataViewRecomputeColumnsOptions",
+      "properties": {
+        "emit": {
+          "enum": [
+            false,
+            true
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "DataViewServerRowsPayload": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataViewServerRowsPayload",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "../types/foundation.ts.json#/$defs/DataRow"
+          }
+        },
+        "total": {
+          "type": "number"
+        },
+        "page": {
+          "type": "number"
+        },
+        "pageSize": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DataViewNewRowIdentity": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataViewNewRowIdentity",
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "required": [
+        "field",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "DataViewChildRowInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataViewChildRowInput",
+      "properties": {
+        "parentRow": {
+          "$ref": "../types/foundation.ts.json#/$defs/DataRow"
+        },
+        "parentField": {
+          "type": "string"
+        },
+        "childForeignKey": {
+          "type": "string"
+        },
+        "identity": {
+          "$ref": "#/$defs/DataViewNewRowIdentity"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "lingma_sys_params": {
+              "$ref": "../types/foundation.ts.json#/$defs/DataPermissionSets"
+            },
+            "lingma_sys_key": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "parentRow",
+        "parentField",
+        "childForeignKey",
+        "data"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-06T12:52:33.503Z",
+  "models": {
+    "DataViewRecomputeColumnsOptions": {
+      "name": "DataViewRecomputeColumnsOptions",
+      "jsdoc": "手动重算计算列时的通知选项。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    /** 是否发出 rowsChanged 及聚合通知；false 表示仅更新内部派生值。 */\n    emit?: boolean;\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "emit",
+              "jsdoc": "是否发出 rowsChanged 及聚合通知；false 表示仅更新内部派生值。",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataViewServerRowsPayload": {
+      "name": "DataViewServerRowsPayload",
+      "jsdoc": "服务端行数据响应载荷。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    /** 服务端返回的行数据列表。 */\n    rows?: DataRow[];\n    /** 服务端返回的总行数。 */\n    total?: number;\n    /** 服务端返回或确认的当前页码。 */\n    page?: number;\n    /** 服务端返回或确认的每页行数。 */\n    pageSize?: number;\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "rows",
+              "jsdoc": "服务端返回的行数据列表。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "total",
+              "jsdoc": "服务端返回的总行数。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "page",
+              "jsdoc": "服务端返回或确认的当前页码。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "pageSize",
+              "jsdoc": "服务端返回或确认的每页行数。",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataViewNewRowIdentity": {
+      "name": "DataViewNewRowIdentity",
+      "jsdoc": "显式新增时独立提交的正式行身份，不作为普通 DataView 字段写入。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    field: string;\n    value: string | number;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    field: string;\n    value: string | number;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "field",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "value",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataViewChildRowInput": {
+      "name": "DataViewChildRowInput",
+      "jsdoc": "Parent-linked child creation using the current query result and a formal parent-to-child FK mapping.",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    /** Candidate parent; its key is resolved back to the canonical current DataView row before use. */\n    parentRow: DataRow;\n    /** Formal parent field carrying the readable identity to map to the child foreign key. */\n    parentField: string;\n    /** Formal output child field that receives the parent identity. */\n    childForeignKey: string;\n    /** Optional formal child primary key; omitted to retain the query owner's generated identity. */\n    identity?: DataViewNewRowIdentity;\n    /** Ordinary child inputs, excluding the primary key and mapped foreign key. */\n    data: Partial<DataRow>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    /** Candidate parent; its key is resolved back to the canonical current DataView row before use. */\n    parentRow: DataRow;\n    /** Formal parent field carrying the readable identity to map to the child foreign key. */\n    parentField: string;\n    /** Formal output child field that receives the parent identity. */\n    childForeignKey: string;\n    /** Optional formal child primary key; omitted to retain the query owner's generated identity. */\n    identity?: DataViewNewRowIdentity;\n    /** Ordinary child inputs, excluding the primary key and mapped foreign key. */\n    data: Partial<DataRow>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "parentRow",
+              "jsdoc": "Candidate parent; its key is resolved back to the canonical current DataView row before use.",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "parentField",
+              "jsdoc": "Formal parent field carrying the readable identity to map to the child foreign key.",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "childForeignKey",
+              "jsdoc": "Formal output child field that receives the parent identity.",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "identity",
+              "jsdoc": "Optional formal child primary key; omitted to retain the query owner's generated identity.",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "data",
+              "jsdoc": "Ordinary child inputs, excluding the primary key and mapped foreign key.",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

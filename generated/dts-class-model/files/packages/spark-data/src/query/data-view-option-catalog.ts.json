@@ -59,7 +59,7 @@
       "title": "DataViewOptionCatalog",
       "properties": {
         "view": {
-          "$ref": "../data-view.ts.json#/$defs/DataView"
+          "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
         },
         "dataViewKey": {
           "type": "string"
@@ -71,7 +71,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../dataset.ts.json#/$defs/DataSet"
+              "$ref": "../dataset/dataset.ts.json#/$defs/DataSet"
             },
             "options": {
               "$ref": "#/$defs/DataViewOptionCatalogOptions"
@@ -101,7 +101,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.025Z",
+  "generatedAt": "2026-12-06T12:52:33.519Z",
   "models": {
     "DataViewOptionCatalogOptions": {
       "name": "DataViewOptionCatalogOptions",
@@ -174,7 +174,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataSet",
-                "sourcePath": "packages/spark-data/src/dataset.ts"
+                "sourcePath": "packages/spark-data/src/dataset/dataset.ts"
               }
             },
             {

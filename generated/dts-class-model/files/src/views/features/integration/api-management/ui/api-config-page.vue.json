@@ -33,7 +33,7 @@
           ]
         },
         "dataSource": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "dataViewKey": {
           "type": "string"
@@ -147,7 +147,7 @@
       ]
     }
   },
-  "generatedAt": "2026-11-27T02:05:19.546Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "RToolbarProps": {
       "name": "RToolbarProps",

@@ -9,7 +9,7 @@ import type {
 } from '../../types'
 import type { DataViewFilterTree } from '../../query/filter/data-view-filter-contract'
 import { DataViewFilter } from '../../query/filter/data-view-filter'
-import { toFilterScalar } from '../../dataset-save-journal-support'
+import { toFilterScalar } from '../../dataset/dataset-save-journal-support'
 import { DataViewCascadeValueBinding } from '../cascade/cascade-value-binding'
 import { DataViewFieldCascadeDefinition } from '../cascade/field-cascade-definition'
 import { DataViewFieldCascadeRuntime } from '../cascade/field-cascade-runtime'

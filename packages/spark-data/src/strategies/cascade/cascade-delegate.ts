@@ -1,7 +1,7 @@
 import { Logger } from '@spark-appworks/spark-utils'
 import {DataViewParentResult} from '../../query/data-view-parent-result'
 import { RequestState } from '../../types'
-import type { DataView } from '../../data-view'
+import type { DataView } from '../../data-view/data-view'
 import { DataViewCascadeValueBinding } from './cascade-value-binding'
 import { DataViewQueryCascadeInputs } from './query-cascade-inputs'
 import type { DataViewQueryContext } from '../../types'

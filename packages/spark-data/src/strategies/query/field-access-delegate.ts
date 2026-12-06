@@ -5,9 +5,9 @@
  */
 
 import type { DataTable } from '../../data-table'
-import { DENIED_FIELD_ACCESS } from '../../data-view-field-access'
-import type { DataViewActionState, DataViewFieldAccess } from '../../data-view-field-access'
-import type { DataViewChildCreateProof, DataViewQueryResult, DataViewQueryRow } from '../../data-view-query-save-types'
+import { DENIED_FIELD_ACCESS } from '../../data-view/data-view-field-access'
+import type { DataViewActionState, DataViewFieldAccess } from '../../data-view/data-view-field-access'
+import type { DataViewChildCreateProof, DataViewQueryResult, DataViewQueryRow } from '../../data-view/data-view-query-save-types'
 import type { CommitMode, DataColumn, DataRow } from '../../types'
 
 /** 字段访问宿主：只读入口，不暴露 `#private` 字段本身，也没有任何写入入口。 */

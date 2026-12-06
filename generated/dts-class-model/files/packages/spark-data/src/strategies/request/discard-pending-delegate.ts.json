@@ -25,7 +25,7 @@
           "additionalProperties": false
         },
         "method.getView.return": {
-          "$ref": "../../data-view.ts.json#/$defs/DataView"
+          "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
         },
         "method.checkDestroyed.params": {
           "type": "object",
@@ -47,7 +47,7 @@
           "additionalProperties": false
         },
         "method.currentQueryResult.return": {
-          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
+          "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
         },
         "method.hasPendingTrackedChanges.params": {
           "type": "object",
@@ -181,7 +181,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T03:06:57.574Z",
+  "generatedAt": "2026-12-06T12:52:33.560Z",
   "models": {
     "DiscardPendingHost": {
       "name": "DiscardPendingHost",
@@ -205,7 +205,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataView",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
+                "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
               }
             },
             {
@@ -234,7 +234,7 @@
                 "elementType": {
                   "type": "reference",
                   "name": "DataViewQueryResult",
-                  "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                 }
               }
             },

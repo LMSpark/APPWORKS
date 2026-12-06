@@ -5,9 +5,9 @@
  */
 
 import type { HttpClientBase } from '@spark-appworks/spark-utils'
-import type { DataSet } from '../../dataset'
+import type { DataSet } from '../../dataset/dataset'
 import type { DataTable } from '../../data-table'
-import type { DataView } from '../../data-view'
+import type { DataView } from '../../data-view/data-view'
 import type {
   CrudResult, DataResourceRelation, DataSetSaveChangesConfig, DataSetSaveChangesOptions, DataSetSaveChangesResult,
   DataSetSaveJournal,

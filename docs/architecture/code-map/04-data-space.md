@@ -8,9 +8,9 @@
 
 | 类 | 配置态 | 本次运行态 |
 |---|---|---|
-| `DataSet`（`dataset.ts`） | `scenarioId`、表元数据、`resourceRelations`、`viewCascades`、`saveChangesConfig` | 表实例、`#formalQueryGuard`、保存日志、级联索引 |
+| `DataSet`（`dataset/dataset.ts`） | `scenarioId`、表元数据、`resourceRelations`、`viewCascades`、`saveChangesConfig` | 表实例、`#formalQueryGuard`、保存日志、级联索引 |
 | `DataTable`（`data-table.ts`） | 列、`modelBinding`、`resourceType`、`api`、`crudConfig`、静态 `rows` | `views`、查询绑定、模型级保存约束 |
-| `DataView`（`data-view.ts`） | 查询、过滤、排序、分页、投影、树 | `rows`、选择、编辑覆盖、dirty、`#queryResult`、`#queryExecutor`、未确认保存 |
+| `DataView`（`data-view/data-view.ts`） | 查询、过滤、排序、分页、投影、树 | `rows`、选择、编辑覆盖、dirty、`#queryResult`、`#queryExecutor`、未确认保存 |
 
 静态表的 `DataTable.rows` 是全量源，`DataView.rows` 是过滤后的结果。
 

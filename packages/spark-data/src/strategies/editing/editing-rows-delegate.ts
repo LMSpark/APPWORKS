@@ -10,7 +10,7 @@ import type {
   DataViewEditingFieldChangeEvent,
 } from '../../types'
 import { RequestState } from '../../types'
-import type { DataViewQueryResult } from '../../data-view-query-save-types'
+import type { DataViewQueryResult } from '../../data-view/data-view-query-save-types'
 
 /** 编辑行委托宿主。 */
 type EditingRowsHost = Readonly<{

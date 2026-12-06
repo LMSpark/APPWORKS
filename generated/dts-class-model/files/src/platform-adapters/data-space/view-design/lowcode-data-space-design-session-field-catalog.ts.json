@@ -25,7 +25,7 @@
           "type": "string"
         },
         "metadataDataSet": {
-          "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "metadata": {
           "$ref": "../lowcode-data-space-metadata.ts.json#/$defs/LowcodeDataSpaceMetadata"
@@ -97,7 +97,7 @@
           "type": "string"
         },
         "metadataDataSet": {
-          "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "metadata": {
           "$ref": "../lowcode-data-space-metadata.ts.json#/$defs/LowcodeDataSpaceMetadata"
@@ -171,7 +171,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T16:25:28.679Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "DesignSessionFieldCatalogHost": {
       "name": "DesignSessionFieldCatalogHost",

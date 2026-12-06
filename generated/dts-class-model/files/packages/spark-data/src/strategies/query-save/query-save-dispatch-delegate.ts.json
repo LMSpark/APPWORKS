@@ -23,7 +23,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../data-view.ts.json#/$defs/DataView"
+              "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
@@ -71,7 +71,7 @@
             "targets": {
               "type": "array",
               "items": {
-                "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveTarget"
+                "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveTarget"
               }
             }
           },
@@ -87,7 +87,7 @@
             "views": {
               "type": "array",
               "items": {
-                "$ref": "../../data-view.ts.json#/$defs/DataView"
+                "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
               }
             },
             "receipts": {
@@ -108,7 +108,7 @@
           "type": "object",
           "properties": {
             "input": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewDomainPreflightInput"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewDomainPreflightInput"
             }
           },
           "additionalProperties": false
@@ -120,7 +120,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T08:57:06.802Z",
+  "generatedAt": "2026-12-06T12:52:33.555Z",
   "models": {
     "QuerySaveDispatchHost": {
       "name": "QuerySaveDispatchHost",
@@ -146,7 +146,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 }
               ],
@@ -261,7 +261,7 @@
                       {
                         "type": "reference",
                         "name": "DataView",
-                        "sourcePath": "packages/spark-data/src/data-view.ts"
+                        "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                       },
                       {
                         "type": "reference",
@@ -292,7 +292,7 @@
                   {
                     "type": "reference",
                     "name": "DataSetSaveResolution",
-                    "sourcePath": "packages/spark-data/src/data-view-save-resolution.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-save-resolution.ts"
                   }
                 ]
               }
@@ -306,7 +306,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewDomainPreflightInput",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   }
                 }
               ],
@@ -319,7 +319,7 @@
                     {
                       "type": "reference",
                       "name": "DataViewDomainPreflight",
-                      "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                      "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                     }
                   ]
                 }

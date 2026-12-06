@@ -114,7 +114,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
@@ -131,7 +131,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T13:19:32.026Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "FeaturePageRuntimeOptions": {
       "name": "FeaturePageRuntimeOptions",

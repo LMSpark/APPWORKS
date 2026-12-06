@@ -91,10 +91,10 @@
       "title": "FlowRunApprovalInputWorkspace",
       "properties": {
         "inputs": {
-          "$ref": "../../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "nodes": {
-          "$ref": "../../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "active": {
           "type": "boolean"
@@ -112,7 +112,7 @@
               "type": "object",
               "properties": {
                 "dataSet": {
-                  "$ref": "../../../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+                  "$ref": "../../../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
                 },
                 "assertCurrent": {
                   "type": "object",
@@ -184,7 +184,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-26T10:14:37.301Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "Target": {
       "name": "Target",

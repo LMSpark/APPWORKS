@@ -4,7 +4,7 @@
  * 边界：只暴露具名读取入口与两个定义字段的写入入口；不暴露 DataSet 私有字段，也不提供通用 setter。
  */
 
-import type { DataSet } from '../../dataset'
+import type { DataSet } from '../../dataset/dataset'
 import type { DataTable } from '../../data-table'
 import type { DataResourceRelation, DataViewCascade } from '../../types'
 

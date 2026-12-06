@@ -42,10 +42,10 @@
           "$ref": "../../../../../../platform-adapters/resources/database/catalog/relation/form-ops.ts.json#/$defs/DatabaseCatalogRelationSession"
         },
         "dataSet": {
-          "$ref": "../../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "view": {
-          "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "context": {
           "$ref": "../../../../../../platform-adapters/resources/database/catalog/relation/form-ops.ts.json#/$defs/DatabaseCatalogTableContext"
@@ -65,7 +65,7 @@
       "title": "RelationSnapshotOptions",
       "properties": {
         "view": {
-          "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "session": {
           "$ref": "../../../../../../platform-adapters/resources/database/catalog/relation/form-ops.ts.json#/$defs/DatabaseCatalogRelationSession"
@@ -91,7 +91,7 @@
       "title": "RelationSnapshotAssertOptions",
       "properties": {
         "view": {
-          "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "session": {
           "$ref": "../../../../../../platform-adapters/resources/database/catalog/relation/form-ops.ts.json#/$defs/DatabaseCatalogRelationSession"
@@ -121,10 +121,10 @@
       "title": "RelationValidateOptions",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "view": {
-          "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "session": {
           "$ref": "../../../../../../platform-adapters/resources/database/catalog/relation/form-ops.ts.json#/$defs/DatabaseCatalogRelationSession"
@@ -228,7 +228,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "TableAndViewRelationValidationOptions": {
       "name": "TableAndViewRelationValidationOptions",

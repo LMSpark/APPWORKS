@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**A · SPARK Data 运行责任目录。** DataView、DataSet 与正式模型查询、传输和保存分别归位。42 个文件、379 条模块引用逐一按原路径和新路径核对，公开包入口的 324 个导出保持同一声明。根和包类型通过，SPARK Data 68 套 1,674 项通过。ClassModel 1,749 份声明的文件映射覆盖 42 个迁移模块，2 条接口消费者路径按正式生成器更新。 [本批执行与验收](../artifacts/.responsibility-layout-implementation/a-spark-data-owner-placement-release/stage-log.md)
+
 **A · 四包测试归回责任目录。** 项目模型、Spark AI、应用壳和组件的 29 个既有测试各归所属包的 src/tests。逐文件移转原有用例，保留正式远端对蓝图存储的后续断言。根 Vitest 从 798 套增至 803 套，应用壳四套和组件一套进入根回归。项目模型生产声明排除新测试目录，ClassModel 与项目模型校验命令同步定位新路径。前一交付版的根全量为 798 套、14,153 项通过。 [本批执行记录](../artifacts/.responsibility-layout-implementation/a-package-test-placement-release/stage-log.md) · [前批全量记录](../artifacts/.responsibility-layout-implementation/a-b-runtime-and-design-layout-release/full-root-test.log)
 
 **F · 标书领域归入业务应用。** 将原全局 services 中 136 个领域文件连同相应测试归入标书应用，同步已发布页面调用方与架构索引。定向合并保留当前远端的页面目标与发布逻辑。五套烟测 159 项通过，覆盖发布调用、原候选读取、事实哈希、候选工作区和 Page11 配置。ClassModel 正式重生成 1,749 个分片，索引现有 135 个标书应用领域声明，旧领域路径为零。 [实施与验收](../artifacts/.responsibility-layout-implementation/f-smart-bid-domain-placement-release/stage-log.md)

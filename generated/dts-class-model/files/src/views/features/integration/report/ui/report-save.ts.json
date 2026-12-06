@@ -20,7 +20,7 @@
       "title": "ReportSaveTarget",
       "properties": {
         "view": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "ids": {
           "type": "array",
@@ -78,7 +78,7 @@
         "views": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+            "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
           }
         },
         "scope": {
@@ -92,7 +92,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-29T02:53:22.366Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "ReportSaveTarget": {
       "name": "ReportSaveTarget",

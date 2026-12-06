@@ -25,7 +25,7 @@
           "additionalProperties": false
         },
         "method.getDataSet.return": {
-          "$ref": "../../dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../dataset/dataset.ts.json#/$defs/DataSet"
         },
         "method.afterWrite.params": {
           "type": "object",
@@ -58,7 +58,7 @@
           "additionalProperties": false
         },
         "method.getViewOrThrow.return": {
-          "$ref": "../../data-view.ts.json#/$defs/DataView"
+          "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
         },
         "method.requireNonEmptyString.params": {
           "type": "object",
@@ -95,7 +95,7 @@
                   "type": "string"
                 },
                 {
-                  "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolTableNameParams"
+                  "$ref": "../../dataset/dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolTableNameParams"
                 }
               ]
             },
@@ -115,7 +115,7 @@
               "$ref": "../../data-table.ts.json#/$defs/DataTable"
             },
             "view": {
-              "$ref": "../../data-view.ts.json#/$defs/DataView"
+              "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
             },
             "metadata": {
               "$ref": "../../types/view-and-query.ts.json#/$defs/ViewMetadata"
@@ -128,7 +128,7 @@
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolColumnSelectorParams"
+              "$ref": "../../dataset/dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolColumnSelectorParams"
             }
           },
           "additionalProperties": false
@@ -140,7 +140,7 @@
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolUpdateColumnParams"
+              "$ref": "../../dataset/dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolUpdateColumnParams"
             }
           },
           "additionalProperties": false
@@ -173,7 +173,7 @@
                   "type": "string"
                 },
                 {
-                  "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolTableNameParams"
+                  "$ref": "../../dataset/dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolTableNameParams"
                 }
               ]
             }
@@ -183,50 +183,50 @@
         "method.listViews.return": {
           "type": "array",
           "items": {
-            "$ref": "../../data-view.ts.json#/$defs/DataView"
+            "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
           }
         },
         "method.getView.params": {
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolViewSelectorParams"
+              "$ref": "../../dataset/dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolViewSelectorParams"
             }
           },
           "additionalProperties": false
         },
         "method.getView.return": {
-          "$ref": "../../data-view.ts.json#/$defs/DataView"
+          "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
         },
         "method.createView.params": {
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolCreateViewParams"
+              "$ref": "../../dataset/dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolCreateViewParams"
             }
           },
           "additionalProperties": false
         },
         "method.createView.return": {
-          "$ref": "../../data-view.ts.json#/$defs/DataView"
+          "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
         },
         "method.updateView.params": {
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolUpdateViewParams"
+              "$ref": "../../dataset/dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolUpdateViewParams"
             }
           },
           "additionalProperties": false
         },
         "method.updateView.return": {
-          "$ref": "../../data-view.ts.json#/$defs/DataView"
+          "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
         },
         "method.deleteView.params": {
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolDeleteViewParams"
+              "$ref": "../../dataset/dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolDeleteViewParams"
             }
           },
           "additionalProperties": false
@@ -236,7 +236,7 @@
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolViewSelectorParams"
+              "$ref": "../../dataset/dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolViewSelectorParams"
             }
           },
           "additionalProperties": false
@@ -249,7 +249,7 @@
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolAggregateSelectorParams"
+              "$ref": "../../dataset/dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolAggregateSelectorParams"
             }
           },
           "additionalProperties": false
@@ -261,7 +261,7 @@
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolAddAggregateParams"
+              "$ref": "../../dataset/dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolAddAggregateParams"
             }
           },
           "additionalProperties": false
@@ -271,7 +271,7 @@
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolUpdateAggregateParams"
+              "$ref": "../../dataset/dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolUpdateAggregateParams"
             }
           },
           "additionalProperties": false
@@ -281,7 +281,7 @@
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolAggregateSelectorParams"
+              "$ref": "../../dataset/dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolAggregateSelectorParams"
             }
           },
           "additionalProperties": false
@@ -291,7 +291,7 @@
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolColumnSelectorParams"
+              "$ref": "../../dataset/dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolColumnSelectorParams"
             }
           },
           "additionalProperties": false
@@ -303,7 +303,7 @@
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolSetComputeExpressionParams"
+              "$ref": "../../dataset/dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolSetComputeExpressionParams"
             }
           },
           "additionalProperties": false
@@ -315,7 +315,7 @@
           "type": "object",
           "properties": {
             "params": {
-              "$ref": "../../dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolColumnSelectorParams"
+              "$ref": "../../dataset/dataset-crud-tool-types.ts.json#/$defs/DataSetCrudToolColumnSelectorParams"
             }
           },
           "additionalProperties": false
@@ -326,7 +326,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T01:06:40.664Z",
+  "generatedAt": "2026-12-06T12:52:33.549Z",
   "models": {
     "CrudToolViewsHost": {
       "name": "CrudToolViewsHost",
@@ -349,7 +349,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataSet",
-                "sourcePath": "packages/spark-data/src/dataset.ts"
+                "sourcePath": "packages/spark-data/src/dataset/dataset.ts"
               }
             },
             {
@@ -401,7 +401,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataView",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
+                "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
               }
             },
             {
@@ -470,7 +470,7 @@
                       {
                         "type": "reference",
                         "name": "DataSetCrudToolTableNameParams",
-                        "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                        "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts"
                       }
                     ]
                   }
@@ -504,7 +504,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataView",
-                    "sourcePath": "packages/spark-data/src/data-view.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                   }
                 },
                 {
@@ -535,7 +535,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSetCrudToolColumnSelectorParams",
-                    "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts"
                   }
                 }
               ],
@@ -556,7 +556,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSetCrudToolUpdateColumnParams",
-                    "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts"
                   }
                 }
               ],
@@ -605,7 +605,7 @@
                       {
                         "type": "reference",
                         "name": "DataSetCrudToolTableNameParams",
-                        "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                        "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts"
                       }
                     ]
                   }
@@ -616,7 +616,7 @@
                 "elementType": {
                   "type": "reference",
                   "name": "DataView",
-                  "sourcePath": "packages/spark-data/src/data-view.ts"
+                  "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                 }
               }
             },
@@ -628,7 +628,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSetCrudToolViewSelectorParams",
-                    "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts"
                   }
                 }
               ],
@@ -637,7 +637,7 @@
                 "elementType": {
                   "type": "reference",
                   "name": "DataView",
-                  "sourcePath": "packages/spark-data/src/data-view.ts"
+                  "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
                 }
               }
             },
@@ -649,14 +649,14 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSetCrudToolCreateViewParams",
-                    "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts"
                   }
                 }
               ],
               "type": {
                 "type": "reference",
                 "name": "DataView",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
+                "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
               }
             },
             {
@@ -667,14 +667,14 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSetCrudToolUpdateViewParams",
-                    "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts"
                   }
                 }
               ],
               "type": {
                 "type": "reference",
                 "name": "DataView",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
+                "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
               }
             },
             {
@@ -685,7 +685,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSetCrudToolDeleteViewParams",
-                    "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts"
                   }
                 }
               ],
@@ -702,7 +702,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSetCrudToolViewSelectorParams",
-                    "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts"
                   }
                 }
               ],
@@ -730,7 +730,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSetCrudToolAggregateSelectorParams",
-                    "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts"
                   }
                 }
               ],
@@ -751,7 +751,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSetCrudToolAddAggregateParams",
-                    "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts"
                   }
                 }
               ],
@@ -768,7 +768,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSetCrudToolUpdateAggregateParams",
-                    "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts"
                   }
                 }
               ],
@@ -785,7 +785,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSetCrudToolAggregateSelectorParams",
-                    "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts"
                   }
                 }
               ],
@@ -802,7 +802,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSetCrudToolColumnSelectorParams",
-                    "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts"
                   }
                 }
               ],
@@ -822,7 +822,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSetCrudToolSetComputeExpressionParams",
-                    "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts"
                   }
                 }
               ],
@@ -840,7 +840,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataSetCrudToolColumnSelectorParams",
-                    "sourcePath": "packages/spark-data/src/dataset-crud-tool-types.ts"
+                    "sourcePath": "packages/spark-data/src/dataset/dataset-crud-tool-types.ts"
                   }
                 }
               ],

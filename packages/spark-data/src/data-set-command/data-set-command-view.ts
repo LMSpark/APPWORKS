@@ -5,9 +5,9 @@
  */
 import {DataViewLocalQuery} from '../query/data-view-local-query'
 import {isRecord,toErrorMessage} from '@spark-appworks/spark-utils'
-import type {DataSet} from '../dataset'
+import type {DataSet} from '../dataset/dataset'
 import type {DataTable} from '../data-table'
-import {DataViewSaveNotAppliedError, type DataView} from '../data-view'
+import {DataViewSaveNotAppliedError, type DataView} from '../data-view/data-view'
 import {RequestState} from '../types'
 import type {DataColumn, DataRow, QueryParams} from '../types'
 

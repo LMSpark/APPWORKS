@@ -5,7 +5,7 @@
  * AI用途：姓名等辅助字段筛选配置在queryConfig.filterLookups，页面只消费标准过滤API。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
-import type {DataView} from '../../data-view'
+import type {DataView} from '../../data-view/data-view'
 import type {DataViewFilterLookupConfig as Lookup} from '../../types'
 import {parseDataViewKey, resolveDataViewKey} from '../../core/data-view-key'
 import type {DataViewFilterTree} from './data-view-filter-contract'

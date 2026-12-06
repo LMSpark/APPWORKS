@@ -407,7 +407,7 @@
       "title": "DataSpaceQueryNestedNode",
       "properties": {
         "model": {
-          "$ref": "formal-owner/formal-model.ts.json#/$defs/FormalModelDescriptor"
+          "$ref": "formal-owner/model/formal-model.ts.json#/$defs/FormalModelDescriptor"
         },
         "columns": {
           "type": "array",
@@ -801,7 +801,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-23T09:15:58.253Z",
+  "generatedAt": "2026-12-06T12:52:33.543Z",
   "models": {
     "DataSpaceQueryIdentity": {
       "name": "DataSpaceQueryIdentity",

@@ -160,7 +160,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             },
             "params": {
               "$ref": "../../../spark-data/src/types/view-and-query.ts.json#/$defs/QueryParams"
@@ -175,7 +175,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T10:46:20.000Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "Executor": {
       "name": "Executor",

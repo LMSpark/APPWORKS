@@ -27,7 +27,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             }
           },
           "additionalProperties": false
@@ -38,7 +38,7 @@
             "definition": {
               "anyOf": [
                 {
-                  "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+                  "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
                 },
                 {
                   "type": "null"
@@ -105,7 +105,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.624Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "LowcodeDataSpaceViewMetadata": {
       "name": "LowcodeDataSpaceViewMetadata",

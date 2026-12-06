@@ -23,7 +23,7 @@
           "type": "string"
         },
         "metadataDataSet": {
-          "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "viewState": {
           "anyOf": [
@@ -50,7 +50,7 @@
         "definitionDataSet": {
           "anyOf": [
             {
-              "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             {
               "type": "null"
@@ -89,7 +89,7 @@
             "views": {
               "type": "array",
               "items": {
-                "$ref": "../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+                "$ref": "../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
               }
             }
           },
@@ -116,7 +116,7 @@
             "views": {
               "type": "array",
               "items": {
-                "$ref": "../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+                "$ref": "../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
               }
             }
           },
@@ -867,7 +867,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T16:25:28.681Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "LowcodeDataSpaceDesignSession": {
       "name": "LowcodeDataSpaceDesignSession",

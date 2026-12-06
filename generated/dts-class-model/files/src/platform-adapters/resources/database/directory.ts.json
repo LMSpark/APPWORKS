@@ -41,7 +41,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             }
           },
           "additionalProperties": false
@@ -50,10 +50,10 @@
           "type": "object",
           "properties": {
             "servers": {
-              "$ref": "../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             },
             "databases": {
-              "$ref": "../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "required": [
@@ -65,7 +65,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T06:57:55.696Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "LowcodeDatabaseDirectory": {
       "name": "LowcodeDatabaseDirectory",

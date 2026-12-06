@@ -13,7 +13,7 @@ import type {
   CrudOperationConfig, QueryParams,
 } from '../../types'
 import type { ValidationResult, ValidationError } from '../../validation/validation'
-import type { DataView } from '../../data-view'
+import type { DataView } from '../../data-view/data-view'
 import type { CrudLifecycleEvent, CrudOperation } from './types'
 import { createCrudLifecycleEvent } from './types'
 

@@ -4,8 +4,8 @@
  * 边界：无状态；不持有请求代次与结果过期标志，只经 QueryRequestHost 读取，写入各走一个窄宿主方法。
  */
 
-import { DataViewUnsavedChangesError } from '../../data-view-unsaved-changes-error'
-import type { DataViewServerRowsPayload } from '../../data-view-public-types'
+import { DataViewUnsavedChangesError } from '../../data-view/data-view-unsaved-changes-error'
+import type { DataViewServerRowsPayload } from '../../data-view/data-view-public-types'
 import { RequestState } from '../../types'
 import type { QueryRequestHost } from './query-request-host'
 

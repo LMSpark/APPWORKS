@@ -23,7 +23,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../dataset/dataset.ts.json#/$defs/DataSet"
             },
             "definitions": {
               "type": "array",
@@ -82,7 +82,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.046Z",
+  "generatedAt": "2026-12-06T12:52:33.545Z",
   "models": {
     "DataViewFieldCascadeRuntime": {
       "name": "DataViewFieldCascadeRuntime",
@@ -97,7 +97,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataSet",
-                "sourcePath": "packages/spark-data/src/dataset.ts"
+                "sourcePath": "packages/spark-data/src/dataset/dataset.ts"
               }
             },
             {

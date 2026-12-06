@@ -44,7 +44,7 @@
           "type": "object",
           "properties": {
             "host": {
-              "$ref": "../../data-view.ts.json#/$defs/DataView"
+              "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
             },
             "emitCurrentRowChanged": {
               "type": "object",
@@ -279,7 +279,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.057Z",
+  "generatedAt": "2026-12-06T12:52:33.564Z",
   "models": {
     "EmitCurrentRowChangedFn": {
       "name": "EmitCurrentRowChangedFn",
@@ -313,7 +313,7 @@
               "type": {
                 "type": "reference",
                 "name": "DataView",
-                "sourcePath": "packages/spark-data/src/data-view.ts"
+                "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
               }
             },
             {

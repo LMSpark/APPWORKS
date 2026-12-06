@@ -22,16 +22,16 @@
       "title": "AiDataEntrySessionSurface",
       "properties": {
         "targetView": {
-          "$ref": "../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "input": {
-          "$ref": "../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "candidates": {
-          "$ref": "../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "turn": {
-          "$ref": "../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "turnId": {
           "type": "string"
@@ -195,7 +195,7 @@
           "type": "object",
           "properties": {
             "targetView": {
-              "$ref": "../../../spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
@@ -206,7 +206,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:42:45.488Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "AiDataEntrySessionSurface": {
       "name": "AiDataEntrySessionSurface",

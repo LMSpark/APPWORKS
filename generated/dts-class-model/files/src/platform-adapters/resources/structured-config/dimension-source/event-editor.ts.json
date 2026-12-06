@@ -21,7 +21,7 @@
       "title": "DimensionSourceEventEditorInput",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "target": {
           "$ref": "view-support.ts.json#/$defs/DimensionSourceTarget"
@@ -43,13 +43,13 @@
       "title": "DimensionSourceEventEditor",
       "properties": {
         "template": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "categories": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "outputFields": {
-          "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "eventId": {
           "$ref": "view-support.ts.json#/$defs/Id"
@@ -118,7 +118,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.723Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "DimensionSourceEventEditorInput": {
       "name": "DimensionSourceEventEditorInput",

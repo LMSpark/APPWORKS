@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {DataViewQuery} from '../../../query/data-view-query'
-import {DataView} from '../../../data-view'
+import {DataView} from '../../../data-view/data-view'
 
 describe('explicit Join child query configuration', () => {
   it.each(['Join', 'Navigation', 'HierarchyData'])('captures and roundtrips nested formal models for %s', outputType => {

@@ -33,7 +33,7 @@
       "title": "Target",
       "properties": {
         "view": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "ids": {
           "type": "array",
@@ -62,7 +62,7 @@
       "title": "StagedApplicationDelete",
       "properties": {
         "view": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "id": {
           "$ref": "#/$defs/RecordId"
@@ -84,7 +84,7 @@
       "title": "ApplicationDeletionInput",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "batchId": {
           "type": "string"
@@ -93,7 +93,7 @@
           "type": "string"
         },
         "main": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "targets": {
           "type": "array",
@@ -182,7 +182,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T01:44:23.097Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "RecordId": {
       "name": "RecordId",

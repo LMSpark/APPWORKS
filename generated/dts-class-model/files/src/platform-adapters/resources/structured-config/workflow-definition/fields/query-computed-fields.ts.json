@@ -59,7 +59,7 @@
               "type": "object",
               "properties": {
                 "dataSet": {
-                  "$ref": "../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+                  "$ref": "../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
                 },
                 "workflowId": {
                   "type": "string"
@@ -93,7 +93,7 @@
               "type": "object",
               "properties": {
                 "dataSet": {
-                  "$ref": "../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+                  "$ref": "../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
                 },
                 "workflowId": {
                   "type": "string"
@@ -124,7 +124,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             "workflowId": {
               "type": "string"
@@ -146,7 +146,7 @@
               "type": "object",
               "properties": {
                 "dataSet": {
-                  "$ref": "../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+                  "$ref": "../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
                 },
                 "workflowId": {
                   "type": "string"
@@ -176,7 +176,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:02:15.444Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "Values": {
       "name": "Values",

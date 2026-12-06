@@ -5,10 +5,10 @@
  */
 
 import type { DataSetSaveChangesOptions } from '../../types'
-import type { DataSetSaveChangesTarget } from '../../dataset-save-journal-types'
-import { hasEditingChanges, hasPendingChanges } from '../../dataset-save-journal-support'
+import type { DataSetSaveChangesTarget } from '../../dataset/dataset-save-journal-types'
+import { hasEditingChanges, hasPendingChanges } from '../../dataset/dataset-save-journal-support'
 import type { DataTable } from '../../data-table'
-import type { DataView } from '../../data-view'
+import type { DataView } from '../../data-view/data-view'
 import type { DataSetSaveHost } from './dataset-save-host'
 
 /** 保存范围委托。 */

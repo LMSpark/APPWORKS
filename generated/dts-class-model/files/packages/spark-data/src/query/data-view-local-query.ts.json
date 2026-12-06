@@ -73,7 +73,7 @@
         "rows": {
           "type": "array",
           "items": {
-            "$ref": "../data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
+            "$ref": "../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
           }
         },
         "total": {
@@ -171,7 +171,7 @@
       "title": "DataViewLocalReadonlyResultOptions",
       "properties": {
         "view": {
-          "$ref": "../data-view.ts.json#/$defs/DataView"
+          "$ref": "../data-view/data-view.ts.json#/$defs/DataView"
         },
         "rows": {
           "type": "array",
@@ -360,7 +360,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T22:59:22.044Z",
+  "generatedAt": "2026-12-06T12:52:33.519Z",
   "models": {
     "DataViewQueryResult": {
       "name": "DataViewQueryResult",

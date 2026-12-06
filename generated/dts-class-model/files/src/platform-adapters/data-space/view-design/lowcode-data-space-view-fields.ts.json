@@ -50,7 +50,7 @@
         "fields": {
           "type": "array",
           "items": {
-            "$ref": "../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/FormalModelField"
+            "$ref": "../../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/FormalModelField"
           }
         },
         "raw": {
@@ -61,7 +61,7 @@
         "sourceInputBindings": {
           "type": "array",
           "items": {
-            "$ref": "../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/DataSpaceSourceInputBinding"
+            "$ref": "../../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/DataSpaceSourceInputBinding"
           }
         }
       },
@@ -208,7 +208,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             },
             "available": {
               "type": "object",
@@ -260,7 +260,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.262Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "FormalModel": {
       "name": "FormalModel",

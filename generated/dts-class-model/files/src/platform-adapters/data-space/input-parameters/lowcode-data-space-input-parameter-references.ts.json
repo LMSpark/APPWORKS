@@ -135,7 +135,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             "targetId": {
               "type": "string"
@@ -165,7 +165,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.252Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "ParameterReferenceContext": {
       "name": "ParameterReferenceContext",

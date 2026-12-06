@@ -115,7 +115,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             },
             "draftId": {
               "anyOf": [
@@ -400,7 +400,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:20:49.000Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "ChapterInput": {
       "name": "ChapterInput",

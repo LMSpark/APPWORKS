@@ -57,10 +57,10 @@
       "title": "Options",
       "properties": {
         "dataSet": {
-          "$ref": "../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "runtime": {
-          "$ref": "../../../../../packages/spark-data/src/query/formal-owner/runtime-api.ts.json#/$defs/DataSpaceRuntimeApi"
+          "$ref": "../../../../../packages/spark-data/src/query/formal-owner/request/runtime-api.ts.json#/$defs/DataSpaceRuntimeApi"
         },
         "plan": {
           "$ref": "initialization-plan.ts.json#/$defs/CodeInitializationPlan"
@@ -78,7 +78,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-23T17:09:24.268Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "InitializationDate": {
       "name": "InitializationDate",

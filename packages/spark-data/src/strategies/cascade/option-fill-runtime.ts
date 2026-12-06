@@ -1,6 +1,6 @@
-import type { DataSet } from '../../dataset'
-import {captureDataViewReadbackScope, type DataView} from '../../data-view'
-import {recordSaveWriteback} from '../../data-view-save-writeback'
+import type { DataSet } from '../../dataset/dataset'
+import {captureDataViewReadbackScope, type DataView} from '../../data-view/data-view'
+import {recordSaveWriteback} from '../../data-view/data-view-save-writeback'
 import type { DataColumn, DataRow } from '../../types'
 import { Logger } from '@spark-appworks/spark-utils'
 

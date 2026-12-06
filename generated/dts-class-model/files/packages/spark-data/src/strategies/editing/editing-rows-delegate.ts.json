@@ -101,7 +101,7 @@
           "additionalProperties": false
         },
         "method.currentQueryResult.return": {
-          "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
+          "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
         },
         "method.getQueryContext.params": {
           "type": "object",
@@ -778,7 +778,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T23:22:43.178Z",
+  "generatedAt": "2026-12-06T12:52:33.555Z",
   "models": {
     "EditingRowsHost": {
       "name": "EditingRowsHost",
@@ -886,7 +886,7 @@
                 "elementType": {
                   "type": "reference",
                   "name": "DataViewQueryResult",
-                  "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                  "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                 }
               }
             },

@@ -72,7 +72,7 @@
         "rows": {
           "type": "array",
           "items": {
-            "$ref": "../../../../packages/spark-data/src/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
+            "$ref": "../../../../packages/spark-data/src/data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryRow"
           }
         },
         "total": {
@@ -178,7 +178,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             },
             "params": {
               "$ref": "../../../../packages/spark-data/src/types/view-and-query.ts.json#/$defs/QueryParams"
@@ -193,7 +193,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:43.946Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "Result": {
       "name": "Result",

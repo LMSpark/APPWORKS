@@ -4,7 +4,7 @@
 
 ## 正式模型
 
-`packages/spark-data/src/query/formal-owner/runtime-api.ts` 的 `DataSpaceRuntimeApi` 是正式模型 owner。构造只注入 `http` 和 `readScope`。
+`packages/spark-data/src/query/formal-owner/request/runtime-api.ts` 的 `DataSpaceRuntimeApi` 是正式模型 owner。构造只注入 `http` 和 `readScope`。
 
 | 步骤 | 符号 | 做什么 |
 |---|---|---|

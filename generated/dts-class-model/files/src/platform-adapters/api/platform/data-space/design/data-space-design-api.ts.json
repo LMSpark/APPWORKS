@@ -191,7 +191,7 @@
           "$ref": "../../../../../../packages/spark-utils/src/http/HttpClientBase.ts.json#/$defs/HttpClientBase"
         },
         "runtime": {
-          "$ref": "../../../../../../packages/spark-data/src/query/formal-owner/runtime-api.ts.json#/$defs/DataSpaceRuntimeApi"
+          "$ref": "../../../../../../packages/spark-data/src/query/formal-owner/request/runtime-api.ts.json#/$defs/DataSpaceRuntimeApi"
         }
       },
       "additionalProperties": false,
@@ -338,7 +338,7 @@
           "type": "object",
           "properties": {
             "model": {
-              "$ref": "../../../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/FormalModelDescriptor"
+              "$ref": "../../../../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/FormalModelDescriptor"
             }
           },
           "additionalProperties": false
@@ -346,14 +346,14 @@
         "method.resolveOutputFields.return": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/FormalModelField"
+            "$ref": "../../../../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/FormalModelField"
           }
         },
         "method.resolveFields.params": {
           "type": "object",
           "properties": {
             "model": {
-              "$ref": "../../../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/FormalModelDescriptor"
+              "$ref": "../../../../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/FormalModelDescriptor"
             }
           },
           "additionalProperties": false
@@ -361,14 +361,14 @@
         "method.resolveFields.return": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/FormalModelField"
+            "$ref": "../../../../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/FormalModelField"
           }
         },
         "method.resolveNewRowFields.params": {
           "type": "object",
           "properties": {
             "model": {
-              "$ref": "../../../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/FormalModelDescriptor"
+              "$ref": "../../../../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/FormalModelDescriptor"
             },
             "names": {
               "type": "array",
@@ -382,14 +382,14 @@
         "method.resolveNewRowFields.return": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/FormalModelField"
+            "$ref": "../../../../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/FormalModelField"
           }
         },
         "method.createFieldProjection.params": {
           "type": "object",
           "properties": {
             "model": {
-              "$ref": "../../../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/FormalModelDescriptor"
+              "$ref": "../../../../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/FormalModelDescriptor"
             }
           },
           "additionalProperties": false
@@ -419,7 +419,7 @@
           "additionalProperties": false
         },
         "method.projectModel.return": {
-          "$ref": "../../../../../../packages/spark-data/src/query/formal-owner/formal-model.ts.json#/$defs/FormalModelDescriptor"
+          "$ref": "../../../../../../packages/spark-data/src/query/formal-owner/model/formal-model.ts.json#/$defs/FormalModelDescriptor"
         },
         "method.resolveSourcePrimaryKey.params": {
           "type": "object",
@@ -469,7 +469,7 @@
               "$ref": "#/$defs/DataSpaceFormalScenarioReadInput"
             },
             "metadata": {
-              "$ref": "../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             }
           },
           "additionalProperties": false
@@ -498,7 +498,7 @@
               "$ref": "#/$defs/DataSpaceFormalReadInput"
             },
             "metadata": {
-              "$ref": "../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             }
           },
           "additionalProperties": false
@@ -514,7 +514,7 @@
               "$ref": "#/$defs/DataSpaceFormalBatchReadInput"
             },
             "metadata": {
-              "$ref": "../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             }
           },
           "additionalProperties": false
@@ -548,7 +548,7 @@
               "$ref": "#/$defs/DataSpaceFormalScenarioReadInput"
             },
             "metadata": {
-              "$ref": "../../../../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             }
           },
           "additionalProperties": false
@@ -569,7 +569,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T09:26:21.615Z",
+  "generatedAt": "2026-12-06T12:49:20.000Z",
   "models": {
     "DataSpaceFormalRow": {
       "name": "DataSpaceFormalRow",

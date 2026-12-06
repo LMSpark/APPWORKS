@@ -32,7 +32,7 @@
           "type": "object",
           "properties": {
             "context": {
-              "$ref": "../../data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
             },
             "refreshIdentity": {
               "type": "string"
@@ -44,7 +44,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T02:59:44.901Z",
+  "generatedAt": "2026-12-06T12:52:33.560Z",
   "models": {
     "QueryIngestDelegate": {
       "name": "QueryIngestDelegate",
@@ -74,7 +74,7 @@
                   "type": {
                     "type": "reference",
                     "name": "DataViewQueryResult",
-                    "sourcePath": "packages/spark-data/src/data-view-query-save-types.ts"
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                   }
                 },
                 {

@@ -1,5 +1,5 @@
 {
-  "gapCount": 11329,
+  "gapCount": 11332,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -86726,6 +86726,41 @@
       "declarationKind": "interface"
     },
     {
+      "kind": "attribute",
+      "className": "FlowModelListResult",
+      "memberName": "error",
+      "reason": "missing-jsdoc",
+      "chainBreak": "FlowModelListResult.error 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
+      "declarationLine": 9,
+      "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "model",
+      "className": "FlowModelSaveResult",
+      "reason": "missing-jsdoc",
+      "chainBreak": "FlowModelSaveResult 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
+      "declarationLine": 11,
+      "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "FlowModelSaveResult",
+      "memberName": "readbackError",
+      "reason": "missing-jsdoc",
+      "chainBreak": "FlowModelSaveResult.readbackError 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
+      "declarationLine": 12,
+      "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
+      "declarationKind": "interface"
+    },
+    {
       "kind": "constructor",
       "className": "WorkflowFlowModelManager",
       "memberName": "constructor",
@@ -86733,7 +86768,7 @@
       "chainBreak": "WorkflowFlowModelManager.constructor 的构造语义链断开：构造签名没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 13,
+      "declarationLine": 17,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -86745,7 +86780,7 @@
       "chainBreak": "WorkflowFlowModelManager.refresh 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 17,
+      "declarationLine": 21,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -86757,7 +86792,7 @@
       "chainBreak": "WorkflowFlowModelManager.canAdd 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 18,
+      "declarationLine": 22,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -86769,7 +86804,7 @@
       "chainBreak": "WorkflowFlowModelManager.canEditRow 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 19,
+      "declarationLine": 23,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -86781,7 +86816,7 @@
       "chainBreak": "WorkflowFlowModelManager.canDeleteRow 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 20,
+      "declarationLine": 24,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -86793,7 +86828,7 @@
       "chainBreak": "WorkflowFlowModelManager.beginAdd 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 21,
+      "declarationLine": 25,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -86805,7 +86840,7 @@
       "chainBreak": "WorkflowFlowModelManager.beginEdit 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 22,
+      "declarationLine": 26,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -86817,7 +86852,7 @@
       "chainBreak": "WorkflowFlowModelManager.saveCurrent 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 23,
+      "declarationLine": 27,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -86829,7 +86864,7 @@
       "chainBreak": "WorkflowFlowModelManager.removeRow 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 24,
+      "declarationLine": 28,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -86841,7 +86876,7 @@
       "chainBreak": "WorkflowFlowModelManager.readModelKey 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 25,
+      "declarationLine": 29,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -86853,7 +86888,7 @@
       "chainBreak": "WorkflowFlowModelManager.readWorkFormId 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 26,
+      "declarationLine": 30,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },

@@ -8,7 +8,7 @@
     :status="loading ? '正在读取流程模型…' : ''" :error="error || listError" :retryable="!loading && !ready" @retry="loadCurrentRoute">
     <template v-if="ready" #header-actions>
       <RendererButton label="新建" button-type="primary" icon="Plus" :disabled="directoryLocked || !manager?.canAdd()" @click="beginAdd" />
-      <RendererButton :data-view-key="viewKey" label="刷新" action="refresh" :disabled="directoryLocked" />
+      <RendererButton label="刷新" :disabled="directoryLocked" @click="refreshList" />
     </template>
     <DisplayAlert v-if="createUserWarning" alert-type="warning" :closable="false" :show-icon="true" :title="createUserWarning" />
     <RendererTable v-if="ready" :data-view-key="viewKey" :children="columns" :filter="filter" :actions="actions"
@@ -24,7 +24,7 @@
       </RendererForm>
       <template #footer>
         <RendererButton label="取消" :disabled="busy || hasUnconfirmedSave()" @click="cancelEdit" />
-        <RendererButton label="保存" button-type="primary" :disabled="busy" @click="saveEdit" />
+        <RendererButton :label="hasUnconfirmedSave() ? '核验原保存结果' : '保存'" button-type="primary" :disabled="busy" @click="saveEdit" />
       </template>
     </RendererDialog>
     <RendererDialog v-if="design" :model-value="true" title="流程设计" width="94vw" top="3vh" :append-to-body="true"
@@ -44,7 +44,7 @@ import type {RFilterProps, RToolbarProps} from '@spark-appworks/spark-component'
 
 const {DisplayAlert, FieldSelect, FieldText, FieldTextarea, RendererButton, RendererDialog, RendererForm, RendererSection, RendererTable,
   consumeRequiredPageService, useSparkComponent} = SparkComponent
-import {FLOW_DESIGN_SCENARIO_ID, WorkflowFlowModelManager} from '@/platform-adapters/resources/system/workflow/manage'
+import {FLOW_DESIGN_SCENARIO_ID, WorkflowFlowModelManager, type FlowModelListResult} from '@/platform-adapters/resources/system/workflow/manage'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import rule from '../design/ui/tool/rule.json?raw'
 import script from '../design/ui/tool/script.js?raw'
@@ -83,6 +83,7 @@ const busy = ref(false), listError = ref(''), createUserWarning = ref('')
 const editing = ref<'add' | 'edit' | null>(null)
 const directoryLocked = computed(() => busy.value || !!editing.value || !!design.value)
 let generation = 0
+let stopObservingCreators: (() => void) | undefined
 
 const columns: SparkNode[] = [
   {type: 'r-select', props: {field: 'sysid', label: '应用系统', readonly: true, minWidth: 160, sortable: false, optionDataViewKey: appKey, optionValueField: 'rowid', optionLabelField: 'AppDesc'}},
@@ -116,9 +117,12 @@ function listView() {
 
 async function bindManager(): Promise<void> {
   const own = ++generation
+  stopObservingCreators?.()
+  stopObservingCreators = undefined
+  manager.value = undefined
+  createUserWarning.value = ''
   if (!ready.value) {
     closeDesign(false)
-    manager.value = undefined
     return
   }
   try {
@@ -128,10 +132,12 @@ async function bindManager(): Promise<void> {
       ...(userView ? {userView} : {}),
       assertCurrent: () => {if (own !== generation || session.runtime?.resolveView(viewKey.value) !== view) throw Error('原流程模型目录已失效')},
     })
-    const result = await next.refresh()
+    await next.refresh()
     if (own !== generation) return
     manager.value = next
-    setCreateUserWarning(result.unresolvedCreateUserIds)
+    stopObservingCreators = next.observeCreateUsers(result => {
+      if (own === generation) setCreateUserWarning(result)
+    })
     listError.value = ''
   } catch (cause) {
     if (own === generation) listError.value = cause instanceof Error ? cause.message : String(cause)
@@ -139,10 +145,32 @@ async function bindManager(): Promise<void> {
 }
 
 watch([ready, viewKey], () => { void bindManager() }, {immediate: true})
-onBeforeUnmount(() => { generation++ })
+onBeforeUnmount(() => {
+  generation++
+  stopObservingCreators?.()
+})
 
-function setCreateUserWarning(ids: readonly string[]): void {
-  createUserWarning.value = ids.length ? `部分历史创建人无法映射：${ids.join('、')}` : ''
+function setCreateUserWarning(result: FlowModelListResult): void {
+  if (result.error) {
+    createUserWarning.value = '创建人姓名读取失败：' + result.error.message
+    return
+  }
+  const ids = result.unresolvedCreateUserIds
+  createUserWarning.value = ids.length ? '部分历史创建人无法映射：' + ids.join('、') : ''
+}
+
+async function refreshList(): Promise<void> {
+  const owner = manager.value
+  if (!owner) {
+    await bindManager()
+    return
+  }
+  try {
+    await owner.refresh()
+    if (manager.value === owner) listError.value = ''
+  } catch (cause) {
+    if (manager.value === owner) listError.value = cause instanceof Error ? cause.message : String(cause)
+  }
 }
 
 async function beginAdd(): Promise<void> {
@@ -152,7 +180,13 @@ async function beginAdd(): Promise<void> {
   } catch (cause) { listError.value = String(cause) }
 }
 function beginEdit(row: DataRow): void {
-  try { manager.value?.beginEdit(row); editing.value = 'edit' } catch (cause) { listError.value = String(cause) }
+  try {
+    const owner = manager.value
+    if (!owner) throw new Error('流程模型目录尚未就绪')
+    owner.beginEdit(row)
+    editing.value = 'edit'
+    listError.value = ''
+  } catch (cause) { listError.value = String(cause) }
 }
 function cancelEdit(): void {
   const view = listView()
@@ -163,15 +197,29 @@ function cancelEdit(): void {
 }
 function hasUnconfirmedSave(): boolean {return session.runtime?.resolveView(viewKey.value)?.hasUnconfirmedSave === true}
 async function saveEdit(): Promise<void> {
+  const owner = manager.value
+  if (!owner || busy.value) return
   busy.value = true
-  try { await manager.value?.saveCurrent(); editing.value = null } catch (cause) { listError.value = String(cause) }
+  try {
+    const result = await owner.saveCurrent()
+    if (manager.value !== owner) return
+    editing.value = null
+    listError.value = result.readbackError ? '流程模型已保存，列表回读失败：' + result.readbackError.message : ''
+  } catch (cause) { if (manager.value === owner) listError.value = String(cause) }
   finally { busy.value = false }
 }
 async function removeRow(row: DataRow): Promise<void> {
+  const owner = manager.value
+  if (!owner || busy.value) return
   const ok = await pageService.showConfirm('确认删除该流程模型？', '删除流程模型')
-  if (!ok) return
+  if (!ok || manager.value !== owner || busy.value) return
   busy.value = true
-  try { await manager.value?.removeRow(row) } catch (cause) { listError.value = String(cause) }
+  try {
+    const result = await owner.removeRow(row)
+    if (manager.value === owner) {
+      listError.value = result.readbackError ? '流程模型已删除，列表回读失败：' + result.readbackError.message : ''
+    }
+  } catch (cause) { if (manager.value === owner) listError.value = String(cause) }
   finally { busy.value = false }
 }
 function openDesign(row: DataRow): void {
@@ -192,8 +240,8 @@ function openDesign(row: DataRow): void {
         if (!isCurrent() || designReadback.value || hasUnconfirmedSave()) return
         designReadback.value = true
         try {
-          const result = await owner.refresh()
-          if (isCurrent()) setCreateUserWarning(result.unresolvedCreateUserIds)
+          await owner.refresh()
+          if (isCurrent()) listError.value = ''
         } catch (cause) {
           if (isCurrent()) listError.value = `流程设计已确认保存，目录重新读取失败：${cause instanceof Error ? cause.message : String(cause)}`
         } finally { if (isCurrent()) designReadback.value = false }

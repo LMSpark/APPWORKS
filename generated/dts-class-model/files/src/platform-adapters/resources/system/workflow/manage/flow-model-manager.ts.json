@@ -23,13 +23,36 @@
         "unresolvedCreateUserIds": {
           "type": "array",
           "items": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
           }
+        },
+        "error": {
+          "type": "object",
+          "title": "Error"
         }
       },
       "required": [
         "unresolvedCreateUserIds"
       ],
+      "additionalProperties": false
+    },
+    "FlowModelSaveResult": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "FlowModelSaveResult",
+      "properties": {
+        "readbackError": {
+          "type": "object",
+          "title": "Error"
+        }
+      },
       "additionalProperties": false
     },
     "WorkflowFlowModelManager": {
@@ -66,7 +89,7 @@
         },
         "method.refresh.return": {
           "type": "object",
-          "title": "Promise<FlowModelListResult>"
+          "title": "Promise<void>"
         },
         "method.canAdd.params": {
           "type": "object",
@@ -126,7 +149,7 @@
         },
         "method.saveCurrent.return": {
           "type": "object",
-          "title": "Promise<void>"
+          "title": "Promise<FlowModelSaveResult>"
         },
         "method.removeRow.params": {
           "type": "object",
@@ -139,7 +162,7 @@
         },
         "method.removeRow.return": {
           "type": "object",
-          "title": "Promise<void>"
+          "title": "Promise<FlowModelSaveResult>"
         },
         "method.readModelKey.params": {
           "type": "object",
@@ -164,22 +187,36 @@
         },
         "method.readWorkFormId.return": {
           "type": "string"
+        },
+        "method.observeCreateUsers.params": {
+          "type": "object",
+          "properties": {
+            "report": {
+              "type": "object",
+              "title": "(result: FlowModelListResult) => void"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.observeCreateUsers.return": {
+          "type": "object",
+          "title": "() => void"
         }
       }
     }
   },
-  "generatedAt": "2026-12-02T06:57:55.707Z",
+  "generatedAt": "2026-12-06T01:19:16.641Z",
   "models": {
     "FlowModelListResult": {
       "name": "FlowModelListResult",
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    unresolvedCreateUserIds: readonly string[];\n}>",
+        "declarationTypeText": "Readonly<{\n    unresolvedCreateUserIds: ReadonlyArray<string | number>;\n    error?: Error;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    unresolvedCreateUserIds: readonly string[];\n}>",
+            "typeText": "Readonly<{\n    unresolvedCreateUserIds: ReadonlyArray<string | number>;\n    error?: Error;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -187,6 +224,35 @@
           "attributes": [
             {
               "name": "unresolvedCreateUserIds",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "error",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "FlowModelSaveResult": {
+      "name": "FlowModelSaveResult",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    readbackError?: Error;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    readbackError?: Error;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "readbackError",
               "readable": true,
               "writable": false
             }
@@ -237,9 +303,8 @@
                 "name": "Promise",
                 "typeArguments": [
                   {
-                    "type": "reference",
-                    "name": "FlowModelListResult",
-                    "sourcePath": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts"
+                    "type": "intrinsic",
+                    "name": "void"
                   }
                 ]
               }
@@ -322,8 +387,9 @@
                 "name": "Promise",
                 "typeArguments": [
                   {
-                    "type": "intrinsic",
-                    "name": "void"
+                    "type": "reference",
+                    "name": "FlowModelSaveResult",
+                    "sourcePath": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts"
                   }
                 ]
               }
@@ -344,8 +410,9 @@
                 "name": "Promise",
                 "typeArguments": [
                   {
-                    "type": "intrinsic",
-                    "name": "void"
+                    "type": "reference",
+                    "name": "FlowModelSaveResult",
+                    "sourcePath": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts"
                   }
                 ]
               }
@@ -380,6 +447,52 @@
               "type": {
                 "type": "intrinsic",
                 "name": "string"
+              }
+            },
+            {
+              "name": "observeCreateUsers",
+              "jsdoc": "姓名投影跟随同一次正式列表读取，失败只报告姓名状态。",
+              "parameters": [
+                {
+                  "name": "report",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [
+                            {
+                              "name": "result",
+                              "type": {
+                                "type": "reference",
+                                "name": "FlowModelListResult",
+                                "sourcePath": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts"
+                              }
+                            }
+                          ],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "reflection",
+                "declaration": {
+                  "signatures": [
+                    {
+                      "parameters": [],
+                      "type": {
+                        "type": "intrinsic",
+                        "name": "void"
+                      }
+                    }
+                  ]
+                }
               }
             }
           ]

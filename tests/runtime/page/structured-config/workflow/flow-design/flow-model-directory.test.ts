@@ -60,12 +60,56 @@ describe('workflow directory native creation and original records', () => {
 
   it('preserves raw creator identity while loading standard user options and uses original delete permission', async () => {
     const {view, manager, http, users} = await directory()
-    expect(view.rows[0]!['createuser']).toBe('USER-ROW')
-    expect(users.rows[0]).toMatchObject({rowid: 'USER-ROW', UserName: '用户甲'})
-    http.denyDelete.add('WFM_FLOW_MODLE'); await manager.refresh()
-    expect(manager.canEditRow(view.rows[0]!)).toBe(true)
-    expect(manager.canDeleteRow(view.rows[0]!)).toBe(false)
-    expect(http.saves).toEqual([])
+    const stop = manager.observeCreateUsers(() => undefined)
+    try {
+      await vi.waitFor(() => expect(users.rows[0]).toMatchObject({ID:'USER-PERMISSION-ID',rowid:'USER-ROW',UserName:'用户甲'}))
+      expect(view.rows[0]!['createuser']).toBe('USER-ROW')
+      http.denyDelete.add('WFM_FLOW_MODLE'); await manager.refresh()
+      expect(manager.canEditRow(view.rows[0]!)).toBe(true)
+      expect(manager.canDeleteRow(view.rows[0]!)).toBe(false)
+      expect(http.saves).toEqual([])
+    } finally {stop()}
+  })
+
+  it('keeps the original save confirmed when its creator display read fails', async () => {
+    const {view,manager,http,users} = await directory()
+    const report = vi.fn()
+    const stop = manager.observeCreateUsers(report)
+    try {
+      await vi.waitFor(() => expect(users.rows[0]?.['rowid']).toBe('USER-ROW'))
+      http.beforeDefinitionRead = async table => {
+        if (table === 'Base_UserInfo') throw Error('姓名读取中断')
+      }
+      manager.beginEdit(view.rows[0]!)
+      view.updateEditingValue('OLD','TITLE','已确认变更')
+      await expect(manager.saveCurrent()).resolves.toEqual({})
+      await vi.waitFor(() => expect(report).toHaveBeenLastCalledWith({
+        unresolvedCreateUserIds:[],error:expect.objectContaining({message:expect.stringContaining('姓名读取中断')}),
+      }))
+      expect(users.rows).toEqual([])
+      expect(view.rows[0]?.['TITLE']).toBe('已确认变更')
+      expect(view.hasUnconfirmedSave).toBe(false)
+      expect(http.saves).toHaveLength(1)
+    } finally {stop()}
+  })
+
+  it('reports a failed primary list readback separately after confirming the edit', async () => {
+    const {view,manager,http} = await directory()
+    const refresh = view.refresh.bind(view)
+    vi.spyOn(view,'refresh').mockImplementationOnce(() => {
+      http.beforeDefinitionRead = async table => {
+        if (table === 'WFM_FLOW_MODLE') throw Error('流程列表回读中断')
+      }
+      return refresh()
+    })
+    manager.beginEdit(view.rows[0]!)
+    view.updateEditingValue('OLD','TITLE','已确认变更')
+    await expect(manager.saveCurrent()).resolves.toMatchObject({
+      readbackError:expect.objectContaining({message:expect.stringContaining('流程列表回读中断')}),
+    })
+    expect(http.records['WFM_FLOW_MODLE']?.[0]?.['TITLE']).toBe('已确认变更')
+    expect(view.hasUnconfirmedSave).toBe(false)
+    expect(http.saves).toHaveLength(1)
   })
 
   it('deletes an allowed row through the same view-wide save and refresh tail',async()=>{

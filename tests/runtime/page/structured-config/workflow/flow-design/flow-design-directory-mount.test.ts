@@ -46,6 +46,46 @@ function catalogFixture() {
   return {ds, http}
 }
 
+it('lets the original flow save complete while creator names are unavailable and refreshes names on recovery', async () => {
+  const catalog = catalogFixture(), design = buildFlowDesignScenario()
+  const record = catalog.http.records['WFM_FLOW_MODLE']?.[0]
+  const view = catalog.ds.getView('WFM_FLOW_MODLE')
+  if (!record || !view) throw new Error('缺少原流程目录')
+  record['createuser'] = 'U-ROW'
+  catalog.http.records['Base_UserInfo'] = [{ID:'U-MODEL',rowid:'U-ROW',UserName:'流程创建人甲'}]
+  catalog.http.beforeDefinitionRead = async table => {
+    if (table === 'Base_UserInfo') throw new Error('人员名单暂不可用')
+  }
+  const load = vi.mocked(loadLowcodeRuntimeScenario)
+  load.mockImplementation(async args => args.scenarioId === catalogId ? catalog.ds : design.ds)
+  const router = createRouter({history:createMemoryHistory(), routes:[{path,component:FlowModelList,
+    meta:{nodeId:catalogId,blueprintScenarioId:catalogId,systemPageIdentityState:'resolved'}}]})
+  await router.push(path); await router.isReady()
+  const page = new SystemPageIdentityPool().get(router.currentRoute.value,{scope:'application',projectId:'APP',
+    nodeId:catalogId,pageId:catalogId,path,title:'流程模型',explicitQuery:{},component:FlowModelList})
+  const wrapper = mount(withTestPageService(page.view,router),{attachTo:document.body,
+    global:{plugins:[router,ElementPlus,Spark.createPlugin()]}})
+  const body = new DOMWrapper(document.body)
+  const button = (label: string) => body.findAll('button').find(item => item.text().trim() === label)
+  const editing = () => wrapper.findAllComponents(RendererDialog).some(dialog => dialog.props('title') === '编辑流程')
+  try {
+    await vi.waitFor(() => expect(body.text()).toContain('人员名单暂不可用'))
+    await button('编辑')!.trigger('click')
+    await vi.waitFor(() => expect(editing()).toBe(true))
+    view.updateEditingValue('FM-1','TITLE','流程已保存')
+    await button('保存')!.trigger('click')
+    await vi.waitFor(() => expect(editing()).toBe(false))
+    expect(catalog.http.saves).toMatchObject([{table:'WFM_FLOW_MODLE',changed:[{rowid:'FM-1',TITLE:'流程已保存'}]}])
+    expect(view.rows[0]?.['TITLE']).toBe('流程已保存')
+    expect(body.text()).toContain('创建人姓名读取失败')
+    delete catalog.http.beforeDefinitionRead
+    await button('刷新')!.trigger('click')
+    await vi.waitFor(() => expect(body.text()).toContain('流程创建人甲'))
+    expect(body.text()).not.toContain('创建人姓名读取失败')
+    expect(catalog.http.saves).toHaveLength(1)
+  } finally {wrapper.unmount();load.mockReset()}
+})
+
 it('runs the approval design tool in the original directory and keeps each save locked until its directory readback completes', async () => {
   const catalog = catalogFixture(), design = buildFlowDesignScenario()
   const load = vi.mocked(loadLowcodeRuntimeScenario)

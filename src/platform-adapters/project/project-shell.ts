@@ -9,7 +9,7 @@ import type { RuntimeNavigation } from '@spark-appworks/spark-app'
 import type { LowcodeApplicationSelectionReceipt } from '@/platform-adapters/api'
 import { ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import { getDynamicRouter, getNavTree, refreshRoutes } from '@spark-appworks/spark-app'
-import { readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
+import { lowcodeApi, readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
 import { createLowcodeProjectGateways } from '@/platform-adapters/project/project-gateways'
 import { APPLICATION_CATALOG_PROJECT_ID, parseApplicationPathScope, stripApplicationPath } from '@/platform-adapters/application-access/application-scope'
 import {loadLowcodeScenarioDefinitions} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
@@ -39,6 +39,7 @@ type ProjectApiScope = Partial<ProjectWorkspaceScope>
 
 const projectWorkspaces = new Map<string, ProjectWorkspace>()
 const projectBlueprintWorkspaces = new Map<string, ProjectWorkspace>()
+let workspaceSession: string | undefined
 
 function resolveProjectScope(scope?: Partial<ProjectApiScope>): ProjectWorkspaceScope {
   const principal = readLowcodePrincipal()
@@ -49,15 +50,17 @@ function resolveProjectScope(scope?: Partial<ProjectApiScope>): ProjectWorkspace
   return { projectId }
 }
 
-function toScopeKey(scope: ProjectWorkspaceScope): string {
-  return scope.projectId
-}
-
 function createScopedProjectWorkspace(scope: ProjectWorkspaceScope): ProjectWorkspace {
   const workspace = new ProjectWorkspace({
     projectId: scope.projectId,
     ...createLowcodeProjectGateways(scope.projectId),
-    scenarioDefinitions: loadLowcodeScenarioDefinitions,
+    scenarioDefinitions: (owner, scenarioId, assertCurrent) => {
+      const authenticationIsCurrent = lowcodeApi.platform.captureAuthenticationScope()
+      return loadLowcodeScenarioDefinitions(owner, scenarioId, () => {
+        assertCurrent()
+        if (!authenticationIsCurrent()) throw new Error('SPARK_EXECUTION_SCOPE_STALE: 场景定义的认证操作已失效')
+      })
+    },
   })
   workspace.project.replaceProjectInfo({
     projectId: scope.projectId,
@@ -65,38 +68,38 @@ function createScopedProjectWorkspace(scope: ProjectWorkspaceScope): ProjectWork
   return workspace
 }
 
-export function getAppProjectWorkspace(scope?: string | Partial<ProjectApiScope>): ProjectWorkspace {
+function getScopedProjectWorkspace(cache: Map<string, ProjectWorkspace>, scope?: string | ProjectApiScope): ProjectWorkspace {
+  const session = lowcodeApi.readAuthenticatedRequestScope().token
+  if (workspaceSession !== session) {
+    resetAppProjectWorkspace()
+    workspaceSession = session
+  }
   const resolvedScope = typeof scope === 'string'
     ? resolveProjectScope({ projectId: scope })
     : resolveProjectScope(scope)
-  const key = toScopeKey(resolvedScope)
-  let workspace = projectWorkspaces.get(key)
+  let workspace = cache.get(resolvedScope.projectId)
   if (workspace === undefined) {
     workspace = createScopedProjectWorkspace(resolvedScope)
-    projectWorkspaces.set(key, workspace)
+    cache.set(resolvedScope.projectId, workspace)
   }
   return workspace
+}
+
+export function getAppProjectWorkspace(scope?: string | Partial<ProjectApiScope>): ProjectWorkspace {
+  return getScopedProjectWorkspace(projectWorkspaces, scope)
 }
 
 export function getAppProjectBlueprintWorkspace(
   scope?: string | Partial<ProjectApiScope>,
 ): ProjectWorkspace {
-  const resolvedScope = typeof scope === 'string'
-    ? resolveProjectScope({ projectId: scope })
-    : resolveProjectScope(scope)
-  const key = toScopeKey(resolvedScope)
-  let workspace = projectBlueprintWorkspaces.get(key)
-  if (workspace === undefined) {
-    workspace = createScopedProjectWorkspace(resolvedScope)
-    projectBlueprintWorkspaces.set(key, workspace)
-  }
-  return workspace
+  return getScopedProjectWorkspace(projectBlueprintWorkspaces, scope)
 }
 
 export function resetAppProjectWorkspace(): void {
   for (const workspace of new Set([...projectWorkspaces.values(), ...projectBlueprintWorkspaces.values()])) workspace.dispose()
   projectWorkspaces.clear()
   projectBlueprintWorkspaces.clear()
+  workspaceSession = undefined
 }
 
 // --- navigation-sync ---

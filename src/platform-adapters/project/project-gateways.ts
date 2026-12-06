@@ -3,10 +3,12 @@
  * 职责：装配项目工作区的蓝图、正式引用和场景文件与历史网关。
  */
 import { formatFileSnapshotName } from '@/platform-adapters/api/design/lowcode-file-identity'
+import { FileMutationNotDispatchedError, hasFileMutationMayHaveApplied } from '@/platform-adapters/api/design/file-mutation-state'
+import { LowcodeDesignFileUpload } from '@/platform-adapters/api'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { resolveSystemScenarioResource } from '@/registries/system-scenario-registry'
 import { readLowcodeApplications } from '../application-access/lowcode-application-catalog'
-import { lowcodeApi, lowcodeDesignFileUpload } from '../lowcode-http'
+import { lowcodeApi, lowcodeHttp } from '../lowcode-http'
 import { readRepositoryScenarioText } from '../resources/repository/scenarios/resource'
 import { createRepositoryScenarioVersion, listRepositoryScenarioVersions, readRepositoryScenarioVersion, writeRepositoryScenarioToHost } from '../resources/repository/scenarios/host-client'
 import { readLowcodeProjectBlueprintEditorTree } from './blueprint-record-tree'
@@ -25,38 +27,45 @@ function scenarioViewPath(applicationId: string, scenarioId: string): string {
   }
   const id = scenarioId.trim()
   if (!id || /[/\\]/.test(id) || id === '.' || id === '..') throw new Error('scenarioId 不是合法路径段')
-  if (lowcodeApi.readRequestScope().headers['X-AppId'] !== applicationId) {
-    throw new Error('SPARK_EXECUTION_SCOPE_STALE: 工作区所属应用与当前请求应用不一致')
-  }
   return `${applicationId}/SysForm/${id}`
+}
+
+async function readCurrent<T>(assertCurrent: () => void, read: () => Promise<T>): Promise<T> {
+  assertCurrent()
+  try {return await read()}
+  finally {assertCurrent()}
 }
 
 export function createLowcodeProjectGateways(projectId: string): LowcodeProjectGateways {
   const normalizedProjectId = projectId.trim()
   if (!normalizedProjectId) throw new Error('projectId 不能为空')
-  const executionScope = lowcodeApi.readRequestScope()
-  const assertExecutionScope = (): void => {
-    const current = lowcodeApi.readRequestScope()
-    if (current.token !== executionScope.token || current.headers['X-AppId'] !== normalizedProjectId) {
-      throw new Error('SPARK_EXECUTION_SCOPE_STALE: 场景历史创建执行身份已失效')
-    }
-
+  // The workspace follows the signed-in session. A request also follows its own login intent and application selection.
+  const workspaceSession = lowcodeApi.readAuthenticatedRequestScope().token
+  const stale = (target: string) => new Error(`SPARK_EXECUTION_SCOPE_STALE: ${target}所属工作区的认证或应用已改变`)
+  const assertWorkspaceSession = (authenticationIsCurrent: () => boolean, target: string) => {
+    if (!authenticationIsCurrent() || lowcodeApi.readAuthenticatedRequestScope().token !== workspaceSession) throw stale(target)
   }
-  const captureScenarioReadScope = (): (() => void) => {
-    const captured = lowcodeApi.readRequestScope()
-    const assertCurrent = (): void => {
-      const current = lowcodeApi.readRequestScope()
-      if (current.token !== captured.token || current.headers['X-AppId'] !== normalizedProjectId) {
-        throw new Error('SPARK_EXECUTION_SCOPE_STALE: 场景历史读取身份已失效')
-      }
+  const captureOperation = (target: string) => {
+    const authenticationIsCurrent = lowcodeApi.platform.captureAuthenticationScope()
+    const requireScope = () => {
+      assertWorkspaceSession(authenticationIsCurrent, target)
+      const scope = lowcodeApi.readRequestScope()
+      if (scope.headers['X-AppId'] !== normalizedProjectId) throw stale(target)
+      return scope
     }
-    assertCurrent()
-    return assertCurrent
+    const captured = requireScope()
+    const readScope = () => {
+      const scope = requireScope()
+      if (scope.token !== captured.token) throw stale(target)
+      return scope
+    }
+    return {scope:captured.token, readScope, assertCurrent:() => {readScope()}}
   }
   const submissionJournal = typeof window === 'undefined' ? undefined : (() => {
     const current = () => {
+      captureOperation('场景恢复记录')
       const session = lowcodeApi.session.get()
-      if (!session || lowcodeApi.readRequestScope().headers['X-AppId'] !== normalizedProjectId) throw new Error('SCENARIO_SUBMISSION_OWNER: 恢复记录缺少当前认证身份')
+      if (!session) throw new Error('SCENARIO_SUBMISSION_OWNER: 恢复记录缺少当前认证身份')
       return ProjectModel.createScenarioSubmissionJournal(window.localStorage,
         JSON.stringify([session.enterprise.id, session.enterprise.shortName, session.identity.userId, normalizedProjectId]))
     }
@@ -69,36 +78,26 @@ export function createLowcodeProjectGateways(projectId: string): LowcodeProjectG
   return {
     scenarioViews: {
       ...(submissionJournal ? {submissionJournal} : {}),
-      readScope: () => lowcodeApi.readRequestScope().token,
+      readScope: () => {
+        // Cache inspection may observe the new application to release the old projection. IO checks the bound application separately.
+        assertWorkspaceSession(lowcodeApi.platform.captureAuthenticationScope(), '场景文件')
+        return lowcodeApi.readRequestScope().token
+      },
       readText: async scenarioId => {
+        const {assertCurrent} = captureOperation('场景文件读取')
         const resource = resolveSystemScenarioResource(scenarioId)
-        if (resource) {
-            const scope = lowcodeApi.readRequestScope()
-            const assertCurrent = (): void => {
-              const current = lowcodeApi.readRequestScope()
-              if (current.token !== scope.token || current.headers['X-AppId'] !== normalizedProjectId) {
-                throw new Error('SPARK_EXECUTION_SCOPE_STALE: 仓内场景读取身份已失效')
-              }
-            }
-            assertCurrent()
-            const text = await readRepositoryScenarioText(resource, assertCurrent)
-            assertCurrent()
-            return text
-        }
+        if (resource) return readCurrent(assertCurrent, () => readRepositoryScenarioText(resource, assertCurrent))
         const customPath = scenarioViewPath(normalizedProjectId, scenarioId)
         const locator={appType:'designfile',customPath,fileName:'pagedata.json'} as const
-        return await readScopedRuntimeFile({
+        return readCurrent(assertCurrent, () => readScopedRuntimeFile({
           projectId: normalizedProjectId, staleMessage: '场景文件读取身份已失效',
           readText: () => lowcodeApi.design.readTextFile(locator),
-        })
+        }))
       },
       writeText: async (scenarioId, text, expectedText) => {
+        const {readScope, assertCurrent} = captureOperation('场景文件保存')
         const resource = resolveSystemScenarioResource(scenarioId)
         if (resource) {
-          const currentScope = lowcodeApi.readRequestScope()
-          if (currentScope.token !== executionScope.token || currentScope.headers['X-AppId'] !== normalizedProjectId) {
-            throw new Error('SPARK_EXECUTION_SCOPE_STALE: 仓内场景保存执行身份已失效')
-          }
           if (!import.meta.env.DEV) {
             throw new ProjectModel.ScenarioViewWriteNotAppliedError(resource.resourceId,
               'REPOSITORY_SCENARIO_READ_ONLY', '仓内系统场景只允许开发宿主保存')
@@ -108,96 +107,88 @@ export function createLowcodeProjectGateways(projectId: string): LowcodeProjectG
               'REPOSITORY_SCENARIO_BASELINE_MISSING', '仓内系统场景保存缺少已捕获的原文基线')
           }
           await writeRepositoryScenarioToHost(resource, text, expectedText)
+          assertCurrent()
           return
         }
-        await lowcodeDesignFileUpload.uploadWorkingText({
-          customPath: scenarioViewPath(normalizedProjectId, scenarioId), fileName: 'pagedata.json', text,
+        const upload = new LowcodeDesignFileUpload({http:lowcodeHttp, readScope})
+        await upload.uploadWorkingText({
+          customPath: scenarioViewPath(normalizedProjectId, scenarioId), fileName: 'pagedata.json', text, assertReady:assertCurrent,
         })
+        assertCurrent()
       },
       listVersions: async scenarioId => {
-        const assertCurrent = captureScenarioReadScope()
+        const {assertCurrent} = captureOperation('场景历史列表')
         const resource = resolveSystemScenarioResource(scenarioId)
         if (resource) {
           if (!import.meta.env.DEV) throw new Error('BUILTIN_SCENARIO_HISTORY_UNAVAILABLE: 构建态不提供仓内场景历史')
-          const versions = [...await listRepositoryScenarioVersions(resource)]
-          assertCurrent()
-          return versions
+          return [...await readCurrent(assertCurrent, () => listRepositoryScenarioVersions(resource))]
         }
-        const versions = [...await lowcodeApi.design.listFileVersions({
+        return [...await readCurrent(assertCurrent, () => lowcodeApi.design.listFileVersions({
           appType: 'designfile', customPath: scenarioViewPath(normalizedProjectId, scenarioId), fileName: 'pagedata.json',
-        })]
-        assertCurrent()
-        return versions
+        }))]
       },
       readVersion: async (scenarioId, version) => {
         if (!Number.isSafeInteger(version) || version < 0) throw new Error('版本号必须为非负安全整数')
-        const assertCurrent = captureScenarioReadScope()
+        const {assertCurrent} = captureOperation('场景历史版本读取')
         const resource = resolveSystemScenarioResource(scenarioId)
         if (resource) {
           if (!import.meta.env.DEV) throw new Error('BUILTIN_SCENARIO_HISTORY_UNAVAILABLE: 构建态不提供仓内场景历史')
-          const text = await readRepositoryScenarioVersion(resource, version)
-          assertCurrent()
-          return text
+          return readCurrent(assertCurrent, () => readRepositoryScenarioVersion(resource, version))
         }
-        const bytes = await lowcodeApi.design.readFileBytes({ appType: 'designfile',
-          customPath: scenarioViewPath(normalizedProjectId, scenarioId), fileName: formatFileSnapshotName(version, 'pagedata.json') })
-        assertCurrent()
+        const bytes = await readCurrent(assertCurrent, () => lowcodeApi.design.readFileBytes({appType:'designfile',
+          customPath: scenarioViewPath(normalizedProjectId, scenarioId), fileName: formatFileSnapshotName(version, 'pagedata.json')}))
         return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
       },
       createVersion: async ({scenarioId, version, text, onAttempt, assertCurrent}) => {
-        assertExecutionScope()
-        assertCurrent?.()
+        const operation = captureOperation('场景历史创建')
+        const assertAttemptCurrent = () => {
+          operation.assertCurrent()
+          assertCurrent?.()
+        }
+        assertAttemptCurrent()
         new ProjectModel.ScenarioViewConfig(scenarioId, text)
         const customPath = scenarioViewPath(normalizedProjectId, scenarioId)
-        const requestScope = lowcodeApi.readRequestScope()
-        const scope = requestScope.token
+        const {scope} = operation
         const resource = resolveSystemScenarioResource(scenarioId)
         if (resource) {
           if (!import.meta.env.DEV) throw new ProjectModel.ScenarioViewVersionNotAppliedError(resource.resourceId,
             scope, version, '构建态不提供仓内场景历史')
-          if (requestScope.headers['X-AppId'] !== normalizedProjectId) throw new Error('SPARK_EXECUTION_SCOPE_STALE: 仓内场景历史所属应用已失效')
-          assertExecutionScope()
-          if (scope !== executionScope.token) throw new Error('SPARK_EXECUTION_SCOPE_STALE: 仓内场景历史执行身份已失效')
-          const working = await readRepositoryScenarioText(resource, assertCurrent ?? (() => undefined))
-          assertExecutionScope()
-          assertCurrent?.()
+          const working = await readCurrent(assertAttemptCurrent, () => readRepositoryScenarioText(resource, assertAttemptCurrent))
           if (working !== text) throw new Error('SCENARIO_VIEW_CONFLICT: 仓内场景配置已改变')
-          assertExecutionScope()
-          await createRepositoryScenarioVersion({resource, scope, version, text, expectedText: working, onAttempt})
-          assertExecutionScope()
-          assertCurrent?.()
+          await createRepositoryScenarioVersion({resource, scope, version, text, expectedText:working, onAttempt: attempt => {
+            onAttempt(attempt)
+            try {assertAttemptCurrent()} catch (error) {
+              throw new ProjectModel.ScenarioViewVersionNotAppliedError(resource.resourceId, scope, version,
+                error instanceof Error ? error.message : String(error))
+            }
+          }})
+          assertAttemptCurrent()
           return {version, fileName: formatFileSnapshotName(version, 'pagedata.json'), lastModified: null}
         }
-        assertExecutionScope()
-        const versions = await lowcodeApi.design.listFileVersions({ appType: 'designfile', customPath, fileName: 'pagedata.json' })
-        assertExecutionScope()
-        assertCurrent?.()
+        const workingLocator = {appType:'designfile', customPath, fileName:'pagedata.json'}
+        const versions = await readCurrent(assertAttemptCurrent, () => lowcodeApi.design.listFileVersions(workingLocator))
         if (versions.some(item => item.version === version
           || item.fileName === formatFileSnapshotName(version, 'pagedata.json'))) {
           throw new ProjectModel.ScenarioViewVersionNotAppliedError(`scenario:${scenarioId}`, scope, version,
             `场景快照编号 ${version} 已存在`)
         }
-        assertExecutionScope()
-        const working = await lowcodeApi.design.readTextFile({ appType: 'designfile', customPath, fileName: 'pagedata.json' })
-        assertExecutionScope()
-        assertCurrent?.()
+        const working = await readCurrent(assertAttemptCurrent, () => lowcodeApi.design.readTextFile(workingLocator))
         if (working !== text) throw new Error('SCENARIO_VIEW_CONFLICT: 远端场景配置已改变')
         const fileName = formatFileSnapshotName(version, 'pagedata.json')
-        onAttempt({scenarioId, resourceId: `scenario:${scenarioId}`, scope, version, fileName, text})
-        assertExecutionScope()
-        assertCurrent?.()
-        await lowcodeDesignFileUpload.uploadTextVersion({ customPath, fileName, text })
-        assertExecutionScope()
-        assertCurrent?.()
-        const actual = await lowcodeApi.design.listFileVersions({ appType: 'designfile',
-          customPath, fileName: 'pagedata.json' })
-        assertExecutionScope()
-        assertCurrent?.()
+        const resourceId = `scenario:${scenarioId}`
+        onAttempt({scenarioId, resourceId, scope, version, fileName, text})
+        assertAttemptCurrent()
+        const upload = new LowcodeDesignFileUpload({http:lowcodeHttp, readScope:operation.readScope})
+        try {await upload.uploadTextVersion({customPath, fileName, text, assertReady:assertAttemptCurrent})} catch (error) {
+          if (error instanceof FileMutationNotDispatchedError && !hasFileMutationMayHaveApplied(error)) {
+            throw new ProjectModel.ScenarioViewVersionNotAppliedError(resourceId, scope, version, error.message)
+          }
+          throw error
+        }
+        const actual = await readCurrent(assertAttemptCurrent, () => lowcodeApi.design.listFileVersions(workingLocator))
         const summary = actual.find(item => item.fileName === fileName && item.version === version)
         if (summary === undefined) throw new Error('SCENARIO_VIEW_VERSION_UNCONFIRMED: 已上传快照未出现在实际列表')
-        const bytes = await lowcodeApi.design.readFileBytes({appType: 'designfile', customPath, fileName})
-        assertExecutionScope()
-        assertCurrent?.()
+        const bytes = await readCurrent(assertAttemptCurrent, () => lowcodeApi.design.readFileBytes({...workingLocator, fileName}))
         if (new TextDecoder('utf-8', {fatal: true, ignoreBOM: true}).decode(bytes) !== text) {
           throw new Error('SCENARIO_VIEW_VERSION_UNCONFIRMED: 已上传快照原文回读不一致')
         }
@@ -207,36 +198,19 @@ export function createLowcodeProjectGateways(projectId: string): LowcodeProjectG
     blueprint: {},
     projectReferences: {
       listProjects: async () => {
-        const scope = lowcodeApi.readRequestScope()
-        const assertCurrent = (): void => {
-          let currentScope: ReturnType<typeof lowcodeApi.readRequestScope>
-          try {currentScope = lowcodeApi.readRequestScope()}
-          catch {throw new Error('SPARK_EXECUTION_SCOPE_STALE: 项目引用目录所属工作区已失效')}
-          if (currentScope.token !== scope.token || currentScope.headers['X-AppId'] !== normalizedProjectId) {
-            throw new Error('SPARK_EXECUTION_SCOPE_STALE: 项目引用目录所属工作区已失效')
-          }
-        }
-        if (scope.headers['X-AppId'] !== normalizedProjectId) {
-          throw new Error('SPARK_EXECUTION_SCOPE_STALE: 项目引用目录所属工作区与请求应用不一致')
-        }
-        try {
-          assertCurrent()
-          const applications = await readLowcodeApplications(assertCurrent)
-          assertCurrent()
-          return applications.map((application) => ({
-            projectId: application.id,
-            name: application.name,
-            icon: '',
-            description: application.description ?? '',
-          }))
-        } catch (error) {
-          assertCurrent()
-          throw error
-        }
+        const {assertCurrent} = captureOperation('项目引用目录')
+        const applications = await readCurrent(assertCurrent, () => readLowcodeApplications(assertCurrent))
+        return applications.map(application => ({
+          projectId: application.id,
+          name: application.name,
+          icon: '',
+          description: application.description ?? '',
+        }))
       },
-      loadProjectBlueprint: readLowcodeProjectBlueprintEditorTree,
+      loadProjectBlueprint: async targetProjectId => {
+        const {assertCurrent} = captureOperation('引用项目蓝图')
+        return readCurrent(assertCurrent, () => readLowcodeProjectBlueprintEditorTree(targetProjectId))
+      },
     },
   }
 }
-
-/** Storage transport used only by the spark-data ProjectToolFile DataView adapter. */

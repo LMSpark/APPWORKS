@@ -166,9 +166,10 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeApi: {
     session:{get:()=>({enterprise:{id:'ent',shortName:'tenant'},identity:{userId:'user'}})},
     readRequestScope:()=>({token:'scope',headers:{'X-AppId':'homepage'}}),
+    readAuthenticatedRequestScope:()=>({token:'fixture-session',headers:{}}),
     dataSpace:{design:{readModels}},
     design:{readTextFile: ({fileName}: {fileName: string}) => readPlan(fileName)},
-    platform: {},
+    platform:{captureAuthenticationScope:()=>()=>true},
   },
 }))
 vi.mock('@/platform-adapters/project/project-gateways', () => ({

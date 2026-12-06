@@ -6,6 +6,7 @@ import { DataSet, DataViewFilter, RequestState } from '@spark-appworks/spark-dat
 import { afterEach, beforeAll, afterAll, describe, expect, it, vi } from 'vitest'
 import {readFileSync} from 'node:fs'
 import { ProjectWorkspace } from '@spark-appworks/spark-project-model'
+import { getAppProjectBlueprintWorkspace, getAppProjectWorkspace, resetAppProjectWorkspace } from '@/platform-adapters/project/project-shell'
 
 const transport = { request: vi.fn() }
 const originalTransport = Object.getOwnPropertyDescriptor(Request.prototype, 'executeRequest')
@@ -20,16 +21,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function sceneWorkspace(applicationId = 'APP-1'): ProjectWorkspace {
+function selectSceneApplication(applicationId: string): void {
+  runtime.lowcodeApi.application.save({application:{id:applicationId, code:'APP-CODE', name:'fixture', description:'',
+    enterpriseId:'OWNER-1', enterpriseShortName:'owner', isDefault:false}, navigationRootId:'NAV-ROOT'})
+}
+
+function sceneWorkspace(applicationId = 'APP-1', owner: Readonly<{userId?:string; tenantId?:string}> = {}): ProjectWorkspace {
   const { lowcodeApi, createLowcodeProjectGateways } = runtime
+  const {userId = 'USER-1', tenantId = 'TENANT-1'} = owner
+  const tenantName = tenantId === 'TENANT-1' ? 'fixture-tenant' : tenantId
   lowcodeApi.session.save({ accessToken: 'fixture-access', refreshToken: 'fixture-refresh',
     accessExpiresAt: Date.now() + 60_000, refreshExpiresAt: Date.now() + 120_000,
-    identity: { userId: 'USER-1', account: 'fixture', displayName: 'fixture', enterpriseId: 'TENANT-1',
-      enterpriseShortName: 'fixture-tenant', role: null, raw: {} },
-    enterprise: { id: 'TENANT-1', name: 'fixture', code: 'fixture', shortName: 'fixture-tenant', shortCode: 'fixture', raw: {} },
+    identity: { userId, account: 'fixture', displayName: 'fixture', enterpriseId: tenantId,
+      enterpriseShortName: tenantName, role: null, raw: {} },
+    enterprise: { id: tenantId, name: 'fixture', code: 'fixture', shortName: tenantName, shortCode: 'fixture', raw: {} },
   })
-  lowcodeApi.application.save({ application: { id: applicationId, code: 'APP-CODE', name: 'fixture', description: '',
-    enterpriseId: 'OWNER-1', enterpriseShortName: 'owner', isDefault: false }, navigationRootId: 'NAV-ROOT' })
+  selectSceneApplication(applicationId)
   return new ProjectWorkspace({ projectId: applicationId, ...createLowcodeProjectGateways(applicationId) })
 }
 
@@ -155,6 +162,7 @@ describe('host scenario file request wiring', () => {
     if (originalTransport) Object.defineProperty(Request.prototype, 'executeRequest', originalTransport)
   })
   afterEach(() => {
+    resetAppProjectWorkspace()
     transport.request.mockReset()
     runtime.lowcodeApi.application.clear()
     runtime.lowcodeApi.session.clear()
@@ -402,13 +410,27 @@ describe('host scenario file request wiring', () => {
     expect(host).toHaveBeenCalledTimes(6)
 
     const targetScenarioId = 'A'.repeat(32)
-    const upload = vi.spyOn(runtime.lowcodeDesignFileUpload, 'uploadWorkingText').mockResolvedValue({state: 'success'})
-    transport.request.mockResolvedValue({data: {Code: 200, Result: []}, status: 200, statusText: 'OK', headers: {}})
-    await gateway.writeText(targetScenarioId, JSON.stringify({scenarioId: targetScenarioId, tables: {}}))
+    const targetPath = `${applicationId}/SysForm/${targetScenarioId}`
+    const targetText = JSON.stringify({scenarioId:targetScenarioId, tables:{}})
+    transport.request.mockImplementation(async (config:RequestConfig) => {
+      let data:unknown = {Code:200, Result:[]}
+      if (config.data instanceof FormData) {
+        expect(config.data.get('customPath')).toBe(targetPath)
+        expect(config.data.get('newName')).toBe('pagedata.json')
+        data = {Code:200, Result:[{state:'success', filePath:`/DesignFilePaths_publisher/${targetPath}/pagedata.json`}]}
+      } else if (config.url === '/api/File/DownFile') {
+        const bytes = new TextEncoder().encode(targetText)
+        const buffer = new ArrayBuffer(bytes.length)
+        new Uint8Array(buffer).set(bytes)
+        data = buffer
+      }
+      return {data,status:200,statusText:'OK',headers:{}}
+    })
+    await gateway.writeText(targetScenarioId, targetText)
     await expect(gateway.listVersions(targetScenarioId)).resolves.toEqual([])
-    expect(upload).toHaveBeenCalledOnce()
-    expect(upload).toHaveBeenCalledWith(expect.objectContaining({customPath: `${applicationId}/SysForm/${targetScenarioId}`}))
-    expect(transport.request).toHaveBeenCalled()
+    expect(transport.request.mock.calls.map(([config]) => config.url)).toEqual([
+      '/api/File/v2/UploadFile', '/api/File/DownFile', '/api/File/list',
+    ])
   })
 
   it('keeps registered system scenes on their repository source when a dynamic app executes them', async () => {
@@ -476,9 +498,137 @@ describe('host scenario file request wiring', () => {
 
     sceneWorkspace(applicationId)
     expect(runtime.lowcodeApi.readRequestScope().token).not.toBe(firstScope)
-    await workspace.loadScenarioViews({scenarioId: resource.scenarioId})
+    await expect(workspace.loadScenarioViews({scenarioId: resource.scenarioId})).rejects.toThrow('SCOPE_STALE')
     await expect(workspace.createScenarioVersion({scenarioId: resource.scenarioId})).rejects.toThrow('SCOPE_STALE')
     expect(host.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+  })
+  it.each([
+    {userId:'USER-2'}, {tenantId:'TENANT-2'}, {},
+  ])('retires both workspace caches and guards an old gateway on a new session %j', async owner => {
+    const id = 'APP-1', scenarioId = 'SCENE-ORIGINAL-OWNER', text = JSON.stringify({scenarioId, tables:{}})
+    sceneWorkspace(id)
+    const original = getAppProjectWorkspace(id), editor = getAppProjectBlueprintWorkspace(id)
+    editor.project.replaceBlueprintTree({nodeId:'previous-owner-root', projectId:id, parentNodeId:'', kind:'module',
+      capability:{name:'Original owner draft'}, source:{}, children:[]})
+    const gateway = runtime.createLowcodeProjectGateways(id)
+    const journal = gateway.scenarioViews.submissionJournal
+    if (!journal) throw new Error('missing scenario submission journal')
+    const capture = journal.begin(scenarioId, text, null)
+    try {
+      sceneWorkspace(id, owner)
+      expect(getAppProjectWorkspace(id)).not.toBe(original)
+      const replacement = getAppProjectBlueprintWorkspace(id)
+      expect(replacement).not.toBe(editor)
+      expect(replacement.project.hasLoadedBlueprint).toBe(false)
+      await expect(editor.loadScenarioViews({scenarioId})).rejects.toThrow('WORKSPACE_DISPOSED')
+      await expect(gateway.scenarioViews.readText(scenarioId)).rejects.toThrow('SCOPE_STALE')
+      await expect(gateway.scenarioViews.writeText?.(scenarioId, text)).rejects.toThrow('SCOPE_STALE')
+      await expect(gateway.scenarioViews.listVersions?.(scenarioId)).rejects.toThrow('SCOPE_STALE')
+      await expect(gateway.projectReferences.loadProjectBlueprint('APP-REF')).rejects.toThrow('SCOPE_STALE')
+      expect(() => journal.read(scenarioId)).toThrow('SCOPE_STALE')
+      expect(() => journal.settle(capture, 'not-applied')).toThrow('SCOPE_STALE')
+      expect(transport.request).not.toHaveBeenCalled()
+      const newOwner = owner.userId !== undefined || owner.tenantId !== undefined
+      const currentText = JSON.stringify({scenarioId, tables:{}, viewCascades:[]})
+      transport.request.mockResolvedValue({data:{Code:200, Result:currentText}, status:200, statusText:'OK', headers:{}})
+      const visible = await replacement.loadScenarioViews({scenarioId})
+      expect(visible.getText()).toBe(newOwner ? currentText : text)
+      expect(replacement.isScenarioSubmissionRecovered(scenarioId)).toBe(!newOwner)
+      expect(transport.request).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        url:'/api/File/content/text', headers:expect.objectContaining({'X-AppId':id, 'tenant-id':owner.tenantId ?? 'fixture-tenant'}),
+      }))
+    } finally {
+      sceneWorkspace(id)
+      runtime.createLowcodeProjectGateways(id).scenarioViews.submissionJournal?.settle(capture, 'not-applied')
+    }
+  })
+
+  it('reuses the same project workspace after refresh and application round-trip and creates one current snapshot', async () => {
+    const id = 'APP-1'
+    sceneWorkspace(id)
+    const workspace = getAppProjectBlueprintWorkspace(id)
+    const resource = getSystemScenarioResource('dataSpaceCatalog'), text = readFileSync(resource.path, 'utf8')
+    const host = await stubRepositoryScenarioHost(resource, text)
+    const before = runtime.lowcodeApi.readRequestScope().token
+    await workspace.loadScenarioViews({scenarioId:resource.scenarioId})
+    const session = runtime.lowcodeApi.session.get()
+    if (!session) throw new Error('missing original session')
+    runtime.lowcodeApi.session.save({...session, accessToken:'fixture-renewed'})
+    expect(runtime.lowcodeApi.readRequestScope().token).toBe(before)
+    expect(getAppProjectBlueprintWorkspace(id)).toBe(workspace)
+    selectSceneApplication('APP-2')
+    expect(getAppProjectBlueprintWorkspace('APP-2')).not.toBe(workspace)
+    selectSceneApplication(id)
+    expect(runtime.lowcodeApi.readRequestScope().token).not.toBe(before)
+    expect(getAppProjectBlueprintWorkspace(id)).toBe(workspace)
+    await workspace.loadScenarioViews({scenarioId:resource.scenarioId})
+    await workspace.createScenarioVersion({scenarioId:resource.scenarioId})
+    expect(workspace.getScenarioVersionStatus({scenarioId:resource.scenarioId})).toMatchObject({state:'confirmed', version:1})
+    expect(host.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
+  })
+
+  it('does not dispatch an old working file upload after returning to the same application', async () => {
+    sceneWorkspace('APP-1')
+    const {scenarioViews} = runtime.createLowcodeProjectGateways('APP-1')
+    if (!scenarioViews.writeText) throw new Error('missing working file gateway')
+    let release = () => {}
+    const waiting = new Promise<void>(resolve => {release = resolve})
+    const preparation = vi.fn()
+    const removeInterceptor = runtime.lowcodeHttp.interceptors.request.use({
+      async onRequest(config) {
+        preparation()
+        await waiting
+        return config
+      },
+    })
+    try {
+      const saving = scenarioViews.writeText('SCENE-1', '{"scenarioId":"SCENE-1","tables":{}}')
+      const rejected = expect(saving).rejects.toMatchObject({
+        name:'FileMutationNotDispatchedError',
+      })
+      await vi.waitFor(() => expect(preparation).toHaveBeenCalledOnce())
+      selectSceneApplication('APP-2')
+      selectSceneApplication('APP-1')
+      release()
+      await rejected
+      expect(transport.request).not.toHaveBeenCalled()
+    } finally {
+      release()
+      removeInterceptor()
+    }
+  })
+
+  it.each(['read', 'write'] as const)('rejects the late %s of a superseded authentication attempt, then allows a fresh read', async operation => {
+    sceneWorkspace()
+    const workspace = getAppProjectBlueprintWorkspace('APP-1')
+    const {scenarioViews:gateway} = runtime.createLowcodeProjectGateways('APP-1')
+    const text = '{"scenarioId":"SCENE-1","tables":{}}'
+    let finishFile: ((response:HttpResponse<unknown>)=>void) | undefined
+    let finishLogin: ((response:HttpResponse<unknown>)=>void) | undefined
+    transport.request.mockImplementation((config: RequestConfig) => new Promise<HttpResponse<unknown>>(resolve => {
+      if (config.url === '/api/LoginAuthority/UserLoginByEnt') finishLogin = resolve
+      else finishFile = resolve
+    }))
+    const response = (data:unknown) => ({data, status:200, statusText:'OK', headers:{}})
+    const pending = operation === 'read' ? gateway.readText('SCENE-1') : gateway.writeText?.('SCENE-1', text)
+    const rejected = operation === 'read'
+      ? expect(pending).rejects.toThrow('SCOPE_STALE')
+      : expect(pending).rejects.toMatchObject({message:expect.stringContaining('SCOPE_STALE'), fileResourceMutationMayHaveApplied:true})
+    await vi.waitFor(() => expect(finishFile).toBeTypeOf('function'))
+    const login = runtime.lowcodeApi.platform.login({account:'fixture', password:'fixture', enterpriseName:'fixture-tenant'})
+    const rejectedLogin = expect(login).rejects.toMatchObject({code:403})
+    await vi.waitFor(() => expect(finishLogin).toBeTypeOf('function'))
+    await expect(gateway.readText('SCENE-1')).rejects.toThrow('SCOPE_STALE')
+    expect(getAppProjectBlueprintWorkspace('APP-1')).toBe(workspace)
+    finishLogin?.(response({Code:403, Message:'fixture login denied', Result:null}))
+    await rejectedLogin
+    const late = operation === 'read' ? text : [{state:'success',filePath:'/DesignFilePaths_publisher/APP-1/SysForm/SCENE-1/pagedata.json'}]
+    finishFile?.(response({Code:200, Result:late}))
+    await rejected
+    expect(transport.request).toHaveBeenCalledTimes(2)
+    transport.request.mockResolvedValue(response({Code:200, Result:text}))
+    expect(await gateway.readText('SCENE-1')).toBe(text)
+    expect(getAppProjectBlueprintWorkspace('APP-1')).toBe(workspace)
   })
 })
 

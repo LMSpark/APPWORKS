@@ -130,6 +130,11 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   readLowcodePrincipal: () => null,
   lowcodeApi: {
     readRequestScope: () => ({token:httpFns.scopeToken,headers:{'X-AppId':httpFns.executionProjectId}}),
+    readAuthenticatedRequestScope: () => ({token:'fixture-session',headers:{}}),
+    platform:{captureAuthenticationScope:() => {
+      const scope = httpFns.scopeToken
+      return () => scope === httpFns.scopeToken
+    }},
   },
 }))
 vi.mock('@/platform-adapters/project/project-gateways', () => ({

@@ -78,8 +78,10 @@ export function dataSpaceChainFixture(options: {metadataCreate?: boolean; includ
     View_ViewList: ['rowid', 'vewname', 'vewdesc', 'dbid', 'DbName'],
     Base_TblField: ['rowid', 'tblid', 'enname', 'cnname', 'description', 'DataType', 'IsPKey'],
     _Base_ParamList: ['parid', 'pid', 'parname', 'pardesc', 'testvalue'],
-    Base_DataSet: ['rowid', 'Name', 'inputParams'],
-    Base_DataModel: ['rowid', 'dataSetId', 'Name', 'MetaName', 'Type', 'DbId', 'PrimaryKeyFields', 'description', 'DbName', 'JoinType', 'ForeignKeyFields', 'JoinFilter', 'PId'],
+    Base_DataSet: ['rowid', 'Name', 'description', 'Type', 'inputParams'],
+    Base_DataModel: ['rowid', 'dataSetId', 'Name', 'MetaName', 'Type', 'DbId', 'PrimaryKeyFields', 'description', 'DbName',
+      'IsBusinessMain', 'IsBusiness', 'OutputType', 'Filter', 'parentField', 'hasChildField', 'selfType', 'topValue', 'cacheType',
+      'JoinType', 'ForeignKeyFields', 'JoinFilter', 'PId', 'addApi', 'updateApi', 'deleteApi'],
     Base_DataModel_Field: ['rowid', 'dataSetId', 'dataModelId', 'Name', 'type', 'FieldType', 'IsPKey', 'IsOutput', 'ValueFun', 'Expression', 'AsName', 'description', 'allowAIAdd', 'OrderType', 'Order', 'Group'],
     Base_DataModel_Relation: ['rowid', 'dataSetId', 'parentModId', 'childModId', 'parentTable', 'childTable', 'filter', 'depType', 'cascadeDel'],
   }

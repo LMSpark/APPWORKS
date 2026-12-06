@@ -1061,6 +1061,99 @@ describe('Runtime Dataset Plan follow-up', () => {
 })
 
 
+it.each([
+  {table: 'Base_DataSet', field: 'description', key: 'CHAIN-TARGET', permission: 'h'},
+  {table: 'Base_DataModel', field: 'Filter', key: 'ORDER-MODEL', permission: 'm'},
+  {table: 'Base_DataModel_Field', field: 'IsOutput', key: 'ORDER-MODEL-FIELD-1', permission: 'h'},
+  {table: 'Base_DataModel_Field', field: 'IsOutput', key: 'ORDER-MODEL-FIELD-1', permission: 'm'},
+])('defers the working Plan when $table field $field lost its formal read permission ($permission)', async ({table, field, key, permission}) => {
+  const f = dataSpaceChainFixture()
+  let denyPlanField = false
+  let deniedRows = 0
+  transport.request.mockImplementation(async (config: RequestConfig) => {
+    const response = await f.request(config)
+    if (config.url.includes('BatchTableOperate')) denyPlanField = true
+    if (!denyPlanField || !isRecord(config.data) || !Array.isArray(config.data['Table'])
+      || !isRecord(config.data['Table'][0]) || config.data['Table'][0]['Name'] !== table) return response
+    const result: unknown = response.Result
+    if (!isRecord(result) || !isRecord(result['data']) || !Array.isArray(result['data']['Items'])) return response
+    for (const row of result['data']['Items']) {
+      if (!isRecord(row) || row['rowid'] !== key || !isRecord(row['lingma_sys_params'])) continue
+      row['lingma_sys_params'][permission] = [field]
+      if (permission === 'h') delete row[field]
+      else row[field] = 'masked'
+      deniedRows++
+    }
+    return response
+  })
+  transport.scope.mockImplementation(f.readScope)
+  transport.workspace.mockImplementation(f.workspace)
+  transport.gateways.mockReturnValue({scenarioViews: f.fileGateway})
+  const session = await open(f.target)
+  session.stageInputParameters({expectedValue: '[]', value: [
+    {rowid: 'PARAM-1', Name: 'region', Description: '区域', IsBusParam: true},
+  ]})
+
+  await expect(session.saveInputParameters({expectedValue: '[]'})).resolves.toMatchObject([{Name: 'region'}])
+  expect(deniedRows).toBeGreaterThan(0)
+  expect(session.getInputParameterState().status).toBe('idle')
+  expect(session.getRuntimeDataSetPlanState().status).toBe('retry')
+  expect(f.planFileWrites).toHaveLength(0)
+  await expect(session.resumeRuntimeDataSetPlan()).rejects.toThrow(/原正式字段不可读/)
+
+  denyPlanField = false
+  await session.resumeRuntimeDataSetPlan()
+  expect(session.getRuntimeDataSetPlanState().status).toBe('idle')
+  expect(f.requests.filter(request => request.url.includes('BatchTableOperate'))).toHaveLength(1)
+  expect(f.planFileWrites).toHaveLength(1)
+  const carrier = DataSet.fromJson({scenarioId: f.target, tables: {}})
+  runtimes.push(carrier)
+  const assertCurrent = () => expect(f.readScope().headers['X-AppId']).toBe('CHAIN-APP')
+  const stored = await readRuntimeDataSetPlan({dataSet: carrier, scenarioId: f.target, assertCurrent})
+  expect(stored).toBe(f.planFileWrites[0])
+  const plan = parseRuntimeDataSetPlanFile(stored ?? '', f.target)
+  expect(plan.inputParams).toEqual([{rowid: 'PARAM-1', name: 'region', description: '区域', isBusParam: true}])
+  expect(plan.modelFields.find(row => row.dataModelId === 'ORDER-MODEL' && row.name === 'region')?.isOutput).toBe(true)
+  const consumer = await assembleLowcodeRuntimeDataSetPlan({projectId: 'CHAIN-APP', scenarioId: f.target, text: stored!, assertCurrent})
+  runtimes.push(consumer)
+  const orders = view(consumer, 'Orders')
+  expect((await orders.loadFromServer()).success).toBe(true)
+  expect(orders.rows[0]?.['region']).toBe('east')
+})
+
+it.each(['Base_DataModel', 'Base_DataModel_Relation'] as const)('defers the working Plan when its %s query is replaced during file preflight', async table => {
+  const f = dataSpaceChainFixture()
+  transport.request.mockImplementation(f.request)
+  transport.scope.mockImplementation(f.readScope)
+  transport.workspace.mockImplementation(f.workspace)
+  transport.gateways.mockReturnValue({scenarioViews: f.fileGateway})
+  const session = await open(f.target)
+  const source = view(session.metadataDataSet, table)
+  let replace = true
+  transport.gateways.mockReturnValue({scenarioViews: {
+    ...f.fileGateway,
+    readText: async (id: string) => {
+      if (replace && id === `${f.target}.dataset.json`) {
+        replace = false
+        expect((await source.requestRefresh()).success).toBe(true)
+      }
+      return f.fileGateway.readText(id)
+    },
+  }})
+  session.stageInputParameters({expectedValue: '[]', value: [
+    {rowid: 'PARAM-1', Name: 'region', Description: '区域', IsBusParam: true},
+  ]})
+
+  await expect(session.saveInputParameters({expectedValue: '[]'})).resolves.toMatchObject([{Name: 'region'}])
+  expect(replace).toBe(false)
+  expect(session.getRuntimeDataSetPlanState().status).toBe('retry')
+  expect(f.planFileWrites).toHaveLength(0)
+  await session.resumeRuntimeDataSetPlan()
+  expect(session.getRuntimeDataSetPlanState().status).toBe('idle')
+  expect(f.requests.filter(request => request.url.includes('BatchTableOperate'))).toHaveLength(1)
+  expect(f.planFileWrites).toHaveLength(1)
+})
+
 it.each(['plan read', 'dispatch preimage', 'write readback'] as const)('keeps Plan source and receipt separate during %s', async phase => {
   const f = dataSpaceChainFixture()
   const fileName = `${f.target}.dataset.json`

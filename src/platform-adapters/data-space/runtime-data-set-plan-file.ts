@@ -49,11 +49,38 @@ type RuntimeDataSetPlanFileInput=Readonly<{
   assertCurrent:()=>void
 }>
 
-function rows(view: DataView | undefined, label: string): ReadonlyArray<Readonly<Record<string, unknown>>> {
-  if (view?.requestState !== RequestState.Loaded || view.rows.length !== view.total) {
-    throw new Error(`RUNTIME_DATA_SET_PLAN_METADATA: ${label} 未由正式查询完整读取`)
+// 与 Plan 生成器使用的正式投影对应。新格式的关系从场景文件读取。
+const planMetadataFields = {
+  Base_DataSet: ['rowid', 'Name', 'description', 'Type', 'inputParams'],
+  Base_DataModel: [
+    'rowid', 'Name', 'description', 'Type', 'IsBusinessMain', 'IsBusiness', 'OutputType', 'Filter',
+    'parentField', 'hasChildField', 'selfType', 'topValue', 'cacheType', 'JoinType', 'ForeignKeyFields',
+    'JoinFilter', 'PId', 'addApi', 'updateApi', 'deleteApi',
+  ],
+  Base_DataModel_Field: ['rowid', 'dataModelId', 'Name', 'description', 'FieldType', 'IsOutput', 'AsName',
+    'OrderType', 'Order', 'Group', 'IsPKey'],
+  Base_DataModel_Relation: ['rowid', 'parentModId', 'childModId', 'depType', 'filter', 'cascadeDel', 'childTable', 'parentTable'],
+} as const
+type PlanMetadataTable = keyof typeof planMetadataFields
+
+function capturePlanMetadata(dataSet: DataSet, table: PlanMetadataTable) {
+  const view = dataSet.getView(table, 'default')
+  if (view?.requestState !== RequestState.Loaded || view.countReported === false || view.rows.length !== view.total) {
+    throw new Error(`RUNTIME_DATA_SET_PLAN_METADATA: ${table} 未由正式查询完整读取`)
   }
-  return view.rows
+  const assertResult = view.captureReadResult()
+  const fields = planMetadataFields[table]
+  const rowProofs = view.rows.map(row => {
+    if (table !== 'Base_DataModel_Field') return view.captureReadRow(row, fields)
+    const assertType = view.captureReadRow(row, ['type'])
+    const type = row['type']
+    if (typeof type === 'string' && type && type !== 'dataModel') return assertType
+    return view.captureReadRow(row, ['type', ...fields])
+  })
+  return {rows: view.rows, assertCurrent: () => {
+    assertResult()
+    rowProofs.forEach(assertRow => assertRow())
+  }}
 }
 
 function transport(input: RuntimeDataSetPlanFileInput, assertSourceCurrent?: () => void): FileResourceTransport {
@@ -109,23 +136,33 @@ function ensurePlanFileTable(dataSet: DataSet): DataSet {
   return dataSet
 }
 
-function planText(input: PublishRuntimeDataSetPlanInput): string {
+function preparePlanText(input: PublishRuntimeDataSetPlanInput) {
   const metadata = input.metadataDataSet
-  const space = rows(metadata.getView('Base_DataSet', 'default'), 'Base_DataSet')
-  if (space.length !== 1 || space[0]?.['rowid'] !== input.scenarioId) {
+  const space = capturePlanMetadata(metadata, 'Base_DataSet')
+  if (space.rows.length !== 1 || space.rows[0]?.['rowid'] !== input.scenarioId) {
     throw new Error('RUNTIME_DATA_SET_PLAN_METADATA: Base_DataSet 未唯一确认目标空间')
   }
+  const models = capturePlanMetadata(metadata, 'Base_DataModel')
+  const fields = capturePlanMetadata(metadata, 'Base_DataModel_Field')
+  const relations = Array.isArray(input.scenarioConfig['resourceRelations'])
+    ? undefined
+    : capturePlanMetadata(metadata, 'Base_DataModel_Relation')
   const text = buildRuntimeDataSetPlanText({
     scenarioId: input.scenarioId,
-    space: space[0],
-    models: rows(metadata.getView('Base_DataModel', 'default'), 'Base_DataModel'),
-    fields: rows(metadata.getView('Base_DataModel_Field', 'default'), 'Base_DataModel_Field'),
-    relations: rows(metadata.getView('Base_DataModel_Relation', 'default'), 'Base_DataModel_Relation'),
+    space: space.rows[0],
+    models: models.rows,
+    fields: fields.rows,
+    relations: relations?.rows ?? [],
     scenarioConfig: input.scenarioConfig,
     resourceTableNames: runtimePlanResourceTableNames(input.scenarioId),
   })
   parseRuntimeDataSetPlanFile(text, input.scenarioId)
-  return text
+  return {text, assertMetadataCurrent: () => {
+    space.assertCurrent()
+    models.assertCurrent()
+    fields.assertCurrent()
+    relations?.assertCurrent()
+  }}
 }
 
 type PlanFileViewOptions = Readonly<{readOnly?: boolean; viewId?: string; assertSourceCurrent?: () => void}>
@@ -193,16 +230,21 @@ export async function verifyRuntimeDataSetPlan(input: RuntimeDataSetPlanFileInpu
 export async function publishRuntimeDataSetPlan(input: PublishRuntimeDataSetPlanInput): Promise<void> {
   input.assertCurrent()
   input.assertSourceCurrent()
-  let text = planText(input)
+  const prepared = preparePlanText(input)
+  let text = prepared.text
+  const assertSourceCurrent = () => {
+    input.assertSourceCurrent()
+    prepared.assertMetadataCurrent()
+  }
   const dataSet=input.metadataDataSet
   const view = getPlanFileView({scenarioId: input.scenarioId, dataSet, assertCurrent: input.assertCurrent},
-    {assertSourceCurrent: input.assertSourceCurrent})
+    {assertSourceCurrent})
   try {
     if (view.hasUnconfirmedSave) throw new Error('RUNTIME_DATA_SET_PLAN_WRITE: 原提交仍未确认，须先核验')
     const queried = await view.requestRefresh()
     input.assertCurrent()
     if (!queried.success || view.refreshPending) throw queried.error ?? new Error('Runtime Dataset Plan 基线读取未完成')
-    input.assertSourceCurrent()
+    assertSourceCurrent()
     const row = view.currentRow
     if (!row) {
       await view.addRow({text})

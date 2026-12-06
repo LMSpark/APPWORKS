@@ -35,6 +35,7 @@ import {resolveSystemScenarioResource} from '@/registries/system-scenario-regist
 import {registerApiModelRules,type ApiModelRuleHost} from '../resources/integration/api-management/model-rules'
 import {createApprovalOptionsBindings} from '../resources/system/workflow/manage/flow-run-page/query/runtime-bindings'
 import {registerNavigationHostModelRules} from '../resources/system/navigation-host/model-rules'
+import {registerBlueprintNavigationModelRules} from '../resources/system/project-blueprint/model-rules'
 import {registerDimensionSourceModelRules} from '../resources/structured-config/dimension-source/model-rules'
 import {createDataRecoveryScenarioBindings} from '../resources/system/data-recovery/runtime-bindings'
 import {createLogicViewDesignExecutor, LOGIC_VIEW_DESIGN_RESOURCE_ID, LOGIC_VIEW_DESIGN_VIEW} from '../resources/structured-config/logic-view/design-ops'
@@ -474,6 +475,7 @@ export async function assembleLowcodeRuntimeDataSetPlan(input: Readonly<{
  try {
   registerApiModelRules(result.dataSet,{...(input.getPage?{getPage:input.getPage}:{}),assertCurrent:input.assertCurrent})
   registerNavigationHostModelRules(result.dataSet)
+  registerBlueprintNavigationModelRules(result.dataSet)
   registerDimensionSourceModelRules(result.dataSet)
   input.assertCurrent()
   if (modelBindingSha256 !== undefined) input.modelBinding?.capture?.(modelBindingSha256)

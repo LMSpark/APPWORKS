@@ -4,6 +4,7 @@
  * 边界：只经同一蓝图 DataView 新增并保存；共享状态经 BlueprintChildNodesHost 与未确认账本读写；未知回执只核验原新增，不创建第二条。
  */
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
+import {assertBlueprintNavigationTargetScope} from '@/platform-adapters/resources/system/project-blueprint/model-rules'
 import {childCreateFields, moduleChildFields, nextSiblingOrder} from './blueprint-child-node'
 import {assertExplicitCandidateId, unsupportedModuleOverride} from './blueprint-module-candidate'
 import {assertNewBlueprintBindingReadback, newBlueprintBindingId} from './blueprint-binding-catalog'
@@ -76,6 +77,7 @@ export class BlueprintWorkspaceChildNodes {
     }
     const validation=this.view.validator?.validateColumns(expected,new Set(Object.keys(expected)))
     if(validation&&!validation.valid)throw new Error(validation.errors[0]?.message??'蓝图子节点字段校验失败')
+    assertBlueprintNavigationTargetScope(expected['NavigationUrl'])
     return expected
   }
 

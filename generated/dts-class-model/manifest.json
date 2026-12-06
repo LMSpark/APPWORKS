@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1757,
+  "scannedFileCount": 1758,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -18974,6 +18974,19 @@
         "packageName": "app",
         "modulePath": "platform-adapters/resources/system/platform-auth/runtime-bindings",
         "jsdoc": "@module app:lowcode/resources/system/platform-auth/runtime-bindings\n职责：为登录公开场景绑定企业目录投影与登录、注册、注册租户、发送验证码命令。\n边界：只核本次配置的表键与资源身份，执行全部交给 PlatformAuthResource；不创建表、草稿或页面 owner。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/platform-adapters/resources/system/project-blueprint/model-rules.ts": {
+      "file": "files/src/platform-adapters/resources/system/project-blueprint/model-rules.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/system/project-blueprint/model-rules",
+        "sourcePath": "src/platform-adapters/resources/system/project-blueprint/model-rules.ts",
+        "sourceFile": "src/platform-adapters/resources/system/project-blueprint/model-rules.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/system/project-blueprint/model-rules",
+        "jsdoc": "@module app:lowcode/resources/system/project-blueprint/model-rules\n职责：应用蓝图的正式导航模型约束可提交的原生页面作用域。\n边界：只校验本次新增或改变的导航地址。个人授权、原请求回执和当前查询归原 DataView。",
         "jsdocSource": "leading-jsdoc",
         "symbols": []
       }

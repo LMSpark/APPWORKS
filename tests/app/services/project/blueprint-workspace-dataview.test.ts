@@ -174,6 +174,24 @@ it('settles a formally rejected publication pointer and preserves a later explic
 })
 
 describe('BlueprintWorkspaceDataView direct DataSet contract',()=>{
+  it('rejects a foreign-scope child before staging an entire blueprint batch', async () => {
+    const fixture = createFixture({allowChild: true, editableByRow: {'NAV-ROOT': ['SysId', 'prowid', 'name', 'NavigationUrl', 'FunOrderValue']}})
+    await fixture.owner.loadProjectTree()
+    const children = [
+      {nodeId: 'NEW-1', fields: {name: '有效节点', FunOrderValue: 0, NavigationUrl: 'cfg:child-tool'}},
+      {nodeId: 'NEW-2', fields: {name: '无效节点', FunOrderValue: 1, NavigationUrl: 'vue:/login'}},
+    ]
+    await expect(fixture.owner.addChildNodes('NAV-ROOT', children)).rejects.toThrow('蓝图导航地址不属于应用作用域')
+    expect(fixture.saveAttempts()).toBe(0)
+    expect(fixture.owner.dirty).toBe(false)
+    expect(fixture.owner.hasPendingBlueprintCommand).toBe(false)
+
+    await expect(fixture.owner.addChildNodes('NAV-ROOT', children.map(child => ({
+      ...child, fields: {...child.fields, NavigationUrl: 'cfg:child-tool'},
+    })))).resolves.toEqual(['NEW-1', 'NEW-2'])
+    expect(fixture.saveRequests).toHaveLength(1)
+  })
+
   it.each([null,'','  '])('does not accept an owner-prepared empty value in place of numeric zero (%s)',async value=>{
     const fixture=createFixture({allowChild:true,editableByRow:{'NAV-ROOT':['SysId','prowid','name','FunOrderValue']},preparedOverride:{FunOrderValue:value}})
     await fixture.owner.loadProjectTree()

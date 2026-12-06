@@ -9,6 +9,7 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import {lowcodeApi, lowcodeHttp} from '../lowcode-http'
 import {registerApiModelRules, type ApiModelRuleHost} from '../resources/integration/api-management/model-rules'
 import {registerNavigationHostModelRules} from '../resources/system/navigation-host/model-rules'
+import {registerBlueprintNavigationModelRules} from '../resources/system/project-blueprint/model-rules'
 import {registerDimensionSourceModelRules} from '../resources/structured-config/dimension-source/model-rules'
 import {LowcodeDataSpaceAssembler, resolveLowcodeCommandBinding, type LowcodeDataSpaceAssembly} from './lowcode-data-space-assembler'
 import {LowcodeModelRelationAdapter} from './lowcode-model-relation-adapter'
@@ -106,6 +107,7 @@ export async function loadScenarioDataSet(input: LoadScenarioDataSetInput): Prom
  try{
   registerApiModelRules(result.dataSet,{...(input.getPage?{getPage:input.getPage}:{}),...(input.assertCurrent?{assertCurrent:input.assertCurrent}:{})})
   registerNavigationHostModelRules(result.dataSet)
+  registerBlueprintNavigationModelRules(result.dataSet)
   registerDimensionSourceModelRules(result.dataSet)
   return result
  }

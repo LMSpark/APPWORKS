@@ -503,7 +503,7 @@ describe('lowcode page publication resolver', () => {
 
     it.each(['ready', 'maintenance'] as const)('native working Plan reads exactly one saved node in %s state', async status => {
       const projectId = 'APP-EXACT-NATIVE'
-      const routePath = '/native-page', target = `vue:${routePath}`
+      const routePath = '/features/integration/mp-open/ui/application-page', target = `vue:${routePath}`
       saveExecutionScope(projectId)
       mockRegisteredBlueprintMetadata()
       const authorize = vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({

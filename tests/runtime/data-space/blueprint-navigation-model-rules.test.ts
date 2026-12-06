@@ -1,0 +1,153 @@
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {buildRuntimeDataSetPlanText, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
+import blueprint from '../../../config/pages/application/project-blueprint/pagedata.json'
+import {createApiService, pagedata} from '../page/api-provider/api-provider.fixture'
+
+const api = createApiService()
+vi.mock('@/platform-adapters/lowcode-http', () => ({
+  get lowcodeHttp() {return api.state.http},
+  lowcodeApi: {
+    readRequestScope: () => api.service.readRequestScope(),
+    dataSpace: {get design() {return api.service}, get runtime() {return api.state.runtime}},
+  },
+  lowcodeDesignFileUpload: {},
+}))
+
+const {loadScenarioDataSet} = await import('@/platform-adapters/data-space/lowcode-scenario-data-set')
+const {assembleLowcodeRuntimeDataSetPlan} = await import('@/platform-adapters/data-space/lowcode-data-space-runtime')
+const model = 'Base_NavigationInfo', scenarioId = blueprint.scenarioId
+const {modelBinding, columns} = blueprint.tables.Base_NavigationInfo
+const fields = ['rowid', 'SysId', 'prowid', 'FunName', 'NavigationUrl', 'VersionId']
+const defaultView = {autoLoad: false, commitMode: 'staged' as const, queryConfig: {fields}}
+const scenarioConfig = {scenarioId, tables: {[model]: {modelBinding, columns, views: {default: defaultView}}}}
+const scopeError = '蓝图导航地址不属于应用作用域'
+const appPage = 'vue:/features/data-platform/data-set-management/ui/data-set-list-page'
+const first = 'NODE-1', second = 'NODE-2'
+const foreignTargets = [
+  'vue:/login',
+  'vue:/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page',
+  'vue:/features/organization/organization-structure/ui/organization-structure-page?source=blueprint',
+]
+const dataSets: DataSet[] = []
+
+beforeEach(() => {
+  pagedata[scenarioId] = JSON.stringify(scenarioConfig)
+  api.reset({[model]: [
+    {rowid: first, SysId: 'APP', prowid: 'ROOT', FunName: '原节点', NavigationUrl: '', VersionId: ''},
+    {rowid: second, SysId: 'APP', prowid: 'ROOT', FunName: '另一节点', NavigationUrl: appPage, VersionId: ''},
+  ]})
+})
+
+afterEach(() => {
+  for (const dataSet of dataSets.splice(0)) dataSet.destroy()
+  delete pagedata[scenarioId]
+})
+
+async function openBlueprint(options: Readonly<{named?: boolean; plan?: boolean}> = {}): Promise<DataView> {
+  const configuration = pagedata[scenarioId]!
+  const dataSet = options.plan
+    ? await assembleLowcodeRuntimeDataSetPlan({projectId: 'APP', scenarioId, assertCurrent: () => undefined,
+      text: buildRuntimeDataSetPlanText({
+        scenarioId, space: {rowid: scenarioId, Name: '项目蓝图', Type: '数据源'},
+        models: [{rowid: modelBinding.modelId, Name: model, MetaName: model, DbId: 'DB', Type: '数据库表', PrimaryKeyFields: 'rowid'}],
+        fields: fields.map(name => ({rowid: `${modelBinding.modelId}-${name}`, dataModelId: modelBinding.modelId, type: 'dataModel', Name: name,
+          FieldType: 'string', IsOutput: 1, IsPKey: name === 'rowid' ? 1 : 0})),
+        relations: [], scenarioConfig: {scenarioId, tables: {[model]: {modelBinding, views: {default: {autoLoad: false}}}}},
+      }),
+    })
+    : (await loadScenarioDataSet({scenarioId, config: new ScenarioViewConfig(scenarioId, configuration)})).dataSet
+  dataSets.push(dataSet)
+  const original = dataSet.getView(model)
+  if (!original) throw Error('Missing blueprint view')
+  const view = options.named ? original.createQueryView('namedEditor') : original
+  view.commitMode = 'staged'
+  view.queryContext = {projectId: 'APP'}
+  await view.refresh()
+  expect(view.rows).toHaveLength(2)
+  return view
+}
+
+function save(view: DataView, ids?: readonly (string | number)[]) {
+  return view.getDataSet()?.saveChanges({views: [{tableName: view.tableName, viewId: view.viewId, ...(ids ? {ids: [...ids]} : {})}]})
+}
+
+describe('formal blueprint navigation address save rule', () => {
+  it.each(foreignTargets)('preserves the edit and rejects a registered page from another scope (%s)', async target => {
+    const view = await openBlueprint()
+    view.updateEditingValue(first, 'NavigationUrl', target)
+    await expect(save(view)).rejects.toThrow(scopeError)
+    expect(view.getEditingRow(first)?.['NavigationUrl']).toBe(target)
+    expect(api.state.http.saves).toHaveLength(0)
+  })
+
+  it('rejects a staged target in a separately named view before the batch writes another valid row', async () => {
+    const view = await openBlueprint({named: true})
+    view.updateEditingValue(first, 'NavigationUrl', foreignTargets[1])
+    view.updateEditingValue(second, 'FunName', '同批有效编辑')
+    expect((await view.applyEditingRows([first])).success).toBe(true)
+    await expect(save(view, [first, second])).rejects.toThrow(scopeError)
+    expect(view.getEditingRow(first)?.['NavigationUrl']).toBe(foreignTargets[1])
+    expect(view.getEditingRow(second)?.['FunName']).toBe('同批有效编辑')
+    expect(api.state.http.saves).toHaveLength(0)
+  })
+
+  it('rejects a new formal node with a foreign-scope target', async () => {
+    const view = await openBlueprint()
+    const row = await view.addRow({SysId: 'APP', prowid: 'ROOT', FunName: '新节点', NavigationUrl: foreignTargets[2]})
+    const id = view.getPkKey(row)
+    if (id === undefined) throw Error('Missing new row key')
+    await expect(save(view, [id])).rejects.toThrow(scopeError)
+    expect(api.state.http.saves).toHaveLength(0)
+    expect(view.dirtyTracking.isPendingCreate(id)).toBe(true)
+  })
+
+  it('binds the same rule when assembling a DataSet Plan', async () => {
+    const view = await openBlueprint({plan: true})
+    view.updateEditingValue(first, 'NavigationUrl', foreignTargets[1])
+    await expect(save(view)).rejects.toThrow(scopeError)
+    expect(api.state.http.saves).toHaveLength(0)
+  })
+
+  it('saves an unrelated change on a historical node without touching its old target', async () => {
+    api.state.http.records[model]![0]!['NavigationUrl'] = foreignTargets[1]
+    const view = await openBlueprint()
+    view.updateEditingValue(first, 'VersionId', 'r=1;s=1;t=1')
+    await expect(save(view, [first])).resolves.toMatchObject({success: true})
+    expect(api.state.http.saves[0]?.changed).toEqual([{rowid: first, VersionId: 'r=1;s=1;t=1'}])
+    const reopened = await openBlueprint()
+    expect(reopened.rows.find(row => row['rowid'] === first)).toMatchObject({
+      NavigationUrl: foreignTargets[1], VersionId: 'r=1;s=1;t=1',
+    })
+  })
+
+  it('keeps navigation optional when creating a structural node', async () => {
+    const view = await openBlueprint()
+    const row = await view.addRow({SysId: 'APP', prowid: 'ROOT', FunName: '新模块'})
+    const id = view.getPkKey(row)
+    if (id === undefined) throw Error('Missing new module key')
+    await expect(save(view, [id])).resolves.toMatchObject({success: true})
+    expect(api.state.http.saves[0]?.added).toMatchObject([{SysId: 'APP', prowid: 'ROOT', FunName: '新模块'}])
+  })
+
+  it('only verifies the original save after the confirmed workspace loses a receipt', async () => {
+    const view = await openBlueprint()
+    view.updateEditingValue(first, 'NavigationUrl', appPage)
+    api.state.http.failAfterWrite = true
+    await expect(save(view, [first])).rejects.toThrow('SPARK_SAVE_UNCONFIRMED')
+    expect(view.hasUnconfirmedSave).toBe(true)
+    expect(api.state.http.saves).toHaveLength(1)
+    await expect(save(view, [first])).resolves.toMatchObject({success: true})
+    expect(view.hasUnconfirmedSave).toBe(false)
+    expect(api.state.http.saves).toHaveLength(1)
+  })
+
+  it.each([appPage, 'cfg:tool', ''])('saves and reopens valid application navigation (%s)', async target => {
+    const view = await openBlueprint()
+    const id = target === appPage ? first : second
+    view.updateEditingValue(id, 'NavigationUrl', target)
+    await expect(save(view, [id])).resolves.toMatchObject({success: true})
+    const reopened = await openBlueprint()
+    expect(reopened.rows.find(row => row['rowid'] === id)?.['NavigationUrl']).toBe(target)
+  })
+})

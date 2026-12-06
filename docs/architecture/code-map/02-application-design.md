@@ -14,7 +14,7 @@
 | `src/platform-adapters/page-delivery/page-tool-file-operations.ts` | 读文本、列文件名、创建、补偿、删除和保留共享的工具文件 |
 | `src/platform-adapters/page-delivery/page-tool-publication.ts` | 生成并解析 v1 与 dataset 两套发布 manifest。`PageToolPublication` 把指针放在 `Storage`；指针仍是 `pending` 时不能当成已确认的发布 |
 | `packages/spark-project-model/src/scenario/scenario-definition-resource.ts` | 场景 `pagedata` 的文件 owner：`executeQuery`、`save`、`hasUnconfirmedSave` |
-| `src/platform-adapters/project/blueprint-workspace-dataview.ts` | `BlueprintWorkspaceDataView` 持有 `Base_NavigationInfo` 的 DataView |
+| `src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts` | `BlueprintWorkspaceDataView` 持有 `Base_NavigationInfo` 的 DataView |
 | `src/views/features/application/application-function-management/ui/blueprint-state/useDevState.ts` | 持有目录场景的 `PageRuntime` 和 `DataSet`，组合蓝图、页面文件和两套 AI |
 | `src/platform-adapters/data-space/view-design/lowcode-data-space-view-design.ts` | `LowcodeDataSpaceDesignSession` |
 | `src/views/features/data-platform/data-set-management/design/ui/data-set-design-page.vue` | 设计页。页面脚本里有两处直接调用 `metadataDataSet.saveChanges`（约第 519、869 行），也调用会话的 `saveMetadata` 和 `saveInputParameters` |
@@ -23,13 +23,13 @@
 
 ## 蓝图工作区
 
-`useDevState()` 把这些调用放在同一个组合里：owner bundle 与 `loadBlueprintWorkspaceDataView`、蓝图树的加载和移动、场景版本的列出、预览、创建和恢复、`savePageToolFile` 与 `savePendingPageFiles`、`verifyUnconfirmedBlueprintWrites`、`restorePageToolVersion`、`loadNavigationDictionaryOptions`，以及两套 `createAiRunAdapter`（页面设计、项目策划）。模块级 `blueprintOwnerBundles` 以工作区为外层键、以 `devSystemOwnerKey(activeEditScope)` 为内层键保存 owner bundle 及其租约。返回值包含 `blueprintWorkspaceDataView` 和 `blueprintPageRuntime`。
+`useDevState()` 把这些调用放在同一个组合里：owner bundle 与 `loadBlueprintWorkspaceDataView`、蓝图树的加载和移动、场景版本的列出、预览、创建和恢复、`savePageToolFile` 与 `savePendingPageFiles`、`verifyUnconfirmedBlueprintWrites`、`restorePageToolVersion`、`loadNavigationDictionaryOptions`，以及两套 `createAiRunAdapter`（页面设计、项目策划）。蓝图工作区签发器按工作区和编辑作用域登记 owner 租约。工作区主类、树装配、节点命令及相关数据读取同在 `blueprint-workspace/`。返回值包含 `blueprintWorkspaceDataView` 和 `blueprintPageRuntime`。
 
 打开工作区 DataView 时，先读 `X-AppId`。同一 scope 指纹、同一执行项目、且没有活动租约时，复用已停放的 bundle。否则获取目录场景、数据空间目录、字典编辑器和延迟选项场景上的 runtime，再 `new BlueprintWorkspaceDataView(dataSet, projectKey, assertCurrent)`。
 
-外部会话的 `save()` 按这个顺序执行：若有待删除的已挂载页面，完成删除后直接返回；若有待续办的页面绑定创建，续办后直接返回；否则依次 `savePendingPageFiles`（有待存或待核验页面文件视图时）、`session.save()`（有改动时），最后刷新蓝图树投影。释放工作区 DataView 时，若仍有未完成项，bundle 留在 `blueprintOwnerBundles` 里停放；否则解绑页面文件视图、删除 bundle 并释放蓝图与会话。
+外部会话的 `save()` 按这个顺序执行：若有待删除的已挂载页面，完成删除后直接返回；若有待续办的页面绑定创建，续办后直接返回；否则依次 `savePendingPageFiles`（有待存或待核验页面文件视图时）、`session.save()`（有改动时），最后刷新蓝图树投影。释放工作区 DataView 时，若仍有未完成项，在蓝图工作区登记中停放租约；否则解绑页面文件视图、删除 bundle 并释放蓝图与会话。
 
-`BlueprintWorkspaceDataView` 只编辑导航模型，不保存页面文件。构造时拒绝：空 `projectId`、场景不是应用目录、缺少表或 `default` 视图、`modelName` 不是 `Base_NavigationInfo`、`modelId` 为空、查询输出缺少 `rowid` 或 `SysId`。然后把 `commitMode` 设为 `staged`，`autoLoad` 设为 false，并收窄 `queryConfig`（已知蓝图字段、`allPages: false`、`maxRows: 50000`、`autoQuery: false`）。
+`BlueprintWorkspaceDataView` 只编辑导航模型。页面文件层经原文件 DataView 定位目标，消费租约的当前持有者与当次操作代次。构造时拒绝：空 `projectId`、场景不是应用目录、缺少表或 `default` 视图、`modelName` 不是 `Base_NavigationInfo`、`modelId` 为空、查询输出缺少 `rowid` 或 `SysId`。然后把 `commitMode` 设为 `staged`，`autoLoad` 设为 false，并收窄 `queryConfig`（已知蓝图字段、`allPages: false`、`maxRows: 50000`、`autoQuery: false`）。
 
 方法按用途分开：
 

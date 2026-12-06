@@ -11,7 +11,7 @@ import { APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath } from '@/platform
 import { DataSet, type DataRow } from '@spark-appworks/spark-data'
 import { loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/lowcode-data-space-runtime'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY, LowcodeApiError } from '@/platform-adapters/api'
-import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
+import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import { PageRuntime, ProjectWorkspace, type ProjectBlueprintRecord } from '@spark-appworks/spark-project-model'
 import { createLowcodeProjectGateways } from '@/platform-adapters/project/project-gateways'
 import { createPageToolFilesIo } from '@/platform-adapters/page-delivery/file-transport'

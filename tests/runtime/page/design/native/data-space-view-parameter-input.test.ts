@@ -24,7 +24,7 @@ vi.mock('@/platform-adapters/lowcode-http', async importOriginal => {
     readRequestScope: () => ({token: 'PAGE-TEST', headers: {'X-AppId': 'APP'}}),
   })}
 })
-vi.mock('@/platform-adapters/project/blueprint-workspace-dataview', () => ({isBlueprintViewAttachedToRuntime: () => true, BlueprintWorkspaceDataView: class {
+vi.mock('@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview', () => ({isBlueprintViewAttachedToRuntime: () => true, BlueprintWorkspaceDataView: class {
   view: DataView
   constructor(dataSet: DataSet) {this.view = dataSet.getView('Base_NavigationInfo', 'default')!}
   async loadProjectTree() {return {nodeId: 'ROOT', parentNodeId: '', projectId: 'APP', kind: 'module', capability: {name: 'App'}, source: {}, children: []}}

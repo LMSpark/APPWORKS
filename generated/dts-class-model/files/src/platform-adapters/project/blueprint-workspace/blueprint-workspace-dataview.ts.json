@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 3,
   "module": {
-    "name": "app:platform-adapters/project/blueprint-workspace-dataview",
-    "sourcePath": "src/platform-adapters/project/blueprint-workspace-dataview.ts",
-    "sourceFile": "src/platform-adapters/project/blueprint-workspace-dataview.ts",
+    "name": "app:platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview",
+    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
+    "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
     "packageName": "app",
-    "modulePath": "platform-adapters/project/blueprint-workspace-dataview",
-    "jsdoc": "@module app:lowcode/project/blueprint-workspace-dataview\n职责：通过当前项目的蓝图 DataView 统一查询、编辑覆盖、取消和 DataSet 保存，并提供同源树投影。\n蓝图 DataView owner 租约只由本类签发。\n边界：项目蓝图绑定正式 Base_NavigationInfo；不复制业务草稿。页面运行时不进入本类主体。\n字段读写只依据当前 DataView 查询结果，不将仓内只读资源解释为数据库权限。\n树读取、叶子删除与移动、模块新增、子节点新增、批量新增与保存回读分别由 `blueprint-workspace/` 下的协作者承担；\n本类持有共享状态（代次、选中节点、树已加载标记、未确认账本），协作者只经具名宿主读取，并各自独占本簇私有状态。",
+    "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview",
+    "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-workspace-dataview\n职责：通过当前项目的蓝图 DataView 统一查询、编辑覆盖、取消和 DataSet 保存，并提供同源树投影。\n蓝图 DataView owner 租约只由本类签发。\n边界：项目蓝图绑定正式 Base_NavigationInfo；不复制业务草稿。页面运行时不进入本类主体。\n字段读写只依据当前 DataView 查询结果，不将仓内只读资源解释为数据库权限。\n树读取、叶子删除与移动、模块新增、子节点新增、批量新增与保存回读分别由本目录的协作者承担；\n本类持有共享状态（代次、选中节点、树已加载标记、未确认账本），协作者只经具名宿主读取，并各自独占本簇私有状态。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "BlueprintWorkspaceDataView"
@@ -20,10 +20,10 @@
       "title": "BlueprintWorkspaceDataView",
       "properties": {
         "dataSet": {
-          "$ref": "../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "view": {
-          "$ref": "../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "projectId": {
           "type": "string"
@@ -41,7 +41,7 @@
           "type": "string"
         },
         "row": {
-          "$ref": "../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
+          "$ref": "../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
         },
         "dataSpaceBinding": {
           "type": "object",
@@ -90,7 +90,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             "projectId": {
               "type": "string"
@@ -106,7 +106,7 @@
           "type": "object",
           "properties": {
             "dataSet": {
-              "$ref": "../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             "projectId": {
               "type": "string"
@@ -139,7 +139,7 @@
           "type": "object",
           "properties": {
             "workspace": {
-              "$ref": "../../../packages/spark-project-model/src/project/project-workspace.ts.json#/$defs/ProjectWorkspace"
+              "$ref": "../../../../packages/spark-project-model/src/project/project-workspace.ts.json#/$defs/ProjectWorkspace"
             },
             "key": {
               "type": "string"
@@ -206,32 +206,6 @@
         "method.captureOwnerLeaseOperation.return": {
           "type": "object",
           "title": "() => void"
-        },
-        "method.ownerLeasePageFileScope.params": {
-          "type": "object",
-          "properties": {
-            "lease": {
-              "$ref": "blueprint-owner-lease.ts.json#/$defs/BlueprintOwnerLease"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.ownerLeasePageFileScope.return": {
-          "type": "object",
-          "properties": {
-            "assertCurrent": {
-              "type": "object",
-              "title": "() => void"
-            },
-            "captureOperationScope": {
-              "type": "object",
-              "title": "() => () => void"
-            }
-          },
-          "required": [
-            "assertCurrent"
-          ],
-          "additionalProperties": false
         },
         "method.rebindScope.params": {
           "type": "object",
@@ -339,7 +313,7 @@
           "type": "object",
           "properties": {
             "command": {
-              "$ref": "blueprint-workspace/blueprint-workspace-leaf-commands.ts.json#/$defs/BlueprintLeafDeleteCommand"
+              "$ref": "blueprint-workspace-leaf-commands.ts.json#/$defs/BlueprintLeafDeleteCommand"
             }
           },
           "additionalProperties": false
@@ -677,7 +651,7 @@
           "additionalProperties": false
         },
         "method.treeProjection.return": {
-          "$ref": "../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/ProjectBlueprintTreeData"
+          "$ref": "../../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/ProjectBlueprintTreeData"
         },
         "method.childCreateActionState.params": {
           "type": "object",
@@ -784,7 +758,7 @@
           "type": "object",
           "properties": {
             "progress": {
-              "$ref": "blueprint-workspace/blueprint-workspace-save.ts.json#/$defs/SelectedNodeSaveProgress"
+              "$ref": "blueprint-workspace-save.ts.json#/$defs/SelectedNodeSaveProgress"
             }
           },
           "additionalProperties": false
@@ -822,7 +796,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-06T16:25:30.612Z",
   "models": {
     "BlueprintWorkspaceDataView": {
       "name": "BlueprintWorkspaceDataView",
@@ -983,7 +957,7 @@
               "type": {
                 "type": "reference",
                 "name": "BlueprintWorkspaceDataView",
-                "sourcePath": "src/platform-adapters/project/blueprint-workspace-dataview.ts"
+                "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts"
               }
             },
             {
@@ -1009,7 +983,8 @@
                 "type": "optional",
                 "elementType": {
                   "type": "reference",
-                  "name": "BlueprintOwnerLease"
+                  "name": "BlueprintOwnerLease",
+                  "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-owner-lease.ts"
                 }
               }
             },
@@ -1021,13 +996,15 @@
                   "name": "input",
                   "type": {
                     "type": "reference",
-                    "name": "AcquireBlueprintOwnerLeaseInput"
+                    "name": "AcquireBlueprintOwnerLeaseInput",
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-owner-lease.ts"
                   }
                 }
               ],
               "type": {
                 "type": "reference",
-                "name": "BlueprintOwnerLease"
+                "name": "BlueprintOwnerLease",
+                "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-owner-lease.ts"
               }
             },
             {
@@ -1038,7 +1015,8 @@
                   "name": "input",
                   "type": {
                     "type": "reference",
-                    "name": "ResumeBlueprintOwnerLeaseInput"
+                    "name": "ResumeBlueprintOwnerLeaseInput",
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-owner-lease.ts"
                   }
                 }
               ],
@@ -1055,7 +1033,8 @@
                   "name": "lease",
                   "type": {
                     "type": "reference",
-                    "name": "BlueprintOwnerLease"
+                    "name": "BlueprintOwnerLease",
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-owner-lease.ts"
                   }
                 }
               ],
@@ -1072,7 +1051,8 @@
                   "name": "lease",
                   "type": {
                     "type": "reference",
-                    "name": "BlueprintOwnerLease"
+                    "name": "BlueprintOwnerLease",
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-owner-lease.ts"
                   }
                 }
               ],
@@ -1089,7 +1069,8 @@
                   "name": "lease",
                   "type": {
                     "type": "reference",
-                    "name": "BlueprintOwnerLease"
+                    "name": "BlueprintOwnerLease",
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-owner-lease.ts"
                   }
                 }
               ],
@@ -1106,29 +1087,6 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "ownerLeasePageFileScope",
-              "jsdoc": "页面文件绑定使用的当前性核验，跟随租约持有者而不是绑定时的工作区实例。",
-              "parameters": [
-                {
-                  "name": "lease",
-                  "type": {
-                    "type": "reference",
-                    "name": "BlueprintOwnerLease"
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "Readonly",
-                "typeArguments": [
-                  {
-                    "type": "unknown",
-                    "name": "{\n        assertCurrent: () => void;\n        captureOperationScope?: () => () => void;\n    }"
-                  }
-                ]
               }
             },
             {
@@ -1322,7 +1280,8 @@
                   "name": "command",
                   "type": {
                     "type": "reference",
-                    "name": "BlueprintLeafDeleteCommand"
+                    "name": "BlueprintLeafDeleteCommand",
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-leaf-commands.ts"
                   }
                 }
               ],
@@ -1420,7 +1379,8 @@
                   "name": "options",
                   "type": {
                     "type": "reference",
-                    "name": "BlueprintLeafMoveBatchOptions"
+                    "name": "BlueprintLeafMoveBatchOptions",
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-leaf-move.ts"
                   }
                 }
               ],
@@ -1529,7 +1489,8 @@
                   "name": "proof",
                   "type": {
                     "type": "reference",
-                    "name": "BlueprintModuleCreateCandidate"
+                    "name": "BlueprintModuleCreateCandidate",
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-module-candidate.ts"
                   }
                 }
               ],
@@ -1874,7 +1835,8 @@
               "parameters": [],
               "type": {
                 "type": "reference",
-                "name": "BlueprintNodeFormData"
+                "name": "BlueprintNodeFormData",
+                "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-node-form.ts"
               }
             },
             {
@@ -1885,7 +1847,8 @@
                   "name": "next",
                   "type": {
                     "type": "reference",
-                    "name": "BlueprintNodeFormData"
+                    "name": "BlueprintNodeFormData",
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-node-form.ts"
                   }
                 }
               ],
@@ -1912,7 +1875,8 @@
                   "name": "next",
                   "type": {
                     "type": "reference",
-                    "name": "BlueprintNodeFormData"
+                    "name": "BlueprintNodeFormData",
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-node-form.ts"
                   }
                 }
               ],
@@ -2159,7 +2123,8 @@
                   "name": "progress",
                   "type": {
                     "type": "reference",
-                    "name": "SelectedNodeSaveProgress"
+                    "name": "SelectedNodeSaveProgress",
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts"
                   },
                   "flags": {
                     "isOptional": true

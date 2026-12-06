@@ -131,7 +131,7 @@
           "type": "object",
           "properties": {
             "next": {
-              "$ref": "../blueprint-node-form.ts.json#/$defs/BlueprintNodeFormData"
+              "$ref": "blueprint-node-form.ts.json#/$defs/BlueprintNodeFormData"
             }
           },
           "additionalProperties": false
@@ -146,7 +146,7 @@
             "nodes": {
               "type": "array",
               "items": {
-                "$ref": "../blueprint-node-form.ts.json#/$defs/BlueprintNodeFormData"
+                "$ref": "blueprint-node-form.ts.json#/$defs/BlueprintNodeFormData"
               }
             }
           },
@@ -162,7 +162,7 @@
             "prepared": {
               "type": "array",
               "items": {
-                "$ref": "../blueprint-node-form.ts.json#/$defs/BlueprintNodeDataBatchItem"
+                "$ref": "blueprint-node-form.ts.json#/$defs/BlueprintNodeDataBatchItem"
               }
             }
           },
@@ -200,7 +200,7 @@
             "requestedChildren": {
               "type": "array",
               "items": {
-                "$ref": "../blueprint-child-node.ts.json#/$defs/BlueprintChildNodeCreateAtParent"
+                "$ref": "blueprint-child-node.ts.json#/$defs/BlueprintChildNodeCreateAtParent"
               }
             }
           },
@@ -216,13 +216,13 @@
             "requestedChildren": {
               "type": "array",
               "items": {
-                "$ref": "../blueprint-child-node.ts.json#/$defs/BlueprintChildNodeCreateAtParent"
+                "$ref": "blueprint-child-node.ts.json#/$defs/BlueprintChildNodeCreateAtParent"
               }
             },
             "updates": {
               "type": "array",
               "items": {
-                "$ref": "../blueprint-node-form.ts.json#/$defs/BlueprintNodeFormData"
+                "$ref": "blueprint-node-form.ts.json#/$defs/BlueprintNodeFormData"
               }
             },
             "beforeStage": {
@@ -248,7 +248,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T06:38:25.198Z",
+  "generatedAt": "2026-12-06T16:25:30.613Z",
   "models": {
     "BlueprintChildBatchHost": {
       "name": "BlueprintChildBatchHost",
@@ -470,7 +470,8 @@
                   "name": "next",
                   "type": {
                     "type": "reference",
-                    "name": "BlueprintNodeFormData"
+                    "name": "BlueprintNodeFormData",
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-node-form.ts"
                   }
                 }
               ],
@@ -553,7 +554,8 @@
               "name": "ledger",
               "type": {
                 "type": "reference",
-                "name": "BlueprintUnconfirmedLedger"
+                "name": "BlueprintUnconfirmedLedger",
+                "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger.ts"
               }
             }
           ]

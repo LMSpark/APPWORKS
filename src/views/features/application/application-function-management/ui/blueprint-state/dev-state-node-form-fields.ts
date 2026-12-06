@@ -1,4 +1,4 @@
-import type { BlueprintNodeFormData } from '@/platform-adapters/project/blueprint-node-form'
+import type { BlueprintNodeFormData } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 
 export const NODE_FORM_GROUP_FIELDS: Record<string, readonly string[]> = {
   capability: ['name', 'memo', 'funCode', 'personCharge', 'status'],

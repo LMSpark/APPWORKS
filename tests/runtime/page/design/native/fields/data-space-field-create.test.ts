@@ -19,7 +19,7 @@ vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime', async () =>
     scenarioId, tables: {Base_NavigationInfo: {columns: [{name: 'rowid', type: 'string', isPrimaryKey: true}], views: {default: {}}}},
   }))}
 })
-vi.mock('@/platform-adapters/project/blueprint-workspace-dataview', () => ({BlueprintWorkspaceDataView: class {
+vi.mock('@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview', () => ({BlueprintWorkspaceDataView: class {
   view: unknown
   constructor(dataSet: {getView: (table: string, view: string) => unknown}) {this.view = dataSet.getView('Base_NavigationInfo', 'default')}
   async loadProjectTree() {return {nodeId: 'ROOT', parentNodeId: '', projectId: 'APP', kind: 'module', capability: {name: 'App'}, source: {}, children: []}}

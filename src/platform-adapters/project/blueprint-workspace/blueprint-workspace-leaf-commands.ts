@@ -5,9 +5,9 @@
  */
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import type {ProjectBlueprintTreeData} from '@spark-appworks/spark-project-model'
-import {assertLeafMoveReadback, planMoveWrites, prepareLeafMoveBatch, resolveRelativeMove, type BlueprintLeafMoveBatchOptions} from '@/platform-adapters/project/blueprint-leaf-move'
-import type {BlueprintWorkspaceHost} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-host'
-import type {BlueprintUnconfirmedLedger} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger'
+import {assertLeafMoveReadback, planMoveWrites, prepareLeafMoveBatch, resolveRelativeMove, type BlueprintLeafMoveBatchOptions} from './blueprint-leaf-move'
+import type {BlueprintWorkspaceHost} from './blueprint-workspace-host'
+import type {BlueprintUnconfirmedLedger} from './blueprint-workspace-ledger'
 
 /** Exact tree target and a final upstream precondition before a fresh local deletion is staged. */
 export type BlueprintLeafDeleteCommand=Readonly<{

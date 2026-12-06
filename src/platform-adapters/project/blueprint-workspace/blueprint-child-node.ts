@@ -1,5 +1,5 @@
 /**
- * @module app:lowcode/project/blueprint-child-node
+ * @module app:lowcode/project/blueprint-workspace/blueprint-child-node
  * 职责：准备蓝图子节点的正式字段和模块默认内容。
  * 边界：不写 DataView，不判断父行权限。
  */

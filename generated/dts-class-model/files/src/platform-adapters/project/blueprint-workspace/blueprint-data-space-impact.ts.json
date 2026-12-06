@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 3,
   "module": {
-    "name": "app:platform-adapters/project/blueprint-data-space-impact",
-    "sourcePath": "src/platform-adapters/project/blueprint-data-space-impact.ts",
-    "sourceFile": "src/platform-adapters/project/blueprint-data-space-impact.ts",
+    "name": "app:platform-adapters/project/blueprint-workspace/blueprint-data-space-impact",
+    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-data-space-impact.ts",
+    "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-data-space-impact.ts",
     "packageName": "app",
-    "modulePath": "platform-adapters/project/blueprint-data-space-impact",
-    "jsdoc": "@module app:lowcode/project/blueprint-data-space-impact\n职责：从已装载的蓝图行准备数据空间影响范围。\n边界：不持有 DataView，不查询。祖先补读和字段可见性由调用方传入。",
+    "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-data-space-impact",
+    "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-data-space-impact\n职责：从已装载的蓝图行准备数据空间影响范围。\n边界：不持有 DataView，不查询。祖先补读和字段可见性由调用方传入。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "BlueprintDataSpaceImpact"
@@ -37,7 +37,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-02T13:28:56.769Z",
+  "generatedAt": "2026-12-06T16:25:30.608Z",
   "models": {
     "BlueprintDataSpaceImpact": {
       "name": "BlueprintDataSpaceImpact",

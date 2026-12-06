@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 3,
   "module": {
-    "name": "app:platform-adapters/project/blueprint-owner-lease",
-    "sourcePath": "src/platform-adapters/project/blueprint-owner-lease.ts",
-    "sourceFile": "src/platform-adapters/project/blueprint-owner-lease.ts",
+    "name": "app:platform-adapters/project/blueprint-workspace/blueprint-owner-lease",
+    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-owner-lease.ts",
+    "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-owner-lease.ts",
     "packageName": "app",
-    "modulePath": "platform-adapters/project/blueprint-owner-lease",
-    "jsdoc": "@module app:lowcode/project/blueprint-owner-lease\n职责：按工作区与 scope key 签发蓝图 DataView owner 租约，代次只在这里递增。\n边界：不持有 Vue 状态，不查询或保存业务数据。调用方传入认证作用域与项目身份核验。\n另一认证上下文不能续接；已被其他工作区接管则失败。",
+    "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-owner-lease",
+    "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-owner-lease\n职责：按工作区与 scope key 签发蓝图 DataView owner 租约，代次只在这里递增。\n边界：不持有 Vue 状态，不查询或保存业务数据。调用方传入认证作用域与项目身份核验。\n另一认证上下文不能续接；已被其他工作区接管则失败。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "BlueprintOwnerLease",
@@ -34,7 +34,7 @@
           "type": "string"
         },
         "workspace": {
-          "$ref": "../../../packages/spark-project-model/src/project/project-workspace.ts.json#/$defs/ProjectWorkspace"
+          "$ref": "../../../../packages/spark-project-model/src/project/project-workspace.ts.json#/$defs/ProjectWorkspace"
         },
         "scopeFingerprint": {
           "type": "string"
@@ -46,10 +46,10 @@
           "type": "number"
         },
         "runtime": {
-          "$ref": "../../../packages/spark-project-model/src/page/runtime-page.ts.json#/$defs/PageRuntime"
+          "$ref": "../../../../packages/spark-project-model/src/page/runtime-page.ts.json#/$defs/PageRuntime"
         },
         "session": {
-          "$ref": "../../../packages/spark-app/src/router/native-page-runtime-session.ts.json#/$defs/NativePageRuntimeSession"
+          "$ref": "../../../../packages/spark-app/src/router/native-page-runtime-session.ts.json#/$defs/NativePageRuntimeSession"
         },
         "blueprint": {
           "$ref": "blueprint-workspace-dataview.ts.json#/$defs/BlueprintWorkspaceDataView"
@@ -76,7 +76,7 @@
                   "type": "string"
                 },
                 "workspace": {
-                  "$ref": "../../../packages/spark-project-model/src/project/project-workspace.ts.json#/$defs/ProjectWorkspace"
+                  "$ref": "../../../../packages/spark-project-model/src/project/project-workspace.ts.json#/$defs/ProjectWorkspace"
                 },
                 "scopeFingerprint": {
                   "type": "string"
@@ -88,10 +88,10 @@
                   "type": "number"
                 },
                 "runtime": {
-                  "$ref": "../../../packages/spark-project-model/src/page/runtime-page.ts.json#/$defs/PageRuntime"
+                  "$ref": "../../../../packages/spark-project-model/src/page/runtime-page.ts.json#/$defs/PageRuntime"
                 },
                 "session": {
-                  "$ref": "../../../packages/spark-app/src/router/native-page-runtime-session.ts.json#/$defs/NativePageRuntimeSession"
+                  "$ref": "../../../../packages/spark-app/src/router/native-page-runtime-session.ts.json#/$defs/NativePageRuntimeSession"
                 },
                 "blueprint": {
                   "$ref": "blueprint-workspace-dataview.ts.json#/$defs/BlueprintWorkspaceDataView"
@@ -128,7 +128,7 @@
           "type": "string"
         },
         "workspace": {
-          "$ref": "../../../packages/spark-project-model/src/project/project-workspace.ts.json#/$defs/ProjectWorkspace"
+          "$ref": "../../../../packages/spark-project-model/src/project/project-workspace.ts.json#/$defs/ProjectWorkspace"
         },
         "scopeFingerprint": {
           "type": "string"
@@ -137,10 +137,10 @@
           "type": "string"
         },
         "runtime": {
-          "$ref": "../../../packages/spark-project-model/src/page/runtime-page.ts.json#/$defs/PageRuntime"
+          "$ref": "../../../../packages/spark-project-model/src/page/runtime-page.ts.json#/$defs/PageRuntime"
         },
         "session": {
-          "$ref": "../../../packages/spark-app/src/router/native-page-runtime-session.ts.json#/$defs/NativePageRuntimeSession"
+          "$ref": "../../../../packages/spark-app/src/router/native-page-runtime-session.ts.json#/$defs/NativePageRuntimeSession"
         },
         "blueprint": {
           "$ref": "blueprint-workspace-dataview.ts.json#/$defs/BlueprintWorkspaceDataView"
@@ -221,7 +221,7 @@
           "type": "object",
           "properties": {
             "workspace": {
-              "$ref": "../../../packages/spark-project-model/src/project/project-workspace.ts.json#/$defs/ProjectWorkspace"
+              "$ref": "../../../../packages/spark-project-model/src/project/project-workspace.ts.json#/$defs/ProjectWorkspace"
             },
             "key": {
               "type": "string"
@@ -288,23 +288,11 @@
         "method.captureOperation.return": {
           "type": "object",
           "title": "() => void"
-        },
-        "method.pageFileScope.params": {
-          "type": "object",
-          "properties": {
-            "lease": {
-              "$ref": "#/$defs/BlueprintOwnerLease"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.pageFileScope.return": {
-          "$ref": "../page-delivery/page-tool-file-dataview.ts.json#/$defs/PageToolFileBindingScope"
         }
       }
     }
   },
-  "generatedAt": "2026-12-05T22:42:32.001Z",
+  "generatedAt": "2026-12-06T16:25:30.611Z",
   "models": {
     "BlueprintOwnerLease": {
       "name": "BlueprintOwnerLease",
@@ -560,7 +548,7 @@
                 "elementType": {
                   "type": "reference",
                   "name": "BlueprintOwnerLease",
-                  "sourcePath": "src/platform-adapters/project/blueprint-owner-lease.ts"
+                  "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-owner-lease.ts"
                 }
               }
             },
@@ -572,14 +560,14 @@
                   "type": {
                     "type": "reference",
                     "name": "AcquireBlueprintOwnerLeaseInput",
-                    "sourcePath": "src/platform-adapters/project/blueprint-owner-lease.ts"
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-owner-lease.ts"
                   }
                 }
               ],
               "type": {
                 "type": "reference",
                 "name": "BlueprintOwnerLease",
-                "sourcePath": "src/platform-adapters/project/blueprint-owner-lease.ts"
+                "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-owner-lease.ts"
               }
             },
             {
@@ -591,7 +579,7 @@
                   "type": {
                     "type": "reference",
                     "name": "ResumeBlueprintOwnerLeaseInput",
-                    "sourcePath": "src/platform-adapters/project/blueprint-owner-lease.ts"
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-owner-lease.ts"
                   }
                 }
               ],
@@ -609,7 +597,7 @@
                   "type": {
                     "type": "reference",
                     "name": "BlueprintOwnerLease",
-                    "sourcePath": "src/platform-adapters/project/blueprint-owner-lease.ts"
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-owner-lease.ts"
                   }
                 }
               ],
@@ -626,7 +614,7 @@
                   "type": {
                     "type": "reference",
                     "name": "BlueprintOwnerLease",
-                    "sourcePath": "src/platform-adapters/project/blueprint-owner-lease.ts"
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-owner-lease.ts"
                   }
                 }
               ],
@@ -643,7 +631,7 @@
                   "type": {
                     "type": "reference",
                     "name": "BlueprintOwnerLease",
-                    "sourcePath": "src/platform-adapters/project/blueprint-owner-lease.ts"
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-owner-lease.ts"
                   }
                 }
               ],
@@ -660,23 +648,6 @@
                     }
                   ]
                 }
-              }
-            },
-            {
-              "name": "pageFileScope",
-              "parameters": [
-                {
-                  "name": "lease",
-                  "type": {
-                    "type": "reference",
-                    "name": "BlueprintOwnerLease",
-                    "sourcePath": "src/platform-adapters/project/blueprint-owner-lease.ts"
-                  }
-                }
-              ],
-              "type": {
-                "type": "reference",
-                "name": "PageToolFileBindingScope"
               }
             }
           ]

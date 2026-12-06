@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 3,
   "module": {
-    "name": "app:platform-adapters/project/blueprint-node-form",
-    "sourcePath": "src/platform-adapters/project/blueprint-node-form.ts",
-    "sourceFile": "src/platform-adapters/project/blueprint-node-form.ts",
+    "name": "app:platform-adapters/project/blueprint-workspace/blueprint-node-form",
+    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-node-form.ts",
+    "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-node-form.ts",
     "packageName": "app",
-    "modulePath": "platform-adapters/project/blueprint-node-form",
-    "jsdoc": "@module app:lowcode/project/blueprint-node-form\n职责：把正式蓝图行投影成节点表单，并算出相对当前行的 wire 差异。\n边界：不写 DataView。字段是否可读、可写由调用方在写入前复核。",
+    "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-node-form",
+    "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-node-form\n职责：把正式蓝图行投影成节点表单，并算出相对当前行的 wire 差异。\n边界：不写 DataView。字段是否可读、可写由调用方在写入前复核。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "BlueprintNodeFormData",
@@ -47,12 +47,12 @@
           ]
         },
         "source": {
-          "$ref": "../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/BlueprintSource"
+          "$ref": "../../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/BlueprintSource"
         },
         "children": {
           "type": "array",
           "items": {
-            "$ref": "../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/ProjectBlueprintTreeNodeData"
+            "$ref": "../../../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts.json#/$defs/ProjectBlueprintTreeNodeData"
           }
         },
         "capability": {
@@ -114,7 +114,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-02T13:28:56.789Z",
+  "generatedAt": "2026-12-06T16:25:30.610Z",
   "models": {
     "OptionalFormFields": {
       "name": "OptionalFormFields",

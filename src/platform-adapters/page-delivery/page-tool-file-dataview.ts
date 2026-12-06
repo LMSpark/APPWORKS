@@ -6,8 +6,8 @@
 import {bindFileDirectoryQueryAdapter, createFileResourceAdapterExecutor, getOrCreateFileResourceView, type DataSet, type DataView, type FileResourceTarget, type FileResourceTransport} from '@spark-appworks/spark-data'
 import {PageTool, ProjectToolResource, pageToolPublicationVersionKey, parsePageToolPublicationVersions,
   type PageToolFileName, type ProjectWorkspace} from '@spark-appworks/spark-project-model'
-import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
-import type { BlueprintOwnerLease } from '@/platform-adapters/project/blueprint-owner-lease'
+import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
+import type { BlueprintOwnerLease } from '@/platform-adapters/project/blueprint-workspace/blueprint-owner-lease'
 import {createPageToolFilesIo} from '@/platform-adapters/page-delivery/file-transport'
 import {FileMutationNotDispatchedError, hasFileMutationMayHaveApplied, isFileMutationUnconfirmed, markFileMutationMayHaveApplied} from '@/platform-adapters/api/design/file-mutation-state'
 import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-file-identity'
@@ -154,6 +154,14 @@ function requireBlueprintFileOwner(
   return { lease, blueprint }
 }
 
+/** 长期文件绑定按操作捕获当前租约代次，保留停放后由新持有者继续读取的能力。 */
+function pageFileBindingScope(lease: BlueprintOwnerLease): PageToolFileBindingScope {
+  return {
+    assertCurrent: () => BlueprintWorkspaceDataView.assertHeld(lease),
+    captureOperationScope: () => BlueprintWorkspaceDataView.captureOwnerLeaseOperation(lease),
+  }
+}
+
 /** 按当前蓝图 owner 打开一个工作文件 DataView。owner 与 DataView 不是同一条时失败。 */
 export function openBlueprintPageFileView(input: Readonly<{
   lease: BlueprintOwnerLease | undefined
@@ -168,7 +176,7 @@ export function openBlueprintPageFileView(input: Readonly<{
     pageId: input.pageId,
     fileName: input.fileName,
     workspace: owner.lease.workspace,
-    ...BlueprintWorkspaceDataView.ownerLeasePageFileScope(owner.lease),
+    ...pageFileBindingScope(owner.lease),
   })
 }
 
@@ -205,7 +213,7 @@ export function blueprintPageFileOperationScope(input: Readonly<{
     appId: owner.blueprint.projectId,
     pageId: input.pageId,
     assertCurrent: BlueprintWorkspaceDataView.captureOwnerLeaseOperation(owner.lease),
-    viewScope: BlueprintWorkspaceDataView.ownerLeasePageFileScope(owner.lease),
+    viewScope: pageFileBindingScope(owner.lease),
   }
 }
 

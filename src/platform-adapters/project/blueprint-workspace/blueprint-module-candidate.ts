@@ -1,5 +1,5 @@
 /**
- * @module app:lowcode/project/blueprint-module-candidate
+ * @module app:lowcode/project/blueprint-workspace/blueprint-module-candidate
  * 职责：核对模块候选身份和允许覆盖的内容字段，并准备根模块新增字段。
  * 边界：不写 DataView，不分配与现有行冲突的身份。
  */

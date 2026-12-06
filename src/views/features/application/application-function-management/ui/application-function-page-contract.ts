@@ -4,7 +4,7 @@
  * 边界：不发请求、不写 DataView；只读取 owner 的 DataView 编辑状态。AI 草案必须先经本模块严格校验，未通过不得写入。
  * AI用途：生成或修改蓝图 AI/原型流程时，以本模块的字段集合、取值范围和提示词为唯一协议来源。
  */
-import type {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace-dataview'
+import type {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 
 /** 一条经严格校验的 AI 蓝图节点草案（树下一级节点或当前节点表单回填）。 */
 export type BlueprintAiDraft = Readonly<{

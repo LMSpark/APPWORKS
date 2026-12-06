@@ -286,7 +286,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T06:38:25.198Z",
+  "generatedAt": "2026-12-06T16:25:30.614Z",
   "models": {
     "BlueprintChildNodesHost": {
       "name": "BlueprintChildNodesHost",
@@ -640,7 +640,8 @@
               "name": "ledger",
               "type": {
                 "type": "reference",
-                "name": "BlueprintUnconfirmedLedger"
+                "name": "BlueprintUnconfirmedLedger",
+                "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger.ts"
               }
             }
           ]

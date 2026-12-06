@@ -8,9 +8,9 @@ import {
   isProjectPlanningDocumentFile,
   uploadProjectPlanningAttachment,
 } from '@/services/project-planning/project-planning-attachments'
-import type { BlueprintOwnerLease } from '@/platform-adapters/project/blueprint-owner-lease'
+import type { BlueprintOwnerLease } from '@/platform-adapters/project/blueprint-workspace/blueprint-owner-lease'
 import type { BlueprintOwnerSession } from '@/services/project/blueprint-owner-session'
-import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
+import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import type { DataView } from '@spark-appworks/spark-data'
 import type * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
 import type { StatusMessage } from './dev-state-shared'

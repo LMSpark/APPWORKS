@@ -8,7 +8,7 @@ import { createDevStateWithConfigPages, isolateAppProjectWorkspaceForTest } from
 import { DataSet, type DataRow } from '@spark-appworks/spark-data'
 import { PageRuntime, ProjectWorkspace, ScenarioDefinitionResource } from '@spark-appworks/spark-project-model'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY as SCENARIO } from '@/platform-adapters/api'
-import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
+import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import { lowcodeApi } from '@/platform-adapters/lowcode-http'
 import { Request, type RequestConfig } from '@spark-appworks/spark-utils'
 import metadataScenario from '../../../config/pages/data-platform/data-space-design/pagedata.json'

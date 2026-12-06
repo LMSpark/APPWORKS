@@ -3,7 +3,7 @@
  * 职责：记住当前工作区持有的蓝图 owner 租约、代次和 scope 令牌。
  * 边界：不导入 Vue，不签发租约，不查询或保存业务数据。认证上下文由调用方读入。
  */
-import type { BlueprintOwnerLease } from '@/platform-adapters/project/blueprint-owner-lease'
+import type { BlueprintOwnerLease } from '@/platform-adapters/project/blueprint-workspace/blueprint-owner-lease'
 
 const NOT_HELD = '蓝图 DataView owner 当前未被同项目工作区持有'
 const AUTH_SCOPE_MOVED = '蓝图 owner 认证请求作用域已变化'

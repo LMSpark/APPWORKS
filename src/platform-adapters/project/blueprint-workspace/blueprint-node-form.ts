@@ -1,5 +1,5 @@
 /**
- * @module app:lowcode/project/blueprint-node-form
+ * @module app:lowcode/project/blueprint-workspace/blueprint-node-form
  * 职责：把正式蓝图行投影成节点表单，并算出相对当前行的 wire 差异。
  * 边界：不写 DataView。字段是否可读、可写由调用方在写入前复核。
  */

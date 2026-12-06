@@ -1,5 +1,5 @@
 /**
- * @module app:lowcode/project/blueprint-data-space-impact
+ * @module app:lowcode/project/blueprint-workspace/blueprint-data-space-impact
  * 职责：从已装载的蓝图行准备数据空间影响范围。
  * 边界：不持有 DataView，不查询。祖先补读和字段可见性由调用方传入。
  */

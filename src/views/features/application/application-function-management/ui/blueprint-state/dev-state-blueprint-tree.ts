@@ -1,6 +1,6 @@
 import type * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
-import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
+import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import type { ExternalDataViewSession } from './dev-state-shared'
 
 export type DevStateBlueprintTreeContext = Readonly<{

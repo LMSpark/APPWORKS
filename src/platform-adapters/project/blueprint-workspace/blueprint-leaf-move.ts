@@ -1,5 +1,5 @@
 /**
- * @module app:lowcode/project/blueprint-leaf-move
+ * @module app:lowcode/project/blueprint-workspace/blueprint-leaf-move
  * 职责：从正式树行和显式命令准备叶子移动、相对落点和纯 move/reorder 批次的写入字段。
  * 边界：不写 DataView。权限、暂存和回执由调用方执行。
  */

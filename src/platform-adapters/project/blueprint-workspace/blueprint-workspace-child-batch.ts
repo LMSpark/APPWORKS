@@ -5,14 +5,14 @@
  * unknown 只核验原提交且不自动重发，not-applied 仅在原快照与权限未变时重放同一批，blocked 不放行任何重放。
  */
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
-import {assertNewBlueprintBindingReadback, newBlueprintBindingId} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
-import type {BlueprintChildNodeCreateAtParent} from '@/platform-adapters/project/blueprint-child-node'
-import type {BlueprintNodeDataBatchItem, BlueprintNodeFormData} from '@/platform-adapters/project/blueprint-node-form'
-import type {PendingChildCreateBatch} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt'
-import type {BlueprintWorkspaceHost} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-host'
-import type {BlueprintUnconfirmedLedger} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger'
-import {assertBlueprintBatchSaveCounts} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-receipt'
-import {sameWireValue} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-shared'
+import {assertNewBlueprintBindingReadback, newBlueprintBindingId} from './blueprint-binding-catalog'
+import type {BlueprintChildNodeCreateAtParent} from './blueprint-child-node'
+import type {BlueprintNodeDataBatchItem, BlueprintNodeFormData} from './blueprint-node-form'
+import type {PendingChildCreateBatch} from './blueprint-workspace-child-receipt'
+import type {BlueprintWorkspaceHost} from './blueprint-workspace-host'
+import type {BlueprintUnconfirmedLedger} from './blueprint-workspace-ledger'
+import {assertBlueprintBatchSaveCounts} from './blueprint-workspace-receipt'
+import {sameWireValue} from './blueprint-workspace-shared'
 
 /** 批量协作者的宿主：单节点预检、已有节点更新暂存与树重读仍经主类及其他协作者调用，保证覆盖与间谍有效。 */
 export type BlueprintChildBatchHost = BlueprintWorkspaceHost & Readonly<{

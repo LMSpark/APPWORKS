@@ -3,7 +3,7 @@
  * 职责：声明子节点新增的未确认回执状态与批量新增/更新原命令的冻结快照形状。
  * 边界：只有类型，不持有状态；状态本身分别由单节点与批量协作者独占。
  */
-import type {BlueprintChildNodeCreateAtParent} from '@/platform-adapters/project/blueprint-child-node'
+import type {BlueprintChildNodeCreateAtParent} from './blueprint-child-node'
 
 /** 单个子节点新增的回执阶段：待派发结果、结果未知、已被服务接纳。 */
 export type BlueprintChildReceiptState='pending'|'unknown'|'accepted'|undefined

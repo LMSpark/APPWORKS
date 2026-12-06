@@ -7,10 +7,10 @@ import type {DataView} from '@spark-appworks/spark-data'
 import {
   assertExplicitCandidateId, captureModuleCandidate as freezeModuleCandidate, rootModuleFields, sameModuleCandidate, unsupportedModuleOverride,
   type BlueprintModuleCreateCandidate,
-} from '@/platform-adapters/project/blueprint-module-candidate'
-import type {BlueprintWorkspaceHost} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-host'
-import type {BlueprintUnconfirmedLedger} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger'
-import {isBlueprintRootParent, sameWireValue} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-shared'
+} from './blueprint-module-candidate'
+import type {BlueprintWorkspaceHost} from './blueprint-workspace-host'
+import type {BlueprintUnconfirmedLedger} from './blueprint-workspace-ledger'
+import {isBlueprintRootParent, sameWireValue} from './blueprint-workspace-shared'
 
 /** 模块新增协作者的宿主：保存、刷新与公开命令仍经主类调用，保证覆盖与间谍有效。 */
 export type BlueprintModuleCreationHost = BlueprintWorkspaceHost & Readonly<{

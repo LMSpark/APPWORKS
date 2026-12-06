@@ -12,7 +12,7 @@ import { submitBlueprintDocument } from '@/platform-adapters/resources/applicati
 import { readDataSpaceDesignModels } from '@/platform-adapters/resources/data-space/design/read-formal-models'
 import { AiDataEntryHost } from '@/platform-adapters/resources/shared/ai-data-entry-host'
 import { hasDimensionLedgerRecords } from '@/platform-adapters/resources/structured-config/dimension-source/ledger-guard'
-import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
+import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import { BLUEPRINT_APPLICATION_MEMBER_SCENARIO_ID, BLUEPRINT_DIMENSION_LEDGER_SCENARIO_ID, BLUEPRINT_NODE_STATUS_SCENARIO_ID, useDevState } from './blueprint-state/useDevState'
 import { blueprintEditingFields as editingFields } from './application-function-page-contract'
 import { useApplicationFunctionAi } from './use-application-function-ai'

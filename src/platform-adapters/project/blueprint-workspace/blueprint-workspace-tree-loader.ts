@@ -5,11 +5,11 @@
  */
 import {DataViewFilter, type DataRow, type DataViewFilterTree} from '@spark-appworks/spark-data'
 import type {ProjectBlueprintRecord, ProjectBlueprintTreeData} from '@spark-appworks/spark-project-model'
-import {ancestorNodePath, boundImpactNodeIds, freezeImpactRecords, type BlueprintDataSpaceImpact} from '@/platform-adapters/project/blueprint-data-space-impact'
-import type {BlueprintWorkspaceHost} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-host'
+import {ancestorNodePath, boundImpactNodeIds, freezeImpactRecords, type BlueprintDataSpaceImpact} from './blueprint-data-space-impact'
+import type {BlueprintWorkspaceHost} from './blueprint-workspace-host'
 import {
   BLUEPRINT_WORKSPACE_LAZY_PARENT_BATCH, BLUEPRINT_WORKSPACE_MAX_DEPTH, BLUEPRINT_WORKSPACE_MAX_ROWS, isBlueprintRootParent,
-} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-shared'
+} from './blueprint-workspace-shared'
 
 /** 树读取协作者的宿主：在通用宿主之外需要主类的树行投影。 */
 export type BlueprintWorkspaceTreeHost = BlueprintWorkspaceHost & Readonly<{

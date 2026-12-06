@@ -188,7 +188,7 @@
           "type": "object",
           "properties": {
             "proof": {
-              "$ref": "../blueprint-module-candidate.ts.json#/$defs/BlueprintModuleCreateCandidate"
+              "$ref": "blueprint-module-candidate.ts.json#/$defs/BlueprintModuleCreateCandidate"
             }
           },
           "additionalProperties": false
@@ -217,7 +217,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "generatedAt": "2026-12-06T16:25:30.616Z",
   "models": {
     "BlueprintModuleCreationHost": {
       "name": "BlueprintModuleCreationHost",
@@ -501,7 +501,8 @@
               "name": "ledger",
               "type": {
                 "type": "reference",
-                "name": "BlueprintUnconfirmedLedger"
+                "name": "BlueprintUnconfirmedLedger",
+                "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger.ts"
               }
             }
           ]
@@ -603,7 +604,8 @@
                   "name": "proof",
                   "type": {
                     "type": "reference",
-                    "name": "BlueprintModuleCreateCandidate"
+                    "name": "BlueprintModuleCreateCandidate",
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-module-candidate.ts"
                   }
                 }
               ],

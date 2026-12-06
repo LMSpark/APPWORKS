@@ -11,7 +11,7 @@ import {LOWCODE_APPLICATION_CATALOG_FORM_KEY, LowcodeDesignFileUpload} from '@/p
 import {FieldText, sanitizeRichTextHtml} from '@spark-appworks/spark-component'
 import {BLUEPRINT_AI_REJECTED} from '@/views/features/application/application-function-management/ui/application-function-page-contract'
 import {BLUEPRINT_DATA_SPACE_CATALOG_KEY} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
-import {BlueprintWorkspaceDataView, type BlueprintModuleCreateCandidate} from '@/platform-adapters/project/blueprint-workspace-dataview'
+import {BlueprintWorkspaceDataView, type BlueprintModuleCreateCandidate} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import * as BlueprintDocument from '@/platform-adapters/resources/application/project-blueprint-document'

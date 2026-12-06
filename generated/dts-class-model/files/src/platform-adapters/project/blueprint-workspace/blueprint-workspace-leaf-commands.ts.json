@@ -261,7 +261,7 @@
           "type": "object",
           "properties": {
             "options": {
-              "$ref": "../blueprint-leaf-move.ts.json#/$defs/BlueprintLeafMoveBatchOptions"
+              "$ref": "blueprint-leaf-move.ts.json#/$defs/BlueprintLeafMoveBatchOptions"
             }
           },
           "additionalProperties": false
@@ -273,7 +273,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "generatedAt": "2026-12-06T16:25:30.615Z",
   "models": {
     "BlueprintLeafDeleteCommand": {
       "name": "BlueprintLeafDeleteCommand",
@@ -538,7 +538,8 @@
               "name": "ledger",
               "type": {
                 "type": "reference",
-                "name": "BlueprintUnconfirmedLedger"
+                "name": "BlueprintUnconfirmedLedger",
+                "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger.ts"
               }
             }
           ]
@@ -666,7 +667,8 @@
                   "name": "options",
                   "type": {
                     "type": "reference",
-                    "name": "BlueprintLeafMoveBatchOptions"
+                    "name": "BlueprintLeafMoveBatchOptions",
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-leaf-move.ts"
                   }
                 }
               ],

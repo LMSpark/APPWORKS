@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 3,
   "module": {
-    "name": "app:platform-adapters/project/blueprint-module-candidate",
-    "sourcePath": "src/platform-adapters/project/blueprint-module-candidate.ts",
-    "sourceFile": "src/platform-adapters/project/blueprint-module-candidate.ts",
+    "name": "app:platform-adapters/project/blueprint-workspace/blueprint-module-candidate",
+    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-module-candidate.ts",
+    "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-module-candidate.ts",
     "packageName": "app",
-    "modulePath": "platform-adapters/project/blueprint-module-candidate",
-    "jsdoc": "@module app:lowcode/project/blueprint-module-candidate\n职责：核对模块候选身份和允许覆盖的内容字段，并准备根模块新增字段。\n边界：不写 DataView，不分配与现有行冲突的身份。",
+    "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-module-candidate",
+    "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-module-candidate\n职责：核对模块候选身份和允许覆盖的内容字段，并准备根模块新增字段。\n边界：不写 DataView，不分配与现有行冲突的身份。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "BlueprintModuleCreateCandidate"
@@ -44,7 +44,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-02T13:28:56.785Z",
+  "generatedAt": "2026-12-06T16:25:30.609Z",
   "models": {
     "BlueprintModuleCreateCandidate": {
       "name": "BlueprintModuleCreateCandidate",

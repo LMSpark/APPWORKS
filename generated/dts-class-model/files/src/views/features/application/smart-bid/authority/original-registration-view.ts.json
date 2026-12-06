@@ -7,7 +7,7 @@
     "sourceFile": "src/views/features/application/smart-bid/authority/original-registration-view.ts",
     "packageName": "app",
     "modulePath": "views/features/application/smart-bid/authority/original-registration-view",
-    "jsdoc": "@module app:views/features/application/smart-bid/authority/original-registration-view\n职责：按固定请求从授权登记命名视图捕获可读原行。",
+    "jsdoc": "@module app:views/features/application/smart-bid/authority/original-registration-view\n职责：按固定请求从正式登记命名视图捕获可读原行。\n边界：原视图只按本次业务键查询，结果权限由正式 DataView 提供。\nAI用途：回查原请求或读取精确业务指针时，用此入口区分授权空结果与查询范围失效。",
     "jsdocSource": "leading-jsdoc",
     "symbols": []
   },
@@ -54,24 +54,18 @@
         },
         "viewName": {
           "type": "string"
+        },
+        "scopeError": {
+          "type": "string"
         }
       },
-      "additionalProperties": false,
-      "$defs": {
-        "method.assertQueryScope.params": {
-          "type": "object",
-          "properties": {
-            "view": {
-              "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.assertQueryScope.return": true
-      }
+      "required": [
+        "model"
+      ],
+      "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T14:41:34.644Z",
+  "generatedAt": "2026-12-06T22:42:28.457Z",
   "models": {
     "RegistrationViewHost": {
       "name": "RegistrationViewHost",
@@ -114,14 +108,14 @@
     },
     "RegistrationViewTarget": {
       "name": "RegistrationViewTarget",
-      "jsdoc": "业务可校验命名视图的原查询条件，仍由 DataView 查询和验证正式结果。",
+      "jsdoc": "业务可沿现有错误合同呈现查询范围失效。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    model: string;\n    viewName?: string;\n    assertQueryScope?: (view: DataView) => void;\n}>",
+        "declarationTypeText": "Readonly<{\n    model: string;\n    viewName?: string;\n    scopeError?: string;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    model: string;\n    viewName?: string;\n    assertQueryScope?: (view: DataView) => void;\n}>",
+            "typeText": "Readonly<{\n    model: string;\n    viewName?: string;\n    scopeError?: string;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -136,24 +130,11 @@
               "name": "viewName",
               "readable": true,
               "writable": false
-            }
-          ],
-          "methods": [
+            },
             {
-              "name": "assertQueryScope",
-              "parameters": [
-                {
-                  "name": "view",
-                  "type": {
-                    "type": "reference",
-                    "name": "DataView"
-                  }
-                }
-              ],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
+              "name": "scopeError",
+              "readable": true,
+              "writable": false
             }
           ]
         }

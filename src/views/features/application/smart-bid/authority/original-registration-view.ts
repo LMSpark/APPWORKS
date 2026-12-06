@@ -1,17 +1,19 @@
 /**
  * @module app:views/features/application/smart-bid/authority/original-registration-view
- * 职责：按固定请求从授权登记命名视图捕获可读原行。
+ * 职责：按固定请求从正式登记命名视图捕获可读原行。
+ * 边界：原视图只按本次业务键查询，结果权限由正式 DataView 提供。
+ * AI用途：回查原请求或读取精确业务指针时，用此入口区分授权空结果与查询范围失效。
  */
-import {buildDataViewKey,RequestState,type DataView,type ViewMetadata} from '@spark-appworks/spark-data'
+import {buildDataViewKey,RequestState,type DataView,type DataViewFilterTree,type ViewMetadata} from '@spark-appworks/spark-data'
+import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
-import {hasContentScopeCondition} from '../authoring/model/content-revision-reader'
 
 type RegistrationViewHost=Readonly<{
  scenarioId:string;runtime:{resolveView:(key:string)=>DataView|undefined};assertCurrent:()=>void
 }>
-/** 业务可校验命名视图的原查询条件，仍由 DataView 查询和验证正式结果。 */
+/** 业务可沿现有错误合同呈现查询范围失效。 */
 type RegistrationViewTarget=Readonly<{
- model:string;viewName?:string;assertQueryScope?:(view:DataView)=>void
+ model:string;viewName?:string;scopeError?:string
 }>
 const error='ORIGINAL_REGISTRATION_VIEW_REQUIRED'
 
@@ -29,31 +31,45 @@ export function assertRegistrationViewRefreshable(view:DataView,message:string):
  if(view.refreshPending||view.mutating||view.requestState===RequestState.Preparing||view.requestState===RequestState.Loading)throw Error(message)
 }
 
+function assertOriginalScope(view:DataView,fields:readonly string[],scopeError:string):void{
+ const pending=new Set(fields)
+ const matches=(node:DataViewFilterTree):boolean=>{
+  if('logic' in node)return node.logic==='and'&&node.filters.every(matches)
+  if(!fields.includes(node.field)||node.operator!=='eq'||!isRecord(node.value)||
+   node.value['Type']!=='GetInputParam'||node.value['ParamName']!==node.field)return false
+  pending.delete(node.field)
+  return true
+ }
+ const scope=view.scopeFilter
+ if(!fields.length||!scope||!matches(scope)||pending.size!==0||view.filterExpression!==undefined||
+  view.queryConfig.parentResult!==undefined||view.dataSet?.getParentCascades(view.tableName,view.viewId).length)
+  throw Error(scopeError)
+}
+
 /** 取同请求唯一原行、保留空查询证明，由业务读取器确认状态和可读字段。 */
 export async function readOriginalRegistrationView(host:RegistrationViewHost,target:RegistrationViewTarget,
  request:Readonly<Record<string,string>>){
  const {scenarioId,runtime}=host
- const {model,viewName='originalRegistration'}=target
+ const {model,viewName='originalRegistration',scopeError=error}=target
  host.assertCurrent()
  if(!identity(scenarioId))throw Error(error)
  const filters=Object.entries(request),fields=Object.keys(request)
  const key=buildDataViewKey(model,viewName,scenarioId),view=runtime.resolveView(key)
  const valid=()=>view?.dataTable?.modelBinding?.modelName===model&&view.commitMode==='staged'&&
-  view.queryConfig.autoQuery===false&&(view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&
-  fields.every(field=>hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName:field}))
+  view.queryConfig.autoQuery===false&&(view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')
  if(!view||!valid()||view.hasEditingChanges())throw Error(error)
  assertRegistrationViewRefreshable(view,error)
- target.assertQueryScope?.(view)
+ assertOriginalScope(view,fields,scopeError)
  view.queryContext={...view.queryContext,...request}
  const assertScope=()=>{
   host.assertCurrent()
   if(runtime.resolveView(key)!==view||!valid()||view.hasEditingChanges()||
    filters.some(([field,value])=>view.queryContext[field]!==value))throw Error(error)
-  target.assertQueryScope?.(view)
+  assertOriginalScope(view,fields,scopeError)
  }
  assertScope()
  const refreshed=await view.requestRefresh({defer:false})
- if(refreshed.refreshStatus!=='read'||view.loadingError)throw Error(error)
+ if(!refreshed.success||refreshed.refreshStatus!=='read'||view.loadingError)throw Error(error)
  assertScope()
  if(view.countReported!==true||view.nextPageAvailable===true||view.rows.length>1||view.total!==view.rows.length)
   throw Error(error)

@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**F／SmartBid · 原请求回查按正式查询范围取结果。** 委托、资源、原问题登记、复验及配置记录的共用读取器校验完整业务键集合，拒绝额外的常驻过滤、临时过滤、级联或父结果来源。查询参数通知前后、回包与原结果消费共用同一检查。Page15 的两个结果入口和 Page19 的指针回查打通同一读取校验，合法空结果保持各原业务语义。 [实施与验收](../artifacts/.responsibility-layout-implementation/f-smart-bid-exact-original-reads-release/stage-log.md)
+
 **C／第 17 包 · CRM 当前可见任职按原范围核整页。** 客户权限、客户移交与外勤签到各沿原场景的 Base_User_DJ 读取，复用人力资源项目的分页条数、任职键和人员可读范围校验。任职页失败时保留业务详情与其他已证引用，重试同一页及范围。新详情从第一页读取，完整零行仍为合法结果。 [实施与验收](../artifacts/.responsibility-layout-implementation/c-crm-appointment-pagination-release/stage-log.md)
 
 **C／第 17 包 · 原机构详情读取直接下级。** 人力资源项目按原机构行键确认可读编号，经同一正式部门模型核当前人可见编号唯一后，按 Prowid 精确分页读取直接下级。直属下级、适用岗位和任职登记复用关系查询校验，各持独立命名视图。拒绝根占位、歧义、父字段不可读及已切换详情的迟到结果。工程、正式入口及隔离样本证据见本批记录。 [实施与验收](../artifacts/.responsibility-layout-implementation/c-hr-direct-reports-release/stage-log.md)

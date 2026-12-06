@@ -22333,7 +22333,7 @@
         "sourceFile": "src/views/features/application/smart-bid/authority/original-registration-view.ts",
         "packageName": "app",
         "modulePath": "views/features/application/smart-bid/authority/original-registration-view",
-        "jsdoc": "@module app:views/features/application/smart-bid/authority/original-registration-view\n职责：按固定请求从授权登记命名视图捕获可读原行。",
+        "jsdoc": "@module app:views/features/application/smart-bid/authority/original-registration-view\n职责：按固定请求从正式登记命名视图捕获可读原行。\n边界：原视图只按本次业务键查询，结果权限由正式 DataView 提供。\nAI用途：回查原请求或读取精确业务指针时，用此入口区分授权空结果与查询范围失效。",
         "jsdocSource": "leading-jsdoc",
         "symbols": []
       }

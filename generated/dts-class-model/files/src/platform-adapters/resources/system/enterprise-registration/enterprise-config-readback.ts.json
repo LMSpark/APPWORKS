@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 3,
   "module": {
-    "name": "app:views/features/application/enterprise-regist-manager/model/enterprise-config-readback",
-    "sourcePath": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts",
-    "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts",
+    "name": "app:platform-adapters/resources/system/enterprise-registration/enterprise-config-readback",
+    "sourcePath": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
+    "sourceFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
     "packageName": "app",
-    "modulePath": "views/features/application/enterprise-regist-manager/model/enterprise-config-readback",
-    "jsdoc": "@module app:views/features/application/enterprise-regist-manager/model/enterprise-config-readback\n职责：在保存前后按原企业键核验本次实际修改的配置字段。\n边界：独立只读视图复用原查询 owner。比较依据仅随当前弹窗保留，不用于写入或显示。",
+    "modulePath": "platform-adapters/resources/system/enterprise-registration/enterprise-config-readback",
+    "jsdoc": "@module app:platform-adapters/resources/system/enterprise-registration/enterprise-config-readback\n职责：在保存前后按原企业键核验本次实际修改的配置字段。\n边界：沿各自原企业查询 owner。比较依据仅随本次操作保留，不用于写入或显示。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "EnterpriseConfigSubmission"
@@ -62,16 +62,21 @@
       ],
       "additionalProperties": false
     },
+    "ConfigComparison": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "ConfigComparison",
+      "enum": [
+        "original",
+        "submitted"
+      ]
+    },
     "ConfigReadCheck": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "title": "ConfigReadCheck",
       "properties": {
         "against": {
-          "enum": [
-            "original",
-            "submitted"
-          ]
+          "$ref": "#/$defs/ConfigComparison"
         }
       },
       "additionalProperties": false,
@@ -85,7 +90,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T17:58:42.019Z",
+  "generatedAt": "2026-12-06T19:26:33.559Z",
   "models": {
     "ConfigField": {
       "name": "ConfigField",
@@ -134,16 +139,35 @@
         }
       }
     },
+    "ConfigComparison": {
+      "name": "ConfigComparison",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "'original' | 'submitted'",
+        "declarationRelations": [
+          {
+            "kind": "union",
+            "typeText": "'original'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'submitted'"
+          }
+        ],
+        "members": {}
+      }
+    },
     "ConfigReadCheck": {
       "name": "ConfigReadCheck",
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    against: 'original' | 'submitted';\n    assertCurrent: () => void;\n}>",
+        "declarationTypeText": "Readonly<{\n    against: ConfigComparison;\n    assertCurrent: () => void;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    against: 'original' | 'submitted';\n    assertCurrent: () => void;\n}>",
+            "typeText": "Readonly<{\n    against: ConfigComparison;\n    assertCurrent: () => void;\n}>",
             "targetName": "Readonly"
           }
         ],

@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**D／第 01、02、03 包 · 两处默认项目维护共用原企业配置回读。** 企业应用管理设置和清除只编辑原 `ent_config` 的默认成员，和入驻管理共用唯一企业行、源列读取及整字段比较。默认值符合但同列登录设置缺失，或回读默认值不同，均保留已确认提交的只读核验。JSON 对象键重排不影响确认，数组仍按顺序比较。 [本批记录](../artifacts/.responsibility-layout-implementation/d-default-application-config-readback-release/stage-log.md)
+
 **F／第 03、20 包 · 维度目录删除按原引用与原行回读。** 维度定义与业务分类确认后按原键复核当前编码和删除许可，正式引用查询为空且完整后才暂存。保存确认后复用应用管理的原模型主键回读，确认删除但回读失败时可只重试读取。未知回执保留原批次入口。 [本批记录](../artifacts/.responsibility-layout-implementation/f-dimension-directory-removal-release/stage-log.md)
 
 **C／第 17 包 · 企业主数据关系页核对完整条数。** 机构适用岗位、机构任职与人员任职共用原分页接纳规则。根据当前页码、页长及正式返回的可见总数校验应返回条数，有行但缺项或末页以后仍有返回行时保留原档案并提示重试。机构任职重试保留原页和范围。四条改前反例，定向 50 项通过。 [本批记录](../artifacts/.responsibility-layout-implementation/c-hr-relation-page-completeness-release/stage-log.md)

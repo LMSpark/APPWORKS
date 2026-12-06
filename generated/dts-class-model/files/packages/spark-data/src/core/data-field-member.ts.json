@@ -8,7 +8,7 @@
     "packageName": "@spark-appworks/spark-data",
     "modulePath": "core/data-field-member",
     "jsdoc": "@module @spark-appworks/spark-data:core/data-field-member\n职责：JSON 源字段内单个成员的严格定位、读取与合并写回。\n边界：只计算源字段的新值，不读写 DataView、不判断权限；编辑、取消、权限和保存差异仍沿源字段。",
-    "jsdocSource": "leading-jsdoc",
+    "jsdocSource": "source-file-jsdoc",
     "symbols": [
       "DataFieldMemberPath",
       "DataFieldMemberFormat",
@@ -185,7 +185,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.002Z",
+  "generatedAt": "2026-12-06T19:28:31.649Z",
   "models": {
     "DataFieldMemberPath": {
       "name": "DataFieldMemberPath",
@@ -413,7 +413,7 @@
             },
             {
               "name": "equivalent",
-              "jsdoc": "两个源字段值解析后 JSON 等价；任一方不是有效 JSON 容器时视为不等价。",
+              "jsdoc": "两个源字段解析后按 JSON 值比较。对象键顺序无意义，数组元素顺序仍参与比较。",
               "parameters": [
                 {
                   "name": "left",

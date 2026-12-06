@@ -11,7 +11,7 @@
     <RendererForm v-if="!receiptConfirmed" :data-view-key="dataViewKey" :context-row-id="recordId" :auto-columns="false" :show-data-view-meta="false" :grid-columns="1" label-width="140px">
       <FieldSelect field="loginPolicy" label="登录策略" placeholder="请选择登录策略" :option-data-view-key="policyKey" :clearable="true" :readonly="locked" />
       <FieldSwitch field="ent_config" :value-path="['user_audit']" label="用户注册审核" active-text="需要审核" inactive-text="无需审核" :readonly="locked" />
-      <FieldSelect field="ent_config" :value-path="['defaultApplicationId']" label="默认应用" placeholder="未设置时登录后进入应用列表"
+      <FieldSelect :field="ENTERPRISE_DEFAULT_APPLICATION.field" :value-path="defaultApplicationPath" label="默认应用" placeholder="未设置时登录后进入应用列表"
         :option-data-view-key="applicationKey" :filterable="true" :clearable="true" :readonly="locked" />
       <RendererDivider content="密码规则" content-position="left" />
       <FieldNumber field="ent_config" :value-path="['pwd_min_length']" label="密码最小长度" :min="4" :max="32" placeholder="沿用服务默认" :readonly="locked" />
@@ -45,8 +45,8 @@ import * as Components from '@spark-appworks/spark-component'
 import type {DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {verifyEnterpriseDefaultCandidate} from '../model/enterprise-default-candidate'
-import {assertEnterpriseConfigDraft, captureEnterpriseConfigSubmission, ENTERPRISE_CONFIG_FIELDS, verifyEnterpriseConfig,
-  type EnterpriseConfigSubmission} from '../model/enterprise-config-readback'
+import {assertEnterpriseConfigDraft, captureEnterpriseConfigSubmission, ENTERPRISE_CONFIG_FIELDS, ENTERPRISE_DEFAULT_APPLICATION,
+  verifyEnterpriseConfig, type EnterpriseConfigSubmission} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback'
 const {PAGE_RUNTIME, RendererDialog, RendererForm, RendererButton, RendererDivider, FieldText, FieldNumber, FieldSwitch, FieldSelect, FieldJson,
   useSparkComponent, useDataViewRecordEditing, consumeRequiredPageService} = Components
 const props = defineProps<{dataViewKey: string; policyKey: string; applicationKey: string; applicationCheckKey: string; recordId: string; title: string}>()
@@ -65,6 +65,7 @@ const {view, row, originalRow, busy: editingBusy, current, locked: editingLocked
   },
 })
 const hint = ref('')
+const defaultApplicationPath = [...ENTERPRISE_DEFAULT_APPLICATION.path]
 const checking = ref(false)
 const busy = computed(() => editingBusy.value || checking.value)
 const locked = computed(() => editingLocked.value || checking.value)
@@ -72,7 +73,6 @@ const closeLabel = computed(() => receiptConfirmed.value ? '关闭' : foreignRec
 const submitLabel = computed(() => receiptConfirmed.value ? '核对保存后的配置' : ownUnconfirmed.value ? '核验原保存结果' : '保存配置')
 const submitDisabled = computed(() => busy.value || !receiptConfirmed.value && (foreignRecovery.value || recoveryEnded.value || !current.value && !ownUnconfirmed.value))
 const hasLoginToken = computed(() => member('loginToken') !== undefined)
-const defaultApplication = {field: 'ent_config', path: ['defaultApplicationId']} as const
 let active = true
 onBeforeUnmount(() => {active = false})
 
@@ -98,8 +98,8 @@ function changedDefaultApplication(): string | null {
   const original = view.dirtyTracking.getOriginal(props.recordId) ?? originalRow
   if (!edited || Object.is(edited['ent_config'], original['ent_config'])) return null
   if (view.fieldAccess(originalRow, 'ent_config').read !== 'visible') throw Error('原企业配置不可读，无法比对默认项目')
-  const desired = view.readFieldMember(edited, defaultApplication)
-  if (desired === undefined || desired === null || desired === '' || desired === view.readFieldMember(original, defaultApplication)) return null
+  const desired = view.readFieldMember(edited, ENTERPRISE_DEFAULT_APPLICATION)
+  if (desired === undefined || desired === null || desired === '' || desired === view.readFieldMember(original, ENTERPRISE_DEFAULT_APPLICATION)) return null
   if (typeof desired !== 'string' || !desired.trim() || desired.trim() !== desired) throw Error('默认项目身份无效')
   return desired
 }

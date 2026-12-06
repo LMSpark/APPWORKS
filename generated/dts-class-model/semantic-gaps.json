@@ -1,5 +1,5 @@
 {
-  "gapCount": 11668,
+  "gapCount": 11669,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -19698,7 +19698,7 @@
       "chainBreak": "DataFieldMemberEdit.value 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/core/data-field-member.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/core/data-field-member.ts",
-      "declarationLine": 21,
+      "declarationLine": 16,
       "sourceFile": "packages/spark-data/src/core/data-field-member.ts",
       "declarationKind": "interface"
     },
@@ -19709,7 +19709,7 @@
       "chainBreak": "MemberContainer 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/core/data-field-member.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/core/data-field-member.ts",
-      "declarationLine": 23,
+      "declarationLine": 18,
       "sourceFile": "packages/spark-data/src/core/data-field-member.ts",
       "declarationKind": "typeAlias"
     },
@@ -86933,6 +86933,109 @@
     },
     {
       "kind": "module",
+      "className": "app:platform-adapters/resources/system/enterprise-registration/enterprise-config-readback",
+      "moduleName": "app:platform-adapters/resources/system/enterprise-registration/enterprise-config-readback",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:platform-adapters/resources/system/enterprise-registration/enterprise-config-readback 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts"
+    },
+    {
+      "kind": "model",
+      "className": "ConfigField",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ConfigField 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
+      "declarationLine": 14,
+      "sourceFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "model",
+      "className": "ConfigValueMatch",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ConfigValueMatch 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
+      "declarationLine": 15,
+      "sourceFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "EnterpriseConfigSubmission",
+      "memberName": "enterpriseId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "EnterpriseConfigSubmission.enterpriseId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
+      "declarationLine": 18,
+      "sourceFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "EnterpriseConfigSubmission",
+      "memberName": "fields",
+      "reason": "missing-jsdoc",
+      "chainBreak": "EnterpriseConfigSubmission.fields 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
+      "declarationLine": 19,
+      "sourceFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "model",
+      "className": "ConfigComparison",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ConfigComparison 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
+      "declarationLine": 25,
+      "sourceFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "model",
+      "className": "ConfigReadCheck",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ConfigReadCheck 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
+      "declarationLine": 26,
+      "sourceFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "ConfigReadCheck",
+      "memberName": "against",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ConfigReadCheck.against 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
+      "declarationLine": 27,
+      "sourceFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "method",
+      "className": "ConfigReadCheck",
+      "memberName": "assertCurrent",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ConfigReadCheck.assertCurrent 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
+      "declarationLine": 28,
+      "sourceFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
       "className": "app:platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource",
       "moduleName": "app:platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource",
       "reason": "weak-module-jsdoc",
@@ -92502,7 +92605,7 @@
       "chainBreak": "DefaultApplicationRecovery 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/services/tenant/enterprise-landing.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/tenant/enterprise-landing.ts",
-      "declarationLine": 9,
+      "declarationLine": 10,
       "sourceFile": "src/services/tenant/enterprise-landing.ts",
       "declarationKind": "typeAlias"
     },
@@ -92514,19 +92617,19 @@
       "chainBreak": "DefaultApplicationRecovery.kind 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/services/tenant/enterprise-landing.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/tenant/enterprise-landing.ts",
-      "declarationLine": 10,
+      "declarationLine": 11,
       "sourceFile": "src/services/tenant/enterprise-landing.ts",
       "declarationKind": "interface"
     },
     {
       "kind": "attribute",
       "className": "DefaultApplicationRecovery",
-      "memberName": "desired",
+      "memberName": "submission",
       "reason": "missing-jsdoc",
-      "chainBreak": "DefaultApplicationRecovery.desired 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "chainBreak": "DefaultApplicationRecovery.submission 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/services/tenant/enterprise-landing.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/tenant/enterprise-landing.ts",
-      "declarationLine": 12,
+      "declarationLine": 13,
       "sourceFile": "src/services/tenant/enterprise-landing.ts",
       "declarationKind": "interface"
     },
@@ -92538,7 +92641,7 @@
       "chainBreak": "EnterpriseDefaultApplication.constructor 的构造语义链断开：构造签名没有 JSDoc。",
       "fixHint": "在 src/services/tenant/enterprise-landing.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/tenant/enterprise-landing.ts",
-      "declarationLine": 25,
+      "declarationLine": 26,
       "sourceFile": "src/services/tenant/enterprise-landing.ts",
       "declarationKind": "class"
     },
@@ -92550,7 +92653,7 @@
       "chainBreak": "EnterpriseDefaultApplication.load 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/services/tenant/enterprise-landing.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/tenant/enterprise-landing.ts",
-      "declarationLine": 26,
+      "declarationLine": 27,
       "sourceFile": "src/services/tenant/enterprise-landing.ts",
       "declarationKind": "class"
     },
@@ -92562,7 +92665,7 @@
       "chainBreak": "EnterpriseDefaultApplication.writable 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/services/tenant/enterprise-landing.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/tenant/enterprise-landing.ts",
-      "declarationLine": 30,
+      "declarationLine": 31,
       "sourceFile": "src/services/tenant/enterprise-landing.ts",
       "declarationKind": "class"
     },
@@ -92574,7 +92677,7 @@
       "chainBreak": "EnterpriseDefaultApplication.destroy 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/services/tenant/enterprise-landing.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/tenant/enterprise-landing.ts",
-      "declarationLine": 47,
+      "declarationLine": 48,
       "sourceFile": "src/services/tenant/enterprise-landing.ts",
       "declarationKind": "class"
     },
@@ -99652,98 +99755,6 @@
       "declarationLine": 14,
       "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts",
       "declarationKind": "interface"
-    },
-    {
-      "kind": "module",
-      "className": "app:views/features/application/enterprise-regist-manager/model/enterprise-config-readback",
-      "moduleName": "app:views/features/application/enterprise-regist-manager/model/enterprise-config-readback",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/enterprise-regist-manager/model/enterprise-config-readback 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts"
-    },
-    {
-      "kind": "model",
-      "className": "ConfigField",
-      "reason": "missing-jsdoc",
-      "chainBreak": "ConfigField 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts",
-      "declarationLine": 9,
-      "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
-      "kind": "model",
-      "className": "ConfigValueMatch",
-      "reason": "missing-jsdoc",
-      "chainBreak": "ConfigValueMatch 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts",
-      "declarationLine": 10,
-      "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
-      "kind": "attribute",
-      "className": "EnterpriseConfigSubmission",
-      "memberName": "enterpriseId",
-      "reason": "missing-jsdoc",
-      "chainBreak": "EnterpriseConfigSubmission.enterpriseId 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts",
-      "declarationLine": 13,
-      "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts",
-      "declarationKind": "interface"
-    },
-    {
-      "kind": "attribute",
-      "className": "EnterpriseConfigSubmission",
-      "memberName": "fields",
-      "reason": "missing-jsdoc",
-      "chainBreak": "EnterpriseConfigSubmission.fields 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts",
-      "declarationLine": 14,
-      "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts",
-      "declarationKind": "interface"
-    },
-    {
-      "kind": "model",
-      "className": "ConfigReadCheck",
-      "reason": "missing-jsdoc",
-      "chainBreak": "ConfigReadCheck 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts",
-      "declarationLine": 20,
-      "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
-      "kind": "attribute",
-      "className": "ConfigReadCheck",
-      "memberName": "against",
-      "reason": "missing-jsdoc",
-      "chainBreak": "ConfigReadCheck.against 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts",
-      "declarationLine": 21,
-      "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts",
-      "declarationKind": "interface"
-    },
-    {
-      "kind": "method",
-      "className": "ConfigReadCheck",
-      "memberName": "assertCurrent",
-      "reason": "missing-jsdoc",
-      "chainBreak": "ConfigReadCheck.assertCurrent 的成员语义链断开：method 声明没有 JSDoc。",
-      "fixHint": "在 src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts",
-      "declarationLine": 22,
-      "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts",
-      "declarationKind": "typeAlias"
     },
     {
       "kind": "module",

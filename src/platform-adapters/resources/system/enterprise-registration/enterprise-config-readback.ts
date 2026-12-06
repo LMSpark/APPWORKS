@@ -1,12 +1,14 @@
 /**
- * @module app:views/features/application/enterprise-regist-manager/model/enterprise-config-readback
+ * @module app:platform-adapters/resources/system/enterprise-registration/enterprise-config-readback
  * 职责：在保存前后按原企业键核验本次实际修改的配置字段。
- * 边界：独立只读视图复用原查询 owner。比较依据仅随当前弹窗保留，不用于写入或显示。
+ * 边界：沿各自原企业查询 owner。比较依据仅随本次操作保留，不用于写入或显示。
  */
 import {DataFieldMember, type DataRow, type DataView} from '@spark-appworks/spark-data'
 
 /** 企业配置编辑与回读共用的持久字段。 */
 export const ENTERPRISE_CONFIG_FIELDS = ['loginPolicy', 'ent_config'] as const
+/** 企业配置中决定登录落点的正式 JSON 字段和路径。 */
+export const ENTERPRISE_DEFAULT_APPLICATION = {field: 'ent_config', path: ['defaultApplicationId']} as const
 type ConfigField = typeof ENTERPRISE_CONFIG_FIELDS[number]
 
 type ConfigValueMatch = (value: unknown) => boolean
@@ -17,7 +19,19 @@ export type EnterpriseConfigSubmission = Readonly<{
   fields: ReadonlyArray<Readonly<{field: ConfigField; original: ConfigValueMatch; submitted: ConfigValueMatch}>>
 }>
 
-type ConfigReadCheck = Readonly<{against: 'original' | 'submitted'; assertCurrent: () => void}>
+type ConfigComparison = 'original' | 'submitted'
+type ConfigReadCheck = Readonly<{against: ConfigComparison; assertCurrent: () => void}>
+
+/** 只接纳本次原企业查询返回的唯一正式行。 */
+export function readEnterpriseConfigRow(view: DataView, enterpriseId: string): DataRow | undefined {
+  const row = view.rows[0]
+  if (!row || view.queryContext['enterpriseId'] !== enterpriseId || view.countReported !== true
+    || view.total !== 1 || view.rows.length !== 1 || view.nextPageAvailable === true
+    || view.fieldAccess(row, 'rowid').read !== 'visible' || row['rowid'] !== enterpriseId || view.getPkKey(row) !== enterpriseId) {
+    return undefined
+  }
+  return row
+}
 
 function changedConfigFields(view: DataView, enterpriseId: string): ConfigField[] {
   const changed = new Set([
@@ -62,7 +76,21 @@ export function assertEnterpriseConfigDraft(
   }
 }
 
-/** 同模型只回读本次涉及的字段，证明是唯一原行且字段对当前人可见。 */
+/** 按原企业主键和当前人的字段许可比较本次读取与所捕获的配置值。 */
+export function assertEnterpriseConfigValues(view: DataView, submission: EnterpriseConfigSubmission, against: ConfigComparison): void {
+  const row = readEnterpriseConfigRow(view, submission.enterpriseId)
+  if (!row) throw Error('未读取到唯一的原企业配置记录')
+  const fields = ['rowid', ...submission.fields.map(item => item.field)]
+  view.captureReadRow(row, fields)()
+  if (submission.fields.some(item => !Object.hasOwn(row, item.field) || row[item.field] === undefined)) {
+    throw Error('原企业配置回读缺少本次修改字段')
+  }
+  if (submission.fields.some(item => !item[against](row[item.field]))) {
+    throw Error(against === 'original' ? '原企业配置已在其他操作中更新，请重新打开后修改' : '原企业配置回读与本次提交不一致')
+  }
+}
+
+/** 维护表单保留原编辑态，独立读取同模型的本次修改字段。 */
 export async function verifyEnterpriseConfig(
   source: DataView, submission: EnterpriseConfigSubmission, check: ConfigReadCheck,
 ): Promise<void> {
@@ -76,16 +104,7 @@ export async function verifyEnterpriseConfig(
     const result = await probe.requestRefresh({defer: false})
     assertCurrent()
     if (!result.success || result.refreshStatus !== 'read') throw result.error ?? Error(result.message ?? '企业配置查询未完成')
-    const row = probe.rows[0]
-    if (!row || probe.countReported !== true || probe.total !== 1 || probe.rows.length !== 1 || probe.nextPageAvailable === true
-      || row['rowid'] !== submission.enterpriseId || probe.getPkKey(row) !== submission.enterpriseId) {
-      throw Error('未读取到唯一的原企业配置记录')
-    }
-    probe.captureReadRow(row, fields)()
-    if (submission.fields.some(item => !Object.hasOwn(row, item.field))) throw Error('原企业配置回读缺少本次修改字段')
-    if (submission.fields.some(item => !item[against](row[item.field]))) {
-      throw Error(against === 'original' ? '原企业配置已在其他操作中更新，请重新打开后修改' : '原企业配置回读与本次提交不一致')
-    }
+    assertEnterpriseConfigValues(probe, submission, against)
   } finally {
     if (!probe.destroyed) probe.dataTable?.destroyView(probe.viewId)
   }

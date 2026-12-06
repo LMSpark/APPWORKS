@@ -27,14 +27,14 @@
             "batchId": {
               "type": "string"
             },
-            "desired": {
-              "type": "string"
+            "submission": {
+              "$ref": "../../platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts.json#/$defs/EnterpriseConfigSubmission"
             }
           },
           "required": [
             "kind",
             "batchId",
-            "desired"
+            "submission"
           ],
           "additionalProperties": false
         },
@@ -44,13 +44,13 @@
             "kind": {
               "const": "readback"
             },
-            "desired": {
-              "type": "string"
+            "submission": {
+              "$ref": "../../platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts.json#/$defs/EnterpriseConfigSubmission"
             }
           },
           "required": [
             "kind",
-            "desired"
+            "submission"
           ],
           "additionalProperties": false
         }
@@ -156,23 +156,23 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T17:45:18.984Z",
+  "generatedAt": "2026-12-06T19:26:33.563Z",
   "models": {
     "DefaultApplicationRecovery": {
       "name": "DefaultApplicationRecovery",
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    kind: 'receipt';\n    batchId: string;\n    desired: string;\n}> | Readonly<{\n    kind: 'readback';\n    desired: string;\n}>",
+        "declarationTypeText": "Readonly<{\n    kind: 'receipt';\n    batchId: string;\n    submission: EnterpriseConfigSubmission;\n}> | Readonly<{\n    kind: 'readback';\n    submission: EnterpriseConfigSubmission;\n}>",
         "declarationRelations": [
           {
             "kind": "union",
-            "typeText": "Readonly<{\n    kind: 'receipt';\n    batchId: string;\n    desired: string;\n}>",
+            "typeText": "Readonly<{\n    kind: 'receipt';\n    batchId: string;\n    submission: EnterpriseConfigSubmission;\n}>",
             "targetName": "Readonly"
           },
           {
             "kind": "union",
-            "typeText": "Readonly<{\n    kind: 'readback';\n    desired: string;\n}>",
+            "typeText": "Readonly<{\n    kind: 'readback';\n    submission: EnterpriseConfigSubmission;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -184,7 +184,7 @@
               "writable": false
             },
             {
-              "name": "desired",
+              "name": "submission",
               "readable": true,
               "writable": false
             }

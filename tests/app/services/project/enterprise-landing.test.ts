@@ -3,6 +3,7 @@ import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath} from '@/platform-a
 import {EnterpriseDefaultApplication, enterEnterpriseLanding} from '@/services/tenant/enterprise-landing'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {defineComponent} from 'vue'
+import {DataFieldMember, type DataFieldMemberEdit} from '@spark-appworks/spark-data'
 
 type EnterpriseRow = Record<string, unknown>
 type LandingState = {
@@ -18,7 +19,7 @@ type LandingState = {
   unconfirmed: boolean
   destroyed: number
   messages: string[]
-  pending: {key: string; value: unknown} | null
+  pending: {key: string; value: unknown; ent_config: unknown} | null
 }
 
 const state = vi.hoisted((): LandingState => ({
@@ -37,13 +38,18 @@ const view = vi.hoisted(() => ({
   getPkKey: (row: EnterpriseRow) => row['rowid'],
   requestRefresh: vi.fn(async () => state.refresh),
   fieldAccess: () => ({read: 'visible', write: state.write}),
+  captureReadRow: () => () => undefined,
   readFieldMember: (_row: EnterpriseRow, member: {path: readonly string[]}) => state.config[member.path[0]!],
   hasEditingChanges: () => false,
-  dirtyTracking: {hasPendingChanges: vi.fn(() => false)},
+  dirtyTracking: {hasPendingChanges: vi.fn(() => false), getOriginal: () => undefined},
+  getDirtyChanges: () => ({}),
+  getEditingPatch: () => state.pending ? {ent_config: state.pending.ent_config} : undefined,
   hasUnconfirmedSave: false,
   hasUnconfirmedSaveFor: () => state.unconfirmed,
-  updateEditingMember: vi.fn((_id: string, edit: {path: readonly string[]; value: unknown}) => {
-    state.pending = {key: edit.path[0]!, value: edit.value}
+  updateEditingMember: vi.fn((id: string, edit: DataFieldMemberEdit) => {
+    const ent_config = DataFieldMember.merge(JSON.stringify(state.config), edit)
+    state.pending = {key: String(edit.path[0]), value: edit.value, ent_config}
+    return {rowid: id, ent_config}
   }),
   discardPendingChanges: vi.fn(() => { state.pending = null }),
 }))
@@ -59,6 +65,8 @@ const dataSet = vi.hoisted(() => ({
     if (pending) {
       if (pending.value === undefined) delete state.config[pending.key]
       else state.config[pending.key] = pending.value
+      state.rows = state.rows.map(row => row['rowid'] === 'ENT-1' ? {...row, ent_config: pending.ent_config} : row)
+      state.pending = null
     }
   }),
   destroy: vi.fn(() => { state.destroyed++ }),
@@ -403,6 +411,7 @@ it('does not submit a default application when a newer navigation is still on th
 
 it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise','wrong-enterprise','hidden-config','different-value','confirmed',
   'clear-retired', 'clear-conflict', 'reject-exact-default-draft', 'reject-with-later-same-row-draft', 'unknown-confirmed', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry',
+  'set-with-missing-sibling', 'clear-with-missing-sibling',
   'missing-config-login', 'missing-config-save', 'missing-config-exit', 'missing-config-clear-readback'] as const)(
   'keeps actual enterprise default receipts distinct (%s)', async mode => {
   const {DataSet,DataSpaceRuntimeApi}=await import('@spark-appworks/spark-data')
@@ -411,7 +420,8 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
   const {getFormalModelView}=await import('@/platform-adapters/data-space/catalog-dataview')
   const backend=new ApiBackend()
   const model='Base_Enterprise_Info', id='ENT-1'
-  const clearing = mode === 'clear-retired' || mode === 'clear-conflict' || mode === 'missing-config-clear-readback'
+  const clearing = mode === 'clear-retired' || mode === 'clear-conflict' || mode === 'missing-config-clear-readback' || mode === 'clear-with-missing-sibling'
+  const missingSibling = mode === 'set-with-missing-sibling' || mode === 'clear-with-missing-sibling'
   backend.records[model]=[{rowid:id,ent_config:clearing ? '{"defaultApplicationId":"APP-REMOVED","registerAudit":false}' : '{}'}]
   const ds=DataSet.fromJson({scenarioId:'ENT-SCENE',tables:{enterpriseRows:{
     modelBinding:{modelId:'ENT-MODEL',modelName:model},
@@ -461,6 +471,30 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
       await config.verifyOriginalSave()
       expect(config.recoveryAction).toBeNull()
       expect(config.applicationId).toBe('')
+      expect(backend.saves).toHaveLength(1)
+      expect(backend.reads).toHaveLength(4)
+    } else if (missingSibling) {
+      const siblings = {registerAudit: true, policy: {length: 12}}
+      const preflight = clearing ? {defaultApplicationId: 'APP-REMOVED', ...siblings} : siblings
+      backend.records[model] = [{rowid: id, ent_config: JSON.stringify(preflight)}]
+      const accepted = clearing ? siblings : {defaultApplicationId: 'APP-A', ...siblings}
+      const stop = ds.setSaveCompletionHandler(() => {
+        const partial = clearing ? {registerAudit: true} : {registerAudit: true, defaultApplicationId: 'APP-A'}
+        backend.records[model] = [{rowid: id, ent_config: JSON.stringify(partial)}]
+      })
+      try {
+        await expect(config.save(clearing ? null : 'APP-A')).rejects.toThrow('回读结果与提交不一致')
+      } finally {stop()}
+      expect(config.recoveryAction).toBe('readback')
+      expect(backend.saves).toHaveLength(1)
+      const raw = backend.saves[0]?.changed[0]?.['ent_config']
+      if (typeof raw !== 'string') throw Error('缺少本次提交的企业配置 JSON')
+      expect(JSON.parse(raw)).toEqual(accepted)
+      const {policy, ...other} = accepted
+      backend.records[model] = [{rowid: id, ent_config: JSON.stringify({policy, ...other})}]
+      await config.verifyOriginalSave()
+      expect(config.recoveryAction).toBeNull()
+      expect(config.applicationId).toBe(clearing ? '' : 'APP-A')
       expect(backend.saves).toHaveLength(1)
       expect(backend.reads).toHaveLength(4)
     } else if (clearing) {
@@ -590,8 +624,12 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
         const expected=mode==='different-value'?'回读结果与提交不一致':'回读失败'
         expect(outcome).toMatchObject({message:expect.stringContaining(`默认应用已提交，但${expected}`)})
         if (mode === 'different-value') {
-          expect(config.recoveryAction).toBeNull()
+          expect(config.recoveryAction).toBe('readback')
           expect(config.applicationId).toBe('APP-OTHER')
+          backend.records[model] = [{rowid: id, ent_config: backend.saves[0]?.changed[0]?.['ent_config']}]
+          await config.verifyOriginalSave()
+          expect(config.recoveryAction).toBeNull()
+          expect(backend.saves).toHaveLength(1)
         }
       }
     }

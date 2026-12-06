@@ -3,6 +3,7 @@
  * 职责：JSON 源字段内单个成员的严格定位、读取与合并写回。
  * 边界：只计算源字段的新值，不读写 DataView、不判断权限；编辑、取消、权限和保存差异仍沿源字段。
  */
+import {canonicalSaveRecoveryValue} from './save-recovery-evidence'
 
 /** 源字段内的成员路径；字符串为对象键，数字为已存在数组项下标。 */
 export type DataFieldMemberPath = ReadonlyArray<string | number>
@@ -30,7 +31,9 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 function sameJson(left: unknown, right: unknown): boolean {
-  return JSON.stringify(left) === JSON.stringify(right)
+  const leftText = JSON.stringify(left), rightText = JSON.stringify(right)
+  if (leftText === rightText) return true
+  return canonicalSaveRecoveryValue(JSON.parse(leftText)) === canonicalSaveRecoveryValue(JSON.parse(rightText))
 }
 
 /** JSON 成员路径算法；对象叶允许缺失，父容器必须已存在，不补建中间层。 */
@@ -74,7 +77,7 @@ export class DataFieldMember {
     return Array.isArray(parent) ? parent[Number(key)] : parent[String(key)]
   }
 
-  /** 两个源字段值解析后 JSON 等价；任一方不是有效 JSON 容器时视为不等价。 */
+  /** 两个源字段解析后按 JSON 值比较。对象键顺序无意义，数组元素顺序仍参与比较。 */
   static equivalent(left: unknown, right: unknown, format: DataFieldMemberFormat = 'text'): boolean {
     if (Object.is(left, right)) return true
     try {return sameJson(this.root(left, format), this.root(right, format))}

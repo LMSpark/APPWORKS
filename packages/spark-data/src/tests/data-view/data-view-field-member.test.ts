@@ -37,6 +37,15 @@ describe('DataView JSON field member', () => {
     expect(view.hasEditingChanges(1)).toBe(false)
   })
 
+  it('matches reordered object keys without treating reordered array elements as equivalent', () => {
+    const original = '{"rules":{"enabled":true,"size":8},"roles":[1,2]}'
+    expect(DataFieldMember.equivalent(original, '{"roles":[1,2],"rules":{"size":8,"enabled":true}}')).toBe(true)
+    expect(DataFieldMember.equivalent(original, '{"roles":[2,1],"rules":{"size":8,"enabled":true}}')).toBe(false)
+    const view = setup(original)
+    view.updateEditingMember(1, {field: 'cfg', path: ['rules'], value: {size: 8, enabled: true}})
+    expect(view.hasEditingChanges(1)).toBe(false)
+  })
+
   it('keeps native objects native and fails on malformed sources or missing parents', () => {
     expect(DataFieldMember.merge({a: {b: 1}}, {path: ['a', 'b'], value: 2, format: 'native'})).toEqual({a: {b: 2}})
     expect(() => DataFieldMember.read('not-json', {path: ['a']})).toThrow('DATA_FIELD_MEMBER')

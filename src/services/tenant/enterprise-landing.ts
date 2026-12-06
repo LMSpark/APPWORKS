@@ -10,24 +10,16 @@ import type {DataRow, DataSet, DataSetSaveJournal, DataView} from '@spark-appwor
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import { getFormalModelView } from '@/platform-adapters/data-space/catalog-dataview'
 import { loadLowcodeEnterpriseCatalog } from '@/platform-adapters/tenant/enterprise-catalog'
+import {assertEnterpriseConfigValues, captureEnterpriseConfigSubmission, ENTERPRISE_DEFAULT_APPLICATION,
+  readEnterpriseConfigRow, type EnterpriseConfigSubmission} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback'
 import { findLowcodeApplicationById, getDefaultApplicationStatusIssue } from '@/platform-adapters/application-access/lowcode-application-catalog'
 import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath} from '@/platform-adapters/application-access/application-scope'
 import {isCommittedApplicationPage} from '../../platform-adapters/project/project-shell'
 import {captureEnterpriseLandingNavigation, replaceEnterpriseDefaultApplication} from '../application-entry/application-navigation-guard'
 
-const DEFAULT_APPLICATION = {field: 'ent_config', path: ['defaultApplicationId']} as const
 type DefaultApplicationRecovery =
-  | Readonly<{kind: 'receipt'; batchId: string; desired: string}>
-  | Readonly<{kind: 'readback'; desired: string}>
-
-function readSingleEnterpriseRow(view: DataView, enterpriseId: string): DataRow | undefined {
-  const row = view.rows[0]
-  if (!row || view.countReported !== true || view.total !== 1 || view.rows.length !== 1 || view.nextPageAvailable === true
-    || view.fieldAccess(row, 'rowid').read !== 'visible' || row['rowid'] !== enterpriseId || view.getPkKey(row) !== enterpriseId) {
-    return undefined
-  }
-  return row
-}
+  | Readonly<{kind: 'receipt'; batchId: string; submission: EnterpriseConfigSubmission}>
+  | Readonly<{kind: 'readback'; submission: EnterpriseConfigSubmission}>
 
 /** 本企业默认应用配置；持有目录作用域 DataSet，使用后须 destroy。 */
 export class EnterpriseDefaultApplication {
@@ -61,7 +53,7 @@ export class EnterpriseDefaultApplication {
       const result = await view.requestRefresh({defer: false})
       assertActive()
       if (!result.success || result.refreshStatus !== 'read') throw new Error(result.message ?? '企业配置查询未完成')
-      if (!readSingleEnterpriseRow(view, enterpriseId)) throw new Error('未读取到唯一的本企业配置记录')
+      if (!readEnterpriseConfigRow(view, enterpriseId)) throw new Error('未读取到唯一的本企业配置记录')
       return new EnterpriseDefaultApplication(dataSet, view, enterpriseId, assertActive)
     } catch (error) {
       dataSet.destroy()
@@ -71,7 +63,7 @@ export class EnterpriseDefaultApplication {
 
   private get row(): DataRow {
     this.assertCurrent()
-    const row = readSingleEnterpriseRow(this.view, this.recordId)
+    const row = readEnterpriseConfigRow(this.view, this.recordId)
     if (!row) throw new Error('未读取到唯一的原企业配置记录')
     return row
   }
@@ -79,17 +71,17 @@ export class EnterpriseDefaultApplication {
   /** 已保存的默认应用 ID；未设置时为空串。 */
   get applicationId(): string {
     const row = this.row
-    const {field} = DEFAULT_APPLICATION
+    const {field} = ENTERPRISE_DEFAULT_APPLICATION
     if (this.view.fieldAccess(row, field).read !== 'visible') throw new Error('无权读取企业配置')
     if (!Object.hasOwn(row, field) || row[field] === undefined) throw new Error('原企业查询未返回配置字段')
-    const value = this.view.readFieldMember(row, DEFAULT_APPLICATION)
+    const value = this.view.readFieldMember(row, ENTERPRISE_DEFAULT_APPLICATION)
     if (value === undefined || value === null || value === '') return ''
     if (typeof value !== 'string') throw new Error('企业默认应用配置格式无效')
     return value.trim()
   }
 
   get writable(): boolean {
-    return this.view.fieldAccess(this.row, 'ent_config').write === 'allowed'
+    return this.view.fieldAccess(this.row, ENTERPRISE_DEFAULT_APPLICATION.field).write === 'allowed'
   }
 
   /** 原回执未知和已收到回执后的读取失败使用不同的续办动作。 */
@@ -121,7 +113,9 @@ export class EnterpriseDefaultApplication {
 
   private assertWritableConfig(): void {
     if (!this.writable) throw Error('无权修改企业配置')
-    if (this.view.hasEditingChanges() || this.recoveryAction) throw Error('上一次企业配置尚未保存或确认')
+    if (this.view.hasEditingChanges() || this.view.dirtyTracking.hasPendingChanges(this.recordId) || this.recoveryAction) {
+      throw Error('上一次企业配置尚未保存或确认')
+    }
   }
 
   /** 停用或删除前按本企业原键重新读取，保留原配置和未结算操作。 */
@@ -154,19 +148,22 @@ export class EnterpriseDefaultApplication {
       this.assertWritableConfig()
       const desired = applicationId ?? ''
       if (currentApplicationId === desired) return
-      this.view.updateEditingMember(this.recordId, {...DEFAULT_APPLICATION, value: applicationId ?? undefined})
+      const opening = this.row
+      const edited = this.view.updateEditingMember(this.recordId, {...ENTERPRISE_DEFAULT_APPLICATION, value: applicationId ?? undefined})
+      const submission = captureEnterpriseConfigSubmission(this.view, this.recordId, {opening, edited})
+      if (!submission) throw Error('本次默认项目修改未进入原企业编辑态')
       try {await this.dataSet.saveRecord(this.view, this.recordId, {discardNotApplied: true})} catch (cause) {
         if (this.view.hasUnconfirmedSaveFor([this.recordId])) {
           const journal = this.dataSet.saveJournal
           if (journal.batchId && this.originalJournalRow(journal)?.state === 'unknown') {
-            this.recovery = {kind: 'receipt', batchId: journal.batchId, desired}
+            this.recovery = {kind: 'receipt', batchId: journal.batchId, submission}
           }
         }
         throw cause
       }
       this.assertCurrent()
-      this.recovery = {kind: 'readback', desired}
-      await this.readBackOriginalApplication(desired)
+      this.recovery = {kind: 'readback', submission}
+      await this.readBackOriginalApplication(submission)
     } finally {this.saving = false}
   }
 
@@ -198,19 +195,20 @@ export class EnterpriseDefaultApplication {
         if (result.settlement !== 'confirmed' || original?.state !== 'applied' || original.confirmedCount !== 1) {
           throw new Error('原默认项目提交仍未确认，请继续只读核验', {cause: result.verificationError})
         }
-        this.recovery = {kind: 'readback', desired: recovery.desired}
+        this.recovery = {kind: 'readback', submission: recovery.submission}
       }
-      await this.readBackOriginalApplication(recovery.desired)
+      await this.readBackOriginalApplication(recovery.submission)
     } finally {this.saving = false}
   }
 
-  private async readBackOriginalApplication(desired: string): Promise<void> {
-    let savedApplicationId: string
-    try {savedApplicationId = await this.refreshApplicationId()} catch (cause) {
+  private async readBackOriginalApplication(submission: EnterpriseConfigSubmission): Promise<void> {
+    try {await this.refreshApplicationId()} catch (cause) {
       throw new Error('默认应用已提交，但回读失败，请刷新核对', {cause})
     }
+    try {assertEnterpriseConfigValues(this.view, submission, 'submitted')} catch (cause) {
+      throw Error('默认应用已提交，但回读结果与提交不一致，请核对原提交', {cause})
+    }
     this.recovery = null
-    if (savedApplicationId !== desired) throw Error('默认应用已提交，但回读结果与提交不一致，请按当前配置核对')
   }
 
   destroy(): void {

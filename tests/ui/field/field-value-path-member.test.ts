@@ -38,7 +38,7 @@ describe('standard field valuePath members', () => {
     expect(wrapper.getComponent(ElInputNumber).props('modelValue')).toBe(3)
     expect(wrapper.getComponent(ElSwitch).props('modelValue')).toBe(false)
     wrapper.getComponent(ElInput).vm.$emit('update:modelValue', 'x'); await flushPromises()
-    wrapper.getComponent(ElInputNumber).vm.$emit('update:modelValue', 7); await flushPromises()
+    await wrapper.getComponent(ElInputNumber).get('input').setValue('7'); await flushPromises()
     wrapper.getComponent(ElSwitch).vm.$emit('update:modelValue', true); await flushPromises()
     wrapper.getComponent(ElSelect).vm.$emit('update:modelValue', 'b'); await flushPromises()
     expect(editedConfig(view)).toEqual({keep: true, title: 'x', limit: 7, on: true, mode: 'b'})

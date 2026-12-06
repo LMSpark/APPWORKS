@@ -1136,7 +1136,7 @@ describe('application manager restored with standard components and formal DataV
     expect(bodyText()).not.toContain('删除成功')
   })
 
-  it.each(['manager', 'relations'] as const)('verifies the original relation deletion from the %s entry', async entry => {
+  it.each(['manager', 'relations'] as const)('keeps the original relation deletion pending from the %s entry', async entry => {
     http.records['Base_AppAndSource_Relation']![0]!['isRef'] = 1
     const {wrapper, observed} = await open(true, entry)
     if (entry === 'manager') rowButtonFor(wrapper, 'needle description', '关联数据库').click()
@@ -1168,12 +1168,74 @@ describe('application manager restored with standard components and formal DataV
       rowButtonFor(wrapper, 'needle description', '关联数据库').click()
     }
     await vi.waitFor(() => expect(buttons('核验原提交')).toHaveLength(1))
+    const readsBefore = http.reads.length
     await click('核验原提交')
-    await vi.waitFor(() => expect(target.hasUnconfirmedSave).toBe(false))
+    await vi.waitFor(() => expect(bodyText()).toContain('仍缺少原请求终态'))
+    expect(target.hasUnconfirmedSave).toBe(true)
     expect(verify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({batchId, receiptViews: [target]}))
+    const reads = http.reads.slice(readsBefore)
+    expect(reads).toHaveLength(1)
+    expect(reads[0]).toMatchObject({table: 'Base_AppAndSource_Relation', data: {Table: [{
+      Filter: {Field: 'rowid', ValueFun: {Type: 'GetConstValue', Value: ['RELATION-1']}},
+    }]}})
     expect(http.saves).toHaveLength(1)
-    expect(target.rows.some(item => item['rowid'] === 'RELATION-1')).toBe(false)
-    expect(bodyText()).toContain('原关联提交已确认')
+    expect(http.records['Base_AppAndSource_Relation']?.some(item => item['rowid'] === 'RELATION-1')).toBe(false)
+    expect(buttons('核验原提交')).toHaveLength(1)
+  })
+
+  it.each(['missing key', 'lost receipt', 'confirmed'] as const)('checks the selected database association with %s', async mode => {
+    const {observed} = await open(true, 'relations')
+    await vi.waitFor(() => expect(bodyText()).toContain('server 1'))
+    const dataSet = [...observed].find(runtime => runtime.getDataSet(Fixture.DATABASE_RELATIONS_SCENARIO))
+      ?.getDataSet(Fixture.DATABASE_RELATIONS_SCENARIO)
+    const target = dataSet?.getView('Base_AppAndSource_Relation')
+    if (!target) throw new Error('missing original relation view')
+    await click('添加')
+    await vi.waitFor(() => expect(bodyText()).toContain('选择数据库'))
+    await vi.waitFor(() => expect(buttons('选择').length).toBeGreaterThan(0))
+    if (mode === 'missing key') http.beforeSave = async () => {
+      http.amendReadResult = (table, result) => {
+        if (table !== 'Base_AppAndSource_Relation' || !Array.isArray(result['Items'])) return
+        const rows = result['Items'].filter(row => isRecord(row) && row['conid'] !== 'DATABASE-2')
+        result['Items'] = rows
+        result['Count'] = rows.length
+      }
+    }
+    http.failAfterWrite = mode === 'lost receipt'
+    const candidate = [...document.body.querySelectorAll('.el-dialog .el-table__body tr')]
+      .find(row => row.textContent?.includes('database 2'))
+    const choose = [...candidate?.querySelectorAll('button') ?? []].find(item => item.textContent?.trim() === '选择')
+    if (!choose) throw new Error('missing database 2 choice')
+    const readsBefore = http.reads.length
+    choose.click()
+    await vi.waitFor(() => expect(http.saves).toHaveLength(1))
+    const added = http.saves[0]?.added[0]
+    expect(added).toMatchObject({sysid: 'APP-1', type: 'database', conid: 'DATABASE-2', isRef: 1})
+    if (mode === 'lost receipt') {
+      await vi.waitFor(() => expect(buttons('核验原提交')).toHaveLength(1))
+      await click('核验原提交')
+      await vi.waitFor(() => expect(bodyText()).toContain('仍缺少原请求终态'))
+      expect(target.hasUnconfirmedSave).toBe(true)
+    } else if (mode === 'missing key') {
+      await vi.waitFor(() => expect(bodyText()).toContain('关联已确认，关联列表回读失败'))
+      expect(bodyText()).not.toContain('关联成功')
+    } else {
+      await vi.waitFor(() => expect(bodyText()).toContain('关联成功'))
+      expect(target.rows).toContainEqual(expect.objectContaining({rowid: added?.['rowid'], conid: 'DATABASE-2'}))
+      const exact = http.reads.slice(readsBefore).find(read => {
+        if (read.table !== 'Base_AppAndSource_Relation' || !isRecord(read.data) || !Array.isArray(read.data['Table'])) return false
+        const [query] = read.data['Table']
+        const filter = isRecord(query) ? query['Filter'] : undefined
+        return isRecord(filter) && Array.isArray(filter['Filters']) && filter['Filters']
+          .some(term => isRecord(term) && term['Field'] === 'rowid')
+      })
+      expect(exact).toMatchObject({data: {Table: [{Filter: {Filters: expect.arrayContaining([
+        expect.objectContaining({Field: 'sysid', ValueFun: expect.objectContaining({Value: 'APP-1'})}),
+        expect.objectContaining({Field: 'type', ValueFun: expect.objectContaining({Value: 'database'})}),
+        expect.objectContaining({Field: 'rowid', ValueFun: expect.objectContaining({Value: added?.['rowid']})}),
+      ])}}]}})
+    }
+    expect(http.saves).toHaveLength(1)
   })
 
   it.each(['zero dispatch', 'confirmed', 'original receipt lost', 'readback failure'] as const)

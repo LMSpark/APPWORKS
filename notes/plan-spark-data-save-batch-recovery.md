@@ -2,6 +2,16 @@
 
 # SPARK Data 保存批次归属与原结果恢复
 
+## 2026-12-06 第 02 包应用数据库关联保存闭环
+
+状态 `implementing`。基线为远端 main `26e4747e6b695f1b6d9bdcbcb38ae19f25117200`。应用管理弹窗与独立应用页共用 93DF 的正式数据库关联视图。新增引用和解除引用都用原视图及正式关系主键。候选来自带应用、排除库名单和资源类型的正式逻辑视图，默认库不可解除。应用初始化和注销分别走各自正式场景。
+
+先在两路挂载入口复现丢回执被当前行状态结算，以及正式回执后读错原关系却报告成功。由 93DF 的 DataTable 开启原请求终态核验。成功分项使用同模型独立按键视图读取原应用、资源类型和关系键，核验引用数据库或已无原关系，再刷新业务列表。处理后续切换与晚到结果，旧候选不得进入新应用。定向烟测覆盖新增、解除、明确拒绝、零派发、回读异常、独立重开与跨应用隔离。真实服务只用于确认登录、菜单和模型，写入使用隔离样本。
+
+- 类型基线通过。两路解除关联和新增均复现用业务行状态冒充原回执，另复现正式回执后缺原行仍提示成功。修订后定向 7 项，核对原主键、来源参数、已确认但回读失败与零重发。应用管理关闭弹窗后换应用无法看到原提交，回到原应用才可核验。 [改前删除](../artifacts/.responsibility-layout-implementation/f-database-association-receipt-release/baseline-association-red.log) · [改前新增](../artifacts/.responsibility-layout-implementation/f-database-association-receipt-release/baseline-association-add-red.log) · [定向复测](../artifacts/.responsibility-layout-implementation/f-database-association-receipt-release/candidate-association-focused-final.log)
+- 领码科技从正式菜单进入独立关联页。隔离样本新增只提交一次，回执正式键绑定原应用和库，按原关系回读一次并独立重开仍可见。解除样本提交一次后模拟断线，按原主键只读一次，保持待核验且零重发。实服关联记录及数据库业务行零读写。正式服务需提供按原请求标识查询终态的合同，才能验收真实新增、解除和异实例恢复。 [浏览器证据](../artifacts/.responsibility-layout-implementation/f-database-association-receipt-release/association-browser-1796550725130.json)
+- 根门禁、ClassModel 52 项、生产构建及 208 份文档核验通过。根测试首轮收集 797 套 14,119 项，14,117 项通过。一项使用修订前的线协议断言，一项元数据编辑用例达到 15 秒超时。两套失败文件从最终树以单 worker 复验，152 项全部通过。 [根门禁](../artifacts/.responsibility-layout-implementation/f-database-association-receipt-release/candidate-association-verify.log) · [全量首轮](../artifacts/.responsibility-layout-implementation/f-database-association-receipt-release/candidate-association-full.log) · [失败文件复跑](../artifacts/.responsibility-layout-implementation/f-database-association-receipt-release/candidate-association-failure-rerun.log) · [远端交付](../artifacts/.responsibility-layout-implementation/f-database-association-receipt-release/remote-delivery.json)
+
 ## 2026-12-06 第 15 包报表原提交终态
 
 状态 `implementing`。基线为远端 main `e0e4cbad79f70d7369719e50164d633220d249ea`，改前类型检查通过。当前登录人从应用的报表目录操作正式报表头及版本。新增、编辑、删除、启用和模型绑定冻结原视图、原行键及原批次。两个 DataTable 统一声明核验策略，报表目录、双记录新增及标准记录组件复用 SPARK Data 原 owner。普通保存继续消费服务正式回执。丢回执后只有原请求终态可结算，按键读到匹配行只用于定位和诊断，整批保持待核验、后续编辑保留、数据库零重发。既有明确拒绝、后置回读和不同模型配置保留原行为。

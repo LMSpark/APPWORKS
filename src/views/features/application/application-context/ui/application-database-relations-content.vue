@@ -21,13 +21,14 @@ AI用途：关联数据库页与应用管理弹窗复用本组件；迁移时核
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
-import {buildDataViewKey, RequestState, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
+import {buildDataViewKey, RequestState, type DataRow, type DataSetSaveChangesViewResult, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererDialog, RendererTable, useSparkComponent, type RToolbarProps, consumeRequiredPageService} from '@spark-appworks/spark-component'
 
 const props = defineProps<{sysid: string}>()
 const scenarioId = '93DF05182084B1F0E8DA7283E83BBE0C'
 const key = (model: string) => buildDataViewKey(model, 'default', scenarioId)
 const databaseKey = key('_base_dbInfo'), relationKey = key('Base_AppAndSource_Relation'), candidateKey = key('db_relation_sel')
+const readbackKey = buildDataViewKey('Base_AppAndSource_Relation', 'readback', scenarioId)
 const {sparkConsume} = useSparkComponent({type: 'application-database-relations-content'})
 const pageService = consumeRequiredPageService(sparkConsume, 'application-database-relations-content')
 
@@ -86,7 +87,7 @@ const receiptBatch = computed(() => {
 const toolbar = computed<RToolbarProps>(() => ({children: [
   {type: 'r-button', props: {label: '添加', buttonType: 'primary', disabled: writeBlocked.value, onClick: openChoose}},
   {type: 'r-button', props: {label: '删除', buttonType: 'danger', onClick: remove,
-    disabled: writeBlocked.value || !current.value || Number(current.value['isRef']) === 0}},
+    disabled: writeBlocked.value || Number(current.value?.['isRef']) !== 1}},
 ]}))
 const candidateActions = computed<RToolbarProps>(() => ({children: [{type: 'r-button', props: {
   label: '选择', buttonType: 'primary', link: true, disabled: writeBlocked.value, onClick: choose}}]}))
@@ -145,21 +146,58 @@ async function openChoose(): Promise<void> {
   await candidates.refresh()
 }
 
-/** 一次关联记录提交：保存范围仅本记录，失败且结果明确时丢弃本地变更。 */
-async function commit(relations: DataView, id: string | number): Promise<void> {
+type RelationSubmission = Readonly<{sysid: string; id: string | number; databaseId?: string}>
+type RelationReadback = Readonly<{
+  submission: RelationSubmission
+  operation: '关联' | '删除' | '原关联提交'
+  receipt: DataSetSaveChangesViewResult | undefined
+}>
+
+/** 应用关联使用同一个暂存视图。明确拒绝只清理与原捕获匹配的草稿。 */
+async function commit(relations: DataView, submission: RelationSubmission): Promise<DataSetSaveChangesViewResult | undefined> {
   const dataSet = relations.dataSet
   if (!dataSet) throw new Error('关联视图缺少DataSet')
-  try {
-    await dataSet.saveRecord(relations, id)
-  } catch (cause) {
-    if (!relations.hasUnconfirmedSave) relations.discardPendingChanges([id])
-    throw cause
+  if (!isCurrentTarget(relations, submission.sysid)) {
+    if (!relations.destroyed && !relations.hasUnconfirmedSave) relations.discardPendingChanges([submission.id])
+    throw new Error('原应用关联办理对象已变化')
   }
+  const accepted = await dataSet.saveRecord(relations, submission.id, {discardNotApplied: true})
+  return accepted.viewResults[0]
 }
 
-async function reportReadback(relations: DataView, operation: '关联' | '删除' | '原关联提交', sysid: string): Promise<void> {
+function acceptedRelationId(submission: RelationSubmission, receipt: DataSetSaveChangesViewResult | undefined): string | number {
+  if (submission.databaseId === undefined && receipt?.deletedCount === 1) return submission.id
+  const created = receipt?.createdIdentities?.[0]
+  if (submission.databaseId && receipt?.createdCount === 1 && receipt.createdIdentities?.length === 1
+    && created?.submittedId === submission.id && created.savedId !== '') return created.savedId
+  throw new Error('原关联回执缺少对应的正式关系键')
+}
+
+async function reportReadback(relations: DataView, request: RelationReadback): Promise<void> {
+  const {submission, operation, receipt} = request
+  const {sysid, databaseId} = submission
   if (!isCurrentTarget(relations, sysid)) return
   try {
+    const relationId = acceptedRelationId(submission, receipt)
+    const readback = view(readbackKey)
+    readback.queryContext = {sysid, relationId}
+    const exact = await readback.requestRefresh({defer: false})
+    if (!isCurrentTarget(relations, sysid)) return
+    if (exact.refreshStatus !== 'read') throw exact.error ?? new Error(exact.message ?? '原关系未完成读取')
+    readback.captureReadResult()()
+    const expectedCount = databaseId === undefined ? 0 : 1
+    if (!readback.countReported || readback.nextPageAvailable === true
+      || readback.total !== expectedCount || readback.rows.length !== expectedCount) {
+      throw new Error(databaseId === undefined ? '原关系仍可读或未确认消失' : '回读未返回唯一原关联')
+    }
+    if (databaseId !== undefined) {
+      const [row] = readback.rows
+      if (!row || readback.getPkKey(row) !== relationId || row[readback.primaryKey] !== relationId
+        || row['sysid'] !== sysid || row['type'] !== 'database' || row['conid'] !== databaseId || Number(row['isRef']) !== 1) {
+        throw new Error('回读与原应用或数据库关联不一致')
+      }
+      readback.captureReadRow(row, [readback.primaryKey, 'sysid', 'type', 'conid', 'isRef'])()
+    }
     const result = await relations.requestRefresh({defer: false})
     if (result.refreshStatus !== 'read') throw new Error(result.message ?? '目录未完成读取')
     if (isCurrentTarget(relations, sysid)) message.value = operation === '原关联提交' ? '原关联提交已确认' : `${operation}成功`
@@ -171,12 +209,18 @@ async function reportReadback(relations: DataView, operation: '关联' | '删除
 async function verifyOriginal(): Promise<void> {
   const relations = view(relationKey), dataSet = relations.dataSet
   const batchId = receiptBatch.value, sysid = props.sysid
-  if (busy.value || !dataSet || !batchId || !isCurrentTarget(relations, sysid)) return
+  const id = dataSet?.saveJournal.views[0]?.ids[0]
+  if (busy.value || !dataSet || !batchId || id === undefined || !isCurrentTarget(relations, sysid)) return
+  const submission = {sysid, id,
+    ...(relations.dirtyTracking.isPendingDelete(id) ? {} : {databaseId: text(relations.getEditingRow(id), 'conid')})}
   busy.value = true
   try {
     const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [relations], readbackViews: [], discardNotApplied: true})
     if (!isCurrentTarget(relations, sysid)) return
-    if (result.settlement === 'confirmed') await reportReadback(relations, '原关联提交', sysid)
+    if (result.settlement === 'confirmed') {
+      const receipt = result.confirmedViewResults?.find(item => item.tableName === relations.tableName && item.viewId === relations.viewId)
+      await reportReadback(relations, {submission, receipt, operation: '原关联提交'})
+    }
     else if (result.settlement === 'not-applied') {
       message.value = result.draftCleanup === 'discarded' ? '原关联提交未生效，已撤销原草稿' : '原关联提交未生效，草稿仍保留'
     } else message.value = result.verificationError ? `原关联提交仍待核验：${result.verificationError.message}` : '原关联提交仍待核验'
@@ -190,17 +234,24 @@ async function verifyOriginal(): Promise<void> {
 
 async function choose(row: DataRow): Promise<void> {
   const relations = view(relationKey), conid = text(row, 'Id'), sysid = props.sysid
-  if (writeBlocked.value || !conid) return
+  if (writeBlocked.value || !choosing.value || !conid) return
   if (relations.addActionState() !== 'enabled') { message.value = '当前无新增数据库关联的权限'; return }
   busy.value = true; message.value = ''
   try {
+    const candidates = view(candidateKey)
+    if (candidates.queryContext['sysid'] !== sysid || relations.rows.some(item => item['conid'] === conid)) {
+      throw new Error('原数据库候选已失效或已关联')
+    }
+    candidates.captureReadRow(row, ['Id', 'Name', 'Remark'])()
+    relations.captureReadResult()()
     const created = await relations.addRow({conid, type: 'database', sysid,
       conName: text(row, 'Name'), cnName: text(row, 'Remark'), isRef: 1})
     const pk = relations.getPkKey(created)
     if (pk === undefined) throw new Error('关联记录新增缺少正式行身份')
-    await commit(relations, pk)
+    const submission = {sysid, id: pk, databaseId: conid}
+    const receipt = await commit(relations, submission)
     choosing.value = false
-    await reportReadback(relations, '关联', sysid)
+    await reportReadback(relations, {submission, receipt, operation: '关联'})
   } catch (cause) {
     if (relations.hasUnconfirmedSave) choosing.value = false
     if (isCurrentTarget(relations, sysid)) message.value = relations.hasUnconfirmedSave ? '关联结果未知，原提交待核验' : `添加数据库关联失败：${failure(cause)}`
@@ -214,17 +265,24 @@ async function remove(): Promise<void> {
   const relations = view(relationKey), row = relations.currentRow, sysid = props.sysid
   const id = row ? relations.getPkKey(row) : undefined
   if (writeBlocked.value || !row || id === undefined) return
-  if (Number(row['isRef']) === 0) { message.value = '默认数据库不可删除'; return }
+  if (row['sysid'] !== sysid || row['type'] !== 'database' || Number(row['isRef']) !== 1) {
+    message.value = '只能解除当前应用的引用数据库'
+    return
+  }
   if (relations.deleteActionState(row) !== 'enabled') { message.value = '当前无删除该关联的权限'; return }
   busy.value = true; message.value = ''
   try {
-    const originalRead = relations.captureReadRow(row, ['sysid', 'isRef'])
-    const confirmed = await pageService.showConfirm(`确定要删除数据库关联"${text(row, 'conName')}"吗？`, '删除确认', {type: 'warning'})
+    const nameReadable = relations.fieldAccess(row, 'conName').read === 'visible'
+    const originalRead = relations.captureReadRow(row, [relations.primaryKey, 'sysid', 'type', 'isRef',
+      ...(nameReadable ? ['conName'] : [])])
+    const label = nameReadable ? text(row, 'conName') || String(id) : String(id)
+    const confirmed = await pageService.showConfirm(`确定要删除数据库关联"${label}"吗？`, '删除确认', {type: 'warning'})
     if (!confirmed || !isCurrentTarget(relations, sysid)) return
     originalRead()
     await relations.removeRow(id)
-    await commit(relations, id)
-    await reportReadback(relations, '删除', sysid)
+    const submission = {sysid, id}
+    const receipt = await commit(relations, submission)
+    await reportReadback(relations, {submission, receipt, operation: '删除'})
   } catch (cause) {
     if (isCurrentTarget(relations, sysid)) message.value = relations.hasUnconfirmedSave ? '删除结果未知，原提交待核验' : `删除数据库关联失败：${failure(cause)}`
   } finally {

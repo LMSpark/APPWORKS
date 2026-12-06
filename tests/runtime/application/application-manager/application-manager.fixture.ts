@@ -114,7 +114,9 @@ export function resetApplicationManagerFixture(): ApplicationManagerBackend {
     Promise.resolve(models(dataSpaceId).filter(model => metaNames.includes(model.metaName)).map(model => ({...model, fields: model.fields
       .map(field => ({...field, type: NUMERIC_FIELDS.get(field.name) ?? field.type}))})).map(model =>
       !['_base_dbInfo', 'db_relation_sel'].includes(model.metaName) ? model : {...model, primaryKey: 'Id', fields: model.fields
-        .filter(field => field.name !== 'rowid').map(field => ({...field, primaryKey: field.name === 'Id'}))})))
+        .filter(field => field.name !== 'rowid').map(field => ({...field, primaryKey: field.name === 'Id'})),
+        ...(model.metaName === 'db_relation_sel' ? {sourceType: '视图', sourceInputBindings:
+          ['conidsArray', 'database', 'sysid'].map(name => ({id: name, name}))} : {})})))
   const http = new ApplicationManagerBackend()
   http.primaryKeys['_base_dbInfo'] = 'Id'
   http.primaryKeys['db_relation_sel'] = 'Id'

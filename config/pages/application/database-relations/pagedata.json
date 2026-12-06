@@ -17,13 +17,22 @@
     },
     "Base_AppAndSource_Relation": {
       "modelBinding": {"modelId": "57c1d507-fd3b-404c-980c-71a64ef0dfd5", "modelName": "Base_AppAndSource_Relation"},
+      "crudConfig": {"requireOriginalReceipt": true},
       "views": {"default": {
-        "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "selectionDelimiter": "", "pageSize": 1000,
-        "filterExpression": {"logic": "and", "filters": [
+        "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "selectionDelimiter": "", "pageSize": 1000,
+        "scopeFilter": {"logic": "and", "filters": [
           {"field": "sysid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "sysid"}},
           {"field": "type", "operator": "eq", "value": "database"}
         ]},
         "queryConfig": {"allPages": true, "fields": ["rowid", "sysid", "type", "conid", "conName", "cnName", "isRef"]}
+      }, "readback": {
+        "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 2,
+        "scopeFilter": {"logic": "and", "filters": [
+          {"field": "sysid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "sysid"}},
+          {"field": "type", "operator": "eq", "value": "database"},
+          {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "relationId"}}
+        ]},
+        "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "sysid", "type", "conid", "isRef"]}
       }}
     },
     "db_relation_sel": {

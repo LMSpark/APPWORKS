@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**A／F · 跨层验收接入根门禁。** 根门禁分别按 SPARK Data 和宿主的测试配置执行公开保存日志与真实报表页恢复。默认配对为包侧 2 项、报表 42 项。隔离重放原日志旁路后，包侧两项和应用侧明确未生效后的原批次恢复均失败。缺文件、未收集、同层配对及部分跳过均退出 1。另以 PageRuntime 和页面场景输入配对 45、42 项，验证脚本适用于其他层。当前基线的仓库场景路径测试使用目录 junction，12 项通过。 [实施及复验记录](../artifacts/.responsibility-layout-implementation/a-b-runtime-and-design-layout-release/stage-log.md)
+
 **C／第 17 包 · 主档详情先核原键再接纳行。** 机构、人员、岗位、CRM 和我的申请复用共享详情读取。正式结果在进入详情 DataView 前核对原列表调用、唯一正式键、范围条件和本次字段许可。回包不符时原视图不接纳该行。CRM 列表和详情共用客户设置类型校验，结束本次详情时只释放该次校验器。 [实施记录](../artifacts/.responsibility-layout-implementation/c-formal-master-detail-admission-release/stage-log.md) · [远端核验](../artifacts/.responsibility-layout-implementation/c-formal-master-detail-admission-release/remote-delivery.json)
 
 **F／第 20 包 · 共用配置层在装载后复核发布来源。** 普通配置页、配置首页和显式重载共用 PageRuntime 的原收据复核。场景装配完成后再确认同一蓝图节点、个人入口、工具版本与主场景。复核失败时释放未公开的数据集，原脚本和业务查询未启动。原配置首页的无权候选仍按既有选路合同处理。旧代次晚到不得清除新场景。 [实施记录](../artifacts/.responsibility-layout-implementation/f-published-page-load-recheck-release/stage-log.md) · [远端核验](../artifacts/.responsibility-layout-implementation/f-published-page-load-recheck-release/remote-delivery.json)

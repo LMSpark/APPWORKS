@@ -122,6 +122,7 @@ pnpm run test:run
 
 - 定位页面／架构问题：`pnpm run verify:pages-config`、`pnpm run verify:page-design`、`pnpm run verify:page-thin`、`pnpm run verify:ai-codegen`、`pnpm run verify:arch`。完整门禁为 `pnpm run verify:rules`。
 - 定向测试用 `pnpm exec vitest run <实际测试路径>`；根配置未收集的用例在所属包运行。公共包变更补 `pnpm --filter @spark-appworks/<包名> run typecheck` 和 `run test:run`，覆盖受影响消费者；全仓含包测试用 `pnpm run test:all`。
+- 跨层变更以受改包和实际调用方各一份用例验收，运行 `pnpm run verify:cross-layer <包测试文件> <调用方测试文件>`。无参数时检查 SPARK Data 保存日志公开投影与报表原保存恢复。记录两端实际运行数和结果。
 - ClassModel 变更：`pnpm run generate:class-model-surface` 后跑 `pnpm run verify:class-model`。构建验收用 `pnpm run build`，发布产物门禁用 `pnpm run verify:dist`。报告实际命令、退出结果和阻塞；未运行、未收集、前置门禁提前失败都不是通过。
 
 ## 10. 按任务阅读

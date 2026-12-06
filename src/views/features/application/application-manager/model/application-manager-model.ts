@@ -4,11 +4,15 @@
  * 边界：值与待提交状态只在原 DataView；新增先确认主表再写依附记录，删除先删依附记录再删主表；分阶段非事务，按阶段如实回报。
  * 负责人 RoleIdField/CategoryID 来自视图常驻范围（pagedata），只是数据值，不作任何前端权限判断。
  */
-import {buildDataViewKey, resolveDataViewKey, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
-import {lowcodeApi} from '@/platform-adapters/lowcode-http'
+import {buildDataViewKey, resolveDataViewKey, type DataRow, type DataSet, type DataSetSaveChangesOptions,
+  type DataSetSaveChangesViewResult, type DataSetSaveChangesViewSelector, type DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
+import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {STOPPED_APPLICATION_STATUS} from '@/platform-adapters/application-access/lowcode-application-catalog'
 import {ApplicationDeletion, isOriginalStagedDelete, type StagedApplicationDelete} from './application-delete-settlement'
+import {readApplicationOwnerRelation, refreshApplicationOwnerRelation, type ApplicationOwnerRelation} from './application-owner-relation'
+import {applicationCreateMain, confirmsApplicationCreate, readCreatedApplicationMain, type ApplicationCreateMain} from './application-create-main'
+import {ApplicationCreateCompanion} from './application-create-companion'
 
 export const APPLICATION_MANAGER_SCENARIO = '0C70F74793F9E858B71E0DBDEC784D57'
 export const DATABASE_RELATIONS_SCENARIO = '93DF05182084B1F0E8DA7283E83BBE0C'
@@ -121,15 +125,15 @@ export function readApplicationId(row: Readonly<DataRow> | null | undefined, vie
   return readText(row, 'rowid')
 }
 
-type ApplicationDefaultReferenceCheck = (appId: string) => Promise<void>
-
 type ApplicationManagerRecordState = Readonly<{
-  dataSet: DataSet
-  appId: string
-  created: boolean
-  ownerId?: string | number
+  dataSet: DataSet; appId: string; created: boolean; ownerId?: string | number; originalOwner?: ApplicationOwnerRelation
   checkDefaultReference?: ApplicationDefaultReferenceCheck
 }>
+type ApplicationDefaultReferenceCheck = (appId: string) => Promise<void>
+type OwnerChange = Readonly<{relation: ApplicationOwnerRelation; added: boolean}>
+type OwnerWrite = Readonly<OwnerChange & {batchId: string}>
+type ConfirmedOwnerWrite = Readonly<{id: string | number | undefined; person: unknown}>
+type CreateMainWrite = Readonly<{batchId: string; expected: ApplicationCreateMain}>
 
 /**
  * 一次新增或编辑弹窗的记录编排；值都写在原视图（主表编辑覆盖、依附视图待新增行），本对象只记行身份。
@@ -140,23 +144,36 @@ export class ApplicationManagerRecord {
   readonly dataSet: DataSet
   readonly appId: string
   readonly created: boolean
-  readonly ownerId: string | number | undefined
-  private readonly checkDefaultReference: ApplicationDefaultReferenceCheck | undefined
+  private ownerRecordId: string | number | undefined
   private relationId: string | number | undefined
   private rootAdded = false
   private mainConfirmed = false
+  private pendingCreateMain: CreateMainWrite | undefined
+  private confirmedCreateMain: ApplicationCreateMain | undefined
+  private verifiedCreateMain: ApplicationCreateMain | undefined
+  private missingCreateMainIdentity = false
+  private creationCompanionsAccepted = false
+  private creationCompanionTargets: DataSetSaveChangesViewSelector[] = []
+  private databaseCreate: ApplicationCreateCompanion | undefined
+  private rootCreate: ApplicationCreateCompanion | undefined
   private pendingAddress: {batchId: string; value: string} | undefined
   private confirmedAddress: {value: string; readyForReadback: boolean} | undefined
+  private originalOwner: ApplicationOwnerRelation | undefined
+  private pendingOwner: OwnerWrite | undefined
+  private confirmedOwner: ConfirmedOwnerWrite | undefined
+  private readonly checkDefaultReference: ApplicationDefaultReferenceCheck | undefined
 
   private constructor(state: ApplicationManagerRecordState) {
     this.dataSet = state.dataSet
     this.appId = state.appId
     this.created = state.created
-    this.ownerId = state.ownerId
+    this.ownerRecordId = state.ownerId
+    this.originalOwner = state.originalOwner
     this.checkDefaultReference = state.checkDefaultReference
   }
 
   get main(): DataView { return requireView(this.dataSet, MAIN, 'form') }
+  get ownerId(): string | number | undefined { return this.ownerRecordId }
   get relation(): DataView { return requireView(this.dataSet, RELATION) }
   get owner(): DataView { return requireView(this.dataSet, OWNER) }
   get root(): DataView { return requireView(this.dataSet, NAVIGATION) }
@@ -170,6 +187,16 @@ export class ApplicationManagerRecord {
 
   /** 已接纳原写回执，独立读取仍待核。再次核验只读当前正式应用键。 */
   get needsAddressReadback(): boolean { return this.confirmedAddress?.readyForReadback === true }
+  /** 负责人回执已接纳，原关系和人员仍可单独只读复核。 */
+  get needsOwnerReadback(): boolean { return this.confirmedOwner !== undefined }
+  /** 只读核验新建主记录时保留三项待办及后来编辑。 */
+  get needsCreationReadback(): boolean { return this.mainConfirmed && !this.verifiedCreateMain }
+  /** 依附提交已结算，通过原回执的正式键独立读取默认数据库与导航根。 */
+  get needsCompanionReadback(): boolean {
+    return this.creationCompanionsAccepted && (this.databaseCreate?.needsReadback === true || this.rootCreate?.needsReadback === true)
+  }
+  /** 默认数据库原提交待结算或已确认时，保留原选择供核验。 */
+  get canChooseCreationDatabase(): boolean { return this.created && !this.hasUnconfirmedSave && !this.databaseCreate?.accepted }
 
   static async openCreate(dataSet: DataSet, appType: string): Promise<ApplicationManagerRecord> {
     const main = requireView(dataSet, MAIN, 'form'), relation = requireView(dataSet, RELATION)
@@ -177,6 +204,7 @@ export class ApplicationManagerRecord {
     assertIdle([main, relation, owner, root])
     const {userId, entId} = readCreatorSession(), appId = newApplicationId()
     await Promise.all([loadFor(main, appId), loadFor(relation, appId), loadFor(owner, appId), loadFor(root, appId)])
+    if (readApplicationOwnerRelation(owner, appId)) throw Error('新应用键已存在负责人关系')
     if (main.addActionState() !== 'enabled') throw new Error('当前无新增应用系统的权限')
     await main.addRowWithIdentity({field: 'rowid', value: appId}, {AppType: appType, CreateUser: userId, EntId: entId,
       ...typedNumbers(main, {isdel: 0, IsSys: 1, IsProjectRelation: 0, isSass: 0, isWeChat: 0})})
@@ -198,11 +226,12 @@ export class ApplicationManagerRecord {
     const row = main.rows.find(item => String(main.getPkKey(item)) === appId)
     if (!row) throw new Error('未读取到该应用系统，请刷新列表')
     if (main.editActionState(row) !== 'enabled') throw new Error('当前无编辑该应用系统的权限')
-    const existing = owner.rows[0]
-    let ownerId = existing ? owner.getPkKey(existing) : undefined
+    const originalOwner = readApplicationOwnerRelation(owner, appId)
+    let ownerId = originalOwner?.id
     if (ownerId === undefined && owner.addActionState() === 'enabled') ownerId = rowId(owner, await owner.addRow({sysId: appId}))
     if (ownerId !== undefined) owner.setCurrentRowById(ownerId)
-    return new ApplicationManagerRecord({dataSet, appId, created: false, checkDefaultReference, ...(ownerId === undefined ? {} : {ownerId})})
+    return new ApplicationManagerRecord({dataSet, appId, created: false, checkDefaultReference, ...(ownerId === undefined ? {} : {ownerId}),
+      ...(originalOwner === undefined ? {} : {originalOwner})})
   }
 
   /** 默认数据库关联的当前（编辑覆盖）行；编辑时只读展示原关联。 */
@@ -218,7 +247,7 @@ export class ApplicationManagerRecord {
 
   /** 新增时把所选数据库写入同一待新增关联行（isRef=0、type、sysid 由常驻范围给出）。 */
   async chooseDatabase(database: Readonly<DataRow>): Promise<void> {
-    if (!this.created) throw new Error('编辑时默认数据库不可修改')
+    if (!this.canChooseCreationDatabase) throw new Error('编辑时默认数据库不可修改')
     const values = {conid: readText(database, 'Id'), conName: readText(database, 'Name'), cnName: readText(database, 'Remark')}
     if (!values.conid) throw new Error('所选数据库缺少身份')
     const relation = this.relation
@@ -232,14 +261,16 @@ export class ApplicationManagerRecord {
 
   private validate(): string {
     const main = this.main, row = main.getEditingRow(this.appId)
-    if (!readText(row, 'AppName')) return '请输入应用系统名称'
-    if (!readText(row, 'AppDesc')) return '请输入应用系统简称'
+    const resumeCompanions = this.created && this.mainConfirmed && !this.creationCompanionsAccepted
+    if (!resumeCompanions && !readText(row, 'AppName')) return '请输入应用系统名称'
+    if (!resumeCompanions && !readText(row, 'AppDesc')) return '请输入应用系统简称'
     if (this.ownerId === undefined || !readText(this.owner.getEditingRow(this.ownerId), 'UserIdField')) return '请选择负责人'
-    if (!readText(row, 'AppType')) return '请选择应用系统状态'
-    if (this.created && !readText(this.defaultDatabase, 'conid')) return '请选择默认数据库'
-    const original = this.created ? undefined : main.rows.find(item => String(main.getPkKey(item)) === this.appId)
+    if (!resumeCompanions && !readText(row, 'AppType')) return '请选择应用系统状态'
+    if (this.canChooseCreationDatabase && !readText(this.defaultDatabase, 'conid')) return '请选择默认数据库'
+    if (resumeCompanions) return ''
+    const original = main.rows.find(item => String(main.getPkKey(item)) === this.appId)
     const raw = readText(row, 'WebUrl')
-    if (this.created || (raw && !Object.is(row?.['WebUrl'], original?.['WebUrl']))) {
+    if ((this.created && !this.mainConfirmed) || (raw && !Object.is(row?.['WebUrl'], original?.['WebUrl']))) {
       const normalized = normalizeApplicationWebPath(raw)
       if (normalized !== raw) main.updateEditingValue(this.appId, 'WebUrl', normalized)
     }
@@ -252,12 +283,11 @@ export class ApplicationManagerRecord {
 
   /** 新增时按参考结构根形态写导航根（rowid 即应用 ID）；实服未输出的字段不写，登记在台账。 */
   private async stageNavigationRoot(): Promise<void> {
-    const row = this.main.getEditingRow(this.appId), title = readText(row, 'AppDesc'), root = this.root
-    const values = {FunName: title, caption: title, NavCsrName: title, name: readText(row, 'AppName'), memo: readText(row, 'Memo') || title}
-    if (this.rootAdded) {
-      for (const [field, value] of Object.entries(values)) root.updateEditingValue(this.appId, field, value)
-      return
-    }
+    if (this.rootAdded) return
+    const original = this.verifiedCreateMain, root = this.root
+    if (!original) throw Error('应用主记录未按原键确认，无法建立导航根')
+    const title = original.AppDesc
+    const values = {FunName: title, caption: title, NavCsrName: title, name: original.AppName, memo: original.Memo || title}
     if (root.addActionState() !== 'enabled') throw new Error('当前无新增导航根的权限')
     await root.addRowWithIdentity({field: 'rowid', value: this.appId}, {...values, modid: this.appId, funCode: this.appId, FromId: this.appId,
       conid: '', conType: 'Model', NavigationUrl: '', MobileUrl: '',
@@ -293,6 +323,141 @@ export class ApplicationManagerRecord {
     }
   }
 
+  private async captureOwnerChange(): Promise<OwnerChange | undefined> {
+    const owner = this.owner, id = this.ownerId
+    if (id === undefined || (!owner.hasEditingChanges(id) && !owner.dirtyTracking.hasPendingChanges(id))) return undefined
+    const person = owner.getEditingRow(id)?.['UserIdField']
+    const added = owner.dirtyTracking.isPendingCreate(id)
+    const assertOriginal = owner.captureReadResult()
+    const current = await refreshApplicationOwnerRelation({owner, appId: this.appId, requireWrite: true})
+    assertOriginal()
+    if (current?.id !== this.originalOwner?.id || !Object.is(current?.person, this.originalOwner?.person)) {
+      throw Error('原负责人关系已变化，请重新打开后核对')
+    }
+    if ((!added && current?.id !== id) || (added && current) || !Object.is(person, owner.getEditingRow(id)?.['UserIdField'])) {
+      throw Error('本次负责人选择已变化，请核对后再保存')
+    }
+    return {relation: {id, person}, added}
+  }
+
+  private acceptOwnerReceipt(write: OwnerWrite, receipts: ReadonlyArray<Readonly<DataSetSaveChangesViewResult>>): void {
+    const journal = this.dataSet.saveJournal, owner = this.owner, id = write.relation.id
+    if (journal.batchId !== write.batchId) throw Error('原负责人保存批次已变化')
+    const target = journal.views.find(item => item.tableName === owner.tableName && item.viewId === owner.viewId
+      && item.ids.length === 1 && item.ids[0] === id)
+    this.pendingOwner = target?.state === 'unknown' ? write : undefined
+    if (target?.state !== 'applied') return
+    const receipt = receipts.find(item => item.tableName === owner.tableName && item.viewId === owner.viewId
+      && item.failedCount === 0 && item.failedEditingRows === 0)
+    const identities = receipt?.createdIdentities
+    const savedId = write.added
+      ? (receipt?.createdCount === 1 && identities?.length === 1 && identities[0]?.submittedId === id ? identities[0].savedId : undefined)
+      : (receipt?.savedCount === 1 ? id : undefined)
+    if (savedId !== undefined) this.ownerRecordId = savedId
+    this.confirmedOwner = {id: savedId, person: write.relation.person}
+  }
+
+  private async dispatchSave(phases: readonly DataSetSaveChangesOptions[], change?: OwnerChange, creatingCompanions = false) {
+    if (!change && !creatingCompanions) return this.dataSet.saveChangesInPhases(phases)
+    const {batchId} = this.dataSet.prepareSaveJournalPhases(phases)
+    if (!batchId) throw Error('未能取得原保存批次')
+    let receipts: DataSetSaveChangesViewResult[] = []
+    let completed = false
+    const release = creatingCompanions ? this.dataSet.setSaveCompletionHandler(()=>{}, result => {receipts = result.viewResults}) : undefined
+    try {
+      const result = await this.dataSet.saveChangesInPhases(phases)
+      receipts = result.results.flatMap(item => item.data?.viewResults ?? [])
+      completed = result.success
+      return result
+    } finally {
+      release?.()
+      if (creatingCompanions) this.settleCreationCompanions(batchId, receipts)
+      if (change) {
+        this.acceptOwnerReceipt({...change, batchId}, receipts)
+        if (completed && !this.confirmedOwner) this.confirmedOwner = {id: undefined, person: change.relation.person}
+      }
+    }
+  }
+
+  private async verifyConfirmedSave(message: string): Promise<ApplicationManagerSaveOutcome> {
+    const confirmation = this.confirmedOwner
+    if (confirmation) {
+      try {
+        if (confirmation.id === undefined) throw Error('回执缺少原负责人的正式关系键')
+        const current = await refreshApplicationOwnerRelation({owner: this.owner, appId: this.appId})
+        if (current?.id !== confirmation.id || !Object.is(current.person, confirmation.person)) {
+          throw Error('原负责人关系或人员与本次提交不一致')
+        }
+        this.originalOwner = current
+        this.confirmedOwner = undefined
+      } catch (cause) {
+        return {success: false, mainSaved: true, message: `负责人写入已确认，原关系回读未确认：${failure(cause)}`}
+      }
+    }
+    if (this.created && !this.creationCompanionsAccepted) {
+      return {success: false, mainSaved: true, message: '原应用主记录已确认，仍有依附记录待确认'}
+    }
+    if (this.needsCompanionReadback) {
+      try {
+        await this.databaseCreate?.verify(this.appId)
+        this.relationId = this.databaseCreate?.confirmedId
+        await this.rootCreate?.verify(this.appId)
+      } catch (cause) {return {success: false, mainSaved: true, message: failure(cause)}}
+    }
+    if (this.saveViews.some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())) {
+      return {success: false, mainSaved: true, message: '原提交已确认，仍有未提交的修改，可继续保存'}
+    }
+    if (this.confirmedAddress) return this.verifyConfirmedAddress()
+    return {success: true, mainSaved: true, message}
+  }
+
+  private acceptCreateMain(write: CreateMainWrite, receipts: ReadonlyArray<Readonly<DataSetSaveChangesViewResult>>): void {
+    const journal = this.dataSet.saveJournal, main = this.main
+    if (journal.batchId !== write.batchId) throw Error('原应用主记录批次已变化')
+    this.pendingCreateMain = undefined
+    if (!confirmsApplicationCreate({main, appId: this.appId, journal, receipts})) {
+      this.missingCreateMainIdentity = journal.views.some(view => view.tableName === main.tableName && view.viewId === main.viewId
+        && view.state === 'applied' && view.ids.length === 1 && view.ids[0] === this.appId)
+      throw Error('应用主记录缺少原键新增回执')
+    }
+    this.mainConfirmed = true
+    this.confirmedCreateMain = write.expected
+  }
+
+  private async confirmCreatedMain(): Promise<void> {
+    if (this.verifiedCreateMain) return
+    const expected = this.confirmedCreateMain
+    if (!expected) throw Error('缺少已确认的应用主记录回执')
+    this.verifiedCreateMain = await readCreatedApplicationMain({main: this.main, appId: this.appId, expected})
+  }
+
+  private async createApplicationMain(): Promise<void> {
+    const main = this.main, appId = this.appId
+    if (this.missingCreateMainIdentity || !main.dirtyTracking.isPendingCreate(appId)) throw Error('应用主记录缺少可提交的原新增记录')
+    main.updateEditingValue(appId, 'CreateTime', formatNow())
+    const expected = applicationCreateMain(main.getEditingRow(appId))
+    const phases = [{views: [{tableName: main.tableName, viewId: main.viewId, ids: [appId]}]}]
+    const {batchId} = this.dataSet.prepareSaveJournalPhases(phases)
+    if (!batchId) throw Error('未能取得应用主记录批次')
+    const write = {batchId, expected}
+    try {
+      const result = await this.dataSet.saveChangesInPhases(phases)
+      if (!result.success) throw result.results[0]?.error ?? Error(result.results[0]?.message ?? '应用主记录新增未确认')
+      this.acceptCreateMain(write, result.results.flatMap(item => item.data?.viewResults ?? []))
+    } finally {if (main.hasUnconfirmedSave) this.pendingCreateMain = write}
+  }
+
+  private settleCreationCompanions(batchId: string, receipts: ReadonlyArray<Readonly<DataSetSaveChangesViewResult>>): void {
+    if (!this.created || this.creationCompanionsAccepted || this.creationCompanionTargets.length !== 3) return
+    const journal = this.dataSet.saveJournal
+    if (journal.batchId !== batchId) throw Error('原开通关联批次已变化')
+    this.databaseCreate?.accept(journal, receipts)
+    this.rootCreate?.accept(journal, receipts)
+    this.creationCompanionsAccepted = this.creationCompanionTargets.every(target => journal.views.some(view =>
+      view.tableName === target.tableName && view.viewId === target.viewId && view.state === 'applied'
+      && view.ids.length === 1 && view.ids[0] === target.ids?.[0]))
+  }
+
   private needsDefaultExitCheck(): boolean {
     if (this.created || readText(this.main.getEditingRow(this.appId), 'AppType') !== STOPPED_APPLICATION_STATUS) return false
     const main = this.main
@@ -317,35 +482,60 @@ export class ApplicationManagerRecord {
   }
 
   async save(): Promise<ApplicationManagerSaveOutcome> {
-    if (this.needsAddressReadback) return this.verifyConfirmedAddress()
     const pending = this.saveViews.filter(view => view.hasUnconfirmedSave)
     if (pending.length) {
       try {
         const address = this.pendingAddress
+        const ownerWrite = this.pendingOwner
+        const createMain = this.pendingCreateMain
         let incomplete = false
-        if (address) {
-          const result = await this.dataSet.verifySaveJournalAndRead({batchId: address.batchId, receiptViews: pending, readbackViews: []})
+        const batchId = createMain?.batchId ?? address?.batchId ?? ownerWrite?.batchId ?? this.dataSet.saveJournal.batchId
+        if (batchId) {
+          const result = await this.dataSet.verifySaveJournalAndRead({batchId, receiptViews: pending, readbackViews: []})
+          if (ownerWrite) this.acceptOwnerReceipt(ownerWrite, result.confirmedViewResults ?? [])
+          if (this.databaseCreate) this.settleCreationCompanions(batchId, result.confirmedViewResults ?? [])
           if (this.hasUnconfirmedSave || result.settlement === 'unknown') throw result.verificationError ?? new Error('原提交仍待核验')
-          if (this.dataSet.saveJournal.batchId !== address.batchId) throw new Error('原运行地址保存批次已变化')
+          if (this.dataSet.saveJournal.batchId !== batchId) throw new Error('原保存批次已变化')
           const main = this.main
           const confirmed = result.journal.views.some(view => view.tableName === main.tableName && view.viewId === main.viewId
             && view.state === 'applied' && view.ids.length === 1 && view.ids[0] === this.appId)
-          this.pendingAddress = undefined
-          if (!confirmed) return {success: false, mainSaved: false, message: '原运行地址提交未获确认'}
-          this.confirmedAddress = {value: address.value, readyForReadback: false}
+          if (createMain) {
+            this.acceptCreateMain(createMain, result.confirmedViewResults ?? [])
+            await this.confirmCreatedMain()
+            return {success: false, mainSaved: true, message: '原应用主记录已确认，仍有依附记录待提交，可继续保存'}
+          }
+          if (address) {
+            this.pendingAddress = undefined
+            if (!confirmed) return {success: false, mainSaved: false, message: '原运行地址提交未获确认'}
+            this.confirmedAddress = {value: address.value, readyForReadback: false}
+          }
+          if (ownerWrite && !this.confirmedOwner) return {success: false, mainSaved: confirmed, message: '原负责人提交未获确认'}
           incomplete = result.settlement === 'partial'
         } else {
           const result = await this.dataSet.saveChanges({views: pending.map(view => ({tableName: view.tableName, viewId: view.viewId})), applyEditingRows: false})
           if (!result.success || this.hasUnconfirmedSave) throw new Error(result.message ?? '原提交仍待核验')
-          if (this.created && pending.includes(this.main)) this.mainConfirmed = true
         }
         const remaining = incomplete || this.saveViews.some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())
-        if (!remaining && this.confirmedAddress) return this.verifyConfirmedAddress()
+        if (this.confirmedOwner || this.needsCompanionReadback || (!remaining && this.confirmedAddress)) return this.verifyConfirmedSave('原提交已确认')
+        if (this.created && !this.creationCompanionsAccepted) {
+          return {success: false, mainSaved: this.mainConfirmed, message: '原提交已核验，仍有依附记录待确认'}
+        }
         return {success: !remaining, mainSaved: this.created ? this.mainConfirmed : this.confirmedAddress !== undefined || !remaining,
           message: remaining ? '原提交已确认，仍有未提交的修改，可继续保存' : '原提交已确认'}
       } catch (cause) {
         return {success: false, mainSaved: this.mainConfirmed, message: `原提交核验：${failure(cause)}`}
       }
+    }
+    if (this.needsCreationReadback) {
+      try {
+        await this.confirmCreatedMain()
+        return {success: false, mainSaved: true, message: '原应用主记录已回读，仍有依附记录待提交，可继续保存'}
+      } catch (cause) {
+        return {success: false, mainSaved: true, message: `应用主记录回读未确认：${failure(cause)}`}
+      }
+    }
+    if (this.needsOwnerReadback || this.needsCompanionReadback || this.needsAddressReadback) {
+      return this.verifyConfirmedSave(this.created ? '新增成功' : '保存成功')
     }
     let problem = ''
     try { problem = this.validate() } catch (cause) { problem = failure(cause) }
@@ -354,12 +544,13 @@ export class ApplicationManagerRecord {
     const ownerTarget = this.ownerId === undefined ? [] : [{tableName: owner.tableName, viewId: owner.viewId, ids: [this.ownerId]}]
     const mainTarget = {tableName: main.tableName, viewId: main.viewId, ids: [this.appId]}
     try {
-      if (!this.created) {
+      if (!this.created || this.creationCompanionsAccepted) {
         const assertStop = await this.verifyPlannedStop()
+        const ownerChange = await this.captureOwnerChange()
         if (assertStop) assertStop()
         else if (this.needsDefaultExitCheck()) throw Error('待提交的停用状态已变化，请重新保存')
         const expectedAddress = main.getEditingPatch(this.appId)?.['WebUrl']
-        const save = this.dataSet.saveChangesInPhases([{views: [mainTarget, ...ownerTarget]}])
+        const save = this.dispatchSave([{views: [mainTarget, ...ownerTarget]}], ownerChange)
         const batchId = this.dataSet.saveJournal.batchId
         const result = await save.finally(() => {
           if (main.hasUnconfirmedSave && batchId && typeof expectedAddress === 'string') {
@@ -374,27 +565,31 @@ export class ApplicationManagerRecord {
             return {success: false, mainSaved: false, message: '运行地址没有原应用保存回执'}
           }
         }
-        if (result.success && this.confirmedAddress) return this.verifyConfirmedAddress()
-        if (result.success) return {success: true, mainSaved: true, message: '保存成功'}
+        if (result.success) return this.verifyConfirmedSave('保存成功')
         const failureDetail = result.results.at(-1)?.error?.message ?? result.results.at(-1)?.message ?? '请刷新核验'
         const mainSaved = this.confirmedAddress !== undefined
         const message = mainSaved ? '应用已保存，负责人修改未确认' : '保存未确认'
         return {success: false, mainSaved, message: `${message}：${failureDetail}`}
       }
-      if (!this.mainConfirmed) main.updateEditingValue(this.appId, 'CreateTime', formatNow())
+      if (!this.mainConfirmed) await this.createApplicationMain()
+      try { await this.confirmCreatedMain() } catch (cause) {
+        return {success: false, mainSaved: true, message: `应用主记录回读未确认：${failure(cause)}`}
+      }
+      const ownerChange = await this.captureOwnerChange()
       await this.stageNavigationRoot()
-      const relation = this.relation, root = this.root
-      const relationTarget = this.relationId === undefined ? [] : [{tableName: relation.tableName, viewId: relation.viewId, ids: [this.relationId]}]
-      const result = await this.dataSet.saveChangesInPhases([{views: [mainTarget]}, {views: [
-        ...relationTarget, ...ownerTarget, {tableName: root.tableName, viewId: root.viewId, ids: [this.appId]}]}])
-      if (result.completedPhases >= 1) this.mainConfirmed = true
-      if (result.success) return {success: true, mainSaved: true, message: '新增成功'}
+      const relation = this.relation, root = this.root, relationId = this.relationId
+      if (relationId === undefined) throw Error('缺少原默认数据库关联')
+      if (!this.databaseCreate?.accepted) this.databaseCreate = new ApplicationCreateCompanion(relation, relationId, 'database')
+      if (!this.rootCreate?.accepted) this.rootCreate = new ApplicationCreateCompanion(root, this.appId, 'navigation')
+      this.creationCompanionTargets = [{tableName: relation.tableName, viewId: relation.viewId, ids: [relationId]},
+        ...ownerTarget, {tableName: root.tableName, viewId: root.viewId, ids: [this.appId]}]
+      const result = await this.dispatchSave([{views: this.creationCompanionTargets}], ownerChange, true)
+      if (result.success) return this.verifyConfirmedSave('新增成功')
       const reason = result.results.at(-1)?.error?.message ?? '结果未确认，请刷新核验'
       return this.mainConfirmed
         ? {success: false, mainSaved: true, message: `应用系统已创建，默认数据库、负责人或导航根未写入：${reason}；可再次保存补写`}
         : {success: false, mainSaved: false, message: `新增未完成：${reason}`}
     } catch (cause) {
-      if (this.created && !main.hasUnconfirmedSave && !main.dirtyTracking.hasPendingChanges()) this.mainConfirmed = true
       if (!this.created || !this.mainConfirmed) return {success: false, mainSaved: this.mainConfirmed, message: failure(cause)}
       const unknown = [this.relation, owner, this.root].some(view => view.hasUnconfirmedSave)
       return {success: false, mainSaved: true, message: unknown
@@ -413,7 +608,8 @@ export class ApplicationManagerRecord {
       return
     }
     for (const view of views.slice(0, 3)) if (view.dirtyTracking.hasPendingChanges() || view.hasEditingChanges()) view.discardPendingChanges()
-    if (!this.mainConfirmed) this.main.discardPendingChanges([this.appId])
+    if (this.mainConfirmed) this.main.discardEditingRows([this.appId])
+    else this.main.discardPendingChanges([this.appId])
   }
 }
 

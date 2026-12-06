@@ -57,6 +57,9 @@
         "created": {
           "type": "boolean"
         },
+        "main": {
+          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+        },
         "ownerId": {
           "anyOf": [
             {
@@ -66,9 +69,6 @@
               "type": "number"
             }
           ]
-        },
-        "main": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
         },
         "relation": {
           "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
@@ -83,6 +83,18 @@
           "type": "boolean"
         },
         "needsAddressReadback": {
+          "type": "boolean"
+        },
+        "needsOwnerReadback": {
+          "type": "boolean"
+        },
+        "needsCreationReadback": {
+          "type": "boolean"
+        },
+        "needsCompanionReadback": {
+          "type": "boolean"
+        },
+        "canChooseCreationDatabase": {
           "type": "boolean"
         },
         "defaultDatabase": {
@@ -166,7 +178,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T01:44:23.101Z",
+  "generatedAt": "2026-12-05T18:22:29.721Z",
   "models": {
     "ApplicationManagerSaveOutcome": {
       "name": "ApplicationManagerSaveOutcome",
@@ -238,12 +250,12 @@
               "writable": false
             },
             {
-              "name": "ownerId",
+              "name": "main",
               "readable": true,
               "writable": false
             },
             {
-              "name": "main",
+              "name": "ownerId",
               "readable": true,
               "writable": false
             },
@@ -271,6 +283,30 @@
             {
               "name": "needsAddressReadback",
               "jsdoc": "已接纳原写回执，独立读取仍待核。再次核验只读当前正式应用键。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "needsOwnerReadback",
+              "jsdoc": "负责人回执已接纳，原关系和人员仍可单独只读复核。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "needsCreationReadback",
+              "jsdoc": "只读核验新建主记录时保留三项待办及后来编辑。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "needsCompanionReadback",
+              "jsdoc": "依附提交已结算，通过原回执的正式键独立读取默认数据库与导航根。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "canChooseCreationDatabase",
+              "jsdoc": "默认数据库原提交待结算或已确认时，保留原选择供核验。",
               "readable": true,
               "writable": false
             },

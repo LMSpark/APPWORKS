@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/application/application-manager/model/application-create-main",
+    "sourcePath": "src/views/features/application/application-manager/model/application-create-main.ts",
+    "sourceFile": "src/views/features/application/application-manager/model/application-create-main.ts",
+    "packageName": "app",
+    "modulePath": "views/features/application/application-manager/model/application-create-main",
+    "jsdoc": "@module app:views/features/application/application-manager/model/application-create-main\n职责：沿原正式主表证明新应用记录及用于导航根的已提交值。\n边界：回读使用同表独立视图，保留弹窗中的后来编辑，失败时由原创建入口重试读取。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "ApplicationCreateMain"
+    ]
+  },
+  "$defs": {
+    "ApplicationCreateMain": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "ApplicationCreateMain",
+      "properties": {
+        "AppName": {
+          "type": "string"
+        },
+        "AppDesc": {
+          "type": "string"
+        },
+        "Memo": {
+          "type": "string"
+        },
+        "WebUrl": {
+          "type": "string"
+        },
+        "EntId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "AppName",
+        "AppDesc",
+        "Memo",
+        "WebUrl",
+        "EntId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-05T11:48:19.071Z",
+  "models": {
+    "ApplicationCreateMain": {
+      "name": "ApplicationCreateMain",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<Record<typeof fields[number], string>>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<Record<typeof fields[number], string>>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "AppName",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "AppDesc",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "Memo",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "WebUrl",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "EntId",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}

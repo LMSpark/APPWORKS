@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1743,
+  "scannedFileCount": 1746,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -22658,6 +22658,36 @@
         ]
       }
     },
+    "src/views/features/application/application-manager/model/application-create-companion.ts": {
+      "file": "files/src/views/features/application/application-manager/model/application-create-companion.ts.json",
+      "module": {
+        "name": "app:views/features/application/application-manager/model/application-create-companion",
+        "sourcePath": "src/views/features/application/application-manager/model/application-create-companion.ts",
+        "sourceFile": "src/views/features/application/application-manager/model/application-create-companion.ts",
+        "packageName": "app",
+        "modulePath": "views/features/application/application-manager/model/application-create-companion",
+        "jsdoc": "原应用开通的依附项。只接纳本批新增回执，独立回读不触碰表单视图。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "ApplicationCreateCompanion"
+        ]
+      }
+    },
+    "src/views/features/application/application-manager/model/application-create-main.ts": {
+      "file": "files/src/views/features/application/application-manager/model/application-create-main.ts.json",
+      "module": {
+        "name": "app:views/features/application/application-manager/model/application-create-main",
+        "sourcePath": "src/views/features/application/application-manager/model/application-create-main.ts",
+        "sourceFile": "src/views/features/application/application-manager/model/application-create-main.ts",
+        "packageName": "app",
+        "modulePath": "views/features/application/application-manager/model/application-create-main",
+        "jsdoc": "@module app:views/features/application/application-manager/model/application-create-main\n职责：沿原正式主表证明新应用记录及用于导航根的已提交值。\n边界：回读使用同表独立视图，保留弹窗中的后来编辑，失败时由原创建入口重试读取。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "ApplicationCreateMain"
+        ]
+      }
+    },
     "src/views/features/application/application-manager/model/application-delete-settlement.ts": {
       "file": "files/src/views/features/application/application-manager/model/application-delete-settlement.ts.json",
       "module": {
@@ -22687,6 +22717,21 @@
         "symbols": [
           "ApplicationManagerSaveOutcome",
           "ApplicationManagerRecord"
+        ]
+      }
+    },
+    "src/views/features/application/application-manager/model/application-owner-relation.ts": {
+      "file": "files/src/views/features/application/application-manager/model/application-owner-relation.ts.json",
+      "module": {
+        "name": "app:views/features/application/application-manager/model/application-owner-relation",
+        "sourcePath": "src/views/features/application/application-manager/model/application-owner-relation.ts",
+        "sourceFile": "src/views/features/application/application-manager/model/application-owner-relation.ts",
+        "packageName": "app",
+        "modulePath": "views/features/application/application-manager/model/application-owner-relation",
+        "jsdoc": "@module app:views/features/application/application-manager/model/application-owner-relation\n职责：以负责人视图自身声明的项目、角色和分类读取唯一原关系。\n边界：精确复核使用同表的独立 DataView，不改原表单的查询结果或编辑覆盖。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "ApplicationOwnerRelation"
         ]
       }
     },
@@ -28439,6 +28484,14 @@
       "sourcePath": "packages/spark-app/src/types.ts",
       "file": "files/packages/spark-app/src/types.ts.json"
     },
+    "ApplicationCreateCompanion": {
+      "sourcePath": "src/views/features/application/application-manager/model/application-create-companion.ts",
+      "file": "files/src/views/features/application/application-manager/model/application-create-companion.ts.json"
+    },
+    "ApplicationCreateMain": {
+      "sourcePath": "src/views/features/application/application-manager/model/application-create-main.ts",
+      "file": "files/src/views/features/application/application-manager/model/application-create-main.ts.json"
+    },
     "ApplicationDeletion": {
       "sourcePath": "src/views/features/application/application-manager/model/application-delete-settlement.ts",
       "file": "files/src/views/features/application/application-manager/model/application-delete-settlement.ts.json"
@@ -28474,6 +28527,10 @@
     "ApplicationManagerSaveOutcome": {
       "sourcePath": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "file": "files/src/views/features/application/application-manager/model/application-manager-model.ts.json"
+    },
+    "ApplicationOwnerRelation": {
+      "sourcePath": "src/views/features/application/application-manager/model/application-owner-relation.ts",
+      "file": "files/src/views/features/application/application-manager/model/application-owner-relation.ts.json"
     },
     "ApplicationPathScope": {
       "sourcePath": "src/platform-adapters/application-access/application-scope.ts",

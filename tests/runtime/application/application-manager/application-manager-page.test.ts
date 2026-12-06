@@ -338,6 +338,82 @@ describe('application manager restored with standard components and formal DataV
   })
 
 
+  it.each(['changed-person', 'duplicate-relation', 'wrong-role'] as const)(
+    'stops all edit writes when the original owner relation changed before submission (%s)', async mode => {
+      const {wrapper, view} = await open()
+      rowButtonFor(wrapper, 'needle description', '编辑').click()
+      await settle()
+      const main = view('Base_AppSystemList', 'form'), owner = view('Base_MainBody_RoleUser')
+      main.updateEditingValue('APP-1', 'AppName', 'draft app name')
+      owner.updateEditingValue('OWNER-1', 'UserIdField', 'USER-2')
+      const original = http.records['Base_MainBody_RoleUser']?.[0]
+      if (!original) throw Error('Missing fixture owner')
+      if (mode === 'changed-person') original['UserIdField'] = 'USER-OTHER'
+      if (mode === 'duplicate-relation') http.records['Base_MainBody_RoleUser']?.push({...original, rowid: 'OWNER-OTHER'})
+      if (mode === 'wrong-role') http.amendReadResult = (name, result) => {
+        if (name === 'Base_MainBody_RoleUser' && Array.isArray(result['Items'])) {
+          Object.assign(result['Items'][0], {RoleIdField: 'ANOTHER-ROLE'})
+        }
+      }
+      await click('保存')
+      expect(http.saves).toHaveLength(0)
+      expect(bodyText()).toMatch(/原负责人关系已变化|多条负责人关系|角色或分类/u)
+      expect(main.getEditingRow('APP-1')?.['AppName']).toBe('draft app name')
+      expect(owner.getEditingRow('OWNER-1')?.['UserIdField']).toBe('USER-2')
+      expect(bodyText()).toContain('编辑应用系统')
+    },
+  )
+
+  it('resolves an accepted owner write through the same original relation with a read-only retry', async () => {
+    const {wrapper, view} = await open()
+    rowButtonFor(wrapper, 'needle description', '编辑').click()
+    await settle()
+    view('Base_MainBody_RoleUser').updateEditingValue('OWNER-1', 'UserIdField', 'USER-2')
+    http.amendReadResult = (name, result) => {
+      if (name === 'Base_MainBody_RoleUser' && http.saves.length > 0 && Array.isArray(result['Items'])) {
+        Object.assign(result['Items'][0], {rowid: 'REPLACED-OWNER', UserIdField: 'USER-2'})
+      }
+    }
+    await click('保存')
+    expect(http.saves).toHaveLength(1)
+    expect(bodyText()).toContain('原关系回读未确认')
+    expect(pageUi.showMessage).not.toHaveBeenCalledWith('保存成功', 'success')
+    delete http.amendReadResult
+    await click('核验负责人')
+    expect(http.saves).toHaveLength(1)
+    expect(pageUi.showMessage).toHaveBeenCalledWith('保存成功', 'success')
+    expect(bodyText()).not.toContain('编辑应用系统')
+  })
+
+  it('uses the original batch before reading back an owner write whose receipt was lost', async () => {
+    const {wrapper, view, dataSet} = await open()
+    rowButtonFor(wrapper, 'needle description', '编辑').click()
+    await settle()
+    const owner = view('Base_MainBody_RoleUser')
+    owner.updateEditingValue('OWNER-1', 'UserIdField', 'USER-2')
+    http.failAfterWrite = true
+    await click('保存')
+    expect(http.saves).toHaveLength(1)
+    expect(owner.hasUnconfirmedSave).toBe(true)
+    const ds = dataSet(), verify = ds.verifySaveJournalAndRead.bind(ds), batchId = ds.saveJournal.batchId
+    const read = vi.spyOn(ds, 'verifySaveJournalAndRead').mockImplementationOnce(async options => {
+      expect(options.batchId).toBe(batchId)
+      const result = await verify(options)
+      expect(result.journal.views).toContainEqual(expect.objectContaining({ids: ['OWNER-1'], state: 'applied'}))
+      http.hiddenFields['Base_MainBody_RoleUser'] = ['UserIdField']
+      return result
+    })
+    await click('核验原提交')
+    expect(read).toHaveBeenCalledOnce()
+    expect(owner.hasUnconfirmedSave).toBe(false)
+    expect(bodyText()).toContain('原关系回读未确认')
+    delete http.hiddenFields['Base_MainBody_RoleUser']
+    await click('核验负责人')
+    expect(http.saves).toHaveLength(1)
+    expect(bodyText()).not.toContain('编辑应用系统')
+  })
+
+
   it('renames an application without validating or rewriting its unchanged stored external URL', async () => {
     const original = http.records['Base_AppSystemList']?.[0]
     if (!original) throw Error('Expected a stored application')
@@ -654,6 +730,95 @@ describe('application manager restored with standard components and formal DataV
     await click('保存')
     expect(http.saves.filter(save => save.table === 'Base_AppSystemList')).toHaveLength(1)
     expect(http.saves.map(save => save.table).slice(1).sort()).toEqual(['Base_AppAndSource_Relation', 'Base_MainBody_RoleUser', 'Base_NavigationInfo'])
+    expect(bodyText()).not.toContain('新增应用系统')
+  })
+
+  it('keeps companion writes closed until the confirmed main record can be read back by its original key', async () => {
+    const {view} = await open()
+    await fillCreate(view)
+    const staleMain = '另一个主记录简称'
+    http.amendReadResult = (table, response) => {
+      if (table === 'Base_AppSystemList' && http.saves.length === 1 && Array.isArray(response['Items']) && response['Items'].length === 1) {
+        Object.assign(response['Items'][0], {AppDesc: staleMain})
+      }
+    }
+    await click('保存')
+    expect(http.saves.map(save => save.table)).toEqual(['Base_AppSystemList'])
+    expect(bodyText()).toContain('应用主记录回读未确认')
+    expect(bodyText()).not.toContain('新增成功')
+    delete http.amendReadResult
+    await click('核验应用主记录')
+    expect(http.saves.map(save => save.table)).toEqual(['Base_AppSystemList'])
+    expect(bodyText()).toContain('仍有依附记录待提交')
+    await click('保存')
+    expect(http.saves.map(save => save.table).sort()).toEqual([
+      'Base_AppAndSource_Relation', 'Base_AppSystemList', 'Base_MainBody_RoleUser', 'Base_NavigationInfo',
+    ])
+    expect(bodyText()).not.toContain('新增应用系统')
+  })
+
+  it.each([
+    {table: 'Base_AppAndSource_Relation', field: 'conid', label: '默认数据库'},
+    {table: 'Base_NavigationInfo', field: 'rowid', label: '导航根'},
+  ])('requires independent $label readback after its creation receipt', async ({table, field, label}) => {
+    const {view} = await open()
+    await fillCreate(view)
+    http.amendReadResult = (name, response) => {
+      if (name !== table || !http.saves.some(save => save.table === table)) return
+      const rows: unknown = response['Items']
+      if (Array.isArray(rows)) for (const row of rows) if (isRecord(row)) row[field] = 'different-original'
+    }
+
+    await click('保存')
+    expect(http.saves).toHaveLength(4)
+    expect(bodyText()).toContain(`${label}回读未确认`)
+    expect(pageUi.showMessage).not.toHaveBeenCalledWith('新增成功', 'success')
+
+    delete http.amendReadResult
+    await click('核验开通关联')
+    expect(http.saves).toHaveLength(4)
+    expect(bodyText()).not.toContain('新增应用系统')
+    expect(pageUi.showMessage).toHaveBeenCalledWith('新增成功', 'success')
+  })
+
+  it('does not create any companion when the original main draft was withdrawn before its dispatch', async () => {
+    const {view, dataSet} = await open()
+    await fillCreate(view)
+    const main = view('Base_AppSystemList', 'form'), appId = main.getPkKey(main.rows[0]!)!
+    const ds = dataSet(), dispatch = ds.saveChangesInPhases.bind(ds)
+    vi.spyOn(ds, 'saveChangesInPhases').mockImplementationOnce(async phases => {
+      main.discardPendingChanges([appId])
+      return dispatch(phases)
+    })
+    await click('保存')
+    expect(http.saves).toHaveLength(0)
+    expect(bodyText()).toContain('新增应用系统')
+    expect(pageUi.showMessage).not.toHaveBeenCalledWith('新增成功', 'success')
+  })
+
+  it.each([1, 2])('keeps later edits as a separate update after recovering create phase %s', async lostPhase => {
+    const {view} = await open()
+    await fillCreate(view)
+    const main = view('Base_AppSystemList', 'form'), appId = main.getPkKey(main.rows[0]!)!
+    let dispatches = 0
+    http.beforeSave = async () => {if (++dispatches === lostPhase) http.failAfterWrite = true}
+    await click('保存')
+    expect(button('核验原提交')).toBeDefined()
+    main.updateEditingValue(appId, 'AppDesc', '后来简称')
+    const savedBefore = http.saves.length
+    await click('核验原提交')
+    expect(http.saves).toHaveLength(savedBefore)
+    expect(bodyText()).toContain('新增应用系统')
+    if (lostPhase === 1) await click('保存')
+    const savedRoot = () => http.records['Base_NavigationInfo']?.find(row => row['rowid'] === appId)
+    expect(savedRoot()?.['FunName']).toBe('d')
+    expect(http.saves.filter(save => save.table !== 'Base_AppSystemList')).toHaveLength(3)
+    expect(main.getEditingRow(appId)?.['AppDesc']).toBe('后来简称')
+    expect(bodyText()).toContain('仍有未提交的修改')
+    await click('保存')
+    expect(http.saves.filter(save => save.table !== 'Base_AppSystemList')).toHaveLength(3)
+    expect(http.saves.at(-1)?.changed).toEqual([expect.objectContaining({rowid: appId, AppDesc: '后来简称'})])
+    expect(savedRoot()?.['FunName']).toBe('d')
     expect(bodyText()).not.toContain('新增应用系统')
   })
 
@@ -1021,6 +1186,29 @@ describe('application manager restored with standard components and formal DataV
     expect(subsequentReads().some(call => isExactKey(call.data))).toBe(true)
     expect(http.saves).toHaveLength(1)
     expect(target.rows).toHaveLength(0)
+  })
+
+  it.each(['USER-1','USER-2'])('requires a unique owner relation even when another row names %s', async secondPerson => {
+    const original = http.records['Base_MainBody_RoleUser']?.[0]
+    if (!original) throw new Error('缺少原应用负责人行')
+    const rows = [original,{...original,rowid:'OWNER-2',UserIdField:secondPerson}]
+    http.records['Base_MainBody_RoleUser'] = rows
+    const {wrapper} = await open()
+    rowButtonFor(wrapper,'needle description','编辑').click()
+    await vi.waitFor(() => expect(bodyText()).toContain('当前应用存在多条负责人关系'))
+    expect(buttons('保存')).toEqual([])
+    expect(http.saves).toEqual([])
+    expect(http.records['Base_MainBody_RoleUser']).toEqual(rows)
+  })
+
+  it('does not stage a replacement when the original owner relation key is hidden', async () => {
+    http.hiddenFieldsById['Base_MainBody_RoleUser'] = {'OWNER-1':['rowid']}
+    const {wrapper} = await open()
+    rowButtonFor(wrapper,'needle description','编辑').click()
+    await vi.waitFor(() => expect(bodyText()).toContain('未能确认当前应用的原负责人关系'))
+    expect(buttons('保存')).toEqual([])
+    expect(http.saves).toEqual([])
+    expect(http.records['Base_MainBody_RoleUser']).toHaveLength(1)
   })
 
   it('enters project management through the guarded application route', async () => {

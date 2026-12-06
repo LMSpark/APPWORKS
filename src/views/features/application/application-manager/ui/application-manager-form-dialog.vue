@@ -6,12 +6,12 @@
 -->
 <template>
   <RendererDialog :model-value="true" :title="record.created ? '新增应用系统' : '编辑应用系统'" width="min(980px, 94vw)"
-    :append-to-body="true" :close-disabled="busy || pendingSave || portalRecovery === 'receipt'" @update:model-value="cancel">
+    :append-to-body="true" :close-disabled="busy || pendingSave" @update:model-value="cancel">
     <p v-if="message" role="alert">{{ message }}</p>
     <RendererForm v-if="!portalSubmitted" :data-view-key="mainKey" :context-row-id="record.appId" :children="children" :auto-columns="false"
       :show-data-view-meta="false" :grid-gap="16" :form-props="{labelPosition: 'top'}" />
     <template #footer>
-      <RendererButton label="取消" :disabled="busy || pendingSave || portalRecovery === 'receipt'" @click="cancel" />
+      <RendererButton label="取消" :disabled="busy || pendingSave" @click="cancel" />
       <RendererButton v-if="!portalSubmitted || portalRecovery" :label="saveLabel" button-type="primary" :disabled="busy" @click="submit" />
     </template>
   </RendererDialog>
@@ -37,12 +37,18 @@ const userKey = buildDataViewKey('Base_UserInfo', 'default', PERSON_SCENARIO)
 const busy = ref(false), choosing = ref(false), message = ref(''), revision = ref(0)
 const pendingSave = computed(() => { void revision.value; return props.record.hasUnconfirmedSave })
 const addressReadback = computed(() => { void revision.value; return props.record.needsAddressReadback })
+const ownerReadback = computed(() => { void revision.value; return props.record.needsOwnerReadback })
+const creationReadback = computed(() => { void revision.value; return props.record.needsCreationReadback })
+const companionReadback = computed(() => { void revision.value; return props.record.needsCompanionReadback })
 const portalSubmitted = ref(false)
 const portalRecovery = ref<EnterpriseDefaultApplication['recoveryAction']>(null)
 const saveLabel = computed(() => {
   if (portalRecovery.value === 'receipt') return '核验原租户门户提交'
   if (portalRecovery.value === 'readback') return '核对租户门户回读'
   if (pendingSave.value) return '核验原提交'
+  if (creationReadback.value) return '核验应用主记录'
+  if (ownerReadback.value) return '核验负责人'
+  if (companionReadback.value) return '核验开通关联'
   return addressReadback.value ? '核验运行地址' : '保存'
 })
 const portal = props.portal
@@ -80,7 +86,7 @@ const children = computed<SparkNode[]>(() => {
     {type: 'r-textarea', props: {field: 'Memo', label: '系统描述', maxlength: 500, rows: 4, showWordLimit: true, colSpan: FULL}},
     {type: 'r-text', props: {label: '默认数据库', modelValue: props.record.databaseSummary, readonly: true, colSpan: 20,
       emptyText: props.record.created ? '请选择默认数据库' : '未配置默认数据库'}},
-    {type: 'r-button', props: {label: '选择', disabled: busy.value || !props.record.created, colSpan: 4,
+    {type: 'r-button', props: {label: '选择', disabled: busy.value || !props.record.canChooseCreationDatabase, colSpan: 4,
       onClick: () => { choosing.value = true }}},
   )
   return nodes

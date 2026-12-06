@@ -1,7 +1,7 @@
 // @vitest-environment node
 import {afterEach,expect,it,vi} from 'vitest'
 import {DataSet,bindDataSetCommandSubmit} from '@spark-appworks/spark-data'
-import {PdfInspectionUploadResource} from './upload-resource'
+import {PdfInspectionUploadResource} from '../../../../../src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource'
 const sets:DataSet[]=[]
 afterEach(()=>sets.splice(0).forEach(ds=>ds.destroy()))
 async function fixture(){

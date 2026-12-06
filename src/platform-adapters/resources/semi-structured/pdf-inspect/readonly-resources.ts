@@ -1,10 +1,10 @@
 /**
- * @module @/platform-adapters/api:platform/resources/semi-structured/pdf-inspect/readonly-resources
+ * @module app:lowcode/resources/semi-structured/pdf-inspect/readonly-resources
  * 职责：PDF限制、原任务结果/恢复及服务端分页历史接入公共只读DataView绑定。
  * 边界：不创建任务，不对服务历史重复分页，不忽略不支持的查询语义。
  */
 import type {BindReadonlyCommandQueryOptions,DataView,QueryParams} from '@spark-appworks/spark-data'
-import type {PdfInspectionApi,PdfInspectionJob} from './task-api'
+import type {PdfInspectionApi,PdfInspectionJob} from '../../../api/platform/resources/semi-structured/pdf-inspect/task-api'
 export type PdfInspectionReadonlyKind='limits'|'history'|'result'|'recover'
 function basic(params:Readonly<QueryParams>,paged:boolean):void{
  const allowed=new Set(['page','pageSize','fields','allPages','pagination','treeMode','viewId','viewConfig','context'])

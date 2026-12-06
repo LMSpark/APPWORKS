@@ -4,7 +4,8 @@
  * 边界：只有原 DataSet 保存会派发上传；原文件和回执由资源适配保留。
  * AI用途：沿正式命令暂存文件，或读取已验证字节的上传输入证明。
  */
-import { LowcodeDesignFileUpload, PdfInspectionUploadResource } from '@/platform-adapters/api'
+import { LowcodeDesignFileUpload } from '@/platform-adapters/api'
+import { PdfInspectionUploadResource } from './upload-resource'
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'

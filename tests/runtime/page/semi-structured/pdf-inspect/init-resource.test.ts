@@ -1,9 +1,9 @@
 // @vitest-environment node
 import {afterEach,expect,it,vi} from 'vitest'
 import {DataSet,bindDataSetCommandSubmit} from '@spark-appworks/spark-data'
-import {PdfInspectionInitResource} from './init-resource'
-import {PdfInspectionRecoveryJournal} from './recovery-journal'
-import type {PdfInspectionInitInput} from './task-api'
+import {PdfInspectionInitResource} from '../../../../../src/platform-adapters/resources/semi-structured/pdf-inspect/init-resource'
+import {PdfInspectionRecoveryJournal} from '../../../../../src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal'
+import type {PdfInspectionInitInput} from '../../../../../src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api'
 const sets:DataSet[]=[]
 afterEach(()=>sets.splice(0).forEach(ds=>ds.destroy()))
 async function fixture(options:Readonly<{writeThenFailRead?:boolean}>={}){

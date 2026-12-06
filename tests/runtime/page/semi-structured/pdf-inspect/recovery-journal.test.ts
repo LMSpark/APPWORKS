@@ -1,6 +1,6 @@
 // @vitest-environment node
 import {expect,it} from 'vitest'
-import {PdfInspectionRecoveryJournal} from './recovery-journal'
+import {PdfInspectionRecoveryJournal} from '../../../../../src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal'
 
 function fixture(){
  const values=new Map<string,string>(),flags={writeThenFailRead:false,failRead:false,failRemoveRead:false},calls={writes:0}

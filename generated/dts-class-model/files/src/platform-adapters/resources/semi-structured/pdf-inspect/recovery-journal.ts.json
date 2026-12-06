@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 3,
   "module": {
-    "name": "app:platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal",
-    "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal.ts",
-    "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal.ts",
+    "name": "app:platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal",
+    "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts",
+    "sourceFile": "src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts",
     "packageName": "app",
-    "modulePath": "platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal",
-    "jsdoc": "@module @/platform-adapters/api:platform/resources/semi-structured/pdf-inspect/recovery-journal\n职责：在原核验命令存储适配内部保留最小请求恢复定位。\n边界：不存业务输入、文件路径或凭据，不派发/重放任务，不充当任务历史。",
+    "modulePath": "platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal",
+    "jsdoc": "@module app:lowcode/resources/semi-structured/pdf-inspect/recovery-journal\n职责：在原核验命令存储适配内部保留最小请求恢复定位。\n边界：不存业务输入、文件路径或凭据，不派发/重放任务，不充当任务历史。",
     "jsdocSource": "source-file-jsdoc",
     "symbols": [
       "PdfInspectionRecoveryOwner",
@@ -181,7 +181,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.348Z",
+  "generatedAt": "2026-12-06T04:53:11.042Z",
   "models": {
     "PdfInspectionRecoveryOwner": {
       "name": "PdfInspectionRecoveryOwner",
@@ -345,7 +345,7 @@
               "type": {
                 "type": "reference",
                 "name": "PdfInspectionRecoveryPointer",
-                "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal.ts"
+                "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts"
               }
             },
             {
@@ -357,7 +357,7 @@
                   "type": {
                     "type": "reference",
                     "name": "PdfInspectionRecoveryPointer",
-                    "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal.ts"
+                    "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts"
                   }
                 }
               ],
@@ -384,7 +384,7 @@
                   "type": {
                     "type": "reference",
                     "name": "PdfInspectionRecoveryPointer",
-                    "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal.ts"
+                    "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts"
                   }
                 }
               ],

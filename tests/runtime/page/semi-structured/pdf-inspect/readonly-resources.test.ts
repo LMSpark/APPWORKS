@@ -2,8 +2,8 @@
 import {expect,it} from 'vitest'
 import {DataSet,bindDataSetReadonlyCommandQuery} from '@spark-appworks/spark-data'
 import {HttpClientBase,type RequestConfig,type HttpResponse} from '@spark-appworks/spark-utils'
-import {PdfInspectionApi} from './task-api'
-import {pdfInspectionReadonlyBinding} from './readonly-resources'
+import {PdfInspectionApi} from '../../../../../src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api'
+import {pdfInspectionReadonlyBinding} from '../../../../../src/platform-adapters/resources/semi-structured/pdf-inspect/readonly-resources'
 class Http extends HttpClientBase{
  calls=0
  total=7

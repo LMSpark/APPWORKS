@@ -10,16 +10,16 @@ import {FieldJson, FieldText, RendererButton, RendererTable, Spark, SparkPageRen
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { LowcodeDesignFileUpload } from '@/platform-adapters/api'
 import type {HttpResponse, RequestConfig} from '@spark-appworks/spark-utils'
-import SparkJsonEditor from '../../../../packages/spark-component/src/components/editors/SparkJsonEditor.vue'
-import {createDynamicRouter} from '../../../../packages/spark-app/src/router/dynamic'
-import {SystemPageIdentityPool} from '../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
+import SparkJsonEditor from '../../../../../packages/spark-component/src/components/editors/SparkJsonEditor.vue'
+import {createDynamicRouter} from '../../../../../packages/spark-app/src/router/dynamic'
+import {SystemPageIdentityPool} from '../../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
 import FeatureRecordDialog from '@/views/features/shared/record/feature-record-dialog.vue'
 import PdfList from '@/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue'
 import {LowcodePdfInspect} from '@/platform-adapters/resources/semi-structured/pdf-inspect/resource'
-import {provideTestPageService} from '../../../support/helpers/page-service-host'
+import {provideTestPageService} from '../../../../support/helpers/page-service-host'
 import PdfEditor from '@/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-editor-page.vue'
-import {ApiBackend} from '../api-provider/api-provider.fixture'
-import {PDF, topicModels, topicTexts} from '../structured-config/catalog/formal-topic.fixture'
+import {ApiBackend} from '../../api-provider/api-provider.fixture'
+import {PDF, topicModels, topicTexts} from '../../structured-config/catalog/formal-topic.fixture'
 const state = vi.hoisted(() => ({http: undefined as unknown as ApiBackend, runtime: undefined as unknown as DataSpaceRuntimeApi,
   catalogRuntime: undefined as unknown as DataSpaceRuntimeApi}))
 vi.mock('@/platform-adapters/lowcode-http', () => ({

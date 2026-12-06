@@ -1,5 +1,5 @@
 /**
- * @module @/platform-adapters/api:platform/resources/semi-structured/pdf-inspect/recovery-journal
+ * @module app:lowcode/resources/semi-structured/pdf-inspect/recovery-journal
  * 职责：在原核验命令存储适配内部保留最小请求恢复定位。
  * 边界：不存业务输入、文件路径或凭据，不派发/重放任务，不充当任务历史。
  */

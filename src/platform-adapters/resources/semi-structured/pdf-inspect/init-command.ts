@@ -4,8 +4,10 @@
  * 边界：由原命令适配记录恢复定位、区分首次派发与未知回查，页面只按原行保存。
  * AI用途：以正式配置和已确认文件发起核验，保留原请求身份。
  */
-import { PdfInspectionApi, PdfInspectionInitResource, PdfInspectionRecoveryJournal } from '@/platform-adapters/api'
-import type {PdfInspectionRecoveryOwner, PdfInspectionRecoveryStorage} from '@/platform-adapters/api'
+import { PdfInspectionApi } from '@/platform-adapters/api'
+import { PdfInspectionInitResource } from './init-resource'
+import { PdfInspectionRecoveryJournal } from './recovery-journal'
+import type { PdfInspectionRecoveryOwner, PdfInspectionRecoveryStorage } from './recovery-journal'
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'

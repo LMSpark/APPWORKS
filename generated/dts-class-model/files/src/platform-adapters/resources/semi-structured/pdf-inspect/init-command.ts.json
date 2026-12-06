@@ -309,7 +309,7 @@
           "additionalProperties": false
         },
         "method.readOwner.return": {
-          "$ref": "../../../api/platform/resources/semi-structured/pdf-inspect/recovery-journal.ts.json#/$defs/PdfInspectionRecoveryOwner"
+          "$ref": "recovery-journal.ts.json#/$defs/PdfInspectionRecoveryOwner"
         },
         "method.readStorage.params": {
           "type": "object",
@@ -317,7 +317,7 @@
           "additionalProperties": false
         },
         "method.readStorage.return": {
-          "$ref": "../../../api/platform/resources/semi-structured/pdf-inspect/recovery-journal.ts.json#/$defs/PdfInspectionRecoveryStorage"
+          "$ref": "recovery-journal.ts.json#/$defs/PdfInspectionRecoveryStorage"
         }
       }
     },
@@ -346,7 +346,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-29T00:49:59.958Z",
+  "generatedAt": "2026-12-06T04:53:11.045Z",
   "models": {
     "PdfInspectionExecutionInput": {
       "name": "PdfInspectionExecutionInput",
@@ -715,7 +715,8 @@
               "parameters": [],
               "type": {
                 "type": "reference",
-                "name": "PdfInspectionRecoveryOwner"
+                "name": "PdfInspectionRecoveryOwner",
+                "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts"
               }
             },
             {
@@ -723,7 +724,8 @@
               "parameters": [],
               "type": {
                 "type": "reference",
-                "name": "PdfInspectionRecoveryStorage"
+                "name": "PdfInspectionRecoveryStorage",
+                "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts"
               }
             }
           ]

@@ -14465,55 +14465,6 @@
         ]
       }
     },
-    "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/init-resource.ts": {
-      "file": "files/src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/init-resource.ts.json",
-      "module": {
-        "name": "app:platform-adapters/api/platform/resources/semi-structured/pdf-inspect/init-resource",
-        "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/init-resource.ts",
-        "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/init-resource.ts",
-        "packageName": "app",
-        "modulePath": "platform-adapters/api/platform/resources/semi-structured/pdf-inspect/init-resource",
-        "jsdoc": "@module @/platform-adapters/api:platform/resources/semi-structured/pdf-inspect/init-resource\n职责：将固定PDF核验请求接入原DataSet命令提交及未知结果核验。\n边界：不上传、不查询配置、不保留第二草稿；恢复不重新要求原规则仍启用。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": [
-          "PdfInspectionInitResourceInput",
-          "PdfInspectionInitResource"
-        ]
-      }
-    },
-    "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/readonly-resources.ts": {
-      "file": "files/src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/readonly-resources.ts.json",
-      "module": {
-        "name": "app:platform-adapters/api/platform/resources/semi-structured/pdf-inspect/readonly-resources",
-        "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/readonly-resources.ts",
-        "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/readonly-resources.ts",
-        "packageName": "app",
-        "modulePath": "platform-adapters/api/platform/resources/semi-structured/pdf-inspect/readonly-resources",
-        "jsdoc": "@module @/platform-adapters/api:platform/resources/semi-structured/pdf-inspect/readonly-resources\n职责：PDF限制、原任务结果/恢复及服务端分页历史接入公共只读DataView绑定。\n边界：不创建任务，不对服务历史重复分页，不忽略不支持的查询语义。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": [
-          "PdfInspectionReadonlyKind"
-        ]
-      }
-    },
-    "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal.ts": {
-      "file": "files/src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal.ts.json",
-      "module": {
-        "name": "app:platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal",
-        "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal.ts",
-        "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal.ts",
-        "packageName": "app",
-        "modulePath": "platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal",
-        "jsdoc": "@module @/platform-adapters/api:platform/resources/semi-structured/pdf-inspect/recovery-journal\n职责：在原核验命令存储适配内部保留最小请求恢复定位。\n边界：不存业务输入、文件路径或凭据，不派发/重放任务，不充当任务历史。",
-        "jsdocSource": "source-file-jsdoc",
-        "symbols": [
-          "PdfInspectionRecoveryOwner",
-          "PdfInspectionRecoveryPointer",
-          "PdfInspectionRecoveryStorage",
-          "PdfInspectionRecoveryJournal"
-        ]
-      }
-    },
     "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.ts": {
       "file": "files/src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.ts.json",
       "module": {
@@ -14532,22 +14483,6 @@
           "PdfInspectionHistory",
           "PdfInspectionJob",
           "PdfInspectionApi"
-        ]
-      }
-    },
-    "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource.ts": {
-      "file": "files/src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource.ts.json",
-      "module": {
-        "name": "app:platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource",
-        "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource.ts",
-        "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource.ts",
-        "packageName": "app",
-        "modulePath": "platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource",
-        "jsdoc": "@module @/platform-adapters/api:platform/resources/semi-structured/pdf-inspect/upload-resource\n职责：PDF/ZIP原File通过DataSet命令上传并核验原ACK字节。\n边界：File与ACK只留本次存储适配；未知只核原ACK，不重传、不从展示路径重建ACK。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": [
-          "PdfInspectionUploadResourceInput",
-          "PdfInspectionUploadResource"
         ]
       }
     },
@@ -17693,6 +17628,55 @@
         ]
       }
     },
+    "src/platform-adapters/resources/semi-structured/pdf-inspect/init-resource.ts": {
+      "file": "files/src/platform-adapters/resources/semi-structured/pdf-inspect/init-resource.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/semi-structured/pdf-inspect/init-resource",
+        "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/init-resource.ts",
+        "sourceFile": "src/platform-adapters/resources/semi-structured/pdf-inspect/init-resource.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/semi-structured/pdf-inspect/init-resource",
+        "jsdoc": "@module app:lowcode/resources/semi-structured/pdf-inspect/init-resource\n职责：将固定PDF核验请求接入原DataSet命令提交及未知结果核验。\n边界：不上传、不查询配置、不保留第二草稿；恢复不重新要求原规则仍启用。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "PdfInspectionInitResourceInput",
+          "PdfInspectionInitResource"
+        ]
+      }
+    },
+    "src/platform-adapters/resources/semi-structured/pdf-inspect/readonly-resources.ts": {
+      "file": "files/src/platform-adapters/resources/semi-structured/pdf-inspect/readonly-resources.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/semi-structured/pdf-inspect/readonly-resources",
+        "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/readonly-resources.ts",
+        "sourceFile": "src/platform-adapters/resources/semi-structured/pdf-inspect/readonly-resources.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/semi-structured/pdf-inspect/readonly-resources",
+        "jsdoc": "@module app:lowcode/resources/semi-structured/pdf-inspect/readonly-resources\n职责：PDF限制、原任务结果/恢复及服务端分页历史接入公共只读DataView绑定。\n边界：不创建任务，不对服务历史重复分页，不忽略不支持的查询语义。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "PdfInspectionReadonlyKind"
+        ]
+      }
+    },
+    "src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts": {
+      "file": "files/src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal",
+        "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts",
+        "sourceFile": "src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal",
+        "jsdoc": "@module app:lowcode/resources/semi-structured/pdf-inspect/recovery-journal\n职责：在原核验命令存储适配内部保留最小请求恢复定位。\n边界：不存业务输入、文件路径或凭据，不派发/重放任务，不充当任务历史。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": [
+          "PdfInspectionRecoveryOwner",
+          "PdfInspectionRecoveryPointer",
+          "PdfInspectionRecoveryStorage",
+          "PdfInspectionRecoveryJournal"
+        ]
+      }
+    },
     "src/platform-adapters/resources/semi-structured/pdf-inspect/resource.ts": {
       "file": "files/src/platform-adapters/resources/semi-structured/pdf-inspect/resource.ts.json",
       "module": {
@@ -17745,6 +17729,22 @@
         "jsdoc": "@module app:lowcode/resources/semi-structured/pdf-inspect/upload-command\n职责：把当前用户选择的原 File 暂存到正式 PDF 上传命令。\n边界：只有原 DataSet 保存会派发上传；原文件和回执由资源适配保留。\nAI用途：沿正式命令暂存文件，或读取已验证字节的上传输入证明。",
         "jsdocSource": "leading-jsdoc",
         "symbols": []
+      }
+    },
+    "src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts": {
+      "file": "files/src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/semi-structured/pdf-inspect/upload-resource",
+        "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts",
+        "sourceFile": "src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/semi-structured/pdf-inspect/upload-resource",
+        "jsdoc": "@module app:lowcode/resources/semi-structured/pdf-inspect/upload-resource\n职责：PDF/ZIP原File通过DataSet命令上传并核验原ACK字节。\n边界：File与ACK只留本次存储适配；未知只核原ACK，不重传、不从展示路径重建ACK。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "PdfInspectionUploadResourceInput",
+          "PdfInspectionUploadResource"
+        ]
       }
     },
     "src/platform-adapters/resources/semi-structured/save-receipt.ts": {
@@ -34204,12 +34204,12 @@
       "file": "files/src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.ts.json"
     },
     "PdfInspectionInitResource": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/init-resource.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/init-resource.ts.json"
+      "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/init-resource.ts",
+      "file": "files/src/platform-adapters/resources/semi-structured/pdf-inspect/init-resource.ts.json"
     },
     "PdfInspectionInitResourceInput": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/init-resource.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/init-resource.ts.json"
+      "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/init-resource.ts",
+      "file": "files/src/platform-adapters/resources/semi-structured/pdf-inspect/init-resource.ts.json"
     },
     "PdfInspectionJob": {
       "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.ts",
@@ -34220,20 +34220,20 @@
       "file": "files/src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.ts.json"
     },
     "PdfInspectionReadonlyKind": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/readonly-resources.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/readonly-resources.ts.json"
+      "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/readonly-resources.ts",
+      "file": "files/src/platform-adapters/resources/semi-structured/pdf-inspect/readonly-resources.ts.json"
     },
     "PdfInspectionRecoveryJournal": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal.ts.json"
+      "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts",
+      "file": "files/src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts.json"
     },
     "PdfInspectionRecoveryOwner": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal.ts.json"
+      "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts",
+      "file": "files/src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts.json"
     },
     "PdfInspectionRecoveryPointer": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal.ts.json"
+      "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts",
+      "file": "files/src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts.json"
     },
     "PdfInspectionRecoveryProofError": {
       "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/init-command.ts",
@@ -34244,16 +34244,16 @@
       "file": "files/src/platform-adapters/resources/semi-structured/pdf-inspect/init-command.ts.json"
     },
     "PdfInspectionRecoveryStorage": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/recovery-journal.ts.json"
+      "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts",
+      "file": "files/src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts.json"
     },
     "PdfInspectionUploadResource": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource.ts.json"
+      "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts",
+      "file": "files/src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts.json"
     },
     "PdfInspectionUploadResourceInput": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource.ts.json"
+      "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts",
+      "file": "files/src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts.json"
     },
     "PendingChildCreateBatch": {
       "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt.ts",

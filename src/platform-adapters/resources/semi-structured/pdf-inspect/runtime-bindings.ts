@@ -4,7 +4,8 @@
  * 边界：沿当前应用作用域读取原任务，运行时只读绑定不创建任务。
  * AI用途：核对 PDF 查询视图的授权、资源身份和生命周期。
  */
-import { PdfInspectionApi, pdfInspectionReadonlyBinding } from '@/platform-adapters/api'
+import { PdfInspectionApi } from '@/platform-adapters/api'
+import { pdfInspectionReadonlyBinding } from './readonly-resources'
 import type { ScenarioViewConfig } from '@spark-appworks/spark-project-model'
 import { isRecord } from '@spark-appworks/spark-utils'
 import type { LowcodeDataSpaceAssemblerInput } from '@/platform-adapters/data-space/lowcode-data-space-assembler'

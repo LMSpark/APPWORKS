@@ -1,11 +1,11 @@
 /**
- * @module @/platform-adapters/api:platform/resources/semi-structured/pdf-inspect/upload-resource
+ * @module app:lowcode/resources/semi-structured/pdf-inspect/upload-resource
  * 职责：PDF/ZIP原File通过DataSet命令上传并核验原ACK字节。
  * 边界：File与ACK只留本次存储适配；未知只核原ACK，不重传、不从展示路径重建ACK。
  */
 import type {BindCommandSubmitOptions,DataRow,DataView} from '@spark-appworks/spark-data'
-import type {LowcodeDesignFileUpload,LowcodeBinaryFileUploadReceipt} from '../../../../design/lowcode-design-file-upload'
-import type {PdfInspectionFileInput} from './task-api'
+import type {LowcodeDesignFileUpload,LowcodeBinaryFileUploadReceipt} from '../../../api/design/lowcode-design-file-upload'
+import type {PdfInspectionFileInput} from '../../../api/platform/resources/semi-structured/pdf-inspect/task-api'
 type Prepared=Readonly<{scenarioId:string;file:File;assertReady:()=>void}>
 type Intent={prepared:Prepared;ack?:LowcodeBinaryFileUploadReceipt;attempted:boolean;confirmed:boolean}
 class UploadUnknown extends Error{}

@@ -1,10 +1,10 @@
 /**
- * @module @/platform-adapters/api:platform/resources/semi-structured/pdf-inspect/init-resource
+ * @module app:lowcode/resources/semi-structured/pdf-inspect/init-resource
  * 职责：将固定PDF核验请求接入原DataSet命令提交及未知结果核验。
  * 边界：不上传、不查询配置、不保留第二草稿；恢复不重新要求原规则仍启用。
  */
 import type {BindCommandSubmitOptions,DataRow,DataView} from '@spark-appworks/spark-data'
-import type {PdfInspectionApi,PdfInspectionInitInput} from './task-api'
+import type {PdfInspectionApi,PdfInspectionInitInput} from '../../../api/platform/resources/semi-structured/pdf-inspect/task-api'
 import type {PdfInspectionRecoveryJournal,PdfInspectionRecoveryPointer} from './recovery-journal'
 class Unconfirmed extends Error{}
 type Prepared=Readonly<{input:PdfInspectionInitInput;assertReady:()=>void}>

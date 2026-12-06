@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 3,
   "module": {
-    "name": "app:platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource",
-    "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource.ts",
-    "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource.ts",
+    "name": "app:platform-adapters/resources/semi-structured/pdf-inspect/upload-resource",
+    "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts",
+    "sourceFile": "src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts",
     "packageName": "app",
-    "modulePath": "platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource",
-    "jsdoc": "@module @/platform-adapters/api:platform/resources/semi-structured/pdf-inspect/upload-resource\n职责：PDF/ZIP原File通过DataSet命令上传并核验原ACK字节。\n边界：File与ACK只留本次存储适配；未知只核原ACK，不重传、不从展示路径重建ACK。",
+    "modulePath": "platform-adapters/resources/semi-structured/pdf-inspect/upload-resource",
+    "jsdoc": "@module app:lowcode/resources/semi-structured/pdf-inspect/upload-resource\n职责：PDF/ZIP原File通过DataSet命令上传并核验原ACK字节。\n边界：File与ACK只留本次存储适配；未知只核原ACK，不重传、不从展示路径重建ACK。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "PdfInspectionUploadResourceInput",
@@ -74,10 +74,10 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
             },
             "row": {
-              "$ref": "../../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
+              "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
             }
           },
           "additionalProperties": false
@@ -109,19 +109,19 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
         },
         "method.binding.return": {
-          "$ref": "../../../../../../../packages/spark-data/src/data-set-command/data-set-command-view.ts.json#/$defs/BindCommandSubmitOptions"
+          "$ref": "../../../../../packages/spark-data/src/data-set-command/data-set-command-view.ts.json#/$defs/BindCommandSubmitOptions"
         },
         "method.fileInput.params": {
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
             },
             "uploadId": {
               "type": "string"
@@ -133,7 +133,7 @@
           "type": "object",
           "properties": {
             "input": {
-              "$ref": "task-api.ts.json#/$defs/PdfInspectionFileInput"
+              "$ref": "../../../api/platform/resources/semi-structured/pdf-inspect/task-api.ts.json#/$defs/PdfInspectionFileInput"
             },
             "assertCurrent": {
               "type": "object",
@@ -150,7 +150,7 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
             },
             "uploadId": {
               "type": "string"
@@ -162,7 +162,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.350Z",
+  "generatedAt": "2026-12-06T04:53:11.041Z",
   "models": {
     "Prepared": {
       "name": "Prepared",
@@ -260,7 +260,7 @@
               "type": {
                 "type": "reference",
                 "name": "Prepared",
-                "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource.ts"
+                "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts"
               }
             }
           ]
@@ -280,7 +280,7 @@
               "type": {
                 "type": "reference",
                 "name": "PdfInspectionUploadResourceInput",
-                "sourcePath": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/upload-resource.ts"
+                "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts"
               }
             }
           ]

@@ -1,0 +1,31 @@
+/**
+ * @module app:platform-adapters/api/platform/resources/system/enterprise-audit-readback
+ * 职责：审核通过和不通过共用原企业审核状态的只读核验。
+ * 边界：消费本次 DataView 的完整结果。任务回执和开通就绪由各自的服务合同确认。
+ * AI用途：办理结果需要复核企业状态时，使用当前审核实例的具名视图和原企业主键。
+ */
+import type {DataView} from '@spark-appworks/spark-data'
+
+/** 通过本次审核的具名视图，读取同一企业可见且完整的审核状态。 */
+export async function readEnterpriseAuditState(view: DataView, enterpriseId: string, assertCurrent: () => void): Promise<string> {
+  assertCurrent()
+  if (view.primaryKey !== 'rowid' || view.dataTable?.modelBinding?.modelName !== 'Base_Enterprise_Info') {
+    throw Error('原企业审核回读视图身份不匹配')
+  }
+  view.queryContext = {...view.queryContext, enterpriseId}
+  const result = await view.requestRefresh({defer: false})
+  assertCurrent()
+  if (!result.success || result.refreshStatus !== 'read') {
+    throw Error('暂无法回读原企业状态', {cause: result.error ?? view.loadingError})
+  }
+  const row = view.rows[0]
+  if (!row || view.queryContext['enterpriseId'] !== enterpriseId || view.countReported !== true
+    || view.total !== 1 || view.rows.length !== 1 || view.nextPageAvailable === true
+    || row['rowid'] !== enterpriseId || view.getPkKey(row) !== enterpriseId) {
+    throw Error('未查到唯一的原企业记录')
+  }
+  view.captureReadRow(row, ['rowid', 'CheckState'])()
+  const state = row['CheckState']
+  if (typeof state !== 'string' && typeof state !== 'number') throw Error('原企业审核状态不可读')
+  return String(state)
+}

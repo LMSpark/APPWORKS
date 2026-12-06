@@ -47,6 +47,7 @@ function isAuditReadback(data: unknown): boolean {
 
 class EnterpriseBackend extends ApiBackend {
   readonly initializationRequests: unknown[] = []
+  loseInitializationAcknowledgement = false
   auditReadbackFault: 'wrong-enterprise' | 'missing-count' | null = null
 
   protected override async executeRequest(request: RequestConfig): Promise<HttpResponse<unknown>> {
@@ -62,6 +63,7 @@ class EnterpriseBackend extends ApiBackend {
       return response
     }
     this.initializationRequests.push(request.params)
+    if (this.loseInitializationAcknowledgement) throw Error('初始化受理回执中断')
     return {status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result: '任务已受理'}}
   }
 }
@@ -304,25 +306,33 @@ it('keeps the selected enterprise audit open when SPARK Data returns a failed sa
   expect(api.state.http.saves).toEqual([])
 })
 
-it('checks the original initialization receipt after the target status changes without submitting again', async () => {
+it.each(['accepted', 'lost'] as const)('checks the original initialization after the target status changes without a second dispatch (%s)', async mode => {
   const {row, runtime, backend} = await mountEnterpriseWorkspace()
   const dataSet = runtime.resolveView(`${scenarioId}@EnterpriseInitializationRequest@default`)?.dataSet
   if (!dataSet) throw Error('缺少原初始化数据空间')
   const audit = row.findAll('button').find(button => button.text() === '审核')
   if (!audit) throw Error('缺少当前记录审核操作')
   const save = vi.spyOn(dataSet, 'saveChanges')
+  backend.loseInitializationAcknowledgement = mode === 'lost'
   await audit.trigger('click')
   await clickDialogAction('通过')
-  await clickDialogAction('确定')
-  await vi.waitFor(() => expect(document.body.textContent).toContain('核验初始化结果'))
+  const confirmation = await originalConfirmation('审核通过确认')
+  confirmation.click()
+  await vi.waitFor(() => expect(document.body.textContent).toContain('核验原企业审核状态'))
   expect(dataSet.saveJournal).toMatchObject({currentRecoverableAction: 'verify-original-receipt'})
   expect(backend.initializationRequests).toEqual([{entShortName: 'SECOND'}])
   const target = backend.records['Base_Enterprise_Info']?.find(item => item['rowid'] === 'E-SECOND')
   if (!target) throw Error('未找到夹具企业记录')
   target['CheckState'] = '1'
-  await clickDialogAction('核验初始化结果')
-  await vi.waitFor(() => expect(document.body.textContent).toContain('企业初始化已完成'))
-  expect(dataSet.saveJournal).toMatchObject({completed: true, views: [{state: 'applied'}]})
+  await clickDialogAction('核验原企业审核状态')
+  if (mode === 'accepted') {
+    await vi.waitFor(() => expect(document.body.textContent).toContain('企业开通仍待核验'))
+    expect(dataSet.saveJournal).toMatchObject({completed: true, views: [{state: 'applied'}]})
+  } else {
+    await vi.waitFor(() => expect(document.body.textContent).toContain('本次任务受理结果仍未知'))
+    expect(dataSet.saveJournal).toMatchObject({currentRecoverableAction: 'verify-original-receipt', views: [{state: 'unknown'}]})
+  }
+  expect(document.body.textContent).not.toContain('企业初始化已完成')
   expect(save).toHaveBeenCalledTimes(1)
   expect(backend.initializationRequests).toEqual([{entShortName: 'SECOND'}])
 })

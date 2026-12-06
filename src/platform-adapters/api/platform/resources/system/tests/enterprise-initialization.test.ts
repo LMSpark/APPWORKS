@@ -9,6 +9,8 @@ const initializationPath = '/api/Enterprise/initEnt'
 class EnterpriseHttp extends HttpClientBase{
  enterprises:Enterprise[]=[{rowid:'E1',ShortName:'acme',CheckState:'0'},{rowid:'E2',ShortName:'beta',CheckState:'1'}]
  editable=['CheckState'];posts:unknown[]=[];completeOnPost=true;failure:'none'|'forbidden'|'lost'='none'
+ acceptance: string | null = '初始化任务提交成功，请耐心等待'
+ readbackCount: number | null | undefined
  invalidateAfterAcceptance = false
  invalidateBeforeTransport = false
  protected override async executeRequest(request:RequestConfig):Promise<HttpResponse<unknown>>{
@@ -17,12 +19,14 @@ class EnterpriseHttp extends HttpClientBase{
    if(this.failure==='forbidden')return{status:200,statusText:'OK',headers:{},data:{Code:403,Message:'只有主租户可以初始化企业'}}
    if(this.completeOnPost)this.enterprises=this.enterprises.map(item=>isRecord(request.params)&&item.ShortName===request.params['entShortName']?{...item,CheckState:'1'}:item)
    if(this.failure==='lost')throw Error('lost receipt')
-   return{status:200,statusText:'OK',headers:{},data:{Code:200,Type:'success',Result:'初始化任务提交成功，请耐心等待'}}
+   return{status:200,statusText:'OK',headers:{},data:{Code:200,Type:'success',Result:this.acceptance}}
   }
   const body=request.data;if(!isRecord(body)||!Array.isArray(body['Table'])||!isRecord(body['Table'][0]))throw Error('bad request')
   const text=JSON.stringify(body['Table'][0]),targeted=this.enterprises.filter(item=>text.includes(`"${item.rowid}"`))
   const rows=(targeted.length?targeted:this.enterprises).map(item=>({...item,lingma_sys_params:{r:[],e:this.editable,h:[],m:[],d:false}}))
-  return{status:200,statusText:'OK',headers:{},data:{Code:200,Result:{primaryKeyField:'rowid',allowAdd:false,data:{Items:rows}}}}
+  const count = targeted.length ? this.readbackCount : undefined
+  const data = {Items: rows, ...(count === null ? {} : {Count: count ?? rows.length})}
+  return{status:200,statusText:'OK',headers:{},data:{Code:200,Result:{primaryKeyField:'rowid',allowAdd:false,data}}}
  }
 }
 const sets:DataSet[]=[]
@@ -55,23 +59,46 @@ async function fixture(configure:(http:EnterpriseHttp)=>void=()=>undefined){
  return{list,command,http,binding,save:()=>ds.saveChanges({views:[{tableName:'EnterpriseInitializationRequest',viewId:'default'}]})}
 }
 
-it('submits one initialization for a pending enterprise and confirms it by rereading CheckState',async()=>{
+it('records acceptance and the observed admission of the original enterprise without a readiness claim',async()=>{
  const f=await fixture();await f.command.addRow({enterpriseId:'E1'});expect(f.http.posts).toEqual([])
  await f.save()
- expect(f.http.posts).toEqual([{entShortName:'acme'}]);expect(f.command.rows[0]).toMatchObject({enterpriseId:'E1',outcome:'confirmed'})
+ expect(f.http.posts).toEqual([{entShortName:'acme'}])
+ expect(f.command.rows[0]).toMatchObject({enterpriseId:'E1',outcome:'accepted-admission-observed'})
 })
 it('keeps an accepted but unfinished initialization unknown and confirms it later without resending',async()=>{
  const f=await fixture(http=>{http.completeOnPost=false});await f.command.addRow({enterpriseId:'E1'})
- await expect(f.save()).rejects.toThrow('结果未知');expect(f.command.hasUnconfirmedSave).toBe(true)
- await expect(f.save()).rejects.toThrow('结果未知');expect(f.http.posts).toHaveLength(1)
+ await expect(f.save()).rejects.toThrow('原企业审核状态尚未变为已入驻');expect(f.command.hasUnconfirmedSave).toBe(true)
+ await expect(f.save()).rejects.toThrow('原企业审核状态尚未变为已入驻');expect(f.http.posts).toHaveLength(1)
  f.http.enterprises=f.http.enterprises.map(item=>item.rowid==='E1'?{...item,CheckState:'1'}:item)
  await f.save();expect(f.http.posts).toHaveLength(1);expect(f.command.hasUnconfirmedSave).toBe(false)
  expect(f.binding.allowAbandonUnconfirmed).toBe(false)
 })
-it('treats a lost receipt as unknown and never repeats the request',async()=>{
- const f=await fixture(http=>{http.failure='lost';http.completeOnPost=false});await f.command.addRow({enterpriseId:'E1'})
- await expect(f.save()).rejects.toThrow('禁止重发');await expect(f.save()).rejects.toThrow('结果未知')
+it('keeps the original acceptance unknown after a lost acknowledgement even when the same enterprise is admitted',async()=>{
+ const f=await fixture(http=>{http.failure='lost'});await f.command.addRow({enterpriseId:'E1'})
+ await expect(f.save()).rejects.toThrow('禁止重发')
+ expect(f.http.enterprises[0]?.CheckState).toBe('1')
+ await expect(f.save()).rejects.toThrow('本次任务受理结果仍未知')
  expect(f.http.posts).toHaveLength(1);expect(f.command.hasUnconfirmedSave).toBe(true)
+})
+
+it('does not treat a successful envelope without an acknowledgement as acceptance', async () => {
+ const f = await fixture(http => {http.acceptance = null})
+ await f.command.addRow({enterpriseId: 'E1'})
+ await expect(f.save()).rejects.toThrow('未收到本次初始化任务受理回执')
+ await expect(f.save()).rejects.toThrow('本次任务受理结果仍未知')
+ expect(f.http.posts).toHaveLength(1)
+ expect(f.command.hasUnconfirmedSave).toBe(true)
+})
+
+it.each([null, 2])('keeps a command pending when the one admitted row has incomplete reported count %s', async count => {
+ const f = await fixture(http => {http.readbackCount = count})
+ await f.command.addRow({enterpriseId: 'E1'})
+ await expect(f.save()).rejects.toThrow('原结果待核')
+ expect(f.command.hasUnconfirmedSave).toBe(true)
+ f.http.readbackCount = undefined
+ await f.save()
+ expect(f.command.hasUnconfirmedSave).toBe(false)
+ expect(f.http.posts).toHaveLength(1)
 })
 it('returns a rejected dispatch to a cancellable state',async()=>{
  const f=await fixture(http=>{http.failure='forbidden'});await f.command.addRow({enterpriseId:'E1'})

@@ -7,7 +7,7 @@
     "sourceFile": "src/platform-adapters/api/platform/resources/system/enterprise-initialization-resource.ts",
     "packageName": "app",
     "modulePath": "platform-adapters/api/platform/resources/system/enterprise-initialization-resource",
-    "jsdoc": "@module @/platform-adapters/api:platform/resources/system/enterprise-initialization-resource\n职责：入驻审核通过作为原命令DataView的单次服务命令，适配企业初始化提交并经同DataSet回读视图确认结果。\n边界：服务只受理异步初始化任务，受理不等于完成；回读CheckState=1前保持未知，不重发、不放弃后重提、不直接写企业行。",
+    "jsdoc": "@module @/platform-adapters/api:platform/resources/system/enterprise-initialization-resource\n职责：提交单次企业初始化命令，确认本次受理回执并查询原企业的审核状态。\n边界：已收到本次受理回执且原企业状态为已入驻时结清该命令。企业开通就绪需要独立服务证据。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "EnterpriseInitializationResource"
@@ -94,7 +94,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-26T23:12:18.507Z",
+  "generatedAt": "2026-12-06T00:04:59.021Z",
   "models": {
     "EnterpriseInitializationOptions": {
       "name": "EnterpriseInitializationOptions",

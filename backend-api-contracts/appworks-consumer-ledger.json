@@ -1345,7 +1345,7 @@
     {
       "expression": "/api/Enterprise/initEnt",
       "sourceFile": "src/platform-adapters/api/platform/resources/system/enterprise-initialization-resource.ts",
-      "sourceLine": 92,
+      "sourceLine": 96,
       "scope": "app-composition"
     },
     {

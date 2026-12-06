@@ -128,7 +128,7 @@ async function land(router = routerProbe()) {
 const catalogPath = buildApplicationPath({projectId: APPLICATION_CATALOG_PROJECT_ID}, '/app-list')
 
 beforeEach(() => {
-  Object.assign(state, {currentProjectId: null, config: {}, rows: [{rowid: 'ENT-1', entShortName: 'acme'}], applications: [{id: 'APP-A', appType: '4'}],
+  Object.assign(state, {currentProjectId: null, config: {}, rows: [{rowid: 'ENT-1', entShortName: 'acme', ent_config: '{}'}], applications: [{id: 'APP-A', appType: '4'}],
     authenticationVersion: 0, countReported: true,
     write: 'allowed', refresh: {success: true, refreshStatus: 'read'}, saveError: null, unconfirmed: false, destroyed: 0, messages: [], pending: null})
   view.queryContext = {}
@@ -368,7 +368,8 @@ it('does not submit a default application when a newer navigation is still on th
 })
 
 it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise','wrong-enterprise','hidden-config','different-value','confirmed',
-  'clear-retired', 'clear-conflict', 'reject-exact-default-draft', 'reject-with-later-same-row-draft', 'unknown-confirmed', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry'] as const)(
+  'clear-retired', 'clear-conflict', 'reject-exact-default-draft', 'reject-with-later-same-row-draft', 'unknown-confirmed', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry',
+  'missing-config-login', 'missing-config-save', 'missing-config-exit', 'missing-config-clear-readback'] as const)(
   'keeps actual enterprise default receipts distinct (%s)', async mode => {
   const {DataSet,DataSpaceRuntimeApi}=await import('@spark-appworks/spark-data')
   const {ApiBackend}=await import('../../../runtime/page/api-provider/api-provider.fixture')
@@ -376,7 +377,7 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
   const {getFormalModelView}=await import('@/platform-adapters/data-space/catalog-dataview')
   const backend=new ApiBackend()
   const model='Base_Enterprise_Info', id='ENT-1'
-  const clearing = mode === 'clear-retired' || mode === 'clear-conflict'
+  const clearing = mode === 'clear-retired' || mode === 'clear-conflict' || mode === 'missing-config-clear-readback'
   backend.records[model]=[{rowid:id,ent_config:clearing ? '{"defaultApplicationId":"APP-REMOVED","registerAudit":false}' : '{}'}]
   const ds=DataSet.fromJson({scenarioId:'ENT-SCENE',tables:{enterpriseRows:{
     modelBinding:{modelId:'ENT-MODEL',modelName:model},
@@ -393,9 +394,42 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
   })
   vi.mocked(loadLowcodeEnterpriseCatalog).mockResolvedValueOnce(ds)
   vi.mocked(getFormalModelView).mockReturnValueOnce(formal)
+  if (mode === 'missing-config-login') {
+    backend.records[model] = [{rowid: id}]
+    const {router} = await land()
+    expect(router.currentRoute.value.path).toBe(catalogPath)
+    expect(state.messages).toEqual(['warning:企业默认应用读取失败：原企业查询未返回配置字段，已进入应用列表'])
+    expect(backend.saves).toHaveLength(0)
+    return
+  }
   const config=await EnterpriseDefaultApplication.load(()=>undefined)
   try{
-    if (clearing) {
+    if (mode === 'missing-config-save' || mode === 'missing-config-exit') {
+      backend.records[model] = [{rowid: id}]
+      const operation = mode === 'missing-config-save' ? config.save('APP-A', '') : config.assertNotReferenced('APP-A')
+      await expect(operation).rejects.toThrow('原企业查询未返回配置字段')
+      expect(formal.hasEditingChanges(id)).toBe(false)
+      expect(backend.saves).toHaveLength(0)
+      expect(backend.reads).toHaveLength(2)
+    } else if (mode === 'missing-config-clear-readback') {
+      let confirmed: EnterpriseRow | undefined
+      const stop = ds.setSaveCompletionHandler(() => {
+        confirmed = backend.records[model]?.[0]
+        backend.records[model] = [{rowid: id}]
+      })
+      try {
+        await expect(config.save(null, 'APP-REMOVED')).rejects.toThrow('回读失败')
+      } finally { stop() }
+      expect(config.recoveryAction).toBe('readback')
+      expect(backend.saves).toHaveLength(1)
+      if (!confirmed) throw Error('缺少已写入的企业配置样本')
+      backend.records[model] = [confirmed]
+      await config.verifyOriginalSave()
+      expect(config.recoveryAction).toBeNull()
+      expect(config.applicationId).toBe('')
+      expect(backend.saves).toHaveLength(1)
+      expect(backend.reads).toHaveLength(4)
+    } else if (clearing) {
       const persisted = backend.records[model]?.[0]
       if (!persisted) throw Error('缺少企业配置样本')
       persisted['ent_config'] = JSON.stringify({defaultApplicationId: mode === 'clear-conflict' ? 'APP-B' : 'APP-REMOVED',

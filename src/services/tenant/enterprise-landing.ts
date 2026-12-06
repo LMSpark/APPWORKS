@@ -79,7 +79,9 @@ export class EnterpriseDefaultApplication {
   /** 已保存的默认应用 ID；未设置时为空串。 */
   get applicationId(): string {
     const row = this.row
-    if (this.view.fieldAccess(row, 'ent_config').read !== 'visible') throw new Error('无权读取企业配置')
+    const {field} = DEFAULT_APPLICATION
+    if (this.view.fieldAccess(row, field).read !== 'visible') throw new Error('无权读取企业配置')
+    if (!Object.hasOwn(row, field) || row[field] === undefined) throw new Error('原企业查询未返回配置字段')
     const value = this.view.readFieldMember(row, DEFAULT_APPLICATION)
     if (value === undefined || value === null || value === '') return ''
     if (typeof value !== 'string') throw new Error('企业默认应用配置格式无效')

@@ -181,6 +181,7 @@ Page05 的验收需要同时覆盖场景、宿主和原件。补齐资料历史�
 3. `/platform` 对应目录执行域，`homepage` 是宿主使用的目录作用域标识。具体应用由 `/apps/{projectId}/{pagePath}` 寻址。请求的租户来自认证会话，目录请求按无应用语义处理。
 4. `readLowcodeRuntimeNavigation` 读取应用蓝图与当前用户的导航授权，`assembleLowcodeRuntimeNavigation` 按节点身份组装导航。蓝图描述设计候选，授权读取提供用户的正式入口。路由从 RuntimeNavigation 派生，隐藏伴随页仍有自己的节点和调用边界。
 5. 守卫处理直链和切域。进入应用需要激活对应执行项目后取得该域导航。页面、场景和文件异步读取应持续核对其捕获的执行上下文。
+6. 配置页发布读取按应用与节点原键获取正式蓝图，以当前个人入口、工具和场景核对同一份发布清单。原生页装配时从应用入口校验原蓝图和授权；该校验独立于运行数据空间。 [配置页发布读取](../../src/platform-adapters/page-delivery/runtime-read.ts) · [蓝图入口校验](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts)
 
 会话续期可以延续当前登录和执行域。宿主在续期后准备原请求，并在传输适配器前同步复核派发归属。业务请求核对认证和应用代次，显式续期只核对所属认证。收到 HTTP 401 时，宿主依据本次派发配置关联的登录、令牌和应用判断是否清除会话。 [认证归属与隔离验证](../../notes/archive/ledger/ledger-history-part-02.md#platform-session-generation-20261125)
 

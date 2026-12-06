@@ -1,5 +1,5 @@
 {
-  "gapCount": 11589,
+  "gapCount": 11590,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -51729,6 +51729,17 @@
     },
     {
       "kind": "module",
+      "className": "app:platform-adapters/application-access/blueprint-navigation-authorization",
+      "moduleName": "app:platform-adapters/application-access/blueprint-navigation-authorization",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:platform-adapters/application-access/blueprint-navigation-authorization 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/platform-adapters/application-access/blueprint-navigation-authorization.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/application-access/blueprint-navigation-authorization.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/application-access/blueprint-navigation-authorization.ts"
+    },
+    {
+      "kind": "module",
       "className": "app:platform-adapters/application-access/lowcode-application-catalog",
       "moduleName": "app:platform-adapters/application-access/lowcode-application-catalog",
       "reason": "weak-module-jsdoc",
@@ -51761,100 +51772,6 @@
       "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts"
     },
     {
-      "kind": "model",
-      "className": "LowcodePageNavigationReceiptCommand",
-      "reason": "missing-jsdoc",
-      "chainBreak": "LowcodePageNavigationReceiptCommand 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/application-access/lowcode-navigation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationLine": 4,
-      "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
-      "kind": "attribute",
-      "className": "LowcodePageNavigationReceiptCommand",
-      "memberName": "projectId",
-      "reason": "missing-jsdoc",
-      "chainBreak": "LowcodePageNavigationReceiptCommand.projectId 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/application-access/lowcode-navigation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationLine": 5,
-      "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationKind": "interface"
-    },
-    {
-      "kind": "attribute",
-      "className": "LowcodePageNavigationReceiptCommand",
-      "memberName": "pageId",
-      "reason": "missing-jsdoc",
-      "chainBreak": "LowcodePageNavigationReceiptCommand.pageId 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/application-access/lowcode-navigation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationLine": 6,
-      "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationKind": "interface"
-    },
-    {
-      "kind": "attribute",
-      "className": "LowcodePageNavigationReceiptCommand",
-      "memberName": "nodeId",
-      "reason": "missing-jsdoc",
-      "chainBreak": "LowcodePageNavigationReceiptCommand.nodeId 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/application-access/lowcode-navigation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationLine": 7,
-      "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationKind": "interface"
-    },
-    {
-      "kind": "attribute",
-      "className": "LowcodePageNavigationReceiptCommand",
-      "memberName": "mainScenarioId",
-      "reason": "missing-jsdoc",
-      "chainBreak": "LowcodePageNavigationReceiptCommand.mainScenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/application-access/lowcode-navigation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationLine": 8,
-      "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationKind": "interface"
-    },
-    {
-      "kind": "attribute",
-      "className": "LowcodePageNavigationReceiptCommand",
-      "memberName": "scenarioIds",
-      "reason": "missing-jsdoc",
-      "chainBreak": "LowcodePageNavigationReceiptCommand.scenarioIds 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/application-access/lowcode-navigation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationLine": 9,
-      "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationKind": "interface"
-    },
-    {
-      "kind": "attribute",
-      "className": "LowcodePageNavigationReceiptCommand",
-      "memberName": "scenarioInputText",
-      "reason": "missing-jsdoc",
-      "chainBreak": "LowcodePageNavigationReceiptCommand.scenarioInputText 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/application-access/lowcode-navigation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationLine": 10,
-      "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationKind": "interface"
-    },
-    {
-      "kind": "model",
-      "className": "LowcodeReceiptFileReader",
-      "reason": "missing-jsdoc",
-      "chainBreak": "LowcodeReceiptFileReader 的模型语义链在首次声明处断开：声明没有 JSDoc。",
-      "fixHint": "在 src/platform-adapters/application-access/lowcode-navigation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationLine": 12,
-      "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
       "kind": "attribute",
       "className": "LowcodeRuntimeNavigationAssemblyInput",
       "memberName": "applicationName",
@@ -51862,7 +51779,7 @@
       "chainBreak": "LowcodeRuntimeNavigationAssemblyInput.applicationName 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/application-access/lowcode-navigation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationLine": 20,
+      "declarationLine": 6,
       "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
       "declarationKind": "interface"
     },
@@ -51874,7 +51791,7 @@
       "chainBreak": "LowcodeRuntimeNavigationAssemblyInput.projectId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/application-access/lowcode-navigation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationLine": 21,
+      "declarationLine": 7,
       "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
       "declarationKind": "interface"
     },
@@ -51886,7 +51803,7 @@
       "chainBreak": "LowcodeRuntimeNavigationAssemblyInput.navigationRootId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/application-access/lowcode-navigation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationLine": 22,
+      "declarationLine": 8,
       "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
       "declarationKind": "interface"
     },
@@ -51898,7 +51815,7 @@
       "chainBreak": "LowcodeRuntimeNavigationAssemblyInput.records 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/application-access/lowcode-navigation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationLine": 23,
+      "declarationLine": 9,
       "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
       "declarationKind": "interface"
     },
@@ -51910,7 +51827,7 @@
       "chainBreak": "LowcodeRuntimeNavigationAssemblyInput.authorization 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/application-access/lowcode-navigation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationLine": 24,
+      "declarationLine": 10,
       "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
       "declarationKind": "interface"
     },
@@ -51921,7 +51838,7 @@
       "chainBreak": "BusinessHomeCandidate 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/application-access/lowcode-navigation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationLine": 34,
+      "declarationLine": 12,
       "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
       "declarationKind": "typeAlias"
     },
@@ -51933,7 +51850,7 @@
       "chainBreak": "BusinessHomeCandidate.nodeId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/application-access/lowcode-navigation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationLine": 35,
+      "declarationLine": 13,
       "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
       "declarationKind": "interface"
     },
@@ -51945,7 +51862,7 @@
       "chainBreak": "BusinessHomeCandidate.path 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/application-access/lowcode-navigation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
-      "declarationLine": 36,
+      "declarationLine": 14,
       "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
       "declarationKind": "interface"
     },
@@ -70449,6 +70366,100 @@
       "declarationFile": "src/platform-adapters/page-delivery/runtime-read.ts",
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/page-delivery/runtime-read.ts"
+    },
+    {
+      "kind": "model",
+      "className": "LowcodePageNavigationReceiptCommand",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LowcodePageNavigationReceiptCommand 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/page-delivery/runtime-read.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/page-delivery/runtime-read.ts",
+      "declarationLine": 4,
+      "sourceFile": "src/platform-adapters/page-delivery/runtime-read.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "LowcodePageNavigationReceiptCommand",
+      "memberName": "projectId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LowcodePageNavigationReceiptCommand.projectId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/page-delivery/runtime-read.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/page-delivery/runtime-read.ts",
+      "declarationLine": 5,
+      "sourceFile": "src/platform-adapters/page-delivery/runtime-read.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "LowcodePageNavigationReceiptCommand",
+      "memberName": "pageId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LowcodePageNavigationReceiptCommand.pageId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/page-delivery/runtime-read.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/page-delivery/runtime-read.ts",
+      "declarationLine": 6,
+      "sourceFile": "src/platform-adapters/page-delivery/runtime-read.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "LowcodePageNavigationReceiptCommand",
+      "memberName": "nodeId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LowcodePageNavigationReceiptCommand.nodeId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/page-delivery/runtime-read.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/page-delivery/runtime-read.ts",
+      "declarationLine": 7,
+      "sourceFile": "src/platform-adapters/page-delivery/runtime-read.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "LowcodePageNavigationReceiptCommand",
+      "memberName": "mainScenarioId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LowcodePageNavigationReceiptCommand.mainScenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/page-delivery/runtime-read.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/page-delivery/runtime-read.ts",
+      "declarationLine": 8,
+      "sourceFile": "src/platform-adapters/page-delivery/runtime-read.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "LowcodePageNavigationReceiptCommand",
+      "memberName": "scenarioIds",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LowcodePageNavigationReceiptCommand.scenarioIds 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/page-delivery/runtime-read.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/page-delivery/runtime-read.ts",
+      "declarationLine": 9,
+      "sourceFile": "src/platform-adapters/page-delivery/runtime-read.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "LowcodePageNavigationReceiptCommand",
+      "memberName": "scenarioInputText",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LowcodePageNavigationReceiptCommand.scenarioInputText 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/page-delivery/runtime-read.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/page-delivery/runtime-read.ts",
+      "declarationLine": 10,
+      "sourceFile": "src/platform-adapters/page-delivery/runtime-read.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "model",
+      "className": "LowcodeReceiptFileReader",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LowcodeReceiptFileReader 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/page-delivery/runtime-read.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/page-delivery/runtime-read.ts",
+      "declarationLine": 12,
+      "sourceFile": "src/platform-adapters/page-delivery/runtime-read.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "module",

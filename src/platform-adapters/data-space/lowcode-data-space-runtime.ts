@@ -11,7 +11,7 @@ import {
   readLowcodeCatalogRuntimeRequestScope,
 } from '../lowcode-http'
 import { createLowcodeProjectGateways } from '../project/project-gateways'
-import { verifyLowcodeNativeApplicationPlan } from '../application-access/lowcode-navigation'
+import { verifyLowcodeNativeApplicationPlan } from '../application-access/blueprint-navigation-authorization'
 import { APPLICATION_CATALOG_PROJECT_ID } from '@/platform-adapters/application-access/application-scope'
 import { readRepositoryScenarioText } from '../resources/repository/scenarios/resource'
 import { LowcodeDataSpaceAssembler, resolveLowcodeCommandBinding, type LowcodeDataSpaceAssemblerInput, type LowcodeDataSpaceAssembly } from './lowcode-data-space-assembler'

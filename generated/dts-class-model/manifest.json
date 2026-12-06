@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1752,
+  "scannedFileCount": 1753,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -14645,6 +14645,19 @@
         ]
       }
     },
+    "src/platform-adapters/application-access/blueprint-navigation-authorization.ts": {
+      "file": "files/src/platform-adapters/application-access/blueprint-navigation-authorization.ts.json",
+      "module": {
+        "name": "app:platform-adapters/application-access/blueprint-navigation-authorization",
+        "sourcePath": "src/platform-adapters/application-access/blueprint-navigation-authorization.ts",
+        "sourceFile": "src/platform-adapters/application-access/blueprint-navigation-authorization.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/application-access/blueprint-navigation-authorization",
+        "jsdoc": "@module app:lowcode/application-access/blueprint-navigation-authorization\n职责：按正式蓝图节点及当前人的授权结果核对导航入口。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
     "src/platform-adapters/application-access/lowcode-application-catalog.ts": {
       "file": "files/src/platform-adapters/application-access/lowcode-application-catalog.ts.json",
       "module": {
@@ -14679,7 +14692,7 @@
         "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
         "packageName": "app",
         "modulePath": "platform-adapters/application-access/lowcode-navigation",
-        "jsdoc": "@module app:lowcode/application-access/lowcode-navigation\n职责：把正式蓝图记录与授权菜单装配为运行导航，并核对发布 proof。\n边界：授权结果只经 DataView；导航不直接读取 wire。",
+        "jsdoc": "@module app:lowcode/application-access/lowcode-navigation\n职责：把正式蓝图记录与授权菜单装配为运行导航。\n边界：授权结果只经 DataView；导航不直接读取 wire。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": [
           "LowcodeRuntimeNavigationAssemblyInput",

@@ -1,0 +1,64 @@
+/**
+ * @module app:lowcode/application-access/blueprint-navigation-authorization
+ * 职责：按正式蓝图节点及当前人的授权结果核对导航入口。
+ */
+import type { ProjectBlueprintRecord } from '@spark-appworks/spark-project-model'
+import { lowcodeApi, lowcodeBlueprintRecords } from '../lowcode-http'
+import { readNavigationAuthorizationDataView } from '../resources/shared/navigation-authorization-resource'
+import type { LowcodeNavigationAuthorizationItem } from '../resources/shared/navigation-authorization-wire'
+
+/** 在本次正式授权菜单中定位指定节点。 */
+export function findBlueprintNavigationGrant(
+  items: readonly LowcodeNavigationAuthorizationItem[],
+  nodeId: string,
+): LowcodeNavigationAuthorizationItem | undefined {
+  for (const item of items) {
+    if (item.id === nodeId) return item
+    const child = findBlueprintNavigationGrant(item.children, nodeId)
+    if (child) return child
+  }
+  return undefined
+}
+
+/** 配置入口的个人授权必须与蓝图的工具目标及主场景同时匹配。 */
+export function matchesConfigPageGrant(item: LowcodeNavigationAuthorizationItem, target: string, scenarioId: string): boolean {
+  return item.targetKind === 'cfg' && item.target === target && item.formKey === scenarioId
+}
+
+/** 菜单和发布入口共用正式蓝图的维护状态。 */
+export function isBlueprintNodeInMaintenance(record: ProjectBlueprintRecord): boolean {
+  return record.capability.deliveryStatus?.toLowerCase() === 'maintenance'
+}
+
+/** 工作 Plan 必须绑定当前应用正式蓝图与同一次授权菜单中的原生节点。 */
+export async function verifyLowcodeNativeApplicationPlan(command: Readonly<{
+  projectId: string
+  nodeId: string
+  routePath: string
+  scenarioId: string
+  assertCurrent: () => void
+}>): Promise<void> {
+  command.assertCurrent()
+  const active = lowcodeApi.application.get()
+  if (active?.application.id !== command.projectId || !active.navigationRootId) {
+    throw new Error('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED: 当前应用没有正式导航根')
+  }
+  const records = await lowcodeBlueprintRecords.readRecords(command.projectId)
+  command.assertCurrent()
+  const leaves = records.filter(record => record.nodeId === command.nodeId)
+  const leaf = leaves.length === 1 ? leaves[0] : undefined
+  const target = `vue:${command.routePath}`
+  if (leaf?.projectId !== command.projectId || leaf.dataSpace?.scenarioId !== command.scenarioId
+    || leaf.navigation?.publishInMenu !== true || leaf.navigation.target !== target) {
+    throw new Error('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED: 原生入口与正式应用蓝图不一致')
+  }
+  const authorization = await readNavigationAuthorizationDataView({
+    applicationId: command.projectId, navigationRootId: active.navigationRootId, assertCurrent: command.assertCurrent,
+  })
+  command.assertCurrent()
+  const granted = findBlueprintNavigationGrant(authorization.items, command.nodeId)
+  if (lowcodeApi.application.get()?.navigationRootId !== active.navigationRootId || granted?.targetKind !== 'vue'
+    || granted.target !== target || granted.formKey !== command.scenarioId) {
+    throw new Error('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED: 当前人缺少本入口和主场景的正式授权')
+  }
+}

@@ -11,7 +11,102 @@
     "jsdocSource": "source-file-jsdoc",
     "symbols": []
   },
-  "$defs": {},
-  "generatedAt": "2026-12-05T22:42:31.956Z",
-  "models": {}
+  "$defs": {
+    "LowcodePageNavigationReceiptCommand": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "LowcodePageNavigationReceiptCommand",
+      "properties": {
+        "projectId": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string"
+        },
+        "nodeId": {
+          "type": "string"
+        },
+        "mainScenarioId": {
+          "type": "string"
+        },
+        "scenarioIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scenarioInputText": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectId",
+        "pageId",
+        "nodeId",
+        "scenarioIds"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-06T15:26:28.775Z",
+  "models": {
+    "LowcodePageNavigationReceiptCommand": {
+      "name": "LowcodePageNavigationReceiptCommand",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    projectId: string;\n    pageId: string;\n    nodeId: string;\n    mainScenarioId?: string;\n    scenarioIds: readonly string[];\n    scenarioInputText?: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    projectId: string;\n    pageId: string;\n    nodeId: string;\n    mainScenarioId?: string;\n    scenarioIds: readonly string[];\n    scenarioInputText?: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "projectId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "pageId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "nodeId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "mainScenarioId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "scenarioIds",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "scenarioInputText",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "LowcodeReceiptFileReader": {
+      "name": "LowcodeReceiptFileReader",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "(commands: readonly ProjectModel.PageFileReadCommand[]) => Promise<string[]>",
+        "members": {}
+      }
+    }
+  }
 }

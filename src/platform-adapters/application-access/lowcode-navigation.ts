@@ -1,268 +1,25 @@
 /**
  * @module app:lowcode/application-access/lowcode-navigation
- * 职责：把正式蓝图记录与授权菜单装配为运行导航，并核对发布 proof。
+ * 职责：把正式蓝图记录与授权菜单装配为运行导航。
  * 边界：授权结果只经 DataView；导航不直接读取 wire。
  */
 import type * as LowcodePlatform from '@/platform-adapters/api'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
-import type { RuntimeNavigation, RuntimeNavigationItem, RuntimePageNavigationReceipt } from '@spark-appworks/spark-app'
+import type { RuntimeNavigation, RuntimeNavigationItem } from '@spark-appworks/spark-app'
 import { NativePageRuntimeSession, SYSTEM_PAGE_NAVIGATION_ID_QUERY } from '@spark-appworks/spark-app'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { parseQuery } from 'vue-router'
 import { matchesLegacyVueTarget } from '@/registries/vue-page-registry'
-import { buildConfigPageNavigationPath, readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
+import { buildConfigPageNavigationPath } from '@/platform-adapters/application-access/application-scope'
 import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
-import { parsePageToolPublicationManifest } from '@/platform-adapters/page-delivery/page-tool-publication'
-import { loadLowcodeRuntimeScenario, readLowcodeExecutionProject } from '../data-space/lowcode-data-space-runtime'
+import { loadLowcodeRuntimeScenario } from '../data-space/lowcode-data-space-runtime'
 import { readLowcodeApplicationById, readLowcodeNavigationRootId } from './lowcode-application-catalog'
-import { lowcodeApi, lowcodeBlueprintRecords } from '../lowcode-http'
-import { createPageToolFilesIo, toolFilePath } from '../page-delivery/file-transport'
+import { lowcodeApi } from '../lowcode-http'
 import { isRootBlueprintParent, sortBlueprintRecords } from '../project/blueprint-record-tree'
-import { capturePublicationManifestFile, readLowcodePageFiles } from '../page-delivery/runtime-read'
+import { isBlueprintNodeInMaintenance, matchesConfigPageGrant } from './blueprint-navigation-authorization'
 import { readNavigationAuthorizationDataView } from '../resources/shared/navigation-authorization-resource'
 import type { LowcodeNavigationAuthorizationEvidence, LowcodeNavigationAuthorizationItem, LowcodeNavigationTargetKind } from '../resources/shared/navigation-authorization-wire'
 import { applicationDesignItems, lowcodeEnterpriseNavigation, withApplicationDesign } from './system-navigation'
-
-type LowcodePageNavigationReceiptCommand = Readonly<{
-  projectId: string
-  pageId: string
-  nodeId: string
-  mainScenarioId?: string
-  scenarioIds: readonly string[]
-  scenarioInputText?: string
-}>
-
-type LowcodeReceiptFileReader = (
-  commands: readonly ProjectModel.PageFileReadCommand[],
-) => Promise<string[]>
-
-type LowcodePageNavigationReceiptDetails = Readonly<{
-  assertCurrent: () => void
-  reason: string
-  unavailableForLanding?: true
-  proof?: Pick<RuntimePageNavigationReceipt, 'publication' | 'files' | 'recheck'>
-}>
-
-function receipt(state: RuntimePageNavigationReceipt['state'], details: LowcodePageNavigationReceiptDetails): RuntimePageNavigationReceipt {
-  const {proof, ...result} = details
-  return {state, ...result, ...proof}
-}
-
-function findAuthorization(
-  items: readonly LowcodeNavigationAuthorizationItem[],
-  nodeId: string,
-): LowcodeNavigationAuthorizationItem | undefined {
-  for (const item of items) {
-    if (item.id === nodeId) return item
-    const child = findAuthorization(item.children, nodeId)
-    if (child) return child
-  }
-  return undefined
-}
-
-/** 配置入口的个人授权必须与蓝图的工具目标及主场景同时匹配。 */
-function matchesConfigPageGrant(item: LowcodeNavigationAuthorizationItem, target: string, scenarioId: string): boolean {
-  return item.targetKind === 'cfg' && item.target === target && item.formKey === scenarioId
-}
-
-function isBlueprintNodeInMaintenance(record: ProjectModel.ProjectBlueprintRecord): boolean {
-  return record.capability.deliveryStatus?.toLowerCase() === 'maintenance'
-}
-
-async function proofDigest(text: string): Promise<string> {
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
-  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
-}
-
-/**
- * Resolves an authorized menu call, its immutable publication and every runtime file proof
- * into one receipt. Navigation keeps only blueprint identity; VersionId remains a server-side pointer.
- */
-export async function resolveLowcodePageNavigationReceipt(
-  command: LowcodePageNavigationReceiptCommand,
-  readFiles: LowcodeReceiptFileReader = readLowcodePageFiles,
-): Promise<RuntimePageNavigationReceipt> {
-  if (!lowcodeApi.session.isAuthenticated()) {
-    return receipt('AUTH_MISSING', {assertCurrent: () => {
-      if (lowcodeApi.session.isAuthenticated()) {
-        throw new Error('PAGE_NAVIGATION_RECEIPT_SCOPE_STALE: 原导航调用缺少认证上下文')
-      }
-    }, reason: '当前会话未通过认证'})
-  }
-  const active = lowcodeApi.application.get()
-  if (active?.application.id !== command.projectId) {
-    return receipt('IDENTITY_CONFLICT', {assertCurrent: () => {
-      if (lowcodeApi.application.get()?.application.id === command.projectId) {
-        throw new Error('PAGE_NAVIGATION_RECEIPT_SCOPE_STALE: 原应用调用身份已变化')
-      }
-    }, reason: '页面调用应用与当前执行应用不一致'})
-  }
-  const execution = readLowcodeExecutionProject()
-  execution.assertCurrent()
-  if (execution.projectId !== command.projectId) {
-    throw new Error('PAGE_NAVIGATION_RECEIPT_SCOPE_STALE: 发布解析所属应用已失效')
-  }
-  const records = await lowcodeBlueprintRecords.readRecords(command.projectId)
-  execution.assertCurrent()
-  const record = records.find(item => item.nodeId === command.nodeId)
-  if (record === undefined) {
-    return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '导航节点没有匹配的蓝图记录'})
-  }
-  const authorization = await readNavigationAuthorizationDataView({
-    applicationId: command.projectId,
-    navigationRootId: active.navigationRootId,
-    assertCurrent: execution.assertCurrent,
-  })
-  execution.assertCurrent()
-  const authorizedNode = findAuthorization(authorization.items, record.nodeId)
-  if (!record.navigation?.publishInMenu || !authorizedNode) {
-    return receipt('BLUEPRINT_ONLY', {assertCurrent: execution.assertCurrent, unavailableForLanding: true, reason: '蓝图节点未出现在正式授权菜单中'})
-  }
-  const target = record.navigation.target
-  if (record.projectId !== command.projectId || target === undefined || !target.startsWith('cfg:')
-    || ProjectModel.parseConfigToolPageId(target) !== command.pageId) {
-    return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '授权菜单工具身份与页面调用不一致'})
-  }
-  const blueprintScenarioId = record.dataSpace?.scenarioId
-  if (!blueprintScenarioId || !command.mainScenarioId) {
-    return receipt('SCENARIO_MISSING', {assertCurrent: execution.assertCurrent, reason: '主场景身份缺失'})
-  }
-  if (!matchesConfigPageGrant(authorizedNode, target, blueprintScenarioId)) {
-    return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '正式授权入口的工具或主场景与当前蓝图不一致'})
-  }
-  if (blueprintScenarioId !== command.mainScenarioId || !command.scenarioIds.includes(blueprintScenarioId)) {
-    return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '蓝图主场景与页面调用场景不一致'})
-  }
-  if (isBlueprintNodeInMaintenance(record)) {
-    return receipt('BLUEPRINT_ONLY', {assertCurrent: execution.assertCurrent, unavailableForLanding: true,
-      reason: '配置页正在维护'})
-  }
-  const raw = record.source['VersionId'] ?? record.source['versionId']
-  const versionId = typeof raw === 'string' ? raw.trim() : ''
-  if (!versionId) return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent,
-    ...(raw === undefined || raw === null || typeof raw === 'string' ? {unavailableForLanding: true} : {}),
-    reason: '授权菜单没有可读的发布清单指针'})
-  const versions = ProjectModel.parsePageToolPublicationVersions(versionId)
-  if (versions.manifest === null || versions.rule === null || versions.script === null || versions.style === null) {
-    const legacyOnly = versions.manifest === null && versions.rule !== null && versions.script !== null && versions.style !== null
-    return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent,
-      ...(legacyOnly ? {unavailableForLanding: true} : {}), reason: '当前导航发布仅有旧三文件指针或指针不完整'})
-  }
-  const io = createPageToolFilesIo(command.projectId)
-  let manifestText: string | null
-  try {
-    manifestText = await io.readVersion({
-      appId: command.projectId, customPath: toolFilePath(command.projectId, command.pageId),
-      fileName: 'publication-manifest.json', version: versions.manifest,
-    })
-  } catch {
-    execution.assertCurrent()
-    return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent, reason: '发布清单不可读'})
-  }
-  execution.assertCurrent()
-  if (manifestText === null) {
-    return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent, reason: '发布清单文件不存在'})
-  }
-  let manifest: Awaited<ReturnType<typeof parsePageToolPublicationManifest>>
-  try {
-    manifest = await parsePageToolPublicationManifest(manifestText)
-  } catch {
-    execution.assertCurrent()
-    return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent, reason: '发布清单格式或内置 proof 不可读'})
-  }
-  execution.assertCurrent()
-  if (manifest.pageId !== command.pageId) {
-    return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '发布清单工具身份冲突'})
-  }
-  if (manifest.scenarioIds.length !== command.scenarioIds.length
-    || manifest.scenarioIds.some(id => !command.scenarioIds.includes(id))) {
-    const missing = command.scenarioIds.some(id => !manifest.scenarioIds.includes(id))
-    return receipt(missing ? 'SCENARIO_MISSING' : 'IDENTITY_CONFLICT', {
-      assertCurrent: execution.assertCurrent, reason: '发布清单场景集合与调用不一致',
-    })
-  }
-  if (manifest.call) {
-    const call = manifest.call
-    if (call.mainScenarioId !== blueprintScenarioId) {
-      return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '发布清单的主场景与当前蓝图不一致'})
-    }
-    const declaration = readConfigPageScenarioCall(target, blueprintScenarioId)
-    if (declaration.scenarioIds.length !== command.scenarioIds.length
-      || declaration.scenarioIds.some(id => !command.scenarioIds.includes(id))
-      || declaration.inputText !== command.scenarioInputText) {
-      return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '正式蓝图的场景声明或静态入参与调用不一致'})
-    }
-    const navigationSha256 = await proofDigest(target)
-    execution.assertCurrent()
-    if (call.projectId !== command.projectId || call.nodeId !== command.nodeId || call.navigationSha256 !== navigationSha256) {
-      return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '发布清单的项目、节点或导航声明与当前蓝图不一致'})
-    }
-  }
-  const expectedVersions = { 'rule.json': versions.rule, 'script.js': versions.script, 'style.css': versions.style } as const
-  if (manifest.files.some(file => expectedVersions[file.fileName] !== file.version)) {
-    return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: '发布清单文件版本与蓝图指针冲突'})
-  }
-  const fileCommands = ProjectModel.PAGE_TOOL_FILE_NAMES.map(fileName => ({
-    projectId: command.projectId, pageId: command.pageId, fileName, versionId,
-  }))
-  let texts: string[]
-  try {
-    texts = await readFiles(fileCommands)
-  } catch {
-    execution.assertCurrent()
-    return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent, reason: '发布工具文件不可读'})
-  }
-  execution.assertCurrent()
-  if (texts.length !== fileCommands.length) {
-    return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent, reason: '发布工具文件 proof 不完整'})
-  }
-  const files: Array<NonNullable<RuntimePageNavigationReceipt['files']>[number]> = []
-  for (const [index, fileName] of ProjectModel.PAGE_TOOL_FILE_NAMES.entries()) {
-    const text = texts[index]
-    const proof = manifest.files.find(file => file.fileName === fileName)
-    if (text === undefined || proof === undefined) {
-      return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent, reason: `${fileName} 发布 proof 不完整`})
-    }
-    if (await proofDigest(text) !== proof.sha256) {
-      return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent, reason: `${fileName} 发布 proof 冲突`})
-    }
-    files.push({fileName, version: proof.version, text})
-  }
-  execution.assertCurrent()
-  const recheck = async (): Promise<RuntimePageNavigationReceipt | undefined> => {
-    execution.assertCurrent()
-    const [currentRecord, currentAuthorization] = await Promise.all([
-      lowcodeBlueprintRecords.readRecord(command.projectId, command.nodeId),
-      readNavigationAuthorizationDataView({applicationId: command.projectId,
-        navigationRootId: active.navigationRootId, assertCurrent: execution.assertCurrent}),
-    ])
-    execution.assertCurrent()
-    if (lowcodeApi.application.get()?.navigationRootId !== active.navigationRootId) {
-      throw Error('PAGE_NAVIGATION_RECEIPT_SCOPE_STALE: 原导航根已失效')
-    }
-    const grant = findAuthorization(currentAuthorization.items, command.nodeId)
-    if (!currentRecord?.navigation?.publishInMenu || !grant || isBlueprintNodeInMaintenance(currentRecord)) {
-      return receipt('BLUEPRINT_ONLY', {assertCurrent: execution.assertCurrent, unavailableForLanding: true,
-        reason: '打开页面期间，原页面入口已撤下或失去授权'})
-    }
-    const currentPointer = currentRecord.source['VersionId'] ?? currentRecord.source['versionId']
-    if (currentRecord.projectId !== command.projectId || currentRecord.nodeId !== command.nodeId
-      || currentRecord.navigation.target !== target || currentRecord.dataSpace?.scenarioId !== blueprintScenarioId
-      || currentPointer !== raw || !matchesConfigPageGrant(grant, target, blueprintScenarioId)) {
-      return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent,
-        reason: '打开页面期间，原节点指针、场景声明或个人授权已改变'})
-    }
-    return undefined
-  }
-  return receipt('READY', {
-    assertCurrent: execution.assertCurrent,
-    reason: '导航发布四文件 proof 已确认',
-    proof: {
-      publication: {publicationRef: versionId, manifest, manifestFile: capturePublicationManifestFile(versions), assertCurrent: execution.assertCurrent},
-      files, recheck,
-    },
-  })
-}
 
 /** 正式蓝图记录和后端授权证据，按节点身份投影宿主导航。 */
 export type LowcodeRuntimeNavigationAssemblyInput = Readonly<{
@@ -326,46 +83,12 @@ function runtimeTargetProjection(
   return { targetKind }
 }
 
-/** 工作 Plan 必须绑定当前应用正式蓝图与同一次授权菜单中的原生节点。 */
-export async function verifyLowcodeNativeApplicationPlan(command: Readonly<{
-  projectId: string
-  nodeId: string
-  routePath: string
-  scenarioId: string
-  assertCurrent: () => void
-}>): Promise<void> {
-  command.assertCurrent()
-  const active = lowcodeApi.application.get()
-  if (active?.application.id !== command.projectId || !active.navigationRootId) {
-    throw new Error('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED: 当前应用没有正式导航根')
-  }
-  const records = await lowcodeBlueprintRecords.readRecords(command.projectId)
-  command.assertCurrent()
-  const leaves = records.filter(record => record.nodeId === command.nodeId)
-  const leaf = leaves.length === 1 ? leaves[0] : undefined
-  const target = `vue:${command.routePath}`
-  if (leaf?.projectId !== command.projectId || leaf.dataSpace?.scenarioId !== command.scenarioId
-    || leaf.navigation?.publishInMenu !== true || leaf.navigation.target !== target) {
-    throw new Error('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED: 原生入口与正式应用蓝图不一致')
-  }
-  const authorization = await readNavigationAuthorizationDataView({
-    applicationId: command.projectId, navigationRootId: active.navigationRootId, assertCurrent: command.assertCurrent,
-  })
-  command.assertCurrent()
-  const granted = findAuthorization(authorization.items, command.nodeId)
-  if (lowcodeApi.application.get()?.navigationRootId !== active.navigationRootId || granted?.targetKind !== 'vue'
-    || granted.target !== target || granted.formKey !== command.scenarioId) {
-    throw new Error('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED: 当前人缺少本入口和主场景的正式授权')
-  }
-}
-
 function buildRuntimeNavigationItem(
   record: ProjectModel.ProjectBlueprintRecord,
   childrenByParent: ReadonlyMap<string, readonly ProjectModel.ProjectBlueprintRecord[]>,
-  authorizationById: ReadonlyMap<string, LowcodeNavigationAuthorizationItem>,
 ): RuntimeNavigationItem {
   const children = sortBlueprintRecords(childrenByParent.get(record.nodeId) ?? [])
-    .map(child => buildRuntimeNavigationItem(child, childrenByParent, authorizationById))
+    .map(child => buildRuntimeNavigationItem(child, childrenByParent))
   const target = runtimeTargetProjection(record)
   const navigationTarget = record.navigation?.target
   const configPage = navigationTarget?.startsWith('cfg:') === true
@@ -457,7 +180,7 @@ export function assembleLowcodeRuntimeNavigation(
   }
   const businessChildren = sortBlueprintRecords(
     candidates.filter(record => !candidateIds.has(record.parentNodeId)),
-  ).map(record => buildRuntimeNavigationItem(record, childrenByParent, authorizationById))
+  ).map(record => buildRuntimeNavigationItem(record, childrenByParent))
   return applicationNavigation(input, businessChildren)
 }
 

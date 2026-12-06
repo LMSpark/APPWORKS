@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**F／第 20 包 · 应用入口与配置页发布归位。** 应用导航继续投影整棵授权业务菜单，配置页发布读取统一到页面交付层。冷开和装配后复核按同一应用、节点原键读取发布字段，保留当前人的正式菜单检查。原生入口校验依赖原蓝图和授权，数据空间与导航模块的循环引用解除。测试迁入正式收据，旧入口删除。改前复现每页 50 行的蓝图查询，改后定向 173 项、合并 29 套 595 项通过。 [本批验收](../artifacts/.responsibility-layout-implementation/f-publication-authorized-entry-placement-release/stage-log.md)
+
 **F／第 20 包 · 维护中的配置页停止读取发布文件。** 当前个人授权和蓝图身份核对后，普通配置页、配置首页候选及已开页的发布复核共用正式蓝图状态。缓存菜单保留旧入口时，当前维护节点按不可进入处理，零清单、工具及场景读取。装配后的原节点复核继续覆盖在途撤下。两项改前反例，定向 29 项，发布运行及导航合并 471 项通过。 [本批验收](../artifacts/.responsibility-layout-implementation/f-published-maintenance-entry-release/stage-log.md)
 
 **B／第 03 包 · 企业应用申请结果保留原登录归属。** 新申请、取消、重申和审核将提交时的登录证明交给共用结果组件。关系回读发起前、迟到回包接纳时及从结果进入应用前均复核原登录。同人重新登录后旧回执不借新会话读取，独立查看当前关系仍须新实例的正式查询。双企业实服回执及个人入口继续按服务合同验收。 [本批验收](../artifacts/.responsibility-layout-implementation/b-app-auth-result-session-release/stage-log.md)

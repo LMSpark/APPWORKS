@@ -39,7 +39,7 @@ vi.mock('@/platform-adapters/page-delivery/file-transport', () => ({
 vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({ scenarioViews: { readText: mocks.readText } }),
 }))
-vi.mock('@/platform-adapters/application-access/lowcode-navigation', () => ({
+vi.mock('@/platform-adapters/application-access/blueprint-navigation-authorization', () => ({
   verifyLowcodeNativeApplicationPlan: mocks.verifyNativeApplicationPlan,
 }))
 vi.mock('@/platform-adapters/lowcode-http', async () => {

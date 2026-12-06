@@ -29,7 +29,8 @@ vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', ()
 }))
 
 import { lowcodeEnterpriseDisplayName, lowcodeApi, lowcodeBlueprintRecords } from '@/platform-adapters/lowcode-http'
-import { assembleLowcodeRuntimeNavigation, readLowcodeRuntimeNavigation, verifyLowcodeNativeApplicationPlan } from '@/platform-adapters/application-access/lowcode-navigation'
+import { assembleLowcodeRuntimeNavigation, readLowcodeRuntimeNavigation } from '@/platform-adapters/application-access/lowcode-navigation'
+import { verifyLowcodeNativeApplicationPlan } from '@/platform-adapters/application-access/blueprint-navigation-authorization'
 import { activateLowcodeApplication, enterLowcodeApplicationCatalog } from '@/platform-adapters/application-access/lowcode-application-entry'
 import {lowcodeNavigationAuthorization} from '@/platform-adapters/resources/shared/navigation-authorization-resource'
 

@@ -6,8 +6,8 @@
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {assertRegistrationViewRefreshable} from '../../../../authority/original-registration-view'
-import type {pairOriginalChannelReceipt} from '@/services/smart-bid/content/review/submission/channel-receipt-pairing'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import type {pairOriginalChannelReceipt} from '@/views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
 
 /** 约束回执配对范围和原办理候选的数据合同。 */

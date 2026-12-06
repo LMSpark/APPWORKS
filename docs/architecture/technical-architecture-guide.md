@@ -157,7 +157,7 @@ Page05 的验收需要同时覆盖场景、宿主和原件。补齐资料历史�
 
 **SmartBid 项目交接。** Page08 工作版项目回查按钮在当前启动分派无对应宿主。显式提供正确宿主和正式视图后，回读结果含项目与阶段，个人草稿选择和 Page11 跳转仍需接通。 [项目交接对照](../../notes/archive/ledger/ledger-history-part-02.md#d849-page08-page11-authoring-handoff-20261125)
 
-入口：[AI Workflow 合同](../../packages/spark-ai/docs/business-factory-workflow-zh-cn.md)、[宿主 Agent 工作流绑定](../../src/services/ai/agent-workflow-bindings.ts)、[页面设计绑定](../../src/services/page-design/page-design-agent-workflow-binding.ts)、[平台 Flow 适配目录](../../src/platform-adapters/resources/system/workflow/manage/)、[SmartBid 操作模块](../../src/services/smart-bid/operation/agent-module/)。
+入口见 [AI Workflow 合同](../../packages/spark-ai/docs/business-factory-workflow-zh-cn.md)、[宿主 Agent 工作流绑定](../../src/services/ai/agent-workflow-bindings.ts)、[页面设计绑定](../../src/services/page-design/page-design-agent-workflow-binding.ts)、[平台 Flow 适配目录](../../src/platform-adapters/resources/system/workflow/manage/)和 [SmartBid 操作模块](../../src/views/features/application/smart-bid/domain/operation/agent-module/)。
 
 ## 4. 六个运行检查点与源码链路
 

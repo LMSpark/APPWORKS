@@ -2,9 +2,9 @@
  * @module app:views/features/application/smart-bid/authoring/model/adoption/adopted-production-reader
  * 职责：以原采用及同版内容根证明准备正式制件输入。
  */
-import {inspectAdoptionRecovery} from '@/services/smart-bid/content/adoption/adoption-recovery'
-import {CONTENT_ROOT_HASH_CONTRACT} from '@/services/smart-bid/content/hashes/content-root-hash'
-import {prepareProductionRequest} from '@/services/smart-bid/content/review/production/production-request'
+import {inspectAdoptionRecovery} from '@/views/features/application/smart-bid/domain/content/adoption/adoption-recovery'
+import {CONTENT_ROOT_HASH_CONTRACT} from '@/views/features/application/smart-bid/domain/content/hashes/content-root-hash'
+import {prepareProductionRequest} from '@/views/features/application/smart-bid/domain/content/review/production/production-request'
 import {readContentAdoption} from './content-adoption-reader'
 import {isRecord} from '@spark-appworks/spark-utils'
 

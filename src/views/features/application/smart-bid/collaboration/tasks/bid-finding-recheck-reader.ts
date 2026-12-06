@@ -2,8 +2,8 @@
  * @module app:views/features/application/smart-bid/collaboration/tasks/bid-finding-recheck-reader
  * 职责：第44项先按项目与预期版本读取原问题，再核其整改和复核证据。
  */
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
-import {prepareReviewFindingRecheck} from '@/services/smart-bid/content/review/finding/review-finding-recheck'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import {prepareReviewFindingRecheck} from '@/views/features/application/smart-bid/domain/content/review/finding/review-finding-recheck'
 import {originalRegistrationView,readOriginalRegistrationView} from '../../authority/original-registration-view'
 
 type Recheck=Parameters<typeof prepareReviewFindingRecheck>

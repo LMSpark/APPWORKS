@@ -3,11 +3,11 @@
  * 职责：由 SPARK data 的原装封记录定位第50项应重开的固定原包。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
-import {snapshotReferenceFields,snapshotReferenceIdentity as identity,visitSnapshotReferences} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceFields,snapshotReferenceIdentity as identity,visitSnapshotReferences} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
 import type {readFrozenDeliveryZipPackageMembers} from './content-package-review'
-import type {packFrozenDeliveryZip} from '@/services/smart-bid/content/review/delivery-zip-packing'
-import {hashContentBytes} from '@/services/smart-bid/content/revision-snapshot-hash'
+import type {packFrozenDeliveryZip} from '@/views/features/application/smart-bid/domain/content/review/delivery-zip-packing'
+import {hashContentBytes} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 
 type Source=Parameters<typeof readFrozenDeliveryZipPackageMembers>[0]
 type Selection=Readonly<{packageId:string;packingRequestRef:string}>

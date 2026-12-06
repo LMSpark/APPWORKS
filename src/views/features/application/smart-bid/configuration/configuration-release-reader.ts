@@ -2,8 +2,8 @@
  * @module app:views/features/application/smart-bid/configuration/configuration-release-reader
  * 职责：页19通过原启停请求回查历史结果，保留同次指针版。
  */
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
-import {readOriginalConfigurationRelease} from '@/services/smart-bid/content/references/configuration/configuration-release-recovery'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import {readOriginalConfigurationRelease} from '@/views/features/application/smart-bid/domain/content/references/configuration/configuration-release-recovery'
 import {originalRegistrationView,readOriginalRegistrationView} from '../authority/original-registration-view'
 
 type Request=Parameters<typeof readOriginalConfigurationRelease>[0]

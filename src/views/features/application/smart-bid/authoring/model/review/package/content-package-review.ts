@@ -3,12 +3,12 @@
  * 职责：重开登记电子包，用同一次原始字节及全量解包逐件核对。
  * 边界：原包授权读取、格式适配和全量枚举由调用方负责，不判签审覆盖。
  */
-import {hashContentBytes} from '@/services/smart-bid/content/revision-snapshot-hash'
-import {compareSubmissionPackageMembers} from '@/services/smart-bid/content/review/submission-package-members'
-import {readSubmissionZipInventory} from '@/services/smart-bid/content/review/submission-zip-inventory'
-import {verifyDeliverySelectionDigests} from '@/services/smart-bid/content/review/delivery-selection-digest'
+import {hashContentBytes} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
+import {compareSubmissionPackageMembers} from '@/views/features/application/smart-bid/domain/content/review/submission-package-members'
+import {readSubmissionZipInventory} from '@/views/features/application/smart-bid/domain/content/review/submission-zip-inventory'
+import {verifyDeliverySelectionDigests} from '@/views/features/application/smart-bid/domain/content/review/delivery-selection-digest'
 import {readRegisteredDeliveryFreeze} from './content-delivery-freeze-reader'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredSubmissionZipSource} from './content-submission-package-reader'
 
 type Members=Parameters<typeof compareSubmissionPackageMembers>[0]

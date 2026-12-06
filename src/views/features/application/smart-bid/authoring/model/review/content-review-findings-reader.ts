@@ -4,9 +4,9 @@
  * 边界：零问题只证明查询结果为零；已完成检查及用途许可仍由独立原记录证明。
  */
 import {buildDataViewKey,type DataViewFilterTree,type ViewMetadata} from '@spark-appworks/spark-data'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../content-revision-reader'
-import type {projectReviewChecks} from '@/services/smart-bid/content/review/review-check-evidence'
+import type {projectReviewChecks} from '@/views/features/application/smart-bid/domain/content/review/review-check-evidence'
 
 type FindingSelection=Readonly<{targetHash:string;checkerHash:string}>
 type ReviewFinding=Parameters<typeof projectReviewChecks>[1][number]

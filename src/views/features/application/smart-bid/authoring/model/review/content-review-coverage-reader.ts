@@ -3,9 +3,9 @@
  * 职责：用固定审定范围、原批准及本次检查证明读取动作45覆盖结果。
  * 边界：只组合原证据；检查写入、审定决策及交付放行由原业务动作负责。
  */
-import {compareReviewCoverage} from '@/services/smart-bid/content/review/review-coverage'
-import {projectReviewChecks} from '@/services/smart-bid/content/review/review-check-evidence'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {compareReviewCoverage} from '@/views/features/application/smart-bid/domain/content/review/review-coverage'
+import {projectReviewChecks} from '@/views/features/application/smart-bid/domain/content/review/review-check-evidence'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import type {readApprovalCoverageEvidence} from './content-approval-coverage'
 import {readFindingsForCompletedCoverage} from './content-review-findings-reader'
 import type {ContentRevisionReadHost} from '../content-revision-reader'

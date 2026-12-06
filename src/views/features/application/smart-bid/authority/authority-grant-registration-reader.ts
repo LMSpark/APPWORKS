@@ -4,8 +4,8 @@
  * 边界：只读当前实例可见的原登记，不写入或重发委托决定。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
-import {readOriginalAuthorityGrantRegistration} from '@/services/smart-bid/content/review/submission/authority-grant-decision'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import {readOriginalAuthorityGrantRegistration} from '@/views/features/application/smart-bid/domain/content/review/submission/authority-grant-decision'
 import {originalRegistrationView,readOriginalRegistrationView} from './original-registration-view'
 
 type Request=Parameters<typeof readOriginalAuthorityGrantRegistration>[0]

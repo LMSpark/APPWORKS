@@ -2,8 +2,8 @@
  * @module app:views/features/application/smart-bid/response/model/approved-price-reader
  * 职责：从命名视图读取原批准版，并将同次读取证明交动作29。
  */
-import {reviewApprovedPrice} from '@/services/smart-bid/content/references/commercial/approved-price-review'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {reviewApprovedPrice} from '@/views/features/application/smart-bid/domain/content/references/commercial/approved-price-review'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {originalRegistrationView,readOriginalRegistrationView} from '../../authority/original-registration-view'
 import {readRegisteredApprovedPriceDetail} from './price-sheet-reader'
 

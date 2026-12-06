@@ -3,7 +3,7 @@
  * 职责：按固定请求从授权登记命名视图捕获可读原行。
  */
 import {buildDataViewKey,RequestState,type DataView,type ViewMetadata} from '@spark-appworks/spark-data'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {hasContentScopeCondition} from '../authoring/model/content-revision-reader'
 
 type RegistrationViewHost=Readonly<{

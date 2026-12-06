@@ -4,9 +4,9 @@
  * 边界：不抓取全项目事实，不核本次用途，不写入。
  */
 import {buildDataViewKey,type DataView,type DataViewFilterTree} from '@spark-appworks/spark-data'
-import {EFFECTIVE_FACT_FIELDS,hashEffectiveFactDependencies} from '@/services/smart-bid/content/hashes/effective-fact-dependencies'
-import {readBaselineFactMembers} from '@/services/smart-bid/content/references/baseline/baseline-fact-members'
-import {snapshotReferenceIdentity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {EFFECTIVE_FACT_FIELDS,hashEffectiveFactDependencies} from '@/views/features/application/smart-bid/domain/content/hashes/effective-fact-dependencies'
+import {readBaselineFactMembers} from '@/views/features/application/smart-bid/domain/content/references/baseline/baseline-fact-members'
+import {snapshotReferenceIdentity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readContentBaselineFactIndex} from '../content-baseline-reader'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../content-revision-reader'
 

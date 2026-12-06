@@ -6,8 +6,8 @@
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {reviewPaperSubmissionPackage} from '@/services/smart-bid/content/review/paper-submission-package'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {reviewPaperSubmissionPackage} from '@/views/features/application/smart-bid/domain/content/review/paper-submission-package'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
 
 /** 纸件清点原范围和来源的业务合同。 */

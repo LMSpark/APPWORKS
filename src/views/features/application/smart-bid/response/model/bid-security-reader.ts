@@ -3,8 +3,8 @@
  * 职责：动作26从原担保要求行取得财务凭据的核验范围。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
-import {reviewBidSecurity} from '@/services/smart-bid/content/references/commercial/bid-security-review'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {reviewBidSecurity} from '@/views/features/application/smart-bid/domain/content/references/commercial/bid-security-review'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {originalRegistrationView,readOriginalRegistrationView} from '../../authority/original-registration-view'
 
 const model='BidSecurity',viewName='selectedSecurityRequirement'

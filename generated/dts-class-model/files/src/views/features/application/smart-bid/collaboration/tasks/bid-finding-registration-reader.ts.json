@@ -28,7 +28,7 @@
               "type": "string"
             },
             "target": {
-              "$ref": "../../../../../../services/smart-bid/content/review/finding/review-finding-recheck.ts.json#/$defs/ReviewFindingTarget"
+              "$ref": "../../domain/content/review/finding/review-finding-recheck.ts.json#/$defs/ReviewFindingTarget"
             }
           },
           "required": [
@@ -45,7 +45,7 @@
               "type": "string"
             },
             "target": {
-              "$ref": "../../../../../../services/smart-bid/content/review/finding/review-finding-recheck.ts.json#/$defs/ReviewFindingTarget"
+              "$ref": "../../domain/content/review/finding/review-finding-recheck.ts.json#/$defs/ReviewFindingTarget"
             },
             "checkRef": {
               "type": "string"
@@ -68,14 +68,14 @@
                   "type": "null"
                 },
                 {
-                  "$ref": "../../../../../../services/smart-bid/content/review/finding/review-finding-registration.ts.json#/$defs/Finding"
+                  "$ref": "../../domain/content/review/finding/review-finding-registration.ts.json#/$defs/Finding"
                 }
               ]
             },
             "observations": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../../services/smart-bid/content/review/finding/review-finding-registration.ts.json#/$defs/Observation"
+                "$ref": "../../domain/content/review/finding/review-finding-registration.ts.json#/$defs/Observation"
               }
             },
             "assertCurrent": {
@@ -108,7 +108,7 @@
           "type": "string"
         },
         "target": {
-          "$ref": "../../../../../../services/smart-bid/content/review/finding/review-finding-recheck.ts.json#/$defs/ReviewFindingTarget"
+          "$ref": "../../domain/content/review/finding/review-finding-recheck.ts.json#/$defs/ReviewFindingTarget"
         },
         "checkRef": {
           "type": "string"
@@ -127,7 +127,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.159Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "Registration": {
       "name": "Registration",

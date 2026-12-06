@@ -4,8 +4,8 @@
  * 边界：ClassModel 是知识真源，不建立 KnowledgeGuide 数据视图。
  * AI用途：核对目录和指南是否来自同一 ClassModel 版本。
  */
-import {discoverOperationGuides} from '@/services/smart-bid/operation/guides/operation-guide-discovery'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {discoverOperationGuides} from '@/views/features/application/smart-bid/domain/operation/guides/operation-guide-discovery'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import type {ContentRevisionReadHost} from '../content-revision-reader'
 
 /** 当前 ClassModel 可达动作定义。 */

@@ -4,8 +4,8 @@
  * 边界：当前企业必须属于原申请，字段可读性由正式查询证据决定。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
-import {readOriginalResourceUseRegistration} from '@/services/smart-bid/content/references/resource-use/resource-use-decision'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import {readOriginalResourceUseRegistration} from '@/views/features/application/smart-bid/domain/content/references/resource-use/resource-use-decision'
 import {originalRegistrationView,readOriginalRegistrationView} from './original-registration-view'
 
 type Request=Parameters<typeof readOriginalResourceUseRegistration>[0]

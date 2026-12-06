@@ -45,19 +45,19 @@
         {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../../services/smart-bid/content/review/submission/channel-receipt-pairing.ts.json#/$defs/Receipt"
+            "$ref": "../../../../domain/content/review/submission/channel-receipt-pairing.ts.json#/$defs/Receipt"
           }
         },
         {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../../services/smart-bid/content/review/submission/channel-receipt-pairing.ts.json#/$defs/Candidate"
+            "$ref": "../../../../domain/content/review/submission/channel-receipt-pairing.ts.json#/$defs/Candidate"
           }
         }
       ]
     }
   },
-  "generatedAt": "2026-11-27T15:24:42.826Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "Pair": {
       "name": "Pair",

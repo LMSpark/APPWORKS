@@ -52,7 +52,7 @@
           "$ref": "#/$defs/ContentSnapshotRole"
         },
         "index": {
-          "$ref": "../../../../../../../services/smart-bid/content/revision-snapshot-index.ts.json#/$defs/RevisionSnapshotNodeIndex"
+          "$ref": "../../../domain/content/revision-snapshot-index.ts.json#/$defs/RevisionSnapshotNodeIndex"
         },
         "manifestHashVerified": {
           "const": true
@@ -72,7 +72,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.080Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "ContentSnapshotSelection": {
       "name": "ContentSnapshotSelection",

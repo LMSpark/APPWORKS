@@ -3,8 +3,8 @@
  * 职责：给截止义务关联经渠道记录唯一定位的原实包及同位置成员。
  * 边界：包关联来自原办理证据；只投影已核成员，不改变送达或准入状态。
  */
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
-import type {reconcileSubmissionDeadline} from '@/services/smart-bid/content/review/submission-reconciliation'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import type {reconcileSubmissionDeadline} from '@/views/features/application/smart-bid/domain/content/review/submission-reconciliation'
 import type {readSubmissionPackageMembers} from '../package/content-package-review'
 
 type Deadline=ReturnType<typeof reconcileSubmissionDeadline>

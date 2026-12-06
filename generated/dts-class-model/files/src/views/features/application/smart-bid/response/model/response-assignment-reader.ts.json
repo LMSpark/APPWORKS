@@ -42,7 +42,7 @@
           "type": "number"
         },
         "body": {
-          "$ref": "../../../../../../services/smart-bid/content/references/response/response-draft.ts.json#/$defs/Body"
+          "$ref": "../../domain/content/references/response/response-draft.ts.json#/$defs/Body"
         }
       },
       "required": [
@@ -86,7 +86,7 @@
           "title": "() => void"
         },
         "task": {
-          "$ref": "../../../../../../services/smart-bid/content/references/response/response-task.ts.json#/$defs/Task"
+          "$ref": "../../domain/content/references/response/response-task.ts.json#/$defs/Task"
         },
         "chapterId": {
           "type": "string"
@@ -123,7 +123,7 @@
         "evidence": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../services/smart-bid/content/references/response/response-draft.ts.json#/$defs/Evidence"
+            "$ref": "../../domain/content/references/response/response-draft.ts.json#/$defs/Evidence"
           }
         }
       },
@@ -260,7 +260,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.184Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "DraftInput": {
       "name": "DraftInput",

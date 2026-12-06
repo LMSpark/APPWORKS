@@ -3,8 +3,8 @@
  * 职责：动作40从固定候选及原册节点准备供审稿制作请求。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
-import {CONTENT_ROOT_HASH_CONTRACT} from '@/services/smart-bid/content/hashes/content-root-hash'
-import {prepareProductionRequest} from '@/services/smart-bid/content/review/production/production-request'
+import {CONTENT_ROOT_HASH_CONTRACT} from '@/views/features/application/smart-bid/domain/content/hashes/content-root-hash'
+import {prepareProductionRequest} from '@/views/features/application/smart-bid/domain/content/review/production/production-request'
 import {readCandidateContent} from '../../content-candidate-reader'
 
 type Production=Parameters<typeof prepareProductionRequest>

@@ -2,7 +2,7 @@
  * 职责：动作23按原试次回查明确登记的条款读取记录。
  */
 import {snapshotReferenceFields,snapshotReferenceIdentity as identity,visitSnapshotReferences}
- from '@/services/smart-bid/content/references/snapshot-reference-values'
+ from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {ContentRevisionReadHost} from '../authoring/model/content-revision-reader'
 

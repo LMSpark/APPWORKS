@@ -2,9 +2,9 @@
  * 职责：一次精确读取草稿引用的新独立答复版本及其事实占位。
  */
 import {buildDataViewKey,type ViewMetadata} from '@spark-appworks/spark-data'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
-import {assertRevisionResponseText,readIndependentResponseFactOccurrences} from '@/services/smart-bid/content/references/revision-response-text'
-import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/services/smart-bid/content/revision-snapshot-hash'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import {assertRevisionResponseText,readIndependentResponseFactOccurrences} from '@/views/features/application/smart-bid/domain/content/references/revision-response-text'
+import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {originalRegistrationView} from '../../../authority/original-registration-view'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../content-revision-reader'
 

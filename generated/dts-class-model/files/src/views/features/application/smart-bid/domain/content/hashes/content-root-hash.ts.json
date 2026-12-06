@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/application/smart-bid/domain/content/hashes/content-root-hash",
+    "sourcePath": "src/views/features/application/smart-bid/domain/content/hashes/content-root-hash.ts",
+    "sourceFile": "src/views/features/application/smart-bid/domain/content/hashes/content-root-hash.ts",
+    "packageName": "app",
+    "modulePath": "views/features/application/smart-bid/domain/content/hashes/content-root-hash",
+    "jsdoc": "@module app:views/features/application/smart-bid/domain/content/hashes/content-root-hash\n职责：组合正式方案 §2.2 的已核节点及业务分组摘要。\n边界：不从缺失分组推定空摘要，不证明分组原记录或改写历史根摘要。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-06T12:20:49.000Z",
+  "models": {}
+}

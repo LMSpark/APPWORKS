@@ -6,9 +6,9 @@
  */
 import {buildDataViewKey,type DataView,type ViewMetadata} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {canonicalSnapshotValue} from '@/services/smart-bid/content/revision-snapshot-hash'
-import type {preparePaperOutputRegistration} from '@/services/smart-bid/content/review/production/paper-output-registration'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {canonicalSnapshotValue} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
+import type {preparePaperOutputRegistration} from '@/views/features/application/smart-bid/domain/content/review/production/paper-output-registration'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../content-revision-reader'
 
 /** 原纸件登记的项目、纸件、份次和修订身份。 */

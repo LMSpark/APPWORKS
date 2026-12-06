@@ -46,13 +46,13 @@
           "type": "object",
           "properties": {
             "finding": {
-              "$ref": "../../../../../../services/smart-bid/content/review/finding/review-finding-recheck.ts.json#/$defs/Finding"
+              "$ref": "../../domain/content/review/finding/review-finding-recheck.ts.json#/$defs/Finding"
             },
             "decision": {
-              "$ref": "../../../../../../services/smart-bid/content/review/finding/review-finding-recheck.ts.json#/$defs/Decision"
+              "$ref": "../../domain/content/review/finding/review-finding-recheck.ts.json#/$defs/Decision"
             },
             "evidence": {
-              "$ref": "../../../../../../services/smart-bid/content/review/finding/review-finding-recheck.ts.json#/$defs/Evidence"
+              "$ref": "../../domain/content/review/finding/review-finding-recheck.ts.json#/$defs/Evidence"
             }
           },
           "required": [
@@ -70,10 +70,10 @@
       "title": "EvidenceSource",
       "properties": {
         "evidence": {
-          "$ref": "../../../../../../services/smart-bid/content/review/finding/review-finding-recheck.ts.json#/$defs/Evidence"
+          "$ref": "../../domain/content/review/finding/review-finding-recheck.ts.json#/$defs/Evidence"
         },
         "decision": {
-          "$ref": "../../../../../../services/smart-bid/content/review/finding/review-finding-recheck.ts.json#/$defs/Decision"
+          "$ref": "../../domain/content/review/finding/review-finding-recheck.ts.json#/$defs/Decision"
         }
       },
       "required": [
@@ -83,7 +83,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.158Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "Recheck": {
       "name": "Recheck",

@@ -6,9 +6,9 @@
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {canonicalContentNode,hashContentNode} from '@/services/smart-bid/content-node-hash'
-import {readContentNodeLinks} from '@/services/smart-bid/content/content-node-links'
-import type {ContentStructureNode} from '@/services/smart-bid/content-tree-structure'
+import {canonicalContentNode,hashContentNode} from '@/views/features/application/smart-bid/domain/content-node-hash'
+import {readContentNodeLinks} from '@/views/features/application/smart-bid/domain/content/content-node-links'
+import type {ContentStructureNode} from '@/views/features/application/smart-bid/domain/content-tree-structure'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from './content-revision-reader'
 
 /** 固定快照交出的精确节点版本；节点稳定身份不按NFC另找替代行。 */

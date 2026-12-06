@@ -2,7 +2,7 @@
  * 职责：从已选依据基线读取原递交事项，供页09及分册策划使用。
  */
 import {buildDataViewKey,type ViewMetadata} from '@spark-appworks/spark-data'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../authoring/model/content-revision-reader'
 import {originalRegistrationView} from '../authority/original-registration-view'
 

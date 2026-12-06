@@ -6,8 +6,8 @@
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {assertRegistrationViewRefreshable} from '../../../../authority/original-registration-view'
-import {projectTenderOutcome} from '@/services/smart-bid/content/review/submission/tender-outcome-evidence'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {projectTenderOutcome} from '@/views/features/application/smart-bid/domain/content/review/submission/tender-outcome-evidence'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
 
 /** 原阶段结果的业务范围与获知时点。 */

@@ -5,12 +5,12 @@
  * AI用途：核对电子实件的回读位置、文件哈希与批准版本是否一致。
  */
 import {buildDataViewKey,type DataView,type ViewMetadata} from '@spark-appworks/spark-data'
-import {canonicalSnapshotValue} from '@/services/smart-bid/content/revision-snapshot-hash'
-import {snapshotReferenceFields,snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {canonicalSnapshotValue} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
+import {snapshotReferenceFields,snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredOriginalForm} from '../../../response/model/original-form-reader'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../content-revision-reader'
 import {readRegisteredProducedFileReviewVersion} from './content-produced-file-review'
-import type {mapOriginalForm} from '@/services/smart-bid/content/references/response/original-form-mapping'
+import type {mapOriginalForm} from '@/views/features/application/smart-bid/domain/content/references/response/original-form-mapping'
 
 /** 从正式文件记录和实际字节确认版本的输入合同。 */
 type FileInput=Parameters<typeof readRegisteredProducedFileReviewVersion>

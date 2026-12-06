@@ -27,7 +27,7 @@
         "issues": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../services/smart-bid/content/references/baseline-requirement-members.ts.json#/$defs/BaselineRequirementPinIssue"
+            "$ref": "../../domain/content/references/baseline-requirement-members.ts.json#/$defs/BaselineRequirementPinIssue"
           }
         },
         "requiresRevisionMatchCheck": {
@@ -105,7 +105,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.072Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "ContentBaselineRequirementPinsBinding": {
       "name": "ContentBaselineRequirementPinsBinding",

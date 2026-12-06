@@ -2,8 +2,8 @@
  * @module app:views/features/application/smart-bid/collaboration/tasks/bid-finding-registration-reader
  * 职责：第43项只以同项目已完成原检查办理固定登记输入。
  */
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
-import {prepareReviewFindingRegistration} from '@/services/smart-bid/content/review/finding/review-finding-registration'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import {prepareReviewFindingRegistration} from '@/views/features/application/smart-bid/domain/content/review/finding/review-finding-registration'
 import {originalRegistrationView,readOriginalRegistrationView} from '../../authority/original-registration-view'
 
 type Registration=Parameters<typeof prepareReviewFindingRegistration>

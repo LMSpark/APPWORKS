@@ -6,8 +6,8 @@
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from './content-revision-reader'
-import {canonicalSnapshotValue} from '@/services/smart-bid/content/revision-snapshot-hash'
-import type {prepareApprovedCommitmentFacts} from '@/services/smart-bid/content/references/commercial/commitment-approval-coverage'
+import {canonicalSnapshotValue} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
+import type {prepareApprovedCommitmentFacts} from '@/views/features/application/smart-bid/domain/content/references/commercial/commitment-approval-coverage'
 
 /** factId为项目内事实键；version是显式原版本，不从状态或当前项目指针推导。 */
 export type ContentFactVersionSelection=Readonly<{factId:string;version:number}>

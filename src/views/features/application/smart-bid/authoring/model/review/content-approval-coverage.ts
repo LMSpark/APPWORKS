@@ -3,7 +3,7 @@
  * 职责：按原判定记录将批准映射到实际审定的文件和平台栏。
  * 边界：判定读取方核批准时的授权、原范围及结果；本函数不推断整标批准涵盖哪些事项。
  */
-import {snapshotReferenceFields,snapshotReferenceIdentity,visitSnapshotReferences} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceFields,snapshotReferenceIdentity,visitSnapshotReferences} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import type {readContentApproval} from './content-approval-reader'
 
 type OriginalApproval=Awaited<ReturnType<typeof readContentApproval>>

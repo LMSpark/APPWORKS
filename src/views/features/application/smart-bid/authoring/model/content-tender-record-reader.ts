@@ -2,8 +2,8 @@
  * 职责：按固定引用读取同项目已核定的原文解析记录。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
-import {readTenderRecordReference} from '@/services/smart-bid/content/references/baseline-tender-records'
-import {snapshotReferenceIdentity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {readTenderRecordReference} from '@/views/features/application/smart-bid/domain/content/references/baseline-tender-records'
+import {snapshotReferenceIdentity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from './content-revision-reader'
 
 const keys=['projectId','runId','type','ordinal','recordVersion','recordHash']

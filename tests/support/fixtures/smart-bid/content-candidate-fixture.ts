@@ -5,9 +5,9 @@ import {bidProjectScopeScenarioViews} from '@/views/features/application/smart-b
 import {firstCandidateBatchScenarioView} from '@/views/features/application/smart-bid/authoring/model/draft/content-draft-candidate-basis'
 import {draftResponseVersionsScenarioView} from '@/views/features/application/smart-bid/authoring/model/draft/content-draft-response-versions'
 import {DataSet,parseDataViewKey,type DataView} from '@spark-appworks/spark-data'
-import {hashRevisionSnapshot} from '@/services/smart-bid/content/revision-snapshot-hash'
-import {hashContentNode} from '@/services/smart-bid/content-node-hash'
-import {hashRevisionContentRoot} from '@/services/smart-bid/content/hashes/revision-content-root'
+import {hashRevisionSnapshot} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
+import {hashContentNode} from '@/views/features/application/smart-bid/domain/content-node-hash'
+import {hashRevisionContentRoot} from '@/views/features/application/smart-bid/domain/content/hashes/revision-content-root'
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 

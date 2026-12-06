@@ -3,8 +3,8 @@
  * 职责：经原签署命名视图读取动作46的原请求结果。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
-import {recoverSignatureRequest} from '@/services/smart-bid/content/review/submission/signature-request'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {recoverSignatureRequest} from '@/views/features/application/smart-bid/domain/content/review/submission/signature-request'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
 
 type Request=Parameters<typeof recoverSignatureRequest>[0]

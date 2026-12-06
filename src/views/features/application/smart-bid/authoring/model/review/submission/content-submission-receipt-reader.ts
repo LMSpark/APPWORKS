@@ -4,7 +4,7 @@
  * 边界：仅消费已核接收范围；拒收、撤回与待配对记录不能证明栏位提交。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
-import {snapshotReferenceIdentity as identity,visitSnapshotReferences} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity,visitSnapshotReferences} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
 
 const scopeFields=[['projectId','projectId'],['id','receiptRef'],['attemptRef','attemptRef']] as const

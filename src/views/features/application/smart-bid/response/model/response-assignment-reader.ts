@@ -3,9 +3,9 @@
  * 职责：按固定编制范围回读原答复分工及各落点职责。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {originalRegistrationView,readOriginalRegistrationView} from '../../authority/original-registration-view'
-import {prepareResponseDraft} from '@/services/smart-bid/content/references/response/response-draft'
+import {prepareResponseDraft} from '@/views/features/application/smart-bid/domain/content/references/response/response-draft'
 
 const model='ResponseAssignment',viewName='selectedResponseAssignment'
 const keys=['projectId','baselineId','id']

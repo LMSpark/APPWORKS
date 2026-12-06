@@ -2,10 +2,10 @@
  * @module app:views/features/application/smart-bid/authoring/model/review/submission/content-submission-preflight
  * 职责：第51项固定待发送包与平台栏，交发送前的原办理检查。
  */
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
-import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/services/smart-bid/content/revision-snapshot-hash'
-import {checkRegisteredAuthorityGrant} from '@/services/smart-bid/content/review/submission/authority-grant-coverage'
-import type {recoverSubmissionAttempt} from '@/services/smart-bid/content/review/submission-attempt-recovery'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
+import {checkRegisteredAuthorityGrant} from '@/views/features/application/smart-bid/domain/content/review/submission/authority-grant-coverage'
+import type {recoverSubmissionAttempt} from '@/views/features/application/smart-bid/domain/content/review/submission-attempt-recovery'
 import {comparePlatformFieldObservation} from '../content-platform-field-review'
 import type {assessSubmissionPackageRelease} from '../package/content-package-release'
 

@@ -57,13 +57,13 @@
 
 ## 领域 AI
 
-`packages/spark-ai` 只公开 `.`、`./agent`、`./class-model`。`createAiAgentHost` 接收 `turnCallbacks`，并可再给 `maxToolRounds`。页面设计、项目策划、SmartBid 的领域绑定在 `src/services/`。`class-model-agent-adapter.ts` 把 ClassModel 元数据注册成通用 Agent。
+`packages/spark-ai` 只公开 `.`、`./agent`、`./class-model`。`createAiAgentHost` 接收 `turnCallbacks`，并可再给 `maxToolRounds`。页面设计和项目策划的绑定归宿主服务。SmartBid 的业务绑定与操作模块归当前应用的领域目录。`class-model-agent-adapter.ts` 把 ClassModel 元数据注册成通用 Agent。
 
 `project-planning-agent-workflow-binding.ts` 里，`synchronizeProjectPlanningTreeFromDataView` 只在同项目、树已完整加载、双方都没有待保存修改时，用 DataView 的树投影替换蓝图树。
 
 `guardProjectPlanningBlueprint` 是给模型脚本看的冻结门面，活的 `ProjectBlueprint` 不传进脚本。没有绑 `blueprintDataView` 时，写入抛 `PROJECT_PLANNING_BLUEPRINT_WRITE_BLOCKER`。绑了 owner 之后，策划结果经这个 DataView 提交：纯移动走 `applyLeafMoveBatch`，创建加更新走 `addAndUpdateChildNodes`，只更新走 `saveSelectedNode` 或 `saveNodes`，只创建走 `addChildNode` 一类方法。每条分支用 `treeProjection()` 回读，再 `replaceBlueprintChildren`。一次 AI 运行最多发一条 DataView 命令。
 
-SmartBid 在宿主 `src/services/smart-bid/` 和 `src/views/features/application/smart-bid/`，不是独立包。`spark-ai` 的数据入口和 turn 资源直接依赖 `spark-data`。运行 trace 在 `spark-ai` 和 `packages/spark-app/src/ai/ai-run-adapter.ts` 各有一份投影。
+SmartBid 页面的领域逻辑在 `src/views/features/application/smart-bid/domain/`。`spark-ai` 的数据入口和 turn 资源直接依赖 `spark-data`。运行 trace 在 `spark-ai` 和 `packages/spark-app/src/ai/ai-run-adapter.ts` 各有一份投影。
 
 `src/services/workflow-designs.ts` 只解析和派生设计 JSON，不上传、不调用 `saveChanges`。`src/views/app/WorkflowDesigns.vue` 把编辑写在 design.json 的投影 DataView 上，一次 `saveChanges` 合成一次 design.json 写入。发布时若 definition.json 已有对应行，只更新该行。没有行时走 `publishFirstDefinition`，由发布命令视图 `addRow` 并 `saveChanges` 完成首次发布；若该命令有未核验的保存，页面的 `publish` 先按原命令行核验，不另起一次提交。
 

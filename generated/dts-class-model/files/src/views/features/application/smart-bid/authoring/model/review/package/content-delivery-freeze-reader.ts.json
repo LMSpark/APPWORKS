@@ -18,7 +18,7 @@
       "title": "Request",
       "properties": {
         "groupScope": {
-          "$ref": "../../../../../../../../services/smart-bid/content/review/delivery-selection-digest.ts.json#/$defs/GroupScope"
+          "$ref": "../../../../domain/content/review/delivery-selection-digest.ts.json#/$defs/GroupScope"
         },
         "requestKey": {
           "type": "string"
@@ -35,7 +35,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.098Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "Request": {
       "name": "Request",

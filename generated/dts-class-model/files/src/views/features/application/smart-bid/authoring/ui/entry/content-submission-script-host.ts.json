@@ -88,10 +88,10 @@
         {
           "type": "object",
           "properties": {
-            "knownAt": {
+            "cutoffAt": {
               "type": "string"
             },
-            "cutoffAt": {
+            "knownAt": {
               "type": "string"
             },
             "obligationIds": {
@@ -105,8 +105,8 @@
             }
           },
           "required": [
-            "knownAt",
             "cutoffAt",
+            "knownAt",
             "obligationIds",
             "roundId"
           ],
@@ -142,13 +142,13 @@
             "receipts": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../../../services/smart-bid/content/review/submission/submission-receipt-effects.ts.json#/$defs/Receipt"
+                "$ref": "../../../domain/content/review/submission/submission-receipt-effects.ts.json#/$defs/Receipt"
               }
             },
             "decisions": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../../../services/smart-bid/content/review/submission/submission-receipt-effects.ts.json#/$defs/Decision"
+                "$ref": "../../../domain/content/review/submission/submission-receipt-effects.ts.json#/$defs/Decision"
               }
             },
             "assertCurrent": {
@@ -1083,7 +1083,7 @@
             "records": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../../../services/smart-bid/content/review/submission/submission-opening-disposition.ts.json#/$defs/Disposition"
+                "$ref": "../../../domain/content/review/submission/submission-opening-disposition.ts.json#/$defs/Disposition"
               }
             },
             "assertCurrent": {
@@ -1142,7 +1142,7 @@
           "additionalProperties": false
         },
         {
-          "$ref": "../../../../../../../services/smart-bid/content/review/delivery-freeze-recovery.ts.json#/$defs/Request"
+          "$ref": "../../../domain/content/review/delivery-freeze-recovery.ts.json#/$defs/Request"
         },
         {
           "type": "object",
@@ -1274,7 +1274,7 @@
               ]
             },
             "groupScope": {
-              "$ref": "../../../../../../../services/smart-bid/content/review/delivery-selection-digest.ts.json#/$defs/GroupScope"
+              "$ref": "../../../domain/content/review/delivery-selection-digest.ts.json#/$defs/GroupScope"
             },
             "targetBasisRefs": {
               "type": "array",
@@ -1285,7 +1285,7 @@
             "members": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../../../services/smart-bid/content/review/delivery-selection-digest.ts.json#/$defs/Member"
+                "$ref": "../../../domain/content/review/delivery-selection-digest.ts.json#/$defs/Member"
               }
             },
             "compatibilityRefs": {
@@ -1409,7 +1409,7 @@
           "additionalProperties": false
         },
         {
-          "$ref": "../../../../../../../services/smart-bid/content/review/delivery-freeze-recovery.ts.json#/$defs/Request"
+          "$ref": "../../../domain/content/review/delivery-freeze-recovery.ts.json#/$defs/Request"
         },
         {
           "type": "object",
@@ -1574,10 +1574,10 @@
       "items": false,
       "prefixItems": [
         {
-          "$ref": "../../../../../../../services/smart-bid/content/review/paper-submission-package.ts.json#/$defs/Evidence"
+          "$ref": "../../../domain/content/review/paper-submission-package.ts.json#/$defs/Evidence"
         },
         {
-          "$ref": "../../../../../../../services/smart-bid/content/review/paper-submission-package.ts.json#/$defs/Evidence"
+          "$ref": "../../../domain/content/review/paper-submission-package.ts.json#/$defs/Evidence"
         }
       ]
     },
@@ -1588,10 +1588,10 @@
       "items": false,
       "prefixItems": [
         {
-          "$ref": "../../../../../../../services/smart-bid/content/review/submission/signature-request.ts.json#/$defs/Request"
+          "$ref": "../../../domain/content/review/submission/signature-request.ts.json#/$defs/Request"
         },
         {
-          "$ref": "../../../../../../../services/smart-bid/content/review/submission/signature-request.ts.json#/$defs/Basis"
+          "$ref": "../../../domain/content/review/submission/signature-request.ts.json#/$defs/Basis"
         },
         {
           "type": "object",
@@ -1599,7 +1599,7 @@
             "versions": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../../../services/smart-bid/content/review/submission/authority-grant-coverage.ts.json#/$defs/Version"
+                "$ref": "../../../domain/content/review/submission/authority-grant-coverage.ts.json#/$defs/Version"
               }
             },
             "assertCurrent": {
@@ -1673,7 +1673,7 @@
           "type": "string"
         },
         "request": {
-          "$ref": "../../../../../../../services/smart-bid/content/review/delivery-freeze-recovery.ts.json#/$defs/Request"
+          "$ref": "../../../domain/content/review/delivery-freeze-recovery.ts.json#/$defs/Request"
         },
         "state": {
           "enum": [
@@ -1693,7 +1693,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-29T00:50:00.038Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "Read": {
       "name": "Read",

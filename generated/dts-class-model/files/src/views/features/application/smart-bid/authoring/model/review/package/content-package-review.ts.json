@@ -20,19 +20,19 @@
         "expected": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../../services/smart-bid/content/review/submission-package-members.ts.json#/$defs/RegisteredMember"
+            "$ref": "../../../../domain/content/review/submission-package-members.ts.json#/$defs/RegisteredMember"
           }
         },
         "packed": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../../services/smart-bid/content/review/submission-package-members.ts.json#/$defs/RegisteredMember"
+            "$ref": "../../../../domain/content/review/submission-package-members.ts.json#/$defs/RegisteredMember"
           }
         },
         "observed": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../../services/smart-bid/content/review/submission-package-members.ts.json#/$defs/ObservedMember"
+            "$ref": "../../../../domain/content/review/submission-package-members.ts.json#/$defs/ObservedMember"
           }
         }
       },
@@ -60,13 +60,13 @@
         "expected": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../../services/smart-bid/content/review/submission-package-members.ts.json#/$defs/RegisteredMember"
+            "$ref": "../../../../domain/content/review/submission-package-members.ts.json#/$defs/RegisteredMember"
           }
         },
         "packed": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../../services/smart-bid/content/review/submission-package-members.ts.json#/$defs/RegisteredMember"
+            "$ref": "../../../../domain/content/review/submission-package-members.ts.json#/$defs/RegisteredMember"
           }
         }
       },
@@ -90,7 +90,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.100Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "Members": {
       "name": "Members",

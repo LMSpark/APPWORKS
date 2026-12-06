@@ -3,9 +3,9 @@
  * 职责：动作41从制作文件视图核对原登记，同输出异摘要交制作人核查。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
-import type {prepareExportRegistration} from '@/services/smart-bid/content/review/production/production-output-registration'
-import type {prepareSignedOutputRegistration} from '@/services/smart-bid/content/review/production/signed-output-registration'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import type {prepareExportRegistration} from '@/views/features/application/smart-bid/domain/content/review/production/production-output-registration'
+import type {prepareSignedOutputRegistration} from '@/views/features/application/smart-bid/domain/content/review/production/signed-output-registration'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
 

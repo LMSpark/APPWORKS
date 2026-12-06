@@ -29,13 +29,13 @@
         "fields": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../services/smart-bid/content/references/commercial/commitment-approval-coverage.ts.json#/$defs/Field"
+            "$ref": "../../../domain/content/references/commercial/commitment-approval-coverage.ts.json#/$defs/Field"
           }
         },
         "approvals": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../services/smart-bid/content/references/commercial/commitment-approval-coverage.ts.json#/$defs/Approval"
+            "$ref": "../../../domain/content/references/commercial/commitment-approval-coverage.ts.json#/$defs/Approval"
           }
         },
         "assertCurrent": {
@@ -517,7 +517,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.191Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "Commitment": {
       "name": "Commitment",

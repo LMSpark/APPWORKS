@@ -4,10 +4,10 @@
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
-import {checkResourceAllocationConflict} from '@/services/smart-bid/content/references/resource-use/resource-allocation-conflict'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import {checkResourceAllocationConflict} from '@/views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-conflict'
 
-import {checkResourceAllocationRelease} from '@/services/smart-bid/content/references/resource-use/resource-allocation-release'
+import {checkResourceAllocationRelease} from '@/views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-release'
 
 type Allocation=Parameters<typeof checkResourceAllocationConflict>[0]
 type Selection=Readonly<{enterpriseId:string;projectId:string;resourceVersionId:string;requestRef:string}>

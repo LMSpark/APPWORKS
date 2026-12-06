@@ -2,7 +2,7 @@
  * @module app:views/features/application/smart-bid/configuration/configuration-channel-reader
  * 职责：读取正式配置指针和不可变版本。
  */
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {originalRegistrationView,readOriginalRegistrationView} from '../authority/original-registration-view'
 
 export type ConfigurationScope='PLATFORM'|'ENTERPRISE'|'PROJECT'

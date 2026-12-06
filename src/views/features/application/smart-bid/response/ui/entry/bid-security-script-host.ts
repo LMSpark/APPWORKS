@@ -4,7 +4,7 @@
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredBidSecurity} from '../../model/bid-security-reader'
 
 type Scope=Omit<Parameters<typeof readRegisteredBidSecurity>[0],'runtime'>&Readonly<{asOf:number}>

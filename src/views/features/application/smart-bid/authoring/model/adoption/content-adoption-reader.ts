@@ -4,8 +4,8 @@
  * 边界：只提供原记录读取证明，原子结果凭据及执行终结仍须原责任域核实。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
-import {CONTENT_ROOT_HASH_CONTRACT} from '@/services/smart-bid/content/hashes/content-root-hash'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import {CONTENT_ROOT_HASH_CONTRACT} from '@/views/features/application/smart-bid/domain/content/hashes/content-root-hash'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,readAdoptedContentRevision,type ContentRevisionReadHost} from '../content-revision-reader'
 import {readAdoptionSnapshot} from './content-adoption-snapshot-reader'
 

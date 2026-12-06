@@ -6,17 +6,17 @@
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readContentReviewWorkspace} from '../../model/review/content-review-workspace'
 import {readPlatformFieldObservation} from '../../model/review/content-platform-field-review'
 import {compareApprovedFileAnswer,readRegisteredFileAnswer,verifyOriginalFormFileAnswer} from '../../model/review/content-file-answer-reader'
 import {readPaperRegistration,readRegisteredPaperAnswer} from '../../model/review/content-paper-answer-reader'
-import {recoverProductionRequest} from '@/services/smart-bid/content/review/production/production-recovery'
+import {recoverProductionRequest} from '@/views/features/application/smart-bid/domain/content/review/production/production-recovery'
 import {readCompletedProductionFiles} from '../../model/review/content-produced-file-review'
 import {readOriginalExportRegistration,readOriginalSignedRegistration} from '../../model/review/production/production-registration-reader'
 import {readOriginalSignatureRequest} from '../../model/review/submission/content-signature-request-reader'
-import {prepareSignedOutputRegistration} from '@/services/smart-bid/content/review/production/signed-output-registration'
-import {preparePaperOutputRegistration} from '@/services/smart-bid/content/review/production/paper-output-registration'
+import {prepareSignedOutputRegistration} from '@/views/features/application/smart-bid/domain/content/review/production/signed-output-registration'
+import {preparePaperOutputRegistration} from '@/views/features/application/smart-bid/domain/content/review/production/paper-output-registration'
 import type {SmartBidPageActionSubmit} from './publication/smart-bid-action-source'
 
 /** 审定覆盖工作区的宿主、固定范围与证据读取合同。 */

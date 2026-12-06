@@ -2,7 +2,7 @@
  * @module app:views/features/application/smart-bid/authoring/model/review/package/content-package-release
  * 职责：第50项按当次要求核放行证据，供第51项绑定最终待发包。
  */
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
 /** Identity of the registered original package and its frozen selection. */

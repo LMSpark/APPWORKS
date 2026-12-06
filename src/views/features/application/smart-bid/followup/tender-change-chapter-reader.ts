@@ -2,10 +2,10 @@
  * 职责：以原已采用正文的固定快照核对两版基线要求差异涉及的章节挂接。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
-import {hashRevisionSnapshot} from '@/services/smart-bid/content/revision-snapshot-hash'
-import {readSnapshotNodeIndex} from '@/services/smart-bid/content/revision-snapshot-index'
-import {readSnapshotRequirementPins} from '@/services/smart-bid/content/hashes/content-root-sections'
-import {traceTenderChangeChapterPins} from '@/services/smart-bid/content/references/tender-change-requirement-impact'
+import {hashRevisionSnapshot} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
+import {readSnapshotNodeIndex} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-index'
+import {readSnapshotRequirementPins} from '@/views/features/application/smart-bid/domain/content/hashes/content-root-sections'
+import {traceTenderChangeChapterPins} from '@/views/features/application/smart-bid/domain/content/references/tender-change-requirement-impact'
 import {originalRegistrationView,readOriginalRegistrationView} from '../authority/original-registration-view'
 import {assertRevisionManifest} from '../authoring/model/hashes/content-snapshot-reader'
 import {compareBidFrozenBaselines,readBidFrozenBaseline} from '../collaboration/handoff/bid-project-scope-reader'

@@ -20,19 +20,19 @@
         "targets": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../services/smart-bid/content/review/review-coverage.ts.json#/$defs/ReviewTarget"
+            "$ref": "../../../domain/content/review/review-coverage.ts.json#/$defs/ReviewTarget"
           }
         },
         "approvals": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../services/smart-bid/content/review/review-coverage.ts.json#/$defs/ApprovalEvidence"
+            "$ref": "../../../domain/content/review/review-coverage.ts.json#/$defs/ApprovalEvidence"
           }
         },
         "checks": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../services/smart-bid/content/review/review-coverage.ts.json#/$defs/ReviewCheck"
+            "$ref": "../../../domain/content/review/review-coverage.ts.json#/$defs/ReviewCheck"
           }
         }
       },
@@ -57,7 +57,7 @@
         "targets": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../services/smart-bid/content/review/review-coverage.ts.json#/$defs/ReviewTarget"
+            "$ref": "../../../domain/content/review/review-coverage.ts.json#/$defs/ReviewTarget"
           }
         }
       },
@@ -85,13 +85,13 @@
         "completed": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../services/smart-bid/content/review/review-check-evidence.ts.json#/$defs/CompletedCheck"
+            "$ref": "../../../domain/content/review/review-check-evidence.ts.json#/$defs/CompletedCheck"
           }
         },
         "findings": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../services/smart-bid/content/review/review-check-evidence.ts.json#/$defs/Finding"
+            "$ref": "../../../domain/content/review/review-check-evidence.ts.json#/$defs/Finding"
           }
         }
       },
@@ -195,7 +195,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.092Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "CoverageInput": {
       "name": "CoverageInput",

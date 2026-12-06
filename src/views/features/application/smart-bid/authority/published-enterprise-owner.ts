@@ -3,7 +3,7 @@
  * 职责：从当前低码认证会话取得已发布企业页的企业身份。
  */
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 
 export type PublishedEnterpriseBinding=Readonly<{enterpriseId:string;assertCurrent:()=>void}>
 

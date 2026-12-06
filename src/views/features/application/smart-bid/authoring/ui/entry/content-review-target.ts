@@ -4,7 +4,7 @@
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {captureContentAuthoringSession} from '../../model/content-authoring-host'
 import type {ContentAuthoringRoute} from './content-authoring-target'
 import {createContentReviewScriptHost} from './content-review-script-host'

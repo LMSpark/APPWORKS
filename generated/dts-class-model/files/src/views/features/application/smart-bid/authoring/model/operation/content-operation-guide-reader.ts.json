@@ -43,7 +43,7 @@
             "entries": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../../../services/smart-bid/operation/guides/operation-guide-discovery.ts.json#/$defs/EntryInput"
+                "$ref": "../../../domain/operation/guides/operation-guide-discovery.ts.json#/$defs/EntryInput"
               }
             },
             "assertCurrent": {
@@ -60,7 +60,7 @@
       ]
     }
   },
-  "generatedAt": "2026-11-23T02:20:04.175Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "Discovery": {
       "name": "Discovery",

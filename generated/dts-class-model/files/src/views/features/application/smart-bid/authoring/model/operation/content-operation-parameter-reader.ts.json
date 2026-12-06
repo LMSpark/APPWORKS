@@ -33,7 +33,7 @@
           "type": "object",
           "properties": {
             "dispatch": {
-              "$ref": "../../../../../../../services/smart-bid/operation/agent-module/smart-bid-agent-dispatch.ts.json#/$defs/SmartBidAgentDispatchResult"
+              "$ref": "../../../domain/operation/agent-module/smart-bid-agent-dispatch.ts.json#/$defs/SmartBidAgentDispatchResult"
             }
           },
           "additionalProperties": false
@@ -45,7 +45,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-26T00:37:57.500Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "Scope": {
       "name": "Scope",

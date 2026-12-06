@@ -185,7 +185,7 @@
         "volumeDestinations": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../services/smart-bid/content/references/response/bid-volume-plan.ts.json#/$defs/Destination"
+            "$ref": "../../../domain/content/references/response/bid-volume-plan.ts.json#/$defs/Destination"
           }
         },
         "originalFormTemplate": {
@@ -451,7 +451,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T01:46:48.085Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "Binding": {
       "name": "Binding",

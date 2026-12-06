@@ -5,10 +5,10 @@
  */
 import {reconcileDeadlineFieldValues} from './content-deadline-field-reconciliation'
 import {reconcileDeadlinePackageMembers} from './content-deadline-package-reconciliation'
-import {reconcileSubmissionReceiptEffects} from '@/services/smart-bid/content/review/submission/submission-receipt-effects'
-import {projectSubmissionOpeningDisposition} from '@/services/smart-bid/content/review/submission/submission-opening-disposition'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
-import type {prepareTenderFollowupNotice} from '@/services/smart-bid/content/references/followup/tender-followup-notice'
+import {reconcileSubmissionReceiptEffects} from '@/views/features/application/smart-bid/domain/content/review/submission/submission-receipt-effects'
+import {projectSubmissionOpeningDisposition} from '@/views/features/application/smart-bid/domain/content/review/submission/submission-opening-disposition'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import type {prepareTenderFollowupNotice} from '@/views/features/application/smart-bid/domain/content/references/followup/tender-followup-notice'
 
 type FieldSource=Parameters<typeof reconcileDeadlineFieldValues>[0]
 type PackageSource=Parameters<typeof reconcileDeadlinePackageMembers>[0]

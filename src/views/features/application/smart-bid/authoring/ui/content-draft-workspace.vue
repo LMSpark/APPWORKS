@@ -23,8 +23,8 @@ import {parseDataViewKey, type DataTable, type DataView} from '@spark-appworks/s
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import type {JsonPath} from '@spark-appworks/spark-json-document'
 import {PAGE_RUNTIME, RendererButton, RendererForm, RendererSection, useSparkComponent} from '@spark-appworks/spark-component'
-import {contentTreeDraftActionLayout,contentTreeEditorLayout,type ContentTreeEditorLayoutInput} from '@/services/smart-bid/content-tree-editor-layout'
-import {contentDraftSaveRule} from '@/services/smart-bid/content-draft-save-rule'
+import {contentTreeDraftActionLayout,contentTreeEditorLayout,type ContentTreeEditorLayoutInput} from '@/views/features/application/smart-bid/domain/content-tree-editor-layout'
+import {contentDraftSaveRule} from '@/views/features/application/smart-bid/domain/content-draft-save-rule'
 import type {ContentCandidateBinding} from '../model/content-candidate-reader'
 import ContentCandidateWorkspace from './content-candidate-workspace.vue'
 

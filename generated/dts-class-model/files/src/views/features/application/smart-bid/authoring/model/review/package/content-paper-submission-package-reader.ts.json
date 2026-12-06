@@ -46,13 +46,13 @@
           "type": "object",
           "properties": {
             "frozen": {
-              "$ref": "../../../../../../../../services/smart-bid/content/review/paper-submission-package.ts.json#/$defs/Evidence"
+              "$ref": "../../../../domain/content/review/paper-submission-package.ts.json#/$defs/Evidence"
             },
             "packed": {
-              "$ref": "../../../../../../../../services/smart-bid/content/review/paper-submission-package.ts.json#/$defs/Evidence"
+              "$ref": "../../../../domain/content/review/paper-submission-package.ts.json#/$defs/Evidence"
             },
             "observed": {
-              "$ref": "../../../../../../../../services/smart-bid/content/review/paper-submission-package.ts.json#/$defs/Evidence"
+              "$ref": "../../../../domain/content/review/paper-submission-package.ts.json#/$defs/Evidence"
             }
           },
           "required": [
@@ -70,13 +70,13 @@
       "title": "Source",
       "properties": {
         "frozen": {
-          "$ref": "../../../../../../../../services/smart-bid/content/review/paper-submission-package.ts.json#/$defs/Evidence"
+          "$ref": "../../../../domain/content/review/paper-submission-package.ts.json#/$defs/Evidence"
         },
         "packed": {
-          "$ref": "../../../../../../../../services/smart-bid/content/review/paper-submission-package.ts.json#/$defs/Evidence"
+          "$ref": "../../../../domain/content/review/paper-submission-package.ts.json#/$defs/Evidence"
         },
         "observed": {
-          "$ref": "../../../../../../../../services/smart-bid/content/review/paper-submission-package.ts.json#/$defs/Evidence"
+          "$ref": "../../../../domain/content/review/paper-submission-package.ts.json#/$defs/Evidence"
         }
       },
       "required": [
@@ -87,7 +87,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.100Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "Review": {
       "name": "Review",

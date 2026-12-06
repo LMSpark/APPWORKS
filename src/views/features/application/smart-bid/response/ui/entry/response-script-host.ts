@@ -6,13 +6,13 @@ import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {createApprovedPriceScriptHost} from './approved-price-script-host'
 import {createBidSecurityScriptHost} from './bid-security-script-host'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readContentBaselineFactUse} from '../../../authoring/model/content-baseline-reader'
 import {readRegisteredResponseAssignment} from '../../model/response-assignment-reader'
 
-import {reviewPersonAppointment} from '@/services/smart-bid/content/references/commercial/person-appointment-review'
+import {reviewPersonAppointment} from '@/views/features/application/smart-bid/domain/content/references/commercial/person-appointment-review'
 
-import {checkCommitmentApprovalCoverage,prepareApprovedCommitmentFacts} from '@/services/smart-bid/content/references/commercial/commitment-approval-coverage'
+import {checkCommitmentApprovalCoverage,prepareApprovedCommitmentFacts} from '@/views/features/application/smart-bid/domain/content/references/commercial/commitment-approval-coverage'
 
 type Commitment=Parameters<typeof checkCommitmentApprovalCoverage>[0]
 type CommitmentSource=Parameters<typeof prepareApprovedCommitmentFacts>[1]

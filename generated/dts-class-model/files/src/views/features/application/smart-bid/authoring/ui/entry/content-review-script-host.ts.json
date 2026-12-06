@@ -454,7 +454,7 @@
       "items": false,
       "prefixItems": [
         {
-          "$ref": "../../../../../../../services/smart-bid/content/review/production/production-recovery.ts.json#/$defs/Request"
+          "$ref": "../../../domain/content/review/production/production-recovery.ts.json#/$defs/Request"
         },
         {
           "type": "object",
@@ -520,13 +520,13 @@
           "additionalProperties": false
         },
         {
-          "$ref": "../../../../../../../services/smart-bid/content/review/production/signed-output-registration.ts.json#/$defs/SignedReceipt"
+          "$ref": "../../../domain/content/review/production/signed-output-registration.ts.json#/$defs/SignedReceipt"
         },
         {
           "type": "object",
           "properties": {
             "recovered": {
-              "$ref": "../../../../../../../services/smart-bid/content/review/production/signed-output-registration.ts.json#/$defs/Recovered"
+              "$ref": "../../../domain/content/review/production/signed-output-registration.ts.json#/$defs/Recovered"
             },
             "open": {
               "type": "object",
@@ -644,7 +644,7 @@
           "additionalProperties": false
         },
         {
-          "$ref": "../../../../../../../services/smart-bid/content/review/production/paper-output-registration.ts.json#/$defs/Paper"
+          "$ref": "../../../domain/content/review/production/paper-output-registration.ts.json#/$defs/Paper"
         },
         {
           "type": "object",
@@ -652,13 +652,13 @@
             "projectId": {
               "type": "string"
             },
-            "revisionId": {
-              "type": "string"
-            },
             "requestKey": {
               "type": "string"
             },
             "documentId": {
+              "type": "string"
+            },
+            "revisionId": {
               "type": "string"
             },
             "inputDigest": {
@@ -673,7 +673,7 @@
             "copies": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../../../services/smart-bid/content/review/production/paper-output-registration.ts.json#/$defs/Copy"
+                "$ref": "../../../domain/content/review/production/paper-output-registration.ts.json#/$defs/Copy"
               }
             },
             "assertCurrent": {
@@ -692,9 +692,9 @@
           },
           "required": [
             "projectId",
-            "revisionId",
             "requestKey",
             "documentId",
+            "revisionId",
             "inputDigest",
             "productionRequestRef",
             "paperRef",
@@ -708,7 +708,7 @@
       ]
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.132Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "Review": {
       "name": "Review",

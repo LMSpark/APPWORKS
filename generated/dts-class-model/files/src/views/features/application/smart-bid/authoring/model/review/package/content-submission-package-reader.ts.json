@@ -29,7 +29,7 @@
         "packed": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../../services/smart-bid/content/review/submission-package-members.ts.json#/$defs/RegisteredMember"
+            "$ref": "../../../../domain/content/review/submission-package-members.ts.json#/$defs/RegisteredMember"
           }
         },
         "reopen": {
@@ -196,7 +196,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.103Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "Source": {
       "name": "Source",

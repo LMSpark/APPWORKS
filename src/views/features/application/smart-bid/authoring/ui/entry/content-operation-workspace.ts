@@ -6,8 +6,8 @@
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import type {ClassModelRuntime} from '@spark-appworks/spark-ai/class-model'
-import {readDiscoveredOperationGuide} from '@/services/smart-bid/operation/guides/operation-guide-discovery'
-import {freezeOperationRouteContext} from '@/services/smart-bid/operation/operation-route-context'
+import {readDiscoveredOperationGuide} from '@/views/features/application/smart-bid/domain/operation/guides/operation-guide-discovery'
+import {freezeOperationRouteContext} from '@/views/features/application/smart-bid/domain/operation/operation-route-context'
 import {discoverRegisteredOperationGuides} from '../../model/operation/content-operation-guide-reader'
 
 /** 调用方提供正式运行实例、当前业务项目和已绑定的 ClassModel 根。 */

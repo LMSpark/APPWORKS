@@ -6,8 +6,8 @@
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {assertRegistrationViewRefreshable} from '../../../../authority/original-registration-view'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
-import {parseSubmissionReconciliationTime} from '@/services/smart-bid/content/review/submission-reconciliation'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import {parseSubmissionReconciliationTime} from '@/views/features/application/smart-bid/domain/content/review/submission-reconciliation'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
 
 const fields=['id','projectId','lotId','roundId','stageId','subjectId','channelId','cutoffAt','knownAt','obligationIds']

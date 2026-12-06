@@ -4,7 +4,7 @@
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredResourceUseRegistration} from './resource-use-registration-reader'
 
 /** 当前项目和企业由正式宿主提供，页面只提交原决定引用。 */

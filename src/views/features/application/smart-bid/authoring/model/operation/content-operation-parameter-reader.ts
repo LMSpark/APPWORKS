@@ -6,10 +6,10 @@
  */
 import {coerceStrictJsonValue} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/services/smart-bid/content/revision-snapshot-hash'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
-import type {SmartBidAgentDispatchResult} from '@/services/smart-bid/operation/agent-module/smart-bid-agent-dispatch'
-import {createSmartBidCommand} from '@/services/smart-bid/operation/agent-module/smart-bid-command'
+import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import type {SmartBidAgentDispatchResult} from '@/views/features/application/smart-bid/domain/operation/agent-module/smart-bid-agent-dispatch'
+import {createSmartBidCommand} from '@/views/features/application/smart-bid/domain/operation/agent-module/smart-bid-command'
 
 type Scope=Readonly<{
  projectId:string;assertCurrent:()=>void

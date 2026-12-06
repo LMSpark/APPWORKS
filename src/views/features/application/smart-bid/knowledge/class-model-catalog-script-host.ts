@@ -5,7 +5,7 @@
 import {CLASS_MODEL_TOOL_NAMES,type ClassModelRuntime} from '@spark-appworks/spark-ai/class-model'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 
 /** 目录只从本次已绑定的模型运行实例读取。 */
 export function createBidClassModelCatalogHost<Runtime extends Pick<PageRuntime,'generation'|'isLoaded'|'destroyed'>>(

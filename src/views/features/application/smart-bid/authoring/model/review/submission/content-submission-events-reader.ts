@@ -7,8 +7,8 @@
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {assertRegistrationViewRefreshable} from '../../../../authority/original-registration-view'
 import {isRecord} from '@spark-appworks/spark-utils'
-import type {recoverSubmissionAttempt} from '@/services/smart-bid/content/review/submission-attempt-recovery'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import type {recoverSubmissionAttempt} from '@/views/features/application/smart-bid/domain/content/review/submission-attempt-recovery'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
 
 /** 原递交试次的回查合同。 */

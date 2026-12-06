@@ -6,8 +6,8 @@
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {coerceStrictJsonValue,type JsonParams,type JsonValue} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {createSmartBidCommand} from '@/services/smart-bid/operation/agent-module/smart-bid-command'
-import {createSmartBidAgentDispatcher} from '@/services/smart-bid/operation/agent-module/smart-bid-agent-dispatch'
+import {createSmartBidCommand} from '@/views/features/application/smart-bid/domain/operation/agent-module/smart-bid-command'
+import {createSmartBidAgentDispatcher} from '@/views/features/application/smart-bid/domain/operation/agent-module/smart-bid-agent-dispatch'
 
 export type SmartBidPageAction=Readonly<{
  operationId:string;requestKey:string;prompt:string;inputs:unknown

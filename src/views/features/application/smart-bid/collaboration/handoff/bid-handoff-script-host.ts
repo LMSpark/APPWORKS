@@ -4,8 +4,8 @@
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
-import {compareBidHandoffVersions} from '@/services/smart-bid/content/review/submission/bid-handoff-evidence'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import {compareBidHandoffVersions} from '@/views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence'
 import {compareBidFrozenBaselines,readBidFrozenBaseline,readBidProjectScope} from './bid-project-scope-reader'
 import {readRegisteredBidHandoff} from './bid-handoff-reader'
 

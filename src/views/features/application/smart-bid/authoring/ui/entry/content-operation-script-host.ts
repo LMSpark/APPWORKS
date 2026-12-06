@@ -5,12 +5,12 @@
  * AI用途：核对页18脚本能够调用哪些当前实例能力。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {openContentOperationWorkspace} from './content-operation-workspace'
-import type {SmartBidOperationModule,SmartBidOperationCommand} from '@/services/smart-bid/operation/agent-module/smart-bid-operation-module'
-import {createSmartBidCommand} from '@/services/smart-bid/operation/agent-module/smart-bid-command'
-import type {SmartBidAgentDispatchResult} from '@/services/smart-bid/operation/agent-module/smart-bid-agent-dispatch'
-import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/services/smart-bid/content/revision-snapshot-hash'
+import type {SmartBidOperationModule,SmartBidOperationCommand} from '@/views/features/application/smart-bid/domain/operation/agent-module/smart-bid-operation-module'
+import {createSmartBidCommand} from '@/views/features/application/smart-bid/domain/operation/agent-module/smart-bid-command'
+import type {SmartBidAgentDispatchResult} from '@/views/features/application/smart-bid/domain/operation/agent-module/smart-bid-agent-dispatch'
+import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {prepareOperationReworkParameter,readOperationDispatchParameter} from '../../model/operation/content-operation-parameter-reader'
 
 /** 工艺页面连接命令的输入形状。 */

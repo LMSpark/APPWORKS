@@ -26,7 +26,7 @@
         "targets": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../services/smart-bid/content/review/review-coverage.ts.json#/$defs/ReviewTarget"
+            "$ref": "../../../domain/content/review/review-coverage.ts.json#/$defs/ReviewTarget"
           }
         },
         "assertCurrent": {
@@ -193,7 +193,7 @@
       ]
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.092Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "CoverageSelection": {
       "name": "CoverageSelection",

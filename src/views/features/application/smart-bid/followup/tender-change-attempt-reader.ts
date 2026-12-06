@@ -2,7 +2,7 @@
  * 职责：核验调用方显式传入的 Agent 试次参数，供动作23逐次追查。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import type {ContentRevisionReadHost} from '../authoring/model/content-revision-reader'
 import {captureTenderChangeCallEvidence} from './tender-change-call-reader'
 

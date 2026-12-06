@@ -3,8 +3,8 @@
  * 职责：从原批准所指范围和计价版读取复算输入。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
-import {matchApprovedPriceDetail,recalculatePriceLines} from '@/services/smart-bid/content/references/commercial/price-sheet-recalculation'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {matchApprovedPriceDetail,recalculatePriceLines} from '@/views/features/application/smart-bid/domain/content/references/commercial/price-sheet-recalculation'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {originalRegistrationView,readOriginalRegistrationView} from '../../authority/original-registration-view'
 
 const model='PriceSheet',viewName='selectedPriceSheet'

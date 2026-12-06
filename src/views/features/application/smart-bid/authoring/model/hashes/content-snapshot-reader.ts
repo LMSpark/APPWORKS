@@ -5,8 +5,8 @@
  * AI用途：先取得原清单读取证明，再按完整成员集合装配节点及其它固定业务记录。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
-import {readSnapshotNodeIndex,type RevisionSnapshotNodeIndex} from '@/services/smart-bid/content/revision-snapshot-index'
-import {canonicalRevisionSnapshot,hashRevisionSnapshot} from '@/services/smart-bid/content/revision-snapshot-hash'
+import {readSnapshotNodeIndex,type RevisionSnapshotNodeIndex} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-index'
+import {canonicalRevisionSnapshot,hashRevisionSnapshot} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../content-revision-reader'
 
 /** 精确快照键；必须来自所选修订或冻结首稿，不能由草稿哈希冒充。 */

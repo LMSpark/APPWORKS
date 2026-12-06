@@ -55,18 +55,18 @@
           "title": "() => void"
         },
         "approval": {
-          "$ref": "../../../../../../services/smart-bid/content/references/commercial/approved-price-review.ts.json#/$defs/Price"
+          "$ref": "../../domain/content/references/commercial/approved-price-review.ts.json#/$defs/Price"
         },
         "detail": {
-          "$ref": "../../../../../../services/smart-bid/content/references/commercial/approved-price-review.ts.json#/$defs/Detail"
+          "$ref": "../../domain/content/references/commercial/approved-price-review.ts.json#/$defs/Detail"
         },
         "use": {
-          "$ref": "../../../../../../services/smart-bid/content/references/commercial/approved-price-review.ts.json#/$defs/Use"
+          "$ref": "../../domain/content/references/commercial/approved-price-review.ts.json#/$defs/Use"
         },
         "findings": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../services/smart-bid/content/references/commercial/approved-price-review.ts.json#/$defs/Finding"
+            "$ref": "../../domain/content/references/commercial/approved-price-review.ts.json#/$defs/Finding"
           }
         }
       },
@@ -85,12 +85,12 @@
           "title": "() => void"
         },
         "use": {
-          "$ref": "../../../../../../services/smart-bid/content/references/commercial/approved-price-review.ts.json#/$defs/Use"
+          "$ref": "../../domain/content/references/commercial/approved-price-review.ts.json#/$defs/Use"
         },
         "findings": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../services/smart-bid/content/references/commercial/approved-price-review.ts.json#/$defs/Finding"
+            "$ref": "../../domain/content/references/commercial/approved-price-review.ts.json#/$defs/Finding"
           }
         }
       },
@@ -100,7 +100,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.181Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "ReviewInput": {
       "name": "ReviewInput",

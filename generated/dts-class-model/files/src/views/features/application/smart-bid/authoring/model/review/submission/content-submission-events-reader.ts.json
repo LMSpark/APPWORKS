@@ -56,7 +56,7 @@
             "events": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../../../../services/smart-bid/content/review/submission-attempt-recovery.ts.json#/$defs/Event"
+                "$ref": "../../../../domain/content/review/submission-attempt-recovery.ts.json#/$defs/Event"
               }
             },
             "assertCurrent": {
@@ -117,7 +117,7 @@
         "events": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../../../services/smart-bid/content/review/submission-attempt-recovery.ts.json#/$defs/Event"
+            "$ref": "../../../../domain/content/review/submission-attempt-recovery.ts.json#/$defs/Event"
           }
         },
         "assertCurrent": {
@@ -142,7 +142,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-29T00:50:00.023Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "Recovery": {
       "name": "Recovery",

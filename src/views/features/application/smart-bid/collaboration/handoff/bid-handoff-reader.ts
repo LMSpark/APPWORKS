@@ -5,8 +5,8 @@
  */
 import {buildDataViewKey,type DataView,type ViewMetadata} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
-import {assessBidHandoff} from '@/services/smart-bid/content/review/submission/bid-handoff-evidence'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import {assessBidHandoff} from '@/views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../../authoring/model/content-revision-reader'
 
 type Scope=Parameters<typeof assessBidHandoff>[0]

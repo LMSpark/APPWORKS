@@ -6,8 +6,8 @@
  */
 import {parseDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {assertRegistrationViewRefreshable} from '../../authority/original-registration-view'
-import {readOriginalContentDraftSave} from '@/services/smart-bid/content/draft/content-draft-save-recovery'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {readOriginalContentDraftSave} from '@/views/features/application/smart-bid/domain/content/draft/content-draft-save-recovery'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from './content-revision-reader'
 
 /** 独立于当前草稿内容的原保存回查请求。 */

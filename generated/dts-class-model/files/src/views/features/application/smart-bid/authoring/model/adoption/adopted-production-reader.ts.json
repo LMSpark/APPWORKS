@@ -52,7 +52,7 @@
               "type": "null"
             },
             {
-              "$ref": "../../../../../../../services/smart-bid/content/adoption/adoption-recovery.ts.json#/$defs/Observation"
+              "$ref": "../../../domain/content/adoption/adoption-recovery.ts.json#/$defs/Observation"
             }
           ]
         },
@@ -204,15 +204,15 @@
           "additionalProperties": false
         },
         {
-          "$ref": "../../../../../../../services/smart-bid/content/review/production/production-request.ts.json#/$defs/Version"
+          "$ref": "../../../domain/content/review/production/production-request.ts.json#/$defs/Version"
         },
         {
-          "$ref": "../../../../../../../services/smart-bid/content/review/production/production-request.ts.json#/$defs/Evidence"
+          "$ref": "../../../domain/content/review/production/production-request.ts.json#/$defs/Evidence"
         }
       ]
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.069Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "RecoveryInput": {
       "name": "RecoveryInput",

@@ -4,12 +4,12 @@
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredConfigurationRelease} from './configuration-release-reader'
 import {readRegisteredConfigurationChannel,readRegisteredConfigurationVersion,type ConfigurationScope} from './configuration-channel-reader'
-import {assessConfigurationDisableImpact} from '@/services/smart-bid/content/references/configuration/configuration-disable-impact'
+import {assessConfigurationDisableImpact} from '@/views/features/application/smart-bid/domain/content/references/configuration/configuration-disable-impact'
 
-import {prepareConfigurationRelease} from '@/services/smart-bid/content/references/configuration/configuration-release-decision'
+import {prepareConfigurationRelease} from '@/views/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision'
 import type {JsonValue} from '@spark-appworks/spark-json-document'
 
 type Read=Parameters<typeof readRegisteredConfigurationRelease>

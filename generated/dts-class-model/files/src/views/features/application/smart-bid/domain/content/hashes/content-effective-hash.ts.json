@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/application/smart-bid/domain/content/hashes/content-effective-hash",
+    "sourcePath": "src/views/features/application/smart-bid/domain/content/hashes/content-effective-hash.ts",
+    "sourceFile": "src/views/features/application/smart-bid/domain/content/hashes/content-effective-hash.ts",
+    "packageName": "app",
+    "modulePath": "views/features/application/smart-bid/domain/content/hashes/content-effective-hash",
+    "jsdoc": "@module app:views/features/application/smart-bid/domain/content/hashes/content-effective-hash\n职责：组合树、显示引用和全部适用业务依赖的有效内容摘要。\n边界：输入须来自同一审核范围的已核固定记录；相同摘要仍须重新核使用许可。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-06T12:20:49.000Z",
+  "models": {}
+}

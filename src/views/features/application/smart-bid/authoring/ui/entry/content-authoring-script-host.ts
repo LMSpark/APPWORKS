@@ -7,10 +7,10 @@ import {ContentAuthoringHost,type ContentAuthoringBinding,type ContentAuthoringT
 import {ContentAuthoringCommands} from './content-authoring-commands'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import type {JsonPath} from '@spark-appworks/spark-json-document'
-import {contentTreeDraftActionLayout,contentTreeEditorLayout,type ContentTreeEditorLayoutInput} from '@/services/smart-bid/content-tree-editor-layout'
+import {contentTreeDraftActionLayout,contentTreeEditorLayout,type ContentTreeEditorLayoutInput} from '@/views/features/application/smart-bid/domain/content-tree-editor-layout'
 import {isCallable,isRecord} from '@spark-appworks/spark-utils'
 import {buildDataViewKey,parseDataViewKey} from '@spark-appworks/spark-data'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readBaselineSubmissionObligations} from '../../../followup/submission-obligation-reader'
 import {inspectRegisteredAdoption,type ContentAdoptionSelection} from '../../model/adoption/content-adoption-reader'
 import {compareRegisteredOriginalForms,readRegisteredOriginalForm} from '../../../response/model/original-form-reader'
@@ -18,8 +18,8 @@ import {readCandidateContent,type ContentCandidateBinding} from '../../model/con
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionSelection} from '../../model/content-revision-reader'
 import {prepareRegisteredDraftCandidateRequest,readDraftCandidateBasis} from '../../model/draft/content-draft-candidate-basis'
 import {readRegisteredOriginalContentDraftSave} from '../../model/content-draft-save-reader'
-import {reconcileSavedContentDraft,type SavedContentDraftComparison} from '@/services/smart-bid/content/draft/content-draft-save-recovery'
-import {decodeContentDraftPayload} from '@/services/smart-bid/content-draft-save-rule'
+import {reconcileSavedContentDraft,type SavedContentDraftComparison} from '@/views/features/application/smart-bid/domain/content/draft/content-draft-save-recovery'
+import {decodeContentDraftPayload} from '@/views/features/application/smart-bid/domain/content-draft-save-rule'
 type Binding=Pick<ContentAuthoringBinding,'runtime'|'dataViewKey'|'projectId'|'draftId'|'actorUserId'|'assertCurrent'|'setPending'>
 /** 定位原保存办理的请求和内容摘要。 */
 type SaveReadInput=Parameters<typeof readRegisteredOriginalContentDraftSave>[1]

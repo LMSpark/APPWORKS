@@ -3,11 +3,11 @@
  * 职责：为动作45重新打开动作41登记的电子实件并复算文件摘要。
  * 边界：文件和登记读取方核原授权；不登记、签署、保存或代纸件验收。
  */
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
-import {hashContentBytes} from '@/services/smart-bid/content/revision-snapshot-hash'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import {hashContentBytes} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../content-revision-reader'
-import type {recoverProductionRequest} from '@/services/smart-bid/content/review/production/production-recovery'
+import type {recoverProductionRequest} from '@/views/features/application/smart-bid/domain/content/review/production/production-recovery'
 
 type FileSelection=Readonly<{projectId:string;producedFileId:string;productionRequestRef:string}>
 type RegisteredFile=FileSelection&Readonly<{

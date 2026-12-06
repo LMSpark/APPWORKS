@@ -117,14 +117,14 @@
             "milestones": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../../services/smart-bid/content/references/commercial/bid-security-review.ts.json#/$defs/Milestone"
+                "$ref": "../../domain/content/references/commercial/bid-security-review.ts.json#/$defs/Milestone"
               }
             },
             "deadline": {
               "type": "number"
             },
             "amount": {
-              "$ref": "../../../../../../services/smart-bid/content/references/commercial/bid-security-review.ts.json#/$defs/Money"
+              "$ref": "../../domain/content/references/commercial/bid-security-review.ts.json#/$defs/Money"
             }
           },
           "required": [
@@ -153,7 +153,7 @@
         "receipts": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../services/smart-bid/content/references/commercial/bid-security-review.ts.json#/$defs/Receipt"
+            "$ref": "../../domain/content/references/commercial/bid-security-review.ts.json#/$defs/Receipt"
           }
         }
       },
@@ -164,7 +164,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.182Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "Requirement": {
       "name": "Requirement",

@@ -5,7 +5,7 @@
  * AI用途：查找各正式办理视图的固定查询参数与字段投影。
  */
 import type {DataViewFilterTree,ViewMetadata} from '@spark-appworks/spark-data'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 
 const scope=['projectId','lotId','subjectId','channelId']
 const roundScope=['projectId','lotId','roundId','stageId']

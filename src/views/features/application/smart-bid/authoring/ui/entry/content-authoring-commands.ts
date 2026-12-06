@@ -4,11 +4,11 @@
  * 边界：不另存草稿、不查询/保存、不建立全局命令注册或权限规则。
  * AI用途：正式页面脚本桥调用此实例；旧代次、未确认输入或原查询失效必须拒绝。
  */
-import {ContentTreeDraftEditor} from '@/services/smart-bid/content-tree-draft-editor'
-import {contentDraftSaveRule,decodeContentDraftPayload,validateContentDraftPayload} from '@/services/smart-bid/content-draft-save-rule'
-import {prepareContentDraftSaveRequest} from '@/services/smart-bid/content/draft/content-draft-save-request'
-import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/services/smart-bid/content/revision-snapshot-hash'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {ContentTreeDraftEditor} from '@/views/features/application/smart-bid/domain/content-tree-draft-editor'
+import {contentDraftSaveRule,decodeContentDraftPayload,validateContentDraftPayload} from '@/views/features/application/smart-bid/domain/content-draft-save-rule'
+import {prepareContentDraftSaveRequest} from '@/views/features/application/smart-bid/domain/content/draft/content-draft-save-request'
+import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import type {ContentAuthoringBinding} from '../../model/content-authoring-host'
 import {parseDataViewKey,resolveDataViewKey,type DataView} from '@spark-appworks/spark-data'
 

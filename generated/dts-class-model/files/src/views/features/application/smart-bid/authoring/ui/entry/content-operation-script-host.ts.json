@@ -125,7 +125,7 @@
           "additionalProperties": false
         },
         "input": {
-          "$ref": "../../../../../../../services/smart-bid/operation/agent-module/smart-bid-operation-module.ts.json#/$defs/SmartBidOperationCommand"
+          "$ref": "../../../domain/operation/agent-module/smart-bid-operation-module.ts.json#/$defs/SmartBidOperationCommand"
         },
         "signal": {
           "type": "object",
@@ -144,7 +144,7 @@
       "title": "Scope",
       "properties": {
         "operationModule": {
-          "$ref": "../../../../../../../services/smart-bid/operation/agent-module/smart-bid-operation-module.ts.json#/$defs/SmartBidOperationModule"
+          "$ref": "../../../domain/operation/agent-module/smart-bid-operation-module.ts.json#/$defs/SmartBidOperationModule"
         },
         "registrationId": {
           "type": "string"
@@ -171,7 +171,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-26T00:36:32.671Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "Open": {
       "name": "Open",

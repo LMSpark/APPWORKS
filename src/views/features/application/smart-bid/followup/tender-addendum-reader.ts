@@ -2,7 +2,7 @@
  * 职责：动作14回读本标段本轮次的正式变动及新旧原件位置，供动作23继续取证。
  */
 import {snapshotReferenceFields,snapshotReferenceIdentity as identity,visitSnapshotReferences}
- from '@/services/smart-bid/content/references/snapshot-reference-values'
+ from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {originalRegistrationView,readOriginalRegistrationView} from '../authority/original-registration-view'
 
 const fields=['issuerRef','publicationRef','applicableScopeRef','effectiveAt','changes']

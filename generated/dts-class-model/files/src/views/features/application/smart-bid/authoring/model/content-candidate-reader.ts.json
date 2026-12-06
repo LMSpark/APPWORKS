@@ -66,7 +66,7 @@
         "issues": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../services/smart-bid/content/references/baseline-requirement-members.ts.json#/$defs/BaselineRequirementPinIssue"
+            "$ref": "../../domain/content/references/baseline-requirement-members.ts.json#/$defs/BaselineRequirementPinIssue"
           }
         },
         "requiresUseCheck": {
@@ -484,7 +484,7 @@
         "responses": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../services/smart-bid/content/hashes/content-root-sections.ts.json#/$defs/ScopedResponseTarget"
+            "$ref": "../../domain/content/hashes/content-root-sections.ts.json#/$defs/ScopedResponseTarget"
           }
         }
       },
@@ -625,7 +625,7 @@
         "volumeDestinations": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../../services/smart-bid/content/references/response/bid-volume-plan.ts.json#/$defs/Destination"
+            "$ref": "../../domain/content/references/response/bid-volume-plan.ts.json#/$defs/Destination"
           }
         },
         "originalFormTemplate": {
@@ -1414,7 +1414,7 @@
             "responses": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../../services/smart-bid/content/hashes/content-root-sections.ts.json#/$defs/ScopedResponseTarget"
+                "$ref": "../../domain/content/hashes/content-root-sections.ts.json#/$defs/ScopedResponseTarget"
               }
             },
             "assertConsumer": {
@@ -1437,7 +1437,7 @@
             "responses": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../../services/smart-bid/content/hashes/content-root-sections.ts.json#/$defs/ScopedResponseTarget"
+                "$ref": "../../domain/content/hashes/content-root-sections.ts.json#/$defs/ScopedResponseTarget"
               }
             },
             "sources": {
@@ -1454,7 +1454,7 @@
           "type": "object",
           "properties": {
             "pin": {
-              "$ref": "../../../../../../services/smart-bid/content/references/revision-requirement-pins.ts.json#/$defs/RevisionRequirementPin"
+              "$ref": "../../domain/content/references/revision-requirement-pins.ts.json#/$defs/RevisionRequirementPin"
             },
             "assertConsumer": {
               "type": "object",
@@ -1677,7 +1677,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.073Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "ContentCandidateFactBinding": {
       "name": "ContentCandidateFactBinding",

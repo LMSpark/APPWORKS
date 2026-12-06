@@ -3,8 +3,8 @@
  * 职责：通过指定 DataView 查询原冻结，不读取当前选件指针。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
-import {readOriginalDeliveryFreeze} from '@/services/smart-bid/content/review/delivery-freeze-recovery'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {readOriginalDeliveryFreeze} from '@/views/features/application/smart-bid/domain/content/review/delivery-freeze-recovery'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
 

@@ -3,8 +3,8 @@
  * 职责：第57项从原通知 DataView 形成指定获知时点的通知链。
  */
 import {buildDataViewKey,type DataView,type ViewMetadata} from '@spark-appworks/spark-data'
-import {mergeTenderFollowupNoticeReads,projectTenderFollowupNotices} from '@/services/smart-bid/content/references/followup/tender-followup-notice'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {mergeTenderFollowupNoticeReads,projectTenderFollowupNotices} from '@/views/features/application/smart-bid/domain/content/references/followup/tender-followup-notice'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../authoring/model/content-revision-reader'
 
 type Scope=Parameters<typeof projectTenderFollowupNotices>[0]

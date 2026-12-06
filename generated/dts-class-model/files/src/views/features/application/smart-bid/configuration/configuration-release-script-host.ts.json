@@ -54,7 +54,7 @@
           "additionalProperties": false
         },
         {
-          "$ref": "../../../../../services/smart-bid/content/references/configuration/configuration-release-recovery.ts.json#/$defs/Request"
+          "$ref": "../domain/content/references/configuration/configuration-release-recovery.ts.json#/$defs/Request"
         }
       ]
     },
@@ -65,7 +65,7 @@
       "items": false,
       "prefixItems": [
         {
-          "$ref": "../../../../../services/smart-bid/content/references/configuration/configuration-disable-impact.ts.json#/$defs/Stop"
+          "$ref": "../domain/content/references/configuration/configuration-disable-impact.ts.json#/$defs/Stop"
         },
         {
           "type": "object",
@@ -73,7 +73,7 @@
             "uses": {
               "type": "array",
               "items": {
-                "$ref": "../../../../../services/smart-bid/content/references/configuration/configuration-disable-impact.ts.json#/$defs/Use"
+                "$ref": "../domain/content/references/configuration/configuration-disable-impact.ts.json#/$defs/Use"
               }
             },
             "complete": {
@@ -142,7 +142,7 @@
           "additionalProperties": false
         },
         {
-          "$ref": "../../../../../services/smart-bid/content/references/configuration/configuration-release-decision.ts.json#/$defs/Decision"
+          "$ref": "../domain/content/references/configuration/configuration-release-decision.ts.json#/$defs/Decision"
         }
       ]
     },
@@ -415,7 +415,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.165Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "Read": {
       "name": "Read",

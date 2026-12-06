@@ -2,14 +2,14 @@
  * @module app:views/features/application/smart-bid/collaboration/handoff/bid-project-scope-reader
  * 职责：动作20回读原编制项目现行的阶段引用、正文头及激活基线。
  */
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
-import {canonicalSnapshotValue} from '@/services/smart-bid/content/revision-snapshot-hash'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import {canonicalSnapshotValue} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {originalRegistrationView,readOriginalRegistrationView} from '../../authority/original-registration-view'
 
-import {readBaselineFactMembers} from '@/services/smart-bid/content/references/baseline/baseline-fact-members'
-import {readBaselineRequirementMembers} from '@/services/smart-bid/content/references/baseline-requirement-members'
-import {readBaselineTenderRecords} from '@/services/smart-bid/content/references/baseline-tender-records'
+import {readBaselineFactMembers} from '@/views/features/application/smart-bid/domain/content/references/baseline/baseline-fact-members'
+import {readBaselineRequirementMembers} from '@/views/features/application/smart-bid/domain/content/references/baseline-requirement-members'
+import {readBaselineTenderRecords} from '@/views/features/application/smart-bid/domain/content/references/baseline-tender-records'
 
 const frozenView='originalFrozenBaseline'
 const previousFrozenView='previousFrozenBaseline'

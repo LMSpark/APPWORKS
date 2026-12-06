@@ -4,7 +4,7 @@
  * 边界：不选最近批准、不判断当前用途、不推断项目批准所覆盖的平台栏。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
-import {snapshotReferenceIdentity as identity} from '@/services/smart-bid/content/references/snapshot-reference-values'
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../content-revision-reader'
 
 const fields=['id','projectId','nodeId','scope','effectiveHash','revisionId','approverId','note','createdAt','actorKind','authorityRef','decisionTraceRef']

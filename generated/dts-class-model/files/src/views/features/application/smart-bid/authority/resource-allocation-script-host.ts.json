@@ -21,12 +21,12 @@
           "type": "number"
         },
         "requested": {
-          "$ref": "../../../../../services/smart-bid/content/references/resource-use/resource-allocation-conflict.ts.json#/$defs/Occupancy"
+          "$ref": "../domain/content/references/resource-use/resource-allocation-conflict.ts.json#/$defs/Occupancy"
         },
         "occupancies": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../services/smart-bid/content/references/resource-use/resource-allocation-conflict.ts.json#/$defs/RegisteredOccupancy"
+            "$ref": "../domain/content/references/resource-use/resource-allocation-conflict.ts.json#/$defs/RegisteredOccupancy"
           }
         },
         "assertCurrent": {
@@ -92,12 +92,12 @@
           "type": "number"
         },
         "requested": {
-          "$ref": "../../../../../services/smart-bid/content/references/resource-use/resource-allocation-conflict.ts.json#/$defs/Occupancy"
+          "$ref": "../domain/content/references/resource-use/resource-allocation-conflict.ts.json#/$defs/Occupancy"
         },
         "occupancies": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../services/smart-bid/content/references/resource-use/resource-allocation-conflict.ts.json#/$defs/RegisteredOccupancy"
+            "$ref": "../domain/content/references/resource-use/resource-allocation-conflict.ts.json#/$defs/RegisteredOccupancy"
           }
         },
         "assertCurrent": {
@@ -159,7 +159,7 @@
       "title": "Release",
       "properties": {
         "allocation": {
-          "$ref": "../../../../../services/smart-bid/content/references/resource-use/resource-allocation-release.ts.json#/$defs/Allocation"
+          "$ref": "../domain/content/references/resource-use/resource-allocation-release.ts.json#/$defs/Allocation"
         },
         "obligationRefs": {
           "type": "array",
@@ -173,7 +173,7 @@
         "evidence": {
           "type": "array",
           "items": {
-            "$ref": "../../../../../services/smart-bid/content/references/resource-use/resource-allocation-release.ts.json#/$defs/ObligationEnd"
+            "$ref": "../domain/content/references/resource-use/resource-allocation-release.ts.json#/$defs/ObligationEnd"
           }
         },
         "assertCurrent": {
@@ -191,7 +191,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:33.150Z",
+  "generatedAt": "2026-12-06T12:20:49.000Z",
   "models": {
     "Allocation": {
       "name": "Allocation",

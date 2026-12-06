@@ -56,9 +56,9 @@ import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {PAGE_RUNTIME,RendererButton,RendererForm,RendererSection,RendererTree,useSparkComponent} from '@spark-appworks/spark-component'
 import type {ContentCandidateBinding} from '../model/content-candidate-reader'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {validateContentReference} from '@/services/smart-bid/content-reference'
-import type {ContentScopeViolation} from '@/services/smart-bid/content/content-scoped-preview'
-import {supportsContentTextValue} from '@/services/smart-bid/content/content-text-span'
+import {validateContentReference} from '@/views/features/application/smart-bid/domain/content-reference'
+import type {ContentScopeViolation} from '@/views/features/application/smart-bid/domain/content/content-scoped-preview'
+import {supportsContentTextValue} from '@/views/features/application/smart-bid/domain/content/content-text-span'
 
 const props=defineProps<{runtime:PageRuntime;binding:ContentCandidateBinding}>()
 const {sparkProvide,sparkRemove}=useSparkComponent({type:'content-candidate-workspace'})

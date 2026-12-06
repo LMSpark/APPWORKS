@@ -664,6 +664,12 @@
           "additionalProperties": false
         },
         "method.disposePageRuntimes.return": true,
+        "method.invalidatePageRuntimes.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.invalidatePageRuntimes.return": true,
         "method.markPageConfigPending.params": {
           "type": "object",
           "properties": {
@@ -677,7 +683,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T19:26:03.956Z",
+  "generatedAt": "2026-12-06T00:45:24.544Z",
   "models": {
     "RuntimeScenarioLoadCommand": {
       "name": "RuntimeScenarioLoadCommand",
@@ -1365,6 +1371,15 @@
             {
               "name": "disposePageRuntimes",
               "jsdoc": "确认全部干净后释放所有实例。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "invalidatePageRuntimes",
+              "jsdoc": "授权范围失效时释放旧实例及编辑态，后续请求不再持有原运行环境。",
               "parameters": [],
               "type": {
                 "type": "intrinsic",

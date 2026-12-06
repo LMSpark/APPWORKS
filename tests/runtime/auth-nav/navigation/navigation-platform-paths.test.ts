@@ -304,4 +304,16 @@ describe('useNavigation platform paths', () => {
     expect(router.currentRoute.value.params['refNodeId']).toBe('06c56d10-4ff6-4c4d-a6ce-772536592c75')
     expect(router.hasRoute(CROSS_PROJECT_REF_HOST_ROUTE_NAME)).toBe(true)
   })
+
+  it('ends the original reference navigation when a later route is committed during refresh', async () => {
+    const {router, navigateTo} = await mountNavigationProbe('/apps/homepage/home')
+    let finishRefresh: () => void = () => undefined
+    refreshRoutesMock.mockImplementationOnce(() => new Promise(resolve => {finishRefresh = () => resolve(null)}))
+    navigateTo({id: 'old-reference', title: '原引用', itemKind: 'ref', refPath: '@app:engineering-pm/project-list'})
+    expect(refreshRoutesMock).toHaveBeenCalledOnce()
+    await router.push('/apps/APP-B/dashboard')
+    finishRefresh()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/apps/APP-B/dashboard')
+  })
 })

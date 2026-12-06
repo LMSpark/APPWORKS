@@ -135,6 +135,7 @@ export class SystemPageIdentityResolver {
   #revision = shallowRef(0)
   #pool = new SystemPageIdentityPool()
   #locked = false
+  #isProtectedNavigationCurrent: () => boolean = () => true
   #router: Router
 
   private constructor(router: Router) {
@@ -151,6 +152,10 @@ export class SystemPageIdentityResolver {
         applyResolvedOwner(to, { owner: null, error: '页面身份范围无效，请从导航菜单重新选择。' })
         return
       }
+      if (scope !== 'public' && !this.#isProtectedNavigationCurrent()) {
+        applyResolvedOwner(to, {owner: null, error: '当前页面的登录或应用范围已失效，请重新选择。'})
+        return
+      }
       const routeProjectId = to.params['projectId']
       const candidates = this.#owners.filter(owner => (
         owner.scope === scope
@@ -161,12 +166,14 @@ export class SystemPageIdentityResolver {
     })
   }
 
-  static forRouter(router: Router): SystemPageIdentityResolver {
+  /** 路由器在装配时提供当前导航范围检查，页面宿主读取同一个受保护的实例池。 */
+  static forRouter(router: Router, isProtectedNavigationCurrent?: () => boolean): SystemPageIdentityResolver {
     let resolver = this.#instances.get(router)
     if (!resolver) {
       resolver = new SystemPageIdentityResolver(router)
       this.#instances.set(router, resolver)
     }
+    if (isProtectedNavigationCurrent) resolver.#isProtectedNavigationCurrent = isProtectedNavigationCurrent
     return resolver
   }
 
@@ -206,6 +213,7 @@ export class SystemPageIdentityResolver {
     const path = route.meta['systemPageIdentityPath']
     const nodeId = route.meta['nodeId']
     if (typeof scope !== 'string' || typeof path !== 'string' || typeof nodeId !== 'string') return undefined
+    if (scope !== 'public' && !this.#isProtectedNavigationCurrent()) return undefined
     const marker = route.query[SYSTEM_PAGE_NAVIGATION_ID_QUERY]
     if (marker !== undefined && marker !== nodeId) return undefined
     const matching = this.#owners.filter(owner => (

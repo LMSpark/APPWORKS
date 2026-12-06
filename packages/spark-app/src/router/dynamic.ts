@@ -46,6 +46,14 @@ export type { RuntimeScenarioLoadCommand } from './page-runtime-pool'
 
 type SystemPageInstanceView = Pick<SystemPageInstance, 'instanceId' | 'componentName' | 'view' | 'isDirty'>
 
+/** 宿主确认的应用及执行代次。scopeKey 不含凭据，且在同一身份续期时保持稳定。 */
+type NavigationExecutionScope = Readonly<{projectId: string; scopeKey: string}>
+
+function sameNavigationScope(left: NavigationExecutionScope | undefined, right: NavigationExecutionScope | undefined): boolean {
+  if (left === undefined || right === undefined) return false
+  return left.projectId === right.projectId && left.scopeKey === right.scopeKey
+}
+
 function shouldLogDynamicRouteDetails(): boolean {
   if (typeof globalThis === 'undefined') return false
   const flag = readProperty(globalThis, '__SPARK_DEBUG_DYNAMIC_ROUTER__')
@@ -136,6 +144,11 @@ export type DynamicRouterOptions = {
    */
   isAuthenticated?: (() => boolean) | undefined
 
+  /** 当前已认证的应用与执行范围，供导航提交和失败恢复核对。 */
+  readNavigationScope?: (() => NavigationExecutionScope | undefined) | undefined
+  /** 捕获原导航意图，仅在当前应用收到正式菜单拒绝后调用。 */
+  captureDeniedNavigationRecovery?: () => ((projectId: string) => Promise<void>) | undefined
+
   /**
    * 场景 DataSet 装载器：由 PageRuntime 按显式调用场景逐个装配。
    * 后端提供正式定义，场景 pagedata.json 只提供视图与级联配置。
@@ -203,9 +216,13 @@ export class DynamicRouter {
   private registrationGeneration = 0
 
     /** 创建 Dynamic Router 实例。 */
-constructor(options: DynamicRouterOptions) {
+  private readonly readNavigationScope: DynamicRouterOptions['readNavigationScope']
+  private readonly captureDeniedNavigationRecovery: DynamicRouterOptions['captureDeniedNavigationRecovery']
+  private committedNavigationScope: NavigationExecutionScope | undefined
+
+  constructor(options: DynamicRouterOptions) {
     this.router = options.router
-    this.systemPages = SystemPageIdentityResolver.forRouter(options.router)
+    this.systemPages = SystemPageIdentityResolver.forRouter(options.router, () => this.isNavigationScopeCurrent(this.committedNavigationScope))
 
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- pageComponent 结构可缺失
     if (options.pageComponent === undefined || options.pageComponent === null) {
@@ -219,6 +236,8 @@ constructor(options: DynamicRouterOptions) {
       : null
 
     // 导航加载函数（统一数据源）
+    this.readNavigationScope = options.readNavigationScope
+    this.captureDeniedNavigationRecovery = options.captureDeniedNavigationRecovery
     this._loadNavigation = options.loadNavigation
     this._loadPlatformNavigation = options.loadPlatformNavigation
     this.platformPathPrefix = this.normalizePath(options.platformPathPrefix ?? '/platform')
@@ -251,7 +270,7 @@ constructor(options: DynamicRouterOptions) {
   }
 
   getPageRuntime(route: RouteLocationNormalizedLoaded): PageRuntime | undefined {
-    return this.runtimePool.getPageRuntime(route)
+    return this.isNavigationScopeCurrent(this.committedNavigationScope) ? this.runtimePool.getPageRuntime(route) : undefined
   }
 
   get systemPageRevision(): Readonly<Ref<number>> { return this.systemPages.revision }
@@ -274,7 +293,7 @@ constructor(options: DynamicRouterOptions) {
   }
 
   getPageRuntimeView(route: RouteLocationNormalizedLoaded): Component | undefined {
-    return this.runtimePool.getPageRuntimeView(route)
+    return this.isNavigationScopeCurrent(this.committedNavigationScope) ? this.runtimePool.getPageRuntimeView(route) : undefined
   }
 
   getPageRuntimeNames(): string[] {
@@ -438,6 +457,22 @@ constructor(options: DynamicRouterOptions) {
     if(managed&&!sameRecords)await this.router.replace(current.fullPath)
   }
 
+  private activeNavigationScope(): NavigationExecutionScope | undefined {
+    return this._isAuthenticated() ? this.readNavigationScope?.() : undefined
+  }
+
+  private isNavigationScopeCurrent(scope: NavigationExecutionScope | undefined): boolean {
+    return this.readNavigationScope === undefined || sameNavigationScope(scope, this.activeNavigationScope())
+  }
+
+  private async publishPublicNavigation(): Promise<void> {
+    const currentWasManaged = this.isCurrentRouteManaged()
+    this.commitNavigation(null, null, this._preAuthNavTree)
+    this.committedNavigationScope = undefined
+    if (this.readNavigationScope !== undefined) this.runtimePool.invalidatePageRuntimes()
+    await this.rematchCommittedCurrentRoute(currentWasManaged)
+  }
+
   private async loadAndCommitRoutes(refresh: boolean, selection?: DynamicRouteSelection): Promise<void> {
     selection?.assertCurrent()
     const generation = ++this.registrationGeneration
@@ -445,63 +480,74 @@ constructor(options: DynamicRouterOptions) {
     const authenticated = this._isAuthenticated()
     if (!authenticated || !this._loadNavigation) {
       if (selection !== undefined) throw new Error('应用导航需要有效的登录和导航读取器')
-      if (this._preAuthNavTree) {
-        const currentWasManaged=this.isCurrentRouteManaged()
-        this.commitNavigation(null, null, this._preAuthNavTree)
-        await this.rematchCommittedCurrentRoute(currentWasManaged)
-      }
+      if (this._preAuthNavTree || this.readNavigationScope) await this.publishPublicNavigation()
       routerLogger.info('动态路由注册完成', { count: this.registeredRoutes.size })
       return
     }
 
-    let appNavTree: RuntimeNavigation
-    let platformNavTree: RuntimeNavigation | null = null
-    const preAuthNavTree = this._preAuthNavTree
+    const scope = this.activeNavigationScope()
+    const scoped = this.readNavigationScope !== undefined
+    const recoverDeniedNavigation = refresh && selection === undefined && sameNavigationScope(scope, this.committedNavigationScope)
+      ? this.captureDeniedNavigationRecovery?.() : undefined
+    const stage = {readingApplicationMenus: false}
+    const verifyScope = (): void => {
+      if (!this.isNavigationScopeCurrent(scope)) throw new Error('导航读取所属的登录或应用范围已失效')
+    }
     try {
-      appNavTree = await this._loadNavigation()
+      if (scoped && selection === undefined && this.committedNavigationScope !== undefined
+        && !sameNavigationScope(this.committedNavigationScope, scope)) {
+        await this.publishPublicNavigation()
+        if (generation !== this.registrationGeneration) return
+      }
+      verifyScope()
+      stage.readingApplicationMenus = true
+      const appNavTree = await this._loadNavigation()
+      stage.readingApplicationMenus = false
       assertSelectionCurrent()
       if (generation !== this.registrationGeneration) return
-      if (selection !== undefined && appNavTree.projectId !== selection.projectId) {
+      verifyScope()
+      const expectedProjectId = selection?.projectId ?? scope?.projectId
+      if (expectedProjectId !== undefined && appNavTree.projectId !== expectedProjectId) {
         throw new Error('正式导航和应用选择的归属不一致')
       }
+      let platformNavTree: RuntimeNavigation | null = null
       if (this._loadPlatformNavigation && this._isPlatformNavigationEnabled()) {
         platformNavTree = await this._loadPlatformNavigation()
       }
+      assertSelectionCurrent()
+      if (generation !== this.registrationGeneration) return
+      verifyScope()
+      const currentWasManaged = this.isCurrentRouteManaged()
+      if (this.committedNavigationScope !== undefined && !sameNavigationScope(this.committedNavigationScope, scope)) {
+        this.systemPages.resetInstances()
+        this.runtimePool.invalidatePageRuntimes()
+      }
+      this.commitNavigation(appNavTree, platformNavTree, null)
+      this.committedNavigationScope = scope
+      if (selection === undefined) await this.rematchCommittedCurrentRoute(currentWasManaged)
     } catch (error: unknown) {
       assertSelectionCurrent()
       const latest = generation === this.registrationGeneration
-      const unauthorizedFallback = selection === undefined && latest && preAuthNavTree !== null && isUnauthorizedError(error)
-      if (unauthorizedFallback || (selection === undefined && latest && preAuthNavTree !== null && refresh)) {
-        routerLogger.warn('远程导航加载失败，回退到 preAuthNavTree', {
-          reason: isUnauthorizedError(error) ? 'unauthorized' : 'refresh-failure',
-          fallbackNodeCount: preAuthNavTree.items.length,
-        })
-        const currentWasManaged=this.isCurrentRouteManaged()
-        this.commitNavigation(null, null, preAuthNavTree)
-        await this.rematchCommittedCurrentRoute(currentWasManaged)
+      if (latest && selection === undefined) {
+        if (scoped) {
+          const denied = stage.readingApplicationMenus && scope !== undefined && readProperty(error, 'deniedNavigationProjectId') === scope.projectId
+          if (denied || !this.isNavigationScopeCurrent(this.committedNavigationScope)) await this.publishPublicNavigation()
+          if (denied && recoverDeniedNavigation && generation === this.registrationGeneration && this.isNavigationScopeCurrent(scope)) {
+            try {await recoverDeniedNavigation(scope.projectId)} catch (recovery) {
+              throw new AggregateError([error, recovery], '当前应用的正式导航入口不可用，且无法打开企业应用目录')
+            }
+          }
+        } else if (this._preAuthNavTree !== null && (isUnauthorizedError(error) || refresh)) {
+          await this.publishPublicNavigation()
+          if (isUnauthorizedError(error)) return
+        }
       }
-      if (unauthorizedFallback) return
       if (latest) {
         routerLogger.error('路由注册失败', { error: String(error) })
       }
       throw error
     }
 
-    assertSelectionCurrent()
-    if (generation === this.registrationGeneration) {
-      try {
-        const currentWasManaged=this.isCurrentRouteManaged()
-        this.commitNavigation(appNavTree, platformNavTree, null)
-        if (selection === undefined) await this.rematchCommittedCurrentRoute(currentWasManaged)
-      } catch (error: unknown) {
-        if (selection === undefined && refresh && generation === this.registrationGeneration && preAuthNavTree !== null) {
-          const currentWasManaged=this.isCurrentRouteManaged()
-          this.commitNavigation(null, null, preAuthNavTree)
-          await this.rematchCommittedCurrentRoute(currentWasManaged)
-        }
-        throw error
-      }
-    }
     routerLogger.info('动态路由注册完成', { count: this.registeredRoutes.size })
   }
 
@@ -950,13 +996,14 @@ constructor(options: DynamicRouterOptions) {
 
   /** 获取已加载的导航树（导航模式下可用） */
   getNavTree(): RuntimeNavigation | null {
+    if (!this.isNavigationScopeCurrent(this.committedNavigationScope)) return this._preAuthNavTree
     this._navTree = this.activeNavTree()
     return this._navTree
   }
 
   /** 获取已提交的应用导航树；不随当前路由切换到平台导航，供跨工作台的应用归属判断。 */
   getApplicationNavTree(): RuntimeNavigation | null {
-    return this._appNavTree
+    return this.isNavigationScopeCurrent(this.committedNavigationScope) ? this._appNavTree : null
   }
 
   /** 获取已注册路由列表 */

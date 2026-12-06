@@ -473,7 +473,11 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
     if (target.kind !== 'route') return
 
     const refNodeId = node.id
+    const source = router.currentRoute.value
+    const originalProjectId = getDynamicRouter()?.getApplicationNavTree()?.projectId
     await refreshRoutes().catch(() => null)
+    if (router.currentRoute.value !== source
+      || (originalProjectId !== undefined && getDynamicRouter()?.getApplicationNavTree()?.projectId !== originalProjectId)) return
     const projectId = route.params['projectId']
     if (typeof projectId === 'string' && projectId && ensureCrossProjectRefHostRoute()) {
       void router.push({

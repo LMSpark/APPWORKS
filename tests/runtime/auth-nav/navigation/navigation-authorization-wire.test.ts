@@ -6,12 +6,15 @@ import { createNavigationAuthorizationReader } from '@/platform-adapters/resourc
 
 class AuthorizationFixtureHttpClient extends HttpClientBase {
   public requestConfig: RequestConfig | null = null
+  public businessCode = 200
+  public httpStatus = 200
 
   protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
     this.requestConfig = config
+    if (this.httpStatus !== 200) throw this.buildRequestError('fixture transport', config, {status: this.httpStatus})
     return {
       data: {
-        Code: 200,
+        Code: this.businessCode,
         Result: {
           TopMenus: [{
             id: 'MODULE',
@@ -29,6 +32,24 @@ class AuthorizationFixtureHttpClient extends HttpClientBase {
 }
 
 describe('navigation authorization wire', () => {
+  it.each(['http', 'business'])('attributes %s denial to the project of the formal menu request', async mode => {
+    const http = new AuthorizationFixtureHttpClient()
+    if (mode === 'http') http.httpStatus = 403
+    else http.businessCode = 403
+    await expect(createNavigationAuthorizationReader(http).readNavigationAuthorization('PROJECT-1', 'ROOT'))
+      .rejects.toMatchObject({deniedNavigationProjectId: 'PROJECT-1'})
+  })
+
+  it('keeps transport failure and former credentials distinguishable from formal menu denial', async () => {
+    const http = new AuthorizationFixtureHttpClient()
+    const reader = createNavigationAuthorizationReader(http)
+    http.httpStatus = 401
+    await expect(reader.readNavigationAuthorization('PROJECT-1', 'ROOT')).rejects.toMatchObject({status: 401})
+    http.httpStatus = 200
+    http.businessCode = 500
+    await expect(reader.readNavigationAuthorization('PROJECT-1', 'ROOT')).rejects.not.toHaveProperty('deniedNavigationProjectId')
+  })
+
   it('returns normalized backend authorization evidence without projecting a runtime menu', async () => {
     const http = new AuthorizationFixtureHttpClient()
     const evidence = await createNavigationAuthorizationReader(http)

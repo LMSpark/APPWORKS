@@ -159,10 +159,18 @@ export function createNavigationAuthorizationReader(http: HttpClientBase) {
       }
       const projectPath = encodeURIComponent(normalizedProjectId)
       const rootPath = encodeURIComponent(normalizedBeginNodeId)
-      const authorization = await requestAjaxResult(http, {
-        url: `/api/FormDesign/GetNavigationMenus/${projectPath}/${rootPath}`,
-        method: 'GET',
-      }, { errorType: LowcodeApiError })
+      let authorization: unknown
+      try {
+        authorization = await requestAjaxResult(http, {
+          url: `/api/FormDesign/GetNavigationMenus/${projectPath}/${rootPath}`,
+          method: 'GET',
+        }, {errorType: LowcodeApiError, preserveHttpError: true})
+      } catch (cause) {
+        if ((cause instanceof LowcodeApiError && cause.code === 403) || (isRecord(cause) && cause['status'] === 403)) {
+          throw Object.assign(new Error('当前应用的正式导航入口不可用', {cause}), {deniedNavigationProjectId: normalizedProjectId})
+        }
+        throw cause
+      }
       return normalizeLowcodeNavigationAuthorization(authorization)
     },
   }

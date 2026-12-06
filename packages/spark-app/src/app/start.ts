@@ -86,6 +86,10 @@ export type PageNodeOptions = {
   preparePageCall?: NonNullable<PageRuntimePoolOptions['preparePageCall']>
   /** 认证状态检查（DynamicRouter 据此决定使用远程导航树还是 preAuthNavTree） */
   isAuthenticated?: () => boolean
+  /** 读取当前登录与应用执行代次，供导航提交和失败恢复核对。 */
+  readNavigationScope?: DynamicRouterOptions['readNavigationScope']
+  /** 按原宿主导航意图办理当前应用的正式入口拒绝。 */
+  captureDeniedNavigationRecovery?: DynamicRouterOptions['captureDeniedNavigationRecovery']
   /** 页面组件（默认使用 PageRenderer） */
   pageComponent?: Component
   /**
@@ -331,6 +335,8 @@ export async function start(options: StartOptions): Promise<void> {
         ...(pageNode.platformPathPrefix !== undefined && { platformPathPrefix: pageNode.platformPathPrefix }),
         ...(pageNode.preAuthNavTree !== undefined && { preAuthNavTree: pageNode.preAuthNavTree }),
         ...(pageNode.isAuthenticated !== undefined && { isAuthenticated: pageNode.isAuthenticated }),
+        ...(pageNode.readNavigationScope !== undefined && {readNavigationScope: pageNode.readNavigationScope}),
+        ...(pageNode.captureDeniedNavigationRecovery !== undefined && {captureDeniedNavigationRecovery: pageNode.captureDeniedNavigationRecovery}),
         ...(pageNode.loadScenario !== undefined && { loadScenario: pageNode.loadScenario }),
       }
 

@@ -151,6 +151,10 @@
             "router": {
               "type": "object",
               "title": "Router"
+            },
+            "isProtectedNavigationCurrent": {
+              "type": "object",
+              "title": "() => boolean"
             }
           },
           "additionalProperties": false
@@ -278,7 +282,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T21:28:08.575Z",
+  "generatedAt": "2026-12-06T00:46:10.127Z",
   "models": {
     "SystemPageIdentityScope": {
       "name": "SystemPageIdentityScope",
@@ -469,12 +473,33 @@
           "methods": [
             {
               "name": "forRouter",
+              "jsdoc": "路由器在装配时提供当前导航范围检查，页面宿主读取同一个受保护的实例池。",
               "parameters": [
                 {
                   "name": "router",
                   "type": {
                     "type": "reference",
                     "name": "Router"
+                  }
+                },
+                {
+                  "name": "isProtectedNavigationCurrent",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "boolean"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "flags": {
+                    "isOptional": true
                   }
                 }
               ],

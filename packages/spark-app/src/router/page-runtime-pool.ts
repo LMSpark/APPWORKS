@@ -499,6 +499,11 @@ export class PageRuntimePool {
   /** 确认全部干净后释放所有实例。 */
   disposePageRuntimes(): void {
     this.assertPageRuntimesClean()
+    this.invalidatePageRuntimes()
+  }
+
+  /** 授权范围失效时释放旧实例及编辑态，后续请求不再持有原运行环境。 */
+  invalidatePageRuntimes(): void {
     for (const entry of this.pageInstances.values()) entry.runtime.dispose()
     this.pageInstances.clear()
   }

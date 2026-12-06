@@ -34,13 +34,18 @@
         "replace": {
           "type": "object",
           "title": "(to: RouteLocationRaw) => Promise<NavigationFailure | void | undefined>"
+        },
+        "currentRoute": {
+          "type": "object",
+          "title": "ShallowRef<RouteLocationNormalizedLoadedGeneric>"
         }
       },
       "required": [
         "resolve",
         "options",
         "push",
-        "replace"
+        "replace",
+        "currentRoute"
       ],
       "additionalProperties": false
     },
@@ -109,6 +114,15 @@
           "additionalProperties": false
         },
         "method.installRouteSubmission.return": true,
+        "method.captureDeniedApplicationRecovery.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.captureDeniedApplicationRecovery.return": {
+          "type": "object",
+          "title": "(projectId: string) => Promise<void>"
+        },
         "method.commit.params": {
           "type": "object",
           "properties": {
@@ -144,18 +158,18 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T13:19:31.984Z",
+  "generatedAt": "2026-12-06T00:50:37.108Z",
   "models": {
     "NavigationRouter": {
       "name": "NavigationRouter",
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Pick<Router, 'resolve' | 'options' | 'push' | 'replace'>",
+        "declarationTypeText": "Pick<Router, 'resolve' | 'options' | 'push' | 'replace' | 'currentRoute'>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Pick<Router, 'resolve' | 'options' | 'push' | 'replace'>",
+            "typeText": "Pick<Router, 'resolve' | 'options' | 'push' | 'replace' | 'currentRoute'>",
             "targetName": "Pick"
           }
         ],
@@ -178,6 +192,11 @@
             },
             {
               "name": "replace",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "currentRoute",
               "readable": true,
               "writable": true
             }
@@ -275,6 +294,39 @@
               "type": {
                 "type": "intrinsic",
                 "name": "void"
+              }
+            },
+            {
+              "name": "captureDeniedApplicationRecovery",
+              "jsdoc": "当前应用的正式菜单拒绝只恢复原浏览器条目，后续导航拥有控制权。",
+              "parameters": [],
+              "type": {
+                "type": "reflection",
+                "declaration": {
+                  "signatures": [
+                    {
+                      "parameters": [
+                        {
+                          "name": "projectId",
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "string"
+                          }
+                        }
+                      ],
+                      "type": {
+                        "type": "reference",
+                        "name": "Promise",
+                        "typeArguments": [
+                          {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
               }
             },
             {

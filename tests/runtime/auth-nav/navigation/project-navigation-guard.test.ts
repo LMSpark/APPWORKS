@@ -78,20 +78,26 @@ const platformNavigation: RuntimeNavigation = {
   items: [{ id: 'audit', title: 'Audit', itemKind: 'system-page', path: '/audit' }],
 }
 
-async function createGuardRouter(withPlatformNavigation = false, history = createMemoryHistory()) {
+async function createGuardRouter(withPlatformNavigation = false, history = createMemoryHistory(), options: Readonly<{formalRefreshRecovery?: boolean}> = {}) {
   const router = createRouter({ history, routes: [
     { path: '/', component: page },
     { path: '/login', component: page },
     { path: '/about', component: page },
     { path: '/platform', component: page },
   ] })
+  let scopeKey = 'fixture-session'
   let loadNavigation: () => Promise<RuntimeNavigation> = async () => navigationFor(testState.principal?.applicationId ?? 'homepage')
   const dynamic = createDynamicRouter({
     router,
     pageComponent: page,
     applicationPathPrefix: '/apps/:projectId',
     loadNavigation: () => loadNavigation(),
-    componentMap: { '/dashboard': page, '/audit': page },
+    componentMap: { '/dashboard': page, '/audit': page, '/app-list': page },
+    ...(options.formalRefreshRecovery ? {
+      isAuthenticated: () => testState.loggedIn,
+      readNavigationScope: () => ({projectId: testState.principal?.applicationId ?? 'homepage', scopeKey}),
+      captureDeniedNavigationRecovery: () => guard.captureDeniedApplicationRecovery(),
+    } : {}),
     ...(withPlatformNavigation ? {
       loadPlatformNavigation: () => Promise.resolve(platformNavigation),
       isPlatformNavigationEnabled: () => testState.loggedIn,
@@ -118,6 +124,7 @@ async function createGuardRouter(withPlatformNavigation = false, history = creat
     dynamic,
     errors,
     reportRecovery,
+    setScopeKey(value: string) {scopeKey = value},
     setLoadNavigation(loader: () => Promise<RuntimeNavigation>) { loadNavigation = loader },
   }
 }
@@ -238,6 +245,108 @@ afterEach(() => {
 })
 
 describe('ProjectNavigationGuard', () => {
+  it('leaves a denied open application using the authorized enterprise directory', async () => {
+    const {router, dynamic, setLoadNavigation} = await createGuardRouter(false, createBrowserHistoryFixture(), {formalRefreshRecovery: true})
+    await router.push('/apps/APP-A/dashboard')
+    const original = dynamic.getSystemPageInstance(router.currentRoute.value)
+    if (!original) throw Error('缺少原系统页实例')
+    const denial = Object.assign(new Error('当前应用的正式导航入口不可用'), {deniedNavigationProjectId: 'APP-A'})
+    const queried: string[] = []
+    setLoadNavigation(async () => {
+      const current = testState.principal?.applicationId ?? 'homepage'
+      queried.push(current)
+      if (current === 'APP-A') throw denial
+      return {...navigationFor(current), items: [{id: 'apps', title: '应用目录', itemKind: 'system-page', path: '/app-list'}]}
+    })
+    await expect(dynamic.refreshRoutes()).rejects.toBe(denial)
+    expect(router.currentRoute.value.path).toBe('/apps/homepage/app-list')
+    expect(router.options.history.location).toBe(router.currentRoute.value.fullPath)
+    expect(router.options.history.state['back']).toBeNull()
+    expect(testState.principal?.applicationId).toBeNull()
+    expect(dynamic.getApplicationNavTree()?.projectId).toBe('homepage')
+    expect(dynamic.getSystemPageInstanceById(original.instanceId)).toBeUndefined()
+    expect(queried).toEqual(['APP-A', 'homepage'])
+  })
+
+  it('does not reopen the denied application if the enterprise directory cannot be read', async () => {
+    const {router, dynamic, setLoadNavigation} = await createGuardRouter(false, createMemoryHistory(), {formalRefreshRecovery: true})
+    await router.push('/apps/APP-A/dashboard')
+    const denial = Object.assign(new Error('当前应用的正式导航入口不可用'), {deniedNavigationProjectId: 'APP-A'})
+    const catalogError = Error('企业目录读取失败')
+    const queried: string[] = []
+    setLoadNavigation(async () => {
+      const current = testState.principal?.applicationId ?? 'homepage'
+      queried.push(current)
+      throw current === 'APP-A' ? denial : catalogError
+    })
+    await expect(dynamic.refreshRoutes()).rejects.toMatchObject({errors: [denial, catalogError]})
+    expect(testState.principal?.applicationId).toBeNull()
+    expect(dynamic.getApplicationNavTree()).toBeNull()
+    expect(dynamic.getSystemPageInstance(router.currentRoute.value)).toBeUndefined()
+    expect(queried).toEqual(['APP-A', 'homepage'])
+  })
+
+  it('does not overwrite a later application chosen while the denied application directory is loading', async () => {
+    const {router, dynamic, setLoadNavigation} = await createGuardRouter(false, createMemoryHistory(), {formalRefreshRecovery: true})
+    await router.push('/apps/APP-A/dashboard')
+    const denial = Object.assign(Error('当前应用的正式导航入口不可用'), {deniedNavigationProjectId: 'APP-A'})
+    const started = deferred<void>(), catalog = deferred<RuntimeNavigation>()
+    setLoadNavigation(async () => {
+      const projectId = testState.principal?.applicationId
+      if (projectId === 'APP-A') throw denial
+      if (projectId === 'APP-B') return navigationFor(projectId)
+      started.resolve()
+      return catalog.promise
+    })
+    const rejected = expect(dynamic.refreshRoutes()).rejects.toBe(denial)
+    await started.promise
+    await router.push('/apps/APP-B/dashboard')
+    catalog.resolve({...navigationFor('homepage'), items: [{id: 'apps', title: '应用目录', itemKind: 'system-page', path: '/app-list'}]})
+    await rejected
+    expect(testState.principal?.applicationId).toBe('APP-B')
+    expect(router.currentRoute.value.path).toBe('/apps/APP-B/dashboard')
+    expect(dynamic.getApplicationNavTree()?.projectId).toBe('APP-B')
+  })
+
+  it('discards a denial belonging to an earlier session for the same application', async () => {
+    const {router, dynamic, setLoadNavigation, setScopeKey} = await createGuardRouter(false, createMemoryHistory(), {formalRefreshRecovery: true})
+    await router.push('/apps/APP-A/dashboard')
+    const original = dynamic.getSystemPageInstance(router.currentRoute.value)
+    if (!original) throw Error('缺少原系统页实例')
+    const pending = deferred<RuntimeNavigation>()
+    const load = vi.fn(() => pending.promise)
+    setLoadNavigation(load)
+    const denial = Object.assign(Error('旧会话的正式导航拒绝'), {deniedNavigationProjectId: 'APP-A'})
+    const refresh = expect(dynamic.refreshRoutes()).rejects.toBe(denial)
+    setScopeKey('another-session')
+    pending.reject(denial)
+    await refresh
+    expect(enterLowcodeApplicationCatalog).not.toHaveBeenCalled()
+    expect(dynamic.getSystemPageInstanceById(original.instanceId)).toBeUndefined()
+    expect(load).toHaveBeenCalledOnce()
+  })
+
+  it.each(['temporary failure', 'different application denial', 'late denial'] as const)(
+    'does not enter the directory for a %s', async mode => {
+      const {router, dynamic, setLoadNavigation} = await createGuardRouter(false, createMemoryHistory(), {formalRefreshRecovery: true})
+      await router.push('/apps/APP-A/dashboard')
+      const original = dynamic.getSystemPageInstance(router.currentRoute.value)
+      const pending = deferred<RuntimeNavigation>()
+      const failure = Object.assign(Error('正式导航读取出错'), mode === 'temporary failure' ? {} :
+        {deniedNavigationProjectId: mode === 'different application denial' ? 'APP-B' : 'APP-A'})
+      setLoadNavigation(() => testState.principal?.applicationId === 'APP-B' ? Promise.resolve(navigationFor('APP-B')) : pending.promise)
+      const checked = expect(dynamic.refreshRoutes()).rejects.toBe(failure)
+      if (mode === 'late denial') await router.push('/apps/APP-B/dashboard')
+      pending.reject(failure)
+      await checked
+      const projectId = mode === 'late denial' ? 'APP-B' : 'APP-A'
+      expect(testState.principal?.applicationId).toBe(projectId)
+      expect(router.currentRoute.value.path).toBe(`/apps/${projectId}/dashboard`)
+      expect(dynamic.getApplicationNavTree()?.projectId).toBe(projectId)
+      if (mode !== 'late denial') expect(dynamic.getSystemPageInstance(router.currentRoute.value)?.instanceId).toBe(original?.instanceId)
+    },
+  )
+
   it.each(['leaf', 'root'])('preserves back and forward entries on a cross-app %s push', async target => {
     const { router, dynamic, errors } = await createGuardRouter(false, createBrowserHistoryFixture())
     const source = '/apps/APP-A/dashboard?tab=original#source'

@@ -63,6 +63,7 @@ import { readLowcodePageFiles } from './platform-adapters/page-delivery/runtime-
 import { resolveLowcodePageNavigationReceipt, readLowcodeRuntimeNavigation } from './platform-adapters/application-access/lowcode-navigation'
 import { lowcodePlatformNavigation } from './platform-adapters/application-access/system-navigation'
 import {
+  APPLICATION_CATALOG_PROJECT_ID,
   PLATFORM_PATH_PREFIX,
   parseApplicationPathScope,
   stripApplicationPath,
@@ -305,7 +306,7 @@ async function startApp() {
     const publicPaths = getPublicPaths()
     startupLogger.info(`✅ componentMap: ${Object.keys(componentMap).length} 个组件, preAuthNav: ${preAuthNavTree.items.length} 个节点, publicPaths: ${publicPaths.size} 个`)
 
-    let navigationGuardInstalled = false
+    let installedNavigationGuard: ProjectNavigationGuard | undefined
 
     // 6. 启动 SPARK 应用
     startupLogger.info('🚀 启动 SPARK 应用...')
@@ -341,7 +342,13 @@ async function startApp() {
         loadScenario: loadLowcodeRuntimeScenario,
         componentMap,
         systemPageIdentityCompanions: getSystemPageIdentityCompanions(),
-        isAuthenticated: () => navigationGuardInstalled && hasLowcodeSession(),
+        isAuthenticated: () => installedNavigationGuard !== undefined && hasLowcodeSession(),
+        readNavigationScope: () => {
+          const active = lowcodeApi.application.get()
+          return {projectId: active?.application.id ?? APPLICATION_CATALOG_PROJECT_ID,
+            scopeKey: JSON.stringify([lowcodeApi.readAuthenticatedRequestScope().token, lowcodeApi.application.revision, active?.navigationRootId])}
+        },
+        captureDeniedNavigationRecovery: () => installedNavigationGuard?.captureDeniedApplicationRecovery(),
         applicationPathPrefix: '/apps/:projectId',
         preAuthNavTree,
         // 导航树作为路由唯一来源 — DynamicRouter 从导航树派生路由
@@ -392,7 +399,7 @@ async function startApp() {
         router.beforeEach((to, from) => navigationGuard.resolve(to, from))
         router.beforeResolve((to) => navigationGuard.commit(to))
 
-        navigationGuardInstalled = true
+        installedNavigationGuard = navigationGuard
 
         startupLogger.info('✅ 应用准备挂载')
 

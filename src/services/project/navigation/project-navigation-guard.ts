@@ -11,7 +11,7 @@ import {
   stripApplicationPath,
 } from '@/platform-adapters/application-access/application-scope'
 
-type NavigationRouter = Pick<Router, 'resolve' | 'options' | 'push' | 'replace'>
+type NavigationRouter = Pick<Router, 'resolve' | 'options' | 'push' | 'replace' | 'currentRoute'>
 
 type ProjectNavigationGuardOptions = {
   /** 在当前路由注册表解析恢复目标，确认其仍有实际匹配记录。 */
@@ -33,12 +33,16 @@ type NavigationIntent = {
   assertCurrent: () => void
 }
 
+type ProjectSelectionIntent = Readonly<{signal?: AbortSignal; assertCurrent(): void}>
+
 const catalogHome = buildApplicationPath({ projectId: APPLICATION_CATALOG_PROJECT_ID }, '/app-list')
 
 export class ProjectNavigationGuard {
   private activeNavigation: AbortController | null = null
   private activeResolves = 0
   private submissionInstalled = false
+  private routeSubmission = 0
+  private readonly deniedApplicationRoutes = new WeakSet<RouteLocationNormalized>()
   private readonly prepared = new WeakMap<RouteLocationNormalized, NavigationLocation & { isCurrent: () => boolean }>()
 
   public constructor(private readonly options: ProjectNavigationGuardOptions) {}
@@ -54,6 +58,7 @@ export class ProjectNavigationGuard {
     const originalPush = router.push.bind(router)
     const originalReplace = router.replace.bind(router)
     const submit = (to: RouteLocationRaw, original: NavigationRouter['push']): ReturnType<NavigationRouter['push']> => {
+      this.routeSubmission += 1
       if (this.activeResolves > 0) {
         const resolved = router.resolve(to)
         if (resolved.fullPath === router.options.history.location) {
@@ -65,6 +70,47 @@ export class ProjectNavigationGuard {
     }
     router.push = (to) => submit(to, originalPush)
     router.replace = (to) => submit(to, originalReplace)
+  }
+
+  /** 当前应用的正式菜单拒绝只恢复原浏览器条目，后续导航拥有控制权。 */
+  public captureDeniedApplicationRecovery(): (projectId: string) => Promise<void> {
+    const {router} = this.options
+    const source = router.currentRoute.value
+    const authenticationIsCurrent = lowcodeApi.platform.captureAuthenticationScope()
+    const submission = this.routeSubmission
+    const previousNavigation = this.activeNavigation
+    const idle = this.activeResolves === 0 && router.options.history.location === source.fullPath
+    const isCurrent = () => idle && authenticationIsCurrent() && this.routeSubmission === submission
+      && this.activeResolves === 0 && this.activeNavigation === previousNavigation
+      && router.currentRoute.value === source && router.options.history.location === source.fullPath
+    return async projectId => {
+      if (!authenticationIsCurrent() || router.currentRoute.value !== source || projectId === APPLICATION_CATALOG_PROJECT_ID
+        || parseApplicationPathScope(source.path)?.projectId !== projectId || readLowcodePrincipal()?.applicationId !== projectId) return
+      this.deniedApplicationRoutes.add(source)
+      if (!isCurrent()) return
+      const dynamic = getDynamicRouter()
+      if (!dynamic) throw new Error('缺少企业应用目录的动态路由宿主')
+      try {
+        const assertCatalog = await this.restoreProject(APPLICATION_CATALOG_PROJECT_ID, dynamic, {assertCurrent() {
+          if (!isCurrent()) throw new Error('企业应用目录恢复已失效')
+        }})
+        assertCatalog()
+        if (!this.isManagedLocation(catalogHome, dynamic)) throw new Error('企业应用目录入口未登记')
+      } catch (cause) {
+        if (isCurrent()) throw cause
+        return
+      }
+      const expectedSubmission = this.routeSubmission + (this.submissionInstalled ? 1 : 0)
+      const stillRecovering = () => authenticationIsCurrent() && this.routeSubmission === expectedSubmission
+      try {
+        const failure = await router.replace(catalogHome)
+        if (stillRecovering() && (failure || router.currentRoute.value.path !== catalogHome)) {
+          throw failure ?? new Error('企业应用目录未完成导航')
+        }
+      } catch (cause) {
+        if (stillRecovering()) throw cause
+      }
+    }
   }
 
   /** Runs only after Vue Router has checked that earlier navigation steps were not superseded. */
@@ -148,7 +194,7 @@ export class ProjectNavigationGuard {
     return { path: home.path, query: { ...to.query, ...home.query }, hash: home.hash || to.hash }
   }
 
-  private chooseProject(projectId: string, dynamic: DynamicRouter, intent: NavigationIntent) {
+  private chooseProject(projectId: string, dynamic: DynamicRouter, intent: ProjectSelectionIntent) {
     const beforeCommit = (): void => {
       intent.assertCurrent()
       dynamic.assertPageRuntimesClean()
@@ -207,7 +253,7 @@ export class ProjectNavigationGuard {
       }
       assertTargetCurrent?.()
       const failures = [cause]
-      if (sourceProject !== undefined && from.matched.length > 0) {
+      if (sourceProject !== undefined && from.matched.length > 0 && !this.deniedApplicationRoutes.has(from)) {
         try {
           const assertCurrent = await this.restoreProject(sourceProject, dynamic, intent)
           const source = this.options.router.resolve(from.fullPath)
@@ -235,7 +281,7 @@ export class ProjectNavigationGuard {
     }
   }
 
-  private async restoreProject(projectId: string, dynamic: DynamicRouter, intent: NavigationIntent): Promise<() => void> {
+  private async restoreProject(projectId: string, dynamic: DynamicRouter, intent: ProjectSelectionIntent): Promise<() => void> {
     const receipt = await this.chooseProject(projectId, dynamic, intent)
     const assertCurrent = (): void => {
       intent.assertCurrent()

@@ -1,0 +1,39 @@
+{
+  "scenarioId": "8F8C222102EBB180E00BCF3ABCC9CECC",
+  "tables": {
+    "pt_depRank": {
+      "modelBinding": {"modelId": "1e0ed593-bc76-4e04-a2c1-08b85e034032", "modelName": "pt_depRank"},
+      "views": {"default": {
+        "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false,
+        "sortExpression": [{"field": "ordIdx", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
+        "queryConfig": {"allPages": true, "fields": ["rowid", "val", "txt", "ordIdx"]}
+      }}
+    },
+    "ISExclusiveJob": {
+      "modelBinding": {"modelId": "3d419876-6a7a-43d7-8426-812b3ed96d97", "modelName": "ISExclusiveJob"},
+      "views": {"default": {
+        "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false,
+        "sortExpression": [{"field": "ordIdx", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
+        "queryConfig": {"allPages": true, "fields": ["rowid", "val", "txt", "ordIdx"]}
+      }}
+    },
+    "Base_JobInfo": {
+      "modelBinding": {"modelId": "e9903c3e-a90a-45ec-89ed-433d912d0628", "modelName": "Base_JobInfo"},
+      "views": {
+        "default": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 20,
+          "scopeFilter": {"field": "DepLevelCode", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentLevelCode"}},
+          "sortExpression": [{"field": "JobName", "direction": "asc"}, {"field": "ID", "direction": "asc"}],
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["ID", "JobCode", "JobName", "JobType", "DepName", "DepLevelCode"]}
+        },
+        "byId": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 2,
+          "scopeFilter": {"field": "ID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "jobRecordId"}},
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["ID", "JobCode", "JobName", "JobType", "DepName", "DepLevelCode", "JobDuty", "JobQualifications"]}
+        }
+      }
+    }
+  },
+  "resourceRelations": [],
+  "viewCascades": []
+}

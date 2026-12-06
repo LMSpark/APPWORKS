@@ -9,6 +9,7 @@ import type { RuntimeNavigation, RuntimeNavigationItem, RuntimePageNavigationRec
 import { NativePageRuntimeSession, SYSTEM_PAGE_NAVIGATION_ID_QUERY } from '@spark-appworks/spark-app'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { parseQuery } from 'vue-router'
+import { matchesLegacyVueTarget } from '@/registries/vue-page-registry'
 import { buildConfigPageNavigationPath } from '@/platform-adapters/application-access/application-scope'
 import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
 import { parsePageToolPublicationManifest } from '@/platform-adapters/page-delivery/page-tool-publication'
@@ -338,24 +339,12 @@ function buildRuntimeNavigationItem(
   }
 }
 
-function firstRuntimePage(items: readonly RuntimeNavigationItem[]): RuntimeNavigationItem | undefined {
+function* runtimePages(items: readonly RuntimeNavigationItem[]): Iterable<RuntimeNavigationItem> {
   for (const item of items) {
     if (item.disabled) continue
-    if ((item.itemKind === 'page' || item.itemKind === 'system-page') && item.path !== undefined) {
-      return item
-    }
-    const child = firstRuntimePage(item.children ?? [])
-    if (child !== undefined) return child
+    if ((item.itemKind === 'page' || item.itemKind === 'system-page') && item.path !== undefined) yield item
+    yield* runtimePages(item.children ?? [])
   }
-  return undefined
-}
-
-/** 无业务页的应用落到“应用设计”的首项（项目蓝图），保留其导航身份。 */
-function runtimeLanding(
-  businessItems: readonly RuntimeNavigationItem[],
-  navigationItems: readonly RuntimeNavigationItem[],
-): RuntimeNavigationItem | undefined {
-  return firstRuntimePage(businessItems) ?? firstRuntimePage(applicationDesignItems(navigationItems))
 }
 
 function systemPageLandingPath(item: RuntimeNavigationItem): string {
@@ -373,6 +362,16 @@ function systemPageLandingPath(item: RuntimeNavigationItem): string {
   return `${routeTarget}${separator}${encodeURIComponent(SYSTEM_PAGE_NAVIGATION_ID_QUERY)}=${encodeURIComponent(item.id)}${hash}`
 }
 
+type BusinessHomeCandidate = Readonly<{nodeId: string; path: string}>
+const businessHomeNodes = new WeakMap<RuntimeNavigation, readonly RuntimeNavigationItem[]>()
+
+/** 同一份正式导航给应用落点和工作台提供当前登录人可打开的业务入口。 */
+export function* readLowcodeBusinessHomeCandidates(navigation: RuntimeNavigation): Iterable<BusinessHomeCandidate> {
+  for (const item of businessHomeNodes.get(navigation) ?? []) {
+    yield {nodeId: item.id, path: systemPageLandingPath(item)}
+  }
+}
+
 /** 将 lowcode 记录和后端授权证据直接装配为应用壳唯一运行导航合同。 */
 export function assembleLowcodeRuntimeNavigation(
   input: LowcodeRuntimeNavigationAssemblyInput,
@@ -383,9 +382,14 @@ export function assembleLowcodeRuntimeNavigation(
     const grant = authorizationById.get(record.nodeId)
     if (!record.navigation?.publishInMenu || !grant) return false
     const target = record.navigation.target
-    if (!target?.startsWith('cfg:')) return true
     const scenarioId = record.dataSpace?.scenarioId
-    return scenarioId ? matchesConfigPageGrant(grant, target, scenarioId) : false
+    const legacy = matchesLegacyVueTarget({target, projectId: record.projectId, nodeId: record.nodeId, scenarioId})
+    if (legacy !== undefined) {
+      return legacy && record.projectId === input.projectId
+        && grant.targetKind === 'vue' && grant.target === target && grant.formKey === scenarioId
+    }
+    if (!target?.startsWith('cfg:')) return true
+    return scenarioId !== undefined && matchesConfigPageGrant(grant, target, scenarioId)
   })
   const candidateIds = new Set(candidates.map(record => record.nodeId))
   const childrenByParent = new Map<string, ProjectModel.ProjectBlueprintRecord[]>()
@@ -406,11 +410,10 @@ function applicationNavigation(
   businessChildren: readonly RuntimeNavigationItem[],
 ): RuntimeNavigation {
   const navigationItems = withApplicationDesign(businessChildren)
-  const landingItem = runtimeLanding(businessChildren, navigationItems)
-  const homePath = landingItem?.itemKind === 'system-page'
-    ? systemPageLandingPath(landingItem)
-    : landingItem?.path
-  return {
+  const candidates = Array.from(runtimePages(businessChildren))
+  const [home] = candidates.length === 0 ? runtimePages(applicationDesignItems(navigationItems)) : candidates
+  const homePath = home && systemPageLandingPath(home)
+  const navigation: RuntimeNavigation = {
     id: input.navigationRootId,
     projectId: input.projectId,
     title: input.applicationName,
@@ -418,6 +421,8 @@ function applicationNavigation(
     ...(homePath === undefined ? {} : { homePath }),
     items: navigationItems,
   }
+  businessHomeNodes.set(navigation, candidates)
+  return navigation
 }
 
 export async function readLowcodeRuntimeNavigation(projectId?: string): Promise<RuntimeNavigation> {

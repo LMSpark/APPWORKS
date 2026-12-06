@@ -11,7 +11,7 @@
  * Vite component loaders and exposes the derived route/navigation helpers.
  */
 import { defineAsyncComponent, defineComponent, h, type Component } from 'vue'
-import type { RuntimeNavigation } from '@spark-appworks/spark-app'
+import { normalizeNavRuntimePath, type RuntimeNavigation } from '@spark-appworks/spark-app'
 import vuePagesDocument from '../../config/navigation/vue-pages.json'
 import PageLoadError from '../components/page-loading/PageLoadError.vue'
 
@@ -45,6 +45,8 @@ type VuePageConfigEntry = Readonly<{
   dataSpaceId?: string
   /** 菜单项导航身份；省略时与 dataSpaceId 相同。 */
   navigationId?: string
+  /** 只兼容原应用、节点和场景的旧地址。须隐藏登记，仍由个人正式导航授予入口。 */
+  legacyProjectId?: string
   /** 伴随页借用身份的宿主页面路径；伴随页本身必须 hidden。 */
   identityHost?: string
 }>
@@ -63,10 +65,12 @@ type VuePageEntry = Readonly<Omit<VuePageConfigEntry, 'path'> & {
 }>
 
 /** 页面元数据（不含组件引用），供菜单生成消费。 */
-export type VuePageOption = Readonly<Omit<VuePageConfigEntry, 'source' | 'identityHost'> & { source: string }>
+export type VuePageOption = Readonly<Omit<VuePageConfigEntry, 'source' | 'identityHost' | 'legacyProjectId'> & { source: string }>
 
 const vuePageModules = import.meta.glob<{ default: Component }>('../views/**/*.vue')
 const vuePagesConfig = parseVuePagesConfig(vuePagesDocument)
+const legacyPagesByPath = new Map(vuePagesConfig.pages.filter(page => page.legacyProjectId !== undefined)
+  .map(page => [page.path.toLowerCase(), page]))
 
 /**
  * 路径 -> Vue 组件页面注册表。
@@ -83,6 +87,18 @@ export function getVuePageEntry(path: string): VuePageEntry | undefined {
 
 export function hasVuePage(path: string): boolean {
   return getVuePageEntry(path) !== undefined
+}
+
+/** 识别路由可到达的旧地址变体，只有保留的原值与原应用身份精确一致才接纳。 */
+export function matchesLegacyVueTarget(input: Readonly<{target: unknown; projectId: unknown; nodeId: unknown; scenarioId: unknown}>): boolean | undefined {
+  if (typeof input.target !== 'string') return undefined
+  const target = input.target.trim()
+  if (target.startsWith('//')) return undefined
+  const path = normalizeNavRuntimePath(target.replace(/^vue:/, '').replace(/^\/+/, '/').split(/[?#]/, 1)[0] ?? '')
+  const page = legacyPagesByPath.get(path.toLowerCase())
+  if (!page) return undefined
+  return input.target === `vue:${page.path}` && input.projectId === page.legacyProjectId
+    && input.nodeId === page.navigationId && input.scenarioId === page.dataSpaceId
 }
 
 /**
@@ -231,11 +247,16 @@ function parseVuePage(value: unknown, path: string): VuePageConfigEntry {
   const order = optionalInteger(page, 'order', path)
   const dataSpaceId = optionalTrimmedString(page, 'dataSpaceId', path)
   const navigationId = optionalTrimmedString(page, 'navigationId', path)
+  const legacyProjectId = optionalTrimmedString(page, 'legacyProjectId', path)
   const identityHost = optionalTrimmedString(page, 'identityHost', path)
   const icon = optionalString(page, 'icon', path)
   const description = optionalString(page, 'description', path)
   if (identityHost !== undefined && hidden !== true) throw new Error(`${path}.identityHost requires hidden: true.`)
   if (navigationId !== undefined && dataSpaceId === undefined) throw new Error(`${path}.navigationId requires dataSpaceId.`)
+  if (legacyProjectId !== undefined && (!/^[A-F0-9]{32}$/.test(legacyProjectId) || scope !== 'app' || hidden !== true
+    || !navigationId || !dataSpaceId || identityHost !== undefined)) {
+    throw new Error(`${path}.legacyProjectId requires a hidden app page with its original navigation and data space.`)
+  }
   return {
     path: routePath,
     title: requiredString(page, 'title', path),
@@ -248,6 +269,7 @@ function parseVuePage(value: unknown, path: string): VuePageConfigEntry {
     ...(order === undefined ? {} : { order }),
     ...(dataSpaceId === undefined ? {} : { dataSpaceId }),
     ...(navigationId === undefined ? {} : { navigationId }),
+    ...(legacyProjectId === undefined ? {} : { legacyProjectId }),
     ...(identityHost === undefined ? {} : { identityHost }),
   }
 }

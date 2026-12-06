@@ -1,0 +1,90 @@
+{
+  "scenarioId": "DE97A27F48FE1F590179B5056B8E4673",
+  "tables": {
+    "Base_DepartInfo": {
+      "modelBinding": {"modelId": "06b8ecc4-7840-4577-90b4-3e9ebeeb42a7", "modelName": "Base_DepartInfo"},
+      "views": {
+        "default": {
+          "autoLoad": false,
+          "autoCurrentFirst": false,
+          "autoSelectFirst": false,
+          "page": 1,
+          "pageSize": 20,
+          "sortExpression": [{"field": "DepName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName"]}
+        },
+        "byId": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 2,
+          "scopeFilter": {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "masterRecordId"}},
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "Prowid", "DepLevelCode"]}
+        },
+        "byParentCode": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 2,
+          "scopeFilter": {"field": "DepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "parentCode"}},
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName"]}
+        },
+        "byRosterCode": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 2,
+          "scopeFilter": {"field": "DepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentCode"}},
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName"]}
+        },
+        "byPositionCode": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 2,
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "DepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentCode"}},
+            {"field": "lingma_sys_is_delete", "operator": "is-not-null"},
+            {"field": "lingma_sys_is_delete", "operator": "ne", "value": 1}
+          ]},
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepLevelCode"]}
+        }
+      }
+    },
+    "Base_JobInfo": {
+      "modelBinding": {"modelId": "c66caaea-3d9a-487c-bb79-4ae12acff66c", "modelName": "Base_JobInfo"},
+      "views": {
+        "default": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 20,
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "DepLevelCode", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentLevelCode"}},
+            {"logic": "or", "filters": [
+              {"field": "Depid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentCode"}},
+              {"field": "Depid", "operator": "is-null"},
+              {"field": "Depid", "operator": "eq", "value": ""}
+            ]},
+            {"field": "lingma_sys_is_delete", "operator": "is-not-null"},
+            {"field": "lingma_sys_is_delete", "operator": "ne", "value": 1}
+          ]},
+          "sortExpression": [{"field": "JobName", "direction": "asc"}, {"field": "ID", "direction": "asc"}],
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["ID", "JobCode", "JobName", "DepLevelCode", "Depid"]}
+        }
+      }
+    },
+    "Base_User_DJ": {
+      "modelBinding": {"modelId": "15a3f159-10be-4afa-baeb-10b1a0e2c100", "modelName": "Base_User_DJ"},
+      "views": {
+        "default": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 20,
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "DepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentCode"}},
+            {"field": "DepName", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentName"}},
+            {"logic": "or", "filters": [
+              {"field": "lingma_sys_is_delete", "operator": "eq", "value": 0},
+              {"field": "lingma_sys_is_delete", "operator": "is-null"}
+            ]}
+          ]},
+          "sortExpression": [{"field": "JobName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "UserName", "JobName"]}
+        },
+        "byPersonnelNumber": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 20,
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "UserID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "personnelNumber"}},
+            {"field": "lingma_sys_is_delete", "operator": "eq", "value": 0}
+          ]},
+          "sortExpression": [{"field": "DepName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "UserID", "DepName", "JobName"]}
+        }
+      }
+    }
+  }
+}

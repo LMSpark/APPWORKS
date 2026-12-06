@@ -1,0 +1,32 @@
+{
+  "scenarioId": "4119F3A7046AA680AF67BBF02094EDE8",
+  "tables": {
+    "Base_UserInfo": {
+      "modelBinding": {"modelId": "c20bb77f-7166-4c20-b3f1-3608700a4874", "modelName": "Base_UserInfo"},
+      "views": {
+        "default": {
+          "autoLoad": false,
+          "autoCurrentFirst": false,
+          "autoSelectFirst": false,
+          "page": 1,
+          "pageSize": 20,
+          "sortExpression": [{"field": "UserName", "direction": "asc"}, {"field": "ID", "direction": "asc"}],
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["ID", "rowid", "UserName"]}
+        },
+        "byId": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 2,
+          "scopeFilter": {"field": "ID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "masterRecordId"}},
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["ID", "rowid", "UserName"]}
+        },
+        "byAssignmentNumber": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 2,
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "personnelNumber"}},
+            {"field": "lingma_sys_is_delete", "operator": "eq", "value": 0}
+          ]},
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["ID", "rowid"]}
+        }
+      }
+    }
+  }
+}

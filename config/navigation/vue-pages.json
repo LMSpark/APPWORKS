@@ -527,6 +527,46 @@
       "scope": "app",
       "source": "src/views/features/workflow/flow-workbench/ui/flow-workbench-todo-mobile.vue",
       "hidden": true
+    },
+    {
+      "path": "/workbench",
+      "title": "人力资源工作台",
+      "scope": "app",
+      "source": "src/views/features/organization/master-directory/ui/hr-workbench-page.vue",
+      "hidden": true,
+      "legacyProjectId": "902A722C766EEBC5ED3DE4CBE3924645",
+      "navigationId": "C483ACB02155BC59BD621C1DEF767E28",
+      "dataSpaceId": "C483ACB02155BC59BD621C1DEF767E28"
+    },
+    {
+      "path": "/depmangement",
+      "title": "部门管理",
+      "scope": "app",
+      "source": "src/views/features/organization/master-directory/ui/department-master-page.vue",
+      "hidden": true,
+      "legacyProjectId": "902A722C766EEBC5ED3DE4CBE3924645",
+      "navigationId": "DE97A27F48FE1F590179B5056B8E4673",
+      "dataSpaceId": "DE97A27F48FE1F590179B5056B8E4673"
+    },
+    {
+      "path": "/jobmangement",
+      "title": "岗位管理",
+      "scope": "app",
+      "source": "src/views/features/organization/job-management/ui/hr-job-master-page.vue",
+      "hidden": true,
+      "legacyProjectId": "902A722C766EEBC5ED3DE4CBE3924645",
+      "navigationId": "8F8C222102EBB180E00BCF3ABCC9CECC",
+      "dataSpaceId": "8F8C222102EBB180E00BCF3ABCC9CECC"
+    },
+    {
+      "path": "/usermangement",
+      "title": "人员管理",
+      "scope": "app",
+      "source": "src/views/features/organization/master-directory/ui/personnel-master-page.vue",
+      "hidden": true,
+      "legacyProjectId": "902A722C766EEBC5ED3DE4CBE3924645",
+      "navigationId": "4119F3A7046AA680AF67BBF02094EDE8",
+      "dataSpaceId": "4119F3A7046AA680AF67BBF02094EDE8"
     }
   ]
 }

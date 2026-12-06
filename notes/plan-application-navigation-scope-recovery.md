@@ -85,3 +85,10 @@
 启动隔离反例已验证目标选择失败和首次导航失败。两例仍显示目标地址，仅能打开启动错误页。选择失败时实际执行域仍为来源应用。首次导航失败时实际执行域已切到目标。两例均未读取目录。接续候选以公开树初次注册路由，安装正常守卫后用浏览器原地址发起首次导航。仅初始状态没有已提交应用导航时，目标选择失败也允许装配正式无应用目录。目录有已登记页面才提交；失败到目录时保留初始 `redirectedFrom` 与原错误。合法直链按原 `path/query/hash` 装配；登录后按现有入口处理恢复。 [启动反例](archive/ledger/ledger-history-part-01.md#application-navigation-entry-ownership-20261125)
 
 `main.ts` 删除守卫前的应用预选择和手动改历史路径，保留真实应用和公开页的运行装配。`DynamicRouter` 对尚未导航的合成 `START_LOCATION` 跳过当前页重匹配，对已正常提交的页面保留迟注册重匹配。`ProjectNavigationGuard` 仅在首次启动且没有已装配应用时处理前置选择失败，目录读取失败则保留错误。启动接线已随 `0a02ae27a` 进入远端，后续浏览器历史修订随 `736f6dcce` 进入远端。原轮次的真实启动器隔离五项及联合根门禁已通过。本轮复验应用选择、原路由及动态登记的三套共 77 项通过。部署版仍须按唯一台账验证正式导航、执行域和独立重开。失败后的原地址保留在本次路由重定向中。未登录先走公开入口，登录沿企业落地合同。 [回归证据](archive/ledger/ledger-history-part-01.md#application-navigation-entry-ownership-20261125)
+
+### 2026-12-06 应用切换的实际浏览器复验
+
+状态 `verified`（定版前端连接实服）。检验提交 `bdaf4dd8b4dd73f7bdace6b128ce09d41310c10e` 已包含同址重进修订 `df9200866` 和后续默认首页提交握手。领码科技 `wangtao` 通过正式登录打开元数据管理「服务器管理」，切向 SmartBid 已发布配置页。
+
+- 三套定向回归 193 项通过，包括尚未完成应用选择时的重进和第三个意图优先。浏览器七项通过，包括原生直链、空闲同址、在途 `push` 和 `replace`、正常跨应用、后退和前进重建已发布页面。延迟由烟测代理控制，在 SmartBid 已当选且网关已返回正式菜单时，暂缓向浏览器交付该响应。两次同址重进均保留元数据管理原地址、查询串、片段和浏览器位置，实际请求域恢复到元数据管理，原生页面重新出现，旧路由被中止。正常切换后可独立前进重开配置页，发布三文件与正式清单摘要相符。 [定向回归](../artifacts/.responsibility-layout-implementation/f-dataset-publication-proof-release/cross-project-history-combined.log) [浏览器证据](../artifacts/.responsibility-layout-implementation/f-dataset-publication-proof-release/cross-project-history-20261206084107583.json)
+- 本批复用已推送的代码和生产构建，实服业务明细读取和写入为零。验证覆盖本地定版前端与实服网关，独立部署站点的构建对应关系仍待发布方证明。

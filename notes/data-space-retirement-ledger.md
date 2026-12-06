@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**AW-01 · 跨应用切换和浏览器历史已用定版构建接实服复验。** 领码科技从元数据管理原生页切到 SmartBid 发布页，目标菜单在途时同址重进两种调用均恢复原请求域并保留原历史条目。正常切换、后退和前进的独立页面重建通过，合计七项浏览器烟测和 193 项回归。代码基线 `bdaf4dd8b4dd73f7bdace6b128ce09d41310c10e`，实服业务零读写。独立部署站点仍待核对应构建。 [本批记录](plan-application-navigation-scope-recovery.md#2026-12-06-应用切换的实际浏览器复验)
+
 ### 接手就按这三条执行
 
 1. **AW-03 JSON／Excel 新增确认后目录回读 · 已推送，待实服。** 远端 `origin/main` 已普通快进到 `745971842bda15c8c14a4fd01330ef5f499b4968`，父提交 `a18916b8`，树 `20da49bb957bce75d577b58f1d22589961317f02` 只含这五个文件，blob 与已验树 `24b63ca05c733a0a383796e69bb4551bf4dc683c` 相同。本地 `main` 仍是 `585d35ed`，领先 40、落后 40。原根门禁、6 套 195 项、全量 782 套 13,403 项及生产构建对应同字节候选，本轮未重跑。实服另需明确授权。场景历史保存仍待确认两路入口和公共接点范围。 [本轮证据与实服出口](archive/ledger/ledger-history-part-01.md#aw03-confirmed-directory-read-20261130) [场景历史范围](#aw03-scenario-history-decision-evidence)
@@ -64,7 +66,7 @@
 | AW-08 · 第 16 包已显示的节点授权失效，待确认保存范围 | 原节点被移除或由同键新查询替换时，授权面板仍消费旧结果。面板保存和整页保存均可在请求准备后派发旧授权。 | 审定审批设计宿主、面板、整页保存和正式保存 owner 的同一次原节点证明。首次派发前失效须零传输、保留草稿，已派发的原提交只核原回执。 [两入口隔离证据](archive/ledger/ledger-history-part-02.md#aw08-approval-node-auth-after-acceptance-20261130) |
 | AW-03 · 第 20 包工具及场景原快照恢复，隔离修订通过，日志合同待审 | 工具快照回执丢失后，工作稿变化会阻断原核验。当前草稿未保存或 Plan 读取失败也会阻断原场景快照核验。 | 审定发布日志的逐文件原摘要及原工作台恢复入口。工作稿变化时本次动作只读核验原快照，另一次明确发布才处理新稿。定版复验旧日志、缺失及异字节、独立重开与零重发。 [发布恢复证据](archive/ledger/ledger-history-part-01.md#aw03-publication-snapshot-recovery-after-work-change-20261130) |
 | 独立候选 · AW-01 共享消息流与 Agent 原连接归属，待范围放行 | 平台会话、共享 SSE、通知及设计宿主按原证明接纳。原流结束时 Agent 保留可归属的启动回执，替代流同键事件不执行。工具回传等待本次握手。 | 确认会话观察、通知、共享桥接、Agent 和设计宿主范围后成组接入。远端定版时排除 AW-05 Plan v2 预检差异，再验应用壳、项目策划、页面设计、SmartBid 实服派发和原键核验。 [Agent 和 SmartBid 合版对照](archive/ledger/ledger-history-part-01.md#aw01-sse-agent-original-connection-20261130) [原归属证据](archive/ledger/ledger-history-part-01.md#aw01-realtime-lifetime-candidate) |
-| AW-01 · 重新进入当前地址打断跨应用切换，导航提交范围待审 | Vue Router 同地址重复提交改写待处理目标并跳过入口守卫。旧切换的应用选择和导航装配继续结算，可能留下 APP-A 地址及 APP-B 请求域。 | 审定路由提交入口和已有守卫的唯一意图交接。验证原地址、请求域、授权导航、独立实例、历史条目及更新的第三个目标。 [实际会话与两种对照](archive/ledger/ledger-history-part-01.md#aw01-repeat-current-route-during-switch-20261130) |
+| AW-01 · 跨应用切换中的同址重进，已推送并复验 | 同址 `push`、`replace` 在切换期间重入原守卫，保留原浏览器条目。无在途提交时保留原重复语义，独立回归覆盖第三个导航意图。 | 当前定版构建从正式元数据管理和 SmartBid 入口验证菜单在途、请求域恢复及前进后退。部署站点的版本对应关系继续列在独立验收。 [本批记录](plan-application-navigation-scope-recovery.md#2026-12-06-应用切换的实际浏览器复验) |
 
 同类保存复用一套反例：首派前撤回、明确拒绝、部分确认、丢回执、确认后回读失败、晚到草稿。每次只复验变动的合同与受影响的消费者。首次失效位置相同的入口，用同一 AW 编号归并。
 

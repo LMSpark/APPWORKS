@@ -1,7 +1,7 @@
 <!--
 @module app:views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog
 职责：维护企业登录策略与 ent_config 中的注册审核、密码规则、默认密码、验证码位数、默认应用及 Login Token。
-边界：标准字段的 valuePath 编辑原企业配置成员，保留已读取的未编辑成员。公共记录编辑提交，收到回执后独立回读本次提交字段。
+边界：标准字段的 valuePath 编辑原企业配置成员，保留已读取的未编辑成员。公共记录编辑提交，保存前后独立核验本次修改字段。
 -->
 <template>
   <RendererDialog :model-value="true" :data-view-key="dataViewKey" :title="title" :width="680" :append-to-body="true"
@@ -45,7 +45,7 @@ import * as Components from '@spark-appworks/spark-component'
 import type {DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {verifyEnterpriseDefaultCandidate} from '../model/enterprise-default-candidate'
-import {captureEnterpriseConfigSubmission, ENTERPRISE_CONFIG_FIELDS, readConfirmedEnterpriseConfig,
+import {assertEnterpriseConfigDraft, captureEnterpriseConfigSubmission, ENTERPRISE_CONFIG_FIELDS, verifyEnterpriseConfig,
   type EnterpriseConfigSubmission} from '../model/enterprise-config-readback'
 const {PAGE_RUNTIME, RendererDialog, RendererForm, RendererButton, RendererDivider, FieldText, FieldNumber, FieldSwitch, FieldSelect, FieldJson,
   useSparkComponent, useDataViewRecordEditing, consumeRequiredPageService} = Components
@@ -122,7 +122,7 @@ async function verifyReadback(): Promise<void> {
   try {
     if (!submitted) throw Error('缺少原提交字段的比较依据')
     const {enterpriseId} = submitted
-    await readConfirmedEnterpriseConfig(view, submitted, () => assertOriginalScope(enterpriseId))
+    await verifyEnterpriseConfig(view, submitted, {against: 'submitted', assertCurrent: () => assertOriginalScope(enterpriseId)})
     assertOriginalScope(enterpriseId)
     pageService.showMessage('配置保存成功', 'success')
     emit('close', 'saved')
@@ -145,26 +145,33 @@ async function submit(): Promise<void> {
     } catch (cause) {if (active) hint.value = cause instanceof Error ? cause.message : String(cause)}
     return
   }
-  if (!current.value || !row.value) return
-  const policy = row.value['loginPolicy']
+  const edited = row.value
+  if (!current.value || !edited) return
+  const policy = edited['loginPolicy']
   if (typeof policy !== 'string' || !policy.trim()) { hint.value = '请选择登录策略'; return }
   const min = member('pwd_min_length'), max = member('pwd_max_length')
   if (typeof min === 'number' && typeof max === 'number' && max <= min) { hint.value = '密码最大长度必须大于最小长度'; return }
   try {
-    assertOriginalScope(props.recordId)
+    const enterpriseId = props.recordId
+    assertOriginalScope(enterpriseId)
+    const submission = captureEnterpriseConfigSubmission(view, enterpriseId, {opening: originalRow, edited})
     const applicationId = changedDefaultApplication()
+    checking.value = true
     if (applicationId !== null) {
       const qualification = sparkConsume(PAGE_RUNTIME)?.resolveView(props.applicationCheckKey)
       if (!qualification) throw Error('入驻管理缺少原项目资格核验视图')
-      checking.value = true
-      await verifyEnterpriseDefaultCandidate(qualification, {enterpriseId: props.recordId, applicationId})
-      if (!active || !current.value) return
-      if (changedDefaultApplication() !== applicationId) throw Error('本次选定的默认项目已变化，请重新保存')
+      await verifyEnterpriseDefaultCandidate(qualification, {enterpriseId, applicationId})
     }
-    assertOriginalScope(props.recordId)
-    const edited = row.value
-    if (!edited) return
-    submitted = captureEnterpriseConfigSubmission(view, props.recordId, edited)
+    if (submission) {
+      const assertCurrent = () => {
+        assertOriginalScope(enterpriseId)
+        if (!current.value) throw Error('原企业配置编辑已失效，请重新打开')
+        assertEnterpriseConfigDraft(view, submission, row.value)
+      }
+      await verifyEnterpriseConfig(view, submission, {against: 'original', assertCurrent})
+      assertCurrent()
+    }
+    submitted = submission
     await save()
     if (receiptConfirmed.value) await verifyReadback()
   } catch (cause) {

@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**D／第 02、03 包 · 入驻管理保存前核对原企业配置。** 设置、清除默认项目及修改登录策略统一经原企业命名视图的查询 owner 无缓存回读本次修改字段。已观察到原列冲突或等待时草稿变化，保留原草稿并停止提交；已确认及未知提交仍使用原回执和独立回读。四条改前反例和定向 73 项已通过。领码科技实服只读核对相同企业原行和字段，保存冲突通过隔离比较输入模拟，实服写入为零。保存前核验至服务写入之间的并发控制继续依赖正式服务合同。 [本批烟测](../artifacts/.responsibility-layout-implementation/d-admission-config-origin-release/stage-log.md)
+
 **D／第 01、02 包 · 提交默认项目会话前复核原企业配置。** 登录保留原企业 DataView，到正式目录和导航根返回后再次按原企业键读取默认项目。变更、清除或回读失败时，按原导航恢复应用目录。异步核验晚于新导航时，原选择不能提交。 [本批验收](../artifacts/.responsibility-layout-implementation/d-default-tuple-before-activation-release/stage-log.md)
 
 **C／第 02、20 包 · 跨项目蓝图引用复用正式节点视图。** 引用目录按目标项目参数读取 savedProjectNodes，工作区仍持原认证执行域。查询完整才投影可读节点，保留隐藏伴随页，失效回包丢弃。原生入口、配置页和引用共用正式蓝图模型装配，场景加载职责移出运行宿主。 [本批验收](../artifacts/.responsibility-layout-implementation/c-blueprint-reference-saved-view-release/stage-log.md)

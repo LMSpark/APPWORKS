@@ -400,6 +400,73 @@ it.each([false, true])('can save other configuration or clear an original stoppe
   expect(backend.saves).toHaveLength(1)
 })
 
+it.each([false, true])('preserves a concurrent enterprise configuration change when setting or clearing the default project (clear=%s)', async clear => {
+  const {row, runtime, backend} = await mountEnterpriseWorkspace()
+  const record = backend.records['Base_Enterprise_Info']?.find(item => item['rowid'] === 'E-SECOND')
+  if (!record) throw Error('缺少乙企业配置记录')
+  if (clear) record['ent_config'] = '{"defaultApplicationId":"APP-SECOND"}'
+  await row.findAll('button').find(button => button.text() === '配置')?.trigger('click')
+  await flushPromises()
+  const view = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@currentEnterprise`)
+  if (!view) throw Error('缺少原企业配置视图')
+  if (clear) view.updateEditingMember('E-SECOND', {field: 'ent_config', path: ['defaultApplicationId'], value: undefined})
+  else await selectDefaultProject('乙企业应用')
+
+  const concurrent = clear ? '{"defaultApplicationId":"APP-SECOND","pwd_min_length":14}' : '{"pwd_min_length":14}'
+  record['ent_config'] = concurrent
+  await clickDialogAction('保存配置')
+
+  expect(backend.saves).toHaveLength(0)
+  expect(record['ent_config']).toBe(concurrent)
+  expect(view.hasEditingChanges('E-SECOND')).toBe(true)
+  expect(document.body.textContent).toContain('原企业配置已在其他操作中更新')
+})
+
+it('preserves a concurrent login policy change and ignores the unedited configuration field', async () => {
+  const {row, runtime, backend} = await mountEnterpriseWorkspace()
+  const record = backend.records['Base_Enterprise_Info']?.find(item => item['rowid'] === 'E-SECOND')
+  if (!record) throw Error('缺少乙企业配置记录')
+  backend.hiddenFieldsById['Base_Enterprise_Info'] = {'E-SECOND': ['ent_config']}
+  await row.findAll('button').find(button => button.text() === '配置')?.trigger('click')
+  await flushPromises()
+  const view = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@currentEnterprise`)
+  if (!view) throw Error('缺少原企业配置视图')
+  view.updateEditingValue('E-SECOND', 'loginPolicy', 'RESTRICTED')
+  record['loginPolicy'] = 'CLOSED'
+  await clickDialogAction('保存配置')
+
+  expect(backend.saves).toHaveLength(0)
+  expect(record['loginPolicy']).toBe('CLOSED')
+  expect(document.body.textContent).toContain('原企业配置已在其他操作中更新')
+  expect(backend.reads.filter(read => read.table === 'Base_Enterprise_Info').at(-1)?.data).toMatchObject({
+    Table: [{Fields: [{Name: 'rowid'}, {Name: 'loginPolicy'}], Filter: {
+      Field: 'rowid', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'E-SECOND'},
+    }}],
+  })
+})
+
+it('requires a fresh confirmation when the draft changes during the eligibility query', async () => {
+  const {row, runtime, backend} = await mountEnterpriseWorkspace()
+  await row.findAll('button').find(button => button.text() === '配置')?.trigger('click')
+  await flushPromises()
+  await selectDefaultProject('乙企业应用')
+  const view = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@currentEnterprise`)
+  if (!view) throw Error('缺少原企业配置视图')
+  backend.beforeDefinitionRead = async table => {
+    if (table === 'Base_AppSystemList') {
+      delete backend.beforeDefinitionRead
+      view.updateEditingMember('E-SECOND', {field: 'ent_config', path: ['pwd_min_length'], value: 14})
+    }
+  }
+  await clickDialogAction('保存配置')
+
+  expect(backend.saves).toHaveLength(0)
+  expect(document.body.textContent).toContain('本次提交的企业配置已变化')
+  await clickDialogAction('保存配置')
+  expect(backend.saves).toMatchObject([{table: 'Base_Enterprise_Info', changed: [{rowid: 'E-SECOND',
+    ent_config: '{"defaultApplicationId":"APP-SECOND","pwd_min_length":14}'}]}])
+})
+
 it('persists an explicit false and clears an existing numeric policy without filling inherited members', async () => {
   const {row, backend} = await mountEnterpriseWorkspace()
   const configure = row.findAll('button').find(item => item.text() === '配置')

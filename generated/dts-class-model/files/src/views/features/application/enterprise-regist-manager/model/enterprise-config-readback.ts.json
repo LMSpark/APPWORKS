@@ -7,7 +7,7 @@
     "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts",
     "packageName": "app",
     "modulePath": "views/features/application/enterprise-regist-manager/model/enterprise-config-readback",
-    "jsdoc": "@module app:views/features/application/enterprise-regist-manager/model/enterprise-config-readback\n职责：按原企业键回读已获确认的配置字段。\n边界：独立只读视图复用原查询 owner。比较依据仅随当前弹窗保留，不用于写入或显示。",
+    "jsdoc": "@module app:views/features/application/enterprise-regist-manager/model/enterprise-config-readback\n职责：在保存前后按原企业键核验本次实际修改的配置字段。\n边界：独立只读视图复用原查询 owner。比较依据仅随当前弹窗保留，不用于写入或显示。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "EnterpriseConfigSubmission"
@@ -38,14 +38,19 @@
               "field": {
                 "$ref": "#/$defs/ConfigField"
               },
-              "matches": {
+              "original": {
                 "type": "object",
-                "title": "(value: unknown) => boolean"
+                "title": "ConfigValueMatch"
+              },
+              "submitted": {
+                "type": "object",
+                "title": "ConfigValueMatch"
               }
             },
             "required": [
               "field",
-              "matches"
+              "original",
+              "submitted"
             ],
             "additionalProperties": false
           }
@@ -56,9 +61,31 @@
         "fields"
       ],
       "additionalProperties": false
+    },
+    "ConfigReadCheck": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "ConfigReadCheck",
+      "properties": {
+        "against": {
+          "enum": [
+            "original",
+            "submitted"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.assertCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertCurrent.return": true
+      }
     }
   },
-  "generatedAt": "2026-12-06T01:32:07.638Z",
+  "generatedAt": "2026-12-06T17:58:42.019Z",
   "models": {
     "ConfigField": {
       "name": "ConfigField",
@@ -69,16 +96,25 @@
         "members": {}
       }
     },
-    "EnterpriseConfigSubmission": {
-      "name": "EnterpriseConfigSubmission",
-      "jsdoc": "当前单次提交的目标与字段比较依据。",
+    "ConfigValueMatch": {
+      "name": "ConfigValueMatch",
+      "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    enterpriseId: string;\n    fields: ReadonlyArray<Readonly<{\n        field: ConfigField;\n        matches: (value: unknown) => boolean;\n    }>>;\n}>",
+        "declarationTypeText": "(value: unknown) => boolean",
+        "members": {}
+      }
+    },
+    "EnterpriseConfigSubmission": {
+      "name": "EnterpriseConfigSubmission",
+      "jsdoc": "当前单次提交的企业键、已读取的原值和本次拟保存的值。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    enterpriseId: string;\n    fields: ReadonlyArray<Readonly<{\n        field: ConfigField;\n        original: ConfigValueMatch;\n        submitted: ConfigValueMatch;\n    }>>;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    enterpriseId: string;\n    fields: ReadonlyArray<Readonly<{\n        field: ConfigField;\n        matches: (value: unknown) => boolean;\n    }>>;\n}>",
+            "typeText": "Readonly<{\n    enterpriseId: string;\n    fields: ReadonlyArray<Readonly<{\n        field: ConfigField;\n        original: ConfigValueMatch;\n        submitted: ConfigValueMatch;\n    }>>;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -93,6 +129,40 @@
               "name": "fields",
               "readable": true,
               "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "ConfigReadCheck": {
+      "name": "ConfigReadCheck",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    against: 'original' | 'submitted';\n    assertCurrent: () => void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    against: 'original' | 'submitted';\n    assertCurrent: () => void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "against",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "assertCurrent",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
             }
           ]
         }

@@ -21200,7 +21200,7 @@
         "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-config-readback.ts",
         "packageName": "app",
         "modulePath": "views/features/application/enterprise-regist-manager/model/enterprise-config-readback",
-        "jsdoc": "@module app:views/features/application/enterprise-regist-manager/model/enterprise-config-readback\n职责：按原企业键回读已获确认的配置字段。\n边界：独立只读视图复用原查询 owner。比较依据仅随当前弹窗保留，不用于写入或显示。",
+        "jsdoc": "@module app:views/features/application/enterprise-regist-manager/model/enterprise-config-readback\n职责：在保存前后按原企业键核验本次实际修改的配置字段。\n边界：独立只读视图复用原查询 owner。比较依据仅随当前弹窗保留，不用于写入或显示。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
           "EnterpriseConfigSubmission"
@@ -21269,7 +21269,7 @@
         "sourceFile": "src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue",
         "packageName": "app",
         "modulePath": "views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog",
-        "jsdoc": "@module app:views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog\n职责：维护企业登录策略与 ent_config 中的注册审核、密码规则、默认密码、验证码位数、默认应用及 Login Token。\n边界：标准字段的 valuePath 编辑原企业配置成员，保留已读取的未编辑成员。公共记录编辑提交，收到回执后独立回读本次提交字段。",
+        "jsdoc": "@module app:views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog\n职责：维护企业登录策略与 ent_config 中的注册审核、密码规则、默认密码、验证码位数、默认应用及 Login Token。\n边界：标准字段的 valuePath 编辑原企业配置成员，保留已读取的未编辑成员。公共记录编辑提交，保存前后独立核验本次修改字段。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": []
       }

@@ -482,3 +482,41 @@ it('retries an explicitly refused module removal after the original batch is set
   await vi.waitFor(() => expect(document.body.textContent).toContain('已取消模块授权'))
   expect(backend.saves).toMatchObject([{table:'enterprise_module_auth',added:[],changed:[],deleted:[{id:'MODULE-SECOND'}]}])
 })
+
+it.each(['newer-review', 'closed-review', 'obsolete-error'] as const)(
+  'ignores a configuration read superseded by a different enterprise review (%s)', async outcome => {
+    const {row, runtime, backend} = await mountEnterpriseWorkspace()
+    const first = wrapper?.findAll('.el-table__body tr').find(item => item.text().includes('甲企业'))
+    const configure = first?.findAll('button').find(button => button.text() === '配置')
+    const review = row.findAll('button').find(button => button.text() === '审核')
+    if (!configure || !review) throw Error('缺少原企业办理入口')
+    let entered = false
+    let release: () => void = () => undefined
+    const reading = new Promise<void>(resolve => {release = resolve})
+    backend.beforeDefinitionRead = async table => {
+      if (table !== 'Base_AppSystemList') return
+      entered = true
+      await reading
+      if (outcome === 'obsolete-error') throw Error('旧候选读取失败')
+    }
+    try {
+      await configure.trigger('click')
+      await vi.waitFor(() => expect(entered).toBe(true))
+      await review.trigger('click')
+      await vi.waitFor(() => expect(document.body.textContent).toContain('企业审核 - 乙企业'))
+      if (outcome === 'closed-review') await clickDialogAction('关闭')
+      release()
+      const candidates = runtime.resolveView(`${scenarioId}@Base_AppSystemList@enterpriseApplications`)
+      await vi.waitFor(() => {
+        if (outcome === 'obsolete-error') expect(candidates?.loadingError?.message).toContain('旧候选读取失败')
+        else expect(candidates?.rows.map(item => item['rowid'])).toEqual(['APP-FIRST'])
+      })
+      await flushPromises()
+      expect(document.body.textContent).not.toContain('企业配置 - 甲企业')
+      expect(document.body.textContent).not.toContain('旧候选读取失败')
+      if (outcome === 'closed-review') expect(document.body.textContent).not.toContain('企业审核 - 乙企业')
+      else expect(document.body.textContent).toContain('企业审核 - 乙企业')
+      expect(backend.saves).toEqual([])
+    } finally {release()}
+  },
+)

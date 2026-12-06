@@ -30,7 +30,7 @@
 </template>
 
 <script setup lang="ts">
-import {computed, ref, shallowRef} from 'vue'
+import {computed, onBeforeUnmount, ref, shallowRef} from 'vue'
 import {buildDataViewKey, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {DisplayAlert, RendererButton, RendererSection, RendererTable, useSparkComponent, consumeRequiredPageService, type RFilterProps} from '@spark-appworks/spark-component'
 
@@ -56,6 +56,8 @@ const applicationKey = buildDataViewKey('Base_AppSystemList', 'enterpriseApplica
 type DialogKind = 'auth' | 'audit' | 'password' | 'config'
 const dialog = shallowRef<Readonly<{kind: DialogKind; recordId: string; shortName: string; title: string}> | null>(null)
 const openError = ref('')
+let dialogIntent = 0
+onBeforeUnmount(() => {dialogIntent++})
 const titles: Readonly<Record<DialogKind, string>> = {auth: '应用授权', audit: '企业审核', password: '密码修改', config: '企业配置'}
 
 const fields: SparkNode[] = [
@@ -108,15 +110,17 @@ function displayName(row: DataRow): string {
   return ''
 }
 async function openDialog(kind: DialogKind, row: DataRow): Promise<void> {
+  const intent = ++dialogIntent
   openError.value = ''
   try {
     const recordId = readIdentity(row), name = displayName(row)
     const title = name ? `${titles[kind]} - ${name}` : titles[kind]
     const shortName = kind === 'auth' || kind === 'config' ? readShortName(row) : ''
     if (kind === 'config') await prepareConfig(recordId, shortName)
+    if (intent !== dialogIntent) return
     dialog.value = {kind, recordId, shortName, title}
   } catch (cause) {
-    openError.value = `${titles[kind]}无法打开：${cause instanceof Error ? cause.message : String(cause)}`
+    if (intent === dialogIntent) openError.value = `${titles[kind]}无法打开：${cause instanceof Error ? cause.message : String(cause)}`
   }
 }
 /** 打开配置前按本企业身份重新读取配置行与本企业应用候选；不复用列表行的配置值。 */
@@ -139,6 +143,7 @@ async function prepareConfig(recordId: string, shortName: string): Promise<void>
   if (config.rows.length !== 1 || config.getPkKey(config.rows[0]!) !== recordId) throw new Error('未读取到唯一的企业配置记录')
 }
 function closeDialog(): void {
+  dialogIntent++
   dialog.value = null
 }
 </script>

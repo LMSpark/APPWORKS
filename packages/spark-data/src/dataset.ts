@@ -10,7 +10,7 @@ import type {
   DataSetContract, DataSetMetadata, TableMetadata, DataResourceRelation, DataResourceRelationInput, DataViewCascade,
   DataViewQueryCascade, DataViewCascadeSelector, DataViewFieldCascadeAddress, DataViewFieldCascadeState, DataRow, DataColumn,
   ViewChangeHandlers, CrudResult,
-  DataSetSaveChangesOptions, DataSetSaveChangesResult, DataSetPhasedSaveResult, DataSetDiscardAndReloadOptions,
+  DataSetSaveChangesOptions, DataSetSaveChangesResult, DataSetSaveRecordOptions, DataSetPhasedSaveResult, DataSetDiscardAndReloadOptions,
   DataSetSaveChangesConfig,
   DataSetSaveJournal,
   DataSetSaveJournalReadOptions, DataSetSaveJournalReadResult,
@@ -821,8 +821,8 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
   }
 
   /** 保存当前实例的一条记录。原批次尚未结算时保留原状态、原草稿，拒绝新的独立保存。 */
-  saveRecord(view: DataView, id: string | number): Promise<DataSetSaveChangesResult> {
-    return this.saveDelegate.execution.saveRecord(view, id)
+  saveRecord(view: DataView, id: string | number, options?: DataSetSaveRecordOptions): Promise<DataSetSaveChangesResult> {
+    return this.saveDelegate.execution.saveRecord(view, id, options)
   }
 
   /** 提交本实例单视图的变更，按实际回执结算。未确认提交只经原批次核验。 */

@@ -78,6 +78,9 @@
                   "type": "number"
                 }
               ]
+            },
+            "options": {
+              "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveRecordOptions"
             }
           },
           "additionalProperties": false
@@ -158,7 +161,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T02:05:09.372Z",
+  "generatedAt": "2026-12-06T06:54:58.911Z",
   "models": {
     "DataSetSaveExecutionDelegateOptions": {
       "name": "DataSetSaveExecutionDelegateOptions",
@@ -255,6 +258,17 @@
                         "name": "number"
                       }
                     ]
+                  }
+                },
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSetSaveRecordOptions",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
                   }
                 }
               ],

@@ -7,7 +7,7 @@
     "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
     "packageName": "@spark-appworks/spark-data",
     "modulePath": "types/dataset-save-and-journal",
-    "jsdoc": "@spark-appworks/spark-data 的 types/dataset-save-and-journal 模块。\n导出 DtsTypeDeclarationModel symbol: DataSetSaveChangesViewSelector, DataSetSaveChangesMode, DataSetTransactionOperation, DataSetTransactionRequest, DataSetTransactionOperationResult, DataSetTransactionResponse, DataSetSaveChangesTransactionConfig, DataSetSaveChangesTransactionOptions 等（共 22 个 symbol）。",
+    "jsdoc": "@spark-appworks/spark-data 的 types/dataset-save-and-journal 模块。\n导出 DtsTypeDeclarationModel symbol: DataSetSaveChangesViewSelector, DataSetSaveChangesMode, DataSetTransactionOperation, DataSetTransactionRequest, DataSetTransactionOperationResult, DataSetTransactionResponse, DataSetSaveChangesTransactionConfig, DataSetSaveChangesTransactionOptions 等（共 23 个 symbol）。",
     "jsdocSource": "inferred",
     "symbols": [
       "DataSetSaveChangesViewSelector",
@@ -20,6 +20,7 @@
       "DataSetSaveChangesTransactionOptions",
       "DataSetSaveChangesConfig",
       "DataSetSaveChangesOptions",
+      "DataSetSaveRecordOptions",
       "DataSetSaveCompletionHandler",
       "DataSetDiscardAndReloadOptions",
       "DataSetPhasedSaveResult",
@@ -254,6 +255,20 @@
         },
         "transaction": {
           "$ref": "#/$defs/DataSetSaveChangesTransactionOptions"
+        }
+      },
+      "additionalProperties": false
+    },
+    "DataSetSaveRecordOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataSetSaveRecordOptions",
+      "properties": {
+        "discardNotApplied": {
+          "enum": [
+            false,
+            true
+          ]
         }
       },
       "additionalProperties": false
@@ -1254,7 +1269,7 @@
       ]
     }
   },
-  "generatedAt": "2026-12-06T03:54:07.722Z",
+  "generatedAt": "2026-12-06T06:54:58.912Z",
   "models": {
     "DataSetSaveChangesViewSelector": {
       "name": "DataSetSaveChangesViewSelector",
@@ -1556,6 +1571,31 @@
             {
               "name": "transaction",
               "jsdoc": "事务选项",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataSetSaveRecordOptions": {
+      "name": "DataSetSaveRecordOptions",
+      "jsdoc": "单记录保存的本地失败处理；未知来源仍由原批次核验。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    /** 明确未应用时撤销仍与原批次完全匹配的草稿。保留同键后来编辑。 */\n    discardNotApplied?: boolean;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    /** 明确未应用时撤销仍与原批次完全匹配的草稿。保留同键后来编辑。 */\n    discardNotApplied?: boolean;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "discardNotApplied",
+              "jsdoc": "明确未应用时撤销仍与原批次完全匹配的草稿。保留同键后来编辑。",
               "readable": true,
               "writable": false
             }

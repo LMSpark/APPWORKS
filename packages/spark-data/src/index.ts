@@ -265,6 +265,7 @@ export type {
   DataViewApplyEditingRowsResult,
   DataViewRefreshResult,
   DataSetSaveChangesOptions,
+  DataSetSaveRecordOptions,
   DataSetSaveChangesResult,
   DataSetViewSaveOutcome,
   DataSetPhasedSaveResult,

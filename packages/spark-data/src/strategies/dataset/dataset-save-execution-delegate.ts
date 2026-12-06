@@ -10,7 +10,7 @@ import {
 } from '../../data-view'
 import type {
   CrudResult, DataSetPhasedSaveResult, DataSetSaveChangesOptions, DataSetSaveChangesResult, DataSetSaveChangesViewResult,
-  DataSetSaveCompletionHandler, DataSetViewSaveOutcome,
+  DataSetSaveCompletionHandler, DataSetSaveRecordOptions, DataSetViewSaveOutcome,
 } from '../../types'
 import type {
   DataSetSaveExecution, DataSetSaveJournalPhaseRecord, DataSetSaveJournalRecord, DataSetSaveRecoveryHandler,
@@ -54,7 +54,7 @@ export class DataSetSaveExecutionDelegate {
   }
 
   /** 保存当前实例的一条记录。原批次尚未结算时保留原状态、原草稿，拒绝新的独立保存。 */
-  async saveRecord(view: DataView, id: string | number): Promise<DataSetSaveChangesResult> {
+  async saveRecord(view: DataView, id: string | number, options?: DataSetSaveRecordOptions): Promise<DataSetSaveChangesResult> {
     if (!this.scope.ownsSaveRecoveryView(view)) throw Error('DATA_SET_SAVE_IDENTITY: 保存视图不属于当前实例')
     if (view.hasUnconfirmedSave) throw Error('DATA_SET_SAVE_UNCONFIRMED: 请核验原保存结果')
     if (this.state.inFlight > 0) throw Error('DATA_SET_SAVE_JOURNAL_ACTIVE: 保存正在派发或结算')
@@ -78,10 +78,31 @@ export class DataSetSaveExecutionDelegate {
       return batch
     } catch (cause) {
       const current = this.host.readSaveJournal()
-      if (prepared.batchId && current.batchId === prepared.batchId && current.currentRecoverableAction === 'discard-not-applied') {
-        this.host.releaseSettledSaveJournal(prepared.batchId)
+      if (prepared.batchId && current.batchId === prepared.batchId) {
+        if (current.currentRecoverableAction === 'discard-not-applied') {
+          if (options?.discardNotApplied) this.discardRejectedRecordDraft()
+          if (this.host.readSaveJournal().batchId === prepared.batchId) this.host.releaseSettledSaveJournal(prepared.batchId)
+        } else if (options?.discardNotApplied && current.views.every(item => item.state === 'pending')) {
+          this.journal.cancelPreparedSaveJournal(selection, prepared.batchId)
+        }
       }
       throw cause
+    }
+  }
+
+  /** 单记录保存的调用者选择清理时，旧批次仍持有本次草稿的匹配证明。 */
+  private discardRejectedRecordDraft(): void {
+    const record = this.state.journal?.phases[0]?.views[0]
+    if (record?.state !== 'not-applied' || !this.scope.ownsSaveRecoveryView(record.view)) return
+    this.state.setDispatchOwner(Symbol())
+    this.state.beginInFlight()
+    try {
+      if (record.matchesPendingDraft()) this.host.discardSaveJournalNotApplied()
+    } catch (cause) {
+      this.host.logError(`DATA_SET_SAVE_DRAFT_RETAINED: ${toError(cause).message}`)
+    } finally {
+      this.state.setDispatchOwner(undefined)
+      this.state.endInFlight()
     }
   }
 

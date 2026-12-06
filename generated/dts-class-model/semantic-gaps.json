@@ -1,5 +1,5 @@
 {
-  "gapCount": 11446,
+  "gapCount": 11452,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -37350,7 +37350,7 @@
       "chainBreak": "DataSetDiscardAndReloadOptions.views 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 97,
+      "declarationLine": 102,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37362,7 +37362,7 @@
       "chainBreak": "DataSetSaveJournalView.tableName 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 113,
+      "declarationLine": 118,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37374,7 +37374,7 @@
       "chainBreak": "DataSetSaveJournalView.viewId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 114,
+      "declarationLine": 119,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37386,7 +37386,7 @@
       "chainBreak": "DataSetSaveJournalView.ids 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 115,
+      "declarationLine": 120,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37398,7 +37398,7 @@
       "chainBreak": "DataSetSaveJournalView.resourceType 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 116,
+      "declarationLine": 121,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37410,7 +37410,7 @@
       "chainBreak": "DataSetSaveJournalView.owner 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 117,
+      "declarationLine": 122,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37422,7 +37422,7 @@
       "chainBreak": "DataSetSaveJournalView.originalError 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 122,
+      "declarationLine": 127,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37434,7 +37434,7 @@
       "chainBreak": "DataSetSaveJournalPhase.index 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 126,
+      "declarationLine": 131,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37446,7 +37446,7 @@
       "chainBreak": "DataSetSaveJournalPhase.completed 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 127,
+      "declarationLine": 132,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37458,7 +37458,7 @@
       "chainBreak": "DataSetSaveJournalPhase.state 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 128,
+      "declarationLine": 133,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37470,7 +37470,7 @@
       "chainBreak": "DataSetSaveJournalPhase.views 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 129,
+      "declarationLine": 134,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37482,7 +37482,7 @@
       "chainBreak": "DataSetSaveJournal.batchId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 135,
+      "declarationLine": 140,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37494,7 +37494,7 @@
       "chainBreak": "DataSetSaveJournal.completed 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 136,
+      "declarationLine": 141,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37506,7 +37506,7 @@
       "chainBreak": "DataSetSaveJournal.completedPhases 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 137,
+      "declarationLine": 142,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37518,7 +37518,7 @@
       "chainBreak": "DataSetSaveJournal.originalError 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 138,
+      "declarationLine": 143,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37530,7 +37530,7 @@
       "chainBreak": "DataSetSaveJournal.currentRecoverableAction 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 139,
+      "declarationLine": 144,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37542,7 +37542,7 @@
       "chainBreak": "DataSetSaveJournal.retainedDraft 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 140,
+      "declarationLine": 145,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37554,7 +37554,7 @@
       "chainBreak": "DataSetSaveJournal.phases 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 141,
+      "declarationLine": 146,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37566,7 +37566,7 @@
       "chainBreak": "DataSetSaveJournal.views 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 142,
+      "declarationLine": 147,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37578,7 +37578,7 @@
       "chainBreak": "DataSetSaveJournalReadOptions.batchId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 146,
+      "declarationLine": 151,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37590,7 +37590,7 @@
       "chainBreak": "DataSetSaveJournalReadOptions.receiptViews 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 147,
+      "declarationLine": 152,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37602,7 +37602,7 @@
       "chainBreak": "DataSetSaveJournalReadOptions.readbackViews 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 148,
+      "declarationLine": 153,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37614,7 +37614,7 @@
       "chainBreak": "DataSetSaveJournalReadResult.journal 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 154,
+      "declarationLine": 159,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37626,7 +37626,7 @@
       "chainBreak": "DataSetSaveJournalReadResult.settlement 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 155,
+      "declarationLine": 160,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37638,7 +37638,7 @@
       "chainBreak": "DataSetSaveJournalReadResult.draftCleanup 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 156,
+      "declarationLine": 161,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37650,7 +37650,7 @@
       "chainBreak": "DataSetSaveJournalReadResult.journalReleased 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 157,
+      "declarationLine": 162,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37662,7 +37662,7 @@
       "chainBreak": "DataSetSaveJournalReadResult.cleanupError 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 162,
+      "declarationLine": 167,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37674,7 +37674,7 @@
       "chainBreak": "DataSetSaveJournalReadResult.releaseError 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 163,
+      "declarationLine": 168,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37686,7 +37686,7 @@
       "chainBreak": "DataSetSaveJournalReadResult.readbacks 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 164,
+      "declarationLine": 169,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37698,7 +37698,7 @@
       "chainBreak": "DataSetViewSaveOutcome.state 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 226,
+      "declarationLine": 231,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -115933,6 +115933,76 @@
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue",
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback",
+      "moduleName": "app:views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts"
+    },
+    {
+      "kind": "attribute",
+      "className": "EnterpriseAppAuthorizationTarget",
+      "memberName": "enterpriseId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "EnterpriseAppAuthorizationTarget.enterpriseId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts",
+      "declarationLine": 9,
+      "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "EnterpriseAppAuthorizationTarget",
+      "memberName": "appId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "EnterpriseAppAuthorizationTarget.appId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts",
+      "declarationLine": 10,
+      "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "EnterpriseAppAuthorizationTarget",
+      "memberName": "authorized",
+      "reason": "missing-jsdoc",
+      "chainBreak": "EnterpriseAppAuthorizationTarget.authorized 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts",
+      "declarationLine": 11,
+      "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "model",
+      "className": "OriginalAuthorizationRelation",
+      "reason": "missing-jsdoc",
+      "chainBreak": "OriginalAuthorizationRelation 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts",
+      "declarationLine": 13,
+      "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "OriginalAuthorizationRelation",
+      "memberName": "relationId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "OriginalAuthorizationRelation.relationId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts",
+      "declarationLine": 14,
+      "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts",
+      "declarationKind": "interface"
     },
     {
       "kind": "module",

@@ -467,7 +467,7 @@
         },
         "saveRecord": {
           "type": "object",
-          "title": "(view: SparkData.DataView, id: string | number) => Promise<SparkData.DataSetSaveChangesResult>"
+          "title": "(view: SparkData.DataView, id: string | number, options?: SparkData.DataSetSaveRecordOptions) => Promise<SparkData.DataSetSaveChangesResult>"
         },
         "saveView": {
           "type": "object",
@@ -871,7 +871,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-24T10:10:45.280Z",
+  "generatedAt": "2026-12-06T06:45:01.000Z",
   "models": {
     "DataColumn": {
       "name": "DataColumn",

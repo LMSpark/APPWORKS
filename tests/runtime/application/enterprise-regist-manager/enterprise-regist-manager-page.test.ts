@@ -53,11 +53,28 @@ function isAuditReadback(data: unknown): boolean {
 class EnterpriseBackend extends ApiBackend {
   readonly initializationRequests: unknown[] = []
   loseInitializationAcknowledgement = false
+  assignNewRelationId = ''
+  beforeExplicitAuthorizationRejection?: () => Promise<void>
   auditReadbackFault: 'wrong-enterprise' | 'missing-count' | null = null
   configReadbackFailure: 'missing' | 'wrong-key' | 'different-value' | 'failed' | 'hidden-field' | null = null
 
   protected override async executeRequest(request: RequestConfig): Promise<HttpResponse<unknown>> {
     if (request.url !== '/api/Enterprise/initEnt') {
+      if (request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD' && this.beforeExplicitAuthorizationRejection) {
+        const wait = this.beforeExplicitAuthorizationRejection
+        delete this.beforeExplicitAuthorizationRejection
+        await wait()
+        this.rejectNextSave = true
+      }
+      if (request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD' && this.assignNewRelationId && Array.isArray(request.data)) {
+        const data: unknown[] = structuredClone(request.data)
+        for (const group of data) {
+          if (!isRecord(group) || group['TableName'] !== 'enterprise_app_auth' || !isRecord(group['CrudModel'])) continue
+          const rows = group['CrudModel']['Added']
+          if (Array.isArray(rows) && isRecord(rows[0])) rows[0]['id'] = this.assignNewRelationId
+        }
+        request = {...request, data}
+      }
       const response = await super.executeRequest(request)
       if (this.auditReadbackFault && request.url === '/api/DataOperation/GetData' && isAuditReadback(request.data)
         && isRecord(response.data) && isRecord(response.data['Result']) && isRecord(response.data['Result']['data'])) {
@@ -102,7 +119,7 @@ async function mountEnterpriseWorkspace(mode?: 'module', existingBackend?: Enter
       {rowid: 'APP-FIRST', EntId: 'E-FIRST', EntShortName: 'FIRST', AppName: '甲企业应用', AppType: '4'},
       {rowid: 'APP-SECOND', EntId: 'E-SECOND', EntShortName: 'SECOND', AppName: '乙企业应用', AppType: '4'},
     ],
-    enterprise_app_auth: [{id:'AUTH-SECOND', enterprise_id:'E-SECOND', app_id:'APP-FIRST', authorized:mode==='module'?'1':'0'}],
+    enterprise_app_auth: [{id:'AUTH-SECOND', enterprise_id:'E-SECOND', app_id:'APP-FIRST', authorized:mode==='module'?1:0}],
     Base_NavigationInfo: [{rowid:'PARENT', SysId:'APP-FIRST', prowid:'000000', FunName:'夹具根模块'},
       {rowid:'CHILD', SysId:'APP-FIRST', prowid:'PARENT', FunName:'夹具子模块'}],
     enterprise_module_auth: [{id:'MODULE-SECOND',enterprise_id:'E-SECOND',nav_id:'CHILD',parent_nav_id:'PARENT',authorized:1},
@@ -118,7 +135,8 @@ async function mountEnterpriseWorkspace(mode?: 'module', existingBackend?: Enter
     ? [[table.modelBinding.modelName, new Set(table.columns.map(column => column.name))] as const] : []))
   api.service.readModelBatch.mockImplementation(async ({dataSpaceId, metaNames}: {dataSpaceId: string; metaNames: string[]}) =>
     models(dataSpaceId).filter(model => metaNames.includes(model.metaName)).map(model => ({...model,
-      primaryKey: backend.primaryKeys[model.metaName] ?? model.primaryKey, fields: model.fields.filter(field => !computedColumns.get(model.metaName)?.has(field.name)).map(field => ({...field,primaryKey:field.name===(backend.primaryKeys[model.metaName]??model.primaryKey)}))})))
+      primaryKey: backend.primaryKeys[model.metaName] ?? model.primaryKey, fields: model.fields.filter(field => !computedColumns.get(model.metaName)?.has(field.name)).map(field => ({...field,primaryKey:field.name===(backend.primaryKeys[model.metaName]??model.primaryKey),
+        type:model.metaName==='enterprise_app_auth' && field.name==='authorized' ? 'int' : field.type}))})))
   api.state.runtime = new DataSpaceRuntimeApi({http: api.state.http, readScope: catalogScope})
   const path = '/platform/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page'
   const router = createRouter({history: createMemoryHistory(), routes: [
@@ -596,6 +614,108 @@ it.each([
   expect(backend.records[table]).toEqual(expectedRows)
 })
 
+function authorizationTableRow(text: string): HTMLTableRowElement | undefined {
+  return [...document.body.querySelectorAll<HTMLTableRowElement>('.el-table__body tr')].find(row => row.textContent?.includes(text))
+}
+
+async function openModuleAuthorization(fixture: Awaited<ReturnType<typeof mountEnterpriseWorkspace>>) {
+  const {row, runtime} = fixture
+  const apps = runtime.resolveView(`${scenarioId}@Base_AppSystemList@default`)
+  const entry = row.findAll('button').find(button => button.text() === '应用授权')
+  if (!entry || !apps) throw Error('Missing original application authorization view')
+  await entry.trigger('click')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('甲企业应用'))
+  const selected = apps.rows.find(row => row['rowid'] === 'APP-FIRST')
+  if (!selected) throw Error('Missing original selected application')
+  apps.setCurrentRow(selected)
+  await vi.waitFor(() => expect(authorizationTableRow('夹具子模块')).toBeDefined())
+}
+
+it.each(['empty-active-list', 'inactive-relation', 'hidden-key', 'hidden-status', 'different-parent'] as const)(
+  'keeps module authority pending when the active projection has %s', async variant => {
+    const fixture = await mountEnterpriseWorkspace('module')
+    const {backend, runtime} = fixture
+    const rows = backend.records['enterprise_module_auth']
+    const relation = rows?.find(row => row['id'] === 'MODULE-SECOND')
+    if (!rows || !relation) throw Error('Missing module authorization fixture')
+    if (variant === 'empty-active-list') backend.records['enterprise_module_auth'] = rows.filter(item => item !== relation)
+    if (variant === 'inactive-relation') relation['authorized'] = 0
+    if (variant === 'different-parent') relation['parent_nav_id'] = 'OTHER-PARENT'
+    if (variant === 'hidden-key' || variant === 'hidden-status') {
+      backend.hiddenFieldsById['enterprise_module_auth'] = {'MODULE-SECOND': [variant === 'hidden-key' ? 'nav_id' : 'authorized']}
+    }
+    await openModuleAuthorization(fixture)
+    const view = runtime.resolveView(`${scenarioId}@enterprise_module_auth@default`)
+    if (!view) throw Error('Missing original module authority view')
+    const tableRow = authorizationTableRow('夹具子模块')
+    expect(tableRow?.textContent).toContain('待确认')
+    expect([...tableRow?.querySelectorAll('button') ?? []].map(button => button.textContent?.trim())).toEqual([])
+    expect(view.dirtyTracking.hasPendingChanges()).toBe(false)
+    expect(backend.saves).toEqual([])
+  },
+)
+
+it.each(['inactive', 'hidden'] as const)('stops an existing module cancellation if parent authority becomes %s', async variant => {
+  const fixture = await mountEnterpriseWorkspace('module')
+  const {backend, runtime} = fixture
+  await openModuleAuthorization(fixture)
+  await clickDialogAction('取消授权')
+  const confirm = await originalConfirmation('取消模块授权')
+  const auths = runtime.resolveView(`${scenarioId}@enterprise_app_auth@default`)
+  const modules = runtime.resolveView(`${scenarioId}@enterprise_module_auth@default`)
+  const parent = backend.records['enterprise_app_auth']?.find(row => row['id'] === 'AUTH-SECOND')
+  if (!auths || !modules || !parent) throw Error('Missing original parent relation')
+  if (variant === 'inactive') parent['authorized'] = 0
+  else backend.hiddenFieldsById['enterprise_app_auth'] = {'AUTH-SECOND':['authorized']}
+  expect((await auths.requestRefresh({defer:false})).refreshStatus).toBe('read')
+  const remove = vi.spyOn(modules, 'removeRow')
+  confirm.click()
+  await flushPromises()
+  expect(remove).not.toHaveBeenCalled()
+  expect(backend.saves).toEqual([])
+  expect(backend.records['enterprise_module_auth']?.some(row => row['id'] === 'MODULE-SECOND')).toBe(true)
+})
+
+it.each(['app_id', 'authorized'] as const)('keeps an application authorization pending when %s is hidden', async field => {
+  const {row, backend} = await mountEnterpriseWorkspace('module')
+  backend.hiddenFieldsById['enterprise_app_auth'] = {'AUTH-SECOND':[field]}
+  const entry = row.findAll('button').find(button => button.text() === '应用授权')
+  if (!entry) throw Error('Missing application authorization entry')
+  await entry.trigger('click')
+  await vi.waitFor(() => expect(authorizationTableRow('甲企业应用')).toBeDefined())
+  const tableRow = authorizationTableRow('甲企业应用')
+  expect(tableRow?.textContent).toContain('待确认')
+  expect([...tableRow?.querySelectorAll('button') ?? []].map(button => button.textContent?.trim())).toEqual([])
+  expect(backend.saves).toEqual([])
+})
+
+it.each(['parent authority', 'module query'] as const)('discards only the staged module removal when %s changes before saving', async changed => {
+  const fixture = await mountEnterpriseWorkspace('module')
+  const {backend,runtime} = fixture
+  await openModuleAuthorization(fixture)
+  const auths = runtime.resolveView(`${scenarioId}@enterprise_app_auth@default`)
+  const modules = runtime.resolveView(`${scenarioId}@enterprise_module_auth@default`)
+  const parent = backend.records['enterprise_app_auth']?.find(row => row['id'] === 'AUTH-SECOND')
+  if (!auths || !modules || !parent) throw Error('Missing original authorization views')
+  const remove = modules.removeRow.bind(modules)
+  const save = vi.spyOn(modules.dataSet!, 'saveRecord')
+  vi.spyOn(modules, 'removeRow').mockImplementationOnce(async id => {
+    const result = await remove(id)
+    if (changed === 'parent authority') {
+      parent['authorized'] = 0
+      await auths.requestRefresh({defer:false})
+    } else modules.queryContext = {...modules.queryContext, originalReadReplaced: true}
+    return result
+  })
+  await clickDialogAction('取消授权')
+  const confirm = await originalConfirmation('取消模块授权')
+  confirm.click()
+  await vi.waitFor(() => expect(document.querySelector('[role="alert"]')?.textContent).toMatch(/原(?:正式)?查询|原企业或父应用/))
+  expect(save).not.toHaveBeenCalled()
+  expect(modules.dirtyTracking.hasPendingChanges()).toBe(false)
+  expect(backend.saves).toEqual([])
+})
+
 it('keeps the selected enterprise audit open when SPARK Data returns a failed save result', async () => {
   const {row, runtime} = await mountEnterpriseWorkspace()
   const dataSet = runtime.resolveView(`${scenarioId}@EnterpriseInitializationRequest@default`)?.dataSet
@@ -674,8 +794,12 @@ it.each(['no-op', 'unknown', 'readback-failure'] as const)('uses only the origin
   }
   if (mode === 'readback-failure') {
     expect(dataSet.saveJournal).toMatchObject({completed:true,views:[{ids:['AUTH-SECOND'],state:'applied'}]})
-    expect(document.body.textContent).toContain('应用授权成功')
-    expect(document.body.textContent).toContain('保存已确认，授权列表读取失败')
+    expect(document.body.textContent).not.toContain('应用授权成功')
+    expect(document.body.textContent).toContain('保存已确认，原应用授权回读未完成')
+    delete backend.beforeDefinitionRead
+    await clickDialogAction('核验原授权结果')
+    await vi.waitFor(() => expect(document.body.textContent).toContain('应用授权成功'))
+    expect(save).toHaveBeenCalledTimes(1)
     expect(backend.saves).toHaveLength(1)
     return
   }
@@ -689,6 +813,97 @@ it.each(['no-op', 'unknown', 'readback-failure'] as const)('uses only the origin
   expect(backend.reads.slice(originalReadCount).some(read => read.table==='enterprise_app_auth'
     &&JSON.stringify(read.data).includes('AUTH-SECOND'))).toBe(true)
   expect(dataSet.saveJournal).toMatchObject({completed:true,views:[{ids:['AUTH-SECOND'],state:'applied'}]})
+})
+
+it.each(['wrong-enterprise', 'other-relation', 'still-inactive', 'hidden-status'] as const)(
+  'keeps a confirmed application grant pending when exact readback finds %s', async variant => {
+    const {row, backend} = await mountEnterpriseWorkspace()
+    const entry = row.findAll('button').find(button => button.text() === '应用授权')
+    if (!entry) throw Error('Missing application authorization entry')
+    await entry.trigger('click')
+    const official = {id:'AUTH-SECOND', enterprise_id:'E-SECOND', app_id:'APP-FIRST', authorized:1}
+    backend.beforeDefinitionRead = async table => {
+      if (table !== 'enterprise_app_auth' || backend.saves.length === 0) return
+      const row = {...official}
+      if (variant === 'wrong-enterprise') row.enterprise_id = 'E-FIRST'
+      if (variant === 'other-relation') row.id = 'NEW-RELATION'
+      if (variant === 'still-inactive') row.authorized = 0
+      if (variant === 'hidden-status') backend.hiddenFieldsById['enterprise_app_auth'] = {'AUTH-SECOND':['authorized']}
+      backend.records['enterprise_app_auth'] = [row]
+    }
+    await clickDialogAction('授权')
+    await clickDialogAction('确定')
+    await vi.waitFor(() => expect(document.body.textContent).toContain('保存已确认，原应用授权回读未完成'))
+    expect(document.body.textContent).not.toContain('应用授权成功')
+    expect(authorizationTableRow('甲企业应用')?.textContent).toContain('待确认')
+    const exactRead = backend.reads.filter(read => read.table === 'enterprise_app_auth').at(-1)
+    expect(JSON.stringify(exactRead?.data)).toContain('AUTH-SECOND')
+    expect(JSON.stringify(exactRead?.data)).toContain('E-SECOND')
+    expect(JSON.stringify(exactRead?.data)).toContain('APP-FIRST')
+    delete backend.beforeDefinitionRead
+    delete backend.hiddenFieldsById['enterprise_app_auth']
+    backend.records['enterprise_app_auth'] = [official]
+    await clickDialogAction('核验原授权结果')
+    await vi.waitFor(() => expect(document.body.textContent).toContain('应用授权成功'))
+    expect(backend.saves).toHaveLength(1)
+  },
+)
+
+it('preserves a later edit on the original app grant after an explicit refusal', async () => {
+  const {row, runtime, backend} = await mountEnterpriseWorkspace()
+  const entry = row.findAll('button').find(button => button.text() === '应用授权')
+  const auth = runtime.resolveView(`${scenarioId}@enterprise_app_auth@default`)
+  if (!entry || !auth) throw Error('Missing original authorization workspace')
+  await entry.trigger('click')
+  let started = false
+  let resume = () => {}
+  const wait = new Promise<void>(resolve => {resume = resolve})
+  backend.beforeExplicitAuthorizationRejection = async () => {started = true; await wait}
+  await clickDialogAction('授权')
+  const confirm = await originalConfirmation('应用授权确认')
+  confirm.click()
+  try {
+    await vi.waitFor(() => expect(started).toBe(true))
+    auth.updateEditingValue('AUTH-SECOND', 'description', '后来编辑的说明')
+  } finally {resume()}
+  await vi.waitFor(() => expect(document.body.textContent).toContain('保存失败'))
+  expect(auth.getEditingRow('AUTH-SECOND')?.['description']).toBe('后来编辑的说明')
+  expect(auth.hasUnconfirmedSave).toBe(false)
+  expect(backend.saves).toEqual([])
+})
+
+it('reads a new grant by the server-assigned relation key', async () => {
+  const {row, backend} = await mountEnterpriseWorkspace()
+  backend.records['enterprise_app_auth'] = []
+  backend.assignNewRelationId = 'AUTH-SERVER'
+  const entry = row.findAll('button').find(button => button.text() === '应用授权')
+  if (!entry) throw Error('Missing application authorization entry')
+  await entry.trigger('click')
+  await clickDialogAction('授权')
+  await clickDialogAction('确定')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('应用授权成功'))
+  expect(backend.saves).toHaveLength(1)
+  expect(backend.reads.some(read => read.table === 'enterprise_app_auth' && JSON.stringify(read.data).includes('AUTH-SERVER')
+    && JSON.stringify(read.data).includes('APP-FIRST'))).toBe(true)
+})
+
+it('keeps a revoked application pending while its original relation remains active', async () => {
+  const {row, backend} = await mountEnterpriseWorkspace('module')
+  const entry = row.findAll('button').find(button => button.text() === '应用授权')
+  if (!entry) throw Error('Missing application authorization entry')
+  await entry.trigger('click')
+  const relation = {id: 'AUTH-SECOND', enterprise_id: 'E-SECOND', app_id: 'APP-FIRST', authorized: 1}
+  backend.beforeDefinitionRead = async table => {
+    if (table === 'enterprise_app_auth' && backend.saves.length > 0) backend.records['enterprise_app_auth'] = [relation]
+  }
+  await clickDialogAction('撤销')
+  await clickDialogAction('确定撤销')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('保存已确认，原应用授权回读未完成'))
+  expect(document.body.textContent).not.toContain('已撤销应用授权')
+  relation.authorized = 0
+  await clickDialogAction('核验原授权结果')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('已撤销应用授权'))
+  expect(backend.saves).toHaveLength(1)
 })
 
 it.each(['no-op','unknown','readback-failure'] as const)('uses only the original module deletion receipt (%s)', async mode => {
@@ -780,9 +995,11 @@ it('retries an explicitly refused module removal after the original batch is set
   await vi.waitFor(() => expect(firstConfirm.isConnected).toBe(false))
   expect(backend.saves).toHaveLength(0)
   expect(modules.hasUnconfirmedSave).toBe(false)
-  const recovered = modules.rows.find(item => item['id'] === 'MODULE-SECOND')
-  if (!recovered) throw Error('Missing original authorized relation after rejection')
-  expect(() => modules.captureReadRow(recovered, ['id', 'nav_id'])).not.toThrow()
+  await vi.waitFor(() => {
+    const recovered = modules.rows.find(item => item['id'] === 'MODULE-SECOND')
+    if (!recovered) throw Error('Missing original authorized relation after rejection')
+    expect(() => modules.captureReadRow(recovered, ['id', 'nav_id'])).not.toThrow()
+  })
   await clickDialogAction('取消授权')
   const retryConfirm = await originalConfirmation('取消模块授权')
   retryConfirm.click()

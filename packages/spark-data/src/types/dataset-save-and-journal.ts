@@ -98,6 +98,12 @@ export type DataSetSaveChangesOptions = {
   /** 事务选项 */
   transaction?: DataSetSaveChangesTransactionOptions}
 
+/** 单记录保存的本地失败处理；未知来源仍由原批次核验。 */
+export type DataSetSaveRecordOptions = Readonly<{
+  /** 明确未应用时撤销仍与原批次完全匹配的草稿。保留同键后来编辑。 */
+  discardNotApplied?: boolean
+}>
+
 /** DataSet 原生保存已确认后执行的同一调用域后续动作。 */
 export type DataSetSaveCompletionHandler = (
   result: CrudResult<DataSetSaveChangesResult>,

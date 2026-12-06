@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback",
+    "sourcePath": "src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts",
+    "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts",
+    "packageName": "app",
+    "modulePath": "views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback",
+    "jsdoc": "@module app:views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback\n职责：从原授权模型核对一个已收回执的应用使用关系。\n边界：复用原 DataView 的查询 owner，在独立查询中核对正式键和本次可读结果。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "EnterpriseAppAuthorizationTarget"
+    ]
+  },
+  "$defs": {
+    "EnterpriseAppAuthorizationTarget": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "EnterpriseAppAuthorizationTarget",
+      "properties": {
+        "enterpriseId": {
+          "type": "string"
+        },
+        "appId": {
+          "type": "string"
+        },
+        "authorized": {
+          "enum": [
+            "0",
+            "1"
+          ]
+        }
+      },
+      "required": [
+        "enterpriseId",
+        "appId",
+        "authorized"
+      ],
+      "additionalProperties": false
+    },
+    "OriginalAuthorizationRelation": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "OriginalAuthorizationRelation",
+      "properties": {
+        "enterpriseId": {
+          "type": "string"
+        },
+        "appId": {
+          "type": "string"
+        },
+        "authorized": {
+          "enum": [
+            "0",
+            "1"
+          ]
+        },
+        "relationId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "enterpriseId",
+        "appId",
+        "authorized",
+        "relationId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-05T10:21:44.996Z",
+  "models": {
+    "EnterpriseAppAuthorizationTarget": {
+      "name": "EnterpriseAppAuthorizationTarget",
+      "jsdoc": "授权或撤销回执所对应的原目标和预期生效值。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    enterpriseId: string;\n    appId: string;\n    authorized: '0' | '1';\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    enterpriseId: string;\n    appId: string;\n    authorized: '0' | '1';\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "enterpriseId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "appId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "authorized",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "OriginalAuthorizationRelation": {
+      "name": "OriginalAuthorizationRelation",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "EnterpriseAppAuthorizationTarget & Readonly<{\n    relationId: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "intersection",
+            "typeText": "EnterpriseAppAuthorizationTarget",
+            "targetName": "EnterpriseAppAuthorizationTarget"
+          },
+          {
+            "kind": "intersection",
+            "typeText": "Readonly<{\n    relationId: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "relationId",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

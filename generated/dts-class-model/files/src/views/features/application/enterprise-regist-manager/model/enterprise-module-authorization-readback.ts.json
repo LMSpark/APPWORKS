@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/application/enterprise-regist-manager/model/enterprise-module-authorization-readback",
+    "sourcePath": "src/views/features/application/enterprise-regist-manager/model/enterprise-module-authorization-readback.ts",
+    "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-module-authorization-readback.ts",
+    "packageName": "app",
+    "modulePath": "views/features/application/enterprise-regist-manager/model/enterprise-module-authorization-readback",
+    "jsdoc": "@module app:views/features/application/enterprise-regist-manager/model/enterprise-module-authorization-readback\n职责：撤销回执确认后复核原企业的模块生效关系。\n边界：只消费已登记的有效授权范围，不能据此推断非生效关系或个人运行许可。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "EnterpriseModuleRevocationTarget"
+    ]
+  },
+  "$defs": {
+    "EnterpriseModuleRevocationTarget": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "EnterpriseModuleRevocationTarget",
+      "properties": {
+        "enterpriseId": {
+          "type": "string"
+        },
+        "navId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "enterpriseId",
+        "navId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-06T11:34:28.570Z",
+  "models": {
+    "EnterpriseModuleRevocationTarget": {
+      "name": "EnterpriseModuleRevocationTarget",
+      "jsdoc": "原模块关系撤销所指的企业与蓝图节点。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    enterpriseId: string;\n    navId: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    enterpriseId: string;\n    navId: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "enterpriseId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "navId",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

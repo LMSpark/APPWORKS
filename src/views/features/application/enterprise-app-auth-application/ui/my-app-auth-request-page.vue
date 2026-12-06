@@ -37,7 +37,7 @@ import {PageTool} from '@spark-appworks/spark-project-model'
 import {RendererButton, RendererDetail, RendererDialog, RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
-import {APP_AUTH_SCENARIOS, captureAppAuthAuthentication, capturePendingAppAuthReceipt, commitAppAuthRecord, confirmAppAuth,
+import {APP_AUTH_SCENARIOS, canWriteAppAuthStatus, captureAppAuthAuthentication, capturePendingAppAuthReceipt, commitAppAuthRecord, confirmAppAuth,
   formatRequestedAt, readAppAuthRelation, readAppAuthSession, verifyAppAuthOriginalReceipt, type ConfirmedAppAuthRequestUpdate,
   type ConfirmedAppAuthSubmission, type PendingAppAuthReceipt} from '../model/enterprise-app-auth-application-model'
 import AppAuthSubmissionResult from './app-auth-submission-result.vue'
@@ -54,7 +54,7 @@ const modelName = 'enterprise_app_auth'
 const appNamesKey = buildDataViewKey('Base_AppSystemList', 'default', APP_AUTH_SCENARIOS.review)
 const enterpriseKey = buildDataViewKey('Base_Enterprise_Info', 'default', APP_AUTH_SCENARIOS.apply)
 const detailKey = buildDataViewKey(modelName, 'byId', scenarioId)
-const resultKey = buildDataViewKey(modelName, 'bySubmittedId', scenarioId)
+const actionKey = buildDataViewKey(modelName, 'byActionId', scenarioId)
 const statusKey = buildDataViewKey('app_auth_status', 'default', scenarioId)
 const route = useRoute()
 const routeSnapshot = computed(() => {
@@ -122,8 +122,7 @@ function status(view: DataView, row: DataRow): string {
   const value = row['auth_status']
   return view.fieldAccess(row, 'auth_status').read === 'visible' && typeof value === 'string' ? value.trim() : ''
 }
-const writable = (view: DataView, row: DataRow) => !view.hasUnconfirmedSave
-  && view.fieldAccess(row, 'auth_status').write === 'allowed' && view.fieldAccess(row, 'operator').write === 'allowed'
+const writable = (view: DataView, row: DataRow) => !view.hasUnconfirmedSave && canWriteAppAuthStatus(view, row)
 const canCancel = ({row, dataSource}: {row?: DataRow | null; dataSource?: DataView | null}) =>
   Boolean(row && dataSource && writable(dataSource, row) && status(dataSource, row) === 'PENDING')
 const canReapply = ({row, dataSource}: {row?: DataRow | null; dataSource?: DataView | null}) =>
@@ -188,25 +187,35 @@ async function operate(row: DataRow, operation: Operation): Promise<void> {
     if (!allowed(action)) throw new Error('当前申请状态或权限不允许此操作')
     if (!await confirmAppAuth(`确定要${operation.verb.replace('{name}', appLabel(view, original))}吗？`, operation.title, pageService)) return
     if (!session.isCurrent(runtime) || listView.value !== view) return
-    assertOriginal()
-    const resultView = runtime.resolveView(resultKey)
-    if (!resultView || resultView.dataTable !== view.dataTable) throw Error('缺少同一场景的正式申请关系视图')
+    const assertRequestOwner = () => {
+      if (!session.isCurrent(runtime) || listView.value !== view) throw Error('原申请视图已失效')
+      const actor = readAppAuthSession()
+      if (!authenticationIsCurrent() || actor.entShortName !== entShortName || actor.userId !== userId) throw Error('原申请会话已失效')
+    }
+    const assertOriginalRequest = () => {
+      assertRequestOwner()
+      assertOriginal()
+      if (!allowed(action)) throw Error('当前申请状态或权限不允许此操作')
+    }
+    assertOriginalRequest()
+    const actionView = runtime.resolveView(actionKey)
+    if (!actionView || actionView.dataTable !== view.dataTable) throw Error('缺少同一场景的正式申请办理视图')
     const submission: ConfirmedAppAuthRequestUpdate = {relationId: id, entShortName, userId, appId,
       requestUpdate: operation.to, authenticationIsCurrent}
-    const currentStatus = await readAppAuthRelation(resultView, {queryContext: {entShortName, recordId: id},
-      target: {id, fields: {ent_shortname: entShortName, app_id: appId, request_type: 'REQUEST'}}}, read => read.status)
-    if (!session.isCurrent(runtime) || listView.value !== view) return
-    assertOriginal()
-    const actor = readAppAuthSession()
-    if (!authenticationIsCurrent() || actor.entShortName !== entShortName || actor.userId !== userId) throw Error('原申请会话已失效')
-    if (currentStatus !== previousStatus) throw Error('原申请状态已变化，请刷新申请列表后重新确认')
-    if (!allowed(action)) throw new Error('当前申请状态或权限不允许此操作')
+    await readAppAuthRelation(actionView, {queryContext: {entShortName, recordId: id},
+      target: {id, fields: {ent_shortname: entShortName, app_id: appId, request_type: 'REQUEST'}}}, read => {
+      assertOriginalRequest()
+      if (read.status !== previousStatus) throw Error('原申请状态已变化，请刷新申请列表后重新确认')
+      if (!canWriteAppAuthStatus(read.view, read.row)) throw Error('当前人无权办理原申请')
+    })
+    assertOriginalRequest()
     if (view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id)) throw new Error('当前申请存在另一份待处理的修改')
+    const assertQuery = view.captureReadResult()
     confirmedSubmission.value = undefined
     view.updateEditingValue(id, 'auth_status', operation.to)
     view.updateEditingValue(id, 'operator', userId)
     submitted = submission
-    const receipt = await commitAppAuthRecord(view, id)
+    const receipt = await commitAppAuthRecord(view, id, () => {assertRequestOwner(); assertQuery()})
     if (!session.isCurrent(runtime) || listView.value !== view || !authenticationIsCurrent()) return
     if (receipt.viewResults[0]?.savedCount !== 1) throw Error('原申请没有已确认的更新回执')
     confirmedSubmission.value = submission

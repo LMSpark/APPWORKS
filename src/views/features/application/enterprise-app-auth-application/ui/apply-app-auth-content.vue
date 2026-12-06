@@ -162,11 +162,15 @@ async function submit(): Promise<void> {
   applyError.value = ''
   const authenticationIsCurrent = captureAppAuthAuthentication()
   try {
-    const {entShortName, userId} = readAppAuthSession()
-    const draft = view.getEditingRow(id) ?? view.rows.find(row => view.getPkKey(row) === id)
-    if (target.entShortName !== entShortName || target.userId !== userId || draft?.['app_id'] !== target.appId
-      || !view.dirtyTracking.isPendingCreate(id)) throw Error('原申请目标或会话已变化，请重新打开申请')
-    const result = await commitAppAuthRecord(view, id)
+    const assertOriginalApplication = () => {
+      if (!session.isCurrent(runtime) || auths.value !== view || applyId.value !== id || applicationTarget !== target
+        || !authenticationIsCurrent()) throw Error('原申请目标或会话已变化，请重新打开申请')
+      const {entShortName, userId} = readAppAuthSession()
+      const draft = view.getEditingRow(id) ?? view.rows.find(row => view.getPkKey(row) === id)
+      if (target.entShortName !== entShortName || target.userId !== userId || draft?.['app_id'] !== target.appId
+        || draft['operator'] !== userId || !view.dirtyTracking.isPendingCreate(id)) throw Error('原申请目标或会话已变化，请重新打开申请')
+    }
+    const result = await commitAppAuthRecord(view, id, assertOriginalApplication)
     if (!session.isCurrent(runtime) || !authenticationIsCurrent()) return
     await finishConfirmed(view, {id, target, authenticationIsCurrent}, result.viewResults[0])
   } catch (cause) {

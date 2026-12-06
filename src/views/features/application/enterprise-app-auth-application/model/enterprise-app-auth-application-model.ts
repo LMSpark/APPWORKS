@@ -4,7 +4,7 @@
  * 边界：只读取当前会话的企业简称与用户ID作为查询参数和操作人，不判断身份放行；提交只经所属DataSet按记录ID保存。
  */
 import type {PageServiceCapability} from '@spark-appworks/spark-component'
-import type {DataSetSaveChangesResult, DataSetSaveChangesViewResult, DataView} from '@spark-appworks/spark-data'
+import type {DataRow, DataSetSaveChangesResult, DataSetSaveChangesViewResult, DataView} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 
 export const APP_AUTH_SCENARIOS = {
@@ -88,6 +88,11 @@ export function captureAppAuthAuthentication(): () => boolean {
   return lowcodeApi.platform.captureAuthenticationScope()
 }
 
+/** 状态变更必须同时获准写入本次查询的关系状态和操作人。 */
+export function canWriteAppAuthStatus(view: DataView, row: DataRow): boolean {
+  return view.fieldAccess(row, 'auth_status').write === 'allowed' && view.fieldAccess(row, 'operator').write === 'allowed'
+}
+
 /** 回执留在原 DataSet，只在宿主保留定位和认证证明。 */
 export type PendingAppAuthReceipt = Readonly<{
   view: DataView
@@ -153,17 +158,37 @@ export async function confirmAppAuth(
   return ui.showConfirm(message, title, {type: 'warning'})
 }
 
+const appAuthDispatchChecks = new WeakMap<DataView, () => void>()
+
+function captureAppAuthDispatchCheck(view: DataView): () => void {
+  const check = appAuthDispatchChecks.get(view)
+  if (!check) throw Error('缺少本次原申请或审核的保存范围')
+  const assertCurrent = () => {
+    if (appAuthDispatchChecks.get(view) !== check) throw Error('原申请或审核的保存范围已失效')
+    check()
+  }
+  assertCurrent()
+  return assertCurrent
+}
+
 /**
- * 只提交本条记录。明确未应用时由原批次核对草稿再清理；未知结果留待核验。
+ * 只提交原记录。正式模型在实际派发前复核本次目标，新检查不参与原未知回执核验。
  */
-export async function commitAppAuthRecord(view: DataView, id: string | number): Promise<DataSetSaveChangesResult> {
-  if (!view.dataSet) throw new Error('授权视图未接入数据空间')
+export async function commitAppAuthRecord(
+  view: DataView, id: string | number, assertCurrent: () => void,
+): Promise<DataSetSaveChangesResult> {
+  const dataSet = view.dataSet, table = view.dataTable
+  if (!dataSet || table?.modelBinding?.modelName !== 'enterprise_app_auth') throw Error('授权视图未接入正式模型')
   if (view.dirtyTracking.isPendingDelete(id)) throw new Error('授权记录保存不允许删除')
+  if (appAuthDispatchChecks.has(view)) throw Error('原授权视图正在办理')
+  table.bindFormalSaveGuard(captureAppAuthDispatchCheck)
+  appAuthDispatchChecks.set(view, assertCurrent)
   try {
-    return await view.dataSet.saveRecord(view, id, {discardNotApplied: true})
+    assertCurrent()
+    return await dataSet.saveRecord(view, id, {discardNotApplied: true})
   } catch (cause) {
     const unknown = view.hasUnconfirmedSaveFor([id])
     const reason = cause instanceof Error ? cause.message : String(cause)
     throw new Error(unknown ? `保存结果未知，请刷新核对，不要重复操作：${reason}` : `保存失败：${reason}`)
-  }
+  } finally {appAuthDispatchChecks.delete(view)}
 }

@@ -131,6 +131,51 @@ async function type(placeholder: string, value: string): Promise<void> {
 }
 const authReads = () => http.reads.filter(read => read.table === 'enterprise_app_auth').map(read => JSON.stringify(read.data))
 
+it.each([
+  ['取消申请', 'A1', 'auth_status'],
+  ['取消申请', 'A1', 'operator'],
+  ['重新申请', 'A2', 'auth_status'],
+  ['重新申请', 'A2', 'operator'],
+] as const)('checks the fresh write decision for %s on %s.%s', async (action, id, field) => {
+  const {runtime} = await open(MyPage, MY)
+  const list = runtime().resolveView(`${MY}@enterprise_app_auth@default`)
+  const row = list?.rows.find(item => item['id'] === id)
+  if (!list || !row) throw Error('缺少原申请列表行')
+  expect(list.fieldAccess(row, field).write).toBe('allowed')
+  http.readonlyFields = {enterprise_app_auth: [field]}
+
+  await click(action)
+
+  expectOriginalRelationQuery('ME', id)
+  expect(http.saves).toHaveLength(0)
+  expect(list.hasEditingChanges(id)).toBe(false)
+  expect(document.body.textContent).toContain('当前人无权办理原申请')
+})
+
+it.each([
+  {page: ApplyPage, scenario: MY, openAction: '申请', action: '提交申请'},
+  {page: MyPage, scenario: MY, action: '取消申请'},
+  {page: MyPage, scenario: MY, action: '重新申请'},
+  {page: ReviewPage, scenario: REVIEW, openAction: '审核', action: '不通过'},
+] as const)('blocks $action if the same person signs in again during transport preparation', async entry => {
+  await open(entry.page, entry.scenario)
+  if ('openAction' in entry) await click(entry.openAction)
+  let preparations = 0
+  const release = http.interceptors.request.use({onRequest(request) {
+    if (request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD') {
+      preparations++
+      authenticationGeneration++
+    }
+    return request
+  }})
+  try {
+    await click(entry.action)
+  } finally {release()}
+  expect(preparations).toBe(1)
+  expect(http.saves).toHaveLength(0)
+  expect(document.querySelector('.app-auth-submission-result')).toBeNull()
+})
+
 function expectOriginalReceiptRead(start: number, id: string): void {
   const added = authReads().slice(start)
   expect(added).toHaveLength(1)
@@ -561,7 +606,7 @@ describe('我的申请', () => {
     const view = runtime().resolveView(`${MY}@enterprise_app_auth@default`)
     if (!view) throw Error('Expected the original request view')
     const {commitAppAuthRecord} = await import('@/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model')
-    await expect(commitAppAuthRecord(view, 'A1')).rejects.toThrow('原记录没有已确认的保存回执')
+    await expect(commitAppAuthRecord(view, 'A1', view.captureReadResult())).rejects.toThrow('原记录没有已确认的保存回执')
     expect(http.saves).toHaveLength(0)
   })
 
@@ -594,7 +639,7 @@ describe('我的申请', () => {
     view.updateEditingValue('A1', 'review_comment', '另一笔仍待提交的草稿')
     const batch = dataSet.prepareSaveJournal({views: [{tableName: view.tableName, viewId: view.viewId, ids: ['A2']}]})
     const {commitAppAuthRecord} = await import('@/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model')
-    await expect(commitAppAuthRecord(view, 'A1')).rejects.toThrow('原保存批次尚未结算')
+    await expect(commitAppAuthRecord(view, 'A1', view.captureReadResult())).rejects.toThrow('原保存批次尚未结算')
     expect(dataSet.saveJournal.batchId).toBe(batch.batchId)
     expect(view.getEditingRow('A2')?.['review_comment']).toBe('前一笔原草稿')
     expect(view.getEditingRow('A1')?.['review_comment']).toBe('另一笔仍待提交的草稿')
@@ -621,7 +666,7 @@ describe('我的申请', () => {
     view.dirtyTracking.trackDelete('A1', row)
     const save = vi.spyOn(view.dataSet, 'saveRecord')
     const {commitAppAuthRecord} = await import('@/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model')
-    await expect(commitAppAuthRecord(view, 'A1')).rejects.toThrow('授权记录保存不允许删除')
+    await expect(commitAppAuthRecord(view, 'A1', view.captureReadResult())).rejects.toThrow('授权记录保存不允许删除')
     expect(save).not.toHaveBeenCalled()
     expect(http.saves).toHaveLength(0)
     expect(view.dirtyTracking.isPendingDelete('A1')).toBe(true)

@@ -99590,7 +99590,7 @@
       "chainBreak": "PendingAppAuthReceipt.view 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 62,
+      "declarationLine": 64,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "interface"
     },
@@ -99602,7 +99602,7 @@
       "chainBreak": "PendingAppAuthReceipt.id 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 63,
+      "declarationLine": 65,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "interface"
     },
@@ -99614,7 +99614,7 @@
       "chainBreak": "PendingAppAuthReceipt.batchId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 64,
+      "declarationLine": 66,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "interface"
     },
@@ -99626,7 +99626,7 @@
       "chainBreak": "PendingAppAuthReceipt.authenticationIsCurrent 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 65,
+      "declarationLine": 67,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "typeAlias"
     },
@@ -99637,7 +99637,7 @@
       "chainBreak": "AppAuthReceiptVerification 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 68,
+      "declarationLine": 70,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "typeAlias"
     },
@@ -99649,7 +99649,7 @@
       "chainBreak": "AppAuthReceiptVerification.state 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 69,
+      "declarationLine": 71,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "interface"
     },

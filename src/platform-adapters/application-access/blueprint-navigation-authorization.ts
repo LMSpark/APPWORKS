@@ -27,6 +27,15 @@ export function matchesConfigPageGrant(item: LowcodeNavigationAuthorizationItem,
   return item.targetKind === 'cfg' && item.target === target && item.formKey === scenarioId
 }
 
+/** 原生应用入口及工作 Plan 共用目标和主场景核对，无场景时匹配空 FormKey。 */
+export function matchesVuePageGrant(
+  item: LowcodeNavigationAuthorizationItem | undefined,
+  target: string,
+  scenarioId: string | undefined,
+): boolean {
+  return item?.targetKind === 'vue' && item.target === target && item.formKey === (scenarioId ?? null)
+}
+
 /** 菜单和发布入口共用正式蓝图的维护状态。 */
 export function isBlueprintNodeInMaintenance(record: ProjectBlueprintRecord): boolean {
   return record.capability.deliveryStatus?.toLowerCase() === 'maintenance'
@@ -62,8 +71,8 @@ export async function verifyLowcodeNativeApplicationPlan(command: Readonly<{
   })
   command.assertCurrent()
   const granted = findBlueprintNavigationGrant(authorization.items, command.nodeId)
-  if (lowcodeApi.application.get()?.navigationRootId !== active.navigationRootId || granted?.targetKind !== 'vue'
-    || granted.target !== target || granted.formKey !== command.scenarioId) {
+  if (lowcodeApi.application.get()?.navigationRootId !== active.navigationRootId
+    || !matchesVuePageGrant(granted, target, command.scenarioId)) {
     throw new Error('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED: 当前人缺少本入口和主场景的正式授权')
   }
 }

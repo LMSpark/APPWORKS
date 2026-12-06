@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**B／第 01、02 包 · 原生业务导航核对目标应用个人授权。** 普通 Vue 页与历史 Vue 页都按当前项目、原节点、授权类别、完整目标和主场景匹配。菜单、首页和跨应用直链共用投影，工作 Plan 复用目标与场景匹配。旧授权不生成入口，切换失败恢复原应用和原页面。六条改前反例已复现，合并 18 套 481 项通过。 [本批记录](../artifacts/.responsibility-layout-implementation/b-native-navigation-grant-release/stage-log.md)
+
 **F／第 02、20 包 · 蓝图保存执行原生页面作用域。** 正式蓝图的 Base_NavigationInfo 在场景和运行 Plan 装配时注册同一保存规则。新增及实际修改导航地址先核页面登记作用域。单条、批量、命名视图及已暂存修改共用 DataTable 校验，子节点批量命令暂存前复用判定。原回执恢复、旧值未修改时的其他编辑及合法应用目标继续沿原合同。七条改前反例，定向 40 项通过。 [本批记录](../artifacts/.responsibility-layout-implementation/f-blueprint-navigation-save-scope-release/stage-log.md)
 
 **A/B／第 01、02 包 · 原生页面按登记作用域装配。** 应用蓝图、交付核验与原生工作 Plan 共用登记范围。应用菜单和落点移除不属应用的公共、平台及企业目录页面。已登记的同域入口沿原个人导航与场景，公司机构目录和平台入驻仍各从原目录进入。七条改前反例已复现，实施及定向、合并、浏览器复验见日志。平台应用的部署委派继续按正式合同核验。 [本批记录](../artifacts/.responsibility-layout-implementation/b-native-navigation-declared-scope-release/stage-log.md)

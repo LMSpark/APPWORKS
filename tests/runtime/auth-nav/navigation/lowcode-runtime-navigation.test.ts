@@ -1156,6 +1156,78 @@ describe('lowcode project navigation projection', () => {
     expect(navigation.homePath).toContain('application-function-page')
   })
 
+  it.each(['target changed', 'form changed', 'form missing', 'wrong kind', 'different project'] as const)(
+    'leaves a stale ordinary Vue grant out of business navigation (%s)', mismatch => {
+      const nodeId = 'MINI-APP-APPLICATION'
+      const target = 'vue:/features/integration/mp-open/ui/application-page'
+      const formKey = 'CURRENT-FORM'
+      const node = record({nodeId, name: 'Application', title: '小程序申请', target, scenarioId: formKey})
+      const declared = {...node, projectId: mismatch === 'different project' ? 'OTHER-PROJECT' : node.projectId}
+      const navigation = assembleLowcodeRuntimeNavigation({
+        applicationName: '目标应用', projectId: node.projectId, navigationRootId: 'ROOT', records: [declared],
+        authorization: {contexts: [], items: [{
+          id: nodeId,
+          target: mismatch === 'target changed' ? 'vue:/features/integration/mp-open/ui/catalog-page' : target,
+          targetKind: mismatch === 'wrong kind' ? 'route' : 'vue',
+          formKey: mismatch === 'form missing' ? null : mismatch === 'form changed' ? 'OLD-FORM' : formKey,
+          children: [],
+        }]},
+      })
+      expect(navigation.items.find(item => item.id === nodeId)).toBeUndefined()
+      expect(navigation.homePath).toContain('/application-function-page')
+    },
+  )
+
+  it('restores the source app when a cross-app direct link has a stale native grant and opens once the grant matches', async () => {
+    const nodeId = 'TARGET-NATIVE'
+    const projectId = 'APP-B'
+    const routePath = '/features/integration/mp-open/ui/application-page'
+    const target = `vue:${routePath}`
+    const recordB = {...record({nodeId, name: 'Application', title: '小程序申请', target, scenarioId: 'SCENE-B'}), projectId}
+    let grantFormKey = 'OLD-SCENE'
+    const page = defineComponent({setup: () => () => h('main')})
+    const router = createRouter({history: createMemoryHistory(), routes: []})
+    const sourceNavigation: RuntimeNavigation = {projectId: 'APP-A', title: '原应用', childPlacement: 'header',
+      items: [{id: 'SOURCE', title: '原页面', itemKind: 'system-page', path: '/source'}]}
+    const nativeNavigation = () => assembleLowcodeRuntimeNavigation({
+      applicationName: '目标应用', projectId, navigationRootId: 'ROOT-APP-B', records: [recordB],
+      authorization: {contexts: [], items: [{id: nodeId, target, targetKind: 'vue', formKey: grantFormKey, children: []}]},
+    })
+    saveExecutionScope('APP-A')
+    vi.spyOn(applicationCatalogReader, 'read').mockImplementation(async id => application(id))
+    navigationRootReader.read.mockImplementation(async id => `ROOT-${id}`)
+    const dynamic = createDynamicRouter({
+      router, applicationPathPrefix: '/apps/:projectId', pageComponent: page,
+      componentMap: {'/source': page, [routePath]: page},
+      loadNavigation: async () => lowcodeApi.application.get()?.application.id === projectId ? nativeNavigation() : sourceNavigation,
+    })
+    await dynamic.registerRoutes()
+    setDynamicRouter(dynamic)
+    const reportRecovery = vi.fn()
+    const guard = new ApplicationNavigationGuard({
+      router, reportRecovery, publicPaths: new Set(['/login']), publicHomePath: '/login',
+      isPlatformWorkspacePath: path => path.startsWith('/platform'),
+    })
+    router.beforeEach((to, from) => guard.resolve(to, from))
+    router.beforeResolve(to => guard.commit(to))
+    const source = `/apps/APP-A/source?keep=1&${SYSTEM_PAGE_NAVIGATION_ID_QUERY}=SOURCE#original`
+    const destination = `/apps/${projectId}${routePath}?${SYSTEM_PAGE_NAVIGATION_ID_QUERY}=${nodeId}`
+    await router.push(source)
+    await router.push(destination)
+
+    expect(router.currentRoute.value.fullPath).toBe(source)
+    expect(lowcodeApi.application.get()?.application.id).toBe('APP-A')
+    expect(dynamic.getNavTree()?.projectId).toBe('APP-A')
+    expect(router.currentRoute.value.meta).toMatchObject({nodeId: 'SOURCE', systemPageIdentityState: 'resolved'})
+    expect(reportRecovery).toHaveBeenCalledWith(expect.objectContaining({message: '目标页面未在当前人的正式导航中登记'}))
+
+    grantFormKey = 'SCENE-B'
+    await router.push(destination)
+    expect(router.currentRoute.value.fullPath).toBe(destination)
+    expect(lowcodeApi.application.get()?.application.id).toBe(projectId)
+    expect(router.currentRoute.value.meta).toMatchObject({nodeId, blueprintScenarioId: 'SCENE-B', systemPageIdentityState: 'resolved'})
+  })
+
   it('builds the platform menu from platform pages only', () => {
     const platform = lowcodePlatformNavigation()
     const visible = VuePageRegistry.getVuePageOptions().filter(page => page.scope === 'platform' && page.hidden !== true)
@@ -1343,7 +1415,7 @@ describe('lowcode project navigation projection', () => {
     const projection = assembleLowcodeRuntimeNavigation({
       applicationName: '测试应用', projectId: 'PROJECT-1', navigationRootId: 'ROOT-1',
       records: [record({ nodeId: 'native', name: 'Orders', title: '订单', target, scenarioId: 'BOUND-SCENARIO' })],
-      authorization: { items: [{ id: 'native', target, targetKind: 'vue', formKey: null, children: [] }], contexts: [] },
+      authorization: { items: [{ id: 'native', target, targetKind: 'vue', formKey: 'BOUND-SCENARIO', children: [] }], contexts: [] },
     })
     expect(projection.items[0]?.path).toBe('/orders?scenarioId=SCENE-1&item=A&item=B&bare&empty=#details')
     expect(projection.items[0]?.blueprintScenarioId).toBe('BOUND-SCENARIO')

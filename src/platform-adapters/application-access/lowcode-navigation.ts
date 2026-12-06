@@ -16,7 +16,7 @@ import { loadLowcodeRuntimeScenario } from '../data-space/lowcode-data-space-run
 import { readLowcodeApplicationById, readLowcodeNavigationRootId } from './lowcode-application-catalog'
 import { lowcodeApi } from '../lowcode-http'
 import { isRootBlueprintParent, sortBlueprintRecords } from '../project/blueprint-record-tree'
-import { isBlueprintNodeInMaintenance, matchesConfigPageGrant } from './blueprint-navigation-authorization'
+import { isBlueprintNodeInMaintenance, matchesConfigPageGrant, matchesVuePageGrant } from './blueprint-navigation-authorization'
 import { readNavigationAuthorizationDataView } from '../resources/shared/navigation-authorization-resource'
 import type { LowcodeNavigationAuthorizationEvidence, LowcodeNavigationAuthorizationItem, LowcodeNavigationTargetKind } from '../resources/shared/navigation-authorization-wire'
 import { applicationDesignItems, lowcodeEnterpriseNavigation, withApplicationDesign } from './system-navigation'
@@ -165,10 +165,9 @@ export function assembleLowcodeRuntimeNavigation(
     const pageScope = target === undefined ? undefined : readVuePageTargetScope(target)
     if (pageScope !== undefined && pageScope !== 'app') return false
     const scenarioId = record.dataSpace?.scenarioId
-    const legacy = matchesLegacyVueTarget({target, projectId: record.projectId, nodeId: record.nodeId, scenarioId})
-    if (legacy !== undefined) {
-      return legacy && record.projectId === input.projectId
-        && grant.targetKind === 'vue' && grant.target === target && grant.formKey === scenarioId
+    if (matchesLegacyVueTarget({target, projectId: record.projectId, nodeId: record.nodeId, scenarioId}) === false) return false
+    if (target?.startsWith('vue:')) {
+      return record.projectId === input.projectId && matchesVuePageGrant(grant, target, scenarioId)
     }
     if (!target?.startsWith('cfg:')) return true
     return scenarioId !== undefined && matchesConfigPageGrant(grant, target, scenarioId)

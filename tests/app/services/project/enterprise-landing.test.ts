@@ -48,6 +48,10 @@ const view = vi.hoisted(() => ({
 }))
 
 const dataSet = vi.hoisted(() => ({
+  get saveJournal() {
+    return state.unconfirmed ? {batchId: 'ORIGINAL', views: [{tableName: 'Base_Enterprise_Info', viewId: 'tenantEnterprise', ids: ['ENT-1'], state: 'unknown'}]}
+      : {batchId: null, views: []}
+  },
   saveRecord: vi.fn(async () => {
     if (state.saveError) throw state.saveError
     const pending = state.pending
@@ -259,6 +263,7 @@ describe('EnterpriseDefaultApplication', () => {
     state.unconfirmed = true
     await expect(config.save('APP-A')).rejects.toThrow('rejected')
     expect(view.discardPendingChanges).not.toHaveBeenCalled()
+    expect(config.recoveryAction).toBe('receipt')
     config.destroy()
   })
 
@@ -291,7 +296,8 @@ it('ignores a late enterprise default application after the user leaves the logi
 })
 
 
-it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise','hidden-config','different-value','confirmed'] as const)(
+it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise','wrong-enterprise','hidden-config','different-value','confirmed',
+  'clear-retired', 'clear-conflict', 'unknown-confirmed', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry'] as const)(
   'keeps actual enterprise default receipts distinct (%s)', async mode => {
   const {DataSet,DataSpaceRuntimeApi}=await import('@spark-appworks/spark-data')
   const {ApiBackend}=await import('../../../runtime/page/api-provider/api-provider.fixture')
@@ -299,7 +305,8 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
   const {getFormalModelView}=await import('@/platform-adapters/data-space/catalog-dataview')
   const backend=new ApiBackend()
   const model='Base_Enterprise_Info', id='ENT-1'
-  backend.records[model]=[{rowid:id,ent_config:'{}'}]
+  const clearing = mode === 'clear-retired' || mode === 'clear-conflict'
+  backend.records[model]=[{rowid:id,ent_config:clearing ? '{"defaultApplicationId":"APP-REMOVED","registerAudit":false}' : '{}'}]
   const ds=DataSet.fromJson({scenarioId:'ENT-SCENE',tables:{enterpriseRows:{
     modelBinding:{modelId:'ENT-MODEL',modelName:model},
     columns:[{name:'rowid',type:'string',isPrimaryKey:true},{name:'ent_config',type:'string'}],
@@ -317,7 +324,70 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
   vi.mocked(getFormalModelView).mockReturnValueOnce(formal)
   const config=await EnterpriseDefaultApplication.load(()=>undefined)
   try{
-    if(mode==='zero-write'){
+    if (clearing) {
+      const persisted = backend.records[model]?.[0]
+      if (!persisted) throw Error('缺少企业配置样本')
+      persisted['ent_config'] = JSON.stringify({defaultApplicationId: mode === 'clear-conflict' ? 'APP-B' : 'APP-REMOVED',
+        registerAudit: true, policy: {length: 12}})
+      state.applications = []
+      if (mode === 'clear-conflict') {
+        await expect(config.save(null, 'APP-REMOVED')).rejects.toThrow('默认项目已变化')
+        expect(config.applicationId).toBe('APP-B')
+        expect(backend.saves).toHaveLength(0)
+        expect(backend.reads).toHaveLength(2)
+      } else {
+        await config.save(null, 'APP-REMOVED')
+        expect(config.applicationId).toBe('')
+        expect(backend.saves).toHaveLength(1)
+        const value = backend.saves[0]?.changed[0]?.['ent_config']
+        if (typeof value !== 'string') throw Error('配置写入缺少 JSON 字段')
+        expect(JSON.parse(value)).toEqual({registerAudit: true, policy: {length: 12}})
+        expect(backend.reads).toHaveLength(3)
+      }
+    } else if (mode === 'unknown-confirmed' || mode === 'unknown-different-config' || mode === 'unknown-changed-login') {
+      backend.failAfterWrite = true
+      await expect(config.save('APP-A')).rejects.toThrow()
+      expect(config.recoveryAction).toBe('receipt')
+      expect(config.blocksDeparture).toBe(true)
+      expect(backend.saves).toHaveLength(1)
+      if (mode === 'unknown-changed-login') {
+        const readCount = backend.reads.length
+        state.authenticationVersion++
+        expect(config.recoveryAction).toBeNull()
+        expect(config.blocksDeparture).toBe(false)
+        await expect(config.verifyOriginalSave()).rejects.toThrow('登录会话已变化')
+        expect(backend.reads).toHaveLength(readCount)
+        expect(backend.saves).toHaveLength(1)
+        return
+      }
+      if (mode === 'unknown-different-config') {
+        backend.records[model] = [{rowid: id, ent_config: '{"defaultApplicationId":"APP-A","registerAudit":true}'}]
+        await expect(config.verifyOriginalSave()).rejects.toThrow()
+        expect(config.recoveryAction).toBe('receipt')
+        expect(backend.saves).toHaveLength(1)
+        backend.records[model] = [{rowid: id, ent_config: backend.saves[0]?.changed[0]?.['ent_config']}]
+      }
+      await config.verifyOriginalSave()
+      expect(config.recoveryAction).toBeNull()
+      expect(config.blocksDeparture).toBe(false)
+      expect(config.applicationId).toBe('APP-A')
+      expect(backend.saves).toHaveLength(1)
+    } else if (mode === 'confirmed-readback-retry') {
+      const stop = ds.setSaveCompletionHandler(() => {
+        backend.beforeDefinitionRead = async () => {throw Error('企业读取临时失败')}
+      })
+      await expect(config.save('APP-A')).rejects.toThrow('回读失败')
+      stop()
+      expect(config.recoveryAction).toBe('readback')
+      expect(config.blocksDeparture).toBe(false)
+      const verify = vi.spyOn(ds, 'verifySaveJournalAndRead')
+      backend.beforeDefinitionRead = async () => undefined
+      await config.verifyOriginalSave()
+      expect(verify).not.toHaveBeenCalled()
+      expect(config.recoveryAction).toBeNull()
+      expect(config.applicationId).toBe('APP-A')
+      expect(backend.saves).toHaveLength(1)
+    }else if(mode==='zero-write'){
       const original=ds.saveChanges.bind(ds)
       vi.spyOn(ds,'saveChanges').mockImplementationOnce(options=>{
         formal.discardPendingChanges([id])
@@ -343,6 +413,7 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
       const stop=ds.setSaveCompletionHandler(()=>{
         if(mode==='extra-enterprise') backend.records[model]?.push({rowid:'ENT-2',ent_config:'{}'})
         if(mode==='missing-enterprise') backend.records[model]=[]
+        if(mode==='wrong-enterprise') backend.records[model]=[{rowid:'ENT-2',ent_config:'{"defaultApplicationId":"APP-A"}'}]
         if(mode==='hidden-config') backend.hiddenFieldsById[model]={[id]:['ent_config']}
         if(mode==='different-value') backend.records[model]=[{rowid:id,ent_config:'{"defaultApplicationId":"APP-OTHER"}'}]
       })
@@ -357,6 +428,10 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
       }else{
         const expected=mode==='different-value'?'回读结果与提交不一致':'回读失败'
         expect(outcome).toMatchObject({message:expect.stringContaining(`默认应用已提交，但${expected}`)})
+        if (mode === 'different-value') {
+          expect(config.recoveryAction).toBeNull()
+          expect(config.applicationId).toBe('APP-OTHER')
+        }
       }
     }
   }finally{config.destroy()}

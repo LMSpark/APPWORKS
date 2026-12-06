@@ -6,13 +6,13 @@
 -->
 <template>
   <RendererDialog :model-value="true" :title="record.created ? '新增应用系统' : '编辑应用系统'" width="min(980px, 94vw)"
-    :append-to-body="true" :close-disabled="busy || pendingSave" @update:model-value="cancel">
+    :append-to-body="true" :close-disabled="busy || pendingSave || portalRecovery === 'receipt'" @update:model-value="cancel">
     <p v-if="message" role="alert">{{ message }}</p>
-    <RendererForm :data-view-key="mainKey" :context-row-id="record.appId" :children="children" :auto-columns="false"
+    <RendererForm v-if="!portalSubmitted" :data-view-key="mainKey" :context-row-id="record.appId" :children="children" :auto-columns="false"
       :show-data-view-meta="false" :grid-gap="16" :form-props="{labelPosition: 'top'}" />
     <template #footer>
-      <RendererButton label="取消" :disabled="busy || pendingSave" @click="cancel" />
-      <RendererButton :label="pendingSave ? '核验原提交' : addressReadback ? '核验运行地址' : '保存'" button-type="primary" :disabled="busy" @click="submit" />
+      <RendererButton label="取消" :disabled="busy || pendingSave || portalRecovery === 'receipt'" @click="cancel" />
+      <RendererButton v-if="!portalSubmitted || portalRecovery" :label="saveLabel" button-type="primary" :disabled="busy" @click="submit" />
     </template>
   </RendererDialog>
   <ApplicationDatabaseDialog v-if="choosing" @close="choosing = false" @choose="chooseDatabase" />
@@ -37,9 +37,21 @@ const userKey = buildDataViewKey('Base_UserInfo', 'default', PERSON_SCENARIO)
 const busy = ref(false), choosing = ref(false), message = ref(''), revision = ref(0)
 const pendingSave = computed(() => { void revision.value; return props.record.hasUnconfirmedSave })
 const addressReadback = computed(() => { void revision.value; return props.record.needsAddressReadback })
-const portalInitial = !props.record.created && props.portal?.applicationId === props.record.appId
+const portalSubmitted = ref(false)
+const portalRecovery = ref<EnterpriseDefaultApplication['recoveryAction']>(null)
+const saveLabel = computed(() => {
+  if (portalRecovery.value === 'receipt') return '核验原租户门户提交'
+  if (portalRecovery.value === 'readback') return '核对租户门户回读'
+  if (pendingSave.value) return '核验原提交'
+  return addressReadback.value ? '核验运行地址' : '保存'
+})
+const portal = props.portal
+const portalExpectedId = (() => {
+  try {return portal?.recoveryAction === null ? portal.applicationId : undefined} catch {return undefined}
+})()
+const portalInitial = !props.record.created && portalExpectedId === props.record.appId
 const portalChecked = ref(portalInitial)
-const portalEditable = !props.record.created && Boolean(props.portal?.writable)
+const portalEditable = !props.record.created && portalExpectedId !== undefined && Boolean(portal?.writable)
 
 const HALF = 12, FULL = 24
 const text = (field: string, label: string, extra: Record<string, unknown> = {}): SparkNode =>
@@ -96,14 +108,38 @@ async function submit(): Promise<void> {
   if (busy.value) return
   busy.value = true; message.value = ''
   try {
+    if (portalSubmitted.value) {
+      if (!portal || portal !== props.portal) {
+        portalRecovery.value = null
+        message.value = '应用已保存，原租户门户工作区已失效'
+        return
+      }
+      if (!portalRecovery.value) return
+      try {
+        await portal.verifyOriginalSave()
+        pageService.showMessage('原租户门户提交已核对', 'success')
+        emit('close')
+      } catch (cause) {
+        message.value = `应用已保存，租户门户核验未完成：${failure(cause)}`
+      } finally {
+        portalRecovery.value = portal.recoveryAction
+        emit('saved')
+      }
+      return
+    }
     const outcome = await props.record.save()
     if (!outcome.success) {
       message.value = outcome.message
       if (outcome.mainSaved) emit('saved')
       return
     }
-    if (portalEditable && props.portal && portalChecked.value !== portalInitial) {
-      try { await props.portal.save(portalChecked.value ? props.record.appId : null) } catch (cause) {
+    if (portalEditable && portal && portalExpectedId !== undefined && portalChecked.value !== portalInitial) {
+      portalSubmitted.value = true
+      try {
+        if (portal !== props.portal) throw Error('默认项目配置工作区已变化')
+        await portal.save(portalChecked.value ? props.record.appId : null, portalExpectedId)
+      } catch (cause) {
+        portalRecovery.value = portal === props.portal ? portal.recoveryAction : null
         message.value = `应用已保存，租户门户未确认：${failure(cause)}`
         emit('saved')
         return

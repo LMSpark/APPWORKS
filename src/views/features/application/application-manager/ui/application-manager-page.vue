@@ -11,6 +11,13 @@ AI用途：恢复应用管理入口时复用本地正式场景、标准组件与
     <RendererButton v-if="error && !loading && !ready" label="重试" @click="loadCurrentRoute" />
     <p v-if="documentSubmitting" role="status">正在提交文档任务，请勿重复操作…</p>
     <p v-if="message" role="alert">{{ message }}</p>
+    <RendererSection v-if="(ready && defaultApplicationId) || defaultRecoveryAction" title="企业默认项目" :bordered="false" :grid-columns="1">
+      <p v-if="ready && defaultApplicationId">{{ defaultApplicationId }}</p>
+      <RendererButton v-if="ready && defaultWritable && !defaultRecoveryAction" label="清除默认项目" :disabled="defaultSaving || busy"
+        @click="saveDefaultApplication(null)" />
+      <RendererButton v-if="defaultRecoveryAction && !record" :disabled="defaultSaving"
+        :label="defaultRecoveryAction === 'receipt' ? '核验原默认项目提交' : '核对默认项目回读'" @click="recoverDefaultApplication" />
+    </RendererSection>
     <RendererTable v-if="ready" :data-view-key="viewKey" :children="fields" :filter="filter"
       :actions="actions" :auto-columns="false" :stripe="true" :show-row-index="true" :highlight-current-row="true"
       :show-data-view-meta="false" :pagination="{pageSizes: [10, 20, 50, 100], showJumper: true}" />
@@ -22,8 +29,8 @@ AI用途：恢复应用管理入口时复用本地正式场景、标准组件与
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
-import {useRouter} from 'vue-router'
-import {getNavHomePath, SYSTEM_PAGE_NAVIGATION_ID_QUERY} from '@spark-appworks/spark-app'
+import {onBeforeRouteLeave, onBeforeRouteUpdate, useRouter} from 'vue-router'
+import {getNavHomePath, SYSTEM_PAGE_NAVIGATION_ID_QUERY, useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {buildDataViewKey, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {RendererButton, RendererSection, RendererTable, useSparkComponent, type RFilterProps, type RToolbarProps, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
@@ -40,6 +47,9 @@ const {APPLICATION_MANAGER_SCENARIO: scenarioId, ApplicationManagerRecord, readA
 const modelName = 'Base_AppSystemList'
 const {sparkConsume} = useSparkComponent({type: 'application-manager-page'})
 const pageService = consumeRequiredPageService(sparkConsume, 'application-manager-page')
+const defaultApplication = shallowRef<EnterpriseDefaultApplication | null>(null)
+const ownsPendingDefault = () => defaultApplication.value?.blocksDeparture === true
+useSystemPageDirtySource({get isDirty() {return ownsPendingDefault()}})
 const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId,
   modelName,
@@ -47,6 +57,7 @@ const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePa
   title: '应用系统列表',
   optionModels: ['应用系统状态'],
   peerScenarioIds: [Model.DATABASE_RELATIONS_SCENARIO, Model.PERSON_SCENARIO],
+  preserveRuntime: ownsPendingDefault,
 })
 const statusViewKey = buildDataViewKey('应用系统状态', 'default', scenarioId)
 const userViewKey = buildDataViewKey('Base_UserInfo', 'default', Model.PERSON_SCENARIO)
@@ -55,8 +66,8 @@ const router = useRouter()
 const record = shallowRef<Model.ApplicationManagerRecord | null>(null)
 const relationTarget = ref<{id: string; title: string} | null>(null)
 const busy = ref(false), message = ref(''), documentSubmitting = ref(false)
-const defaultApplication = shallowRef<EnterpriseDefaultApplication | null>(null)
 const defaultApplicationId = ref(''), defaultWritable = ref(false), defaultSaving = ref(false)
+const defaultRecoveryAction = ref<EnterpriseDefaultApplication['recoveryAction']>(null)
 const dataSet = () => {
   const found = ready.value ? session.runtime?.getDataSet(scenarioId) : undefined
   if (!found) throw new Error('应用目录尚未就绪')
@@ -117,9 +128,9 @@ const actions = computed<RToolbarProps>(() => ({wrap: true, gap: 4, children: [
   rowButton('打开应用', openApplicationLink),
   rowButton('进入应用', openApplication, {visible: hasId}),
   rowButton('默认', () => undefined, {buttonType: 'success', disabled: true, visible: isDefault}),
-  rowButton('设为默认', row => saveDefaultApplication(row), {disabled: defaultSaving.value,
+  rowButton('设为默认', row => saveDefaultApplication(row), {disabled: defaultSaving.value || Boolean(defaultRecoveryAction.value),
     visible: (row, view) => defaultWritable.value && hasId(row, view) && !isDefault(row, view)}),
-  rowButton('取消默认', () => saveDefaultApplication(null), {buttonType: 'danger', disabled: defaultSaving.value,
+  rowButton('取消默认', row => saveDefaultApplication(null, row), {buttonType: 'danger', disabled: defaultSaving.value || Boolean(defaultRecoveryAction.value),
     visible: (row, view) => defaultWritable.value && isDefault(row, view)}),
   rowButton('项目管理', openProjectManagement, {visible: hasId}),
   rowButton('需求说明书', row => submitApplicationDocument(row, 'requirements-specification'), {disabled: documentSubmitting.value, visible: hasId}),
@@ -164,8 +175,8 @@ function openEdit(row: Readonly<DataRow>): Promise<void> {
   })
 }
 async function afterSaved(): Promise<void> {
-  if (defaultApplication.value) defaultApplicationId.value = defaultApplication.value.applicationId
-  await pageView().refresh()
+  if (defaultApplication.value) reflectDefaultApplication(defaultApplication.value)
+  if (ready.value) await pageView().refresh()
 }
 
 async function removeApplication(row: DataRow): Promise<void> {
@@ -180,6 +191,14 @@ async function removeApplication(row: DataRow): Promise<void> {
   } catch (cause) { message.value = `删除应用系统失败：${failure(cause)}` } finally { busy.value = false }
 }
 
+function keepPendingDefault(): boolean {
+  if (!ownsPendingDefault()) return true
+  message.value = '原默认项目提交待确认，请在当前页面完成核验'
+  return false
+}
+onBeforeRouteLeave(keepPendingDefault)
+onBeforeRouteUpdate(keepPendingDefault)
+
 function openRelations(row: DataRow): void {
   const id = readApplicationId(row, pageView())
   if (!id) { pageService.showMessage('关联数据库缺少可读的应用身份', 'error'); return }
@@ -187,6 +206,19 @@ function openRelations(row: DataRow): void {
 }
 
 let defaultGeneration = 0
+function reflectDefaultApplication(config: EnterpriseDefaultApplication, reportReadFailure = false): void {
+  defaultRecoveryAction.value = config.recoveryAction
+  defaultApplicationId.value = ''
+  defaultWritable.value = false
+  if (defaultRecoveryAction.value) return
+  try {
+    defaultApplicationId.value = config.applicationId
+    defaultWritable.value = config.writable
+  } catch (cause) {
+    if (reportReadFailure) message.value = `企业默认应用读取失败：${failure(cause)}`
+  }
+}
+
 function releaseDefaultApplication(): void {
   defaultGeneration++
   defaultApplication.value?.destroy()
@@ -194,6 +226,7 @@ function releaseDefaultApplication(): void {
   defaultApplicationId.value = ''
   defaultWritable.value = false
   defaultSaving.value = false
+  defaultRecoveryAction.value = null
 }
 async function loadDefaultApplication(): Promise<void> {
   releaseDefaultApplication()
@@ -204,27 +237,50 @@ async function loadDefaultApplication(): Promise<void> {
     })
     if (own !== defaultGeneration) {config.destroy(); return}
     defaultApplication.value = config
-    defaultApplicationId.value = config.applicationId
-    defaultWritable.value = config.writable
+    reflectDefaultApplication(config, true)
   } catch (cause) {
     if (own === defaultGeneration) message.value = `企业默认应用读取失败：${failure(cause)}`
   }
 }
-async function saveDefaultApplication(row: DataRow | null): Promise<void> {
+async function saveDefaultApplication(row: DataRow | null, clearingRow?: DataRow): Promise<void> {
   const config = defaultApplication.value
-  if (!config || defaultSaving.value) return
+  if (!config || defaultSaving.value || config.recoveryAction || busy.value) return
+  const expectedApplicationId = defaultApplicationId.value
   message.value = ''
   defaultSaving.value = true
   try {
     const id = row ? readApplicationId(row, pageView()) : ''
     if (row && !id) throw new Error('应用目录缺少可读的应用身份')
-    await config.save(row ? id : null)
-    defaultApplicationId.value = config.applicationId
+    if (clearingRow && readApplicationId(clearingRow, pageView()) !== expectedApplicationId) throw Error('默认项目已变化，请按当前配置重新办理')
+    await config.save(row ? id : null, expectedApplicationId)
+    if (defaultApplication.value !== config) return
     pageService.showMessage(row ? '已设为企业默认应用' : '已取消企业默认应用', 'success')
   } catch (cause) {
-    message.value = `默认应用保存未确认：${failure(cause)}`
+    if (defaultApplication.value === config) message.value = `默认应用保存未确认：${failure(cause)}`
   } finally {
-    if (defaultApplication.value === config) defaultSaving.value = false
+    if (defaultApplication.value === config) {
+      reflectDefaultApplication(config)
+      defaultSaving.value = false
+    }
+  }
+}
+
+async function recoverDefaultApplication(): Promise<void> {
+  const config = defaultApplication.value
+  if (!config?.recoveryAction || defaultSaving.value || record.value) return
+  defaultSaving.value = true
+  message.value = ''
+  try {
+    await config.verifyOriginalSave()
+    if (defaultApplication.value === config) pageService.showMessage('原默认项目提交已核对', 'success')
+  } catch (cause) {
+    if (defaultApplication.value === config) message.value = failure(cause)
+  } finally {
+    if (defaultApplication.value === config) {
+      reflectDefaultApplication(config)
+      defaultSaving.value = false
+      if (!ready.value && !ownsPendingDefault() && !defaultRecoveryAction.value) void loadCurrentRoute()
+    }
   }
 }
 
@@ -296,8 +352,10 @@ watch(ready, value => {
   record.value = null
   relationTarget.value = null
   message.value = ''
-  if (value) void loadDefaultApplication()
-  else releaseDefaultApplication()
+  if (!ownsPendingDefault()) {
+    if (value) void loadDefaultApplication()
+    else releaseDefaultApplication()
+  }
 }, {flush: 'sync'})
 onBeforeUnmount(() => {
   documentGeneration++

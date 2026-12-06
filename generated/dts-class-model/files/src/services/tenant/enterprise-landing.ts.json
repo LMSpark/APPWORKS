@@ -14,6 +14,48 @@
     ]
   },
   "$defs": {
+    "DefaultApplicationRecovery": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "DefaultApplicationRecovery",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "receipt"
+            },
+            "batchId": {
+              "type": "string"
+            },
+            "desired": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "batchId",
+            "desired"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "readback"
+            },
+            "desired": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "desired"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
     "EnterpriseDefaultApplication": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -23,6 +65,10 @@
           "type": "string"
         },
         "writable": {
+          "type": "boolean"
+        },
+        "recoveryAction": true,
+        "blocksDeparture": {
           "type": "boolean"
         }
       },
@@ -55,11 +101,23 @@
                 "null",
                 "string"
               ]
+            },
+            "expectedApplicationId": {
+              "type": "string"
             }
           },
           "additionalProperties": false
         },
         "method.save.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
+        "method.verifyOriginalSave.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.verifyOriginalSave.return": {
           "type": "object",
           "title": "Promise<void>"
         },
@@ -72,8 +130,42 @@
       }
     }
   },
-  "generatedAt": "2026-12-05T23:32:23.207Z",
+  "generatedAt": "2026-12-06T00:59:59.450Z",
   "models": {
+    "DefaultApplicationRecovery": {
+      "name": "DefaultApplicationRecovery",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    kind: 'receipt';\n    batchId: string;\n    desired: string;\n}> | Readonly<{\n    kind: 'readback';\n    desired: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "union",
+            "typeText": "Readonly<{\n    kind: 'receipt';\n    batchId: string;\n    desired: string;\n}>",
+            "targetName": "Readonly"
+          },
+          {
+            "kind": "union",
+            "typeText": "Readonly<{\n    kind: 'readback';\n    desired: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "kind",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "desired",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
     "EnterpriseDefaultApplication": {
       "name": "EnterpriseDefaultApplication",
       "jsdoc": "本企业默认应用配置；持有目录作用域 DataSet，使用后须 destroy。",
@@ -93,6 +185,18 @@
             },
             {
               "name": "writable",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "recoveryAction",
+              "jsdoc": "原回执未知和已收到回执后的读取失败使用不同的续办动作。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "blocksDeparture",
+              "jsdoc": "同一会话内保护正在派发或回执未知的操作，避免释放原查询。",
               "readable": true,
               "writable": false
             }
@@ -133,7 +237,7 @@
             },
             {
               "name": "save",
-              "jsdoc": "按同一正式企业键复核旧值和保存结果，只提交该行 ent_config 的默认项目成员。",
+              "jsdoc": "按办理时所见旧值重新读取同一企业，并在新快照上只编辑默认项目成员。",
               "parameters": [
                 {
                   "name": "applicationId",
@@ -150,8 +254,33 @@
                       }
                     ]
                   }
+                },
+                {
+                  "name": "expectedApplicationId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
                 }
               ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "verifyOriginalSave",
+              "jsdoc": "通过原记录核验待确认的保存，或仅重读已确认保存的企业配置。",
+              "parameters": [],
               "type": {
                 "type": "reference",
                 "name": "Promise",

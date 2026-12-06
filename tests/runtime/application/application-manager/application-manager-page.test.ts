@@ -5,6 +5,7 @@ import {defineComponent, h} from 'vue'
 import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import ElementPlus, {ElMessage} from 'element-plus'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
+import {SystemPageIdentityPool} from '../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
 import {PAGE_SERVICE, RendererButton, RendererTable, Spark, registerAllRenderers, useSparkComponent, type PageServiceCapability} from '@spark-appworks/spark-component'
 import {getVuePageEntry} from '@/registries/vue-page-registry'
 import * as Fixture from './application-manager.fixture'
@@ -24,7 +25,13 @@ vi.mock('element-plus', async importOriginal => {
 })
 const pageMocks = vi.hoisted(() => ({submitDocument: vi.fn()}))
 const defaultApp = vi.hoisted(() => {
-  const state = {id: '', writable: true, destroyed: 0, save: vi.fn(async (id: string | null) => { state.id = id ?? '' })}
+  let recovery: 'receipt' | 'readback' | null = null
+  const state = {id: '', writable: true, destroyed: 0,
+    get recovery(): 'receipt' | 'readback' | null {return recovery},
+    set recovery(value) {recovery = value},
+    save: vi.fn(async (id: string | null, _expected?: string) => { state.id = id ?? '' }),
+    verify: vi.fn(async () => {state.recovery = null; state.id = 'APP-1'}),
+    checkExit: vi.fn(async (id: string) => {if (state.id === id) throw Error('请先清除或改设企业默认项目')})}
   return state
 })
 const session = vi.hoisted(() => ({identity: {userId: 'USER-1', enterpriseId: 'ENT-1'}, enterprise: {id: 'ENT-1', shortName: 'ME'}}))
@@ -32,7 +39,10 @@ const session = vi.hoisted(() => ({identity: {userId: 'USER-1', enterpriseId: 'E
 vi.mock('@/services/tenant/enterprise-landing', () => ({EnterpriseDefaultApplication: {load: async () => ({
   get applicationId() {return defaultApp.id},
   get writable() {return defaultApp.writable},
-  save: (id: string | null) => defaultApp.save(id),
+  get recoveryAction() {return defaultApp.recovery},
+  get blocksDeparture() {return defaultApp.recovery === 'receipt'},
+  save: (id: string | null, expected?: string) => defaultApp.save(id, expected),
+  verifyOriginalSave: () => defaultApp.verify(),
   destroy: () => { defaultApp.destroyed++ },
 })}}))
 
@@ -66,8 +76,9 @@ const originalStubs = {...config.global.stubs}
 let http: ReturnType<typeof resetApplicationManagerFixture>
 beforeEach(() => {
   http = resetApplicationManagerFixture()
-  Object.assign(defaultApp, {id: '', writable: true, destroyed: 0})
+  Object.assign(defaultApp, {id: '', writable: true, destroyed: 0, recovery: null})
   defaultApp.save.mockClear()
+  defaultApp.verify.mockClear()
   confirmBox.mockReset().mockResolvedValue('confirm')
   pageMocks.submitDocument.mockReset()
   pageUi.showMessage.mockClear()
@@ -99,8 +110,16 @@ async function open(wait = true, entry: 'manager' | 'relations' | 'menu' = 'mana
     observed.add(this)
     return load.call(this)
   })
+  const pool = new SystemPageIdentityPool()
+  const nativeManager = defineComponent({
+    setup: () => () => h(pool.get(router.currentRoute.value, {
+      scope: 'application', projectId: 'APP', path: APPLICATION_MANAGER_PATH, nodeId: SCENARIO,
+      title: '应用系统列表', pageId: APPLICATION_MANAGER_PATH, explicitQuery: {}, blueprintScenarioId: SCENARIO,
+      component: ApplicationManagerPage,
+    }).view),
+  })
   const router = createRouter({history: createMemoryHistory(), routes: [
-    {path: `/apps/:projectId${APPLICATION_MANAGER_PATH}`, component: ApplicationManagerPage,
+    {path: `/apps/:projectId${APPLICATION_MANAGER_PATH}`, component: nativeManager,
       meta: {blueprintScenarioId: SCENARIO, nodeId: SCENARIO, systemPageIdentityState: 'resolved'}},
     {path: '/:pathMatch(.*)*', component: defineComponent({setup: () => () => h('div')})},
   ]})
@@ -372,7 +391,7 @@ describe('application manager restored with standard components and formal DataV
     if(mode==='normal'){
       expect(exactReads()).toHaveLength(1)
       expect(pageUi.showMessage).toHaveBeenCalledWith('保存成功','success')
-      expect(defaultApp.save).toHaveBeenCalledExactlyOnceWith('APP-1')
+      expect(defaultApp.save).toHaveBeenCalledExactlyOnceWith('APP-1', '')
       expect(bodyText()).not.toContain('编辑应用系统')
       return
     }
@@ -397,7 +416,7 @@ describe('application manager restored with standard components and formal DataV
     await click('核验运行地址')
     expect(exactReads()).toHaveLength(2)
     expect(http.saves).toHaveLength(1)
-    expect(defaultApp.save).toHaveBeenCalledExactlyOnceWith('APP-1')
+    expect(defaultApp.save).toHaveBeenCalledExactlyOnceWith('APP-1', '')
     expect(bodyText()).not.toContain('编辑应用系统')
   })
 
@@ -437,7 +456,7 @@ describe('application manager restored with standard components and formal DataV
     http.maskedFields={}
     await click('核验运行地址')
     expect(http.saves).toHaveLength(1)
-    expect(defaultApp.save).toHaveBeenCalledExactlyOnceWith('APP-1')
+    expect(defaultApp.save).toHaveBeenCalledExactlyOnceWith('APP-1', '')
     expect(bodyText()).not.toContain('编辑应用系统')
   })
 
@@ -477,7 +496,7 @@ describe('application manager restored with standard components and formal DataV
     await click('核验运行地址')
     expect(exactReads()).toHaveLength(2)
     expect(http.saves.map(item => item.table)).toEqual(['Base_AppSystemList', 'Base_MainBody_RoleUser'])
-    expect(defaultApp.save).toHaveBeenCalledExactlyOnceWith('APP-1')
+    expect(defaultApp.save).toHaveBeenCalledExactlyOnceWith('APP-1', '')
     expect(pageUi.showMessage).toHaveBeenCalledWith('保存成功', 'success')
   })
   it('maps the tenant portal switch to the enterprise default application after the record is saved', async () => {
@@ -486,7 +505,42 @@ describe('application manager restored with standard components and formal DataV
     const portal = [...document.body.querySelectorAll('.el-form-item')].find(item => item.textContent?.includes('租户门户'))
     portal?.querySelector<HTMLElement>('.el-switch')?.click(); await settle()
     await click('保存')
-    expect(defaultApp.save).toHaveBeenCalledWith('APP-1')
+    expect(defaultApp.save).toHaveBeenCalledWith('APP-1', '')
+  })
+
+  it('keeps an unknown default submission on its original page until verified', async () => {
+    const {wrapper, router} = await open()
+    defaultApp.save.mockImplementationOnce(async () => {defaultApp.recovery = 'receipt'; throw Error('回执中断')})
+    rowButtonFor(wrapper, 'needle description', '设为默认').click()
+    await settle()
+    const originalPath = router.currentRoute.value.path
+    await router.push('/other')
+    expect(router.currentRoute.value.path).toBe(originalPath)
+    expect(defaultApp.destroyed).toBe(0)
+    await click('核验原默认项目提交')
+    expect(defaultApp.verify).toHaveBeenCalledOnce()
+    expect(defaultApp.save).toHaveBeenCalledOnce()
+    expect(wrapper.text()).toContain('APP-1')
+    await router.push('/other')
+    expect(router.currentRoute.value.path).toBe('/other')
+  })
+
+  it('verifies the original portal submission without saving the application again', async () => {
+    const {wrapper, view} = await open()
+    rowButtonFor(wrapper, 'needle description', '编辑').click()
+    await settle()
+    view('Base_AppSystemList', 'form').updateEditingValue('APP-1', 'AppName', '已修改的系统名称')
+    const portal = [...document.body.querySelectorAll('.el-form-item')].find(item => item.textContent?.includes('租户门户'))
+    portal?.querySelector<HTMLElement>('.el-switch')?.click()
+    await settle()
+    defaultApp.save.mockImplementationOnce(async () => {defaultApp.recovery = 'receipt'; throw Error('回执中断')})
+    await click('保存')
+    expect(http.saves.map(item => item.table)).toEqual(['Base_AppSystemList'])
+    expect(bodyText()).toContain('应用已保存，租户门户未确认')
+    await click('核验原租户门户提交')
+    expect(defaultApp.verify).toHaveBeenCalledOnce()
+    expect(defaultApp.save).toHaveBeenCalledOnce()
+    expect(http.saves.map(item => item.table)).toEqual(['Base_AppSystemList'])
   })
 
   it('creates the main record first, then the default database, owner and navigation root', async () => {
@@ -778,11 +832,11 @@ describe('application manager restored with standard components and formal DataV
     const labels = () => wrapper.findAll('button').map(item => item.text().trim())
     expect(labels()).not.toContain('默认')
     rowButtonFor(wrapper, 'needle description', '设为默认').click(); await settle()
-    expect(defaultApp.save).toHaveBeenLastCalledWith('APP-1')
+    expect(defaultApp.save).toHaveBeenLastCalledWith('APP-1', '')
     await vi.waitFor(() => expect(labels()).toContain('取消默认'))
     expect(labels()).toContain('默认')
     rowButtonFor(wrapper, 'needle description', '取消默认').click(); await settle()
-    expect(defaultApp.save).toHaveBeenLastCalledWith(null)
+    expect(defaultApp.save).toHaveBeenLastCalledWith(null, 'APP-1')
     expect(http.saves).toHaveLength(0)
     wrapper.unmount()
     expect(defaultApp.destroyed).toBe(1)

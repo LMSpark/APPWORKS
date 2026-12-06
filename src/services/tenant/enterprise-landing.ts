@@ -6,7 +6,7 @@
  */
 import {isNavigationFailure, NavigationFailureType, type Router} from 'vue-router'
 import type {PageServiceCapability} from '@spark-appworks/spark-component'
-import type {DataRow, DataSet, DataView} from '@spark-appworks/spark-data'
+import type {DataRow, DataSet, DataSetSaveJournal, DataView} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import { getFormalModelView } from '@/platform-adapters/data-space/catalog-dataview'
 import { loadLowcodeEnterpriseCatalog } from '@/platform-adapters/tenant/enterprise-catalog'
@@ -15,6 +15,9 @@ import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath, buildApplicationRo
 import {isCommittedApplicationPage} from '../../platform-adapters/project/project-shell'
 
 const DEFAULT_APPLICATION = {field: 'ent_config', path: ['defaultApplicationId']} as const
+type DefaultApplicationRecovery =
+  | Readonly<{kind: 'receipt'; batchId: string; desired: string}>
+  | Readonly<{kind: 'readback'; desired: string}>
 
 function readSingleEnterpriseRow(view: DataView, enterpriseId: string): DataRow | undefined {
   const row = view.rows[0]
@@ -28,6 +31,7 @@ function readSingleEnterpriseRow(view: DataView, enterpriseId: string): DataRow 
 /** 本企业默认应用配置；持有目录作用域 DataSet，使用后须 destroy。 */
 export class EnterpriseDefaultApplication {
   private saving = false
+  private recovery: DefaultApplicationRecovery | null = null
 
   private constructor(
     private readonly dataSet: DataSet,
@@ -55,7 +59,7 @@ export class EnterpriseDefaultApplication {
       view.queryContext = {...view.queryContext, enterpriseId}
       const result = await view.requestRefresh({defer: false})
       assertActive()
-      if (!result.success || result.refreshStatus !== 'read') throw result.error ?? new Error(result.message ?? '企业配置查询未完成')
+      if (!result.success || result.refreshStatus !== 'read') throw new Error(result.message ?? '企业配置查询未完成')
       if (!readSingleEnterpriseRow(view, enterpriseId)) throw new Error('未读取到唯一的本企业配置记录')
       return new EnterpriseDefaultApplication(dataSet, view, enterpriseId, assertActive)
     } catch (error) {
@@ -85,9 +89,16 @@ export class EnterpriseDefaultApplication {
     return this.view.fieldAccess(this.row, 'ent_config').write === 'allowed'
   }
 
-  private assertWritableConfig(): void {
-    if (!this.writable) throw new Error('无权修改企业配置')
-    if (this.view.hasEditingChanges() || this.view.hasUnconfirmedSave) throw new Error('上一次企业配置尚未保存或确认')
+  /** 原回执未知和已收到回执后的读取失败使用不同的续办动作。 */
+  get recoveryAction(): DefaultApplicationRecovery['kind'] | null {
+    try {this.assertCurrent()} catch {return null}
+    return this.recovery?.kind ?? (this.view.hasUnconfirmedSave ? 'receipt' : null)
+  }
+
+  /** 同一会话内保护正在派发或回执未知的操作，避免释放原查询。 */
+  get blocksDeparture(): boolean {
+    try {this.assertCurrent()} catch {return false}
+    return this.saving || this.recovery?.kind === 'receipt' || this.view.hasUnconfirmedSave
   }
 
   private async refreshApplicationId(): Promise<string> {
@@ -98,48 +109,88 @@ export class EnterpriseDefaultApplication {
     return this.applicationId
   }
 
-  /** 按同一正式企业键复核旧值和保存结果，只提交该行 ent_config 的默认项目成员。 */
-  async save(applicationId: string | null): Promise<void> {
+  private assertWritableConfig(): void {
+    if (!this.writable) throw Error('无权修改企业配置')
+    if (this.view.hasEditingChanges() || this.recoveryAction) throw Error('上一次企业配置尚未保存或确认')
+  }
+
+  /** 按办理时所见旧值重新读取同一企业，并在新快照上只编辑默认项目成员。 */
+  async save(applicationId: string | null, expectedApplicationId = this.applicationId): Promise<void> {
     if (this.saving) throw new Error('本企业默认项目正在保存')
     this.assertWritableConfig()
-    const expectedApplicationId = this.applicationId
     this.saving = true
     try {
       if (applicationId !== null) {
         const candidate = await findLowcodeApplicationById(applicationId, this.assertCurrent)
         this.assertCurrent()
-        if (!candidate) throw new Error('目标项目不再位于当前可见应用目录')
-        if (candidate.appType === undefined) throw new Error('无法确认目标应用的系统状态')
-        if (candidate.appType === STOPPED_APPLICATION_STATUS) throw new Error('停用的应用不能设为企业默认项目')
+        if (candidate?.id !== applicationId) throw Error('目标项目不再位于当前可见应用目录')
+        if (candidate.appType === undefined) throw Error('无法确认目标应用的系统状态')
+        if (candidate.appType === STOPPED_APPLICATION_STATUS) throw Error('停用的应用不能设为企业默认项目')
       }
       const currentApplicationId = await this.refreshApplicationId()
-      if (currentApplicationId !== expectedApplicationId) throw new Error('默认项目已变化，请按当前配置重新办理')
+      if (currentApplicationId !== expectedApplicationId) throw Error('默认项目已变化，请按当前配置重新办理')
       this.assertWritableConfig()
       const desired = applicationId ?? ''
       if (currentApplicationId === desired) return
       this.view.updateEditingMember(this.recordId, {...DEFAULT_APPLICATION, value: applicationId ?? undefined})
-      try {
-        await this.dataSet.saveRecord(this.view, this.recordId)
-      } catch (error) {
-        if (!this.view.hasUnconfirmedSaveFor([this.recordId])) this.view.discardPendingChanges([this.recordId])
-        throw error
+      try {await this.dataSet.saveRecord(this.view, this.recordId)} catch (cause) {
+        if (this.view.hasUnconfirmedSaveFor([this.recordId])) {
+          const journal = this.dataSet.saveJournal
+          if (journal.batchId && this.originalJournalRow(journal)?.state === 'unknown') {
+            this.recovery = {kind: 'receipt', batchId: journal.batchId, desired}
+          }
+        } else if (!this.view.hasUnconfirmedSave) {
+          this.view.discardPendingChanges([this.recordId])
+        }
+        throw cause
       }
+      this.assertCurrent()
+      this.recovery = {kind: 'readback', desired}
       await this.readBackOriginalApplication(desired)
-    } finally {
-      this.saving = false
-    }
+    } finally {this.saving = false}
+  }
+
+  private originalJournalRow(journal: DataSetSaveJournal): DataSetSaveJournal['views'][number] | undefined {
+    const item = journal.views[0]
+    if (journal.views.length === 1 && item?.tableName === this.view.tableName && item.viewId === this.view.viewId
+      && item.ids.length === 1 && item.ids[0] === this.recordId) return item
+    return undefined
+  }
+
+  /** 通过原记录核验待确认的保存，或仅重读已确认保存的企业配置。 */
+  async verifyOriginalSave(): Promise<void> {
+    this.assertCurrent()
+    if (this.saving) throw Error('本企业默认项目正在办理')
+    const recovery = this.recovery
+    if (!recovery) throw Error('当前实例缺少可核验的原默认项目批次')
+    this.saving = true
+    try {
+      if (recovery.kind === 'receipt') {
+        const result = await this.dataSet.verifySaveJournalAndRead({batchId: recovery.batchId,
+          receiptViews: [this.view], readbackViews: [], discardNotApplied: true})
+        this.assertCurrent()
+        const original = this.originalJournalRow(result.journal)
+        if (result.settlement === 'not-applied' && original?.state === 'not-applied') {
+          this.recovery = null
+          throw new Error(result.cleanupError ? '原默认项目提交未应用，原草稿已保留' : '原默认项目提交未应用',
+            {cause: result.cleanupError ?? result.releaseError})
+        }
+        if (result.settlement !== 'confirmed' || original?.state !== 'applied') {
+          throw new Error('原默认项目提交仍未确认，请继续只读核验', {cause: result.verificationError})
+        }
+        this.recovery = {kind: 'readback', desired: recovery.desired}
+      }
+      await this.readBackOriginalApplication(recovery.desired)
+    } finally {this.saving = false}
   }
 
   private async readBackOriginalApplication(desired: string): Promise<void> {
     let savedApplicationId: string
-    try {
-      savedApplicationId = await this.refreshApplicationId()
-    } catch (cause) {
+    try {savedApplicationId = await this.refreshApplicationId()} catch (cause) {
       throw new Error('默认应用已提交，但回读失败，请刷新核对', {cause})
     }
-    if (savedApplicationId !== desired) {
-      throw new Error('默认应用已提交，但回读结果与提交不一致，请刷新核对')
-    }
+    this.recovery = null
+    if (savedApplicationId !== desired) throw Error('默认应用已提交，但回读结果与提交不一致，请按当前配置核对')
   }
 
   destroy(): void {

@@ -372,8 +372,8 @@ rows: DataRow[] = []
   acknowledgeSourceWriteAttempt(): void { this.sourceLifecycleDelegate.acknowledgeWriteAttempt() }
 
   /** 为已保存且同源视图均干净的资源创建快照并返回适配器回执；异步编辑、来源切换或释放均拒绝旧操作。 */
-  async createSourceVersion(onAttempt?: (attempt: DataViewSourceHistoryStatus) => void): Promise<DataViewSourceHistoryStatus> {
-    return this.sourceLifecycleDelegate.createVersion(onAttempt)
+  async createSourceVersion(onAttempt?: (attempt: DataViewSourceHistoryStatus) => void, assertDispatchCurrent?: () => void): Promise<DataViewSourceHistoryStatus> {
+    return this.sourceLifecycleDelegate.createVersion(onAttempt, assertDispatchCurrent)
   }
 
   /**

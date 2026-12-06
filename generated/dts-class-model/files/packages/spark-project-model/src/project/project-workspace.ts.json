@@ -261,7 +261,13 @@
           "properties": {},
           "additionalProperties": false
         },
-        "method.assertCurrent.return": true
+        "method.assertCurrent.return": true,
+        "method.assertDispatchCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertDispatchCurrent.return": true
       }
     },
     "ScenarioViewLoadCommand": {
@@ -345,7 +351,13 @@
           },
           "additionalProperties": false
         },
-        "method.onAttempt.return": true
+        "method.onAttempt.return": true,
+        "method.assertDispatchCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertDispatchCurrent.return": true
       }
     },
     "ScenarioViewAdoptCommand": {
@@ -817,7 +829,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.437Z",
+  "generatedAt": "2026-12-06T06:27:31.547Z",
   "models": {
     "ScenarioViewVersionAttempt": {
       "name": "ScenarioViewVersionAttempt",
@@ -1175,11 +1187,11 @@
       "jsdoc": "给场景文件适配器的一次显式快照创建命令。版本由调用方按当前真实历史列表分配；适配器不得自行换号重试。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 本次快照所属的场景文件身份。 */\n    scenarioId: string;\n    /** 调用方预先分配并需原样回执的快照编号。 */\n    version: number;\n    /** 与已保存活动文件一致的精确快照原文。 */\n    text: string;\n    /** 适配器在首次可能写入前同步捕获原attempt。 */\n    onAttempt: (attempt: ScenarioViewVersionAttempt) => void;\n    /** 检查调用期间原工作区、scope和视图身份仍有效。 */\n    assertCurrent?: () => void;\n}>",
+        "declarationTypeText": "Readonly<{\n    /** 本次快照所属的场景文件身份。 */\n    scenarioId: string;\n    /** 调用方预先分配并需原样回执的快照编号。 */\n    version: number;\n    /** 与已保存活动文件一致的精确快照原文。 */\n    text: string;\n    /** 适配器在首次可能写入前同步捕获原attempt。 */\n    onAttempt: (attempt: ScenarioViewVersionAttempt) => void;\n    /** 检查调用期间原工作区、scope和视图身份仍有效。 */\n    assertCurrent?: () => void;\n    /** 紧邻新文件写入时检查发起操作，回读不依赖发起面板。 */\n    assertDispatchCurrent?: () => void;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    /** 本次快照所属的场景文件身份。 */\n    scenarioId: string;\n    /** 调用方预先分配并需原样回执的快照编号。 */\n    version: number;\n    /** 与已保存活动文件一致的精确快照原文。 */\n    text: string;\n    /** 适配器在首次可能写入前同步捕获原attempt。 */\n    onAttempt: (attempt: ScenarioViewVersionAttempt) => void;\n    /** 检查调用期间原工作区、scope和视图身份仍有效。 */\n    assertCurrent?: () => void;\n}>",
+            "typeText": "Readonly<{\n    /** 本次快照所属的场景文件身份。 */\n    scenarioId: string;\n    /** 调用方预先分配并需原样回执的快照编号。 */\n    version: number;\n    /** 与已保存活动文件一致的精确快照原文。 */\n    text: string;\n    /** 适配器在首次可能写入前同步捕获原attempt。 */\n    onAttempt: (attempt: ScenarioViewVersionAttempt) => void;\n    /** 检查调用期间原工作区、scope和视图身份仍有效。 */\n    assertCurrent?: () => void;\n    /** 紧邻新文件写入时检查发起操作，回读不依赖发起面板。 */\n    assertDispatchCurrent?: () => void;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -1226,6 +1238,15 @@
             {
               "name": "assertCurrent",
               "jsdoc": "检查调用期间原工作区、scope和视图身份仍有效。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertDispatchCurrent",
+              "jsdoc": "紧邻新文件写入时检查发起操作，回读不依赖发起面板。",
               "parameters": [],
               "type": {
                 "type": "intrinsic",
@@ -1309,11 +1330,11 @@
       "jsdoc": "保存已持有场景owner，写前比较基线并写后真实读回。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    scenarioId: string;\n    assertCurrent?: () => void;\n    onAttempt?: (attempt: Readonly<{\n        version: number;\n        fileName: string;\n    }>) => void;\n}>",
+        "declarationTypeText": "Readonly<{\n    scenarioId: string;\n    assertCurrent?: () => void;\n    onAttempt?: (attempt: Readonly<{\n        version: number;\n        fileName: string;\n    }>) => void;\n    assertDispatchCurrent?: () => void;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    scenarioId: string;\n    assertCurrent?: () => void;\n    onAttempt?: (attempt: Readonly<{\n        version: number;\n        fileName: string;\n    }>) => void;\n}>",
+            "typeText": "Readonly<{\n    scenarioId: string;\n    assertCurrent?: () => void;\n    onAttempt?: (attempt: Readonly<{\n        version: number;\n        fileName: string;\n    }>) => void;\n    assertDispatchCurrent?: () => void;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -1351,6 +1372,14 @@
                   }
                 }
               ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertDispatchCurrent",
+              "parameters": [],
               "type": {
                 "type": "intrinsic",
                 "name": "void"

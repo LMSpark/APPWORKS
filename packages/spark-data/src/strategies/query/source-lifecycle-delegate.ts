@@ -71,8 +71,9 @@ export class SourceLifecycleDelegate {
     this.sourceLifecycle().acknowledgeWriteAttempt()
   }
 
-  async createVersion(onAttempt?: (attempt: DataViewSourceHistoryStatus) => void): Promise<DataViewSourceHistoryStatus> {
-    return this.sourceLifecycle().createVersion(onAttempt)
+  async createVersion(onAttempt?: (attempt: DataViewSourceHistoryStatus) => void,
+    assertDispatchCurrent?: () => void): Promise<DataViewSourceHistoryStatus> {
+    return this.sourceLifecycle().createVersion(onAttempt, assertDispatchCurrent)
   }
 
   async adopt(snapshot: DataViewSourceSnapshot, options: DataViewSourceAdoptOptions = {}): Promise<void> {

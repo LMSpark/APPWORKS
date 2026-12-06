@@ -139,11 +139,15 @@ export function createLowcodeProjectGateways(projectId: string): LowcodeProjectG
           customPath: scenarioViewPath(normalizedProjectId, scenarioId), fileName: formatFileSnapshotName(version, 'pagedata.json')}))
         return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
       },
-      createVersion: async ({scenarioId, version, text, onAttempt, assertCurrent}) => {
+      createVersion: async ({scenarioId, version, text, onAttempt, assertCurrent, assertDispatchCurrent}) => {
         const operation = captureOperation('场景历史创建')
         const assertAttemptCurrent = () => {
           operation.assertCurrent()
           assertCurrent?.()
+        }
+        const assertReady = () => {
+          assertAttemptCurrent()
+          assertDispatchCurrent?.()
         }
         assertAttemptCurrent()
         new ProjectModel.ScenarioViewConfig(scenarioId, text)
@@ -157,7 +161,7 @@ export function createLowcodeProjectGateways(projectId: string): LowcodeProjectG
           if (working !== text) throw new Error('SCENARIO_VIEW_CONFLICT: 仓内场景配置已改变')
           await createRepositoryScenarioVersion({resource, scope, version, text, expectedText:working, onAttempt: attempt => {
             onAttempt(attempt)
-            try {assertAttemptCurrent()} catch (error) {
+            try {assertReady()} catch (error) {
               throw new ProjectModel.ScenarioViewVersionNotAppliedError(resource.resourceId, scope, version,
                 error instanceof Error ? error.message : String(error))
             }
@@ -179,7 +183,7 @@ export function createLowcodeProjectGateways(projectId: string): LowcodeProjectG
         onAttempt({scenarioId, resourceId, scope, version, fileName, text})
         assertAttemptCurrent()
         const upload = new LowcodeDesignFileUpload({http:lowcodeHttp, readScope:operation.readScope})
-        try {await upload.uploadTextVersion({customPath, fileName, text, assertReady:assertAttemptCurrent})} catch (error) {
+        try {await upload.uploadTextVersion({customPath, fileName, text, assertReady})} catch (error) {
           if (error instanceof FileMutationNotDispatchedError && !hasFileMutationMayHaveApplied(error)) {
             throw new ProjectModel.ScenarioViewVersionNotAppliedError(resourceId, scope, version, error.message)
           }

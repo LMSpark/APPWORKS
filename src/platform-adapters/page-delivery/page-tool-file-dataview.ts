@@ -6,15 +6,15 @@
 import {bindFileDirectoryQueryAdapter, createFileResourceAdapterExecutor, getOrCreateFileResourceView, type DataSet, type DataView, type FileResourceTarget, type FileResourceTransport} from '@spark-appworks/spark-data'
 import {PageTool, ProjectToolResource, pageToolPublicationVersionKey, parsePageToolPublicationVersions,
   type PageToolFileName, type ProjectWorkspace} from '@spark-appworks/spark-project-model'
-import { LowcodeApiError } from '@/platform-adapters/api'
 import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
 import type { BlueprintOwnerLease } from '@/platform-adapters/project/blueprint-owner-lease'
 import {createPageToolFilesIo} from '@/platform-adapters/page-delivery/file-transport'
-import {isFileMutationUnconfirmed, markFileMutationMayHaveApplied} from '@/platform-adapters/api/design/file-mutation-state'
+import {FileMutationNotDispatchedError, hasFileMutationMayHaveApplied, isFileMutationUnconfirmed, markFileMutationMayHaveApplied} from '@/platform-adapters/api/design/file-mutation-state'
 import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-file-identity'
 
 const TABLE='ProjectToolFile'
 type PageFileIo=ReturnType<typeof createPageToolFilesIo>
+class PageToolSnapshotNotAppliedError extends Error {}
 /** A binding can outlive a workspace holder. Capture the holder separately for each file request. */
 export type PageToolFileBindingScope=Readonly<{
   assertCurrent:()=>void
@@ -297,6 +297,7 @@ function captureFileOperation(scope:PageToolFileBindingScope):()=>void{
 function createPageFileTransport(input:Readonly<{appId:string;io:PageFileIo;workspace?:ProjectWorkspace;history?:boolean;rejectLocalDirty?:boolean;requireExisting?:boolean}>&PageToolFileBindingScope):FileResourceTransport{
   const {appId,io,workspace}=input
   const history:NonNullable<FileResourceTransport['history']>={
+    isDefiniteRejection: error => error instanceof PageToolSnapshotNotAppliedError,
     list:async resource=>{
       const assertCurrent=captureFileOperation(input),{pageId:filePage,fileName}=knownPageFileResourceIdentity(resource)
       const versions=await io.listVersions({appId,customPath:`${appId}/${filePage}`,fileName})
@@ -315,9 +316,14 @@ function createPageFileTransport(input:Readonly<{appId:string;io:PageFileIo;work
       const version=Math.max(0,...versions.map(item=>item.version))+1,versionedFileName=formatFileSnapshotName(version,fileName)
       if(!Number.isSafeInteger(version)||version<1||versions.some(item=>item.version===version&&item.fileName===versionedFileName))throw new Error('FILE_RESOURCE_VERSION: 快照版本无效或冲突')
       onAttempt({version,fileName:versionedFileName});assertCurrent()
-      try{await io.uploadVersion({appId,customPath,fileName,version,text})}catch(error){
-        if(error instanceof LowcodeApiError&&error.code!==0&&!('fileResourceMutationMayHaveApplied'in error)){
-          const rejection=new Error(error.message);Object.assign(rejection,{definiteNotApplied:true});throw rejection
+      try {
+        await io.uploadVersion({appId,customPath,fileName,version,text,assertReady: () => {
+          assertCurrent()
+          onAttempt.assertDispatchCurrent()
+        }})
+      } catch (error) {
+        if (error instanceof FileMutationNotDispatchedError && !hasFileMutationMayHaveApplied(error)) {
+          throw new PageToolSnapshotNotAppliedError(error.message, {cause:error})
         }
         throw error
       }

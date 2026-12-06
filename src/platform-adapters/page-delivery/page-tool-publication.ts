@@ -415,7 +415,7 @@ export class PageToolPublication {
       intent.snapshots[fileName] = {version: attempt.version, state: 'pending', sha256: hash}
       this.write(intent)
       input.onAttempt(attempt.fileName)
-    }).catch(error => {
+    }, assertTarget).catch(error => {
       if (capturedVersion !== undefined) {
         const status = fileView.getSourceHistoryStatus()
         if (status.state === 'not-applied' && status.version === capturedVersion
@@ -495,10 +495,11 @@ export class PageToolPublication {
           sha256: shaValue, sourceRevision, text}
         this.write(intent)
         input.onAttempt(attempt.fileName)
-      }).catch(error => {
+      }, assertTarget).catch(error => {
         if (capturedVersion !== undefined) {
           const status = fileView.getSourceHistoryStatus()
-          if (status.state === 'not-applied' && status.version === capturedVersion) {
+          if (status.state === 'not-applied' && status.version === capturedVersion
+            && status.fileName === formatFileSnapshotName(capturedVersion, 'pagedata.json')) {
             Reflect.deleteProperty(intent.scenarioSnapshots, scenarioId)
             this.write(intent)
           }

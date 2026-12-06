@@ -85,6 +85,8 @@ export type ScenarioViewVersionCreateCommand = Readonly<{
   onAttempt: (attempt: ScenarioViewVersionAttempt) => void
   /** 检查调用期间原工作区、scope和视图身份仍有效。 */
   assertCurrent?: () => void
+  /** 紧邻新文件写入时检查发起操作，回读不依赖发起面板。 */
+  assertDispatchCurrent?: () => void
 }>
 /** 读取明确场景文件，强制重载不得覆盖dirty。 */
 type ScenarioViewLoadCommand = Readonly<{ scenarioId: string; forceReload?: boolean }>
@@ -92,7 +94,8 @@ type ScenarioViewLoadCommand = Readonly<{ scenarioId: string; forceReload?: bool
 type ScenarioViewCreateCommand = Readonly<{ scenarioId: string; text: string; assertCurrent?: () => void }>
 /** 保存已持有场景owner，写前比较基线并写后真实读回。 */
 type ScenarioViewSaveCommand = Readonly<{ scenarioId: string; assertCurrent?: () => void
-  onAttempt?: (attempt: Readonly<{version: number; fileName: string}>) => void }>
+  onAttempt?: (attempt: Readonly<{version: number; fileName: string}>) => void
+  assertDispatchCurrent?: () => void }>
 /** 接纳已展示的远端原文；异步读取前后核对调用方，失效时保留本地文件。 */
 type ScenarioViewAdoptCommand = Readonly<{ scenarioId: string; expectedRevision: number; previewText: string | null; assertCurrent?: () => void
   /** 远端原文、格式、作用域与修订均确认后，紧邻替换同步执行；用于取消明确批准的原生视图修改。失败时不接纳远端。 */
@@ -560,7 +563,9 @@ constructor(options: ProjectWorkspaceOptions) {
         this.scenarioVersionAttempts.set(context.key, {context,
           status: scenarioVersionStatus('pending', captured, '原快照attempt已捕获'), attempt: captured})
       }
-      const summary = await create({scenarioId: context.scenarioId, version, text: context.text, onAttempt, assertCurrent})
+      const {assertDispatchCurrent} = command
+      const summary = await create({scenarioId: context.scenarioId, version, text: context.text, onAttempt, assertCurrent,
+        ...(assertDispatchCurrent ? {assertDispatchCurrent} : {})})
       gatewayCreateReturned = true
       if (!didCaptureAttempt()) throw new Error('SCENARIO_VIEW_VERSION_ATTEMPT_MISSING: 写入网关未捕获快照attempt')
       assertCurrent()

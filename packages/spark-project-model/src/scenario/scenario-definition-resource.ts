@@ -107,7 +107,7 @@ export class ScenarioDefinitionResource {
         }
         assertCurrent()
         await this.options.workspace.createScenarioVersion({scenarioId: this.options.targetScenarioId, assertCurrent,
-          onAttempt: hooks.onAttempt})
+          onAttempt: hooks.onAttempt, ...(hooks.assertDispatchCurrent ? {assertDispatchCurrent: hooks.assertDispatchCurrent} : {})})
         assertCurrent()
       },
     },

@@ -601,6 +601,10 @@
             "onAttempt": {
               "type": "object",
               "title": "(attempt: DataViewSourceHistoryStatus) => void"
+            },
+            "assertDispatchCurrent": {
+              "type": "object",
+              "title": "() => void"
             }
           },
           "additionalProperties": false
@@ -2223,7 +2227,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T03:09:51.999Z",
+  "generatedAt": "2026-12-06T06:27:31.541Z",
   "models": {
     "DataViewSaveNotAppliedError": {
       "name": "DataViewSaveNotAppliedError",
@@ -3056,6 +3060,26 @@
                               }
                             }
                           ],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                },
+                {
+                  "name": "assertDispatchCurrent",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
                           "type": {
                             "type": "intrinsic",
                             "name": "void"

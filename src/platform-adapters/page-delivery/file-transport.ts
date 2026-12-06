@@ -7,6 +7,11 @@ import { formatFileSnapshotName } from '@/platform-adapters/api/design/lowcode-f
 import { lowcodeApi, lowcodeDesignFileUpload } from '../lowcode-http'
 import { readScopedRuntimeFile } from '../project/scoped-file-read'
 
+type PageToolVersionUpload = Readonly<{
+  appId: string; customPath: string; fileName: string; version: number; text: string
+  assertReady?: () => void
+}>
+
 export function toolFilePath(applicationId: string, pageId: string): string {
   const id = pageId.trim()
   for (const segment of [applicationId, id]) {
@@ -67,10 +72,10 @@ export function createPageToolFilesIo(projectId:string){
       if(app!==appId)throw new Error('FILE_SCOPE: appId 不匹配')
       return [...await lowcodeApi.design.listFileVersions({appType:'designfile',customPath:assertProjectFilePath(appId,customPath),fileName})]
     },
-    uploadVersion:async({appId:app,customPath,fileName,version,text}:{appId:string;customPath:string;fileName:string;version:number;text:string})=>{
+    uploadVersion:async({appId:app,customPath,fileName,version,text,assertReady}:PageToolVersionUpload)=>{
       if(app!==appId||!Number.isSafeInteger(version)||version<1)throw new Error('FILE_SCOPE: 快照应用或版本号无效')
       await lowcodeDesignFileUpload.uploadTextVersion({customPath:assertProjectFilePath(appId,customPath),
-        fileName:formatFileSnapshotName(version,fileName),text})
+        fileName:formatFileSnapshotName(version,fileName),text,...(assertReady ? {assertReady} : {})})
     },
     readVersion:async({appId:app,customPath,fileName,version}:{appId:string;customPath:string;fileName:string;version:number}):Promise<string|null>=>{
       if(app!==appId||!Number.isSafeInteger(version)||version<0)throw new Error('FILE_SCOPE: 快照应用或版本号无效')

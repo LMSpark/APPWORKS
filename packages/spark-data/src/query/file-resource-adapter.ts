@@ -22,6 +22,8 @@ export function isFileResourceReadbackConfirmed(expectedText:string|null,snapsho
   return expectedText===null?snapshot===null:snapshot?.text===expectedText
 }
 export type FileResourceHistoryAttempt=Readonly<{version:string|number;fileName:string}>
+/** 登记原编号仍用回调，支持异步准备的传输在实际写入前调用其派发校验。 */
+type FileResourceHistoryCapture = ((attempt: FileResourceHistoryAttempt) => void) & Readonly<{assertDispatchCurrent(): void}>
 export type FileResourceTransport=Readonly<{
   read(target:FileResourceTarget):Promise<FileResourceSnapshot|null>
   write(input:Readonly<{target:FileResourceTarget;text:string;baseline:FileResourceSnapshot|null}>):Promise<void>
@@ -33,11 +35,11 @@ export type FileResourceTransport=Readonly<{
   retryEquivalentWrite?(input:Readonly<{target:FileResourceTarget;text:string;baseline:FileResourceSnapshot}>):Promise<void>
   history?:Readonly<{
     assertCanCreate?(target:FileResourceTarget):void|Promise<void>
-    /** 只有明确的来源拒绝回执才能证明attempt未提交；其他捕获attempt后的异常视为结果未知。 */
+    /** 仅来源明确拒绝或传输证实零派发时作未应用结算；其他已登记尝试保留未知。 */
     isDefiniteRejection?(error:unknown):boolean
     list(target:FileResourceTarget):Promise<ReadonlyArray<Readonly<{version:string|number;fileName:string;lastModified:number|null}>>>
     preview(target:FileResourceTarget,version:string|number):Promise<string>
-    create(target:FileResourceTarget,text:string,onAttempt:(attempt:FileResourceHistoryAttempt)=>void):Promise<void>
+    create(target:FileResourceTarget,text:string,onAttempt:FileResourceHistoryCapture):Promise<void>
     verify(target:FileResourceTarget,attempt:FileResourceHistoryAttempt,expectedText:string):Promise<boolean>
   }>
 }>
@@ -339,7 +341,7 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
         }
         let captured:HistoryAttempt|undefined
         try{
-          await transport.create(target,snapshot.text,attempt=>{
+          const captureAttempt = (attempt: FileResourceHistoryAttempt) => {
             hooks.assertCurrent()
             assertCurrent(view,target,bound)
             if(captured)throw new Error('FILE_RESOURCE_ATTEMPT_INVALID: attempt重复捕获')
@@ -347,7 +349,16 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
             const identity=Object.freeze({version:attempt.version,fileName:attempt.fileName})
             captured={target,attempt:identity,text:snapshot.text,state:'pending',message:null,deliveryPending:true}
             state.historyAttempts.set(target.key,captured)
-          })
+          }
+          await transport.create(target, snapshot.text, Object.assign(captureAttempt, {assertDispatchCurrent: () => {
+            assertCurrent(view, target, bound)
+            assertWritable(bound.options, target)
+            if (!captured || state.historyAttempts.get(target.key) !== captured) {
+              throw new Error('FILE_RESOURCE_HISTORY_STALE: 派发前原历史提交已变化')
+            }
+            hooks.assertCurrent()
+            hooks.assertDispatchCurrent?.()
+          }}))
           if(!captured)throw new Error('FILE_RESOURCE_ATTEMPT_MISSING: 创建来源历史未捕获attempt')
           if(state.historyAttempts.get(target.key)!==captured)throw new Error('FILE_RESOURCE_HISTORY_STALE: 原历史提交已变化')
           state.historyAttempts.set(target.key,{...captured,state:'confirmed'})

@@ -70,10 +70,14 @@ export type DataViewSourceAdapter = Readonly<{
     verify(view: DataView, hooks: Readonly<{assertCurrent(): void}>): Promise<DataViewSourceHistoryStatus>
     /** 是否有已确认但尚未由业务接收的历史回执。 */ isDeliveryPending?(view: DataView): boolean
     /** 业务确认已接收原历史回执后清除待交付状态。 */ acknowledge?(view: DataView): void
-    /** 为干净已保存的来源创建快照；写入前调用onAttempt冻结候选编号，后续编辑不更换它。 */
+    /**
+     * 为干净且已保存的来源创建快照。写入前调用 `onAttempt` 冻结候选编号，后续编辑继续沿用该编号。
+     * 紧邻新上传实际派发前调用 `assertDispatchCurrent`。回执和历史核验沿用原 owner。
+     */
     create(view: DataView, hooks: Readonly<{
       assertCurrent(): void
       onAttempt(attempt: DataViewSourceHistoryAttempt): void
+      assertDispatchCurrent?(): void
     }>): Promise<void>
   }>
   /** 正文保存适配器的不可变 attempt；允许同一 DataSet 资源视图重开后核验并交付原保存状态。 */
@@ -169,7 +173,8 @@ export class DataViewSource {
   }
 
   /** 仅同源全部视图干净且在整个操作期间未变化时，允许存储适配创建来源快照。 */
-  async createVersion(onAttempt?: (attempt: DataViewSourceHistoryStatus) => void): Promise<DataViewSourceHistoryStatus> {
+  async createVersion(onAttempt?: (attempt: DataViewSourceHistoryStatus) => void,
+    assertDispatchCurrent?: () => void): Promise<DataViewSourceHistoryStatus> {
     const history = this.history()
     const prior=this.historyStatus()
     if(prior.state==='unknown'){
@@ -215,7 +220,7 @@ export class DataViewSource {
     assertCurrent()
     for (const view of views) for (const event of events) view.events.on(event, onChanged)
     try {
-      await history.create(this.view, {assertCurrent, onAttempt: attempt => {
+      await history.create(this.view, {assertCurrent, ...(assertDispatchCurrent ? {assertDispatchCurrent} : {}), onAttempt: attempt => {
         assertCurrent()
         if (attemptCaptured) throw new Error('DATA_VIEW_SOURCE_ATTEMPT_INVALID: 快照attempt重复捕获')
         if ((typeof attempt.version !== 'string' && typeof attempt.version !== 'number')

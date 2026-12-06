@@ -107,6 +107,19 @@
       ],
       "additionalProperties": false
     },
+    "FileResourceHistoryCapture": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "FileResourceHistoryCapture",
+      "$defs": {
+        "method.assertDispatchCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertDispatchCurrent.return": true
+      }
+    },
     "FileResourceTransport": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -133,7 +146,7 @@
             },
             "create": {
               "type": "object",
-              "title": "(target: FileResourceTarget, text: string, onAttempt: (attempt: FileResourceHistoryAttempt) => void) => Promise<void>"
+              "title": "(target: FileResourceTarget, text: string, onAttempt: FileResourceHistoryCapture) => Promise<void>"
             },
             "verify": {
               "type": "object",
@@ -443,7 +456,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-26T19:07:07.261Z",
+  "generatedAt": "2026-12-06T06:27:31.544Z",
   "models": {
     "FileResourceTarget": {
       "name": "FileResourceTarget",
@@ -543,16 +556,47 @@
         }
       }
     },
+    "FileResourceHistoryCapture": {
+      "name": "FileResourceHistoryCapture",
+      "jsdoc": "登记原编号仍用回调，支持异步准备的传输在实际写入前调用其派发校验。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "((attempt: FileResourceHistoryAttempt) => void) & Readonly<{\n    assertDispatchCurrent(): void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "intersection",
+            "typeText": "((attempt: FileResourceHistoryAttempt) => void)"
+          },
+          {
+            "kind": "intersection",
+            "typeText": "Readonly<{\n    assertDispatchCurrent(): void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "methods": [
+            {
+              "name": "assertDispatchCurrent",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    },
     "FileResourceTransport": {
       "name": "FileResourceTransport",
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    read(target: FileResourceTarget): Promise<FileResourceSnapshot | null>;\n    write(input: Readonly<{\n        target: FileResourceTarget;\n        text: string;\n        baseline: FileResourceSnapshot | null;\n    }>): Promise<void>;\n    remove?(input: Readonly<{\n        target: FileResourceTarget;\n        baseline: FileResourceSnapshot;\n    }>): Promise<void>;\n    /** 投影已确认的工作文件结果；必须是同步、幂等的本地状态通知，不执行第二次保存。 */\n    onWriteConfirmed?(target: FileResourceTarget, text: string, baseline: FileResourceSnapshot | null): void;\n    isUnknown(error: unknown): boolean;\n    /** 仅供已确认目标、operation、baseline 与text相同的working replacement显式补偿；缺省代表禁止重试。 */\n    retryEquivalentWrite?(input: Readonly<{\n        target: FileResourceTarget;\n        text: string;\n        baseline: FileResourceSnapshot;\n    }>): Promise<void>;\n    history?: Readonly<{\n        assertCanCreate?(target: FileResourceTarget): void | Promise<void>;\n        /** 只有明确的来源拒绝回执才能证明attempt未提交；其他捕获attempt后的异常视为结果未知。 */\n        isDefiniteRejection?(error: unknown): boolean;\n        list(target: FileResourceTarget): Promise<ReadonlyArray<Readonly<{\n            version: string | number;\n            fileName: string;\n            lastModified: number | null;\n        }>>>;\n        preview(target: FileResourceTarget, version: string | number): Promise<string>;\n        create(target: FileResourceTarget, text: string, onAttempt: (attempt: FileResourceHistoryAttempt) => void): Promise<void>;\n        verify(target: FileResourceTarget, attempt: FileResourceHistoryAttempt, expectedText: string): Promise<boolean>;\n    }>;\n}>",
+        "declarationTypeText": "Readonly<{\n    read(target: FileResourceTarget): Promise<FileResourceSnapshot | null>;\n    write(input: Readonly<{\n        target: FileResourceTarget;\n        text: string;\n        baseline: FileResourceSnapshot | null;\n    }>): Promise<void>;\n    remove?(input: Readonly<{\n        target: FileResourceTarget;\n        baseline: FileResourceSnapshot;\n    }>): Promise<void>;\n    /** 投影已确认的工作文件结果；必须是同步、幂等的本地状态通知，不执行第二次保存。 */\n    onWriteConfirmed?(target: FileResourceTarget, text: string, baseline: FileResourceSnapshot | null): void;\n    isUnknown(error: unknown): boolean;\n    /** 仅供已确认目标、operation、baseline 与text相同的working replacement显式补偿；缺省代表禁止重试。 */\n    retryEquivalentWrite?(input: Readonly<{\n        target: FileResourceTarget;\n        text: string;\n        baseline: FileResourceSnapshot;\n    }>): Promise<void>;\n    history?: Readonly<{\n        assertCanCreate?(target: FileResourceTarget): void | Promise<void>;\n        /** 仅来源明确拒绝或传输证实零派发时作未应用结算；其他已登记尝试保留未知。 */\n        isDefiniteRejection?(error: unknown): boolean;\n        list(target: FileResourceTarget): Promise<ReadonlyArray<Readonly<{\n            version: string | number;\n            fileName: string;\n            lastModified: number | null;\n        }>>>;\n        preview(target: FileResourceTarget, version: string | number): Promise<string>;\n        create(target: FileResourceTarget, text: string, onAttempt: FileResourceHistoryCapture): Promise<void>;\n        verify(target: FileResourceTarget, attempt: FileResourceHistoryAttempt, expectedText: string): Promise<boolean>;\n    }>;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    read(target: FileResourceTarget): Promise<FileResourceSnapshot | null>;\n    write(input: Readonly<{\n        target: FileResourceTarget;\n        text: string;\n        baseline: FileResourceSnapshot | null;\n    }>): Promise<void>;\n    remove?(input: Readonly<{\n        target: FileResourceTarget;\n        baseline: FileResourceSnapshot;\n    }>): Promise<void>;\n    /** 投影已确认的工作文件结果；必须是同步、幂等的本地状态通知，不执行第二次保存。 */\n    onWriteConfirmed?(target: FileResourceTarget, text: string, baseline: FileResourceSnapshot | null): void;\n    isUnknown(error: unknown): boolean;\n    /** 仅供已确认目标、operation、baseline 与text相同的working replacement显式补偿；缺省代表禁止重试。 */\n    retryEquivalentWrite?(input: Readonly<{\n        target: FileResourceTarget;\n        text: string;\n        baseline: FileResourceSnapshot;\n    }>): Promise<void>;\n    history?: Readonly<{\n        assertCanCreate?(target: FileResourceTarget): void | Promise<void>;\n        /** 只有明确的来源拒绝回执才能证明attempt未提交；其他捕获attempt后的异常视为结果未知。 */\n        isDefiniteRejection?(error: unknown): boolean;\n        list(target: FileResourceTarget): Promise<ReadonlyArray<Readonly<{\n            version: string | number;\n            fileName: string;\n            lastModified: number | null;\n        }>>>;\n        preview(target: FileResourceTarget, version: string | number): Promise<string>;\n        create(target: FileResourceTarget, text: string, onAttempt: (attempt: FileResourceHistoryAttempt) => void): Promise<void>;\n        verify(target: FileResourceTarget, attempt: FileResourceHistoryAttempt, expectedText: string): Promise<boolean>;\n    }>;\n}>",
+            "typeText": "Readonly<{\n    read(target: FileResourceTarget): Promise<FileResourceSnapshot | null>;\n    write(input: Readonly<{\n        target: FileResourceTarget;\n        text: string;\n        baseline: FileResourceSnapshot | null;\n    }>): Promise<void>;\n    remove?(input: Readonly<{\n        target: FileResourceTarget;\n        baseline: FileResourceSnapshot;\n    }>): Promise<void>;\n    /** 投影已确认的工作文件结果；必须是同步、幂等的本地状态通知，不执行第二次保存。 */\n    onWriteConfirmed?(target: FileResourceTarget, text: string, baseline: FileResourceSnapshot | null): void;\n    isUnknown(error: unknown): boolean;\n    /** 仅供已确认目标、operation、baseline 与text相同的working replacement显式补偿；缺省代表禁止重试。 */\n    retryEquivalentWrite?(input: Readonly<{\n        target: FileResourceTarget;\n        text: string;\n        baseline: FileResourceSnapshot;\n    }>): Promise<void>;\n    history?: Readonly<{\n        assertCanCreate?(target: FileResourceTarget): void | Promise<void>;\n        /** 仅来源明确拒绝或传输证实零派发时作未应用结算；其他已登记尝试保留未知。 */\n        isDefiniteRejection?(error: unknown): boolean;\n        list(target: FileResourceTarget): Promise<ReadonlyArray<Readonly<{\n            version: string | number;\n            fileName: string;\n            lastModified: number | null;\n        }>>>;\n        preview(target: FileResourceTarget, version: string | number): Promise<string>;\n        create(target: FileResourceTarget, text: string, onAttempt: FileResourceHistoryCapture): Promise<void>;\n        verify(target: FileResourceTarget, attempt: FileResourceHistoryAttempt, expectedText: string): Promise<boolean>;\n    }>;\n}>",
             "targetName": "Readonly"
           }
         ],

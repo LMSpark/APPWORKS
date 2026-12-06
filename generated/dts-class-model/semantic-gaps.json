@@ -1,5 +1,5 @@
 {
-  "gapCount": 11419,
+  "gapCount": 11428,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -24453,7 +24453,7 @@
       "chainBreak": "DataViewSourceAdapter.acknowledgeWriteAttempt 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/data-view-source.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/data-view-source.ts",
-      "declarationLine": 83,
+      "declarationLine": 87,
       "sourceFile": "packages/spark-data/src/query/data-view-source.ts",
       "declarationKind": "interface"
     },
@@ -24465,7 +24465,7 @@
       "chainBreak": "DataViewSource.acknowledgeHistoryAttempt 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/data-view-source.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/data-view-source.ts",
-      "declarationLine": 102,
+      "declarationLine": 106,
       "sourceFile": "packages/spark-data/src/query/data-view-source.ts",
       "declarationKind": "class"
     },
@@ -24598,13 +24598,25 @@
       "declarationKind": "interface"
     },
     {
+      "kind": "method",
+      "className": "FileResourceHistoryCapture",
+      "memberName": "assertDispatchCurrent",
+      "reason": "missing-jsdoc",
+      "chainBreak": "FileResourceHistoryCapture.assertDispatchCurrent 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/query/file-resource-adapter.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/query/file-resource-adapter.ts",
+      "declarationLine": 28,
+      "sourceFile": "packages/spark-data/src/query/file-resource-adapter.ts",
+      "declarationKind": "interface"
+    },
+    {
       "kind": "model",
       "className": "FileResourceTransport",
       "reason": "missing-jsdoc",
       "chainBreak": "FileResourceTransport 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/file-resource-adapter.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/file-resource-adapter.ts",
-      "declarationLine": 26,
+      "declarationLine": 30,
       "sourceFile": "packages/spark-data/src/query/file-resource-adapter.ts",
       "declarationKind": "typeAlias"
     },
@@ -24616,7 +24628,7 @@
       "chainBreak": "FileResourceTransport.read 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/file-resource-adapter.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/file-resource-adapter.ts",
-      "declarationLine": 27,
+      "declarationLine": 31,
       "sourceFile": "packages/spark-data/src/query/file-resource-adapter.ts",
       "declarationKind": "interface"
     },
@@ -24628,7 +24640,7 @@
       "chainBreak": "FileResourceTransport.write 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/file-resource-adapter.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/file-resource-adapter.ts",
-      "declarationLine": 28,
+      "declarationLine": 32,
       "sourceFile": "packages/spark-data/src/query/file-resource-adapter.ts",
       "declarationKind": "interface"
     },
@@ -24640,7 +24652,7 @@
       "chainBreak": "FileResourceTransport.remove 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/file-resource-adapter.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/file-resource-adapter.ts",
-      "declarationLine": 33,
+      "declarationLine": 37,
       "sourceFile": "packages/spark-data/src/query/file-resource-adapter.ts",
       "declarationKind": "interface"
     },
@@ -24652,7 +24664,7 @@
       "chainBreak": "FileResourceTransport.isUnknown 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/file-resource-adapter.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/file-resource-adapter.ts",
-      "declarationLine": 39,
+      "declarationLine": 43,
       "sourceFile": "packages/spark-data/src/query/file-resource-adapter.ts",
       "declarationKind": "interface"
     },
@@ -24664,7 +24676,7 @@
       "chainBreak": "FileResourceTransport.history 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/file-resource-adapter.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/file-resource-adapter.ts",
-      "declarationLine": 46,
+      "declarationLine": 50,
       "sourceFile": "packages/spark-data/src/query/file-resource-adapter.ts",
       "declarationKind": "interface"
     },
@@ -24675,7 +24687,7 @@
       "chainBreak": "BindFileResourceAdapterOptions 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/file-resource-adapter.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/file-resource-adapter.ts",
-      "declarationLine": 60,
+      "declarationLine": 64,
       "sourceFile": "packages/spark-data/src/query/file-resource-adapter.ts",
       "declarationKind": "typeAlias"
     },
@@ -24687,7 +24699,7 @@
       "chainBreak": "BindFileResourceAdapterOptions.resourceId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/file-resource-adapter.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/file-resource-adapter.ts",
-      "declarationLine": 61,
+      "declarationLine": 65,
       "sourceFile": "packages/spark-data/src/query/file-resource-adapter.ts",
       "declarationKind": "interface"
     },
@@ -24699,7 +24711,7 @@
       "chainBreak": "BindFileResourceAdapterOptions.contentField 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/file-resource-adapter.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/file-resource-adapter.ts",
-      "declarationLine": 62,
+      "declarationLine": 66,
       "sourceFile": "packages/spark-data/src/query/file-resource-adapter.ts",
       "declarationKind": "interface"
     },
@@ -24711,7 +24723,7 @@
       "chainBreak": "BindFileResourceAdapterOptions.revisionField 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/file-resource-adapter.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/file-resource-adapter.ts",
-      "declarationLine": 63,
+      "declarationLine": 67,
       "sourceFile": "packages/spark-data/src/query/file-resource-adapter.ts",
       "declarationKind": "interface"
     },
@@ -24723,7 +24735,7 @@
       "chainBreak": "BindFileResourceAdapterOptions.target 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/file-resource-adapter.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/file-resource-adapter.ts",
-      "declarationLine": 70,
+      "declarationLine": 74,
       "sourceFile": "packages/spark-data/src/query/file-resource-adapter.ts",
       "declarationKind": "interface"
     },
@@ -24735,7 +24747,7 @@
       "chainBreak": "BindFileResourceAdapterOptions.transport 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/file-resource-adapter.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/file-resource-adapter.ts",
-      "declarationLine": 71,
+      "declarationLine": 75,
       "sourceFile": "packages/spark-data/src/query/file-resource-adapter.ts",
       "declarationKind": "interface"
     },
@@ -24747,7 +24759,7 @@
       "chainBreak": "BindFileResourceAdapterOptions.assertCurrent 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/file-resource-adapter.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/file-resource-adapter.ts",
-      "declarationLine": 72,
+      "declarationLine": 76,
       "sourceFile": "packages/spark-data/src/query/file-resource-adapter.ts",
       "declarationKind": "interface"
     },
@@ -24758,7 +24770,7 @@
       "chainBreak": "BindFileDirectoryQueryAdapterOptions 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/file-resource-adapter.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/file-resource-adapter.ts",
-      "declarationLine": 74,
+      "declarationLine": 78,
       "sourceFile": "packages/spark-data/src/query/file-resource-adapter.ts",
       "declarationKind": "typeAlias"
     },
@@ -24770,7 +24782,7 @@
       "chainBreak": "BindFileDirectoryQueryAdapterOptions.resourceId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/file-resource-adapter.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/file-resource-adapter.ts",
-      "declarationLine": 75,
+      "declarationLine": 79,
       "sourceFile": "packages/spark-data/src/query/file-resource-adapter.ts",
       "declarationKind": "interface"
     },
@@ -24782,7 +24794,7 @@
       "chainBreak": "BindFileDirectoryQueryAdapterOptions.target 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/file-resource-adapter.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/file-resource-adapter.ts",
-      "declarationLine": 76,
+      "declarationLine": 80,
       "sourceFile": "packages/spark-data/src/query/file-resource-adapter.ts",
       "declarationKind": "interface"
     },
@@ -24794,7 +24806,7 @@
       "chainBreak": "BindFileDirectoryQueryAdapterOptions.list 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/file-resource-adapter.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/file-resource-adapter.ts",
-      "declarationLine": 80,
+      "declarationLine": 84,
       "sourceFile": "packages/spark-data/src/query/file-resource-adapter.ts",
       "declarationKind": "interface"
     },
@@ -24806,7 +24818,7 @@
       "chainBreak": "BindFileDirectoryQueryAdapterOptions.assertCurrent 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/query/file-resource-adapter.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/query/file-resource-adapter.ts",
-      "declarationLine": 84,
+      "declarationLine": 88,
       "sourceFile": "packages/spark-data/src/query/file-resource-adapter.ts",
       "declarationKind": "interface"
     },
@@ -43751,7 +43763,7 @@
       "chainBreak": "ScenarioViewLoadCommand.scenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 76,
+      "declarationLine": 78,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "interface"
     },
@@ -43763,7 +43775,7 @@
       "chainBreak": "ScenarioViewLoadCommand.forceReload 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 77,
+      "declarationLine": 79,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "interface"
     },
@@ -43775,7 +43787,7 @@
       "chainBreak": "ScenarioViewCreateCommand.scenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 81,
+      "declarationLine": 83,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "interface"
     },
@@ -43787,7 +43799,7 @@
       "chainBreak": "ScenarioViewCreateCommand.text 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 82,
+      "declarationLine": 84,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "interface"
     },
@@ -43799,7 +43811,7 @@
       "chainBreak": "ScenarioViewCreateCommand.assertCurrent 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 83,
+      "declarationLine": 85,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "typeAlias"
     },
@@ -43811,7 +43823,7 @@
       "chainBreak": "ScenarioViewSaveCommand.scenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 87,
+      "declarationLine": 89,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "interface"
     },
@@ -43823,7 +43835,7 @@
       "chainBreak": "ScenarioViewSaveCommand.assertCurrent 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 88,
+      "declarationLine": 90,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "typeAlias"
     },
@@ -43835,7 +43847,19 @@
       "chainBreak": "ScenarioViewSaveCommand.onAttempt 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 89,
+      "declarationLine": 91,
+      "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "method",
+      "className": "ScenarioViewSaveCommand",
+      "memberName": "assertDispatchCurrent",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ScenarioViewSaveCommand.assertDispatchCurrent 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
+      "declarationLine": 95,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "typeAlias"
     },
@@ -43847,7 +43871,7 @@
       "chainBreak": "ScenarioViewAdoptCommand.scenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 96,
+      "declarationLine": 99,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "interface"
     },
@@ -43859,7 +43883,7 @@
       "chainBreak": "ScenarioViewAdoptCommand.expectedRevision 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 97,
+      "declarationLine": 100,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "interface"
     },
@@ -43871,7 +43895,7 @@
       "chainBreak": "ScenarioViewAdoptCommand.previewText 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 98,
+      "declarationLine": 101,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "interface"
     },
@@ -43883,7 +43907,7 @@
       "chainBreak": "ScenarioViewAdoptCommand.assertCurrent 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 99,
+      "declarationLine": 102,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "typeAlias"
     },
@@ -43895,7 +43919,7 @@
       "chainBreak": "ScenarioViewVersionCommand.scenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 105,
+      "declarationLine": 108,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "interface"
     },
@@ -43907,7 +43931,7 @@
       "chainBreak": "ScenarioViewVersionCommand.version 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 106,
+      "declarationLine": 109,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "interface"
     },
@@ -43919,7 +43943,7 @@
       "chainBreak": "ProjectWorkspace.getScenarioViews 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 160,
+      "declarationLine": 163,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "class"
     },
@@ -43931,7 +43955,7 @@
       "chainBreak": "ProjectWorkspace.loadScenarioViews 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 163,
+      "declarationLine": 166,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "class"
     },
@@ -43943,7 +43967,7 @@
       "chainBreak": "ProjectWorkspace.createScenarioViews 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 164,
+      "declarationLine": 167,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "class"
     },
@@ -43955,7 +43979,7 @@
       "chainBreak": "ProjectWorkspace.saveScenarioViews 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 168,
+      "declarationLine": 171,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "class"
     },
@@ -43967,7 +43991,7 @@
       "chainBreak": "ProjectWorkspace.verifyScenarioViews 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 169,
+      "declarationLine": 172,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "class"
     },
@@ -43979,7 +44003,7 @@
       "chainBreak": "ProjectWorkspace.previewScenarioViewsRemote 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 170,
+      "declarationLine": 173,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "class"
     },
@@ -43991,7 +44015,7 @@
       "chainBreak": "ProjectWorkspace.adoptScenarioViews 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 171,
+      "declarationLine": 174,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "class"
     },
@@ -44003,7 +44027,7 @@
       "chainBreak": "ProjectWorkspace.getActivePageTool 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 191,
+      "declarationLine": 194,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "class"
     },
@@ -44015,7 +44039,7 @@
       "chainBreak": "ProjectWorkspace.notifyPageFileChanged 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 197,
+      "declarationLine": 200,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "class"
     },
@@ -44027,7 +44051,7 @@
       "chainBreak": "ProjectWorkspace.probeLink 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 198,
+      "declarationLine": 201,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "class"
     },
@@ -44039,7 +44063,7 @@
       "chainBreak": "ProjectWorkspace.listReferenceProjects 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 202,
+      "declarationLine": 205,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "class"
     },
@@ -44051,7 +44075,7 @@
       "chainBreak": "ProjectWorkspace.listReferenceProjectPages 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/project/project-workspace.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/project/project-workspace.ts",
-      "declarationLine": 203,
+      "declarationLine": 206,
       "sourceFile": "packages/spark-project-model/src/project/project-workspace.ts",
       "declarationKind": "class"
     },
@@ -69626,6 +69650,89 @@
       "declarationFile": "src/platform-adapters/page-delivery/file-transport.ts",
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/page-delivery/file-transport.ts"
+    },
+    {
+      "kind": "model",
+      "className": "PageToolVersionUpload",
+      "reason": "missing-jsdoc",
+      "chainBreak": "PageToolVersionUpload 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/page-delivery/file-transport.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/page-delivery/file-transport.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/page-delivery/file-transport.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "PageToolVersionUpload",
+      "memberName": "appId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "PageToolVersionUpload.appId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/page-delivery/file-transport.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/page-delivery/file-transport.ts",
+      "declarationLine": 2,
+      "sourceFile": "src/platform-adapters/page-delivery/file-transport.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "PageToolVersionUpload",
+      "memberName": "customPath",
+      "reason": "missing-jsdoc",
+      "chainBreak": "PageToolVersionUpload.customPath 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/page-delivery/file-transport.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/page-delivery/file-transport.ts",
+      "declarationLine": 3,
+      "sourceFile": "src/platform-adapters/page-delivery/file-transport.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "PageToolVersionUpload",
+      "memberName": "fileName",
+      "reason": "missing-jsdoc",
+      "chainBreak": "PageToolVersionUpload.fileName 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/page-delivery/file-transport.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/page-delivery/file-transport.ts",
+      "declarationLine": 4,
+      "sourceFile": "src/platform-adapters/page-delivery/file-transport.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "PageToolVersionUpload",
+      "memberName": "version",
+      "reason": "missing-jsdoc",
+      "chainBreak": "PageToolVersionUpload.version 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/page-delivery/file-transport.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/page-delivery/file-transport.ts",
+      "declarationLine": 5,
+      "sourceFile": "src/platform-adapters/page-delivery/file-transport.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "PageToolVersionUpload",
+      "memberName": "text",
+      "reason": "missing-jsdoc",
+      "chainBreak": "PageToolVersionUpload.text 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/page-delivery/file-transport.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/page-delivery/file-transport.ts",
+      "declarationLine": 6,
+      "sourceFile": "src/platform-adapters/page-delivery/file-transport.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "method",
+      "className": "PageToolVersionUpload",
+      "memberName": "assertReady",
+      "reason": "missing-jsdoc",
+      "chainBreak": "PageToolVersionUpload.assertReady 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/page-delivery/file-transport.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/page-delivery/file-transport.ts",
+      "declarationLine": 7,
+      "sourceFile": "src/platform-adapters/page-delivery/file-transport.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "module",

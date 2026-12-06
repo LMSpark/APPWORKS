@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 3,
   "module": {
-    "name": "app:platform-adapters/api/platform/resources/integration/registered-interface-call-resource",
-    "sourcePath": "src/platform-adapters/api/platform/resources/integration/registered-interface-call-resource.ts",
-    "sourceFile": "src/platform-adapters/api/platform/resources/integration/registered-interface-call-resource.ts",
+    "name": "app:platform-adapters/resources/integration/api-management/registered-interface-call-resource",
+    "sourcePath": "src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts",
+    "sourceFile": "src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts",
     "packageName": "app",
-    "modulePath": "platform-adapters/api/platform/resources/integration/registered-interface-call-resource",
-    "jsdoc": "@module @/platform-adapters/api:platform/resources/integration/registered-interface-call-resource\n职责：把“调用已登记接口”适配为原命令DataView的单次服务命令，回执保存本次输出文本供页面显示。\n边界：接口按已保存的提供商、名称和参数类型定位；测试值与结果过滤取当前编辑值。每条命令只发送一次，失败或结果未知都不重发。",
+    "modulePath": "platform-adapters/resources/integration/api-management/registered-interface-call-resource",
+    "jsdoc": "@module @/platform-adapters/resources:integration/api-management/registered-interface-call-resource\n职责：把“调用已登记接口”适配为原命令DataView的单次服务命令，回执保存本次输出文本供页面显示。\n边界：接口按已保存的提供商、名称和参数类型定位；测试值与结果过滤取当前编辑值。每条命令只发送一次，失败或结果未知都不重发。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "RegisteredInterfaceCallResource"
@@ -20,13 +20,13 @@
       "title": "RegisteredInterfaceCallOptions",
       "properties": {
         "interfaces": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "parameters": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "http": {
-          "$ref": "../../../../../../packages/spark-utils/src/http/HttpClientBase.ts.json#/$defs/HttpClientBase"
+          "$ref": "../../../../../packages/spark-utils/src/http/HttpClientBase.ts.json#/$defs/HttpClientBase"
         }
       },
       "additionalProperties": false,
@@ -83,18 +83,18 @@
           "type": "object",
           "properties": {
             "command": {
-              "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
         },
         "method.binding.return": {
-          "$ref": "../../../../../../packages/spark-data/src/data-set-command/data-set-command-view.ts.json#/$defs/BindCommandSubmitOptions"
+          "$ref": "../../../../../packages/spark-data/src/data-set-command/data-set-command-view.ts.json#/$defs/BindCommandSubmitOptions"
         }
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-06T14:16:09.640Z",
   "models": {
     "RegisteredInterfaceCallOptions": {
       "name": "RegisteredInterfaceCallOptions",
@@ -167,7 +167,7 @@
               "type": {
                 "type": "reference",
                 "name": "RegisteredInterfaceCallOptions",
-                "sourcePath": "src/platform-adapters/api/platform/resources/integration/registered-interface-call-resource.ts"
+                "sourcePath": "src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts"
               }
             }
           ]

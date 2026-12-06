@@ -7,8 +7,8 @@
     "Dynamic path segments are normalized to {dynamic}; unmatched does not prove a missing backend route.",
     "Presence in this ledger proves a static consumer reference, not successful runtime behavior."
   ],
-  "consumerCount": 237,
-  "directUnmatchedCount": 111,
+  "consumerCount": 234,
+  "directUnmatchedCount": 110,
   "consumers": [
     {
       "expression": "/api/ai-agent/create",
@@ -1175,33 +1175,15 @@
       "scope": "app-composition"
     },
     {
-      "expression": "/api/dataInterface/callApi/Body",
-      "sourceFile": "src/platform-adapters/api/platform/resources/integration/registered-interface-call-resource.ts",
-      "sourceLine": 102,
-      "scope": "app-composition"
-    },
-    {
       "expression": "/api/dataInterface/callApi/FormData",
-      "sourceFile": "src/platform-adapters/api/platform/resources/integration/registered-interface-call-resource.ts",
-      "sourceLine": 106,
-      "scope": "app-composition"
-    },
-    {
-      "expression": "/api/dataInterface/callApi/",
-      "sourceFile": "src/platform-adapters/api/platform/resources/integration/tests/registered-interface-call.test.ts",
-      "sourceLine": 16,
+      "sourceFile": "src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts",
+      "sourceLine": 40,
       "scope": "app-composition"
     },
     {
       "expression": "/api/dataInterface/callApi/Body",
-      "sourceFile": "src/platform-adapters/api/platform/resources/integration/tests/registered-interface-call.test.ts",
-      "sourceLine": 76,
-      "scope": "app-composition"
-    },
-    {
-      "expression": "/api/dataInterface/callApi/FormData",
-      "sourceFile": "src/platform-adapters/api/platform/resources/integration/tests/registered-interface-call.test.ts",
-      "sourceLine": 85,
+      "sourceFile": "src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts",
+      "sourceLine": 40,
       "scope": "app-composition"
     },
     {

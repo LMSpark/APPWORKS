@@ -3,7 +3,7 @@
  * 职责：为接口配置正式场景的首次装配绑定“调用已登记接口”命令，接口与输入参数视图取自同一DataSet。
  * 边界：只核本次配置与正式模型身份，不创建表、查询、草稿或页面owner。
  */
-import { RegisteredInterfaceCallResource } from '@/platform-adapters/api'
+import { RegisteredInterfaceCallResource } from './registered-interface-call-resource'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord,type HttpClientBase} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/lowcode-data-space-assembler'

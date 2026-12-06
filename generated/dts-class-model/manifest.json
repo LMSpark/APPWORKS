@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1750,
+  "scannedFileCount": 1751,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -14434,18 +14434,19 @@
         ]
       }
     },
-    "src/platform-adapters/api/platform/resources/integration/registered-interface-call-resource.ts": {
-      "file": "files/src/platform-adapters/api/platform/resources/integration/registered-interface-call-resource.ts.json",
+    "src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts": {
+      "file": "files/src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts.json",
       "module": {
-        "name": "app:platform-adapters/api/platform/resources/integration/registered-interface-call-resource",
-        "sourcePath": "src/platform-adapters/api/platform/resources/integration/registered-interface-call-resource.ts",
-        "sourceFile": "src/platform-adapters/api/platform/resources/integration/registered-interface-call-resource.ts",
+        "name": "app:platform-adapters/api/platform/resources/integration/registered-interface-call-api",
+        "sourcePath": "src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts",
+        "sourceFile": "src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts",
         "packageName": "app",
-        "modulePath": "platform-adapters/api/platform/resources/integration/registered-interface-call-resource",
-        "jsdoc": "@module @/platform-adapters/api:platform/resources/integration/registered-interface-call-resource\n职责：把“调用已登记接口”适配为原命令DataView的单次服务命令，回执保存本次输出文本供页面显示。\n边界：接口按已保存的提供商、名称和参数类型定位；测试值与结果过滤取当前编辑值。每条命令只发送一次，失败或结果未知都不重发。",
+        "modulePath": "platform-adapters/api/platform/resources/integration/registered-interface-call-api",
+        "jsdoc": "@module @/platform-adapters/api:platform/resources/integration/registered-interface-call-api\n已登记外部接口的 Body 和 FormData 传输。命令资源负责解释回执。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
-          "RegisteredInterfaceCallResource"
+          "RegisteredInterfaceCallRequest",
+          "RegisteredInterfaceCallApi"
         ]
       }
     },
@@ -16821,6 +16822,21 @@
         "jsdocSource": "leading-jsdoc",
         "symbols": [
           "ApiDefinitionQuery"
+        ]
+      }
+    },
+    "src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts": {
+      "file": "files/src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/integration/api-management/registered-interface-call-resource",
+        "sourcePath": "src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts",
+        "sourceFile": "src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/integration/api-management/registered-interface-call-resource",
+        "jsdoc": "@module @/platform-adapters/resources:integration/api-management/registered-interface-call-resource\n职责：把“调用已登记接口”适配为原命令DataView的单次服务命令，回执保存本次输出文本供页面显示。\n边界：接口按已保存的提供商、名称和参数类型定位；测试值与结果过滤取当前编辑值。每条命令只发送一次，失败或结果未知都不重发。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "RegisteredInterfaceCallResource"
         ]
       }
     },
@@ -35235,9 +35251,17 @@
       "sourcePath": "backend-api-contracts/common.ts",
       "file": "files/backend-api-contracts/common.ts.json"
     },
+    "RegisteredInterfaceCallApi": {
+      "sourcePath": "src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts",
+      "file": "files/src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts.json"
+    },
+    "RegisteredInterfaceCallRequest": {
+      "sourcePath": "src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts",
+      "file": "files/src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts.json"
+    },
     "RegisteredInterfaceCallResource": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/integration/registered-interface-call-resource.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/integration/registered-interface-call-resource.ts.json"
+      "sourcePath": "src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts",
+      "file": "files/src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts.json"
     },
     "RegisterObjectType": {
       "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/register-dialog.vue",

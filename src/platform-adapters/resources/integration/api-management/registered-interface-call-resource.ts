@@ -1,12 +1,11 @@
 /**
- * @module @/platform-adapters/api:platform/resources/integration/registered-interface-call-resource
+ * @module @/platform-adapters/resources:integration/api-management/registered-interface-call-resource
  * 职责：把“调用已登记接口”适配为原命令DataView的单次服务命令，回执保存本次输出文本供页面显示。
  * 边界：接口按已保存的提供商、名称和参数类型定位；测试值与结果过滤取当前编辑值。每条命令只发送一次，失败或结果未知都不重发。
  */
 import {DataSetCommandAttempt,type BindCommandSubmitOptions,type DataRow,type DataView} from '@spark-appworks/spark-data'
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
-import {LowcodeClient} from '../../../core/lowcode-client'
-import {LowcodeApiError} from '../../../core/lowcode-api-error'
+import {RegisteredInterfaceCallApi,type RegisteredInterfaceCallRequest} from '@/platform-adapters/api/platform/resources/integration/registered-interface-call-api'
 
 /** interfaces为接口列表视图，parameters为按所选接口级联的输入参数视图，二者与命令视图须属同一DataSet。 */
 type RegisteredInterfaceCallOptions=Readonly<{
@@ -16,8 +15,7 @@ type RegisteredInterfaceCallOptions=Readonly<{
  readScope:()=>Readonly<{token:string;headers:Readonly<Record<string,string>>}>
  assertCurrent:()=>void
 }>
-type Request=Readonly<{path:string;params:Readonly<Record<string,string>>;data:unknown}>
-type Intent={interfaceId:string;request:Request;assertRead:()=>void;attempt:DataSetCommandAttempt;result?:string}
+type Intent={interfaceId:string;request:RegisteredInterfaceCallRequest;assertRead:()=>void;attempt:DataSetCommandAttempt;result?:string}
 class RegisteredInterfaceCallUnknown extends Error{}
 const identity=['ProviderID','Name','RequestType'] as const
 const parameterIdentity=['pid','parname','parzdtype'] as const
@@ -49,12 +47,12 @@ function captureParameters(parameters:DataView,interfaces:DataView,interfaceId:s
 /** 命令行ID只标识本次本地捕获；结果未知时可放弃该命令，再由用户重新调用。 */
 export class RegisteredInterfaceCallResource{
  static readonly resourceId='integration:registered-interface-call'
- readonly #client:LowcodeClient
+ readonly #api:RegisteredInterfaceCallApi
  readonly #scope:string
  constructor(private readonly input:RegisteredInterfaceCallOptions){
   this.#scope=input.readScope().token
   if(!this.#scope.trim())throw Error('接口调用scope缺失')
-  this.#client=new LowcodeClient(input.http)
+  this.#api=new RegisteredInterfaceCallApi(input.http)
  }
  binding(command:DataView):BindCommandSubmitOptions{
   const {interfaces,parameters,readScope,assertCurrent}=this.input,intents=new Map<string,Intent>()
@@ -98,12 +96,7 @@ export class RegisteredInterfaceCallResource{
     assertParameters()
     for(const read of parameterReads)read()
    }
-   const params={qy_provider:provider,qy_api:name}
-   if(!form)return{assertRead,request:{path:'/api/dataInterface/callApi/Body',params,data:{qy_client_param:values,qy_is_filter:resultFilter}}}
-   const data=new FormData()
-   for(const [paramName,value]of Object.entries(values))data.append(paramName,text(value))
-   data.append('qy_is_filter',resultFilter)
-   return{assertRead,request:{path:'/api/dataInterface/callApi/FormData',params,data}}
+   return{assertRead,request:{provider,name,form,values,resultFilter}}
   }
   const capture=(row:Readonly<DataRow>):Intent=>{
    const id=row['commandId'],intent=typeof id==='string'?intents.get(id):undefined
@@ -126,31 +119,25 @@ export class RegisteredInterfaceCallResource{
    submit:async row=>{
     guard();const intent=capture(row)
     if(intent.attempt.isConfirmed())return receipt(row,intent)
-    if(intent.attempt.isFailed())throw Error('本次调用已失败；请放弃后重新调用')
     if(!intent.attempt.isPrepared())throw new RegisteredInterfaceCallUnknown('接口调用结果未知；不重新发送，可放弃后重新调用')
     intent.assertRead()
-    let value:unknown
     try{
-     value=await this.#client.requestResult({path:intent.request.path,method:'POST',params:intent.request.params,data:intent.request.data,
-      headers:readScope().headers,retry:0,preserveHttpError:true,onTransportAttempt:started=>{
-       if(!started)return
+     const value=await this.#api.call({request:intent.request,headers:readScope().headers,beforeDispatch:()=>{
        guard()
        intent.assertRead()
        intent.attempt.dispatch()
       }})
+     guard()
+     intent.assertRead()
+     intent.result=typeof value==='string'?value:JSON.stringify(value===undefined?null:value,null,2)
+     intent.attempt.confirm()
+     return receipt(row,intent)
     }catch(cause){
      if(!intent.attempt.isDispatched())throw cause
-     // Code 0 表示本地无法确认服务回执。保留原派发，只有正式业务拒绝才结束为失败。
-     if(cause instanceof LowcodeApiError&&cause.code!==0){
-      intent.attempt.fail()
-      throw cause
-     }
+     // 服务在发送前和结果处理阶段共用错误信封，派发后无法从错误码确定外部执行状态。
      intent.attempt.unknown()
      throw new RegisteredInterfaceCallUnknown(`接口调用结果未知，不重新发送：${cause instanceof Error?cause.message:String(cause)}`,{cause})
     }
-    const output=typeof value==='string'?value:JSON.stringify(value===undefined?null:value,null,2)
-    intent.attempt.confirm();intent.result=output
-    return receipt(row,intent)
    },
    verify:row=>Promise.resolve().then(()=>{
     guard();const intent=capture(row)

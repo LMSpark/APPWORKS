@@ -1,7 +1,8 @@
 // @vitest-environment node
 import {afterEach,expect,it,vi} from 'vitest'
 import {DataSpaceRuntimeApi,DataSet,DataViewFilterCodec,DataViewFilterLocal,RequestState,bindDataSetCommandSubmit} from '@spark-appworks/spark-data'
-import * as Api from '@/platform-adapters/api'
+import type {DataSpaceDesignApi} from '@/platform-adapters/api'
+import {RegisteredInterfaceCallResource} from '@/platform-adapters/resources/integration/api-management/registered-interface-call-resource'
 import {HttpClientBase,isRecord,type HttpResponse,type RequestConfig} from '@spark-appworks/spark-utils'
 
 type Row=Record<string,string>
@@ -10,12 +11,14 @@ class InterfaceHttp extends HttpClientBase{
  params:Row[]=[{parid:'A',pid:'I1',parname:'city',parzdtype:'string',testvalue:'wuhan'},{parid:'B',pid:'I1',parname:'opts',parzdtype:'object',testvalue:'{"unit":"c"}'},
   {parid:'C',pid:'I2',parname:'name',parzdtype:'string',testvalue:'a.txt'}]
  calls:RequestConfig[]=[];failure:'none'|'rejected'|'lost'='none'
+ callRead?: () => Promise<void>
  parameterRead?: () => Promise<void>
  parameterCount?: number
  protected override async executeRequest(request:RequestConfig):Promise<HttpResponse<unknown>>{
   if(request.url?.startsWith('/api/dataInterface/callApi/')){
    this.calls.push(request)
-   if(this.failure==='rejected')return{status:200,statusText:'OK',headers:{},data:{Code:500,Message:'接口未登记'}}
+   await this.callRead?.()
+   if(this.failure==='rejected')return{status:200,statusText:'OK',headers:{},data:{Code:500,Message:'结果提取失败'}}
    if(this.failure==='lost')throw Error('lost receipt')
    return{status:200,statusText:'OK',headers:{},data:{Code:200,Result:{temp:20}}}
   }
@@ -32,7 +35,7 @@ class InterfaceHttp extends HttpClientBase{
 }
 const sets:DataSet[]=[]
 afterEach(()=>sets.splice(0).forEach(ds=>ds.destroy()))
-const formal=(id:string,name:string,primaryKey:string,fields:string[]):Awaited<ReturnType<Api.DataSpaceDesignApi['readModel']>>=>({id,name,metaName:name,
+const formal=(id:string,name:string,primaryKey:string,fields:string[]):Awaited<ReturnType<DataSpaceDesignApi['readModel']>>=>({id,name,metaName:name,
  sourceName:name,sourceId:'DB',sourceType:'表',primaryKey,businessMain:false,raw:{},
  fields:fields.map(field=>({id:field,modelId:id,name:field,canonicalName:field,type:'varchar',primaryKey:field===primaryKey,
   description:field,output:true,computed:false,order:0,orderType:'',raw:{}}))})
@@ -43,7 +46,7 @@ async function fixture(configure:(http:InterfaceHttp)=>void=()=>undefined,assert
   Base_DataServiceInterface:{modelBinding:{modelId:'I',modelName:'Base_DataServiceInterface'},columns:ifields.map(name=>({name,type:'string',isPrimaryKey:name==='rowid'})),views:{default:view}},
   _Base_ParamList:{modelBinding:{modelId:'P',modelName:'_Base_ParamList'},columns:pfields.map(name=>({name,type:'string',isPrimaryKey:name==='parid'})),
    views:{default:{...view,queryConfig:{allPages:true}}}},
-  InterfaceCallRequest:{resourceType:'command',resourceId:Api.RegisteredInterfaceCallResource.resourceId,
+  InterfaceCallRequest:{resourceType:'command',resourceId:RegisteredInterfaceCallResource.resourceId,
    columns:[{name:'commandId',type:'string',isPrimaryKey:true},{name:'interfaceId',type:'string'},{name:'resultFilter',type:'string'},{name:'result',type:'string'}],
    views:{default:view}}},
   viewCascades:[{kind:'query',cascadeId:'selected-interface-parameters',parentTable:'Base_DataServiceInterface',parentViewId:'default',
@@ -53,7 +56,7 @@ async function fixture(configure:(http:InterfaceHttp)=>void=()=>undefined,assert
  const readScope=()=>({token:'scope',headers:{}}),runtime=new DataSpaceRuntimeApi({http,readScope})
  const interfaces=ds.getView('Base_DataServiceInterface')!,parameters=ds.getView('_Base_ParamList')!,command=ds.getView('InterfaceCallRequest')!
  runtime.bindModelView(interfaces,formal('I','Base_DataServiceInterface','rowid',ifields));runtime.bindModelView(parameters,formal('P','_Base_ParamList','parid',pfields))
- const binding=new Api.RegisteredInterfaceCallResource({interfaces,parameters,http,readScope,assertCurrent}).binding(command)
+ const binding=new RegisteredInterfaceCallResource({interfaces,parameters,http,readScope,assertCurrent}).binding(command)
  bindDataSetCommandSubmit(command,binding)
  await interfaces.refresh();await command.refresh()
  const select=(id:string)=>{
@@ -142,11 +145,30 @@ it('accepts an independently proved empty parameter collection for the selected 
  await f.save()
  expect(f.http.calls[0]?.data).toMatchObject({qy_client_param:{}})
 })
-it('keeps a rejected call failed and never resends it',async()=>{
- const f=await fixture(http=>{http.failure='rejected'});await f.command.addRow({interfaceId:'I1'})
- await expect(f.save()).rejects.toThrow('接口未登记');await expect(f.save()).rejects.toThrow('已失败')
- expect(f.http.calls).toHaveLength(1);expect(f.command.hasUnconfirmedSave).toBe(false)
- f.command.discardPendingChanges();expect(f.command.rows).toEqual([])
+it.each(['I1','I2'])('keeps a generic service error for %s unconfirmed without resending',async interfaceId=>{
+ const f=await fixture(http=>{http.failure='rejected'});f.select(interfaceId)
+ await vi.waitFor(()=>expect(f.parameters.rows.map(row=>row['parid'])).toEqual(interfaceId==='I1'?['A','B']:['C']))
+ await f.command.addRow({interfaceId})
+ await expect(f.save()).rejects.toThrow('接口调用结果未知，不重新发送：结果提取失败')
+ await expect(f.save()).rejects.toThrow('结果未知')
+ expect(f.http.calls).toHaveLength(1);expect(f.command.hasUnconfirmedSave).toBe(true)
+})
+it('does not attach a late receipt after the captured parameter query has been replaced',async()=>{
+ const f=await fixture()
+ let release=()=>{}
+ f.http.callRead=()=>new Promise<void>(resolve=>{release=resolve})
+ await f.command.addRow({interfaceId:'I1'})
+ const save=f.save()
+ const asserted=expect(save).rejects.toThrow('接口调用结果未知')
+ try {
+  await vi.waitFor(()=>expect(f.http.calls).toHaveLength(1))
+  await f.parameters.refresh()
+ } finally {
+  release()
+ }
+ await asserted
+ await expect(f.save()).rejects.toThrow('结果未知')
+ expect(f.http.calls).toHaveLength(1);expect(f.command.hasUnconfirmedSave).toBe(true)
 })
 it('treats a lost receipt as unknown, never resends it and allows abandoning it',async()=>{
  const f=await fixture(http=>{http.failure='lost'});await f.command.addRow({interfaceId:'I1'})

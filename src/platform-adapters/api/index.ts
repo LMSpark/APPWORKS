@@ -94,7 +94,6 @@ export type {
 } from './platform/lowcode-session-store.js'
 export {EnterpriseInitializationResource} from './platform/resources/system/enterprise-initialization-resource'
 export {readEnterpriseAuditState} from './platform/resources/system/enterprise-audit-readback'
-export {RegisteredInterfaceCallResource} from './platform/resources/integration/registered-interface-call-resource'
 export {PlatformAuthResource} from './platform/resources/auth/platform-auth-resource'
 export {PdfInspectionApi} from './platform/resources/semi-structured/pdf-inspect/task-api'
 export type {PdfInspectionFileInput,PdfInspectionInitInput,PdfInspectionInitReceipt,PdfInspectionJob,PdfInspectionLimits,PdfInspectionHistory} from './platform/resources/semi-structured/pdf-inspect/task-api'

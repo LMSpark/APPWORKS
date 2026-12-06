@@ -30,7 +30,7 @@ function RenderReportVersion({tableRule, toolbarRule, formRule, commands}) {
   if (!binding) return null
   const actions = bindReportButtons(tableRule.props.actions, commands, binding.invoke)
   return [h(reports.components.version, {
-    key: binding.key, ref: binding.bind, infoKey: binding.infoKey, infoId: binding.infoId, onClose: binding.onClose, formRule,
+    key: binding.key, ref: binding.bind, infoKey: binding.infoKey, infoId: binding.infoId, scenarioId: binding.scenarioId, onClose: binding.onClose, formRule,
     tableRule: {...tableRule, props: {...tableRule.props, actions}},
     toolbarRule: bindReportButtons(toolbarRule, commands, binding.invoke),
   })]

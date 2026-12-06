@@ -12,12 +12,13 @@ AI用途：迁移系统运维流程监控时，核对状态字典、创建人映
 </template>
 
 <script setup lang="ts">
-import {computed, ref, watch} from 'vue'
+import {computed} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
-import {DataViewFilter, isDataRow, RequestState, type DataRow} from '@spark-appworks/spark-data'
+import {isDataRow, type DataRow} from '@spark-appworks/spark-data'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {RendererSection, SparkPageRenderer, consumeRequiredPageService, useSparkComponent} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
+import {useCreatorReferenceLookup} from '@/views/features/shared/runtime/use-creator-reference-lookup'
 import {parseApplicationPathScope} from '@/platform-adapters/application-access/application-scope'
 import {buildFlowRunDetailRoute, buildFlowRunPageRoute} from '@/platform-adapters/resources/system/workflow/manage'
 
@@ -74,90 +75,12 @@ function textValue(row: DataRow, field: string): string {
 }
 const runtime = computed(() => ready.value ? session.runtime : undefined)
 
-const creatorError = ref('')
-let retryCreatorLookup: (() => void) | undefined
+const {lookupIssue: creatorError, retryCreators} = useCreatorReferenceLookup({runtime: () => runtime.value,
+  sourceKey: () => viewKey.value, lookupKey: `${scenarioId}@Base_UserInfo@default`, referenceField: 'CrtUserID'})
 function retryCurrentLoad(): void {
   if (loading.value) return
-  if (error.value || !ready.value || !retryCreatorLookup) {
-    void loadCurrentRoute()
-    return
-  }
-  if (creatorError.value) retryCreatorLookup()
+  if (error.value || !ready.value || !retryCreators()) void loadCurrentRoute()
 }
-watch(runtime, (current, _old, onCleanup) => {
-  creatorError.value = ''
-  if (!current) return
-  const list = current.resolveView(viewKey.value)
-  const creators = current.resolveView(`${scenarioId}@Base_UserInfo@default`)
-  if (!list || !creators) {
-    creatorError.value = '流程监控缺少正式的创建人视图'
-    return
-  }
-  let revision = 0
-  let assertCurrentList: (() => void) | undefined
-  const validateCreatorOwnerResult = creators.validateQueryResult
-  const reloadCreators = (state: RequestState): void => {
-    const request = ++revision
-    const isCurrent = () => request === revision && session.isCurrent(current)
-    if (!isCurrent()) return
-    creatorError.value = ''
-    assertCurrentList = undefined
-    creators.validateQueryResult = validateCreatorOwnerResult
-    creators.resetState()
-    if (state !== RequestState.Loaded) return
-    let assertOriginalList: () => void
-    try {
-      assertOriginalList = list.captureReadResult()
-      assertCurrentList = assertOriginalList
-    } catch (cause) {
-      creatorError.value = cause instanceof Error ? cause.message : '当前流程列表已失效'
-      return
-    }
-    const ids = [...new Set(list.rows.flatMap(row => {
-      if (list.fieldAccess(row, 'CrtUserID').read !== 'visible') return []
-      const id = row['CrtUserID']
-      // 空白检查只用于排除空键，查询保留正式字段的原值和类型。
-      if ((typeof id === 'string' && id.trim() !== '') || (typeof id === 'number' && Number.isFinite(id))) return [id]
-      return []
-    }))]
-    if (ids.length === 0) return
-    creators.validateQueryResult = async result => {
-      await validateCreatorOwnerResult?.(result)
-      assertOriginalList()
-      if (result.countReported !== true || result.total !== result.rows.length || result.nextPageAvailable === true) {
-        throw new Error('创建人查询未返回完整结果')
-      }
-      for (const row of result.rows) {
-        const key = result.rowKey(row)
-        if (result.readFieldAccess(row, 'rowid') !== 'visible' || row['rowid'] !== key || !ids.some(id => id === key)) {
-          throw new Error('创建人查询返回了无法确认的人员键')
-        }
-      }
-    }
-    creators.filterExpression = DataViewFilter.condition({field: 'rowid', operator: 'in', value: ids}).toJSON()
-    void creators.requestRefresh({defer: false}).then(result => {
-      if (!isCurrent()) return
-      if (result.refreshStatus !== 'read') throw creators.loadingError ?? new Error('创建人查询未取得当前结果')
-    }).catch(cause => {
-      if (isCurrent()) creatorError.value = cause instanceof Error ? cause.message : String(cause)
-    })
-  }
-  const onListConfigured = (): void => {
-    try {assertCurrentList?.()}
-    catch {reloadCreators(RequestState.Idle)}
-  }
-  retryCreatorLookup = () => reloadCreators(list.requestState)
-  list.events.on('requestStateChanged', reloadCreators)
-  list.events.on('configChanged', onListConfigured)
-  onCleanup(() => {
-    revision++
-    retryCreatorLookup = undefined
-    list.events.off('requestStateChanged', reloadCreators)
-    list.events.off('configChanged', onListConfigured)
-    if (!creators.destroyed) creators.validateQueryResult = validateCreatorOwnerResult
-  })
-  reloadCreators(list.requestState)
-})
 
 const routeSnapshot = computed(() => {
   const {path, fullPath, name, params, query, hash} = route

@@ -1,5 +1,5 @@
 {
-  "gapCount": 11412,
+  "gapCount": 11418,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -135549,6 +135549,76 @@
       "declarationFile": "src/views/features/shared/record/feature-record-fields.vue",
       "declarationLine": 1,
       "sourceFile": "src/views/features/shared/record/feature-record-fields.vue"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/shared/runtime/use-creator-reference-lookup",
+      "moduleName": "app:views/features/shared/runtime/use-creator-reference-lookup",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/shared/runtime/use-creator-reference-lookup 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/shared/runtime/use-creator-reference-lookup.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/shared/runtime/use-creator-reference-lookup.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/shared/runtime/use-creator-reference-lookup.ts"
+    },
+    {
+      "kind": "model",
+      "className": "CreatorLookup",
+      "reason": "missing-jsdoc",
+      "chainBreak": "CreatorLookup 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/shared/runtime/use-creator-reference-lookup.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/shared/runtime/use-creator-reference-lookup.ts",
+      "declarationLine": 2,
+      "sourceFile": "src/views/features/shared/runtime/use-creator-reference-lookup.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "method",
+      "className": "CreatorLookup",
+      "memberName": "runtime",
+      "reason": "missing-jsdoc",
+      "chainBreak": "CreatorLookup.runtime 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/shared/runtime/use-creator-reference-lookup.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/shared/runtime/use-creator-reference-lookup.ts",
+      "declarationLine": 3,
+      "sourceFile": "src/views/features/shared/runtime/use-creator-reference-lookup.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "method",
+      "className": "CreatorLookup",
+      "memberName": "sourceKey",
+      "reason": "missing-jsdoc",
+      "chainBreak": "CreatorLookup.sourceKey 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/shared/runtime/use-creator-reference-lookup.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/shared/runtime/use-creator-reference-lookup.ts",
+      "declarationLine": 4,
+      "sourceFile": "src/views/features/shared/runtime/use-creator-reference-lookup.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "CreatorLookup",
+      "memberName": "lookupKey",
+      "reason": "missing-jsdoc",
+      "chainBreak": "CreatorLookup.lookupKey 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/shared/runtime/use-creator-reference-lookup.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/shared/runtime/use-creator-reference-lookup.ts",
+      "declarationLine": 5,
+      "sourceFile": "src/views/features/shared/runtime/use-creator-reference-lookup.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "CreatorLookup",
+      "memberName": "referenceField",
+      "reason": "missing-jsdoc",
+      "chainBreak": "CreatorLookup.referenceField 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/shared/runtime/use-creator-reference-lookup.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/shared/runtime/use-creator-reference-lookup.ts",
+      "declarationLine": 6,
+      "sourceFile": "src/views/features/shared/runtime/use-creator-reference-lookup.ts",
+      "declarationKind": "interface"
     },
     {
       "kind": "module",

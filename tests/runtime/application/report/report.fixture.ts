@@ -6,7 +6,7 @@ import {buildFormalModels} from '../../page/structured-config/catalog/structured
 
 const fields = {
   Base_ReportInfo: ['rowid', 'RptName', 'modid', 'modname', 'RptDesc', 'version_id', 'version_dataid', 'CreateTime', 'createuser', 'useStatus'],
-  Base_Report: ['rowid', 'RptID', 'Version', 'State', 'isMerg', 'isDashboards', 'DataFormID'],
+  Base_Report: ['rowid', 'RptID', 'Version', 'State', 'isMerg', 'isDashboards', 'DataFormID', 'createuser', 'createtime'],
   Base_AppSystemList: ['rowid', 'AppDesc'],
   Base_DataSet: ['rowid', 'Name', 'createtime'],
   Base_UserInfo: ['ID', 'rowid', 'UserName'],
@@ -27,9 +27,11 @@ function createReportBackend() {
 }
 
 export async function createReportRuntime(scenario: string, http = createReportBackend(), tool?: PageTool) {
+  const creatorView = {valueField: 'rowid', labelField: 'UserName',
+    queryConfig: {fields: ['rowid', 'UserName'], allPages: true, autoQuery: false}}
   const tables = Object.fromEntries(Object.entries(fields).map(([name, names]) => [name, {
     modelBinding: {modelId: `${name}-model`, modelName: name},
-    views: {default: {commitMode: 'staged', valueField: 'rowid',
+    views: name === 'Base_UserInfo' ? {default: creatorView, versionCreators: creatorView} : {default: {commitMode: 'staged', valueField: 'rowid',
       ...(name === 'Base_AppSystemList' ? {labelField: 'AppDesc'} : {}),
       queryConfig: {fields: names, allPages: true, ...(name === 'Base_ReportInfo' ? {autoQuery: false} : {})}},
       ...(name === 'Base_Report' ? {byReport: {commitMode: 'staged', valueField: 'rowid',

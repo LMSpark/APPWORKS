@@ -8,6 +8,9 @@ AI用途：迁移参考仓 integration/report 页面时，核对报表头与版�
   <RendererSection title="报表列表" :bordered="false" :grid-columns="1" :grid-gap="16"
     :status="loading ? '正在读取报表列表…' : reloadBlocked ? '当前仍显示原报表，请处理原操作后切换。' : ''" :error="error || message" :retryable="!loading && !ready" @retry="loadCurrentRoute">
     <RendererButton v-if="reloadBlocked" label="切换到当前导航" :disabled="hasPending()" @click="loadCurrentRoute" />
+    <DisplayAlert v-if="lookupIssue" alert-type="warning" :closable="false" :title="`创建人姓名读取失败：${lookupIssue}`" />
+    <DisplayAlert v-else-if="unresolvedCreators" alert-type="info" :closable="false" title="部分报表创建人姓名不可用，已保留可读的原编号。" />
+    <RendererButton v-if="lookupIssue" label="重试姓名读取" @click="retryCreators" />
     <SparkPageRenderer v-if="runtime && host" :page-runtime="runtime" :route-snapshot="routeSnapshot" :host="host" :auto-load="false" />
   </RendererSection>
 </template>
@@ -18,7 +21,7 @@ import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute} from 'vue-router'
 import {PageTool, type PageRuntime} from '@spark-appworks/spark-project-model'
 import {useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {buildDataViewKey, isDataRow, type DataRow, type DataView} from '@spark-appworks/spark-data'
-import {RendererButton, RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
+import {DisplayAlert, RendererButton, RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import FeatureRecordDialog from '@/views/features/shared/record/feature-record-dialog.vue'
 import ReportCreateDialog from './report-create-dialog.vue'
@@ -26,6 +29,7 @@ import ReportVersionDialog from './report-version-dialog.vue'
 import ReportModelDialog from './report-model-dialog.vue'
 import {formatDay, syncAppName, textOf} from './report-format'
 import {commitReportChangesAndRead, reportPendingReason, UNCONFIRMED_HINT} from './report-save'
+import {useCreatorReferenceLookup} from '@/views/features/shared/runtime/use-creator-reference-lookup'
 
 import rule from './tool/rule.json?raw'
 import script from './tool/script.js?raw'
@@ -46,7 +50,7 @@ const {viewKey, session, ready, loading, error, reloadBlocked, loadCurrentRoute}
     return tool
   },
   preserveRuntime: () => hasPending(),
-  optionModels: ['Base_Report', 'Base_AppSystemList', 'Base_UserInfo', 'Base_DataSet', '功能导航状态字典'],
+  optionModels: ['Base_Report', 'Base_AppSystemList', 'Base_DataSet', '功能导航状态字典'],
 })
 const reportKey = key('Base_Report'), appKey = key('Base_AppSystemList')
 
@@ -124,6 +128,8 @@ const verify = () => guarded(async () => {
 })
 
 const runtime = computed(() => ready.value ? session.runtime : undefined)
+const {lookupIssue, unresolvedCreators, retryCreators} = useCreatorReferenceLookup({runtime: () => runtime.value,
+  sourceKey: () => viewKey.value, lookupKey: key('Base_UserInfo'), referenceField: 'createuser'})
 const route = useRoute()
 const routeSnapshot = computed(() => {
   const {path, fullPath, name, params, query, hash} = route
@@ -135,7 +141,7 @@ function captureDialog(page: PageRuntime, kind: Dialog['kind']) {
   const isCurrent = () => session.isCurrent(page) && dialog.value === opened
   const infoKey = viewKey.value
   return {
-    key: opened.epoch, infoKey, reportKey, appKey, infoId: opened.infoId, reportId: opened.reportId,
+    key: opened.epoch, infoKey, reportKey, appKey, infoId: opened.infoId, reportId: opened.reportId, scenarioId,
     validate: (row: Readonly<DataRow>) => isCurrent()
       ? syncAppName({info: view(infoKey), apps: view(appKey), id: opened.infoId, row})
       : '原报表编辑实例已失效',

@@ -26,13 +26,19 @@ it.each([
   {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'padded-creator'},
   {label: '办理', buildRoute: buildFlowRunPageRoute, hidden: false, lookup:'numeric-creator'},
   {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'late-creator'},
+  {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'reopen-with-late-creator'},
   {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'unexpected-creator'},
   {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'unreadable-returned-key'},
+  {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'unreadable-physical-key'},
+  {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'missing-physical-key'},
+  {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'duplicate-reference'},
   {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'missing-creator-count'},
   {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'partial-creator-result'},
   {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'changed-source-scope'},
   {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'restored-source-scope'},
   {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'readable-subset'},
+  {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'unmapped-creator'},
+  {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'masked-returned-name'},
   {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'source-label-change'},
   {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'retry'},
   {label: '办理', buildRoute: buildFlowRunPageRoute, hidden: false, lookup:'retry'},
@@ -43,20 +49,22 @@ it.each([
   const source = readFileSync('config/pages/system/flow-monitor/pagedata.json', 'utf8')
   const tables = JSON.parse(source).tables as Record<string, {modelBinding: {modelId: string}; views: {default: {queryConfig: {fields: string[]}}}}>
   const fields = Object.fromEntries(Object.entries(tables).map(([name, table]) => [name, table.views.default.queryConfig.fields]))
+  fields['Base_UserInfo'] = ['ID', ...(fields['Base_UserInfo'] ?? [])]
   const models = buildFormalModels(fields).map(model => {
     const id = tables[model.name]!.modelBinding.modelId
-    return {...model, id, primaryKey: 'rowid', fields: model.fields.map(field => {
+    return {...model, id, fields: model.fields.map(field => {
       const numericCreator = lookup === 'numeric-creator' && ((model.name === 'View_FlowObjList' && field.name === 'CrtUserID')
         || (model.name === 'Base_UserInfo' && field.name === 'rowid'))
-      return {...field, modelId: id, primaryKey: field.name === 'rowid', type: numericCreator ? 'number' : field.type}
+      return {...field, modelId: id, type: numericCreator ? 'number' : field.type}
     })}
   })
   const http = new ApiBackend()
-  http.primaryKeys['Base_UserInfo'] = 'rowid'
+  http.primaryKeys['Base_UserInfo'] = 'ID'
   if (hidden) http.hiddenFields['View_FlowObjList'] = ['WFMID']
   const exactCreator = lookup === 'padded-creator' ? {rowid: ' CREATOR-ON-PAGE ', UserName: '原文本键创建人'}
     : lookup === 'numeric-creator' ? {rowid: 17, UserName: '原数字键创建人'} : undefined
-  const creatorId = exactCreator?.rowid ?? (lookup === 'no-creator' ? '' : lookup === 'blank-creator' ? '  ' : 'CREATOR-ON-PAGE')
+  const creatorId = exactCreator?.rowid ?? (lookup === 'no-creator' ? '' : lookup === 'blank-creator' ? '  '
+    : lookup === 'unmapped-creator' ? 'UNMAPPED-CREATOR' : 'CREATOR-ON-PAGE')
   const secondCreatorId = lookup === 'retry' ? 'NEXT-CREATOR' : lookup === 'readable-subset' ? 'NO-READABLE-CREATOR' : creatorId
   http.records = {
     View_FlowObjList: [
@@ -69,12 +77,15 @@ it.each([
       {rowid:'NEXT-CREATOR',UserName:'新查询创建人'},
       {rowid:'17',UserName:'数字同名文本键人员'},
       ...(exactCreator ? [exactCreator] : []),
-    ],
+    ].map((row, index) => ({ID: `PERSON-${index}`, ...row})),
   }
+  if (lookup === 'duplicate-reference') http.records['Base_UserInfo']?.push({ID: 'DUPLICATE-PERSON', rowid: creatorId, UserName: '重复引用人员'})
   if(lookup==='hidden-creator')http.hiddenFields['View_FlowObjList']=['CrtUserID']
   if(lookup==='masked-creator')http.maskedFields['View_FlowObjList']=['CrtUserID']
   if (lookup==='unreadable-returned-key') http.hiddenFields['Base_UserInfo']=['rowid']
-  let changeCreatorResponse = ['unexpected-creator','missing-creator-count','partial-creator-result'].includes(lookup)
+  if (lookup==='unreadable-physical-key') http.hiddenFields['Base_UserInfo']=['ID']
+  if (lookup==='masked-returned-name') http.maskedFields['Base_UserInfo']=['UserName']
+  let changeCreatorResponse = ['unexpected-creator','missing-creator-count','partial-creator-result','missing-physical-key'].includes(lookup)
   http.interceptors.response.use({onResponse(response) {
     if (!changeCreatorResponse || !isRecord(response.data) || !isRecord(response.data['Result'])) return response
     const payload = response.data['Result']['data']
@@ -85,6 +96,7 @@ it.each([
     if (lookup==='unexpected-creator') first['rowid']='UNRELATED-USER'
     if (lookup==='missing-creator-count') delete payload['Count']
     if (lookup==='partial-creator-result') payload['Count']=2
+    if (lookup==='missing-physical-key') delete first['ID']
     return response
   }})
   let releaseOlder: (()=>void)|undefined
@@ -94,11 +106,14 @@ it.each([
     if(table==='Base_UserInfo'&&failCreator){failCreator=false;throw Error('创建人读取失败')}
     if(table!=='Base_UserInfo'||!firstLookup)return
     firstLookup=false
-    if(lookup==='late-creator' || changesSourceScope || lookup==='source-label-change')await new Promise<void>(resolve=>{releaseOlder=resolve})
+    if (['late-creator', 'reopen-with-late-creator', 'source-label-change'].includes(lookup) || changesSourceScope) {
+      await new Promise<void>(resolve => {releaseOlder=resolve})
+    }
   }
   const api = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'scope', headers: {'X-AppId': 'APP'}})})
-  const ds = new LowcodeDataSpaceAssembler(api, http).assemble({config: new ScenarioViewConfig(scene, source),
+  const assemble = () => new LowcodeDataSpaceAssembler(api, http).assemble({config: new ScenarioViewConfig(scene, source),
     space: {dataSpaceId: scene, name: 'Flow monitor'}, models, relations: []}).dataSet
+  const ds = assemble()
   const loader = vi.spyOn(scenarioLoader, 'loadLowcodeRuntimeScenario').mockResolvedValue(ds)
   if (lookup==='host-retry') loader.mockRejectedValueOnce(Error('流程场景首次装配失败'))
   const target = buildRoute({wfid: 'WF2', flowid: 'DEF2'}, {projectId: 'APP'})
@@ -142,6 +157,25 @@ it.each([
     }else if(['hidden-creator','masked-creator','no-creator','blank-creator'].includes(lookup)){
       expect(http.reads.filter(read=>read.table==='Base_UserInfo')).toHaveLength(0)
       expect(wrapper.text()).not.toContain('本页创建人')
+    }else if (lookup === 'unmapped-creator' || lookup === 'masked-returned-name') {
+      const creators = ds.getView('Base_UserInfo')!
+      await vi.waitFor(() => expect(creators.countReported).toBe(true))
+      expect(creators.loadingError).toBeNull()
+      expect(creators.rows).toHaveLength(lookup === 'unmapped-creator' ? 0 : 1)
+      expect(wrapper.text()).not.toContain('本页创建人')
+    }else if (lookup === 'reopen-with-late-creator') {
+      await vi.waitFor(() => expect(releaseOlder).toBeDefined())
+      await router.push(target)
+      await vi.waitFor(() => expect(ds.destroyed).toBe(true))
+      http.records['View_FlowObjList'] = http.records['View_FlowObjList']?.map(row => ({...row, CrtUserID: 'NEXT-CREATOR'})) ?? []
+      const reopened = assemble()
+      loader.mockResolvedValueOnce(reopened)
+      await router.push(path)
+      await vi.waitFor(() => expect(wrapper.text()).toContain('新查询创建人'))
+      releaseOlder?.()
+      await flushPromises()
+      expect(wrapper.text()).not.toContain('本页创建人')
+      expect(reopened.getView('Base_UserInfo')?.rows.map(row => row['rowid'])).toEqual(['NEXT-CREATOR'])
     }else if(lookup==='late-creator'){
       await vi.waitFor(()=>expect(releaseOlder).toBeDefined())
       const records=http.records['View_FlowObjList']
@@ -153,13 +187,15 @@ it.each([
       await flushPromises()
       expect(wrapper.text()).not.toContain('本页创建人')
       expect(ds.getView('Base_UserInfo')?.rows.map(row=>row['rowid'])).toEqual(['NEXT-CREATOR'])
-    }else if(['unexpected-creator','unreadable-returned-key','missing-creator-count','partial-creator-result'].includes(lookup)){
+    }else if(['unexpected-creator','unreadable-returned-key','unreadable-physical-key','missing-physical-key',
+      'missing-creator-count','partial-creator-result','duplicate-reference'].includes(lookup)){
       const creators = ds.getView('Base_UserInfo')!
       await vi.waitFor(() => expect(creators.loadingError).toBeInstanceOf(Error))
       expect(creators.rows).toEqual([])
       expect(wrapper.text()).not.toContain('本页创建人')
       await vi.waitFor(() => expect(wrapper.text()).toContain(creators.loadingError?.message ?? '缺少创建人查询诊断'))
       delete http.hiddenFields['Base_UserInfo']
+      if (lookup === 'duplicate-reference') http.records['Base_UserInfo']?.pop()
       const beforeRetry = http.reads.length
       await retry()
       await vi.waitFor(() => expect(wrapper.text()).toContain('本页创建人'))
@@ -215,6 +251,7 @@ it.each([
       const creatorReads=http.reads.filter(read=>read.table==='Base_UserInfo')
       expect(creatorReads).toHaveLength(1)
       const request=JSON.stringify(creatorReads.at(-1)?.data)
+      expect(creatorReads[0]?.data).toMatchObject({Table: [{Fields: expect.arrayContaining([{Name: 'ID', IsOutput: true}])}]})
       expect(request).toContain('CREATOR-ON-PAGE')
       expect(request).not.toContain('UNRELATED-USER')
       if (lookup==='readable-subset') {
@@ -222,6 +259,7 @@ it.each([
         expect(ds.getView('Base_UserInfo')?.loadingError).toBeNull()
       }
       expect(ds.getView('Base_UserInfo')?.rows.map(row=>row['rowid'])).toEqual(['CREATOR-ON-PAGE'])
+      expect(ds.getView('Base_UserInfo')?.rows.map(row=>row['ID'])).toEqual(['PERSON-1'])
     }
     const navigate = vi.spyOn(router, 'push')
     await buttons()[lookup==='retry'?0:1]!.trigger('click')

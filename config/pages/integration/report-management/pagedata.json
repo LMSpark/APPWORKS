@@ -43,9 +43,14 @@
       "modelBinding": {"modelId": "fc929e22-dbd6-4884-95e6-9896e7434ff9", "modelName": "Base_UserInfo"},
       "views": {
         "default": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 100,
+          "valueField": "rowid", "labelField": "UserName",
+          "queryConfig": {"autoQuery": false, "allPages": true, "fields": ["rowid", "UserName"]}
+        },
+        "versionCreators": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 500,
           "valueField": "rowid", "labelField": "UserName",
-          "queryConfig": {"allPages": true, "fields": ["rowid", "UserName"]}
+          "queryConfig": {"autoQuery": false, "allPages": true, "fields": ["rowid", "UserName"]}
         }
       }
     },

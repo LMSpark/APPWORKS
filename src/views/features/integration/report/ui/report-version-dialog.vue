@@ -8,6 +8,9 @@
     @update:model-value="close">
     <DisplayAlert v-if="loading" alert-type="info" :closable="false" title="正在读取版本…" />
     <DisplayAlert v-if="message" alert-type="error" :closable="false" :title="message" />
+    <DisplayAlert v-if="lookupIssue" alert-type="warning" :closable="false" :title="`创建人姓名读取失败：${lookupIssue}`" />
+    <DisplayAlert v-else-if="unresolvedCreators" alert-type="info" :closable="false" title="部分版本创建人姓名不可用，已保留可读的原编号。" />
+    <RendererButton v-if="lookupIssue" label="重试姓名读取" @click="retryCreators" />
     <SparkComponentRenderer v-if="ready" :config="toolbarConfig" />
     <SparkComponentRenderer v-if="ready" :config="tableConfig" />
     <FeatureRecordDialog v-if="editor" :key="editor.epoch" :data-view-key="versionKey" :record-id="editor.id" :created="editor.created"
@@ -17,13 +20,14 @@
 
 <script setup lang="ts">
 import {computed, onMounted, ref, shallowRef} from 'vue'
-import {getSparkNodeChildren, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
+import {buildDataViewKey, getSparkNodeChildren, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import FeatureRecordDialog from '@/views/features/shared/record/feature-record-dialog.vue'
 import {isOn, textOf} from './report-format'
 import {commitReportChangesAndRead, reportPendingReason, stageReportUpdate} from './report-save'
-const {PAGE_RUNTIME, RendererDialog, SparkComponentRenderer, DisplayAlert, useSparkComponent} = Components
-const props = defineProps<{infoKey: string; infoId: string | number; tableRule: SparkNode; toolbarRule: SparkNode | undefined; formRule: SparkNode | undefined}>()
+import {useCreatorReferenceLookup} from '@/views/features/shared/runtime/use-creator-reference-lookup'
+const {PAGE_RUNTIME, RendererButton, RendererDialog, SparkComponentRenderer, DisplayAlert, useSparkComponent} = Components
+const props = defineProps<{infoKey: string; infoId: string | number; scenarioId: string; tableRule: SparkNode; toolbarRule: SparkNode | undefined; formRule: SparkNode | undefined}>()
 const emit = defineEmits<{close: []}>()
 const {sparkConsume} = useSparkComponent({type: 'report-version-dialog'})
 const formRule = props.formRule
@@ -34,6 +38,9 @@ if (!versionKey) throw new Error('报表版本列表缺少正式视图绑定')
 const busy = ref(false), loading = ref(true), ready = ref(false), message = ref('')
 const editor = shallowRef<Readonly<{id: string | number; created: boolean; epoch: number}>>()
 let epoch = 0
+const {lookupIssue, unresolvedCreators, retryCreators} = useCreatorReferenceLookup({
+  runtime: () => ready.value ? sparkConsume(PAGE_RUNTIME) ?? undefined : undefined,
+  sourceKey: () => versionKey, lookupKey: buildDataViewKey('Base_UserInfo', 'versionCreators', props.scenarioId), referenceField: 'createuser'})
 
 function view(key: string): DataView {
   const found = sparkConsume(PAGE_RUNTIME)?.resolveView(key)

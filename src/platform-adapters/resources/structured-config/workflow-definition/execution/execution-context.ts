@@ -4,7 +4,8 @@
  * 边界：原DataView持有定义，不执行条件、不假设条件分支都命中，不参与普通保存。
  */
 import {DataViewFilterCodec,RequestState,type DataSet,type DataView,type DataRow,type DataViewFilterTree} from '@spark-appworks/spark-data'
-import { DataSpaceDesignApi, type WorkflowExecutionGraph } from '@/platform-adapters/api'
+import {DataSpaceDesignApi} from '@/platform-adapters/api'
+import type {WorkflowExecutionGraph} from './workflow-execution-resource'
 import {LowcodeDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/lowcode-data-space-model-source-reader'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {validateWorkflowConditionFilter} from '../connector-condition'

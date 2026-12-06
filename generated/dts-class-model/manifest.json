@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1749,
+  "scannedFileCount": 1750,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -14599,19 +14599,18 @@
         ]
       }
     },
-    "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource.ts": {
-      "file": "files/src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource.ts.json",
+    "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api.ts": {
+      "file": "files/src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api.ts.json",
       "module": {
-        "name": "app:platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource",
-        "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource.ts",
-        "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource.ts",
+        "name": "app:platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api",
+        "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api.ts",
+        "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api.ts",
         "packageName": "app",
-        "modulePath": "platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource",
-        "jsdoc": "@module @/platform-adapters/api:platform/resources/structured-config/workflow/workflow-execution-resource\n职责：数据工作流的单节点/整流测试作为真实服务命令接入原DataSet保存链。\n边界：执行可能产生业务副作用；不重试、不伪造幂等或核验协议，不把失败节点当成功。",
+        "modulePath": "platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api",
+        "jsdoc": "@module @/platform-adapters/api:platform/resources/structured-config/workflow/workflow-execution-api\n数据工作流测试的正式请求封包。执行状态与回执接纳由命令资源负责。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
-          "WorkflowExecutionGraph",
-          "WorkflowExecutionResource"
+          "WorkflowExecutionApi"
         ]
       }
     },
@@ -18360,6 +18359,22 @@
         "jsdocSource": "leading-jsdoc",
         "symbols": [
           "WorkflowExecutionPresentation"
+        ]
+      }
+    },
+    "src/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource.ts": {
+      "file": "files/src/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource",
+        "sourcePath": "src/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource.ts",
+        "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource",
+        "jsdoc": "@module app:lowcode/resources/structured-config/workflow-definition/execution/workflow-execution-resource\n职责：数据工作流的单节点/整流测试作为真实服务命令接入原DataSet保存链。\n边界：执行可能产生业务副作用；不重试、不伪造幂等或核验协议，不把失败节点当成功。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "WorkflowExecutionGraph",
+          "WorkflowExecutionResource"
         ]
       }
     },
@@ -37244,6 +37259,10 @@
       "sourcePath": "src/services/workflow-designs.ts",
       "file": "files/src/services/workflow-designs.ts.json"
     },
+    "WorkflowExecutionApi": {
+      "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api.ts",
+      "file": "files/src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api.ts.json"
+    },
     "WorkflowExecutionContext": {
       "sourcePath": "src/platform-adapters/resources/structured-config/workflow-definition/execution/execution-context.ts",
       "file": "files/src/platform-adapters/resources/structured-config/workflow-definition/execution/execution-context.ts.json"
@@ -37253,8 +37272,8 @@
       "file": "files/src/platform-adapters/resources/structured-config/workflow-definition/execution/execution-contract.ts.json"
     },
     "WorkflowExecutionGraph": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource.ts.json"
+      "sourcePath": "src/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource.ts",
+      "file": "files/src/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource.ts.json"
     },
     "WorkflowExecutionPass": {
       "sourcePath": "src/platform-adapters/resources/structured-config/workflow-definition/execution/execution-contract.ts",
@@ -37265,8 +37284,8 @@
       "file": "files/src/platform-adapters/resources/structured-config/workflow-definition/execution/runtime-bindings.ts.json"
     },
     "WorkflowExecutionResource": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource.ts.json"
+      "sourcePath": "src/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource.ts",
+      "file": "files/src/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource.ts.json"
     },
     "WorkflowFlowModelManager": {
       "sourcePath": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",

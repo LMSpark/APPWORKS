@@ -69,7 +69,7 @@
           "additionalProperties": false
         },
         "method.capture.return": {
-          "$ref": "../../../../api/platform/resources/structured-config/workflow/workflow-execution-resource.ts.json#/$defs/WorkflowExecutionGraph"
+          "$ref": "workflow-execution-resource.ts.json#/$defs/WorkflowExecutionGraph"
         },
         "method.dispose.params": {
           "type": "object",
@@ -80,7 +80,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-06T13:56:03.889Z",
   "models": {
     "WorkflowExecutionContext": {
       "name": "WorkflowExecutionContext",
@@ -204,7 +204,8 @@
               "parameters": [],
               "type": {
                 "type": "reference",
-                "name": "WorkflowExecutionGraph"
+                "name": "WorkflowExecutionGraph",
+                "sourcePath": "src/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource.ts"
               }
             },
             {

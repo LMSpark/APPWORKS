@@ -92,11 +92,9 @@ export type {
   LowcodeSessionStorage,
   LowcodeSessionStoreOptions,
 } from './platform/lowcode-session-store.js'
-export {WorkflowExecutionResource} from './platform/resources/structured-config/workflow/workflow-execution-resource'
 export {EnterpriseInitializationResource} from './platform/resources/system/enterprise-initialization-resource'
 export {readEnterpriseAuditState} from './platform/resources/system/enterprise-audit-readback'
 export {RegisteredInterfaceCallResource} from './platform/resources/integration/registered-interface-call-resource'
 export {PlatformAuthResource} from './platform/resources/auth/platform-auth-resource'
-export type {WorkflowExecutionGraph} from './platform/resources/structured-config/workflow/workflow-execution-resource'
 export {PdfInspectionApi} from './platform/resources/semi-structured/pdf-inspect/task-api'
 export type {PdfInspectionFileInput,PdfInspectionInitInput,PdfInspectionInitReceipt,PdfInspectionJob,PdfInspectionLimits,PdfInspectionHistory} from './platform/resources/semi-structured/pdf-inspect/task-api'

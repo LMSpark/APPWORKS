@@ -2,7 +2,7 @@
 import {afterEach,describe,expect,it} from 'vitest'
 import {DataSet,bindDataSetCommandSubmit} from '@spark-appworks/spark-data'
 import {HttpClientBase,type HttpResponse,type RequestConfig} from '@spark-appworks/spark-utils'
-import {WorkflowExecutionResource} from './workflow-execution-resource'
+import {WorkflowExecutionResource} from '@/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource'
 
 class Http extends HttpClientBase{
  readonly requests:RequestConfig[]=[]
@@ -93,6 +93,27 @@ describe('native data workflow execution resource',()=>{
   await view.addRow({mode:'node',nodeId:'N',input:'{}'});expect((await save()).success).toBe(true)
   const text=String(view.rows[0]?.['result']);expect(text).not.toContain('private-receipt');expect(text).not.toContain('lingma_sys_')
   expect(JSON.parse(text).output).toEqual([{value:0,children:[{value:false}]}])
+ })
+
+ it.each(['node','workflow'] as const)('keeps a %s receipt with an array status unknown without repeating execution',async mode=>{
+  const {http,view,save}=await fixture(()=>({workflowId:'W',nodeIds:['N'],requiredNodeIds:['N'],conditional:false}))
+  const result={workflowId:'W',nodeId:'N',status:['FAILED'],count:0,output:null}
+  http.response={Code:200,Result:mode==='node'?result:[result]}
+  await view.addRow({mode,nodeId:mode==='node'?'N':'',input:mode==='node'?'{}':'[]'})
+  await expect(save()).rejects.toThrow('执行结果身份')
+  expect(view.hasUnconfirmedSave).toBe(true)
+  expect(view.rows[0]?.['outcome']).toBeUndefined()
+  await expect(save()).rejects.toThrow('服务未提供')
+  expect(http.requests).toHaveLength(1)
+ })
+
+ it('keeps a receipt with a fractional output count unknown',async()=>{
+  const {http,view,save}=await fixture()
+  http.response={Code:200,Result:{workflowId:'W',nodeId:'N',status:'SUCCESS',count:0.5,output:[]}}
+  await view.addRow({mode:'node',nodeId:'N',input:'{}'})
+  await expect(save()).rejects.toThrow('执行结果身份')
+  expect(view.hasUnconfirmedSave).toBe(true)
+  expect(http.requests).toHaveLength(1)
  })
  it('recognizes the explicit nonexistent target rejection without recording an execution unknown',async()=>{
   const {http,view,save}=await fixture();http.response={Code:1003,Message:'[1003] 节点不存在：N',Result:null}

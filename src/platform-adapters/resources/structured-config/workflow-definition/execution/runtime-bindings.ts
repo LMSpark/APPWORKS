@@ -4,7 +4,7 @@
  * 边界：命令输入和回执只有原DataView一份；此处只持校验证据，不创建表或面板owner。
  */
 import {RequestState,type DataSet,type DataView} from '@spark-appworks/spark-data'
-import { WorkflowExecutionResource } from '@/platform-adapters/api'
+import {WorkflowExecutionResource} from './workflow-execution-resource'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord,type HttpClientBase} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '../../../../data-space/lowcode-data-space-assembler'

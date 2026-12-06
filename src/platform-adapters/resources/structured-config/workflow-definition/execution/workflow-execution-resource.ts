@@ -1,12 +1,12 @@
 /**
- * @module @/platform-adapters/api:platform/resources/structured-config/workflow/workflow-execution-resource
+ * @module app:lowcode/resources/structured-config/workflow-definition/execution/workflow-execution-resource
  * 职责：数据工作流的单节点/整流测试作为真实服务命令接入原DataSet保存链。
  * 边界：执行可能产生业务副作用；不重试、不伪造幂等或核验协议，不把失败节点当成功。
  */
 import {DataSetCommandAttempt,type BindCommandSubmitOptions,type DataRow,type DataView} from '@spark-appworks/spark-data'
 import {isRecord,type HttpClientBase} from '@spark-appworks/spark-utils'
-import {LowcodeClient} from '../../../../core/lowcode-client'
-import {LowcodeApiError} from '../../../../core/lowcode-api-error'
+import {LowcodeApiError} from '@/platform-adapters/api'
+import {WorkflowExecutionApi} from '@/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api'
 
 /** 本次执行从正式定义捕获的可达节点与必经结果；条件分支未核定时不能宣称整流完整。 */
 export type WorkflowExecutionGraph=Readonly<{workflowId:string;nodeIds:readonly string[];requiredNodeIds:readonly string[];conditional:boolean}>
@@ -30,12 +30,12 @@ function rows(value:unknown):value is Array<Record<string,unknown>> {return Arra
 export class WorkflowExecutionResource{
  static readonly resourceId='workflow:execution-test'
  readonly #scope:string
- readonly #client:LowcodeClient
+ readonly #api:WorkflowExecutionApi
  constructor(private readonly input:WorkflowExecutionResourceInput){
   this.#scope=input.readScope().token
   if(!this.#scope.trim())throw Error('工作流执行scope缺失')
   if(typeof input.prepare!=='function'||typeof input.onPrepareInput!=='function')throw Error('工作流执行缺少首轮合同捕获或正式定义校验')
-  this.#client=new LowcodeClient(input.http)
+  this.#api=new WorkflowExecutionApi(input.http)
   this.guard()
  }
  private guard():void{
@@ -81,13 +81,11 @@ export class WorkflowExecutionResource{
   if(graph&&(graph.workflowId!==workflowId||!graph.nodeIds.length||new Set(graph.nodeIds).size!==graph.nodeIds.length
    ||graph.nodeIds.some(id=>typeof id!=='string'||!id)||graph.requiredNodeIds.some(id=>!graph.nodeIds.includes(id))))throw Error('执行图捕获的目标或节点身份不符')
   if(graph&&mode==='node'&&!graph.nodeIds.includes(String(nodeId)))throw Error('测试节点不属于本次执行图')
-  const data=mode==='node'?{workflowId,nodeId,inputParams:parsed}:{workflowId,startParams:parsed}
   const attempt=new DataSetCommandAttempt()
   try{
-   const result=await this.#client.requestResult({path:mode==='node'?'/api/Workflow/runSingleNodeTest':'/api/Workflow/runWorkflowTest',
-    method:'POST',data,headers:this.input.readScope().headers,retry:0,preserveHttpError:true,
-    onTransportAttempt:started=>{
-     if(!started)return
+   const result=await this.#api.runTest({
+    mode,workflowId,nodeId:mode==='node'?String(nodeId):'',input:parsed,headers:this.input.readScope().headers,
+    beforeDispatch:()=>{
      guard();prepared.assertCurrent()
      attempt.dispatch()
     }})
@@ -98,7 +96,7 @@ export class WorkflowExecutionResource{
    for(const item of items){
     const id=item['nodeId'],status=item['status'],count=item['count'],output=item['output']
     if(item['workflowId']!==workflowId||typeof id!=='string'||!id||ids.has(id)||mode==='node'&&id!==nodeId||graph&&!graph.nodeIds.includes(id)
-     ||!['SUCCESS','FAILED'].includes(String(status))||typeof count!=='number'||!Number.isFinite(count)||count<0
+     ||(status!=='SUCCESS'&&status!=='FAILED')||typeof count!=='number'||!Number.isSafeInteger(count)||count<0
      ||output!==null&&!rows(output))throw Error('执行结果身份、状态或数据合同不符；请求结果不能确认')
     ids.add(id)
    }

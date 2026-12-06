@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 3,
   "module": {
-    "name": "app:platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource",
-    "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource.ts",
-    "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource.ts",
+    "name": "app:platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource",
+    "sourcePath": "src/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource.ts",
+    "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource.ts",
     "packageName": "app",
-    "modulePath": "platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource",
-    "jsdoc": "@module @/platform-adapters/api:platform/resources/structured-config/workflow/workflow-execution-resource\n职责：数据工作流的单节点/整流测试作为真实服务命令接入原DataSet保存链。\n边界：执行可能产生业务副作用；不重试、不伪造幂等或核验协议，不把失败节点当成功。",
+    "modulePath": "platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource",
+    "jsdoc": "@module app:lowcode/resources/structured-config/workflow-definition/execution/workflow-execution-resource\n职责：数据工作流的单节点/整流测试作为真实服务命令接入原DataSet保存链。\n边界：执行可能产生业务副作用；不重试、不伪造幂等或核验协议，不把失败节点当成功。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "WorkflowExecutionGraph",
@@ -105,7 +105,7 @@
       "title": "WorkflowExecutionResourceInput",
       "properties": {
         "http": {
-          "$ref": "../../../../../../../packages/spark-utils/src/http/HttpClientBase.ts.json#/$defs/HttpClientBase"
+          "$ref": "../../../../../../packages/spark-utils/src/http/HttpClientBase.ts.json#/$defs/HttpClientBase"
         },
         "onPrepareInput": {
           "type": "object",
@@ -179,18 +179,18 @@
           "type": "object",
           "properties": {
             "view": {
-              "$ref": "../../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
         },
         "method.binding.return": {
-          "$ref": "../../../../../../../packages/spark-data/src/data-set-command/data-set-command-view.ts.json#/$defs/BindCommandSubmitOptions"
+          "$ref": "../../../../../../packages/spark-data/src/data-set-command/data-set-command-view.ts.json#/$defs/BindCommandSubmitOptions"
         }
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-06T13:56:03.869Z",
   "models": {
     "WorkflowExecutionGraph": {
       "name": "WorkflowExecutionGraph",
@@ -346,7 +346,7 @@
                   "type": {
                     "type": "reference",
                     "name": "WorkflowExecutionCommandInput",
-                    "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource.ts"
+                    "sourcePath": "src/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource.ts"
                   }
                 }
               ],
@@ -357,7 +357,7 @@
                   {
                     "type": "reference",
                     "name": "PreparedWorkflowExecution",
-                    "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource.ts"
+                    "sourcePath": "src/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource.ts"
                   }
                 ]
               }
@@ -402,7 +402,7 @@
               "type": {
                 "type": "reference",
                 "name": "WorkflowExecutionResourceInput",
-                "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource.ts"
+                "sourcePath": "src/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource.ts"
               }
             }
           ]

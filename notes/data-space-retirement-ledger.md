@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**F · 数据工作流测试按精确合同接纳回执。** 单节点和整流测试继续经过同一命令 DataView。执行状态只接受正式字符串，输出条数须为非负整数。已派发后收到无效回执时，保留原命令未知且禁止重跑。执行资源归工作流目录，两个已有 POST 留在平台接口适配。 [本批验收](../artifacts/.responsibility-layout-implementation/f-workflow-execution-receipt-resource-release/stage-log.md)
+
 **F · 构建期组件扫描入口。** Vite 配置和组件注册器使用组件扫描包公开入口，AppWorks 持有页面按需加载范围。既有测试与真实宿主配置消费同一页面路径。公开入口按 Node ESM 在包内解析实际源文件。构建前后逐行对照虚拟组件注册模块。 [本批验收](../artifacts/.responsibility-layout-implementation/f-component-catalog-boundary-release/stage-log.md)
 
 **F／第 18 包 · 运维资源目录。** 缓存分页和单键命令由缓存资源管理，软删除来源分页由数据恢复资源管理。缓存的下一页探测、原行权限和未知命令保留原流程。数据恢复继续以来源回执的总数及库表绑定读取，不从分页缺行推断恢复结果。平台 API 出口归还三项资源，正式导航和场景登记保持原接入。 [本批验收](../artifacts/.responsibility-layout-implementation/f-system-operations-resource-placement-release/stage-log.md)

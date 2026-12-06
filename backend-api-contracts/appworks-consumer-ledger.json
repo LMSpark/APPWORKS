@@ -7,7 +7,7 @@
     "Dynamic path segments are normalized to {dynamic}; unmatched does not prove a missing backend route.",
     "Presence in this ledger proves a static consumer reference, not successful runtime behavior."
   ],
-  "consumerCount": 238,
+  "consumerCount": 237,
   "directUnmatchedCount": 111,
   "consumers": [
     {
@@ -1290,20 +1290,14 @@
     },
     {
       "expression": "/api/Workflow/runSingleNodeTest",
-      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource.test.ts",
-      "sourceLine": 108,
-      "scope": "app-composition"
-    },
-    {
-      "expression": "/api/Workflow/runSingleNodeTest",
-      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource.ts",
-      "sourceLine": 87,
+      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api.ts",
+      "sourceLine": 28,
       "scope": "app-composition"
     },
     {
       "expression": "/api/Workflow/runWorkflowTest",
-      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-resource.ts",
-      "sourceLine": 87,
+      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api.ts",
+      "sourceLine": 28,
       "scope": "app-composition"
     },
     {

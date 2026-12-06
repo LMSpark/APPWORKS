@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api",
+    "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api.ts",
+    "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api",
+    "jsdoc": "@module @/platform-adapters/api:platform/resources/structured-config/workflow/workflow-execution-api\n数据工作流测试的正式请求封包。执行状态与回执接纳由命令资源负责。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "WorkflowExecutionApi"
+    ]
+  },
+  "$defs": {
+    "WorkflowTestRequest": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "WorkflowTestRequest",
+      "properties": {
+        "mode": {
+          "enum": [
+            "node",
+            "workflow"
+          ]
+        },
+        "workflowId": {
+          "type": "string"
+        },
+        "nodeId": {
+          "type": "string"
+        },
+        "input": true,
+        "headers": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.beforeDispatch.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.beforeDispatch.return": true
+      }
+    },
+    "WorkflowExecutionApi": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "WorkflowExecutionApi",
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {
+            "http": {
+              "$ref": "../../../../../../../packages/spark-utils/src/http/HttpClientBase.ts.json#/$defs/HttpClientBase"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.runTest.params": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "$ref": "#/$defs/WorkflowTestRequest"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.runTest.return": {
+          "type": "object",
+          "title": "Promise<unknown>"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-06T13:56:03.882Z",
+  "models": {
+    "WorkflowTestRequest": {
+      "name": "WorkflowTestRequest",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    mode: 'node' | 'workflow';\n    workflowId: string;\n    nodeId: string;\n    input: unknown;\n    headers: Readonly<Record<string, string>>;\n    beforeDispatch(): void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    mode: 'node' | 'workflow';\n    workflowId: string;\n    nodeId: string;\n    input: unknown;\n    headers: Readonly<Record<string, string>>;\n    beforeDispatch(): void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "mode",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "workflowId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "nodeId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "input",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "headers",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "beforeDispatch",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "WorkflowExecutionApi": {
+      "name": "WorkflowExecutionApi",
+      "jsdoc": "单节点和整流测试都只派发一次，保持原服务错误让命令资源判断结果。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "constructor(http: HttpClientBase)",
+          "parameters": [
+            {
+              "name": "http",
+              "type": {
+                "type": "reference",
+                "name": "HttpClientBase"
+              }
+            }
+          ]
+        },
+        "members": {
+          "methods": [
+            {
+              "name": "runTest",
+              "parameters": [
+                {
+                  "name": "request",
+                  "type": {
+                    "type": "reference",
+                    "name": "WorkflowTestRequest",
+                    "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "unknown"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

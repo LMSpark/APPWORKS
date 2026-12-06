@@ -58,7 +58,7 @@ import {computed, onBeforeUnmount, ref, toRaw} from 'vue'
 import {submitDataSetCommand} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import type {DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
-import {readEnterpriseAuditState} from '@/platform-adapters/api'
+import {readEnterpriseAuditState} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback'
 const {PAGE_RUNTIME, RendererDialog, RendererSection, RendererForm, RendererButton, FieldText, FieldImage, useSparkComponent, useDataViewRecordEditing, consumeRequiredPageService} = Components
 const props = defineProps<{listKey: string; commandKey: string; rejectionReadbackKey: string; recordId: string; title: string}>()
 const emit = defineEmits<{close: [result: DataViewRecordEditingFinish]}>()

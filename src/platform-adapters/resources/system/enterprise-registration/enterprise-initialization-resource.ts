@@ -1,12 +1,12 @@
 /**
- * @module @/platform-adapters/api:platform/resources/system/enterprise-initialization-resource
+ * @module @/platform-adapters/resources:system/enterprise-registration/enterprise-initialization-resource
  * 职责：提交单次企业初始化命令，确认本次受理回执并查询原企业的审核状态。
  * 边界：已收到本次受理回执且原企业状态为已入驻时结清该命令。企业开通就绪需要独立服务证据。
  */
 import {DataSetCommandAttempt,type BindCommandSubmitOptions,type DataRow,type DataView} from '@spark-appworks/spark-data'
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
-import {LowcodeClient} from '../../../core/lowcode-client'
-import {LowcodeApiError} from '../../../core/lowcode-api-error'
+import {LowcodeApiError} from '@/platform-adapters/api/core/lowcode-api-error'
+import {EnterpriseInitializationApi} from '@/platform-adapters/api/platform/resources/system/enterprise-initialization-api'
 import {readEnterpriseAuditState} from './enterprise-audit-readback'
 
 /** list为审核列表视图，readback为按enterpriseId输入参数过滤的同模型回读视图，二者与命令视图须属同一DataSet。 */
@@ -23,12 +23,12 @@ class EnterpriseInitializationUnknown extends Error{}
 /** 命令行ID只标识本次本地捕获，不作为后端幂等键或初始化任务ID。 */
 export class EnterpriseInitializationResource{
  static readonly resourceId='enterprise:initialization'
- readonly #client:LowcodeClient
+ readonly #api:EnterpriseInitializationApi
  readonly #scope:string
  constructor(private readonly input:EnterpriseInitializationOptions){
   this.#scope=input.readScope().token
   if(!this.#scope.trim())throw Error('企业初始化scope缺失')
-  this.#client=new LowcodeClient(input.http)
+  this.#api=new EnterpriseInitializationApi(input.http)
  }
  /** 绑定pagedata已装配的命令视图；未知结果不提供放弃能力，避免二次初始化。 */
  binding(command:DataView):BindCommandSubmitOptions{
@@ -52,6 +52,10 @@ export class EnterpriseInitializationResource{
    const shortName=row['ShortName']
    if(typeof shortName!=='string'||!shortName.trim())throw Error('ENTERPRISE_INIT_SOURCE: 企业英文简称为空')
    return {row,shortName:shortName.trim()}
+  }
+  const assertSource=(intent:Intent)=>{
+   intent.assertRead()
+   if(source(intent.enterpriseId).shortName!==intent.shortName)throw Error('ENTERPRISE_INIT_SOURCE: 企业英文简称已变化')
   }
   const capture=(row:Readonly<DataRow>):Intent=>{
    const id=row['commandId'],intent=typeof id==='string'?intents.get(id):undefined
@@ -88,16 +92,13 @@ export class EnterpriseInitializationResource{
     if(intent.attempt.isConfirmed())return receipt(row)
     if(!intent.attempt.isPrepared())throw new EnterpriseInitializationUnknown('企业初始化结果未知；保留原命令，不重新发送')
     if(submitting||[...intents.values()].some(other=>other!==intent&&other.attempt.isActive()))throw Error('其它企业初始化仍未确认；本命令未发送，可取消此待处理输入')
-    intent.assertRead()
-    if(source(intent.enterpriseId).shortName!==intent.shortName)throw Error('ENTERPRISE_INIT_SOURCE: 企业英文简称已变化')
+    assertSource(intent)
     submitting = true
     try{
      try{
-      const acknowledgement=await this.#client.requestResult({path:'/api/Enterprise/initEnt',method:'POST',params:{entShortName:intent.shortName},
-       headers:readScope().headers,retry:0,preserveHttpError:true,onTransportAttempt:started=>{
-        if(!started)return
+      const acknowledgement=await this.#api.submit({shortName:intent.shortName,headers:readScope().headers,beforeDispatch:()=>{
         guard()
-        intent.assertRead()
+        assertSource(intent)
         intent.attempt.dispatch()
        }})
       if(!intent.attempt.isDispatched())throw Error('企业初始化请求未发生正式派发')

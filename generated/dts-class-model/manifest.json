@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1751,
+  "scannedFileCount": 1752,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -14615,31 +14615,18 @@
         ]
       }
     },
-    "src/platform-adapters/api/platform/resources/system/enterprise-audit-readback.ts": {
-      "file": "files/src/platform-adapters/api/platform/resources/system/enterprise-audit-readback.ts.json",
+    "src/platform-adapters/api/platform/resources/system/enterprise-initialization-api.ts": {
+      "file": "files/src/platform-adapters/api/platform/resources/system/enterprise-initialization-api.ts.json",
       "module": {
-        "name": "app:platform-adapters/api/platform/resources/system/enterprise-audit-readback",
-        "sourcePath": "src/platform-adapters/api/platform/resources/system/enterprise-audit-readback.ts",
-        "sourceFile": "src/platform-adapters/api/platform/resources/system/enterprise-audit-readback.ts",
+        "name": "app:platform-adapters/api/platform/resources/system/enterprise-initialization-api",
+        "sourcePath": "src/platform-adapters/api/platform/resources/system/enterprise-initialization-api.ts",
+        "sourceFile": "src/platform-adapters/api/platform/resources/system/enterprise-initialization-api.ts",
         "packageName": "app",
-        "modulePath": "platform-adapters/api/platform/resources/system/enterprise-audit-readback",
-        "jsdoc": "@module app:platform-adapters/api/platform/resources/system/enterprise-audit-readback\n职责：审核通过和不通过共用原企业审核状态的只读核验。\n边界：消费本次 DataView 的完整结果。任务回执和开通就绪由各自的服务合同确认。\nAI用途：办理结果需要复核企业状态时，使用当前审核实例的具名视图和原企业主键。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": []
-      }
-    },
-    "src/platform-adapters/api/platform/resources/system/enterprise-initialization-resource.ts": {
-      "file": "files/src/platform-adapters/api/platform/resources/system/enterprise-initialization-resource.ts.json",
-      "module": {
-        "name": "app:platform-adapters/api/platform/resources/system/enterprise-initialization-resource",
-        "sourcePath": "src/platform-adapters/api/platform/resources/system/enterprise-initialization-resource.ts",
-        "sourceFile": "src/platform-adapters/api/platform/resources/system/enterprise-initialization-resource.ts",
-        "packageName": "app",
-        "modulePath": "platform-adapters/api/platform/resources/system/enterprise-initialization-resource",
-        "jsdoc": "@module @/platform-adapters/api:platform/resources/system/enterprise-initialization-resource\n职责：提交单次企业初始化命令，确认本次受理回执并查询原企业的审核状态。\n边界：已收到本次受理回执且原企业状态为已入驻时结清该命令。企业开通就绪需要独立服务证据。",
+        "modulePath": "platform-adapters/api/platform/resources/system/enterprise-initialization-api",
+        "jsdoc": "@module @/platform-adapters/api:platform/resources/system/enterprise-initialization-api\n企业初始化异步受理请求。企业审核资源核验原名单及回读。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
-          "EnterpriseInitializationResource"
+          "EnterpriseInitializationApi"
         ]
       }
     },
@@ -18866,6 +18853,34 @@
         "jsdoc": "@module app:lowcode/resources/system/data-recovery/runtime-bindings\n职责：为正式数据恢复场景的首次装配选择软删除数据的来源分页适配。\n边界：只核对本次配置的正式模型身份，不创建表、查询、草稿或页面owner。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": []
+      }
+    },
+    "src/platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback.ts": {
+      "file": "files/src/platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback",
+        "sourcePath": "src/platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback.ts",
+        "sourceFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback",
+        "jsdoc": "@module app:platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback\n职责：审核通过和不通过共用原企业审核状态的只读核验。\n边界：消费本次 DataView 的完整结果。任务回执和开通就绪由各自的服务合同确认。\nAI用途：办理结果需要复核企业状态时，使用当前审核实例的具名视图和原企业主键。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource.ts": {
+      "file": "files/src/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource",
+        "sourcePath": "src/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource.ts",
+        "sourceFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource",
+        "jsdoc": "@module @/platform-adapters/resources:system/enterprise-registration/enterprise-initialization-resource\n职责：提交单次企业初始化命令，确认本次受理回执并查询原企业的审核状态。\n边界：已收到本次受理回执且原企业状态为已入驻时结清该命令。企业开通就绪需要独立服务证据。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "EnterpriseInitializationResource"
+        ]
       }
     },
     "src/platform-adapters/resources/system/enterprise-registration/runtime-bindings.ts": {
@@ -32023,9 +32038,13 @@
       "sourcePath": "src/services/tenant/enterprise-landing.ts",
       "file": "files/src/services/tenant/enterprise-landing.ts.json"
     },
+    "EnterpriseInitializationApi": {
+      "sourcePath": "src/platform-adapters/api/platform/resources/system/enterprise-initialization-api.ts",
+      "file": "files/src/platform-adapters/api/platform/resources/system/enterprise-initialization-api.ts.json"
+    },
     "EnterpriseInitializationResource": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/system/enterprise-initialization-resource.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/system/enterprise-initialization-resource.ts.json"
+      "sourcePath": "src/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource.ts",
+      "file": "files/src/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource.ts.json"
     },
     "EnterpriseModuleRevocationTarget": {
       "sourcePath": "src/views/features/application/enterprise-regist-manager/model/enterprise-module-authorization-readback.ts",

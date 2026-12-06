@@ -1,5 +1,5 @@
 /**
- * @module app:platform-adapters/api/platform/resources/system/enterprise-audit-readback
+ * @module app:platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback
  * 职责：审核通过和不通过共用原企业审核状态的只读核验。
  * 边界：消费本次 DataView 的完整结果。任务回执和开通就绪由各自的服务合同确认。
  * AI用途：办理结果需要复核企业状态时，使用当前审核实例的具名视图和原企业主键。

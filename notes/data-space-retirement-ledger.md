@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**B／第 03 包 · 入驻审核在发送前复核原列表草稿。** 企业初始化从审核页以原企业键、可写状态和英文简称捕获命令。经传输准备后再用同一规则复核，原企业或同列表其他企业出现编辑时均未派发，保留用户草稿。审核通过和拒绝继续共用正式企业状态读取，命令与回读归入驻管理资源，平台 API 持有原初始化请求。真实初始化任务终态及开通就绪仍待正式合同。 [本批验收](../artifacts/.responsibility-layout-implementation/f-enterprise-admission-dispatch-resource-release/stage-log.md)
+
 **F／第 14 包 · 外部接口调用保留原结果未知。** 外部服务管理按当前提供商、接口原行及完整参数查询捕获测试命令。Body 和 FormData 在发送后收到普通服务错误时保留原命令。参数查询代次已换时，迟到回执也进入待确认。同一原命令零自动重发。外部服务资源负责输入与回执，平台 API 负责传输。服务端按原请求查询终态及真实外部执行尚待正式合同。 [本批验收](../artifacts/.responsibility-layout-implementation/f-registered-interface-receipt-resource-release/stage-log.md)
 
 **F · 数据工作流测试按精确合同接纳回执。** 单节点和整流测试继续经过同一命令 DataView。执行状态只接受正式字符串，输出条数须为非负整数。已派发后收到无效回执时，保留原命令未知且禁止重跑。执行资源归工作流目录，两个已有 POST 留在平台接口适配。 [本批验收](../artifacts/.responsibility-layout-implementation/f-workflow-execution-receipt-resource-release/stage-log.md)

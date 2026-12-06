@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 3,
   "module": {
-    "name": "app:platform-adapters/api/platform/resources/system/enterprise-initialization-resource",
-    "sourcePath": "src/platform-adapters/api/platform/resources/system/enterprise-initialization-resource.ts",
-    "sourceFile": "src/platform-adapters/api/platform/resources/system/enterprise-initialization-resource.ts",
+    "name": "app:platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource",
+    "sourcePath": "src/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource.ts",
+    "sourceFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource.ts",
     "packageName": "app",
-    "modulePath": "platform-adapters/api/platform/resources/system/enterprise-initialization-resource",
-    "jsdoc": "@module @/platform-adapters/api:platform/resources/system/enterprise-initialization-resource\n职责：提交单次企业初始化命令，确认本次受理回执并查询原企业的审核状态。\n边界：已收到本次受理回执且原企业状态为已入驻时结清该命令。企业开通就绪需要独立服务证据。",
+    "modulePath": "platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource",
+    "jsdoc": "@module @/platform-adapters/resources:system/enterprise-registration/enterprise-initialization-resource\n职责：提交单次企业初始化命令，确认本次受理回执并查询原企业的审核状态。\n边界：已收到本次受理回执且原企业状态为已入驻时结清该命令。企业开通就绪需要独立服务证据。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "EnterpriseInitializationResource"
@@ -20,13 +20,13 @@
       "title": "EnterpriseInitializationOptions",
       "properties": {
         "list": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "readback": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "http": {
-          "$ref": "../../../../../../packages/spark-utils/src/http/HttpClientBase.ts.json#/$defs/HttpClientBase"
+          "$ref": "../../../../../packages/spark-utils/src/http/HttpClientBase.ts.json#/$defs/HttpClientBase"
         }
       },
       "additionalProperties": false,
@@ -83,18 +83,18 @@
           "type": "object",
           "properties": {
             "command": {
-              "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
         },
         "method.binding.return": {
-          "$ref": "../../../../../../packages/spark-data/src/data-set-command/data-set-command-view.ts.json#/$defs/BindCommandSubmitOptions"
+          "$ref": "../../../../../packages/spark-data/src/data-set-command/data-set-command-view.ts.json#/$defs/BindCommandSubmitOptions"
         }
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-06T14:28:56.696Z",
   "models": {
     "EnterpriseInitializationOptions": {
       "name": "EnterpriseInitializationOptions",
@@ -167,7 +167,7 @@
               "type": {
                 "type": "reference",
                 "name": "EnterpriseInitializationOptions",
-                "sourcePath": "src/platform-adapters/api/platform/resources/system/enterprise-initialization-resource.ts"
+                "sourcePath": "src/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource.ts"
               }
             }
           ]

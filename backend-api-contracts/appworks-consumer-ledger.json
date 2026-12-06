@@ -7,7 +7,7 @@
     "Dynamic path segments are normalized to {dynamic}; unmatched does not prove a missing backend route.",
     "Presence in this ledger proves a static consumer reference, not successful runtime behavior."
   ],
-  "consumerCount": 234,
+  "consumerCount": 233,
   "directUnmatchedCount": 110,
   "consumers": [
     {
@@ -1284,14 +1284,8 @@
     },
     {
       "expression": "/api/Enterprise/initEnt",
-      "sourceFile": "src/platform-adapters/api/platform/resources/system/enterprise-initialization-resource.ts",
-      "sourceLine": 96,
-      "scope": "app-composition"
-    },
-    {
-      "expression": "/api/Enterprise/initEnt",
-      "sourceFile": "src/platform-adapters/api/platform/resources/system/tests/enterprise-initialization.test.ts",
-      "sourceLine": 8,
+      "sourceFile": "src/platform-adapters/api/platform/resources/system/enterprise-initialization-api.ts",
+      "sourceLine": 24,
       "scope": "app-composition"
     },
     {

@@ -3,7 +3,7 @@
  * 职责：为入驻管理正式场景的首次装配绑定企业初始化命令，列表与回读视图取自同一DataSet。
  * 边界：只核本次配置与正式模型身份，不创建表、查询、草稿或页面owner。
  */
-import { EnterpriseInitializationResource } from '@/platform-adapters/api'
+import { EnterpriseInitializationResource } from './enterprise-initialization-resource'
 import {buildDataViewKey,resolveDataViewKey} from '@spark-appworks/spark-data'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord,type HttpClientBase} from '@spark-appworks/spark-utils'

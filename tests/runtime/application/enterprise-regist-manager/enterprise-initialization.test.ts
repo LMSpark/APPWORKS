@@ -1,7 +1,8 @@
 // @vitest-environment node
 import {afterEach,expect,it} from 'vitest'
 import {DataSpaceRuntimeApi,DataSet,bindDataSetCommandSubmit} from '@spark-appworks/spark-data'
-import * as Api from '@/platform-adapters/api'
+import type {DataSpaceDesignApi} from '@/platform-adapters/api'
+import {EnterpriseInitializationResource} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource'
 import {HttpClientBase,isRecord,type HttpResponse,type RequestConfig} from '@spark-appworks/spark-utils'
 
 type Enterprise={rowid:string;ShortName:string;CheckState:string}
@@ -38,19 +39,19 @@ async function fixture(configure:(http:EnterpriseHttp)=>void=()=>undefined){
    columns:[{name:'rowid',type:'string',isPrimaryKey:true},{name:'ShortName',type:'string'},{name:'CheckState',type:'string'}],
    views:{default:{autoLoad:false,commitMode:'staged',queryConfig:{pagination:'none'}},
     initializationReadback:{autoLoad:false,filterExpression:filter,queryConfig:{pagination:'none'}}}},
-  EnterpriseInitializationRequest:{resourceType:'command',resourceId:Api.EnterpriseInitializationResource.resourceId,
+  EnterpriseInitializationRequest:{resourceType:'command',resourceId:EnterpriseInitializationResource.resourceId,
    columns:[{name:'commandId',type:'string',isPrimaryKey:true},{name:'enterpriseId',type:'string'},{name:'outcome',type:'string'}],
    views:{default:{autoLoad:false,commitMode:'staged',queryConfig:{pagination:'none'}}}}}})
  sets.push(ds)
  const http=new EnterpriseHttp();configure(http)
  const readScope=()=>({token:'scope',headers:{}}),runtime=new DataSpaceRuntimeApi({http,readScope})
- const formal:Awaited<ReturnType<Api.DataSpaceDesignApi['readModel']>>={id:'ENT',name:'Base_Enterprise_Info',metaName:'Base_Enterprise_Info',
+ const formal:Awaited<ReturnType<DataSpaceDesignApi['readModel']>>={id:'ENT',name:'Base_Enterprise_Info',metaName:'Base_Enterprise_Info',
   sourceName:'Base_Enterprise_Info',sourceId:'DB',sourceType:'表',primaryKey:'rowid',businessMain:false,raw:{},
   fields:['rowid','ShortName','CheckState'].map(name=>({id:name,modelId:'ENT',name,canonicalName:name,type:'varchar',primaryKey:name==='rowid',
    description:name,output:true,computed:false,order:0,orderType:'',raw:{}}))}
  const list=ds.getView('enterpriseRows')!,readback=ds.getView('enterpriseRows','initializationReadback')!,command=ds.getView('EnterpriseInitializationRequest')!
  runtime.bindModelView(list,formal);runtime.bindModelView(readback,formal)
- const binding=new Api.EnterpriseInitializationResource({list,readback,http,readScope,assertCurrent:()=>{
+ const binding=new EnterpriseInitializationResource({list,readback,http,readScope,assertCurrent:()=>{
   if (http.invalidateBeforeTransport) throw Error('fixture scope changed before transport')
   if (http.invalidateAfterAcceptance && http.posts.length > 0) throw Error('fixture scope changed after transport')
  }}).binding(command)
@@ -154,4 +155,21 @@ it('rechecks the original scope immediately before transport', async () => {
   await expect(f.save()).rejects.toThrow('fixture scope changed before transport')
   expect(f.http.posts).toHaveLength(0)
   expect(f.command.hasUnconfirmedSave).toBe(false)
+})
+
+it.each(['E1', 'E2'])('keeps the command unsent when a draft for %s is edited during request preparation', async draftId => {
+  const f = await fixture()
+  await f.command.addRow({enterpriseId: 'E1'})
+  const removeInterceptor = f.http.interceptors.request.use({beforeDispatch: () => {
+    f.list.updateEditingValue(draftId, 'CheckState', '2')
+  }})
+  try {
+    await expect(f.save()).rejects.toThrow('列表有待提交修改')
+    expect(f.http.posts).toEqual([])
+    expect(f.command.hasUnconfirmedSave).toBe(false)
+    expect(f.command.dataSet?.saveJournal.views).toMatchObject([{state: 'not-applied'}])
+    expect(f.list.getEditingRow(draftId)).toMatchObject({CheckState: '2'})
+  } finally {
+    removeInterceptor()
+  }
 })

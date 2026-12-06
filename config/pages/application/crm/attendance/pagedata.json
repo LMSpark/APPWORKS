@@ -1,0 +1,56 @@
+{
+  "scenarioId": "D0F50B4D8FC7F7AA7CF460D729809123",
+  "schemaVersion": 2,
+  "resourceRelations": [],
+  "viewCascades": [],
+  "tables": {
+    "pmp_crm_attendance": {
+      "modelBinding": {"modelId": "C9F521A1430F43C5AF716BC4B6BD03B7", "modelName": "pmp_crm_attendance"},
+      "views": {
+        "default": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 10,
+          "sortExpression": [
+            {"field": "attendance_date", "direction": "desc"}, {"field": "attendance_time", "direction": "desc"},
+            {"field": "updated_at", "direction": "desc"}, {"field": "id", "direction": "asc"}
+          ],
+          "scopeFilter": {"logic": "or", "filters": [
+            {"field": "is_deleted", "operator": "eq", "value": 0}, {"field": "is_deleted", "operator": "is-null"}
+          ]},
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": [
+            "id", "attendance_no", "attendance_date", "attendance_time", "customer_code", "customer_name_snapshot", "contact_name",
+            "visitor_user_id", "visitor_user_name", "visit_address", "sign_type", "remark", "status", "updated_at"
+          ]}
+        },
+        "byId": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 2,
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "id", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "attendanceId"}},
+            {"logic": "or", "filters": [
+              {"field": "is_deleted", "operator": "eq", "value": 0}, {"field": "is_deleted", "operator": "is-null"}
+            ]}
+          ]},
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": [
+            "id", "attendance_no", "attendance_date", "attendance_time", "customer_code", "customer_name_snapshot", "contact_name",
+            "visitor_user_id", "visitor_user_name", "visit_address", "sign_type", "remark", "status", "visit_no", "longitude", "latitude"
+          ]}
+        }
+      }
+    },
+    "Base_User_DJ": {
+      "modelBinding": {"modelId": "A1A968E34B10434C8AF178E61E0BC1EC", "modelName": "Base_User_DJ"},
+      "views": {
+        "default": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 10,
+          "sortExpression": [{"field": "rowid", "direction": "asc"}],
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "UserID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "visitorId"}},
+            {"logic": "or", "filters": [
+              {"field": "lingma_sys_is_delete", "operator": "eq", "value": 0}, {"field": "lingma_sys_is_delete", "operator": "is-null"}
+            ]}
+          ]},
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "UserID", "UserName", "DepName", "JobName"]}
+        }
+      }
+    }
+  }
+}

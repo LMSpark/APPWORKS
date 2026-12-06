@@ -1,5 +1,5 @@
 {
-  "gapCount": 11296,
+  "gapCount": 11323,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -52596,6 +52596,41 @@
       "declarationKind": "interface"
     },
     {
+      "kind": "model",
+      "className": "BusinessHomeCandidate",
+      "reason": "missing-jsdoc",
+      "chainBreak": "BusinessHomeCandidate 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/application-access/lowcode-navigation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
+      "declarationLine": 33,
+      "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "BusinessHomeCandidate",
+      "memberName": "nodeId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "BusinessHomeCandidate.nodeId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/application-access/lowcode-navigation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
+      "declarationLine": 34,
+      "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "BusinessHomeCandidate",
+      "memberName": "path",
+      "reason": "missing-jsdoc",
+      "chainBreak": "BusinessHomeCandidate.path 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/application-access/lowcode-navigation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
+      "declarationLine": 35,
+      "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
+      "declarationKind": "interface"
+    },
+    {
       "kind": "module",
       "className": "app:platform-adapters/application-access/system-navigation",
       "moduleName": "app:platform-adapters/application-access/system-navigation",
@@ -89013,7 +89048,7 @@
       "chainBreak": "VuePagesConfig 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/registries/vue-page-registry.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/registries/vue-page-registry.ts",
-      "declarationLine": 46,
+      "declarationLine": 48,
       "sourceFile": "src/registries/vue-page-registry.ts",
       "declarationKind": "typeAlias"
     },
@@ -89025,7 +89060,7 @@
       "chainBreak": "VuePagesConfig.$schema 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/registries/vue-page-registry.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/registries/vue-page-registry.ts",
-      "declarationLine": 47,
+      "declarationLine": 49,
       "sourceFile": "src/registries/vue-page-registry.ts",
       "declarationKind": "interface"
     },
@@ -89037,7 +89072,7 @@
       "chainBreak": "VuePagesConfig.protocol 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/registries/vue-page-registry.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/registries/vue-page-registry.ts",
-      "declarationLine": 48,
+      "declarationLine": 50,
       "sourceFile": "src/registries/vue-page-registry.ts",
       "declarationKind": "interface"
     },
@@ -89049,7 +89084,7 @@
       "chainBreak": "VuePagesConfig.schemaVersion 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/registries/vue-page-registry.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/registries/vue-page-registry.ts",
-      "declarationLine": 49,
+      "declarationLine": 51,
       "sourceFile": "src/registries/vue-page-registry.ts",
       "declarationKind": "interface"
     },
@@ -89061,7 +89096,7 @@
       "chainBreak": "VuePagesConfig.pages 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/registries/vue-page-registry.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/registries/vue-page-registry.ts",
-      "declarationLine": 50,
+      "declarationLine": 52,
       "sourceFile": "src/registries/vue-page-registry.ts",
       "declarationKind": "interface"
     },
@@ -89073,7 +89108,7 @@
       "chainBreak": "VuePageOption.source 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/registries/vue-page-registry.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/registries/vue-page-registry.ts",
-      "declarationLine": 61,
+      "declarationLine": 63,
       "sourceFile": "src/registries/vue-page-registry.ts",
       "declarationKind": "interface"
     },
@@ -109996,12 +110031,24 @@
     {
       "kind": "method",
       "className": "BlueprintNodeVerifyInput",
+      "memberName": "matchesLegacyTarget",
+      "reason": "missing-jsdoc",
+      "chainBreak": "BlueprintNodeVerifyInput.matchesLegacyTarget 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify.ts",
+      "declarationLine": 23,
+      "sourceFile": "src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "method",
+      "className": "BlueprintNodeVerifyInput",
       "memberName": "deliveredTool",
       "reason": "missing-jsdoc",
       "chainBreak": "BlueprintNodeVerifyInput.deliveredTool 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify.ts",
-      "declarationLine": 23,
+      "declarationLine": 24,
       "sourceFile": "src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify.ts",
       "declarationKind": "typeAlias"
     },
@@ -114491,6 +114538,72 @@
       "declarationFile": "src/views/features/application/application-manager/ui/application-relation-dialogs.vue",
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/application-manager/ui/application-relation-dialogs.vue"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/crm/ui/attendance-appointments",
+      "moduleName": "app:views/features/application/crm/ui/attendance-appointments",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/crm/ui/attendance-appointments 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/crm/ui/attendance-appointments.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/crm/ui/attendance-appointments.vue",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/crm/ui/attendance-appointments.vue"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/crm/ui/attendance-page",
+      "moduleName": "app:views/features/application/crm/ui/attendance-page",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/crm/ui/attendance-page 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/crm/ui/attendance-page.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/crm/ui/attendance-page.vue",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/crm/ui/attendance-page.vue"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/crm/ui/customer-permission-page",
+      "moduleName": "app:views/features/application/crm/ui/customer-permission-page",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/crm/ui/customer-permission-page 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/crm/ui/customer-permission-page.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/crm/ui/customer-permission-page.vue",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/crm/ui/customer-permission-page.vue"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/crm/ui/customer-setting-list",
+      "moduleName": "app:views/features/application/crm/ui/customer-setting-list",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/crm/ui/customer-setting-list 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/crm/ui/customer-setting-list.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/crm/ui/customer-setting-list.vue",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/crm/ui/customer-setting-list.vue"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/crm/ui/customer-setting-references",
+      "moduleName": "app:views/features/application/crm/ui/customer-setting-references",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/crm/ui/customer-setting-references 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/crm/ui/customer-setting-references.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/crm/ui/customer-setting-references.vue",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/crm/ui/customer-setting-references.vue"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/crm/ui/customer-transfer-page",
+      "moduleName": "app:views/features/application/crm/ui/customer-transfer-page",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/crm/ui/customer-transfer-page 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/crm/ui/customer-transfer-page.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/crm/ui/customer-transfer-page.vue",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/crm/ui/customer-transfer-page.vue"
     },
     {
       "kind": "module",
@@ -134100,6 +134213,72 @@
     },
     {
       "kind": "module",
+      "className": "app:views/features/organization/job-management/ui/hr-job-master-page",
+      "moduleName": "app:views/features/organization/job-management/ui/hr-job-master-page",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/organization/job-management/ui/hr-job-master-page 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/organization/job-management/ui/hr-job-master-page.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/organization/job-management/ui/hr-job-master-page.vue",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/organization/job-management/ui/hr-job-master-page.vue"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/organization/master-directory/ui/department-master-page",
+      "moduleName": "app:views/features/organization/master-directory/ui/department-master-page",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/organization/master-directory/ui/department-master-page 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/organization/master-directory/ui/department-master-page.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/organization/master-directory/ui/department-master-page.vue",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/organization/master-directory/ui/department-master-page.vue"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/organization/master-directory/ui/department-parent-check",
+      "moduleName": "app:views/features/organization/master-directory/ui/department-parent-check",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/organization/master-directory/ui/department-parent-check 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/organization/master-directory/ui/department-parent-check.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/organization/master-directory/ui/department-parent-check.vue",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/organization/master-directory/ui/department-parent-check.vue"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/organization/master-directory/ui/hr-master-directory",
+      "moduleName": "app:views/features/organization/master-directory/ui/hr-master-directory",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/organization/master-directory/ui/hr-master-directory 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/organization/master-directory/ui/hr-master-directory.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/organization/master-directory/ui/hr-workbench-page",
+      "moduleName": "app:views/features/organization/master-directory/ui/hr-workbench-page",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/organization/master-directory/ui/hr-workbench-page 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/organization/master-directory/ui/hr-workbench-page.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/organization/master-directory/ui/hr-workbench-page.vue",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/organization/master-directory/ui/hr-workbench-page.vue"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/organization/master-directory/ui/personnel-master-page",
+      "moduleName": "app:views/features/organization/master-directory/ui/personnel-master-page",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/organization/master-directory/ui/personnel-master-page 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/organization/master-directory/ui/personnel-master-page.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/organization/master-directory/ui/personnel-master-page.vue",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/organization/master-directory/ui/personnel-master-page.vue"
+    },
+    {
+      "kind": "module",
       "className": "app:views/features/shared/record/feature-field-spec",
       "moduleName": "app:views/features/shared/record/feature-field-spec",
       "reason": "weak-module-jsdoc",
@@ -134321,6 +134500,135 @@
       "declarationFile": "src/views/features/shared/record/feature-record-fields.vue",
       "declarationLine": 1,
       "sourceFile": "src/views/features/shared/record/feature-record-fields.vue"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/shared/runtime/use-scoped-record-detail",
+      "moduleName": "app:views/features/shared/runtime/use-scoped-record-detail",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/shared/runtime/use-scoped-record-detail 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/shared/runtime/use-scoped-record-detail.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts"
+    },
+    {
+      "kind": "model",
+      "className": "RecordDetailScope",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RecordDetailScope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/shared/runtime/use-scoped-record-detail.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationLine": 3,
+      "sourceFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "RecordDetailScope",
+      "memberName": "queryContext",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RecordDetailScope.queryContext 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/shared/runtime/use-scoped-record-detail.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationLine": 4,
+      "sourceFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "RecordDetailScope",
+      "memberName": "rowConditions",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RecordDetailScope.rowConditions 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/shared/runtime/use-scoped-record-detail.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationLine": 5,
+      "sourceFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "model",
+      "className": "RecordDetailOptions",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RecordDetailOptions 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/shared/runtime/use-scoped-record-detail.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationLine": 7,
+      "sourceFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "RecordDetailOptions",
+      "memberName": "host",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RecordDetailOptions.host 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/shared/runtime/use-scoped-record-detail.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationLine": 8,
+      "sourceFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "RecordDetailOptions",
+      "memberName": "detailKey",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RecordDetailOptions.detailKey 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/shared/runtime/use-scoped-record-detail.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationLine": 9,
+      "sourceFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "RecordDetailOptions",
+      "memberName": "keyParameter",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RecordDetailOptions.keyParameter 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/shared/runtime/use-scoped-record-detail.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationLine": 10,
+      "sourceFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "RecordDetailOptions",
+      "memberName": "primaryKey",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RecordDetailOptions.primaryKey 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/shared/runtime/use-scoped-record-detail.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationLine": 11,
+      "sourceFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "RecordDetailOptions",
+      "memberName": "recordName",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RecordDetailOptions.recordName 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/shared/runtime/use-scoped-record-detail.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationLine": 12,
+      "sourceFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "method",
+      "className": "RecordDetailOptions",
+      "memberName": "validateDetail",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RecordDetailOptions.validateDetail 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/shared/runtime/use-scoped-record-detail.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationLine": 15,
+      "sourceFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "module",

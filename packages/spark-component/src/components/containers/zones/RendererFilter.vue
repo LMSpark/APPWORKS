@@ -181,6 +181,7 @@ const {
   filterChildren: () => isPanelMode.value ? standaloneChildren.value : [],
   dataView: dataState.resolvedView,
   logger,
+  initialValues: () => props.initialValues,
   autoQuery: () => props.autoQuery ?? dataState.resolvedView.value?.queryConfig.autoQuery ?? true,
   firstPageOnSearch: () => props.firstPageOnSearch === true,
 })

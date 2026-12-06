@@ -1,0 +1,99 @@
+{
+  "scenarioId": "B0F3B7A9FC819CB8ACAEFE2F7D3D54AC",
+  "schemaVersion": 2,
+  "resourceRelations": [],
+  "viewCascades": [],
+  "tables": {
+    "pmp_crm_setting": {
+      "modelBinding": {"modelId": "2CA45D06089F4C448CE9802C6E39C337", "modelName": "pmp_crm_setting"},
+      "views": {
+        "default": {
+          "autoLoad": false,
+          "autoCurrentFirst": false,
+          "autoSelectFirst": false,
+          "pageSize": 10,
+          "sortExpression": [{"field": "setting_date", "direction": "desc"}, {"field": "updated_at", "direction": "desc"}],
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "setting_kind", "operator": "eq", "value": "transfer"},
+            {"logic": "or", "filters": [
+              {"field": "is_deleted", "operator": "eq", "value": 0},
+              {"field": "is_deleted", "operator": "is-null"}
+            ]}
+          ]},
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": [
+            "id", "setting_kind", "setting_no", "customer_id", "customer_scope", "source_owner_user_id", "target_owner_user_id",
+            "department_name", "permission_level", "status", "approval_status", "setting_date", "updated_at", "data_range", "remark"
+          ]}
+        },
+        "byId": {
+          "autoLoad": false,
+          "autoCurrentFirst": false,
+          "autoSelectFirst": false,
+          "pageSize": 2,
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "setting_kind", "operator": "eq", "value": "transfer"},
+            {"field": "id", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "settingId"}},
+            {"logic": "or", "filters": [
+              {"field": "is_deleted", "operator": "eq", "value": 0},
+              {"field": "is_deleted", "operator": "is-null"}
+            ]}
+          ]},
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": [
+            "id", "setting_kind", "setting_no", "customer_id", "customer_scope", "source_owner_user_id", "target_owner_user_id", "notify_user_id",
+            "department_name", "permission_level", "status", "approval_status", "setting_date", "data_range", "effective_date", "expire_date",
+            "allow_view", "allow_edit", "allow_transfer", "remark"
+          ]}
+        }
+      }
+    },
+    "pmp_customer": {
+      "modelBinding": {"modelId": "C9CC66499FC34B7D91A982F04E283455", "modelName": "pmp_customer"},
+      "views": {
+        "default": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 2,
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "id", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "customerId"}},
+            {"logic": "or", "filters": [
+              {"field": "is_deleted", "operator": "eq", "value": 0}, {"field": "is_deleted", "operator": "is-null"}
+            ]},
+            {"logic": "or", "filters": [
+              {"field": "lingma_sys_is_delete", "operator": "eq", "value": 0}, {"field": "lingma_sys_is_delete", "operator": "is-null"}
+            ]}
+          ]},
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["id", "customer_no", "customer_name"]}
+        }
+      }
+    },
+    "Base_User_DJ": {
+      "modelBinding": {"modelId": "0F78011C89104477A3361075B14ACCEB", "modelName": "Base_User_DJ"},
+      "views": {
+        "default": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 10,
+          "sortExpression": [{"field": "UserID", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "UserID", "operator": "in", "value": {"Type": "GetInputParam", "ParamName": "personIds"}},
+            {"logic": "or", "filters": [
+              {"field": "lingma_sys_is_delete", "operator": "eq", "value": 0}, {"field": "lingma_sys_is_delete", "operator": "is-null"}
+            ]}
+          ]},
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "UserID", "UserName", "DepID", "DepName", "JobName"]}
+        }
+      }
+    },
+    "Base_DepartInfo": {
+      "modelBinding": {"modelId": "F7AF0C634B0B42CD98B8652A260D4B47", "modelName": "Base_DepartInfo"},
+      "views": {
+        "default": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 2,
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "DepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentId"}},
+            {"logic": "or", "filters": [
+              {"field": "lingma_sys_is_delete", "operator": "eq", "value": 0}, {"field": "lingma_sys_is_delete", "operator": "is-null"}
+            ]}
+          ]},
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName"]}
+        }
+      }
+    }
+  }
+}

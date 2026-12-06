@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/organization/master-directory/ui/department-related-register",
+    "sourcePath": "src/views/features/organization/master-directory/ui/department-related-register.vue",
+    "sourceFile": "src/views/features/organization/master-directory/ui/department-related-register.vue",
+    "packageName": "app",
+    "modulePath": "views/features/organization/master-directory/ui/department-related-register",
+    "jsdoc": "@module app:views/features/organization/master-directory/ui/department-related-register\n职责：按当前机构档案装配适用岗位或任职登记的只读列表。\n边界：两类查询各自核对原机构编号和结果范围，也各自保留本次查询的权限、分页与释放。\nAI用途：编排或核查机构详情中的岗位适用范围与任职记录时，从这里定位机构核验和两个原表的正式视图。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-06T00:27:12.000Z",
+  "models": {}
+}

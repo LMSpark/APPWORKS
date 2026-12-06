@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/organization/master-directory/ui/personnel-master-page",
+    "sourcePath": "src/views/features/organization/master-directory/ui/personnel-master-page.vue",
+    "sourceFile": "src/views/features/organization/master-directory/ui/personnel-master-page.vue",
+    "packageName": "app",
+    "modulePath": "views/features/organization/master-directory/ui/personnel-master-page",
+    "jsdoc": "@module app:views/features/organization/master-directory/ui/personnel-master-page\n职责：在原人力资源人员入口按一档一行读取人员主档。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-06T00:27:12.000Z",
+  "models": {}
+}

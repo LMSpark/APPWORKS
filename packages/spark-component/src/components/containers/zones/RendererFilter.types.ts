@@ -5,7 +5,7 @@
  * AI用途：需要判断 renderer filter 的状态结构、事件参数或 zero-code API 形状时，用本模块作为类型入口。
  */
 import type { SparkNodeProps } from '../../shared-types'
-import type { SparkNode, DataViewFilterFunctionContext } from '@spark-appworks/spark-data'
+import type { SparkNode, DataViewFilterFunctionContext, DataViewFilterJsonValue } from '@spark-appworks/spark-data'
 
 /** 标准筛选器实例动作；复用当前绑定视图和已输入筛选项，不另建查询状态。 */
 export type RendererFilterApi = {
@@ -28,6 +28,8 @@ export type RFilterProps = SparkNodeProps & {
     id?: string
     /** 常用筛选子组件；带 field 的子组件生成筛选条件。未配置时仍可使用绑定视图的完整表达式编辑器。 */
     children?: SparkNode[]
+    /** 输入控件首次建立时按已声明字段填入的值。清空或重置可主动移除，后续属性变化不覆盖用户输入。 */
+    initialValues?: Readonly<Record<string, DataViewFilterJsonValue>>
 
     // ── 组件配置（rule.json 或原生 Vue） ─────────────────────────────────────
     /**

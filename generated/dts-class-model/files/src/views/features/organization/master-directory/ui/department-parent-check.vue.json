@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/organization/master-directory/ui/department-parent-check",
+    "sourcePath": "src/views/features/organization/master-directory/ui/department-parent-check.vue",
+    "sourceFile": "src/views/features/organization/master-directory/ui/department-parent-check.vue",
+    "packageName": "app",
+    "modulePath": "views/features/organization/master-directory/ui/department-parent-check",
+    "jsdoc": "@module app:views/features/organization/master-directory/ui/department-parent-check\n职责：用本次机构详情的登记编号查询同一场景中可见的机构。\n边界：Prowid 引用 DepID。结果仅描述本次查询的可见范围，不能认定企业唯一父边。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-06T00:27:12.000Z",
+  "models": {}
+}

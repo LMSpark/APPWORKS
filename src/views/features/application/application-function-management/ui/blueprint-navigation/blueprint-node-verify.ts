@@ -2,7 +2,7 @@
  * @module app:views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify
  * 职责：从当前蓝图节点只读核验已保存的子树：能力名称、数据空间身份、导航地址规范及其在交付清单中唯一命中。
  * 边界：纯函数，只消费完整回读的已保存节点行与交付清单；环、不可读字段、子节点未回读均判失败，不以部分结果通过。
- * AI用途：问题码沿参考 blueprint-node-verify；本仓交付清单为 Vue 页面注册表全部页面（单一 SPA，不比对目标 APP 包身份）。
+ * AI用途：问题码沿参考 blueprint-node-verify；交付清单来自 Vue 页面登记，原地址另核其项目、节点和场景身份。
  */
 import {blueprintConTypeToAiKind} from '../application-function-page-contract'
 import {parseConfigToolPageId} from '@spark-appworks/spark-project-model'
@@ -24,12 +24,13 @@ export type BlueprintNodeVerifyIssue = Readonly<{nodeId: string; code: Blueprint
 export type BlueprintNodeVerifyResult = Readonly<{ok: boolean; visitedNodeIds: readonly string[]; issues: readonly BlueprintNodeVerifyIssue[]}>
 /** 一条完整回读的已保存节点行及其不可读字段。 */
 export type BlueprintVerifyNode = Readonly<{row: Readonly<Record<string, unknown>>; hidden: readonly string[]}>
-/** targetPattern 取自导航地址列在场景中声明的规范，核验与保存使用同一规则。 */
+/** 新目标沿用场景中的导航规范；当前保存的原入口可按正式身份核验。 */
 export type BlueprintNodeVerifyInput = Readonly<{rootNodeId: string; nodes: readonly BlueprintVerifyNode[]; deliveryResources: readonly string[]; targetPattern: RegExp;
+  matchesLegacyTarget?: (node: BlueprintVerifyNode) => boolean | undefined
   deliveredTool?: (nodeId: string, pageId: string, path: string) => boolean}>
 
 /** 核验需要读取的正式字段。 */
-export const BLUEPRINT_VERIFY_FIELDS = Object.freeze(['rowid', 'prowid', 'name', 'conid', 'conType', 'NavigationUrl', 'IsShowAtNav', 'hasChild', 'VersionId'])
+export const BLUEPRINT_VERIFY_FIELDS = Object.freeze(['rowid', 'SysId', 'prowid', 'name', 'conid', 'conType', 'NavigationUrl', 'IsShowAtNav', 'hasChild', 'VersionId'])
 const REQUIRED_READABLE = Object.freeze(['name', 'conid', 'conType', 'NavigationUrl', 'IsShowAtNav'])
 
 function text(value: unknown): string {
@@ -88,7 +89,8 @@ export function verifyBlueprintNodeTree(input: BlueprintNodeVerifyInput): Bluepr
     const pageDuty = blueprintConTypeToAiKind(text(node.row['conType'])) === 'page' && flag(node.row['IsShowAtNav'])
     if (pageDuty && !target) push(nodeId, 'PAGE_TARGET_REQUIRED', `发布到菜单的页面节点缺少导航地址：${nodeId}`)
     else if (target) {
-      if (!input.targetPattern.test(target)) push(nodeId, 'TARGET_INVALID', `导航地址不符合交付合同：${nodeId}`)
+      const legacy = input.matchesLegacyTarget?.(node)
+      if (legacy === false || (legacy !== true && !input.targetPattern.test(target))) push(nodeId, 'TARGET_INVALID', `导航地址不符合交付合同：${nodeId}`)
       else if (target.startsWith('cfg:')) {
         try {
           const tool = parseConfigToolPageId(target)

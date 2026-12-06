@@ -23,7 +23,7 @@ import { useBlueprintNavigation } from './blueprint-navigation/use-blueprint-nav
 import { useBlueprintDesktop } from './blueprint-navigation/use-blueprint-desktop'
 import { useBlueprintNavHost } from './blueprint-navigation/use-blueprint-nav-host'
 import { BLUEPRINT_VERIFY_FIELDS, verifyBlueprintNodeTree, type BlueprintNodeVerifyResult } from './blueprint-navigation/blueprint-node-verify'
-import { getVuePageOptions } from '@/registries/vue-page-registry'
+import { getVuePageOptions, matchesLegacyVueTarget } from '@/registries/vue-page-registry'
 import { readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { reloadAndSyncNavigation } from '@/platform-adapters/project/project-shell'
 
@@ -418,6 +418,8 @@ export function useApplicationFunctionPage() {
       index(getNavTree()?.items ?? [])
       verifyResult.value = verifyBlueprintNodeTree({rootNodeId: nodeId, nodes, targetPattern: new RegExp(pattern),
         deliveryResources: getVuePageOptions().map(page => `vue:${page.path}`),
+        matchesLegacyTarget: ({row, hidden}) => matchesLegacyVueTarget({target: row['NavigationUrl'], nodeId: row['rowid'],
+          projectId: !hidden.includes('SysId') && row['SysId'] === context.projectId ? context.projectId : undefined, scenarioId: row['conid']}),
         deliveredTool: (id, pageId, path) => {
           const item = menu.get(id)
           if (item?.itemKind !== 'page' || item.path !== path || item.tool?.projectId !== context.projectId

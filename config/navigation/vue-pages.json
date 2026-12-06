@@ -529,6 +529,36 @@
       "hidden": true
     },
     {
+      "path": "/CustomerPermissionView",
+      "title": "客户数据权限",
+      "scope": "app",
+      "source": "src/views/features/application/crm/ui/customer-permission-page.vue",
+      "hidden": true,
+      "legacyProjectId": "9D23288E069FF46DFEDC74A96AE24986",
+      "navigationId": "DE0B8B98FFDB7BDBA03356A7D79115C1",
+      "dataSpaceId": "DE0B8B98FFDB7BDBA03356A7D79115C1"
+    },
+    {
+      "path": "/CustomerTransferView",
+      "title": "客户移交",
+      "scope": "app",
+      "source": "src/views/features/application/crm/ui/customer-transfer-page.vue",
+      "hidden": true,
+      "legacyProjectId": "9D23288E069FF46DFEDC74A96AE24986",
+      "navigationId": "B0F3B7A9FC819CB8ACAEFE2F7D3D54AC",
+      "dataSpaceId": "B0F3B7A9FC819CB8ACAEFE2F7D3D54AC"
+    },
+    {
+      "path": "/AttendanceView",
+      "title": "外勤签到",
+      "scope": "app",
+      "source": "src/views/features/application/crm/ui/attendance-page.vue",
+      "hidden": true,
+      "legacyProjectId": "9D23288E069FF46DFEDC74A96AE24986",
+      "navigationId": "D0F50B4D8FC7F7AA7CF460D729809123",
+      "dataSpaceId": "D0F50B4D8FC7F7AA7CF460D729809123"
+    },
+    {
       "path": "/workbench",
       "title": "人力资源工作台",
       "scope": "app",

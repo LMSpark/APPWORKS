@@ -7,7 +7,7 @@
     "sourceFile": "src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify.ts",
     "packageName": "app",
     "modulePath": "views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify",
-    "jsdoc": "@module app:views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify\n职责：从当前蓝图节点只读核验已保存的子树：能力名称、数据空间身份、导航地址规范及其在交付清单中唯一命中。\n边界：纯函数，只消费完整回读的已保存节点行与交付清单；环、不可读字段、子节点未回读均判失败，不以部分结果通过。\nAI用途：问题码沿参考 blueprint-node-verify；本仓交付清单为 Vue 页面注册表全部页面（单一 SPA，不比对目标 APP 包身份）。",
+    "jsdoc": "@module app:views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify\n职责：从当前蓝图节点只读核验已保存的子树：能力名称、数据空间身份、导航地址规范及其在交付清单中唯一命中。\n边界：纯函数，只消费完整回读的已保存节点行与交付清单；环、不可读字段、子节点未回读均判失败，不以部分结果通过。\nAI用途：问题码沿参考 blueprint-node-verify；交付清单来自 Vue 页面登记，原地址另核其项目、节点和场景身份。",
     "jsdocSource": "source-file-jsdoc",
     "symbols": [
       "BlueprintNodeVerifyIssueCode",
@@ -137,6 +137,18 @@
       },
       "additionalProperties": false,
       "$defs": {
+        "method.matchesLegacyTarget.params": {
+          "type": "object",
+          "properties": {
+            "node": {
+              "$ref": "#/$defs/BlueprintVerifyNode"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.matchesLegacyTarget.return": {
+          "type": "boolean"
+        },
         "method.deliveredTool.params": {
           "type": "object",
           "properties": {
@@ -158,7 +170,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T13:19:31.996Z",
+  "generatedAt": "2026-12-06T00:32:45.408Z",
   "models": {
     "BlueprintNodeVerifyIssueCode": {
       "name": "BlueprintNodeVerifyIssueCode",
@@ -310,14 +322,14 @@
     },
     "BlueprintNodeVerifyInput": {
       "name": "BlueprintNodeVerifyInput",
-      "jsdoc": "targetPattern 取自导航地址列在场景中声明的规范，核验与保存使用同一规则。",
+      "jsdoc": "新目标沿用场景中的导航规范；当前保存的原入口可按正式身份核验。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    rootNodeId: string;\n    nodes: readonly BlueprintVerifyNode[];\n    deliveryResources: readonly string[];\n    targetPattern: RegExp;\n    deliveredTool?: (nodeId: string, pageId: string, path: string) => boolean;\n}>",
+        "declarationTypeText": "Readonly<{\n    rootNodeId: string;\n    nodes: readonly BlueprintVerifyNode[];\n    deliveryResources: readonly string[];\n    targetPattern: RegExp;\n    matchesLegacyTarget?: (node: BlueprintVerifyNode) => boolean | undefined;\n    deliveredTool?: (nodeId: string, pageId: string, path: string) => boolean;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    rootNodeId: string;\n    nodes: readonly BlueprintVerifyNode[];\n    deliveryResources: readonly string[];\n    targetPattern: RegExp;\n    deliveredTool?: (nodeId: string, pageId: string, path: string) => boolean;\n}>",
+            "typeText": "Readonly<{\n    rootNodeId: string;\n    nodes: readonly BlueprintVerifyNode[];\n    deliveryResources: readonly string[];\n    targetPattern: RegExp;\n    matchesLegacyTarget?: (node: BlueprintVerifyNode) => boolean | undefined;\n    deliveredTool?: (nodeId: string, pageId: string, path: string) => boolean;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -345,6 +357,26 @@
             }
           ],
           "methods": [
+            {
+              "name": "matchesLegacyTarget",
+              "parameters": [
+                {
+                  "name": "node",
+                  "type": {
+                    "type": "reference",
+                    "name": "BlueprintVerifyNode",
+                    "sourcePath": "src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "intrinsic",
+                  "name": "boolean"
+                }
+              }
+            },
             {
               "name": "deliveredTool",
               "parameters": [

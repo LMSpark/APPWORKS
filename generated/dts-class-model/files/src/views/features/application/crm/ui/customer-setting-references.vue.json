@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/application/crm/ui/customer-setting-references",
+    "sourcePath": "src/views/features/application/crm/ui/customer-setting-references.vue",
+    "sourceFile": "src/views/features/application/crm/ui/customer-setting-references.vue",
+    "packageName": "app",
+    "modulePath": "views/features/application/crm/ui/customer-setting-references",
+    "jsdoc": "@module app:views/features/application/crm/ui/customer-setting-references\n职责：按当前 CRM 设置的原引用查看获准客户、人员任职和任职机构。\n边界：只消费同一 CRM 运行实例的命名视图，按原查询证明接纳结果，不推断主岗或设置所属机构。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-06T00:32:45.375Z",
+  "models": {}
+}

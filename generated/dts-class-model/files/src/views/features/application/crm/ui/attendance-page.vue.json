@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/application/crm/ui/attendance-page",
+    "sourcePath": "src/views/features/application/crm/ui/attendance-page.vue",
+    "sourceFile": "src/views/features/application/crm/ui/attendance-page.vue",
+    "packageName": "app",
+    "modulePath": "views/features/application/crm/ui/attendance-page",
+    "jsdoc": "@module app:views/features/application/crm/ui/attendance-page\n职责：在 CRM 原外勤签到入口消费正式签到的列表与按键详情。\n边界：历史快照直接展示，当前任职通过同场景获准读取独立呈现。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-06T00:32:45.377Z",
+  "models": {}
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/application/crm/ui/attendance-appointments",
+    "sourcePath": "src/views/features/application/crm/ui/attendance-appointments.vue",
+    "sourceFile": "src/views/features/application/crm/ui/attendance-appointments.vue",
+    "packageName": "app",
+    "modulePath": "views/features/application/crm/ui/attendance-appointments",
+    "jsdoc": "@module app:views/features/application/crm/ui/attendance-appointments\n职责：按原签到中的可读人员引用查看当前获准任职。\n边界：同一人可有多条记录，历史签到姓名仍由原签到提供。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-06T00:32:45.378Z",
+  "models": {}
+}

@@ -78,9 +78,27 @@
         "authorization"
       ],
       "additionalProperties": false
+    },
+    "BusinessHomeCandidate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "BusinessHomeCandidate",
+      "properties": {
+        "nodeId": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "nodeId",
+        "path"
+      ],
+      "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-05T22:42:31.998Z",
+  "generatedAt": "2026-12-06T00:27:12.000Z",
   "models": {
     "LowcodePageNavigationReceiptCommand": {
       "name": "LowcodePageNavigationReceiptCommand",
@@ -172,6 +190,35 @@
             },
             {
               "name": "authorization",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "BusinessHomeCandidate": {
+      "name": "BusinessHomeCandidate",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    nodeId: string;\n    path: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    nodeId: string;\n    path: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "nodeId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "path",
               "readable": true,
               "writable": false
             }

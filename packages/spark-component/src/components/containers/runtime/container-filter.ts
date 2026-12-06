@@ -315,6 +315,7 @@ function buildRangeCondition(field: string, value: unknown): DataViewFilterTree 
 function syncFilterModelKeys(
   filterModel: Record<string, unknown>,
   configs: readonly SparkNode[],
+  initialValues?: Readonly<Record<string, DataViewFilterJsonValue>>,
 ): void {
   const validKeys = new Set<string>()
   for (const config of configs) {
@@ -325,7 +326,10 @@ function syncFilterModelKeys(
     if (!validKeys.has(key)) filterModel[key] = undefined
   }
   for (const key of validKeys) {
-    if (!(key in filterModel)) filterModel[key] = undefined
+    if (!(key in filterModel)) {
+      const initial = initialValues?.[key]
+      filterModel[key] = Array.isArray(initial) ? initial.slice() : initial
+    }
   }
 }
 
@@ -425,6 +429,8 @@ async function applyFilterSafely(params: ApplyFilterSafelyOptions): Promise<stri
 
 /** Use Filter Panel Options 的调用配置。 */
 type UseFilterPanelOptions = {
+  /** 已声明筛选输入首次建立时的值。 */
+  initialValues?: () => Readonly<Record<string, DataViewFilterJsonValue>> | undefined
   /** false时保留筛选草稿，查询按钮才应用；缺省立即。 */
   autoQuery?: MaybeRefOrGetter<boolean>
   /** 显式查询时从第一页开始。 */
@@ -494,7 +500,7 @@ export function useFilterPanel(options: UseFilterPanelOptions): FilterPanelState
 
   // filterModel 键集与当前可渲染过滤器配置同步（新增初始化 / 删除清理）。
   watch(filterConfigs, (configs) => {
-    syncFilterModelKeys(filterModel, configs)
+    syncFilterModelKeys(filterModel, configs, options.initialValues?.())
   }, { immediate: true })
 
   // 合并 field-ref 常驻条件 + 用户输入条件 → 最终 DataViewFilterTree。

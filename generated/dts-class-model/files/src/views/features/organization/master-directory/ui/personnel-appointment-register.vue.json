@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/organization/master-directory/ui/personnel-appointment-register",
+    "sourcePath": "src/views/features/organization/master-directory/ui/personnel-appointment-register.vue",
+    "sourceFile": "src/views/features/organization/master-directory/ui/personnel-appointment-register.vue",
+    "packageName": "app",
+    "modulePath": "views/features/organization/master-directory/ui/personnel-appointment-register",
+    "jsdoc": "@module app:views/features/organization/master-directory/ui/personnel-appointment-register\n职责：从原人员档案按编号查看当前执行域获准的任职登记。\n边界：先独立核同一原人员档案，再经本人正式部门入口装配原任职模型，逐页验证返回记录与字段许可。\nAI用途：编排人员详情的按编号任职查询或复核来源入口撤权时，从此处定位原档案与独立任职查询的生命周期。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-06T00:27:12.000Z",
+  "models": {}
+}

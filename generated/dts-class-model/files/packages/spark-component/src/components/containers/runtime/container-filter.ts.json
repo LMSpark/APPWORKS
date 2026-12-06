@@ -270,7 +270,18 @@
         "dataView",
         "logger"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "$defs": {
+        "method.initialValues.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.initialValues.return": {
+          "type": "object",
+          "title": "Record<string, DataViewFilterJsonValue>"
+        }
+      }
     },
     "FilterPanelState": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -344,7 +355,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:31.723Z",
+  "generatedAt": "2026-12-05T08:46:45.474Z",
   "models": {
     "ErrorLoggerLike": {
       "name": "ErrorLoggerLike",
@@ -528,7 +539,7 @@
       "jsdoc": "Use Filter Panel Options 的调用配置。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "{\n    /** false时保留筛选草稿，查询按钮才应用；缺省立即。 */\n    autoQuery?: MaybeRefOrGetter<boolean>;\n    /** 显式查询时从第一页开始。 */\n    firstPageOnSearch?: MaybeRefOrGetter<boolean>;\n    /** 过滤器子节点列表（响应式）。 */\n    filterChildren: MaybeRefOrGetter<SparkNode[]>;\n    /** 目标 DataView（响应式）。 */\n    dataView: MaybeRefOrGetter<FilterPanelDataView | null>;\n    /** 错误日志接口。 */\n    logger: ErrorLoggerLike;\n}",
+        "declarationTypeText": "{\n    /** 已声明筛选输入首次建立时的值。 */\n    initialValues?: () => Readonly<Record<string, DataViewFilterJsonValue>> | undefined;\n    /** false时保留筛选草稿，查询按钮才应用；缺省立即。 */\n    autoQuery?: MaybeRefOrGetter<boolean>;\n    /** 显式查询时从第一页开始。 */\n    firstPageOnSearch?: MaybeRefOrGetter<boolean>;\n    /** 过滤器子节点列表（响应式）。 */\n    filterChildren: MaybeRefOrGetter<SparkNode[]>;\n    /** 目标 DataView（响应式）。 */\n    dataView: MaybeRefOrGetter<FilterPanelDataView | null>;\n    /** 错误日志接口。 */\n    logger: ErrorLoggerLike;\n}",
         "members": {
           "attributes": [
             {
@@ -560,6 +571,36 @@
               "jsdoc": "错误日志接口。",
               "readable": true,
               "writable": true
+            }
+          ],
+          "methods": [
+            {
+              "name": "initialValues",
+              "jsdoc": "已声明筛选输入首次建立时的值。",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "Readonly",
+                  "typeArguments": [
+                    {
+                      "type": "reference",
+                      "name": "Record",
+                      "typeArguments": [
+                        {
+                          "type": "intrinsic",
+                          "name": "string"
+                        },
+                        {
+                          "type": "reference",
+                          "name": "DataViewFilterJsonValue"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
             }
           ]
         }

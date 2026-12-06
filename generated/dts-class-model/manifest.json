@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1717,
+  "scannedFileCount": 1732,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -22125,7 +22125,7 @@
         "sourceFile": "src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify.ts",
         "packageName": "app",
         "modulePath": "views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify",
-        "jsdoc": "@module app:views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify\n职责：从当前蓝图节点只读核验已保存的子树：能力名称、数据空间身份、导航地址规范及其在交付清单中唯一命中。\n边界：纯函数，只消费完整回读的已保存节点行与交付清单；环、不可读字段、子节点未回读均判失败，不以部分结果通过。\nAI用途：问题码沿参考 blueprint-node-verify；本仓交付清单为 Vue 页面注册表全部页面（单一 SPA，不比对目标 APP 包身份）。",
+        "jsdoc": "@module app:views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify\n职责：从当前蓝图节点只读核验已保存的子树：能力名称、数据空间身份、导航地址规范及其在交付清单中唯一命中。\n边界：纯函数，只消费完整回读的已保存节点行与交付清单；环、不可读字段、子节点未回读均判失败，不以部分结果通过。\nAI用途：问题码沿参考 blueprint-node-verify；交付清单来自 Vue 页面登记，原地址另核其项目、节点和场景身份。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": [
           "BlueprintNodeVerifyIssueCode",
@@ -22624,6 +22624,84 @@
         "packageName": "app",
         "modulePath": "views/features/application/application-manager/ui/application-relation-dialogs",
         "jsdoc": "@module app:views/features/application/application-manager/ui/application-relation-dialogs\n职责：在应用管理页内以弹窗打开所选应用的关联数据库。\n边界：复用 93DF 关联数据库内容组件；运行实例由应用管理页 PageRuntime 的同级场景提供，应用身份只作 sysid 传入。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/views/features/application/crm/ui/attendance-appointments.vue": {
+      "file": "files/src/views/features/application/crm/ui/attendance-appointments.vue.json",
+      "module": {
+        "name": "app:views/features/application/crm/ui/attendance-appointments",
+        "sourcePath": "src/views/features/application/crm/ui/attendance-appointments.vue",
+        "sourceFile": "src/views/features/application/crm/ui/attendance-appointments.vue",
+        "packageName": "app",
+        "modulePath": "views/features/application/crm/ui/attendance-appointments",
+        "jsdoc": "@module app:views/features/application/crm/ui/attendance-appointments\n职责：按原签到中的可读人员引用查看当前获准任职。\n边界：同一人可有多条记录，历史签到姓名仍由原签到提供。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/views/features/application/crm/ui/attendance-page.vue": {
+      "file": "files/src/views/features/application/crm/ui/attendance-page.vue.json",
+      "module": {
+        "name": "app:views/features/application/crm/ui/attendance-page",
+        "sourcePath": "src/views/features/application/crm/ui/attendance-page.vue",
+        "sourceFile": "src/views/features/application/crm/ui/attendance-page.vue",
+        "packageName": "app",
+        "modulePath": "views/features/application/crm/ui/attendance-page",
+        "jsdoc": "@module app:views/features/application/crm/ui/attendance-page\n职责：在 CRM 原外勤签到入口消费正式签到的列表与按键详情。\n边界：历史快照直接展示，当前任职通过同场景获准读取独立呈现。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/views/features/application/crm/ui/customer-permission-page.vue": {
+      "file": "files/src/views/features/application/crm/ui/customer-permission-page.vue.json",
+      "module": {
+        "name": "app:views/features/application/crm/ui/customer-permission-page",
+        "sourcePath": "src/views/features/application/crm/ui/customer-permission-page.vue",
+        "sourceFile": "src/views/features/application/crm/ui/customer-permission-page.vue",
+        "packageName": "app",
+        "modulePath": "views/features/application/crm/ui/customer-permission-page",
+        "jsdoc": "@module app:views/features/application/crm/ui/customer-permission-page\n职责：客户数据权限原生入口进入权限设置列表。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/views/features/application/crm/ui/customer-setting-list.vue": {
+      "file": "files/src/views/features/application/crm/ui/customer-setting-list.vue.json",
+      "module": {
+        "name": "app:views/features/application/crm/ui/customer-setting-list",
+        "sourcePath": "src/views/features/application/crm/ui/customer-setting-list.vue",
+        "sourceFile": "src/views/features/application/crm/ui/customer-setting-list.vue",
+        "packageName": "app",
+        "modulePath": "views/features/application/crm/ui/customer-setting-list",
+        "jsdoc": "@module app:views/features/application/crm/ui/customer-setting-list\n职责：在客户权限或移交原入口展示正式设置及按原键打开的详情。\n边界：两入口使用独立的个人导航、场景与设置类型。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/views/features/application/crm/ui/customer-setting-references.vue": {
+      "file": "files/src/views/features/application/crm/ui/customer-setting-references.vue.json",
+      "module": {
+        "name": "app:views/features/application/crm/ui/customer-setting-references",
+        "sourcePath": "src/views/features/application/crm/ui/customer-setting-references.vue",
+        "sourceFile": "src/views/features/application/crm/ui/customer-setting-references.vue",
+        "packageName": "app",
+        "modulePath": "views/features/application/crm/ui/customer-setting-references",
+        "jsdoc": "@module app:views/features/application/crm/ui/customer-setting-references\n职责：按当前 CRM 设置的原引用查看获准客户、人员任职和任职机构。\n边界：只消费同一 CRM 运行实例的命名视图，按原查询证明接纳结果，不推断主岗或设置所属机构。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/views/features/application/crm/ui/customer-transfer-page.vue": {
+      "file": "files/src/views/features/application/crm/ui/customer-transfer-page.vue.json",
+      "module": {
+        "name": "app:views/features/application/crm/ui/customer-transfer-page",
+        "sourcePath": "src/views/features/application/crm/ui/customer-transfer-page.vue",
+        "sourceFile": "src/views/features/application/crm/ui/customer-transfer-page.vue",
+        "packageName": "app",
+        "modulePath": "views/features/application/crm/ui/customer-transfer-page",
+        "jsdoc": "@module app:views/features/application/crm/ui/customer-transfer-page\n职责：客户移交原生入口进入移交设置列表。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": []
       }
@@ -26339,6 +26417,19 @@
         "symbols": []
       }
     },
+    "src/views/features/organization/job-management/ui/hr-job-master-page.vue": {
+      "file": "files/src/views/features/organization/job-management/ui/hr-job-master-page.vue.json",
+      "module": {
+        "name": "app:views/features/organization/job-management/ui/hr-job-master-page",
+        "sourcePath": "src/views/features/organization/job-management/ui/hr-job-master-page.vue",
+        "sourceFile": "src/views/features/organization/job-management/ui/hr-job-master-page.vue",
+        "packageName": "app",
+        "modulePath": "views/features/organization/job-management/ui/hr-job-master-page",
+        "jsdoc": "@module app:views/features/organization/job-management/ui/hr-job-master-page\n职责：在原人力资源岗位场景按选中的机构级别读取岗位列表与原档案。\n边界：复用原场景的两本字典。所属机构展示岗位记录的登记值。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
     "src/views/features/organization/job-management/ui/job-management-page.vue": {
       "file": "files/src/views/features/organization/job-management/ui/job-management-page.vue.json",
       "module": {
@@ -26348,6 +26439,97 @@
         "packageName": "app",
         "modulePath": "views/features/organization/job-management/ui/job-management-page",
         "jsdoc": "@module app:views/features/organization/job-management/ui/job-management-page\n职责：展示当前租户岗位目录并提供查询、重置、刷新和分页。\n边界：岗位及机构选项均读取正式 DataView，选项与主视图同批装配；不提供岗位编辑或跨租户切换。\nAI用途：恢复岗位目录时，核对正式导航身份与机构选项绑定。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/views/features/organization/master-directory/ui/department-master-page.vue": {
+      "file": "files/src/views/features/organization/master-directory/ui/department-master-page.vue.json",
+      "module": {
+        "name": "app:views/features/organization/master-directory/ui/department-master-page",
+        "sourcePath": "src/views/features/organization/master-directory/ui/department-master-page.vue",
+        "sourceFile": "src/views/features/organization/master-directory/ui/department-master-page.vue",
+        "packageName": "app",
+        "modulePath": "views/features/organization/master-directory/ui/department-master-page",
+        "jsdoc": "@module app:views/features/organization/master-directory/ui/department-master-page\n职责：在原人力资源部门入口读取机构主档。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/views/features/organization/master-directory/ui/department-parent-check.vue": {
+      "file": "files/src/views/features/organization/master-directory/ui/department-parent-check.vue.json",
+      "module": {
+        "name": "app:views/features/organization/master-directory/ui/department-parent-check",
+        "sourcePath": "src/views/features/organization/master-directory/ui/department-parent-check.vue",
+        "sourceFile": "src/views/features/organization/master-directory/ui/department-parent-check.vue",
+        "packageName": "app",
+        "modulePath": "views/features/organization/master-directory/ui/department-parent-check",
+        "jsdoc": "@module app:views/features/organization/master-directory/ui/department-parent-check\n职责：用本次机构详情的登记编号查询同一场景中可见的机构。\n边界：Prowid 引用 DepID。结果仅描述本次查询的可见范围，不能认定企业唯一父边。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/views/features/organization/master-directory/ui/department-related-register.vue": {
+      "file": "files/src/views/features/organization/master-directory/ui/department-related-register.vue.json",
+      "module": {
+        "name": "app:views/features/organization/master-directory/ui/department-related-register",
+        "sourcePath": "src/views/features/organization/master-directory/ui/department-related-register.vue",
+        "sourceFile": "src/views/features/organization/master-directory/ui/department-related-register.vue",
+        "packageName": "app",
+        "modulePath": "views/features/organization/master-directory/ui/department-related-register",
+        "jsdoc": "@module app:views/features/organization/master-directory/ui/department-related-register\n职责：按当前机构档案装配适用岗位或任职登记的只读列表。\n边界：两类查询各自核对原机构编号和结果范围，也各自保留本次查询的权限、分页与释放。\nAI用途：编排或核查机构详情中的岗位适用范围与任职记录时，从这里定位机构核验和两个原表的正式视图。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/views/features/organization/master-directory/ui/hr-master-directory.vue": {
+      "file": "files/src/views/features/organization/master-directory/ui/hr-master-directory.vue.json",
+      "module": {
+        "name": "app:views/features/organization/master-directory/ui/hr-master-directory",
+        "sourcePath": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
+        "sourceFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
+        "packageName": "app",
+        "modulePath": "views/features/organization/master-directory/ui/hr-master-directory",
+        "jsdoc": "@module app:views/features/organization/master-directory/ui/hr-master-directory\n职责：沿人力资源原个人入口呈现获准读取的主档列表。\n边界：仅消费原场景的正式列表和按原行键读取的详情。机构上级编号来自原行。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/views/features/organization/master-directory/ui/hr-workbench-page.vue": {
+      "file": "files/src/views/features/organization/master-directory/ui/hr-workbench-page.vue.json",
+      "module": {
+        "name": "app:views/features/organization/master-directory/ui/hr-workbench-page",
+        "sourcePath": "src/views/features/organization/master-directory/ui/hr-workbench-page.vue",
+        "sourceFile": "src/views/features/organization/master-directory/ui/hr-workbench-page.vue",
+        "packageName": "app",
+        "modulePath": "views/features/organization/master-directory/ui/hr-workbench-page",
+        "jsdoc": "@module app:views/features/organization/master-directory/ui/hr-workbench-page\n职责：由原人力资源首页进入本次个人导航中已交付的主档目录。\n边界：只投影动态导航结果。工作台不加载人员、机构及统计数据。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/views/features/organization/master-directory/ui/personnel-appointment-register.vue": {
+      "file": "files/src/views/features/organization/master-directory/ui/personnel-appointment-register.vue.json",
+      "module": {
+        "name": "app:views/features/organization/master-directory/ui/personnel-appointment-register",
+        "sourcePath": "src/views/features/organization/master-directory/ui/personnel-appointment-register.vue",
+        "sourceFile": "src/views/features/organization/master-directory/ui/personnel-appointment-register.vue",
+        "packageName": "app",
+        "modulePath": "views/features/organization/master-directory/ui/personnel-appointment-register",
+        "jsdoc": "@module app:views/features/organization/master-directory/ui/personnel-appointment-register\n职责：从原人员档案按编号查看当前执行域获准的任职登记。\n边界：先独立核同一原人员档案，再经本人正式部门入口装配原任职模型，逐页验证返回记录与字段许可。\nAI用途：编排人员详情的按编号任职查询或复核来源入口撤权时，从此处定位原档案与独立任职查询的生命周期。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/views/features/organization/master-directory/ui/personnel-master-page.vue": {
+      "file": "files/src/views/features/organization/master-directory/ui/personnel-master-page.vue.json",
+      "module": {
+        "name": "app:views/features/organization/master-directory/ui/personnel-master-page",
+        "sourcePath": "src/views/features/organization/master-directory/ui/personnel-master-page.vue",
+        "sourceFile": "src/views/features/organization/master-directory/ui/personnel-master-page.vue",
+        "packageName": "app",
+        "modulePath": "views/features/organization/master-directory/ui/personnel-master-page",
+        "jsdoc": "@module app:views/features/organization/master-directory/ui/personnel-master-page\n职责：在原人力资源人员入口按一档一行读取人员主档。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": []
       }
@@ -26443,6 +26625,19 @@
         "modulePath": "views/features/shared/runtime/use-feature-page-runtime",
         "jsdoc": "@module app:views/features/shared/runtime/use-feature-page-runtime\n职责：按导航身份装配功能页的正式运行实例并加载主视图；可在同一实例内一并装配伙伴数据空间。\n边界：校验导航身份并释放过期实例，不承载页面字段或业务数据副本；主场景始终是 scenarioId。\nAI用途：原生功能页以一个主模型视图为入口时复用；navigationId 允许页面以独立导航身份消费其他空间。",
         "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/views/features/shared/runtime/use-scoped-record-detail.ts": {
+      "file": "files/src/views/features/shared/runtime/use-scoped-record-detail.ts.json",
+      "module": {
+        "name": "app:views/features/shared/runtime/use-scoped-record-detail",
+        "sourcePath": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+        "sourceFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
+        "packageName": "app",
+        "modulePath": "views/features/shared/runtime/use-scoped-record-detail",
+        "jsdoc": "@module app:views/features/shared/runtime/use-scoped-record-detail\n职责：从原列表查询打开同一场景内的唯一正式详情。\n边界：调用者声明详情键及业务校验。关闭、重查或导航变动后释放原读取。",
+        "jsdocSource": "source-file-jsdoc",
         "symbols": []
       }
     },

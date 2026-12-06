@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/application/crm/ui/customer-transfer-page",
+    "sourcePath": "src/views/features/application/crm/ui/customer-transfer-page.vue",
+    "sourceFile": "src/views/features/application/crm/ui/customer-transfer-page.vue",
+    "packageName": "app",
+    "modulePath": "views/features/application/crm/ui/customer-transfer-page",
+    "jsdoc": "@module app:views/features/application/crm/ui/customer-transfer-page\n职责：客户移交原生入口进入移交设置列表。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-06T00:32:45.370Z",
+  "models": {}
+}

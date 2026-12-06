@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {describe, expect, it} from 'vitest'
+import {matchesLegacyVueTarget} from '@/registries/vue-page-registry'
 import {
   formatBlueprintNodeVerifyFailure,
   verifyBlueprintNodeTree,
@@ -49,6 +50,24 @@ describe('导航地址列规范', () => {
 })
 
 describe('verifyBlueprintNodeTree', () => {
+  it.each([
+    ['vue:/CustomerPermissionView', 'DE0B8B98FFDB7BDBA03356A7D79115C1'],
+    ['vue:/CustomerTransferView', 'B0F3B7A9FC819CB8ACAEFE2F7D3D54AC'],
+    ['vue:/AttendanceView', 'D0F50B4D8FC7F7AA7CF460D729809123'],
+  ])('accepts the saved CRM legacy target %s for the exact delivered scope', (target, scene) => {
+    const project = '9D23288E069FF46DFEDC74A96AE24986'
+    const saved = {rowid: scene, SysId: project, conid: scene, conType: 'Navitem', IsShowAtNav: 1, NavigationUrl: target}
+    const verifySaved = (entry: BlueprintVerifyNode, resources = [target]) => verifyBlueprintNodeTree({rootNodeId: scene, nodes: [entry],
+      deliveryResources: resources, targetPattern, matchesLegacyTarget: ({row, hidden}) => matchesLegacyVueTarget({target: row['NavigationUrl'],
+        nodeId: row['rowid'], projectId: hidden.includes('SysId') ? undefined : row['SysId'], scenarioId: row['conid']})})
+    expect(verifySaved(node(saved)).ok).toBe(true)
+    expect(verifySaved(node(saved), []).issues[0]?.code).toBe('TARGET_NOT_IN_DELIVERY')
+    expect(verifySaved(node({...saved, SysId: 'other'})).issues[0]?.code).toBe('TARGET_INVALID')
+    expect(verifySaved(node({...saved, conid: 'other'})).issues[0]?.code).toBe('TARGET_INVALID')
+    expect(verifySaved(node(saved, ['SysId'])).issues[0]?.code).toBe('TARGET_INVALID')
+    expect(targetPattern.test(target)).toBe(false)
+  })
+
   it('passes a module directory without data space or vue address', () => {
     expect(verify('mod', [node({rowid: 'mod'})], ['vue:/orders'])).toMatchObject({ok: true, visitedNodeIds: ['mod'], issues: []})
   })

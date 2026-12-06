@@ -1116,7 +1116,7 @@ describe('enterprise default application business landing', () => {
     const {router, dynamic, mountedRuntime, loadScenario, reportRecovery} = await openConfigLogin({resolvePageNavigationReceipt:lookup})
     const wrapper = mount(RouterView, {global:{plugins:[router]}})
     try {
-      await replaceEnterpriseDefaultApplication(router, 'APP-B')
+      await replaceEnterpriseDefaultApplication(router, 'APP-B', () => undefined)
       expect(router.currentRoute.value.fullPath).toBe('/apps/APP-B/__page/SECOND?scenarioId=SCENE')
       const runtime = dynamic.getPageRuntime(router.currentRoute.value)
       expect(runtime?.isLoaded).toBe(true)
@@ -1139,7 +1139,7 @@ describe('enterprise default application business landing', () => {
     const {router, dynamic, loadScenario, reportRecovery} = await openConfigLogin({resolvePageNavigationReceipt:lookup,
       ...(failure === 'assembly' ? {loadScenario:async () => {throw new Error('目标场景无法装配')}} : {}),
     })
-    await replaceEnterpriseDefaultApplication(router, 'APP-B')
+    await replaceEnterpriseDefaultApplication(router, 'APP-B', () => undefined)
     const reason = {manifest:'发布清单不可读',assembly:'目标场景无法装配',binding:'页面绑定的视图不存在'}[failure]
     expect(router.currentRoute.value.fullPath).toBe('/apps/homepage/app-list')
     expect(reportRecovery).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({message:expect.stringContaining(reason)}))
@@ -1165,7 +1165,7 @@ describe('enterprise default application business landing', () => {
     })
     const wrapper = mount(RouterView, {global:{plugins:[router]}})
     try {
-      await replaceEnterpriseDefaultApplication(router, 'APP-B')
+      await replaceEnterpriseDefaultApplication(router, 'APP-B', () => undefined)
       expect(router.currentRoute.value.fullPath).toBe('/apps/APP-B/__page/SECOND?scenarioId=SCENE')
       const active = dynamic.getPageRuntime(router.currentRoute.value)
       await vi.waitFor(() => expect(mountedRuntime).toHaveBeenCalledExactlyOnceWith(active))
@@ -1181,7 +1181,7 @@ describe('enterprise default application business landing', () => {
     const lookup = vi.fn<NonNullable<TestPageRuntimeOptions['resolvePageNavigationReceipt']>>(async ({pageId}) => readyReceipt(pageId))
     const {router, dynamic, loadScenario, reportRecovery} = await openConfigLogin({resolvePageNavigationReceipt:lookup})
     router.beforeResolve(to => to.path.endsWith('/FIRST') ? false : undefined)
-    const failure = await replaceEnterpriseDefaultApplication(router, 'APP-B')
+    const failure = await replaceEnterpriseDefaultApplication(router, 'APP-B', () => undefined)
     expect(isNavigationFailure(failure, NavigationFailureType.aborted)).toBe(true)
     expect(router.currentRoute.value.path).toBe('/apps/homepage/app-list')
     expect(testState.principal?.applicationId).toBeNull()
@@ -1202,7 +1202,7 @@ describe('enterprise default application business landing', () => {
     router.beforeEach(to => {
       if (to.path.endsWith('/FIRST')) publicationCurrent = false
     })
-    await replaceEnterpriseDefaultApplication(router, 'APP-B')
+    await replaceEnterpriseDefaultApplication(router, 'APP-B', () => undefined)
     expect(router.currentRoute.value.fullPath).toBe('/apps/homepage/app-list')
     expect(reportRecovery).toHaveBeenCalledExactlyOnceWith(expired)
     expect((await loadScenario.mock.results[0]?.value)?.destroyed).toBe(true)
@@ -1215,7 +1215,7 @@ describe('enterprise default application business landing', () => {
     const {router, dynamic, reportRecovery} = await openConfigLogin({resolvePageNavigationReceipt:lookup,
       loadScenario:async () => {started.resolve(); await held.promise; throw new Error('旧场景失败')},
     })
-    const automatic = replaceEnterpriseDefaultApplication(router, 'APP-B')
+    const automatic = replaceEnterpriseDefaultApplication(router, 'APP-B', () => undefined)
     try {
       await started.promise
       await router.push('/apps/APP-B/__page/FIRST?scenarioId=SCENE&manual=1')
@@ -1231,7 +1231,7 @@ describe('enterprise default application business landing', () => {
     const path = `/dashboard?view=business&${SYSTEM_PAGE_NAVIGATION_ID_QUERY}=dashboard#top`
     const read = vi.fn((tree: RuntimeNavigation) => tree.projectId === project ? [{nodeId:'dashboard', path}] : [])
     setReadBusinessHomeCandidates(read)
-    await replaceEnterpriseDefaultApplication(router, project)
+    await replaceEnterpriseDefaultApplication(router, project, () => undefined)
     expect(read).toHaveBeenCalledExactlyOnceWith(dynamic.getApplicationNavTree())
     expect(router.currentRoute.value.fullPath).toBe(`/apps/${project}${path}`)
     expect(reportRecovery).not.toHaveBeenCalled()
@@ -1263,7 +1263,7 @@ describe('enterprise default application business landing', () => {
     const businessHomes = vi.fn(() => [{nodeId: 'dashboard', path: `/dashboard?${SYSTEM_PAGE_NAVIGATION_ID_QUERY}=dashboard`}])
     setReadBusinessHomeCandidates(businessHomes)
 
-    await replaceEnterpriseDefaultApplication(router, 'APP-B')
+    await replaceEnterpriseDefaultApplication(router, 'APP-B', () => undefined)
 
     expect(directoryApplication).toHaveBeenCalledExactlyOnceWith('APP-B', expect.any(Function))
     expect(router.currentRoute.value.fullPath).toBe('/apps/homepage/app-list')
@@ -1272,6 +1272,69 @@ describe('enterprise default application business landing', () => {
     expect(api.application.get()).toBeNull()
     expect(businessHomes).not.toHaveBeenCalled()
     expect(reportRecovery).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({message}))
+  })
+
+  it.each(['默认项目已变更', '原企业查询未返回配置字段'])('restores catalog before default activation when source recheck reports %s', async message => {
+    const {router, dynamic, reportRecovery, setReadBusinessHomeCandidates} = await openLogin()
+    const readApplicationById = vi.fn(async (id: string) => ({id, name: '目标项目', appType: '4'}))
+    const readNavigationRootId = vi.fn(async (id: string) => id)
+    const api = new LowcodeApi({http: new ScopeHttpClient(), sessionStorage: new ScopeStorage(), readApplicationById, readNavigationRootId})
+    rememberSession(api)
+    testState.principal = {enterpriseName: 'acme', applicationId: null}
+    testState.activation = async (id, signal, beforeCommit) => {
+      const receipt = await api.platform.activateApplication(id, signal, beforeCommit)
+      testState.principal = {enterpriseName: 'acme', applicationId: id}
+      return receipt
+    }
+    const saveApplication = vi.spyOn(api.application, 'save')
+    const businessHomes = vi.fn(() => [{nodeId: 'dashboard', path: '/dashboard'}])
+    setReadBusinessHomeCandidates(businessHomes)
+    const verifyDefault = vi.fn(async () => {
+      expect(readNavigationRootId).toHaveBeenCalledOnce()
+      throw Error(message)
+    })
+
+    await replaceEnterpriseDefaultApplication(router, 'APP-B', verifyDefault)
+
+    expect(saveApplication).not.toHaveBeenCalled()
+    expect(verifyDefault).toHaveBeenCalledOnce()
+    expect(businessHomes).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.fullPath).toBe('/apps/homepage/app-list')
+    expect(dynamic.getApplicationNavTree()?.projectId).toBe('homepage')
+    expect(reportRecovery).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({message}))
+  })
+
+  it('keeps a manual destination when the original enterprise recheck returns late', async () => {
+    const {router, reportRecovery} = await openLogin()
+    const api = new LowcodeApi({
+      http: new ScopeHttpClient(), sessionStorage: new ScopeStorage(),
+      readApplicationById: async id => ({id, appType: '4', name: id}),
+      readNavigationRootId: async id => id,
+    })
+    rememberSession(api)
+    testState.principal = {enterpriseName: 'acme', applicationId: null}
+    testState.activation = async (id, signal, beforeCommit) => {
+      const receipt = await api.platform.activateApplication(id, signal, beforeCommit)
+      testState.principal = {enterpriseName: 'acme', applicationId: id}
+      return receipt
+    }
+    const save = vi.spyOn(api.application, 'save')
+    const started = deferred<void>(), readback = deferred<void>()
+    const automatic = replaceEnterpriseDefaultApplication(router, 'APP-B', () => {
+      started.resolve()
+      return readback.promise
+    })
+    try {
+      await started.promise
+      expect(save).not.toHaveBeenCalled()
+      await router.push('/apps/APP-A/dashboard')
+    } finally {
+      readback.resolve()
+    }
+    await automatic
+    expect(router.currentRoute.value.path).toBe('/apps/APP-A/dashboard')
+    expect(save.mock.calls.map(([entry]) => entry.application.id)).toEqual(['APP-A'])
+    expect(reportRecovery).not.toHaveBeenCalled()
   })
 
   it('opens a formally authorized business node from an explicit request and keeps the previous history entry', async () => {
@@ -1349,7 +1412,7 @@ describe('enterprise default application business landing', () => {
 
   it.each(['APP-A','APP-B'])('returns to the directory when %s has only a manual landing and keeps manual entry working', async project => {
     const {router, reportRecovery} = await openLogin()
-    await replaceEnterpriseDefaultApplication(router, project)
+    await replaceEnterpriseDefaultApplication(router, project, () => undefined)
     expect(router.currentRoute.value.fullPath).toBe('/apps/homepage/app-list')
     expect(testState.principal?.applicationId).toBeNull()
     expect(reportRecovery).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
@@ -1376,7 +1439,7 @@ describe('enterprise default application business landing', () => {
       return original(project, signal, beforeCommit)
     }
     const capture = captureEnterpriseLandingNavigation(router)
-    const automatic = replaceEnterpriseDefaultApplication(router, 'APP-B')
+    const automatic = replaceEnterpriseDefaultApplication(router, 'APP-B', () => undefined)
     try {
       await started.promise
       expect(capture()).toBe(true)
@@ -1398,7 +1461,7 @@ describe('enterprise default application business landing', () => {
       if (!project) throw error
       return navigationFor(project)
     })
-    await expect(replaceEnterpriseDefaultApplication(router,'APP-B')).rejects.toMatchObject({
+    await expect(replaceEnterpriseDefaultApplication(router, 'APP-B', () => undefined)).rejects.toMatchObject({
       errors:[expect.objectContaining({message:expect.stringContaining('业务首页')}),error],
     })
     expect(enterLowcodeApplicationCatalog).toHaveBeenCalledOnce()

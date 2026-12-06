@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**D／第 01、02 包 · 提交默认项目会话前复核原企业配置。** 登录保留原企业 DataView，到正式目录和导航根返回后再次按原企业键读取默认项目。变更、清除或回读失败时，按原导航恢复应用目录。异步核验晚于新导航时，原选择不能提交。 [本批验收](../artifacts/.responsibility-layout-implementation/d-default-tuple-before-activation-release/stage-log.md)
+
 **C／第 02、20 包 · 跨项目蓝图引用复用正式节点视图。** 引用目录按目标项目参数读取 savedProjectNodes，工作区仍持原认证执行域。查询完整才投影可读节点，保留隐藏伴随页，失效回包丢弃。原生入口、配置页和引用共用正式蓝图模型装配，场景加载职责移出运行宿主。 [本批验收](../artifacts/.responsibility-layout-implementation/c-blueprint-reference-saved-view-release/stage-log.md)
 
 **F／第 02、20 包 · 发布页和原生工作 Plan 按同一蓝图视图读取原节点。** 配置页首读和装配后回读、原生入口的工作 Plan 前置核验共用目录场景的 savedProjectNode。项目、节点、唯一结果和所需字段以同次正式查询为准。原生入口只查目标节点，维护节点停止后续授权及 Plan 读取。 [本批验收](../artifacts/.responsibility-layout-implementation/f-exact-blueprint-view-release/stage-log.md)

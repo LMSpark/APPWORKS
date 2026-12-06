@@ -67,14 +67,25 @@ const dataSet = vi.hoisted(() => ({
 const ui = vi.hoisted(() => ({
   showMessage: (message: string, type: 'info' | 'warning' = 'info') => state.messages.push(`${type}:${message}`),
 }))
-const navigationState = vi.hoisted(() => ({revision:0}))
+const navigationState = vi.hoisted((): {revision: number; beforeVerify: (() => void) | undefined; verifyFailure: string} =>
+  ({revision: 0, beforeVerify: undefined, verifyFailure: ''}))
 vi.mock('@/services/application-entry/application-navigation-guard', () => ({
   captureEnterpriseLandingNavigation: () => {
     const revision = navigationState.revision
     return () => navigationState.revision === revision
   },
-  replaceEnterpriseDefaultApplication: (router: Pick<import('vue-router').Router, 'replace'>, projectId: string) =>
-    router.replace(`/apps/${projectId}`),
+  replaceEnterpriseDefaultApplication: async (
+    router: Pick<import('vue-router').Router, 'replace'>, projectId: string, verify: () => Promise<void>,
+  ) => {
+    navigationState.beforeVerify?.()
+    try {
+      await verify()
+    } catch (cause) {
+      navigationState.verifyFailure = cause instanceof Error ? cause.message : String(cause)
+      return router.replace('/apps/homepage/app-list')
+    }
+    return router.replace(['/apps', projectId].join('/'))
+  },
 }))
 vi.mock('@spark-appworks/spark-app', () => ({
   getDynamicRouter: () => ({getApplicationNavTree: () => ({projectId: state.currentProjectId})}),
@@ -132,6 +143,8 @@ beforeEach(() => {
     authenticationVersion: 0, countReported: true,
     write: 'allowed', refresh: {success: true, refreshStatus: 'read'}, saveError: null, unconfirmed: false, destroyed: 0, messages: [], pending: null})
   view.queryContext = {}
+  navigationState.beforeVerify = undefined
+  navigationState.verifyFailure = ''
   vi.clearAllMocks()
 })
 
@@ -332,6 +345,27 @@ describe('EnterpriseDefaultApplication', () => {
     config.destroy()
   })
 })
+
+it.each(['same','changed','removed','missing field'] as const)(
+  'reuses the original enterprise row at application selection when the default is %s', async condition => {
+    state.config['defaultApplicationId'] = 'APP-A'
+    navigationState.beforeVerify = () => {
+      expect(state.destroyed).toBe(0)
+      if (condition === 'changed') state.config['defaultApplicationId'] = 'APP-OTHER'
+      if (condition === 'removed') delete state.config['defaultApplicationId']
+      if (condition === 'missing field') state.rows = [{rowid: 'ENT-1'}]
+    }
+    const {router} = await land()
+    expect(view.requestRefresh).toHaveBeenCalledTimes(2)
+    expect(view.queryContext).toMatchObject({enterpriseId: 'ENT-1'})
+    expect(state.destroyed).toBe(1)
+    expect(dataSet.saveRecord).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.path).toBe(condition === 'same' ? '/apps/APP-A/home' : catalogPath)
+    expect(navigationState.verifyFailure).toBe(
+      condition === 'same' ? '' : condition === 'missing field' ? '原企业查询未返回配置字段' : '企业默认项目已变更，已进入应用列表',
+    )
+  },
+)
 
 it('ignores a late enterprise default application after the user leaves the login route', async () => {
   state.config['defaultApplicationId'] = 'APP-A'

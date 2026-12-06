@@ -27,7 +27,7 @@ export type LowcodeLoginCredentials = Readonly<{
 /** 验证码业务场景；本门面仅支持注册子集（全集见 contracts SendCodeScene）。 */
 export type LowcodeVerificationScene = Extract<SendCodeScene, 'REGISTER' | 'REGISTER_ENT'>
 
-type ApplicationActivationCheck = (application: Pick<LowcodeApplication, 'id' | 'appType'>) => void
+type ApplicationActivationCheck = (application: Pick<LowcodeApplication, 'id' | 'appType'>) => void | Promise<void>
 
 /** 发送验证码请求；wire 字段 ent、type、account、scene。 */
 export type LowcodeVerificationRequest = Readonly<{
@@ -505,7 +505,7 @@ export class LowcodePlatformApi {
 
   /**
    * 拉取目录、解析唯一应用并提交应用+导航根；receipt用于await恢复后的同步复核。
-   * @param beforeCommit 保存应用会话前核对本次正式目录的项目身份及可读状态，并同步复核宿主条件；抛错则不保存。
+   * @param beforeCommit 保存应用会话前核对本次正式目录的项目及状态，可等待宿主来源回读。完成后重核原选择；失败即停止保存。
    */
   public async activateApplication(applicationId: string, signal?: AbortSignal, beforeCommit?: ApplicationActivationCheck): Promise<LowcodeApplicationActivation> {
     const fence = this.beginApplicationSelection(signal)
@@ -630,7 +630,8 @@ export class LowcodePlatformApi {
       throw error
     }
     this.assertApplicationSelectionCurrent(fence)
-    beforeCommit?.(Object.freeze({id: selectedApplication.id, ...(appType === undefined ? {} : {appType})}))
+    const verified = beforeCommit?.(Object.freeze({id: selectedApplication.id, ...(appType === undefined ? {} : {appType})}))
+    if (verified !== undefined) await verified
     this.assertApplicationSelectionCurrent(fence)
     this.application.save({ application: selectedApplication, navigationRootId })
     const currentReceipt = this.createApplicationSelectionReceipt(fence, {

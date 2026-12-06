@@ -616,7 +616,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T11:09:20.715Z",
+  "generatedAt": "2026-12-06T17:45:18.982Z",
   "models": {
     "LowcodeLoginCredentials": {
       "name": "LowcodeLoginCredentials",
@@ -673,7 +673,7 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "(application: Pick<LowcodeApplication, 'id' | 'appType'>) => void",
+        "declarationTypeText": "(application: Pick<LowcodeApplication, 'id' | 'appType'>) => void | Promise<void>",
         "members": {}
       }
     },
@@ -1473,7 +1473,7 @@
             },
             {
               "name": "activateApplication",
-              "jsdoc": "拉取目录、解析唯一应用并提交应用+导航根；receipt用于await恢复后的同步复核。\n@param beforeCommit 保存应用会话前核对本次正式目录的项目身份及可读状态，并同步复核宿主条件；抛错则不保存。",
+              "jsdoc": "拉取目录、解析唯一应用并提交应用+导航根；receipt用于await恢复后的同步复核。\n@param beforeCommit 保存应用会话前核对本次正式目录的项目及状态，可等待宿主来源回读。完成后重核原选择；失败即停止保存。",
               "parameters": [
                 {
                   "name": "applicationId",

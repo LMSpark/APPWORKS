@@ -1,5 +1,5 @@
 {
-  "gapCount": 11655,
+  "gapCount": 11656,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -91389,12 +91389,23 @@
     },
     {
       "kind": "model",
+      "className": "VerifyConfiguredDefault",
+      "reason": "missing-jsdoc",
+      "chainBreak": "VerifyConfiguredDefault 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/application-entry/application-navigation-guard.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/application-entry/application-navigation-guard.ts",
+      "declarationLine": 22,
+      "sourceFile": "src/services/application-entry/application-navigation-guard.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "model",
       "className": "ApplicationNavigationGuard",
       "reason": "missing-jsdoc",
       "chainBreak": "ApplicationNavigationGuard 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/services/application-entry/application-navigation-guard.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/application-entry/application-navigation-guard.ts",
-      "declarationLine": 28,
+      "declarationLine": 29,
       "sourceFile": "src/services/application-entry/application-navigation-guard.ts",
       "declarationKind": "class"
     },
@@ -91406,7 +91417,7 @@
       "chainBreak": "ApplicationNavigationGuard.constructor 的构造语义链断开：构造签名没有 JSDoc。",
       "fixHint": "在 src/services/application-entry/application-navigation-guard.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/application-entry/application-navigation-guard.ts",
-      "declarationLine": 42,
+      "declarationLine": 43,
       "sourceFile": "src/services/application-entry/application-navigation-guard.ts",
       "declarationKind": "class"
     },
@@ -91418,7 +91429,7 @@
       "chainBreak": "ApplicationNavigationGuard.captureSubmission 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/services/application-entry/application-navigation-guard.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/application-entry/application-navigation-guard.ts",
-      "declarationLine": 52,
+      "declarationLine": 53,
       "sourceFile": "src/services/application-entry/application-navigation-guard.ts",
       "declarationKind": "class"
     },
@@ -91430,7 +91441,7 @@
       "chainBreak": "ApplicationNavigationGuard.navigateBusinessHome 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/services/application-entry/application-navigation-guard.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/application-entry/application-navigation-guard.ts",
-      "declarationLine": 56,
+      "declarationLine": 57,
       "sourceFile": "src/services/application-entry/application-navigation-guard.ts",
       "declarationKind": "class"
     },
@@ -91442,7 +91453,7 @@
       "chainBreak": "ApplicationNavigationGuard.resolve 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/services/application-entry/application-navigation-guard.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/application-entry/application-navigation-guard.ts",
-      "declarationLine": 65,
+      "declarationLine": 70,
       "sourceFile": "src/services/application-entry/application-navigation-guard.ts",
       "declarationKind": "class"
     },
@@ -92471,7 +92482,7 @@
       "chainBreak": "EnterpriseDefaultApplication.destroy 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/services/tenant/enterprise-landing.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/services/tenant/enterprise-landing.ts",
-      "declarationLine": 45,
+      "declarationLine": 47,
       "sourceFile": "src/services/tenant/enterprise-landing.ts",
       "declarationKind": "class"
     },

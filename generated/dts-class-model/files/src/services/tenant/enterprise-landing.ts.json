@@ -93,6 +93,19 @@
           "type": "object",
           "title": "Promise<EnterpriseDefaultApplication>"
         },
+        "method.confirmLandingTarget.params": {
+          "type": "object",
+          "properties": {
+            "applicationId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.confirmLandingTarget.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
         "method.assertNotReferenced.params": {
           "type": "object",
           "properties": {
@@ -143,7 +156,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T01:44:23.099Z",
+  "generatedAt": "2026-12-06T17:45:18.984Z",
   "models": {
     "DefaultApplicationRecovery": {
       "name": "DefaultApplicationRecovery",
@@ -244,6 +257,29 @@
                     "type": "reference",
                     "name": "EnterpriseDefaultApplication",
                     "sourcePath": "src/services/tenant/enterprise-landing.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "confirmLandingTarget",
+              "jsdoc": "项目会话提交前用原企业视图确认自动落点仍是正式默认项目。",
+              "parameters": [
+                {
+                  "name": "applicationId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
                   }
                 ]
               }

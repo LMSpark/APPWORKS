@@ -34,12 +34,12 @@
 
 `ApplicationNavigationGuard.resolve` 读目标路径的执行项目。没有执行项目就改去 `/apps/{已选应用或 homepage}`。已选应用或当前导航树的 `projectId` 和目标不一致时，`chooseProject` 再登记：
 
-1. `beforeCommit` 先确认意图仍有效，并要求已开页面没有未提交修改。
-2. 目标是 `homepage` 时调用 `enterLowcodeApplicationCatalog`，否则调用 `activateLowcodeApplication`。
+1. 目标是 `homepage` 时调用 `enterLowcodeApplicationCatalog`，否则调用 `activateLowcodeApplication` 读取正式目录和导航根。
+2. `beforeCommit` 检查原导航意图、页面草稿和默认项目的目录状态。登录自动进入时，沿同一企业视图重读原行的默认项目。回读结束后，平台再次验证原意图才提交应用会话。
 3. `registerProject` 先确认页面可释放，再 `resetSystemPageInstances`、`disposePageRuntimes`，然后 `dynamic.refreshRoutes`。
 4. 失败时恢复来源项目，否则落到 `/apps/homepage/app-list`。
 
-`readLowcodeRuntimeNavigation` 不直接读授权 wire。它打开一次 `NativePageRuntimeSession`（`pageId` 为 `lowcode-runtime-navigation`），用 `BlueprintWorkspaceDataView.loadProjectRecords()` 读蓝图记录，每次等待前后都核对执行 scope。读完释放这次会话。
+`readLowcodeRuntimeNavigation` 不直接读授权 wire。它打开一次 `NativePageRuntimeSession`（`pageId` 为 `lowcode-runtime-navigation`），用正式目录场景的 `savedProjectNodes` 读已保存蓝图，每次等待前后都核对执行 scope。读完释放这次会话。
 
 若根节点是模块、导航地址为空，且其余记录都不在导航中显示，则直接返回空的业务子树，不读授权。否则按记录 id 读授权 DataView。
 

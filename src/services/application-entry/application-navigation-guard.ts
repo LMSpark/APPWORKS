@@ -51,7 +51,8 @@ type CatalogRecoveryInput = Readonly<{
   failures: [unknown, ...unknown[]]
   catalogCurrent?: (() => void) | undefined
 }>
-type ProjectSelectionIntent = Readonly<{signal?: AbortSignal; requireAvailableDefault?: boolean; assertCurrent(): void}>
+type VerifyConfiguredDefault = () => void | Promise<void>
+type ProjectSelectionIntent = Readonly<{signal?: AbortSignal; verifyConfiguredDefault?: VerifyConfiguredDefault; assertCurrent(): void}>
 
 const catalogHome = buildApplicationPath({ projectId: APPLICATION_CATALOG_PROJECT_ID }, '/app-list')
 const defaultHomeIntentQuery = '_defaultHomeIntent'
@@ -72,6 +73,7 @@ type DefaultHomeIntent = {
   submission: RouteLocationPathRaw
   authenticationIsCurrent: () => boolean
   assertSourceCurrent?: () => void
+  verifyConfiguredDefault?: VerifyConfiguredDefault
   origin?: RouteLocationNormalized
   home?: PreparedDefaultHome
   recovery?: Promise<void>
@@ -94,10 +96,12 @@ export function captureEnterpriseLandingNavigation(router: DefaultLandingRouter)
 }
 
 /** 仅登录落点可注册一次自动首页跳转，实际导航仍走已安装的项目守卫。 */
-export function replaceEnterpriseDefaultApplication(router: DefaultLandingRouter, projectId: string): ReturnType<Router['replace']> {
+export function replaceEnterpriseDefaultApplication(
+  router: DefaultLandingRouter, projectId: string, verifyConfiguredDefault: VerifyConfiguredDefault,
+): ReturnType<Router['replace']> {
   const guard = installedGuards.get(router)
   if (!guard) throw new Error('默认应用导航缺少正式路由守卫')
-  return guard.navigateBusinessHome({projectId, mode:'replace'})
+  return guard.navigateBusinessHome({projectId, mode:'replace', verifyConfiguredDefault})
 }
 
 /** 显式打开个人业务首页。来源读取证明仅在应用选择提交前使用。 */
@@ -251,8 +255,10 @@ export class ApplicationNavigationGuard {
     this.defaultHomeIntent = undefined
   }
 
-  async navigateBusinessHome(options: Readonly<{projectId: string; mode: 'push' | 'replace'; assertSourceCurrent?: () => void}>): Promise<NavigationFailure | void> {
-    const {projectId, mode, assertSourceCurrent} = options
+  async navigateBusinessHome(options: Readonly<{projectId: string} & (
+    {mode: 'push'; assertSourceCurrent: () => void} | {mode: 'replace'; verifyConfiguredDefault: VerifyConfiguredDefault}
+  )>): Promise<NavigationFailure | void> {
+    const {projectId, mode} = options
     const router = this.options.router
     const path = buildApplicationRootPath({projectId})
     const from = router.currentRoute.value
@@ -263,12 +269,12 @@ export class ApplicationNavigationGuard {
       const generation = this.externalSubmission
       await this.waitForHistoryRecovery({generation, source:from})
       if (generation !== this.externalSubmission || router.currentRoute.value !== from) return
-      assertSourceCurrent?.()
+      options.assertSourceCurrent()
     } else if (this.defaultHomeIntent !== undefined) this.cancelDefaultLanding()
     const token = crypto.randomUUID()
     const submission = {path, query:{[defaultHomeIntentQuery]:token}}
     const request: DefaultHomeIntent = {path, token, from, submission, mode,
-      ...(assertSourceCurrent ? {assertSourceCurrent} : {}),
+      ...(options.mode === 'push' ? {assertSourceCurrent: options.assertSourceCurrent} : {verifyConfiguredDefault: options.verifyConfiguredDefault}),
       authenticationIsCurrent:lowcodeApi.platform.captureAuthenticationScope()}
     this.defaultHomeIntent = request
     try {
@@ -565,10 +571,10 @@ export class ApplicationNavigationGuard {
     if (projectId === APPLICATION_CATALOG_PROJECT_ID) return enterLowcodeApplicationCatalog()
     return activateLowcodeApplication(projectId, intent.signal, application => {
       assertSelection()
-      if (intent.requireAvailableDefault) {
-        const issue = getDefaultApplicationStatusIssue(application)
-        if (issue) throw Error(issue.landing)
-      }
+      if (!intent.verifyConfiguredDefault) return
+      const issue = getDefaultApplicationStatusIssue(application)
+      if (issue) throw Error(issue.landing)
+      return intent.verifyConfiguredDefault()?.then(assertSelection)
     })
   }
 
@@ -600,7 +606,7 @@ export class ApplicationNavigationGuard {
       const assertSourceCurrent = defaultLanding?.assertSourceCurrent
       const selection: ProjectSelectionIntent = {
         signal: intent.signal,
-        requireAvailableDefault: defaultLanding?.mode === 'replace',
+        ...(defaultLanding?.verifyConfiguredDefault ? {verifyConfiguredDefault: defaultLanding.verifyConfiguredDefault} : {}),
         assertCurrent() {intent.assertCurrent(); assertSourceCurrent?.()},
       }
       const receipt = await this.chooseProject(projectId, dynamic, selection)

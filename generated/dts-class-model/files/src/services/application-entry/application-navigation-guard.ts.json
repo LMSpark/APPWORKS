@@ -185,27 +185,58 @@
           "type": "object",
           "properties": {
             "options": {
-              "type": "object",
-              "properties": {
-                "projectId": {
-                  "type": "string"
-                },
-                "mode": {
-                  "enum": [
-                    "push",
-                    "replace"
-                  ]
-                },
-                "assertSourceCurrent": {
+              "allOf": [
+                {
                   "type": "object",
-                  "title": "() => void"
+                  "properties": {
+                    "projectId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "projectId"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "const": "push"
+                        },
+                        "assertSourceCurrent": {
+                          "type": "object",
+                          "title": "() => void"
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "assertSourceCurrent"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "mode": {
+                          "const": "replace"
+                        },
+                        "verifyConfiguredDefault": {
+                          "type": "object",
+                          "title": "VerifyConfiguredDefault"
+                        }
+                      },
+                      "required": [
+                        "mode",
+                        "verifyConfiguredDefault"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
                 }
-              },
-              "required": [
-                "projectId",
-                "mode"
-              ],
-              "additionalProperties": false
+              ]
             }
           },
           "additionalProperties": false
@@ -249,7 +280,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T16:54:42.679Z",
+  "generatedAt": "2026-12-06T17:45:18.984Z",
   "models": {
     "NavigationRouter": {
       "name": "NavigationRouter",
@@ -425,6 +456,15 @@
         }
       }
     },
+    "VerifyConfiguredDefault": {
+      "name": "VerifyConfiguredDefault",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "() => void | Promise<void>",
+        "members": {}
+      }
+    },
     "ApplicationNavigationGuard": {
       "name": "ApplicationNavigationGuard",
       "jsdoc": "",
@@ -515,8 +555,26 @@
                     "name": "Readonly",
                     "typeArguments": [
                       {
-                        "type": "unknown",
-                        "name": "{\n        projectId: string;\n        mode: 'push' | 'replace';\n        assertSourceCurrent?: () => void;\n    }"
+                        "type": "intersection",
+                        "types": [
+                          {
+                            "type": "unknown",
+                            "name": "{\n        projectId: string;\n    }"
+                          },
+                          {
+                            "type": "union",
+                            "types": [
+                              {
+                                "type": "unknown",
+                                "name": "{\n        mode: 'push';\n        assertSourceCurrent: () => void;\n    }"
+                              },
+                              {
+                                "type": "unknown",
+                                "name": "{\n        mode: 'replace';\n        verifyConfiguredDefault: VerifyConfiguredDefault;\n    }"
+                              }
+                            ]
+                          }
+                        ]
                       }
                     ]
                   }

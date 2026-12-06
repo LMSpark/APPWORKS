@@ -1,5 +1,5 @@
 /**
- * @module @/platform-adapters/api:platform/resources/system/cache-page-read-adapter
+ * @module app:lowcode/resources/system/cache-management/cache-page-read-adapter
  * 职责：将缓存来源分页映射到原正式读取，并实际探测下一页。
  * 边界：不读取角色、不保存缓存值、不持有页面行数组或权限副本；只返回原查询结果。
  */

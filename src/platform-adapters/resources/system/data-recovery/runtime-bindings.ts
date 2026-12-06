@@ -3,7 +3,7 @@
  * 职责：为正式数据恢复场景的首次装配选择软删除数据的来源分页适配。
  * 边界：只核对本次配置的正式模型身份，不创建表、查询、草稿或页面owner。
  */
-import { DataRecoveryPageReadAdapter } from '@/platform-adapters/api'
+import {DataRecoveryPageReadAdapter} from './data-recovery-page-read-adapter'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/lowcode-data-space-assembler'

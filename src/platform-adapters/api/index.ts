@@ -93,9 +93,6 @@ export type {
   LowcodeSessionStoreOptions,
 } from './platform/lowcode-session-store.js'
 export {WorkflowExecutionResource} from './platform/resources/structured-config/workflow/workflow-execution-resource'
-export {CachePageReadAdapter} from './platform/resources/system/cache-page-read-adapter'
-export {DataRecoveryPageReadAdapter} from './platform/resources/system/data-recovery-page-read-adapter'
-export {CacheDeleteCommandResource} from './platform/resources/system/cache-delete-command-resource'
 export {EnterpriseInitializationResource} from './platform/resources/system/enterprise-initialization-resource'
 export {readEnterpriseAuditState} from './platform/resources/system/enterprise-audit-readback'
 export {RegisteredInterfaceCallResource} from './platform/resources/integration/registered-interface-call-resource'

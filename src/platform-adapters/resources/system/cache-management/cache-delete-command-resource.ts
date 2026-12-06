@@ -1,12 +1,12 @@
 /**
- * @module @/platform-adapters/api:platform/resources/system/cache-delete-command-resource
+ * @module app:lowcode/resources/system/cache-management/cache-delete-command-resource
  * 职责：捕获原缓存行的单键删除意图，沿原命令DataView提交和保留未知结果。
  * 边界：不改列表权限、不构造缓存主键、不重放未知命令；校验快照不是可编辑数据真源。
  */
 import {DataSetCommandAttempt,type BindCommandSubmitOptions,type DataRow,type DataView} from '@spark-appworks/spark-data'
 import type {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import {DataSpaceModelCommandNotDispatchedError} from '@spark-appworks/spark-data'
-import {LowcodeApiError} from '../../../core/lowcode-api-error'
+import {LowcodeApiError} from '@/platform-adapters/api'
 type Options=Readonly<{list:DataView;definition:DataView;runtime:Pick<DataSpaceRuntimeApi,'executeModelCommand'>;resourceId:string;assertCurrent:()=>void}>
 type Intent={key:string;row:DataRow;assertRead:()=>void;attempt:DataSetCommandAttempt}
 class CacheDeleteUnknown extends Error{}

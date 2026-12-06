@@ -1,5 +1,5 @@
 /**
- * @module @/platform-adapters/api:platform/resources/system/data-recovery-page-read-adapter
+ * @module app:lowcode/resources/system/data-recovery/data-recovery-page-read-adapter
  * 职责：将软删除数据接口的分页映射为正式来源入参pageParam，并按原回执总数判断下一页。
  * 边界：不读取角色、不改写恢复记录、不持有页面行数组或权限副本；表、库入参由级联写入本次查询上下文。
  */

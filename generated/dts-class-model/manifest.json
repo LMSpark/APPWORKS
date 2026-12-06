@@ -14615,51 +14615,6 @@
         ]
       }
     },
-    "src/platform-adapters/api/platform/resources/system/cache-delete-command-resource.ts": {
-      "file": "files/src/platform-adapters/api/platform/resources/system/cache-delete-command-resource.ts.json",
-      "module": {
-        "name": "app:platform-adapters/api/platform/resources/system/cache-delete-command-resource",
-        "sourcePath": "src/platform-adapters/api/platform/resources/system/cache-delete-command-resource.ts",
-        "sourceFile": "src/platform-adapters/api/platform/resources/system/cache-delete-command-resource.ts",
-        "packageName": "app",
-        "modulePath": "platform-adapters/api/platform/resources/system/cache-delete-command-resource",
-        "jsdoc": "@module @/platform-adapters/api:platform/resources/system/cache-delete-command-resource\n职责：捕获原缓存行的单键删除意图，沿原命令DataView提交和保留未知结果。\n边界：不改列表权限、不构造缓存主键、不重放未知命令；校验快照不是可编辑数据真源。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": [
-          "CacheDeleteCommandResource"
-        ]
-      }
-    },
-    "src/platform-adapters/api/platform/resources/system/cache-page-read-adapter.ts": {
-      "file": "files/src/platform-adapters/api/platform/resources/system/cache-page-read-adapter.ts.json",
-      "module": {
-        "name": "app:platform-adapters/api/platform/resources/system/cache-page-read-adapter",
-        "sourcePath": "src/platform-adapters/api/platform/resources/system/cache-page-read-adapter.ts",
-        "sourceFile": "src/platform-adapters/api/platform/resources/system/cache-page-read-adapter.ts",
-        "packageName": "app",
-        "modulePath": "platform-adapters/api/platform/resources/system/cache-page-read-adapter",
-        "jsdoc": "@module @/platform-adapters/api:platform/resources/system/cache-page-read-adapter\n职责：将缓存来源分页映射到原正式读取，并实际探测下一页。\n边界：不读取角色、不保存缓存值、不持有页面行数组或权限副本；只返回原查询结果。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": [
-          "CachePageReadAdapter"
-        ]
-      }
-    },
-    "src/platform-adapters/api/platform/resources/system/data-recovery-page-read-adapter.ts": {
-      "file": "files/src/platform-adapters/api/platform/resources/system/data-recovery-page-read-adapter.ts.json",
-      "module": {
-        "name": "app:platform-adapters/api/platform/resources/system/data-recovery-page-read-adapter",
-        "sourcePath": "src/platform-adapters/api/platform/resources/system/data-recovery-page-read-adapter.ts",
-        "sourceFile": "src/platform-adapters/api/platform/resources/system/data-recovery-page-read-adapter.ts",
-        "packageName": "app",
-        "modulePath": "platform-adapters/api/platform/resources/system/data-recovery-page-read-adapter",
-        "jsdoc": "@module @/platform-adapters/api:platform/resources/system/data-recovery-page-read-adapter\n职责：将软删除数据接口的分页映射为正式来源入参pageParam，并按原回执总数判断下一页。\n边界：不读取角色、不改写恢复记录、不持有页面行数组或权限副本；表、库入参由级联写入本次查询上下文。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": [
-          "DataRecoveryPageReadAdapter"
-        ]
-      }
-    },
     "src/platform-adapters/api/platform/resources/system/enterprise-audit-readback.ts": {
       "file": "files/src/platform-adapters/api/platform/resources/system/enterprise-audit-readback.ts.json",
       "module": {
@@ -18811,6 +18766,36 @@
         "symbols": []
       }
     },
+    "src/platform-adapters/resources/system/cache-management/cache-delete-command-resource.ts": {
+      "file": "files/src/platform-adapters/resources/system/cache-management/cache-delete-command-resource.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/system/cache-management/cache-delete-command-resource",
+        "sourcePath": "src/platform-adapters/resources/system/cache-management/cache-delete-command-resource.ts",
+        "sourceFile": "src/platform-adapters/resources/system/cache-management/cache-delete-command-resource.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/system/cache-management/cache-delete-command-resource",
+        "jsdoc": "@module app:lowcode/resources/system/cache-management/cache-delete-command-resource\n职责：捕获原缓存行的单键删除意图，沿原命令DataView提交和保留未知结果。\n边界：不改列表权限、不构造缓存主键、不重放未知命令；校验快照不是可编辑数据真源。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "CacheDeleteCommandResource"
+        ]
+      }
+    },
+    "src/platform-adapters/resources/system/cache-management/cache-page-read-adapter.ts": {
+      "file": "files/src/platform-adapters/resources/system/cache-management/cache-page-read-adapter.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/system/cache-management/cache-page-read-adapter",
+        "sourcePath": "src/platform-adapters/resources/system/cache-management/cache-page-read-adapter.ts",
+        "sourceFile": "src/platform-adapters/resources/system/cache-management/cache-page-read-adapter.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/system/cache-management/cache-page-read-adapter",
+        "jsdoc": "@module app:lowcode/resources/system/cache-management/cache-page-read-adapter\n职责：将缓存来源分页映射到原正式读取，并实际探测下一页。\n边界：不读取角色、不保存缓存值、不持有页面行数组或权限副本；只返回原查询结果。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "CachePageReadAdapter"
+        ]
+      }
+    },
     "src/platform-adapters/resources/system/cache-management/runtime-bindings.ts": {
       "file": "files/src/platform-adapters/resources/system/cache-management/runtime-bindings.ts.json",
       "module": {
@@ -18822,6 +18807,21 @@
         "jsdoc": "@module app:lowcode/resources/system/cache-management/runtime-bindings\n职责：为正式缓存场景的首次装配选择来源分页适配与原生命令绑定。\n边界：只解析本次配置和同一DataSet视图，不创建表、查询、草稿或页面owner。",
         "jsdocSource": "leading-jsdoc",
         "symbols": []
+      }
+    },
+    "src/platform-adapters/resources/system/data-recovery/data-recovery-page-read-adapter.ts": {
+      "file": "files/src/platform-adapters/resources/system/data-recovery/data-recovery-page-read-adapter.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/system/data-recovery/data-recovery-page-read-adapter",
+        "sourcePath": "src/platform-adapters/resources/system/data-recovery/data-recovery-page-read-adapter.ts",
+        "sourceFile": "src/platform-adapters/resources/system/data-recovery/data-recovery-page-read-adapter.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/system/data-recovery/data-recovery-page-read-adapter",
+        "jsdoc": "@module app:lowcode/resources/system/data-recovery/data-recovery-page-read-adapter\n职责：将软删除数据接口的分页映射为正式来源入参pageParam，并按原回执总数判断下一页。\n边界：不读取角色、不改写恢复记录、不持有页面行数组或权限副本；表、库入参由级联写入本次查询上下文。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "DataRecoveryPageReadAdapter"
+        ]
       }
     },
     "src/platform-adapters/resources/system/data-recovery/runtime-bindings.ts": {
@@ -29053,8 +29053,8 @@
       "file": "files/packages/spark-component/src/page/actions/button-templates.ts.json"
     },
     "CacheDeleteCommandResource": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/system/cache-delete-command-resource.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/system/cache-delete-command-resource.ts.json"
+      "sourcePath": "src/platform-adapters/resources/system/cache-management/cache-delete-command-resource.ts",
+      "file": "files/src/platform-adapters/resources/system/cache-management/cache-delete-command-resource.ts.json"
     },
     "CacheEntry": {
       "sourcePath": "packages/spark-utils/src/http/types.ts",
@@ -29065,8 +29065,8 @@
       "file": "files/packages/spark-utils/src/http/types.ts.json"
     },
     "CachePageReadAdapter": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/system/cache-page-read-adapter.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/system/cache-page-read-adapter.ts.json"
+      "sourcePath": "src/platform-adapters/resources/system/cache-management/cache-page-read-adapter.ts",
+      "file": "files/src/platform-adapters/resources/system/cache-management/cache-page-read-adapter.ts.json"
     },
     "CanAutoSubmitAfterInput": {
       "sourcePath": "backend-api-contracts/common.ts",
@@ -30073,8 +30073,8 @@
       "file": "files/packages/spark-data/src/types/foundation.ts.json"
     },
     "DataRecoveryPageReadAdapter": {
-      "sourcePath": "src/platform-adapters/api/platform/resources/system/data-recovery-page-read-adapter.ts",
-      "file": "files/src/platform-adapters/api/platform/resources/system/data-recovery-page-read-adapter.ts.json"
+      "sourcePath": "src/platform-adapters/resources/system/data-recovery/data-recovery-page-read-adapter.ts",
+      "file": "files/src/platform-adapters/resources/system/data-recovery/data-recovery-page-read-adapter.ts.json"
     },
     "DataRecoverySession": {
       "sourcePath": "src/views/features/system/data-recovery/ui/data-recovery-session.ts",

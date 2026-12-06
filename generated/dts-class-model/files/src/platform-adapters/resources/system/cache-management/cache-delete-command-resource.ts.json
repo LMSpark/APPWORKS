@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 3,
   "module": {
-    "name": "app:platform-adapters/api/platform/resources/system/cache-delete-command-resource",
-    "sourcePath": "src/platform-adapters/api/platform/resources/system/cache-delete-command-resource.ts",
-    "sourceFile": "src/platform-adapters/api/platform/resources/system/cache-delete-command-resource.ts",
+    "name": "app:platform-adapters/resources/system/cache-management/cache-delete-command-resource",
+    "sourcePath": "src/platform-adapters/resources/system/cache-management/cache-delete-command-resource.ts",
+    "sourceFile": "src/platform-adapters/resources/system/cache-management/cache-delete-command-resource.ts",
     "packageName": "app",
-    "modulePath": "platform-adapters/api/platform/resources/system/cache-delete-command-resource",
-    "jsdoc": "@module @/platform-adapters/api:platform/resources/system/cache-delete-command-resource\n职责：捕获原缓存行的单键删除意图，沿原命令DataView提交和保留未知结果。\n边界：不改列表权限、不构造缓存主键、不重放未知命令；校验快照不是可编辑数据真源。",
+    "modulePath": "platform-adapters/resources/system/cache-management/cache-delete-command-resource",
+    "jsdoc": "@module app:lowcode/resources/system/cache-management/cache-delete-command-resource\n职责：捕获原缓存行的单键删除意图，沿原命令DataView提交和保留未知结果。\n边界：不改列表权限、不构造缓存主键、不重放未知命令；校验快照不是可编辑数据真源。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "CacheDeleteCommandResource"
@@ -20,10 +20,10 @@
       "title": "Options",
       "properties": {
         "list": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "definition": {
-          "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
         },
         "runtime": {
           "type": "object",
@@ -70,18 +70,18 @@
           "type": "object",
           "properties": {
             "command": {
-              "$ref": "../../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+              "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
             }
           },
           "additionalProperties": false
         },
         "method.binding.return": {
-          "$ref": "../../../../../../packages/spark-data/src/data-set-command/data-set-command-view.ts.json#/$defs/BindCommandSubmitOptions"
+          "$ref": "../../../../../packages/spark-data/src/data-set-command/data-set-command-view.ts.json#/$defs/BindCommandSubmitOptions"
         }
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-06T13:35:48.288Z",
   "models": {
     "Options": {
       "name": "Options",
@@ -145,7 +145,7 @@
               "type": {
                 "type": "reference",
                 "name": "Options",
-                "sourcePath": "src/platform-adapters/api/platform/resources/system/cache-delete-command-resource.ts"
+                "sourcePath": "src/platform-adapters/resources/system/cache-management/cache-delete-command-resource.ts"
               }
             }
           ]

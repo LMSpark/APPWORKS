@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**F／第 18 包 · 运维资源目录。** 缓存分页和单键命令由缓存资源管理，软删除来源分页由数据恢复资源管理。缓存的下一页探测、原行权限和未知命令保留原流程。数据恢复继续以来源回执的总数及库表绑定读取，不从分页缺行推断恢复结果。平台 API 出口归还三项资源，正式导航和场景登记保持原接入。 [本批验收](../artifacts/.responsibility-layout-implementation/f-system-operations-resource-placement-release/stage-log.md)
+
 **F · 数据编码初始化归回资源目录。** 组合投影、顺序值校验及初始化视图归属编码资源，与已有初始化工作区共用正式数据链。初始化弹窗继续按现有规则、节点与原分配记录查询和回读。平台适配保留原组合读取接口。编码示例和 Excel 领码维持各自执行链。 [本批验收](../artifacts/.responsibility-layout-implementation/f-data-code-initialization-placement-release/stage-log.md)
 
 **F · 字典工作区归回资源目录。** 字段校验、方案和数据工作区及只读字典候选绑定集中在字典资源目录。方案设计、数据维护、Excel、数据库字段类型和流程选项使用同一资源能力，各自按当前执行域查询。定向 249 项、下游 234 项通过。领码科技从元数据管理的正式入口以隔离样本验证方案、原键条目与独立重开。实服业务数据零读写。已推送并核对远端 d56720d5。 [本批验收](../artifacts/.responsibility-layout-implementation/f-dictionary-resource-placement-release/stage-log.md)

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import {afterEach,expect,it} from 'vitest'
-import * as Api from '@/platform-adapters/api'
+import type {DataSpaceDesignApi} from '@/platform-adapters/api'
+import {CachePageReadAdapter} from '@/platform-adapters/resources/system/cache-management/cache-page-read-adapter'
 import {DataSpaceRuntimeApi,DataSet} from '@spark-appworks/spark-data'
 import {HttpClientBase,isRecord,type HttpResponse,type RequestConfig} from '@spark-appworks/spark-utils'
 const sets:DataSet[]=[]
@@ -21,8 +22,8 @@ class CacheHttp extends HttpClientBase{
 function fixture(){
  const ds=DataSet.fromJson({scenarioId:'SPACE',tables:{Cache:{modelBinding:{modelId:'CACHE',modelName:'CacheInfo'},columns:[{name:'cacheKey',type:'string'},{name:'cacheValue',type:'string'}],views:{default:{pageSize:2,autoLoad:false,queryContext:{prefix:'USER_INFO'},queryConfig:{pagination:'paged',cacheType:'none'}}}}}});sets.push(ds)
  const view=ds.getView('Cache')!,http=new CacheHttp(),runtime=new DataSpaceRuntimeApi({http,readScope:()=>({token:'scope',headers:{'X-AppId':'APP'}})})
- const model:Awaited<ReturnType<Api.DataSpaceDesignApi['readModel']>>={id:'CACHE',metaName:'CacheInfo',name:'CacheInfo',sourceName:'GetCache',sourceId:'PROVIDER',sourceType:'接口',primaryKey:'',businessMain:false,raw:{},sourceInputBindings:['prefix','page','size'].map(name=>({id:name,name})),fields:['cacheKey','cacheValue'].map(name=>({id:name,modelId:'CACHE',name,canonicalName:name,type:'varchar',primaryKey:false,description:name,output:true,computed:false,order:0,orderType:'',raw:{}}))}
- runtime.bindModelView(view,model,{adapter:new Api.CachePageReadAdapter({scenarioId:'SPACE',modelId:'CACHE',modelName:'CacheInfo'})})
+ const model:Awaited<ReturnType<DataSpaceDesignApi['readModel']>>={id:'CACHE',metaName:'CacheInfo',name:'CacheInfo',sourceName:'GetCache',sourceId:'PROVIDER',sourceType:'接口',primaryKey:'',businessMain:false,raw:{},sourceInputBindings:['prefix','page','size'].map(name=>({id:name,name})),fields:['cacheKey','cacheValue'].map(name=>({id:name,modelId:'CACHE',name,canonicalName:name,type:'varchar',primaryKey:false,description:name,output:true,computed:false,order:0,orderType:'',raw:{}}))}
+ runtime.bindModelView(view,model,{adapter:new CachePageReadAdapter({scenarioId:'SPACE',modelId:'CACHE',modelName:'CacheInfo'})})
  return{view,http}
 }
 it('maps native pages to source input and confirms lookahead without ingesting probe rows or forging total',async()=>{

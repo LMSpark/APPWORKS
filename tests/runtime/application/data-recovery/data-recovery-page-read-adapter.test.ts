@@ -1,6 +1,7 @@
 // @vitest-environment node
 import {afterEach,expect,it} from 'vitest'
-import * as Api from '@/platform-adapters/api'
+import type {DataSpaceDesignApi} from '@/platform-adapters/api'
+import {DataRecoveryPageReadAdapter} from '@/platform-adapters/resources/system/data-recovery/data-recovery-page-read-adapter'
 import {DataSpaceRuntimeApi,DataSet} from '@spark-appworks/spark-data'
 import {HttpClientBase,isRecord,type HttpResponse,type RequestConfig} from '@spark-appworks/spark-utils'
 const sets:DataSet[]=[]
@@ -22,10 +23,10 @@ function fixture(context:Record<string,unknown>={table:'pmp_work_item',dbname:'p
  const ds=DataSet.fromJson({scenarioId:'SPACE',tables:{Deleted:{modelBinding:{modelId:'DELETED',modelName:'获取软删除的数据'},columns:envelope.map(name=>({name,type:'string'})),
   views:{default:{pageSize:2,autoLoad:false,queryContext:context,queryConfig:{pagination:'paged',cacheType:'none',sourceInputMode:'direct'}}}}}});sets.push(ds)
  const view=ds.getView('Deleted')!,http=new RecoveryHttp(),runtime=new DataSpaceRuntimeApi({http,readScope:()=>({token:'scope',headers:{'X-AppId':'APP'}})})
- const model:Awaited<ReturnType<Api.DataSpaceDesignApi['readModel']>>={id:'DELETED',metaName:'获取软删除的数据',name:'获取软删除的数据',sourceName:'GetDeleted',sourceId:'PROVIDER',sourceType:'接口',primaryKey:'',businessMain:false,raw:{},
+ const model:Awaited<ReturnType<DataSpaceDesignApi['readModel']>>={id:'DELETED',metaName:'获取软删除的数据',name:'获取软删除的数据',sourceName:'GetDeleted',sourceId:'PROVIDER',sourceType:'接口',primaryKey:'',businessMain:false,raw:{},
   sourceInputBindings:['table','dbname','dbid','pageParam'].map(name=>({id:name,name})),
   fields:envelope.map(name=>({id:name,modelId:'DELETED',name,canonicalName:name,type:'varchar',primaryKey:false,description:name,output:true,computed:false,order:0,orderType:'',raw:{}}))}
- runtime.bindModelView(view,model,{adapter:new Api.DataRecoveryPageReadAdapter({scenarioId:'SPACE',modelId:'DELETED',modelName:'获取软删除的数据'})})
+ runtime.bindModelView(view,model,{adapter:new DataRecoveryPageReadAdapter({scenarioId:'SPACE',modelId:'DELETED',modelName:'获取软删除的数据'})})
  return{view,http}
 }
 it('maps native pages to the pageParam source input and keeps dynamic table fields of the envelope result',async()=>{

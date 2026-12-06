@@ -2,22 +2,22 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 3,
   "module": {
-    "name": "app:platform-adapters/api/platform/resources/system/cache-page-read-adapter",
-    "sourcePath": "src/platform-adapters/api/platform/resources/system/cache-page-read-adapter.ts",
-    "sourceFile": "src/platform-adapters/api/platform/resources/system/cache-page-read-adapter.ts",
+    "name": "app:platform-adapters/resources/system/data-recovery/data-recovery-page-read-adapter",
+    "sourcePath": "src/platform-adapters/resources/system/data-recovery/data-recovery-page-read-adapter.ts",
+    "sourceFile": "src/platform-adapters/resources/system/data-recovery/data-recovery-page-read-adapter.ts",
     "packageName": "app",
-    "modulePath": "platform-adapters/api/platform/resources/system/cache-page-read-adapter",
-    "jsdoc": "@module @/platform-adapters/api:platform/resources/system/cache-page-read-adapter\n职责：将缓存来源分页映射到原正式读取，并实际探测下一页。\n边界：不读取角色、不保存缓存值、不持有页面行数组或权限副本；只返回原查询结果。",
+    "modulePath": "platform-adapters/resources/system/data-recovery/data-recovery-page-read-adapter",
+    "jsdoc": "@module app:lowcode/resources/system/data-recovery/data-recovery-page-read-adapter\n职责：将软删除数据接口的分页映射为正式来源入参pageParam，并按原回执总数判断下一页。\n边界：不读取角色、不改写恢复记录、不持有页面行数组或权限副本；表、库入参由级联写入本次查询上下文。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
-      "CachePageReadAdapter"
+      "DataRecoveryPageReadAdapter"
     ]
   },
   "$defs": {
-    "CachePageIdentity": {
+    "DataRecoveryPageIdentity": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
-      "title": "CachePageIdentity",
+      "title": "DataRecoveryPageIdentity",
       "properties": {
         "scenarioId": {
           "type": "string"
@@ -36,10 +36,10 @@
       ],
       "additionalProperties": false
     },
-    "CachePageReadAdapter": {
+    "DataRecoveryPageReadAdapter": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
-      "title": "CachePageReadAdapter",
+      "title": "DataRecoveryPageReadAdapter",
       "properties": {
         "kind": true
       },
@@ -49,7 +49,7 @@
           "type": "object",
           "properties": {
             "identity": {
-              "$ref": "#/$defs/CachePageIdentity"
+              "$ref": "#/$defs/DataRecoveryPageIdentity"
             }
           },
           "additionalProperties": false
@@ -68,11 +68,11 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.310Z",
+  "generatedAt": "2026-12-06T13:35:48.289Z",
   "models": {
-    "CachePageIdentity": {
-      "name": "CachePageIdentity",
-      "jsdoc": "正式场景、模型ID与查询名称共同定位一个缓存列表来源。",
+    "DataRecoveryPageIdentity": {
+      "name": "DataRecoveryPageIdentity",
+      "jsdoc": "正式场景、模型ID与查询名称共同定位一个软删除数据来源。",
       "declarationKind": "typeAlias",
       "typeAlias": {
         "declarationTypeText": "Readonly<{\n    scenarioId: string;\n    modelId: string;\n    modelName: string;\n}>",
@@ -104,20 +104,20 @@
         }
       }
     },
-    "CachePageReadAdapter": {
-      "name": "CachePageReadAdapter",
+    "DataRecoveryPageReadAdapter": {
+      "name": "DataRecoveryPageReadAdapter",
       "jsdoc": "",
       "declarationKind": "class",
       "classDecl": {
         "constructorMeta": {
-          "signatureText": "constructor(identity: CachePageIdentity)",
+          "signatureText": "constructor(identity: DataRecoveryPageIdentity)",
           "parameters": [
             {
               "name": "identity",
               "type": {
                 "type": "reference",
-                "name": "CachePageIdentity",
-                "sourcePath": "src/platform-adapters/api/platform/resources/system/cache-page-read-adapter.ts"
+                "name": "DataRecoveryPageIdentity",
+                "sourcePath": "src/platform-adapters/resources/system/data-recovery/data-recovery-page-read-adapter.ts"
               }
             }
           ]

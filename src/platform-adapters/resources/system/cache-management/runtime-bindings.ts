@@ -4,7 +4,8 @@
  * 边界：只解析本次配置和同一DataSet视图，不创建表、查询、草稿或页面owner。
  */
 import type { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
-import { CacheDeleteCommandResource, CachePageReadAdapter } from '@/platform-adapters/api'
+import {CacheDeleteCommandResource} from './cache-delete-command-resource'
+import {CachePageReadAdapter} from './cache-page-read-adapter'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/lowcode-data-space-assembler'

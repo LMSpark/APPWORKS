@@ -283,6 +283,28 @@ describe('project reference application catalog owner', () => {
     }
   })
 
+  it('stops a reference blueprint read if assigning the target changes its formal view filter', async () => {
+    saveExecutionScope('APP-CURRENT')
+    mockReferenceBlueprintMetadata()
+    const getView = DataSet.prototype.getView
+    vi.spyOn(DataSet.prototype, 'getView').mockImplementation(function (this: DataSet, tableName, viewId) {
+      const view = getView.call(this, tableName, viewId)
+      if (viewId !== 'savedProjectNodes' || !view) return view
+      const narrow = () => {
+        if (view.queryContext['projectId'] !== 'APP-TARGET' || !view.filterExpression) return
+        view.events.off('configChanged', narrow)
+        view.filterExpression = {logic: 'and', filters: [view.filterExpression, {field: 'rowid', operator: 'eq', value: 'TARGET-ROOT'}]}
+      }
+      view.events.on('configChanged', narrow)
+      return view
+    })
+    const request = vi.spyOn(lowcodeHttp, 'request').mockResolvedValue(wireReferenceRows({rows: [referenceRows[0]!]}))
+    const gateway = createLowcodeProjectGateways('APP-CURRENT')
+    await expect(gateway.projectReferences.loadProjectBlueprint('APP-TARGET')).rejects.toThrow('正式蓝图查询范围已变化')
+    expect(request).not.toHaveBeenCalled()
+    expect(lowcodeApi.application.get()?.application.id).toBe('APP-CURRENT')
+  })
+
   it.each(['missing view','missing count','wrong project'] as const)('refuses a reference blueprint with %s', async mode => {
     saveExecutionScope('APP-CURRENT')
     const config = mockReferenceBlueprintMetadata()
@@ -558,6 +580,27 @@ describe('lowcode project navigation projection', () => {
     await expect(readLowcodeRuntimeNavigation()).resolves.toMatchObject({projectId: 'APP-A'})
     expect(refreshEditing).not.toHaveBeenCalled()
     expect(fixture.reads).toEqual([{viewId: 'savedProjectNodes', projectId: 'APP-A', allPages: true}])
+  })
+
+  it('stops before the blueprint owner if a config notification replaces the navigation project', async () => {
+    saveExecutionScope('APP-A')
+    const fixture = createNavigationDataSet()
+    const view = fixture.dataSet.getView('Base_NavigationInfo', 'savedProjectNodes')
+    if (!view) throw Error('Missing formal fixture tree view')
+    const replaceProject = () => {
+      if (view.queryContext['projectId'] !== 'APP-A') return
+      view.events.off('configChanged', replaceProject)
+      view.queryContext = {projectId: 'APP-OTHER'}
+    }
+    view.events.on('configChanged', replaceProject)
+    vi.mocked(loadLowcodeRuntimeScenario).mockResolvedValue(fixture.dataSet)
+    const authorize = vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization')
+      .mockResolvedValue({items: [], contexts: []})
+
+    await expect(readLowcodeRuntimeNavigation()).rejects.toThrow('正式蓝图查询范围已变化')
+    expect(fixture.reads).toEqual([])
+    expect(authorize).not.toHaveBeenCalled()
+    expect(fixture.dataSet.destroyed).toBe(true)
   })
 
   it('stops before personal authorization when the formal saved blueprint view is missing', async () => {

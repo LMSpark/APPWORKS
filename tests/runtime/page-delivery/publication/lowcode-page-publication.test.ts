@@ -469,6 +469,39 @@ describe('lowcode page publication resolver', () => {
       })
     })
 
+    it.each(['publication', 'native plan'] as const)('stops the %s read when query notification replaces the original node scope', async entry => {
+      const projectId = 'APP-NOTIFIED-BLUEPRINT'
+      saveExecutionScope(projectId)
+      mockRegisteredBlueprintMetadata()
+      const getView = DataSet.prototype.getView
+      vi.spyOn(DataSet.prototype, 'getView').mockImplementation(function (this: DataSet, tableName, viewId) {
+        const view = getView.call(this, tableName, viewId)
+        if (viewId !== 'savedProjectNode' || !view) return view
+        const narrow = () => {
+          if (view.queryContext['nodeId'] !== 'NODE' || !view.filterExpression) return
+          view.events.off('configChanged', narrow)
+          view.filterExpression = {logic: 'and', filters: [view.filterExpression, {field: 'status', operator: 'eq', value: 'maintenance'}]}
+        }
+        view.events.on('configChanged', narrow)
+        return view
+      })
+      const authorize = vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization')
+      const files = vi.spyOn(lowcodeApi.design, 'readFileBytes')
+      const query = vi.spyOn(lowcodeHttp, 'request').mockResolvedValue({
+        status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result: {primaryKeyField: 'rowid', data: {Count: 0, Items: []}}},
+      })
+      const pending = entry === 'publication' ? resolveLowcodePageNavigationReceipt({
+        projectId, nodeId: 'NODE', pageId: 'TOOL', mainScenarioId: 'SCENE', scenarioIds: ['SCENE'],
+      }) : verifyLowcodeNativeApplicationPlan({
+        projectId, nodeId: 'NODE', routePath: '/features/integration/mp-open/ui/application-page', scenarioId: 'SCENE',
+        assertCurrent: () => undefined, readBlueprintNode: runtimeSpace.readLowcodeSavedBlueprintNode,
+      })
+      await expect(pending).rejects.toThrow('正式蓝图查询范围已变化')
+      expect(query).not.toHaveBeenCalled()
+      expect(authorize).not.toHaveBeenCalled()
+      expect(files).not.toHaveBeenCalled()
+    })
+
     it.each(['missing view', 'wrong project', 'partial count', 'hidden status'] as const)(
       'stops the published entry before authorization if the saved node has %s', async variant => {
         const projectId = 'APP-EXACT-FAILURE'

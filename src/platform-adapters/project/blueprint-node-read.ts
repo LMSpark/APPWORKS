@@ -3,15 +3,20 @@
  * 职责：读取正式已保存蓝图，并按原查询的字段许可投影蓝图节点。
  * 边界：已保存节点使用场景声明的命名视图。只有设计工作区的当前树可提供编辑覆层。
  */
-import {DataViewFilter, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {DataViewFilter, DataViewQuery, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {decodeProjectBlueprintRows, validateProjectBlueprintRecords, type ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
 import {LOWCODE_APPLICATION_CATALOG_FORM_KEY} from '@/platform-adapters/api'
 
 const BLUEPRINT_MODEL = 'Base_NavigationInfo'
 const SAVED_NODES = 'savedProjectNodes'
+const SAVED_NODE = 'savedProjectNode'
 const SAVED_PROJECT_FILTER = DataViewFilter.condition({
   field: 'SysId', operator: 'eq', value: {Type: 'GetInputParam', ParamName: 'projectId'},
 }).serialize()
+const SAVED_NODE_FILTER = DataViewFilter.group({logic: 'and', filters: [
+  {field: 'SysId', operator: 'eq', value: {Type: 'GetInputParam', ParamName: 'projectId'}},
+  {field: 'rowid', operator: 'eq', value: {Type: 'GetInputParam', ParamName: 'nodeId'}},
+]}).serialize()
 const TREE_IDENTITY_FIELDS = ['rowid', 'SysId', 'prowid', 'FunOrderValue'] as const
 const TREE_NAME_FIELDS = ['name', 'FunName'] as const
 
@@ -28,27 +33,83 @@ type SavedBlueprintQuery = Readonly<{
   fields?: readonly string[]
 }>
 
+type SavedBlueprintViewId = typeof SAVED_NODES | typeof SAVED_NODE
+
+function getSavedBlueprintView(dataSet: DataSet, viewId: SavedBlueprintViewId): DataView {
+  const view = dataSet.getView(BLUEPRINT_MODEL, viewId)
+  if (!view) throw Error(`蓝图运行时缺少 ${viewId} 视图`)
+  const binding = view.dataTable?.modelBinding
+  const allPages = viewId === SAVED_NODES
+  const filter = allPages ? SAVED_PROJECT_FILTER : SAVED_NODE_FILTER
+  if (binding?.modelName !== BLUEPRINT_MODEL || !binding.modelId.trim() || view.primaryKey !== 'rowid'
+    || (!allPages && (view.page !== 1 || view.pageSize !== 2))
+    || view.queryConfig.allPages !== allPages || JSON.stringify(view.filterExpression) !== filter
+    || view.scopeFilter !== undefined || dataSet.getParentCascades(view.tableName, viewId).length > 0) {
+    throw Error(allPages ? '蓝图已保存节点视图的模型或项目查询范围无效' : '正式蓝图原节点查询的模型、主键或范围无效')
+  }
+  return view
+}
+
+type SavedBlueprintRefresh = Readonly<{
+  assertCurrent: () => void
+  parameters: Readonly<{projectId: string; nodeId?: string}>
+  fields: readonly string[] | undefined
+}>
+
+/** 配置通知可同步改变条件，派发和接纳结果时都核对原视图及本次准备的查询。 */
+async function refreshSavedBlueprintView(dataSet: DataSet, view: DataView, input: SavedBlueprintRefresh): Promise<() => void> {
+  const {tableName, viewId, page, pageSize, primaryKey, dataTable} = view
+  const binding = dataTable?.modelBinding
+  const filter = JSON.stringify(view.filterExpression)
+  const sort = JSON.stringify(view.sortExpression)
+  const config = input.fields === undefined ? view.queryConfig
+    : DataViewQuery.parse({...view.queryConfig, autoQuery: false, fields: input.fields})
+  const expectedConfig = JSON.stringify(config)
+  const parameters = Object.entries(input.parameters)
+  const assertScope = (): void => {
+    input.assertCurrent()
+    if (dataSet.scenarioId !== LOWCODE_APPLICATION_CATALOG_FORM_KEY || view.dataSet !== dataSet
+      || dataSet.getView(BLUEPRINT_MODEL, viewId) !== view || view.dataTable !== dataTable
+      || dataTable?.modelBinding !== binding || view.tableName !== tableName || view.viewId !== viewId || view.primaryKey !== primaryKey
+      || view.page !== page || view.pageSize !== pageSize || view.scopeFilter !== undefined
+      || JSON.stringify(view.filterExpression) !== filter || JSON.stringify(view.sortExpression) !== sort
+      || JSON.stringify(view.queryConfig) !== expectedConfig || dataSet.getParentCascades(tableName, viewId).length > 0
+      || Object.keys(view.queryContext).length !== parameters.length
+      || parameters.some(([key, value]) => view.queryContext[key] !== value)) {
+      throw Error('正式蓝图查询范围已变化')
+    }
+  }
+
+  if (input.fields !== undefined) view.queryConfig = config
+  view.queryContext = {...input.parameters}
+  assertScope()
+  const result = await view.requestRefresh({defer: false})
+  assertScope()
+  if (!result.success || result.refreshStatus !== 'read') {
+    const message = viewId === SAVED_NODES ? '蓝图已保存节点查询失败' : '正式蓝图原节点查询失败'
+    throw result.error ?? Error(result.message ?? message)
+  }
+  const assertRead = view.captureReadResult()
+  return () => {
+    assertScope()
+    assertRead()
+  }
+}
+
 /** 使用原 DataSet 的已保存节点视图，要求完整分页结果及同一项目的可读原键。 */
 export async function readSavedBlueprintNodeView(dataSet: DataSet, input: SavedBlueprintQuery): Promise<DataView> {
   input.assertCurrent()
   if (dataSet.scenarioId !== LOWCODE_APPLICATION_CATALOG_FORM_KEY || !input.projectId.trim()) {
     throw Error('蓝图已保存节点查询缺少正式场景或项目身份')
   }
-  const view = dataSet.getView(BLUEPRINT_MODEL, SAVED_NODES)
-  if (!view) throw Error('蓝图运行时缺少 savedProjectNodes 视图')
-  const binding = view.dataTable?.modelBinding
-  if (binding?.modelName !== BLUEPRINT_MODEL || !binding.modelId.trim() || view.primaryKey !== 'rowid'
-    || view.queryConfig.allPages !== true || JSON.stringify(view.filterExpression) !== SAVED_PROJECT_FILTER || view.scopeFilter !== undefined) {
-    throw Error('蓝图已保存节点视图的模型或项目查询范围无效')
-  }
-  if (input.fields) {
-    const outputs = new Set(view.queryColumns.map(column => column.name))
-    view.queryConfig = {...view.queryConfig, autoQuery: false, fields: input.fields.filter(field => outputs.has(field))}
-  }
-  view.queryContext = {projectId: input.projectId}
-  const result = await view.requestRefresh({defer: false})
-  input.assertCurrent()
-  if (!result.success || result.refreshStatus !== 'read') throw result.error ?? Error(result.message ?? '蓝图已保存节点查询失败')
+  const view = getSavedBlueprintView(dataSet, SAVED_NODES)
+  const outputs = new Set(view.queryColumns.map(column => column.name))
+  const assertRead = await refreshSavedBlueprintView(dataSet, view, {
+    assertCurrent: input.assertCurrent,
+    parameters: {projectId: input.projectId},
+    fields: input.fields?.filter(field => outputs.has(field)),
+  })
+  assertRead()
   if (view.countReported !== true || view.nextPageAvailable === true || view.total !== view.rows.length) {
     throw Error('蓝图节点读取不完整')
   }
@@ -64,10 +125,6 @@ export async function readSavedBlueprintNodeView(dataSet: DataSet, input: SavedB
   return view
 }
 
-const SAVED_NODE_FILTER = DataViewFilter.group({logic: 'and', filters: [
-  {field: 'SysId', operator: 'eq', value: {Type: 'GetInputParam', ParamName: 'projectId'}},
-  {field: 'rowid', operator: 'eq', value: {Type: 'GetInputParam', ParamName: 'nodeId'}},
-]}).serialize()
 const ENTRY_FIELDS = ['rowid', 'SysId', 'conid', 'NavigationUrl', 'IsShowAtNav', 'status'] as const
 const ENTRY_LABEL_FIELDS = ['prowid', 'conType', 'FunName', 'name'] as const
 
@@ -84,26 +141,15 @@ export async function readSavedBlueprintNodeRecord(dataSet: DataSet, input: Save
   const {projectId, nodeId} = input
   if (dataSet.scenarioId !== LOWCODE_APPLICATION_CATALOG_FORM_KEY || !projectId.trim() || projectId.trim() !== projectId
     || !nodeId.trim() || nodeId.trim() !== nodeId) throw Error('正式蓝图原节点查询缺少场景、项目或原键')
-  const view = dataSet.getView(BLUEPRINT_MODEL, 'savedProjectNode')
-  if (!view) throw Error('蓝图运行时缺少 savedProjectNode 视图')
-  const binding = view.dataTable?.modelBinding
-  if (binding?.modelName !== BLUEPRINT_MODEL || !binding.modelId.trim() || view.primaryKey !== 'rowid'
-    || view.page !== 1 || view.pageSize !== 2 || view.queryConfig.allPages !== false
-    || JSON.stringify(view.filterExpression) !== SAVED_NODE_FILTER || view.scopeFilter !== undefined) {
-    throw Error('正式蓝图原节点查询的模型、主键或范围无效')
-  }
+  const view = getSavedBlueprintView(dataSet, SAVED_NODE)
   const required = [...ENTRY_FIELDS, ...(input.includePublication ? ['VersionId'] : [])]
   const outputs = new Set(view.queryColumns.map(column => column.name))
   if (required.some(field => !outputs.has(field))) throw Error('正式蓝图原节点缺少入口证明字段')
   const fields = [...required, ...ENTRY_LABEL_FIELDS.filter(field => outputs.has(field))]
-  view.queryConfig = {...view.queryConfig, autoQuery: false, fields}
-  view.queryContext = {projectId, nodeId}
-  const result = await view.requestRefresh({defer: false})
-  input.assertCurrent()
-  if (!result.success || result.refreshStatus !== 'read') throw result.error ?? Error(result.message ?? '正式蓝图原节点查询失败')
+  const assertRead = await refreshSavedBlueprintView(dataSet, view, {assertCurrent: input.assertCurrent, parameters: {projectId, nodeId}, fields})
+  assertRead()
   if (view.reportedPrimaryKey !== 'rowid' || view.countReported !== true || view.nextPageAvailable === true
     || view.total !== view.rows.length || view.rows.length > 1) throw Error('正式蓝图原节点查询不完整或不唯一')
-  view.captureReadResult()()
   const row = view.rows[0]
   if (!row) return undefined
   if (view.getPkKey(row) !== nodeId || row['rowid'] !== nodeId || row['SysId'] !== projectId) {

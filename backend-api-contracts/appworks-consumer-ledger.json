@@ -12,24 +12,6 @@
   "consumers": [
     {
       "expression": "/api/ai-agent/create",
-      "sourceFile": "packages/spark-ai/src/agent/agent-config/ai-agent-config-resource.test.ts",
-      "sourceLine": 104,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/ai-agent/get",
-      "sourceFile": "packages/spark-ai/src/agent/agent-config/ai-agent-config-resource.test.ts",
-      "sourceLine": 154,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/ai-agent/create",
-      "sourceFile": "packages/spark-ai/src/agent/agent-config/ai-agent-config-resource.test.ts",
-      "sourceLine": 388,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/ai-agent/create",
       "sourceFile": "packages/spark-ai/src/agent/agent-config/ai-agent-config-resource.ts",
       "sourceLine": 246,
       "scope": "tooling"
@@ -38,36 +20,6 @@
       "expression": "/api/ai-agent/get",
       "sourceFile": "packages/spark-ai/src/agent/agent-config/ai-agent-config-resource.ts",
       "sourceLine": 261,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/ai/turns",
-      "sourceFile": "packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.test.ts",
-      "sourceLine": 21,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/message/offlineMessages",
-      "sourceFile": "packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.test.ts",
-      "sourceLine": 110,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/message/confirmMessages",
-      "sourceFile": "packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.test.ts",
-      "sourceLine": 135,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/ai/turns",
-      "sourceFile": "packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.test.ts",
-      "sourceLine": 197,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/ai/sessions/S1/turn/append",
-      "sourceFile": "packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.test.ts",
-      "sourceLine": 202,
       "scope": "tooling"
     },
     {
@@ -101,54 +53,6 @@
       "scope": "tooling"
     },
     {
-      "expression": "/api/ai/v1/turns/T1/cancel",
-      "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-draft-runner.test.ts",
-      "sourceLine": 62,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/ai/v1/turns",
-      "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-draft-runner.test.ts",
-      "sourceLine": 100,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/ai/v1/turns/B",
-      "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 59,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/ai/v1/turns/B",
-      "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 86,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/ai/v1/agents",
-      "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 95,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/ai/v1/turns",
-      "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 151,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/ai/v1/turns/T1",
-      "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 289,
-      "scope": "tooling"
-    },
-    {
-      "expression": "/api/ai/v1/turns/T1",
-      "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.test.ts",
-      "sourceLine": 308,
-      "scope": "tooling"
-    },
-    {
       "expression": "/api/ai/v1/agents",
       "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts",
       "sourceLine": 233,
@@ -161,20 +65,116 @@
       "scope": "tooling"
     },
     {
+      "expression": "/api/ai-agent/create",
+      "sourceFile": "packages/spark-ai/src/tests/agent/agent-config/ai-agent-config-resource.test.ts",
+      "sourceLine": 104,
+      "scope": "tooling"
+    },
+    {
+      "expression": "/api/ai-agent/get",
+      "sourceFile": "packages/spark-ai/src/tests/agent/agent-config/ai-agent-config-resource.test.ts",
+      "sourceLine": 154,
+      "scope": "tooling"
+    },
+    {
+      "expression": "/api/ai-agent/create",
+      "sourceFile": "packages/spark-ai/src/tests/agent/agent-config/ai-agent-config-resource.test.ts",
+      "sourceLine": 388,
+      "scope": "tooling"
+    },
+    {
+      "expression": "/api/ai/turns",
+      "sourceFile": "packages/spark-ai/src/tests/agent/conversation/transport/lowcode-realtime-api.test.ts",
+      "sourceLine": 21,
+      "scope": "tooling"
+    },
+    {
+      "expression": "/api/message/offlineMessages",
+      "sourceFile": "packages/spark-ai/src/tests/agent/conversation/transport/lowcode-realtime-api.test.ts",
+      "sourceLine": 110,
+      "scope": "tooling"
+    },
+    {
+      "expression": "/api/message/confirmMessages",
+      "sourceFile": "packages/spark-ai/src/tests/agent/conversation/transport/lowcode-realtime-api.test.ts",
+      "sourceLine": 135,
+      "scope": "tooling"
+    },
+    {
+      "expression": "/api/ai/turns",
+      "sourceFile": "packages/spark-ai/src/tests/agent/conversation/transport/lowcode-realtime-api.test.ts",
+      "sourceLine": 197,
+      "scope": "tooling"
+    },
+    {
+      "expression": "/api/ai/sessions/S1/turn/append",
+      "sourceFile": "packages/spark-ai/src/tests/agent/conversation/transport/lowcode-realtime-api.test.ts",
+      "sourceLine": 202,
+      "scope": "tooling"
+    },
+    {
+      "expression": "/api/ai/v1/turns/T1/cancel",
+      "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-draft-runner.test.ts",
+      "sourceLine": 62,
+      "scope": "tooling"
+    },
+    {
+      "expression": "/api/ai/v1/turns",
+      "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-draft-runner.test.ts",
+      "sourceLine": 100,
+      "scope": "tooling"
+    },
+    {
+      "expression": "/api/ai/v1/turns/B",
+      "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
+      "sourceLine": 59,
+      "scope": "tooling"
+    },
+    {
+      "expression": "/api/ai/v1/turns/B",
+      "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
+      "sourceLine": 86,
+      "scope": "tooling"
+    },
+    {
       "expression": "/api/ai/v1/agents",
-      "sourceFile": "packages/spark-ai/src/agent/data-entry/ai-data-entry-session.test.ts",
+      "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
+      "sourceLine": 95,
+      "scope": "tooling"
+    },
+    {
+      "expression": "/api/ai/v1/turns",
+      "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
+      "sourceLine": 151,
+      "scope": "tooling"
+    },
+    {
+      "expression": "/api/ai/v1/turns/T1",
+      "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
+      "sourceLine": 289,
+      "scope": "tooling"
+    },
+    {
+      "expression": "/api/ai/v1/turns/T1",
+      "sourceFile": "packages/spark-ai/src/tests/agent/conversation/turn/ai-turn-resource.test.ts",
+      "sourceLine": 308,
+      "scope": "tooling"
+    },
+    {
+      "expression": "/api/ai/v1/agents",
+      "sourceFile": "packages/spark-ai/src/tests/agent/data-entry/ai-data-entry-session.test.ts",
       "sourceLine": 241,
       "scope": "tooling"
     },
     {
       "expression": "/api/ai/v1/turns",
-      "sourceFile": "packages/spark-ai/src/agent/data-entry/ai-data-entry-session.test.ts",
+      "sourceFile": "packages/spark-ai/src/tests/agent/data-entry/ai-data-entry-session.test.ts",
       "sourceLine": 241,
       "scope": "tooling"
     },
     {
       "expression": "/api/ai/v1/agents",
-      "sourceFile": "packages/spark-ai/src/agent/data-entry/ai-data-entry-session.test.ts",
+      "sourceFile": "packages/spark-ai/src/tests/agent/data-entry/ai-data-entry-session.test.ts",
       "sourceLine": 324,
       "scope": "tooling"
     },
@@ -186,25 +186,25 @@
     },
     {
       "expression": "/api/logs",
-      "sourceFile": "packages/spark-app/src/logger/__tests__/logger.test.ts",
+      "sourceFile": "packages/spark-app/src/tests/logger/logger.test.ts",
       "sourceLine": 259,
       "scope": "tooling"
     },
     {
       "expression": "/api/logs",
-      "sourceFile": "packages/spark-app/src/logger/__tests__/logger.test.ts",
+      "sourceFile": "packages/spark-app/src/tests/logger/logger.test.ts",
       "sourceLine": 271,
       "scope": "tooling"
     },
     {
       "expression": "/api/logs",
-      "sourceFile": "packages/spark-app/src/logger/__tests__/logger.test.ts",
+      "sourceFile": "packages/spark-app/src/tests/logger/logger.test.ts",
       "sourceLine": 275,
       "scope": "tooling"
     },
     {
       "expression": "/api/logs",
-      "sourceFile": "packages/spark-app/src/logger/__tests__/logger.test.ts",
+      "sourceFile": "packages/spark-app/src/tests/logger/logger.test.ts",
       "sourceLine": 302,
       "scope": "tooling"
     },
@@ -606,49 +606,49 @@
     },
     {
       "expression": "/api/DataOperation/GetData",
-      "sourceFile": "packages/spark-project-model/tests/io/project-blueprint-record-store.test.ts",
+      "sourceFile": "packages/spark-project-model/src/tests/io/project-blueprint-record-store.test.ts",
       "sourceLine": 43,
       "scope": "tooling"
     },
     {
       "expression": "/api/DataOperation/GetData",
-      "sourceFile": "packages/spark-project-model/tests/io/project-blueprint-record-store.test.ts",
+      "sourceFile": "packages/spark-project-model/src/tests/io/project-blueprint-record-store.test.ts",
       "sourceLine": 44,
       "scope": "tooling"
     },
     {
       "expression": "/api/DataOperation/GetData",
-      "sourceFile": "packages/spark-project-model/tests/io/project-blueprint-record-store.test.ts",
+      "sourceFile": "packages/spark-project-model/src/tests/io/project-blueprint-record-store.test.ts",
       "sourceLine": 211,
       "scope": "tooling"
     },
     {
       "expression": "/api/DataOperation/GetData",
-      "sourceFile": "packages/spark-project-model/tests/io/project-blueprint-record-store.test.ts",
+      "sourceFile": "packages/spark-project-model/src/tests/io/project-blueprint-record-store.test.ts",
       "sourceLine": 282,
       "scope": "tooling"
     },
     {
       "expression": "/api/query",
-      "sourceFile": "packages/spark-project-model/tests/scenario/scenario-view-file.test.ts",
+      "sourceFile": "packages/spark-project-model/src/tests/scenario/scenario-view-file.test.ts",
       "sourceLine": 206,
       "scope": "tooling"
     },
     {
       "expression": "/api/query",
-      "sourceFile": "packages/spark-project-model/tests/scenario/scenario-view-file.test.ts",
+      "sourceFile": "packages/spark-project-model/src/tests/scenario/scenario-view-file.test.ts",
       "sourceLine": 213,
       "scope": "tooling"
     },
     {
       "expression": "/api/query",
-      "sourceFile": "packages/spark-project-model/tests/scenario/scenario-view-file.test.ts",
+      "sourceFile": "packages/spark-project-model/src/tests/scenario/scenario-view-file.test.ts",
       "sourceLine": 216,
       "scope": "tooling"
     },
     {
       "expression": "/api/query",
-      "sourceFile": "packages/spark-project-model/tests/scenario/scenario-view-file.test.ts",
+      "sourceFile": "packages/spark-project-model/src/tests/scenario/scenario-view-file.test.ts",
       "sourceLine": 752,
       "scope": "tooling"
     },

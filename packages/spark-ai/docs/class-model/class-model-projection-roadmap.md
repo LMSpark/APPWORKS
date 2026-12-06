@@ -107,7 +107,7 @@ flowchart LR
 **验收**：
 
 - 单测：`RuntimeCtx & Readonly<{ role, content }>` → attributes 含 `moduleId` + `role` + `content`。
-- `pnpm exec vitest run packages/spark-ai/src/class-model/tests/` 相关子集。
+- `pnpm exec vitest run packages/spark-ai/src/tests/class-model/` 相关子集。
 
 ---
 
@@ -161,7 +161,7 @@ flowchart LR
 
 ## 6. 通用验收清单
 
-1. `pnpm exec vitest run packages/spark-ai/src/class-model/tests/…`
+1. `pnpm exec vitest run packages/spark-ai/src/tests/class-model/…`
 2. `pnpm --filter @spark-appworks/spark-ai run lint && typecheck`
 3. 需更新产物时：`generate:class-model-surface -- --source …` 或 `--model …`
 4. merge 前：`pnpm run verify:class-model:full`

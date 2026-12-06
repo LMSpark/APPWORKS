@@ -377,7 +377,7 @@ pnpm run verify:class-model:full
 ```bash
 node scripts/verify-class-model-guide-json-schema.mjs
 node scripts/verify-class-model-semantic-gaps.mjs
-pnpm exec vitest run packages/spark-ai/src/class-model/tests/read-dts-class-model-bundle-json.test.ts packages/spark-ai/src/class-model/tests/class-model-tool-schema-recovery.test.ts tests/scripts/class-model-bundle-assert.test.ts
+pnpm exec vitest run packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.test.ts packages/spark-ai/src/tests/class-model/class-model-tool-schema-recovery.test.ts tests/scripts/class-model-bundle-assert.test.ts
 pnpm --filter @spark-appworks/spark-ai run typecheck
 ```
 

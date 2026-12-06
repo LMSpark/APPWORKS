@@ -1,6 +1,6 @@
 <!--
 @module app:views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page
-职责：平台级入驻管理：按 5914 正式场景筛选企业，提供应用授权、审核、超管密码与企业配置入口。
+职责：按入驻正式场景筛选企业，提供应用授权、审核与企业配置入口。
 边界：读写均经同一PageRuntime的DataView与命令视图；审核按钮只依据本行CheckState写权限，不按身份放行。
 -->
 <template>
@@ -21,8 +21,7 @@
     <EnterpriseAppAuthDialog v-if="dialog?.kind === 'auth'" :scenario-id="scenarioId" :record-id="dialog.recordId"
       :short-name="dialog.shortName" :title="dialog.title" @close="closeDialog" />
     <EnterpriseAuditDialog v-if="dialog?.kind === 'audit'" :list-key="viewKey" :command-key="commandKey"
-      :rejection-readback-key="rejectionReadbackKey" :record-id="dialog.recordId" :title="dialog.title" @close="closeDialog" />
-    <EnterprisePasswordDialog v-if="dialog?.kind === 'password'" :list-key="viewKey" :record-id="dialog.recordId"
+      :rejection-readback-key="rejectionReadbackKey" :record-id="dialog.recordId"
       :title="dialog.title" @close="closeDialog" />
     <EnterpriseConfigDialog v-if="dialog?.kind === 'config'" :key="dialog.recordId" :data-view-key="configKey" :policy-key="policyKey"
       :application-key="applicationKey" :application-check-key="applicationCheckKey" :record-id="dialog.recordId" :title="dialog.title" @close="closeDialog" />
@@ -39,7 +38,6 @@ consumeRequiredPageService(sparkConsume, 'enterprise-regist-manager-page')
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import EnterpriseAppAuthDialog from './enterprise-app-auth-dialog.vue'
 import EnterpriseAuditDialog from './enterprise-audit-dialog.vue'
-import EnterprisePasswordDialog from './enterprise-password-dialog.vue'
 import EnterpriseConfigDialog from './enterprise-config-dialog.vue'
 
 const scenarioId = '5914FF981A7DF228ED88BBDB71353470'
@@ -54,12 +52,12 @@ const rejectionReadbackKey = buildDataViewKey(modelName, 'rejectionReadback', sc
 const configKey = buildDataViewKey(modelName, 'currentEnterprise', scenarioId)
 const applicationKey = buildDataViewKey('Base_AppSystemList', 'enterpriseApplications', scenarioId)
 const applicationCheckKey = buildDataViewKey('Base_AppSystemList', 'availableDefaultApplication', scenarioId)
-type DialogKind = 'auth' | 'audit' | 'password' | 'config'
+type DialogKind = 'auth' | 'audit' | 'config'
 const dialog = shallowRef<Readonly<{kind: DialogKind; recordId: string; shortName: string; title: string}> | null>(null)
 const openError = ref('')
+const titles: Readonly<Record<DialogKind, string>> = {auth: '应用授权', audit: '企业审核', config: '企业配置'}
 let dialogIntent = 0
 onBeforeUnmount(() => {dialogIntent++})
-const titles: Readonly<Record<DialogKind, string>> = {auth: '应用授权', audit: '企业审核', password: '密码修改', config: '企业配置'}
 
 const fields: SparkNode[] = [
   {type: 'r-text', props: {field: 'CName', label: '企业中文名', readonly: true, width: 180, showOverflowTooltip: true}},
@@ -92,7 +90,6 @@ const action = (label: string, kind: DialogKind, extra: Record<string, unknown> 
 const actions = {wrap: true, gap: 4, children: [
   action('应用授权', 'auth'),
   action('审核', 'audit', {buttonType: 'warning', onBeforeRender: canAudit}),
-  action('密码修改', 'password'),
   action('配置', 'config'),
 ]}
 

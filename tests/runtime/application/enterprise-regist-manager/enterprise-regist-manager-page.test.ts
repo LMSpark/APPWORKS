@@ -186,6 +186,18 @@ it('opens configuration for the selected enterprise under separate scenario tabl
   expect(api.state.http.saves).toHaveLength(0)
 })
 
+it('does not expose a credential editor on the ordinary enterprise list', async () => {
+  const {row, runtime, backend} = await mountEnterpriseWorkspace()
+  const list = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)
+  const enterprise = list?.rows.find(item => item['rowid'] === 'E-SECOND')
+  if (!list || !enterprise) throw Error('缺少入驻列表原企业')
+  expect(list.fieldAccess(enterprise, 'super_admin_pwd').write).toBe('denied')
+  expect(row.findAll('button').map(button => button.text())).not.toContain('密码修改')
+  expect(row.findAll('button').map(button => button.text())).toEqual(expect.arrayContaining(['应用授权', '审核', '配置']))
+  expect(runtime.getDataSet(scenarioId)?.getTable('EnterprisePasswordConfirmation')).toBeUndefined()
+  expect(backend.saves).toHaveLength(0)
+})
+
 it.each([false, true])('discards an outstanding configuration open after refreshing its original list (read fails=%s)', async failed => {
   const {row, runtime, backend} = await mountEnterpriseWorkspace()
   const configure = row.findAll('button').find(item => item.text() === '配置')

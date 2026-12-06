@@ -17,6 +17,7 @@ AI用途：编排或核查机构详情中的岗位适用范围与任职记录时
 import {onBeforeUnmount, ref} from 'vue'
 import {buildDataViewKey, RequestState, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererSection, RendererTable, useSparkComponent} from '@spark-appworks/spark-component'
+import {assertMasterDataRelationPage} from '../model/relationship-page'
 
 const props = defineProps<{detailKey: string; kind: 'positions' | 'appointments'}>()
 const positions = props.kind === 'positions'
@@ -28,7 +29,7 @@ const targetModel = positions ? 'Base_JobInfo' : 'Base_User_DJ'
 const primaryKey = positions ? 'ID' : 'rowid'
 const {sparkConsume} = useSparkComponent({type: `department-${props.kind}`})
 const registrationFields = ['rowid', 'DepID', qualifierField] as const
-const resultFields = positions ? ['ID', 'Depid', 'DepLevelCode'] : registrationFields
+const resultScopeFields = positions ? ['Depid', 'DepLevelCode'] : ['DepID', 'DepName']
 const runtime = sparkConsume(PAGE_RUNTIME), detail = runtime?.resolveView(props.detailKey), record = detail?.currentRow
 const dataSet = detail?.getDataSet()
 const registerKey = dataSet ? buildDataViewKey(targetModel, 'default', dataSet.scenarioId) : ''
@@ -82,24 +83,16 @@ function assertDepartment(): void {
 const validateRegister: NonNullable<DataView['validateQueryResult']> = async result => {
   await previousValidation?.(result)
   assertDepartment()
-  if (!department || !assertCodeCheck) throw Error('缺少本次机构编号核对')
+  if (!department || !assertCodeCheck || !register) throw Error('缺少本次机构编号核对')
   assertCodeCheck()
-  if (result.countReported === true && result.total < result.rows.length
-    || result.countReported !== true && result.rows.length === 0 && result.nextPageAvailable !== false) {
-    throw Error(`无法确认${title}的分页结果`)
-  }
-  const keys = new Set<string>()
-  const invalidResult = positions ? '岗位结果含有无法核对的适用范围或岗位键' : '任职结果含有无法核对的机构登记或任职键'
-  for (const row of result.rows) {
-    const id = result.rowKey(row)
-    if (typeof id !== 'string' || !id.trim() || keys.has(id) || resultFields.some(field => result.readFieldAccess(row, field) !== 'visible')
-      || row[primaryKey] !== id) throw Error(invalidResult)
-    const sameScope = positions
-      ? row['DepLevelCode'] === department.qualifier && (row['Depid'] === department.code || generalPosition(row['Depid']))
-      : row['DepID'] === department.code && row['DepName'] === department.qualifier
-    if (!sameScope) throw Error(invalidResult)
-    keys.add(id)
-  }
+  const {code, qualifier} = department
+  assertMasterDataRelationPage({
+    view: register, result, title, primaryKey, scopeFields: resultScopeFields,
+    matchesScope: row => positions
+      ? row['DepLevelCode'] === qualifier && (row['Depid'] === code || generalPosition(row['Depid']))
+      : row['DepID'] === code && row['DepName'] === qualifier,
+    invalidRowMessage: positions ? '岗位结果含有无法核对的适用范围或岗位键' : '任职结果含有无法核对的机构登记或任职键',
+  })
 }
 
 function registerStateChanged(state: RequestState): void {

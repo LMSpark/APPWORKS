@@ -22,6 +22,7 @@ import {PAGE_RUNTIME, RendererButton, RendererSection, RendererTable, useSparkCo
 import {resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
 import {getVuePageEntry, matchesLegacyVueTarget} from '@/registries/vue-page-registry'
+import {assertMasterDataRelationPage} from '../model/relationship-page'
 
 const props = defineProps<{detailKey: string}>()
 const {sparkConsume, sparkProvide, sparkRemove} = useSparkComponent({type: 'personnel-appointment-register'})
@@ -121,17 +122,11 @@ async function loadAppointments(input: Readonly<{projectId: string; number: stri
   view.validateQueryResult = async result => {
     await previousValidation?.(result)
     input.assertCurrent()
-    if (result.countReported === true && result.total < result.rows.length
-      || result.countReported !== true && result.rows.length === 0 && result.nextPageAvailable !== false) throw Error('无法确认任职登记的分页结果')
-    const keys = new Set<string>()
-    for (const row of result.rows) {
-      const id = result.rowKey(row)
-      if (typeof id !== 'string' || !id.trim() || keys.has(id) || result.readFieldAccess(row, 'rowid') !== 'visible'
-        || result.readFieldAccess(row, 'UserID') !== 'visible' || row['rowid'] !== id || row['UserID'] !== input.number) {
-        throw Error('任职结果含有无法核对的人员编号或任职键')
-      }
-      keys.add(id)
-    }
+    assertMasterDataRelationPage({
+      view, result, title: '任职登记', primaryKey: 'rowid', scopeFields: ['UserID'],
+      matchesScope: row => row['UserID'] === input.number,
+      invalidRowMessage: '任职结果含有无法核对的人员编号或任职键',
+    })
   }
   view.events.on('requestStateChanged', state => {
     if (state === RequestState.Failed && runtimeSession.isCurrent(runtime)) {

@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**C／第 17 包 · 企业主数据关系查询校验。** 机构适用岗位、机构任职和人员任职复用分页与正式关系键校验，各自保留原查询范围及字段许可。回包声称当前页仍有记录却未返回行时，保留原档案和原键读取入口，允许手动重试。实际空范围和已确认越界页照原合同处理。 [本批验收](../artifacts/.responsibility-layout-implementation/c-hr-relation-pagination-release/stage-log.md)
+
 **A · DataView 查询接纳与刷新职责归位。** 加载委托接纳列表、独立树和本地级联结果，刷新委托编排分页、排序和筛选。列表与独立树共用原展示证明，在回包接纳前复核根行、子关系、已声明字段和值。三条改前反例分别触发列表子行、树根行及父子关系被覆盖。改后 93 项定向通过，显式重读可接纳新结果。`data-view.ts` 文件基线从 2,993 收紧到 2,895 行。 [本批验收](../artifacts/.responsibility-layout-implementation/a-dataview-query-load-owner-release/stage-log.md)
 
 **F／第 20 包 · 应用入口与配置页发布归位。** 应用导航继续投影整棵授权业务菜单，配置页发布读取统一到页面交付层。冷开和装配后复核按同一应用、节点原键读取发布字段，保留当前人的正式菜单检查。原生入口校验依赖原蓝图和授权，数据空间与导航模块的循环引用解除。测试迁入正式收据，旧入口删除。改前复现每页 50 行的蓝图查询，改后定向 173 项、合并 29 套 595 项通过。 [本批验收](../artifacts/.responsibility-layout-implementation/f-publication-authorized-entry-placement-release/stage-log.md)
@@ -111,7 +113,7 @@
 | 2 · AW-03 应用新增主从保存，工程已验 | 远端 426c34727 实现原主记录确认后三项依附分项回执及回读。新增与编辑沿同一负责人意图检查，新增在根导航暂存后同步复核，再进入原 DataSet 保存。 | 领码科技正式服务仍需具名可恢复样本，验证新增回执、同一项目键下的数据库和负责人及导航根、首位维护人的个人许可、原请求终态及独立重开。 [原新增回执](archive/ledger/ledger-history-part-01.md#aw03-application-phased-original-receipts) |
 | 3 · AW-03 维度规则整组编辑，隔离修订通过，公共范围待审 | 保存预检及编辑期在途的正式回填均能按原批次结算。首派前撤回目标、同期用户改值及回填通知中新增的编辑均零派发。组外回填留在本地。 | 批准公共严格保存与编辑期回填运行层后，按现行主仓接入并补正式生成与定版门禁。沿原视图、键、查询范围和分项回执复验部分确认、原结果未知及实服独立重开。 [公共原组复验](archive/ledger/ledger-history-part-01.md#aw03-required-phase-formal-writeback-20261130) [调用方裁定](archive/ledger/ledger-history-part-01.md#aw03-required-phase-consumers) |
 | AW-07 · 企业应用及模块授权，现有办理已接入原关系核验 | 远端 fd0565923 已交付原应用授权与模块撤销的范围前置。本批模块撤销在原删除回执之后，按原企业及原关系或节点核有效结果。 | 新授、再授仍须正式关系有无、原键、服务端条件提交与回读合同。验证目标企业独立会话中本人实际获得或失去节点与数据许可。 [模块关系合同缺口](archive/ledger/ledger-history-part-02.md#aw07-module-authority-active-projection-20261130) |
-| AW-03 · 第 02、03 包企业默认项目归属，主键与状态工程已验 | 5914 的 tenantEnterprise 按认证企业主键查询。设置、清除、原行回读及登录消费均沿该企业，登录的实际项目切换再核本次正式目录状态。 | 按获准企业配置维护目标验证设置、清除的正式回执及原企业行回读，再独立冷登录验证正式项目和个人菜单。 [原主键改前证据](archive/ledger/ledger-history-part-01.md#aw03-enterprise-default-identity-20261130) |
+| AW-03 · 第 02、03 包企业默认项目归属，主键与状态工程已验 | 5914 的 tenantEnterprise 按认证企业主键查询。设置、清除、原行回读及登录消费均沿该企业，登录的实际项目切换再核本次正式目录状态。2026-12-07 领码科技冷登录按认证企业主键读取唯一原行，当前未设置默认项目，进入应用目录。 | 按获准企业配置维护目标验证设置、清除的正式回执及原企业行回读，再独立冷登录验证正式项目和个人菜单。 [原主键改前证据](archive/ledger/ledger-history-part-01.md#aw03-enterprise-default-identity-20261130) |
 | AW-08 · 第 20 包历史恢复的版本目录原行，工程已验，待入库和实服 | 恢复动作由当前 PageRuntime 的正式版本视图核原行与版本定位字段。同值复制行、同键重读替换后的旧行均不进入恢复。 | 根门禁和分段全仓 782 套、13,503 项通过。入库待本批明确授权。部署验收须按已获准的版本与工作文件键核实际恢复、原回执及独立重开。 [版本目录反例及回归](archive/ledger/ledger-history-part-01.md#aw08-tool-version-row-proof-20261130) |
 | AW-01 · 第 20 包四文件预览的查询生命周期，工程已验，待入库及实服 | 预览的自身 DataView 通知只更新工作区状态。外部定义改变仍撤销原调用，文件与投影在相同预览和执行域内可继续读。 | 按本批明确授权入库。实服对应同一版本验证工作稿预览、同实例连续读取及重开。 [本轮证据](archive/ledger/ledger-history-part-02.md#aw01-preview-own-revision-20261130) |
 | AW-03 · 第 20 包目录删除与创建补偿，主仓已实施，根门禁及分段回归已验 | 文件操作层只续办原删除。工作正文有暂存或原上传待核时，清理不上传或覆盖草稿。蓝图解绑前后使用同一检查，原文件删除未知按原批次核验。 | 按本批明确授权入库。实服需指定当前人、测试工具和可恢复文件，并按原键核回执、独立重开及条件删除。 [本轮证据](archive/ledger/ledger-history-part-01.md#aw03-tool-file-cleanup-preserves-drafts-20261130) |

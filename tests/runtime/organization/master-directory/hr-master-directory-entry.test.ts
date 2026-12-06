@@ -6,6 +6,7 @@ import {afterEach, beforeEach, expect, it, vi} from 'vitest'
 import {createDynamicRouter, getNavHomePath, setDynamicRouter} from '@spark-appworks/spark-app'
 import {registerAllRenderers, Spark} from '@spark-appworks/spark-component'
 import {DataSpaceRuntimeApi, type DataSet} from '@spark-appworks/spark-data'
+import {isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import {ScenarioViewConfig, type ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
 import {assembleLowcodeRuntimeNavigation} from '@/platform-adapters/application-access/lowcode-navigation'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
@@ -66,8 +67,8 @@ function record(entry: typeof home, owner: string, order: number): ProjectBluepr
     dataSpace: {scenarioId: entry.scenarioId, models: []}, source: {}}
 }
 
-async function open() {
-  const http = new ApiBackend(), dataSets: DataSet[] = []
+async function open(http = new ApiBackend()) {
+  const dataSets: DataSet[] = []
   http.primaryKeys[people.model] = 'ID'
   http.primaryKeys[jobs.model] = 'ID'
   http.primaryKeys[assignmentModel] = ''
@@ -517,6 +518,58 @@ it('stops before reading appointments when two visible institutions use the same
     await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('当前可见范围内存在同编号机构'))
     expect(f.http.reads.filter(read => read.table === departmentRosterModel)).toHaveLength(0)
     expect(departmentDialog()?.textContent).toContain('D-KEY-1')
+  } finally {f.wrapper.unmount()}
+})
+
+class HrMissingRelationRowsBackend extends ApiBackend {
+  omitRows = true
+
+  constructor(private readonly relationModel: string) {super()}
+
+  protected override async executeRequest(request: RequestConfig): Promise<HttpResponse<unknown>> {
+    const response = await super.executeRequest(request)
+    if (!this.omitRows || !isRecord(request.data)) return response
+    const tables = request.data['Table'], first = Array.isArray(tables) ? tables[0] : undefined
+    if (!isRecord(first) || first['Name'] !== this.relationModel) return response
+    const envelope = response.data, result = isRecord(envelope) ? envelope['Result'] : undefined
+    const page = isRecord(result) ? result['data'] : undefined
+    if (!isRecord(envelope) || !isRecord(result) || !isRecord(page) || typeof page['Count'] !== 'number' || page['Count'] < 1) {
+      throw Error('Expected a populated relationship response')
+    }
+    return {...response, data: {...envelope, Result: {...result, data: {...page, Items: []}}}}
+  }
+}
+
+it.each([
+  {view: '适用岗位', mode: 'positions', expected: '机构专属岗'},
+  {view: '任职登记', mode: 'department', expected: '合同复核'},
+  {view: '任职登记', mode: 'personnel', expected: '核验后恢复的岗位'},
+] as const)('preserves the original detail and rejects incomplete relationship page $mode', async ({view, mode, expected}) => {
+  const relation = mode === 'positions' ? jobs.model : departmentRosterModel
+  const http = new HrMissingRelationRowsBackend(relation)
+  const f = await open(http)
+  try {
+    const personnel = mode === 'personnel'
+    if (personnel) http.records[departmentRosterModel]?.push({
+      rowid: 'HR-PAGINATION-DJ', UserID: 'U-222', DepName: '资料组', JobName: expected, lingma_sys_is_delete: 0,
+    })
+    await f.navigate(personnel ? people : departments)
+    await openRowDetail(f.wrapper, personnel ? '人员乙' : '经营中心')
+    const key = personnel ? 'P-KEY-B' : 'D-KEY-1'
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(key))
+    const read = mode === 'positions' ? openDepartmentPositions : openDepartmentRoster
+    read()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(`无法确认${view}的分页结果`))
+    expect(departmentDialog()?.textContent).toContain(key)
+    expect(departmentDialog()?.textContent).not.toContain(expected)
+
+    http.omitRows = false
+    read()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(expected))
+    const requests = http.reads.filter(record => record.table === relation)
+    expect(requests).toHaveLength(2)
+    expect(requests[1]?.data).toEqual(requests[0]?.data)
+    expect(http.saves).toHaveLength(0)
   } finally {f.wrapper.unmount()}
 })
 

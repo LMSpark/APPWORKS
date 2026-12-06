@@ -8,7 +8,7 @@ import {computed, onBeforeUnmount, ref, toValue, watch, type MaybeRefOrGetter, t
 import {useRoute} from 'vue-router'
 import type {PageTool} from '@spark-appworks/spark-project-model'
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
-import {buildDataViewKey, RequestState, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, DataViewParentResult, RequestState, type DataView} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
 import {buildApplicationPath, resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
@@ -46,6 +46,68 @@ type FeaturePageRuntimeOptions = Readonly<{
   /** 当前实例仍持有未完成的业务操作时，暂停替换运行实例。 */
   preserveRuntime?: () => boolean
 }>
+
+/** 已声明的必需父视图先启动，数据层继续等待父结果及应用级联输入。 */
+function orderRequiredInitialReads(views: readonly DataView[]): DataView[] {
+  const pending = new Set(views)
+  const ordered: DataView[] = []
+  const add = (view: DataView): void => {
+    if (!pending.delete(view)) return
+    const parentResult = DataViewParentResult.resolve(view)
+    if (parentResult) add(parentResult)
+    const dataSet = view.getDataSet()
+    if (dataSet) for (const cascade of dataSet.getParentCascades(view.tableName, view.viewId)) {
+      const parent = dataSet.getView(cascade.parentTable, cascade.parentViewId)
+      if (parent) add(parent)
+    }
+    ordered.push(view)
+  }
+  for (const view of views) add(view)
+  return ordered
+}
+
+/** 复合入口等候伙伴视图时保留每次首读的归属，包括同值重读和查询输入往返。 */
+function observeRequiredInitialRead(view: DataView, title: string) {
+  const key = buildDataViewKey(view.dataTable?.modelBinding?.modelName ?? view.tableName, view.viewId, view.getDataSet()?.scenarioId)
+  let loaded = false, replaced = false
+  let assertOriginalResult: (() => void) | undefined
+  const invalidated = (cause?: unknown) => new Error(`${title}视图 ${key} 查询未完成（原查询已失效）`, {cause})
+  const assertCurrent = () => {
+    if (replaced || !loaded || view.destroyed || view.requestState !== RequestState.Loaded) throw invalidated()
+    try {assertOriginalResult?.()} catch (cause) {throw invalidated(cause)}
+  }
+  const onState = (state: RequestState) => {
+    if (loaded) {replaced = true; return}
+    if (state !== RequestState.Loaded) return
+    loaded = true
+    try {
+      if (view.resultKind !== undefined) assertOriginalResult = view.captureReadResult()
+    } catch {replaced = true}
+  }
+  const onConfig = () => {
+    if (!loaded || replaced) return
+    // 正式结果可用自身证明判断查询身份；本地或空级联结果依赖本次配置与状态通知。
+    if (!assertOriginalResult) {replaced = true; return}
+    try {assertCurrent()} catch {replaced = true}
+  }
+  return {
+    async read() {
+      view.events.on('requestStateChanged', onState)
+      view.events.on('configChanged', onConfig)
+      const result = await view.requestRefresh({defer: false})
+      if (replaced || result.refreshStatus === 'invalidated') throw invalidated()
+      if (!result.success || result.refreshStatus !== 'read') {
+        throw view.loadingError ?? new Error(`${title}视图 ${key} 查询未完成${result.message ? `：${result.message}` : ''}`)
+      }
+      assertCurrent()
+    },
+    assertCurrent,
+    disconnect() {
+      view.events.off('requestStateChanged', onState)
+      view.events.off('configChanged', onConfig)
+    },
+  }
+}
 
 /** 在路由的执行作用域（应用或目录）内加载主视图，切换或卸载时撤销原实例。 */
 export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
@@ -144,7 +206,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       if (!view) throw new Error(`${title}缺少正式${modelName}@${viewId}视图`)
       options.prepareView?.(view)
       const runtime = current
-      const views = [view, ...(options.optionModels ?? []).map(name => {
+      const views = [...new Set([view, ...(options.optionModels ?? []).map(name => {
         const option = runtime.resolveView(buildDataViewKey(name, 'default', scenarioId))
         if (!option) throw new Error(`${title}缺少正式${name}选项视图`)
         return option
@@ -152,23 +214,26 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         const option = runtime.resolveView(key)
         if (!option) throw new Error(`${title}缺少正式选项视图 ${key}`)
         return option
-      })]
+      })])]
       if (context) for (const item of views) item.queryContext = {...item.queryContext, ...context}
-      const reads = Promise.all(views.map(item => item.refresh()))
-      if (!options.independentInitialReads) {
+      if (options.independentInitialReads) {
+        const reads = Promise.all(views.map(item => item.refresh()))
+        sparkProvide(PAGE_RUNTIME, current)
+        ready.value = true
+        loading.value = false
         await reads
-        if (!isCurrent(current, own)) return
-        const failed = views.find(item => item.loadingError)
-        if (failed?.loadingError) throw failed.loadingError
-        const incomplete = views.find(item => item.requestState !== RequestState.Loaded)
-        if (incomplete) throw new Error(`${title}视图 ${incomplete.tableName}@${incomplete.viewId} 查询未完成`)
+        return
+      }
+      const originalReads = orderRequiredInitialReads(views).map(item => observeRequiredInitialRead(item, title))
+      try {
+        await Promise.all(originalReads.map(item => item.read()))
+        if (!isCurrent(current, own) || target.value !== binding) return
+        for (const reading of originalReads) reading.assertCurrent()
+      } finally {
+        for (const reading of originalReads) reading.disconnect()
       }
       sparkProvide(PAGE_RUNTIME, current)
       ready.value = true
-      if (options.independentInitialReads) {
-        loading.value = false
-        await reads
-      }
     } catch (cause) {
       if (current && isCurrent(current, own)) {
         ready.value = false

@@ -308,3 +308,91 @@ it.each(['removed', 'refreshed', 'authorization response'])('keeps node authoriz
     expect(design.http.saves).toHaveLength(0)
   } finally {releaseCandidates(); releaseOldSelection(); releaseStaleNode(); wrapper.unmount(); load.mockReset()}
 })
+
+it.each(['in-flight', 'accepted', 'filter changed', 'filter restored', 'sort changed'] as const)('rejects an invalidated peer while the approval directory is pending (%s)', async window => {
+  const catalog = catalogFixture(), design = buildFlowDesignScenario()
+  const view = design.ds.getView('Base_AppSystemList')
+  if (!view) throw Error('流程设计空间缺少跨场景应用选项')
+  const load = vi.mocked(loadLowcodeRuntimeScenario)
+  load.mockImplementation(async args => {
+    if (args.projectId !== 'APP') throw Error('unexpected project')
+    if (args.scenarioId === catalogId) return catalog.ds
+    if (args.scenarioId === FLOW_DESIGN_SCENARIO_ID) return design.ds
+    throw Error('unexpected scenario')
+  })
+  let releaseCatalog = () => {}
+  const firstCatalog = new Promise<void>(resolve => {releaseCatalog = resolve})
+  catalog.http.beforeDefinitionRead = table => table === 'WFM_FLOW_MODLE' ? firstCatalog : Promise.resolve()
+  let releaseOptions = () => {}
+  const firstOptions = new Promise<void>(resolve => {releaseOptions = resolve})
+  let optionCalls = 0
+  design.http.beforeDefinitionRead = table => table === 'Base_AppSystemList' && ++optionCalls === 1 && window === 'in-flight'
+    ? firstOptions : Promise.resolve()
+  const router = createRouter({history: createMemoryHistory(), routes: [{path, component: FlowModelList,
+    meta: {nodeId: catalogId, blueprintScenarioId: catalogId, systemPageIdentityState: 'resolved'}}]})
+  await router.push(path); await router.isReady()
+  const page = new SystemPageIdentityPool().get(router.currentRoute.value, {scope: 'application', projectId: 'APP',
+    nodeId: catalogId, pageId: catalogId, path, title: '流程模型', explicitQuery: {}, component: FlowModelList})
+  const wrapper = mount(withTestPageService(page.view, router), {attachTo: document.body,
+    global: {plugins: [router, ElementPlus, Spark.createPlugin()]}})
+  try {
+    await vi.waitFor(() => expect(catalog.http.reads.some(read => read.table === 'WFM_FLOW_MODLE')).toBe(true))
+    await vi.waitFor(() => expect(design.http.reads.filter(read => read.table === 'Base_AppSystemList')).toHaveLength(1))
+    const reread = window === 'in-flight' || window === 'accepted'
+    if (window !== 'in-flight') {
+      await vi.waitFor(() => expect(view.rows[0]?.['AppDesc']).toBe('Original'))
+      await flushPromises()
+    }
+    const expectedAppName = reread ? '同应用键的新查询' : 'Original'
+    if (reread) {
+      const row = design.http.records['Base_AppSystemList']?.[0]
+      if (!row) throw Error('跨场景选项夹具缺少原键')
+      row['AppDesc'] = expectedAppName
+      await view.refresh()
+      expect(view.rows[0]).toMatchObject({rowid: 'APP', AppDesc: expectedAppName})
+    } else if (window === 'sort changed') {
+      view.sortExpression = [{field: 'rowid', direction: 'desc'}]
+    } else {
+      const originalFilter = view.filterExpression
+      view.filterExpression = {field: 'rowid', operator: 'eq', value: 'ANOTHER-APP'}
+      if (window === 'filter restored') view.filterExpression = originalFilter
+    }
+
+    releaseOptions()
+    await flushPromises()
+    expect(wrapper.findAll('button').some(item => item.text().trim() === '设计')).toBe(false)
+    releaseCatalog()
+    await vi.waitFor(() => expect(wrapper.text()).not.toContain('正在读取流程模型'))
+    expect(design.http.reads.filter(read => read.table === 'Base_AppSystemList')).toHaveLength(reread ? 2 : 1)
+    expect(catalog.http.saves).toHaveLength(0)
+    expect(design.http.saves).toHaveLength(0)
+    expect(wrapper.findAll('button').some(item => item.text().trim() === '设计')).toBe(false)
+    expect(wrapper.get('.renderer-section-error').text()).toContain('Base_AppSystemList@default')
+    expect(catalog.ds.destroyed).toBe(true)
+    expect(design.ds.destroyed).toBe(true)
+
+    const reopenedCatalog = catalogFixture(), reopenedDesign = buildFlowDesignScenario()
+    const reopenedApp = reopenedDesign.http.records['Base_AppSystemList']?.[0]
+    if (!reopenedApp) throw Error('重开夹具缺少原应用键')
+    reopenedApp['AppDesc'] = expectedAppName
+    load.mockImplementation(async args => {
+      if (args.projectId !== 'APP') throw Error('unexpected project')
+      if (args.scenarioId === catalogId) return reopenedCatalog.ds
+      if (args.scenarioId === FLOW_DESIGN_SCENARIO_ID) return reopenedDesign.ds
+      throw Error('unexpected scene')
+    })
+    const retry = wrapper.findAll('button').find(item => item.text().trim() === '重试')
+    if (!retry) throw Error('流程目录缺少明确重试入口')
+    await retry.trigger('click')
+    await vi.waitFor(() => expect(wrapper.findAll('button').some(item => item.text().trim() === '设计')).toBe(true))
+    expect(reopenedDesign.ds.getView('Base_AppSystemList')?.rows[0]).toMatchObject({rowid: 'APP', AppDesc: expectedAppName})
+    expect(reopenedDesign.http.reads.filter(read => read.table === 'Base_AppSystemList')).toHaveLength(1)
+    expect(reopenedCatalog.http.saves).toHaveLength(0)
+    expect(reopenedDesign.http.saves).toHaveLength(0)
+  } finally {
+    releaseCatalog()
+    releaseOptions()
+    wrapper.unmount()
+    load.mockReset()
+  }
+})

@@ -1,5 +1,5 @@
 {
-  "gapCount": 11536,
+  "gapCount": 11545,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -20796,6 +20796,18 @@
       "declarationKind": "typeAlias"
     },
     {
+      "kind": "attribute",
+      "className": "DataTableQueryExecutor",
+      "memberName": "verifyPendingSave",
+      "reason": "missing-jsdoc",
+      "chainBreak": "DataTableQueryExecutor.verifyPendingSave 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/data-table.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/data-table.ts",
+      "declarationLine": 12,
+      "sourceFile": "packages/spark-data/src/data-table.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
       "kind": "model",
       "className": "DataTableQueryExecutor",
       "reason": "missing-jsdoc",
@@ -21273,7 +21285,7 @@
       "chainBreak": "DataViewQuerySaveChanges.added 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 136,
+      "declarationLine": 138,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21285,7 +21297,7 @@
       "chainBreak": "DataViewQuerySaveChanges.changed 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 137,
+      "declarationLine": 139,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21297,7 +21309,7 @@
       "chainBreak": "DataViewQuerySaveChanges.deleted 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 138,
+      "declarationLine": 140,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21308,7 +21320,7 @@
       "chainBreak": "DataViewQuerySaveRecoveryIdentity 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 140,
+      "declarationLine": 142,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "typeAlias"
     },
@@ -21319,7 +21331,7 @@
       "chainBreak": "DataViewQuerySaveRecoveryEntry 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 141,
+      "declarationLine": 143,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "typeAlias"
     },
@@ -21331,7 +21343,7 @@
       "chainBreak": "DataViewQuerySaveRecoveryEntry.action 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 142,
+      "declarationLine": 144,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21343,7 +21355,7 @@
       "chainBreak": "DataViewQuerySaveRecoveryEntry.identity 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 143,
+      "declarationLine": 145,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21355,7 +21367,7 @@
       "chainBreak": "DataViewQuerySaveRecoveryEntry.changedFields 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 144,
+      "declarationLine": 146,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21367,7 +21379,7 @@
       "chainBreak": "DataViewQuerySaveRecoveryEntry.changeDigest 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 145,
+      "declarationLine": 147,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21378,7 +21390,7 @@
       "chainBreak": "DataViewQuerySaveRecovery 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 147,
+      "declarationLine": 149,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "typeAlias"
     },
@@ -21390,7 +21402,7 @@
       "chainBreak": "DataViewQuerySaveRecovery.primaryKey 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 148,
+      "declarationLine": 150,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21402,7 +21414,7 @@
       "chainBreak": "DataViewQuerySaveRecovery.primaryKeyFields 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 149,
+      "declarationLine": 151,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21414,7 +21426,7 @@
       "chainBreak": "DataViewQuerySaveRecovery.expectedIdentities 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 150,
+      "declarationLine": 152,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21426,7 +21438,7 @@
       "chainBreak": "DataViewQuerySaveRecovery.entries 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 155,
+      "declarationLine": 157,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21438,7 +21450,7 @@
       "chainBreak": "DataViewQuerySaveRecovery.changeDigest 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 156,
+      "declarationLine": 158,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21450,7 +21462,7 @@
       "chainBreak": "DataViewQuerySaveChange.identity 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 160,
+      "declarationLine": 162,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21462,7 +21474,7 @@
       "chainBreak": "DataViewQuerySaveChange.tableConfig 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 161,
+      "declarationLine": 163,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21474,7 +21486,7 @@
       "chainBreak": "DataViewQuerySaveChange.context 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 162,
+      "declarationLine": 164,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21486,7 +21498,7 @@
       "chainBreak": "DataViewQuerySaveChange.changes 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 163,
+      "declarationLine": 165,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21498,7 +21510,7 @@
       "chainBreak": "DataViewQuerySaveChange.recovery 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 164,
+      "declarationLine": 166,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21510,7 +21522,7 @@
       "chainBreak": "DataViewQuerySaveCommand.changes 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 172,
+      "declarationLine": 174,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21522,7 +21534,7 @@
       "chainBreak": "DataViewQuerySaveReceipt.metaName 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 176,
+      "declarationLine": 178,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21534,7 +21546,7 @@
       "chainBreak": "DataViewQuerySaveReceipt.added 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 177,
+      "declarationLine": 179,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21546,7 +21558,7 @@
       "chainBreak": "DataViewQuerySaveReceipt.changed 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 178,
+      "declarationLine": 180,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21558,7 +21570,7 @@
       "chainBreak": "DataViewQuerySaveReceipt.deleted 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 179,
+      "declarationLine": 181,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21570,7 +21582,7 @@
       "chainBreak": "DataViewQuerySaveReceipt.changedFields 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 180,
+      "declarationLine": 182,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21582,7 +21594,7 @@
       "chainBreak": "DataViewQuerySaveReceipt.context 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 185,
+      "declarationLine": 187,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21593,7 +21605,7 @@
       "chainBreak": "DataViewQuerySaveRow 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 189,
+      "declarationLine": 191,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "typeAlias"
     },
@@ -21605,7 +21617,7 @@
       "chainBreak": "DataViewQuerySaveRow.id 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 190,
+      "declarationLine": 192,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21617,7 +21629,7 @@
       "chainBreak": "DataViewQuerySaveRow.row 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 191,
+      "declarationLine": 193,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21629,7 +21641,7 @@
       "chainBreak": "DataViewQuerySaveTarget.view 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 195,
+      "declarationLine": 197,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21641,7 +21653,7 @@
       "chainBreak": "DataViewQuerySaveTarget.ids 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 196,
+      "declarationLine": 198,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21653,7 +21665,7 @@
       "chainBreak": "DataViewQuerySaveTarget.recordDispatch 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 197,
+      "declarationLine": 199,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "typeAlias"
     },
@@ -21664,7 +21676,7 @@
       "chainBreak": "DataViewSaveDispatchState 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 201,
+      "declarationLine": 203,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "typeAlias"
     },
@@ -21676,7 +21688,7 @@
       "chainBreak": "DataViewSaveDispatchProof.matchesUnconfirmed 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 204,
+      "declarationLine": 206,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21688,7 +21700,7 @@
       "chainBreak": "DataViewSaveDispatchProof.outcome 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 205,
+      "declarationLine": 207,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21699,7 +21711,7 @@
       "chainBreak": "DataViewQuerySaveValidationInput 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 209,
+      "declarationLine": 211,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "typeAlias"
     },
@@ -21711,7 +21723,7 @@
       "chainBreak": "DataViewQuerySaveValidationInput.ids 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 210,
+      "declarationLine": 212,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21723,7 +21735,7 @@
       "chainBreak": "DataViewQuerySaveValidationInput.includeEditingRows 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 211,
+      "declarationLine": 213,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21734,7 +21746,7 @@
       "chainBreak": "DataViewSaveIntent 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 213,
+      "declarationLine": 215,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "typeAlias"
     },
@@ -21746,7 +21758,7 @@
       "chainBreak": "DataViewSaveIntent.matches 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 214,
+      "declarationLine": 216,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21758,7 +21770,7 @@
       "chainBreak": "DataViewSaveIntent.recordWriteback 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 215,
+      "declarationLine": 217,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21769,7 +21781,7 @@
       "chainBreak": "DataViewQuerySaveCapture 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 217,
+      "declarationLine": 219,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "typeAlias"
     },
@@ -21781,7 +21793,7 @@
       "chainBreak": "DataViewQuerySaveCapture.executor 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 218,
+      "declarationLine": 220,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21793,7 +21805,7 @@
       "chainBreak": "DataViewQuerySaveCapture.identity 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 219,
+      "declarationLine": 221,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21805,7 +21817,7 @@
       "chainBreak": "DataViewQuerySaveCapture.tableConfig 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 220,
+      "declarationLine": 222,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21817,7 +21829,7 @@
       "chainBreak": "DataViewQuerySaveCapture.context 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 221,
+      "declarationLine": 223,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21829,7 +21841,7 @@
       "chainBreak": "DataViewQuerySaveCapture.added 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 222,
+      "declarationLine": 224,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21841,7 +21853,7 @@
       "chainBreak": "DataViewQuerySaveCapture.changed 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 223,
+      "declarationLine": 225,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21853,7 +21865,7 @@
       "chainBreak": "DataViewQuerySaveCapture.deleted 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 224,
+      "declarationLine": 226,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21865,7 +21877,7 @@
       "chainBreak": "DataViewQuerySavePreview.added 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 226,
+      "declarationLine": 228,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "typeAlias"
     },
@@ -21877,7 +21889,7 @@
       "chainBreak": "DataViewQuerySavePreview.changed 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 226,
+      "declarationLine": 228,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "typeAlias"
     },
@@ -21889,7 +21901,7 @@
       "chainBreak": "DataViewQuerySavePreview.context 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 226,
+      "declarationLine": 228,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "typeAlias"
     },
@@ -21901,7 +21913,7 @@
       "chainBreak": "DataViewQuerySavePreview.deleted 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 226,
+      "declarationLine": 228,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "typeAlias"
     },
@@ -21912,7 +21924,7 @@
       "chainBreak": "DataViewQuerySavePreview 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 226,
+      "declarationLine": 228,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "typeAlias"
     },
@@ -21923,7 +21935,7 @@
       "chainBreak": "DataViewQuerySaveAcceptance 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 253,
+      "declarationLine": 255,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "typeAlias"
     },
@@ -21935,7 +21947,7 @@
       "chainBreak": "DataViewQuerySaveAcceptance.receipt 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 254,
+      "declarationLine": 256,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21947,7 +21959,7 @@
       "chainBreak": "DataViewQuerySaveAcceptance.recovered 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 255,
+      "declarationLine": 257,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21958,7 +21970,7 @@
       "chainBreak": "DataViewRefreshRequest 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 257,
+      "declarationLine": 259,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "typeAlias"
     },
@@ -21970,7 +21982,7 @@
       "chainBreak": "DataViewRefreshRequest.identity 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 258,
+      "declarationLine": 260,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -21982,7 +21994,7 @@
       "chainBreak": "DataViewRefreshRequest.table 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/data-view-query-save-types.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/data-view-query-save-types.ts",
-      "declarationLine": 259,
+      "declarationLine": 261,
       "sourceFile": "packages/spark-data/src/data-view-query-save-types.ts",
       "declarationKind": "interface"
     },
@@ -37779,7 +37791,7 @@
       "chainBreak": "DataSetSaveJournalReadResult.journal 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 165,
+      "declarationLine": 167,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37791,7 +37803,7 @@
       "chainBreak": "DataSetSaveJournalReadResult.settlement 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 166,
+      "declarationLine": 168,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37803,7 +37815,7 @@
       "chainBreak": "DataSetSaveJournalReadResult.draftCleanup 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 167,
+      "declarationLine": 169,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37815,7 +37827,7 @@
       "chainBreak": "DataSetSaveJournalReadResult.journalReleased 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 168,
+      "declarationLine": 170,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37827,7 +37839,7 @@
       "chainBreak": "DataSetSaveJournalReadResult.cleanupError 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 173,
+      "declarationLine": 175,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37839,7 +37851,7 @@
       "chainBreak": "DataSetSaveJournalReadResult.releaseError 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 174,
+      "declarationLine": 176,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37851,7 +37863,7 @@
       "chainBreak": "DataSetSaveJournalReadResult.readbacks 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 175,
+      "declarationLine": 177,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -37863,7 +37875,7 @@
       "chainBreak": "DataSetViewSaveOutcome.state 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/types/dataset-save-and-journal.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
-      "declarationLine": 237,
+      "declarationLine": 239,
       "sourceFile": "packages/spark-data/src/types/dataset-save-and-journal.ts",
       "declarationKind": "interface"
     },
@@ -44426,6 +44438,18 @@
     },
     {
       "kind": "attribute",
+      "className": "Executor",
+      "memberName": "verifyPendingSave",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Executor.verifyPendingSave 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-project-model/src/scenario/data-space-reference-layout-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-project-model/src/scenario/data-space-reference-layout-resource.ts",
+      "declarationLine": 9,
+      "sourceFile": "packages/spark-project-model/src/scenario/data-space-reference-layout-resource.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
       "className": "ScenarioDefinitionDocument",
       "memberName": "dataSet",
       "reason": "missing-jsdoc",
@@ -44682,6 +44706,18 @@
       "memberName": "source",
       "reason": "missing-jsdoc",
       "chainBreak": "Executor.source 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-project-model/src/scenario/scenario-definition-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-project-model/src/scenario/scenario-definition-resource.ts",
+      "declarationLine": 12,
+      "sourceFile": "packages/spark-project-model/src/scenario/scenario-definition-resource.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "Executor",
+      "memberName": "verifyPendingSave",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Executor.verifyPendingSave 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-project-model/src/scenario/scenario-definition-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-project-model/src/scenario/scenario-definition-resource.ts",
       "declarationLine": 12,
@@ -68437,6 +68473,18 @@
       "declarationKind": "typeAlias"
     },
     {
+      "kind": "attribute",
+      "className": "DataViewExecutor",
+      "memberName": "verifyPendingSave",
+      "reason": "missing-jsdoc",
+      "chainBreak": "DataViewExecutor.verifyPendingSave 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/data-space/view-design/lowcode-data-space-view-design-helpers.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design-helpers.ts",
+      "declarationLine": 4,
+      "sourceFile": "src/platform-adapters/data-space/view-design/lowcode-data-space-view-design-helpers.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
       "kind": "model",
       "className": "DataViewExecutor",
       "reason": "missing-jsdoc",
@@ -76470,6 +76518,18 @@
     },
     {
       "kind": "attribute",
+      "className": "QueryExecutor",
+      "memberName": "verifyPendingSave",
+      "reason": "missing-jsdoc",
+      "chainBreak": "QueryExecutor.verifyPendingSave 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/repository/agent-workflow/agent-workflow-design-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/repository/agent-workflow/agent-workflow-design-resource.ts",
+      "declarationLine": 41,
+      "sourceFile": "src/platform-adapters/resources/repository/agent-workflow/agent-workflow-design-resource.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
       "className": "SaveCommand",
       "memberName": "assertDispatchCurrent",
       "reason": "missing-jsdoc",
@@ -77228,6 +77288,18 @@
       "memberName": "source",
       "reason": "missing-jsdoc",
       "chainBreak": "FileQueryExecutor.source 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource.ts",
+      "declarationLine": 92,
+      "sourceFile": "src/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "FileQueryExecutor",
+      "memberName": "verifyPendingSave",
+      "reason": "missing-jsdoc",
+      "chainBreak": "FileQueryExecutor.verifyPendingSave 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource.ts",
       "declarationLine": 92,
@@ -78200,6 +78272,18 @@
       "declarationKind": "typeAlias"
     },
     {
+      "kind": "attribute",
+      "className": "LowcodeFileResourceExecutor",
+      "memberName": "verifyPendingSave",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LowcodeFileResourceExecutor.verifyPendingSave 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/repository/file-resource-registry.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/repository/file-resource-registry.ts",
+      "declarationLine": 41,
+      "sourceFile": "src/platform-adapters/resources/repository/file-resource-registry.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
       "kind": "module",
       "className": "app:platform-adapters/resources/repository/project-tool-version-resource",
       "moduleName": "app:platform-adapters/resources/repository/project-tool-version-resource",
@@ -79047,6 +79131,18 @@
       "declarationKind": "typeAlias"
     },
     {
+      "kind": "attribute",
+      "className": "StagedDesignExecutor",
+      "memberName": "verifyPendingSave",
+      "reason": "missing-jsdoc",
+      "chainBreak": "StagedDesignExecutor.verifyPendingSave 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/repository/staged-design-file-view.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/repository/staged-design-file-view.ts",
+      "declarationLine": 29,
+      "sourceFile": "src/platform-adapters/resources/repository/staged-design-file-view.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
       "kind": "model",
       "className": "StagedDesignExecutor",
       "reason": "missing-jsdoc",
@@ -79584,6 +79680,18 @@
       "memberName": "source",
       "reason": "missing-jsdoc",
       "chainBreak": "Executor.source 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts",
+      "declarationLine": 37,
+      "sourceFile": "src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "Executor",
+      "memberName": "verifyPendingSave",
+      "reason": "missing-jsdoc",
+      "chainBreak": "Executor.verifyPendingSave 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts",
       "declarationLine": 37,

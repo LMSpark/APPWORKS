@@ -1846,6 +1846,9 @@
             "receipts": {
               "type": "object",
               "title": "Map<DataView, SaveChangesData>"
+            },
+            "requireOriginalReceipt": {
+              "type": "boolean"
             }
           },
           "additionalProperties": false
@@ -2227,7 +2230,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T06:27:31.541Z",
+  "generatedAt": "2026-12-06T09:02:56.293Z",
   "models": {
     "DataViewSaveNotAppliedError": {
       "name": "DataViewSaveNotAppliedError",
@@ -5284,6 +5287,16 @@
                         "sourcePath": "packages/spark-data/src/strategies/crud/dirty-tracking-delegate.ts"
                       }
                     ]
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                },
+                {
+                  "name": "requireOriginalReceipt",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
                   },
                   "flags": {
                     "isOptional": true

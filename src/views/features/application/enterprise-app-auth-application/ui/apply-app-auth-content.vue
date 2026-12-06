@@ -19,10 +19,11 @@ AI用途：复用同一个申请宿主接入入口，保存和核验均保留原
 <script setup lang="ts">
 import {computed, ref, shallowRef, toRaw, watch, watchEffect} from 'vue'
 import {useRoute} from 'vue-router'
-import {buildDataViewKey, isDataRow, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, isDataRow, type DataRow, type DataSetSaveChangesViewResult, type DataView} from '@spark-appworks/spark-data'
 import {RendererButton, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
+import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {APP_AUTH_SCENARIOS, commitAppAuthRecord, readAppAuthSession, type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
 import AppAuthSubmissionResult from './app-auth-submission-result.vue'
 import rule from './apply-tool/rule.json?raw'
@@ -61,13 +62,27 @@ const {session, ready, loading, error: loadError, loadCurrentRoute} = useFeature
 const applyId = ref<string | number>(), appName = ref(''), revision = ref(0)
 const busy = ref(false), error = ref(''), applyError = ref('')
 const confirmedSubmission = shallowRef<ConfirmedAppAuthSubmission>()
-let applicationTarget: Omit<ConfirmedAppAuthSubmission, 'relationId'> | undefined
+type ApplicationTarget = Omit<ConfirmedAppAuthSubmission, 'relationId'>
+/** 原新增在申请表单关闭后仍由同一个运行实例和原回执批次持有。 */
+type PendingApplicationReceipt = Readonly<{
+  view: DataView
+  id: string | number
+  target: ApplicationTarget
+  authenticationIsCurrent: () => boolean
+  batchId: string
+}>
+const pendingReceipt = shallowRef<PendingApplicationReceipt>()
+let applicationTarget: ApplicationTarget | undefined
 let failedFormRefresh: DataView | undefined
 const published = computed(() => ready.value ? session.runtime?.resolveView(publishedKey) : undefined)
 const auths = computed(() => ready.value ? session.runtime?.resolveView(authKey) : undefined)
 const bump = () => {revision.value++}
 watch(busy, value => emit('busyChange', value), {flush: 'sync'})
-watch(ready, value => {if (!value) confirmedSubmission.value = undefined})
+watch(ready, value => {
+  if (value) return
+  confirmedSubmission.value = undefined
+  pendingReceipt.value = undefined
+})
 watchEffect(onCleanup => {
   const view = auths.value
   if (!view) return
@@ -86,12 +101,12 @@ const rendererHost = computed(() => {
   }
   return {runtime, assertCurrent, invoke(command: string) {
     assertCurrent()
-    return command === 'apply.connect' ? {state, canApply, open, cancel, submit} : undefined
+    return command === 'apply.connect' ? {state, canApply, open, cancel, submit, verifyOriginalReceipt} : undefined
   }}
 })
 function state() {
   return {id: applyId.value, appName: appName.value, busy: busy.value, error: error.value,
-    applyError: applyError.value, unconfirmed: unconfirmed()}
+    applyError: applyError.value, unconfirmed: unconfirmed(), pendingReceipt: pendingReceipt.value !== undefined}
 }
 function unconfirmed(): boolean {
   revision.value
@@ -151,33 +166,92 @@ async function submit(): Promise<void> {
   if (!runtime || !view || id === undefined || !target || busy.value || unconfirmed()) return
   busy.value = true
   applyError.value = ''
+  const authenticationIsCurrent = lowcodeApi.platform.captureAuthenticationScope()
   try {
     const {entShortName, userId} = readAppAuthSession()
     const draft = view.getEditingRow(id) ?? view.rows.find(row => view.getPkKey(row) === id)
     if (target.entShortName !== entShortName || target.userId !== userId || draft?.['app_id'] !== target.appId
       || !view.dirtyTracking.isPendingCreate(id)) throw Error('原申请目标或会话已变化，请重新打开申请')
     const result = await commitAppAuthRecord(view, id)
-    if (!session.isCurrent(runtime)) return
-    applyId.value = undefined
-    applicationTarget = undefined
-    const receipt = result.viewResults[0], identities = receipt?.createdIdentities
-    const identity = identities?.length === 1 ? identities[0] : undefined
-    const savedId = receipt?.createdCount === 1 && identity?.submittedId === id ? identity.savedId : undefined
-    const hasRelationId = typeof savedId === 'string' ? Boolean(savedId.trim()) : typeof savedId === 'number' && Number.isFinite(savedId)
-    const relationId = hasRelationId ? savedId : undefined
-    const submission = relationId === undefined ? target : {...target, relationId}
-    if (props.embedded) emit('applied', submission)
-    else confirmedSubmission.value = submission
-    if (await refreshConfirmedForm(view) && !props.embedded) await published.value?.refresh()
+    if (!session.isCurrent(runtime) || !authenticationIsCurrent()) return
+    await finishConfirmed(view, {id, target}, result.viewResults[0])
   } catch (cause) {
-    if (!session.isCurrent(runtime)) return
+    if (!session.isCurrent(runtime) || !authenticationIsCurrent()) return
     const message = cause instanceof Error ? cause.message : String(cause)
+    const journal = view.dataSet?.saveJournal, record = journal?.views[0]
+    if (view.hasUnconfirmedSaveFor([id]) && journal?.batchId && journal.views.length === 1
+      && record?.tableName === view.tableName && record.viewId === view.viewId && record.state === 'unknown'
+      && record.ids.length === 1 && record.ids[0] === id) {
+      pendingReceipt.value = {view, id, target, authenticationIsCurrent, batchId: journal.batchId}
+    }
     if (view.hasUnconfirmedSaveFor([id]) || view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id)) applyError.value = message
     else {
       applyId.value = undefined
       applicationTarget = undefined
       error.value = message
     }
+  } finally {
+    busy.value = false
+    bump()
+  }
+}
+
+async function finishConfirmed(view: DataView, original: Pick<PendingApplicationReceipt, 'id' | 'target'>,
+  receipt?: Readonly<DataSetSaveChangesViewResult>): Promise<void> {
+  const {id, target} = original
+  applyId.value = undefined
+  applicationTarget = undefined
+  pendingReceipt.value = undefined
+  applyError.value = ''
+  error.value = ''
+  const identities = receipt?.createdIdentities
+  const identity = identities?.length === 1 ? identities[0] : undefined
+  const savedId = receipt?.createdCount === 1 && identity?.submittedId === id ? identity.savedId : undefined
+  const hasRelationId = typeof savedId === 'string' ? Boolean(savedId.trim()) : typeof savedId === 'number' && Number.isFinite(savedId)
+  const relationId = hasRelationId ? savedId : undefined
+  const submission = relationId === undefined ? target : {...target, relationId}
+  if (props.embedded) emit('applied', submission)
+  else confirmedSubmission.value = submission
+  if (await refreshConfirmedForm(view) && !props.embedded) await published.value?.refresh()
+}
+
+async function verifyOriginalReceipt(): Promise<void> {
+  const original = pendingReceipt.value, runtime = session.runtime
+  if (!original || !runtime || busy.value) return
+  const {view, id, target, batchId, authenticationIsCurrent} = original
+  const current = () => session.isCurrent(runtime) && auths.value === view && pendingReceipt.value === original
+  const feedback = applyId.value === id ? applyError : error
+  busy.value = true
+  feedback.value = ''
+  try {
+    const dataSet = view.dataSet
+    if (!current() || !authenticationIsCurrent() || !dataSet || dataSet.saveJournal.batchId !== batchId
+      || !view.hasUnconfirmedSaveFor([id])) throw Error('原申请批次或会话已失效')
+    const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: [],
+      discardNotApplied: true, requireOriginalReceipt: true})
+    if (!current() || !authenticationIsCurrent()) return
+    const record = result.journal.views[0]
+    if (result.journal.batchId !== batchId || result.journal.views.length !== 1
+      || record?.tableName !== view.tableName || record.viewId !== view.viewId || record.ids.length !== 1 || record.ids[0] !== id) {
+      throw Error('原申请批次已失效')
+    }
+    if (record.state === 'applied' && record.confirmedCount === 1) {
+      if (!result.journalReleased) dataSet.releaseSettledSaveJournal(batchId)
+      const receipt = result.confirmedViewResults?.find(item => item.tableName === view.tableName && item.viewId === view.viewId)
+      await finishConfirmed(view, original, receipt)
+    } else if (record.state === 'not-applied') {
+      pendingReceipt.value = undefined
+      error.value = '原申请未生效'
+      const hasDraft = view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id)
+      applyId.value = hasDraft ? id : undefined
+      applicationTarget = hasDraft ? target : undefined
+      applyError.value = hasDraft ? '原申请未生效，当前草稿已保留' : ''
+    } else {
+      const detail = result.verificationError?.message
+      feedback.value = detail ? `原申请结果仍待核验：${detail}` : '原申请结果仍待核验'
+    }
+  } catch (cause) {
+    if (current()) feedback.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
     busy.value = false
     bump()

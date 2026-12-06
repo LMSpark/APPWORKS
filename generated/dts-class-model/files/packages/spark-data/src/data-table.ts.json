@@ -66,6 +66,10 @@
           "type": "object",
           "title": "(command: DataViewQuerySaveCommand) => Promise<DataViewQuerySaveReceipt[]>"
         },
+        "verifyPendingSave": {
+          "type": "object",
+          "title": "(command: DataViewQuerySaveCommand) => Promise<DataViewQuerySaveReceipt[]>"
+        },
         "hasUnconfirmedSave": {
           "type": "object",
           "title": "(context: DataViewQueryResult) => boolean"
@@ -692,7 +696,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T05:37:38.523Z",
+  "generatedAt": "2026-12-06T08:43:45.000Z",
   "models": {
     "DataTableQueryExecutor": {
       "name": "DataTableQueryExecutor",
@@ -744,6 +748,11 @@
             },
             {
               "name": "save",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "verifyPendingSave",
               "readable": true,
               "writable": false
             },

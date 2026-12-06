@@ -22,6 +22,12 @@ function bindApplyForm() {
   return {visible: id !== undefined, contextRowId: id}
 }
 function bindCancel() { return {disabled: apply?.state().busy !== false} }
+function bindVerify(insideDialog) {
+  const state = apply?.state()
+  return {visible: state?.pendingReceipt === true && (state.id !== undefined) === insideDialog, disabled: state?.busy !== false}
+}
+function bindListVerify() { return bindVerify(false) }
+function bindDialogVerify() { return bindVerify(true) }
 function bindSubmit() {
   const state = apply?.state()
   return {disabled: state?.id === undefined || state.busy || state.unconfirmed}
@@ -31,3 +37,4 @@ async function openApply(row) { await apply.open(row) }
 async function cancelApply() { await apply.cancel() }
 async function onDialogChange(open) { if (open === false) await cancelApply() }
 async function submitApply() { await apply.submit() }
+async function verifyOriginalReceipt() { await apply.verifyOriginalReceipt() }

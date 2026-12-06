@@ -178,6 +178,8 @@ export type DataSetSaveJournalReadOptions = Readonly<{
   batchId: string
   receiptViews: readonly DataView[]
   readbackViews: readonly DataView[]
+  /** 必须由原来源给出请求终态。仅按键读到当前业务值仍保留原批次。 */
+  requireOriginalReceipt?: boolean
   /** 按原签名清理明确未应用的草稿。遇到新草稿时保留，并尝试释放已结算的批次。 */
   discardNotApplied?: boolean
 }>

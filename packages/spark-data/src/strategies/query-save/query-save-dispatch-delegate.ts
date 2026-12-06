@@ -29,6 +29,7 @@ type QuerySaveDispatchHost = Readonly<{
 /** 核验入口：期望的原捕获，以及逐视图落定回调。 */
 type QuerySaveResolutionInput = {
   expected: ReadonlyMap<DataView, DataViewQuerySaveCapture>
+  requireOriginalReceipt: boolean
   settle(view: DataView, outcome: DataViewSaveResolution, receipt?: SaveChangesData): void
 }
 
@@ -45,7 +46,8 @@ export class QuerySaveDispatchDelegate {
   }
 
   /** 按原派发批核验已有捕获；不提交后来编辑，不将来源失去pending当作未生效证明。 */
-  async resolveQuerySaves(views: readonly DataView[], receipts?: Map<DataView, SaveChangesData>): Promise<DataSetSaveResolution> {
+  async resolveQuerySaves(views: readonly DataView[], receipts?: Map<DataView, SaveChangesData>,
+    requireOriginalReceipt = false): Promise<DataSetSaveResolution> {
     const expected = new Map(views.flatMap(view => {
       const delegate = this.host.resolve(view)
       if (!delegate.hasUnconfirmedSave()) return []
@@ -59,7 +61,7 @@ export class QuerySaveDispatchDelegate {
       for(const batch of batches){
         if(!batch||batch.some(({view,capture})=>expected.get(view)!==capture))throw new Error('DATA_VIEW_SAVE_RECOVERY: 缺少原批次完整捕获')
         await this.savePreparedQueryViews(batch.map(({view})=>({view})),undefined,
-          {expected,settle:(view,outcome,receipt)=>{
+          {expected,requireOriginalReceipt,settle:(view,outcome,receipt)=>{
             settled.set(view,outcome)
             if(receipt)receipts?.set(view,receipt)
           }})
@@ -240,7 +242,8 @@ export class QuerySaveDispatchDelegate {
       for (const [batchIndex, batch] of batches.entries()) {
         const executor=batch[0]?.executor
         if(!executor)throw new Error('DATA_VIEW_SAVE_OWNER: 实际派发批次缺少原owner')
-        const save = executor.save
+        const save = resolution?.requireOriginalReceipt ? executor.verifyPendingSave : executor.save
+        if (resolution?.requireOriginalReceipt && !save) throw new Error('DATA_VIEW_SAVE_RECOVERY: 原来源缺少只读回执核验能力')
         if (save === undefined) throw new Error('DATA_VIEW_SAVE_OWNER: 保存需要原查询 owner')
           if(!recovering)checkDomain?.(batch)
           for (const {view, capture} of batch) {

@@ -5,6 +5,7 @@
     "props": {"class": "apply-app-auth", "bordered": false, "gridColumns": 1, "gridGap": 12},
     "children": [
       {"type": "r-alert", "props": {"alertType": "error", "closable": false, "onBeforeRender": "bindListError"}},
+      {"type": "r-button", "props": {"label": "核验原申请", "onBeforeRender": "bindListVerify", "onClick": "verifyOriginalReceipt"}},
       {
         "type": "r-table",
         "props": {
@@ -41,6 +42,7 @@
       "onBeforeRender": "bindDialog", "on": {"update:modelValue": "onDialogChange"},
       "footer": {"children": [
         {"type": "r-button", "props": {"label": "取消", "onBeforeRender": "bindCancel", "onClick": "cancelApply"}},
+        {"type": "r-button", "props": {"label": "核验原申请", "onBeforeRender": "bindDialogVerify", "onClick": "verifyOriginalReceipt"}},
         {"type": "r-button", "props": {"label": "提交申请", "buttonType": "primary", "onBeforeRender": "bindSubmit", "onClick": "submitApply"}}
       ]}
     },

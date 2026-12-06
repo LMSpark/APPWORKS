@@ -102,6 +102,8 @@ export type DataViewQueryExecutor = Readonly<{
   queryColumns?(view: DataView): readonly DataColumn[]
   executeQuery(view: DataView, params: QueryParams): Promise<DataViewQueryResult>
   save?(command: DataViewQuerySaveCommand): Promise<DataViewQuerySaveReceipt[]>
+  /** 只核验原提交。只有来源证明该请求的终态时才返回正式回执。 */
+  verifyPendingSave?(command: DataViewQuerySaveCommand): Promise<DataViewQuerySaveReceipt[]>
   /** 原来源明确保留了待核验提交；只读判断，不把一般请求失败推断为未知。save再次接收原捕获时须先核验，不能重放写入。 */
   hasUnconfirmedSave?(context: DataViewQueryResult): boolean
   /** 同步通知原来源完成接纳，必须返回undefined；通知异常仅记录诊断，不反转已确认结果。此前来源须保留原提交事实。 */

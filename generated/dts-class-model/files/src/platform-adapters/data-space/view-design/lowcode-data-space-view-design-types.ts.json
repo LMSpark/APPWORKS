@@ -274,6 +274,10 @@
                 "type": "object",
                 "title": "(command: DataViewQuerySaveCommand) => Promise<DataViewQuerySaveReceipt[]>"
               },
+              "verifyPendingSave": {
+                "type": "object",
+                "title": "(command: DataViewQuerySaveCommand) => Promise<DataViewQuerySaveReceipt[]>"
+              },
               "hasUnconfirmedSave": {
                 "type": "object",
                 "title": "(context: DataViewQueryResult) => boolean"
@@ -374,6 +378,10 @@
                 "title": "(view: SparkData.DataView, params: SparkData.QueryParams) => Promise<DataViewQueryResult>"
               },
               "save": {
+                "type": "object",
+                "title": "(command: DataViewQuerySaveCommand) => Promise<DataViewQuerySaveReceipt[]>"
+              },
+              "verifyPendingSave": {
                 "type": "object",
                 "title": "(command: DataViewQuerySaveCommand) => Promise<DataViewQuerySaveReceipt[]>"
               },
@@ -883,7 +891,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T16:25:28.668Z",
+  "generatedAt": "2026-12-06T08:43:45.000Z",
   "models": {
     "RuntimeDataSetPlanStatus": {
       "name": "RuntimeDataSetPlanStatus",

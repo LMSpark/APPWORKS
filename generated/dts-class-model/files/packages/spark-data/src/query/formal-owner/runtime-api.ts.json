@@ -465,6 +465,19 @@
           "type": "object",
           "title": "Promise<DataSpaceRuntimeSaveResult>"
         },
+        "method.verifyPendingSave.params": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "$ref": "#/$defs/DataSpaceRuntimeSaveCommand"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.verifyPendingSave.return": {
+          "type": "object",
+          "title": "Promise<DataSpaceRuntimeSaveResult>"
+        },
         "method.refreshSavedRowPermissions.params": {
           "type": "object",
           "properties": {
@@ -496,7 +509,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T05:38:29.517Z",
+  "generatedAt": "2026-12-06T08:54:46.763Z",
   "models": {
     "DataSpaceRuntimeApiOptions": {
       "name": "DataSpaceRuntimeApiOptions",
@@ -1095,6 +1108,31 @@
             },
             {
               "name": "save",
+              "parameters": [
+                {
+                  "name": "command",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSpaceRuntimeSaveCommand",
+                    "sourcePath": "packages/spark-data/src/query/formal-owner/runtime-api.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "DataSpaceRuntimeSaveResult",
+                    "sourcePath": "packages/spark-data/src/query/formal-owner/runtime-api.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "verifyPendingSave",
+              "jsdoc": "按原键核对已派发目标。通用数据接口只提供现态，缺原提交终态时保留原批次。",
               "parameters": [
                 {
                   "name": "command",

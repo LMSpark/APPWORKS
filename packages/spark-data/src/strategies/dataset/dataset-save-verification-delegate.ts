@@ -70,7 +70,7 @@ export class DataSetSaveVerificationDelegate {
     return (await this.verifyOriginalSaveJournal()).journal
   }
 
-  private async verifyOriginalSaveJournal(): Promise<DataSetSaveVerification> {
+  private async verifyOriginalSaveJournal(requireOriginalReceipt = false): Promise<DataSetSaveVerification> {
     const settled=this.host.settleConfirmedDetachedSaves()
     const journal=this.state.journal
     if(!journal)return {journal: settled}
@@ -82,7 +82,8 @@ export class DataSetSaveVerificationDelegate {
     this.state.beginInFlight()
     try {
       const receipts = new Map<DataView, SaveChangesData>()
-      const resolution = await this.scope.withCascadeSuspended(() => DataView.resolveQuerySaves(originals.map(record => record.view), receipts))
+      const resolution = await this.scope.withCascadeSuspended(() => DataView.resolveQuerySaves(
+        originals.map(record => record.view), receipts, requireOriginalReceipt))
       this.settleJournalRecovery(journal, resolution, {originals, receipts})
       const confirmedViewResults = this.confirmedViewResults(originals, receipts)
       if (this.state.completion === completion) this.notifyRecoveredSave(journal, confirmedViewResults)
@@ -117,7 +118,7 @@ export class DataSetSaveVerificationDelegate {
     const readbackTargets = [...new Set(options.readbackViews)].map(view => ({
       view, isOriginalScope: view[captureDataViewReadbackScope](),
     }))
-    const verification = await this.verifyOriginalSaveJournal()
+    const verification = await this.verifyOriginalSaveJournal(options.requireOriginalReceipt)
     let journal = verification.journal
     if (journal.batchId !== batchId) throw new Error('DATA_SET_SAVE_JOURNAL_BATCH: 原保存批次已变化')
     const states = new Set(journal.views.map(item => item.state))

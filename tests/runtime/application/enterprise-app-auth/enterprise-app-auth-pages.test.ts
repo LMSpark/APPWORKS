@@ -13,6 +13,7 @@ import reviewRequests from '../../../../config/pages/application/enterprise-app-
 
 const confirmBox = vi.hoisted(() => vi.fn<(message: string, title: string) => Promise<string>>())
 const openBusinessHome = vi.hoisted(() => vi.fn())
+let authenticationGeneration = 0
 vi.mock('@/services/project/navigation/project-navigation-guard', () => ({
   pushApplicationBusinessHome: openBusinessHome,
 }))
@@ -29,6 +30,10 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeApi: {
     readRequestScope: (...args: unknown[]) => api.service.readRequestScope(...args),
     session: {get: () => session},
+    platform: {captureAuthenticationScope: () => {
+      const original = authenticationGeneration
+      return () => authenticationGeneration === original
+    }},
     dataSpace: {get design() {return api.service}, get runtime() {return api.state.runtime}},
   },
   lowcodeDesignFileUpload: {
@@ -57,6 +62,7 @@ beforeEach(() => {
   http = resetEnterpriseAppAuthFixture()
   session.enterprise.shortName = 'ME'
   session.identity.userId = 'U1'
+  authenticationGeneration = 0
   confirmBox.mockReset().mockResolvedValue('confirm')
   openBusinessHome.mockReset()
   registerAllRenderers()
@@ -859,6 +865,16 @@ describe('申请应用授权', () => {
     expect(authReads().filter(query => query.includes('"Name":"recordId"'))).toHaveLength(0)
     expect(buttons('申请').filter(button => !button.disabled)).toHaveLength(0)
     expect(http.saves).toHaveLength(1)
+
+    const reads = authReads().length
+    await click('核验原申请')
+    expect(authReads().slice(reads)).toHaveLength(1)
+    expect(authReads().at(-1)).toContain(JSON.stringify(originalId))
+    expect(authReads().at(-1)).toContain('"Field":"id"')
+    expect(document.body.textContent).toContain('原申请结果仍待核验')
+    expect(dataSet.saveJournal.batchId).toBe(batchId)
+    expect(view.hasUnconfirmedSaveFor([originalId])).toBe(true)
+    expect(http.saves).toHaveLength(1)
   })
 
   it('独立入口借我的申请身份装配 0221 与 C06D；取消与明确失败撤销新增，结果未知保留并提示核对', async () => {
@@ -881,6 +897,34 @@ describe('申请应用授权', () => {
     expect(document.body.textContent).toContain('保存结果未知，请刷新核对，不要重复操作')
     expect(http.saves).toHaveLength(1)
     expect(buttons('提交申请')[0]?.disabled).toBe(true)
+  })
+
+  it('独立申请按原请求键只读核验，结果未知时继续禁止重发', async () => {
+    const {wrapper, runtime} = await open(ApplyPage, MY)
+    await click('申请')
+    const originalId = wrapper.getComponent(RendererForm).props('contextRowId')
+    const dataSet = runtime().getDataSet(APPLY)
+    http.failAfterWrite = true
+    await click('提交申请')
+    const batchId = dataSet?.saveJournal.batchId
+    const originalReads = authReads().length
+
+    await click('核验原申请')
+    expect(authReads().slice(originalReads)).toHaveLength(1)
+    expect(authReads().at(-1)).toContain(JSON.stringify(originalId))
+    expect(authReads().at(-1)).toContain('"Field":"id"')
+    expect(buttons('提交申请')[0]?.disabled).toBe(true)
+    expect(wrapper.find('.app-auth-submission-result').exists()).toBe(false)
+    expect(document.body.textContent).toContain('原申请结果仍待核验')
+    expect(http.saves).toHaveLength(1)
+    expect(dataSet?.saveJournal.batchId).toBe(batchId)
+
+    authenticationGeneration++
+    await click('核验原申请')
+    console.info('ORIGINAL READ SHAPES', authReads().slice(originalReads))
+    expect(authReads().slice(originalReads)).toHaveLength(1)
+    expect(http.saves).toHaveLength(1)
+    expect(document.body.textContent).toContain('原申请批次或会话已失效')
   })
 })
 
@@ -1215,7 +1259,7 @@ describe('申请列表', () => {
     expect(http.records['enterprise_app_auth']?.find(row => row['id'] === 'R1')?.['review_comment']).toBe('请批准')
   })
 
-  it('keeps a lost review receipt recoverable by its original key after the request leaves PENDING', async () => {
+  it('keeps a lost review receipt pending when strict verification reads a later REJECTED row', async () => {
     const {runtime} = await open(ReviewPage, REVIEW)
     await click('审核')
     const audit = runtime().resolveView(`${REVIEW}@enterprise_app_auth@audit`)!
@@ -1231,9 +1275,11 @@ describe('申请列表', () => {
 
     const batchId = dataSet.saveJournal.batchId
     if (!batchId) throw Error('缺少原审核批次')
-    const recovered = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [audit], readbackViews: []})
-    expect(recovered.settlement).toBe('confirmed')
-    expect(audit.hasUnconfirmedSaveFor(['R1'])).toBe(false)
+    const recovered = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [audit], readbackViews: [], requireOriginalReceipt: true})
+    expect(recovered.settlement).toBe('unknown')
+    expect(recovered.journal.batchId).toBe(batchId)
+    expect(audit.hasUnconfirmedSaveFor(['R1'])).toBe(true)
+    expect(decisionReads()).toHaveLength(0)
     expect(http.saves).toHaveLength(1)
   })
 

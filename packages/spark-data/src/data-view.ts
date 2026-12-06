@@ -2404,10 +2404,10 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
   static saveQueryViews(targets: readonly DataViewQuerySaveTarget[]): Promise<Array<CrudResult<SaveChangesData>>> {
     return DataView.querySaveDispatch.saveQueryViews(targets)
   }
-
   /** @internal 按原派发批核验已有捕获；不提交后来编辑，不将来源失去pending当作未生效证明。 */
-  static resolveQuerySaves(views: readonly DataView[], receipts?: Map<DataView, SaveChangesData>): Promise<DataSetSaveResolution> {
-    return DataView.querySaveDispatch.resolveQuerySaves(views, receipts)
+  static resolveQuerySaves(views: readonly DataView[], receipts?: Map<DataView, SaveChangesData>,
+    requireOriginalReceipt = false): Promise<DataSetSaveResolution> {
+    return DataView.querySaveDispatch.resolveQuerySaves(views, receipts, requireOriginalReceipt)
   }
 
   /** @internal 在首次应用编辑之前按DataTable合并只读引用预检；恢复原捕获不重跑。 */

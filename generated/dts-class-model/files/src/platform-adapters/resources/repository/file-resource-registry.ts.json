@@ -224,6 +224,10 @@
           "type": "object",
           "title": "(command: DataViewQuerySaveCommand) => Promise<DataViewQuerySaveReceipt[]>"
         },
+        "verifyPendingSave": {
+          "type": "object",
+          "title": "(command: DataViewQuerySaveCommand) => Promise<DataViewQuerySaveReceipt[]>"
+        },
         "hasUnconfirmedSave": {
           "type": "object",
           "title": "(context: DataViewQueryResult) => boolean"
@@ -254,7 +258,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-23T08:03:43.944Z",
+  "generatedAt": "2026-12-06T08:43:45.000Z",
   "models": {
     "LowcodeFileResourceApi": {
       "name": "LowcodeFileResourceApi",
@@ -486,6 +490,11 @@
             },
             {
               "name": "save",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "verifyPendingSave",
               "readable": true,
               "writable": false
             },

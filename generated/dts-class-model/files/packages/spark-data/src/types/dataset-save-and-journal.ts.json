@@ -807,6 +807,12 @@
             "$ref": "../data-view.ts.json#/$defs/DataView"
           }
         },
+        "requireOriginalReceipt": {
+          "enum": [
+            false,
+            true
+          ]
+        },
         "discardNotApplied": {
           "enum": [
             false,
@@ -1282,7 +1288,7 @@
       ]
     }
   },
-  "generatedAt": "2026-12-06T07:11:42.433Z",
+  "generatedAt": "2026-12-06T08:57:06.805Z",
   "models": {
     "DataSetSaveChangesViewSelector": {
       "name": "DataSetSaveChangesViewSelector",
@@ -1885,11 +1891,11 @@
       "jsdoc": "原保存核验范围与其后由调用者指定的独立读取目标，均使用当次 DataSet 的视图实例。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    batchId: string;\n    receiptViews: readonly DataView[];\n    readbackViews: readonly DataView[];\n    /** 按原签名清理明确未应用的草稿。遇到新草稿时保留，并尝试释放已结算的批次。 */\n    discardNotApplied?: boolean;\n}>",
+        "declarationTypeText": "Readonly<{\n    batchId: string;\n    receiptViews: readonly DataView[];\n    readbackViews: readonly DataView[];\n    /** 必须由原来源给出请求终态。仅按键读到当前业务值仍保留原批次。 */\n    requireOriginalReceipt?: boolean;\n    /** 按原签名清理明确未应用的草稿。遇到新草稿时保留，并尝试释放已结算的批次。 */\n    discardNotApplied?: boolean;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    batchId: string;\n    receiptViews: readonly DataView[];\n    readbackViews: readonly DataView[];\n    /** 按原签名清理明确未应用的草稿。遇到新草稿时保留，并尝试释放已结算的批次。 */\n    discardNotApplied?: boolean;\n}>",
+            "typeText": "Readonly<{\n    batchId: string;\n    receiptViews: readonly DataView[];\n    readbackViews: readonly DataView[];\n    /** 必须由原来源给出请求终态。仅按键读到当前业务值仍保留原批次。 */\n    requireOriginalReceipt?: boolean;\n    /** 按原签名清理明确未应用的草稿。遇到新草稿时保留，并尝试释放已结算的批次。 */\n    discardNotApplied?: boolean;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -1907,6 +1913,12 @@
             },
             {
               "name": "readbackViews",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "requireOriginalReceipt",
+              "jsdoc": "必须由原来源给出请求终态。仅按键读到当前业务值仍保留原批次。",
               "readable": true,
               "writable": false
             },

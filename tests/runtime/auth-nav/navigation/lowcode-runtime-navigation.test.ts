@@ -1089,6 +1089,73 @@ describe('lowcode project navigation projection', () => {
     expect(leaves.find(leaf => leaf.path === '/app-list')?.blueprintScenarioId).toBeUndefined()
   })
 
+  it('keeps public, platform and enterprise pages out of application navigation and native routes', async () => {
+    const publicPath = '/login'
+    const platformPath = '/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page'
+    const enterprisePath = '/features/organization/organization-structure/ui/organization-structure-page'
+    const appPath = '/features/integration/mp-open/ui/application-page'
+    const entries = [publicPath, platformPath, enterprisePath, appPath].map(path => {
+      const entry = VuePageRegistry.getVuePageEntry(path)
+      if (!entry) throw Error(`Missing registered Vue entry: ${  path}`)
+      return {path, entry}
+    })
+    expect(entries.map(({entry}) => entry.scope)).toEqual(['public', 'platform', 'enterprise', 'app'])
+    const records = entries.map(({path, entry}, index) => record({
+      nodeId: entry.navigationId ?? entry.dataSpaceId ?? 'PUBLIC', name: entry.title, title: entry.title,
+      target: `vue:${  path}`, scenarioId: entry.dataSpaceId ?? 'LOGIN', order: index,
+    }))
+    const projectId = 'PROJECT-1'
+    const navigation = assembleLowcodeRuntimeNavigation({
+      applicationName: '独立应用', projectId, navigationRootId: 'ROOT', records,
+      authorization: {contexts: [], items: records.map(node => ({id: node.nodeId,
+        target: node.navigation?.target ?? '', targetKind: 'vue', formKey: node.dataSpace?.scenarioId ?? null, children: [],
+      }))},
+    })
+    const component = defineComponent({setup: () => () => h('main')})
+    const router = createRouter({history: createMemoryHistory(), routes: []})
+    let activeNavigation = navigation
+    let authenticated = true
+    const dynamic = createDynamicRouter({
+      router, applicationPathPrefix: '/apps/:projectId', pageComponent: component,
+      loadNavigation: async () => activeNavigation,
+      preAuthNavTree: VuePageRegistry.buildPreAuthNavTree(),
+      loadPlatformNavigation: async () => lowcodePlatformNavigation(),
+      isPlatformNavigationEnabled: () => true, platformPathPrefix: '/platform',
+      isAuthenticated: () => authenticated,
+      componentMap: Object.fromEntries(entries.map(({path}) => [path, component])),
+    })
+    await dynamic.registerRoutes()
+
+    expect(navigation.homePath?.split('?')[0]).toBe(appPath)
+    expect(router.getRoutes().map(route => route.path)).toContain(`/apps/:projectId${  appPath}`)
+    for (const path of [publicPath, platformPath, enterprisePath]) {
+      expect(navigation.items.some(item => item.path === path)).toBe(false)
+      expect(router.getRoutes().map(route => route.path)).not.toContain(`/apps/:projectId${  path}`)
+    }
+    expect(router.getRoutes().map(route => route.path)).toContain(`/platform${  platformPath}`)
+
+    activeNavigation = lowcodeEnterpriseNavigation()
+    await dynamic.refreshRoutes()
+    const catalog = buildApplicationPath({projectId: APPLICATION_CATALOG_PROJECT_ID}, enterprisePath)
+    expect(router.resolve(catalog).matched[0]?.path).toBe(`/apps/:projectId${  enterprisePath}`)
+    authenticated = false
+    await dynamic.refreshRoutes()
+    expect(router.resolve('/login').matched[0]?.path).toBe('/login')
+  })
+
+  it.each([
+    'vue://features/organization/organization-structure/ui/organization-structure-page/?from=blueprint#body',
+    '/features/organization/organization-structure/ui/organization-structure-page',
+  ])('does not turn the registered enterprise directory into a business landing path (%s)', target => {
+    const node = record({nodeId: 'DIRECTORY', name: '机构目录', title: '机构目录', target})
+    const navigation = assembleLowcodeRuntimeNavigation({
+      applicationName: '独立应用', projectId: node.projectId, navigationRootId: 'ROOT', records: [node],
+      authorization: {contexts: [], items: [{id: node.nodeId, target, targetKind: 'route', formKey: null, children: []}]},
+    })
+    expect(navigation.items.some(item => item.id === node.nodeId)).toBe(false)
+    expect(navigation.homePath).toContain('application-function-page')
+  })
+
   it('builds the platform menu from platform pages only', () => {
     const platform = lowcodePlatformNavigation()
     const visible = VuePageRegistry.getVuePageOptions().filter(page => page.scope === 'platform' && page.hidden !== true)
@@ -1391,6 +1458,23 @@ describe('D99 working Plan navigation admission uses formal node and current aut
     expect(entry?.scope).toBe('app')
     await expect(entry?.load()).resolves.toHaveProperty('default')
     expect(applicationDesignItems(withApplicationDesign([])).some(page => page.path === routePath)).toBe(false)
+  })
+
+  it('does not open an application working Plan for the platform admission page', async () => {
+    const routePath = '/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page'
+    const original = VuePageRegistry.getVuePageEntry(routePath)
+    if (!original?.dataSpaceId) throw Error('Missing platform page registration')
+    const target = `vue:${  routePath}`
+    const platformLeaf = {...leaf, dataSpace: {scenarioId: original.dataSpaceId, models: []},
+      navigation: {title: '入驻管理', target, order: 0, publishInMenu: true, showChildren: true, beginGroup: false}}
+    readBlueprintNode.mockResolvedValueOnce(platformLeaf)
+    vi.mocked(lowcodeNavigationAuthorization.readNavigationAuthorization).mockResolvedValueOnce({
+      contexts: [], items: [{...item, target, formKey: original.dataSpaceId}],
+    })
+    await expect(verifyLowcodeNativeApplicationPlan({...command, routePath, scenarioId: original.dataSpaceId}))
+      .rejects.toThrow('原生入口未登记为应用页面')
+    expect(readBlueprintNode).not.toHaveBeenCalled()
+    expect(lowcodeNavigationAuthorization.readNavigationAuthorization).not.toHaveBeenCalled()
   })
 
   it('requires a matching blueprint owner before authorization lookup', async () => {

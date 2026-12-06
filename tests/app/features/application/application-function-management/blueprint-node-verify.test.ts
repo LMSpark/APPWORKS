@@ -68,6 +68,15 @@ describe('verifyBlueprintNodeTree', () => {
     expect(targetPattern.test(target)).toBe(false)
   })
 
+  it.each([
+    'vue:/login',
+    'vue:/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page',
+    'vue:/features/organization/organization-structure/ui/organization-structure-page',
+  ])('rejects an existing delivery resource outside the application scope (%s)', target => {
+    const result = verify('page', [page('page', '', target)], [target])
+    expect(result).toMatchObject({ok: false, issues: [{code: 'TARGET_INVALID', message: expect.stringContaining('不属于应用作用域')}]})
+  })
+
   it('passes a module directory without data space or vue address', () => {
     expect(verify('mod', [node({rowid: 'mod'})], ['vue:/orders'])).toMatchObject({ok: true, visitedNodeIds: ['mod'], issues: []})
   })

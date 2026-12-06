@@ -9,7 +9,7 @@ import type { RuntimeNavigation, RuntimeNavigationItem } from '@spark-appworks/s
 import { NativePageRuntimeSession, SYSTEM_PAGE_NAVIGATION_ID_QUERY } from '@spark-appworks/spark-app'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { parseQuery } from 'vue-router'
-import { matchesLegacyVueTarget } from '@/registries/vue-page-registry'
+import { matchesLegacyVueTarget, readVuePageTargetScope } from '@/registries/vue-page-registry'
 import { buildConfigPageNavigationPath } from '@/platform-adapters/application-access/application-scope'
 import { BLUEPRINT_NODE_FIELDS, projectBlueprintNodeRows, readSavedBlueprintNodeView } from '../project/blueprint-node-read'
 import { loadLowcodeRuntimeScenario } from '../data-space/lowcode-data-space-runtime'
@@ -162,6 +162,8 @@ export function assembleLowcodeRuntimeNavigation(
     const grant = authorizationById.get(record.nodeId)
     if (!record.navigation?.publishInMenu || !grant) return false
     const target = record.navigation.target
+    const pageScope = target === undefined ? undefined : readVuePageTargetScope(target)
+    if (pageScope !== undefined && pageScope !== 'app') return false
     const scenarioId = record.dataSpace?.scenarioId
     const legacy = matchesLegacyVueTarget({target, projectId: record.projectId, nodeId: record.nodeId, scenarioId})
     if (legacy !== undefined) {

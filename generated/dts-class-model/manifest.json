@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1738,
+  "scannedFileCount": 1740,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -16288,6 +16288,32 @@
         "symbols": [
           "BlueprintWorkspaceDataView"
         ]
+      }
+    },
+    "src/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog.ts": {
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog.ts.json",
+      "module": {
+        "name": "app:platform-adapters/project/blueprint-workspace/blueprint-binding-catalog",
+        "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog.ts",
+        "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-binding-catalog",
+        "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-binding-catalog\n职责：按拟绑定场景键核对当前人本次可读的正式目录候选。\n边界：复用蓝图运行实例的目录查询 owner，只证明候选可见。引用资格和业务数据权限由正式服务分别核定。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/platform-adapters/project/blueprint-workspace/blueprint-binding-preflight.ts": {
+      "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-binding-preflight.ts.json",
+      "module": {
+        "name": "app:platform-adapters/project/blueprint-workspace/blueprint-binding-preflight",
+        "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-binding-preflight.ts",
+        "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-binding-preflight.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-binding-preflight",
+        "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-binding-preflight\n职责：现有蓝图节点改绑前确认正式原数据空间。\n边界：复用原蓝图 DataView 的只读查询能力，不改主视图或草稿。服务端条件写入仍由正式保存合同负责。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
       }
     },
     "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch.ts": {

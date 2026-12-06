@@ -43,6 +43,22 @@
         "row": {
           "$ref": "../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
         },
+        "dataSpaceBinding": {
+          "type": "object",
+          "properties": {
+            "persistedId": {
+              "type": "string"
+            },
+            "pending": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "persistedId",
+            "pending"
+          ],
+          "additionalProperties": false
+        },
         "hasTreeProjection": {
           "type": "boolean"
         },
@@ -85,6 +101,39 @@
             }
           },
           "additionalProperties": false
+        },
+        "method.forEditing.params": {
+          "type": "object",
+          "properties": {
+            "dataSet": {
+              "$ref": "../../../packages/spark-data/src/dataset.ts.json#/$defs/DataSet"
+            },
+            "projectId": {
+              "type": "string"
+            },
+            "options": {
+              "type": "object",
+              "properties": {
+                "assertCurrent": {
+                  "type": "object",
+                  "title": "() => void"
+                },
+                "dataSpaceCatalog": {
+                  "type": "object",
+                  "title": "() => DataView | undefined"
+                }
+              },
+              "required": [
+                "assertCurrent",
+                "dataSpaceCatalog"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.forEditing.return": {
+          "$ref": "#/$defs/BlueprintWorkspaceDataView"
         },
         "method.findOwnerLease.params": {
           "type": "object",
@@ -773,7 +822,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "generatedAt": "2026-12-06T06:38:25.196Z",
   "models": {
     "BlueprintWorkspaceDataView": {
       "name": "BlueprintWorkspaceDataView",
@@ -850,6 +899,12 @@
               "writable": false
             },
             {
+              "name": "dataSpaceBinding",
+              "jsdoc": "当前节点可读的已确认空间，以及是否存在待保存或待回读的绑定。",
+              "readable": true,
+              "writable": false
+            },
+            {
               "name": "hasTreeProjection",
               "readable": true,
               "writable": false
@@ -893,6 +948,44 @@
             }
           ],
           "methods": [
+            {
+              "name": "forEditing",
+              "jsdoc": "创建编辑 owner，场景目录与蓝图视图都属于同一个页面运行实例。",
+              "parameters": [
+                {
+                  "name": "dataSet",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataSet"
+                  }
+                },
+                {
+                  "name": "projectId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "Readonly",
+                    "typeArguments": [
+                      {
+                        "type": "unknown",
+                        "name": "{\n        assertCurrent: () => void;\n        dataSpaceCatalog: () => DataView | undefined;\n    }"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "BlueprintWorkspaceDataView",
+                "sourcePath": "src/platform-adapters/project/blueprint-workspace-dataview.ts"
+              }
+            },
             {
               "name": "findOwnerLease",
               "jsdoc": "同一工作区与 scope key 上已停放、尚未被接管的租约。",

@@ -10,6 +10,7 @@ import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {LOWCODE_APPLICATION_CATALOG_FORM_KEY, LowcodeDesignFileUpload} from '@/platform-adapters/api'
 import {FieldText, sanitizeRichTextHtml} from '@spark-appworks/spark-component'
 import {BLUEPRINT_AI_REJECTED} from '@/views/features/application/application-function-management/ui/application-function-page-contract'
+import {BLUEPRINT_DATA_SPACE_CATALOG_KEY} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import {BlueprintWorkspaceDataView, type BlueprintModuleCreateCandidate} from '@/platform-adapters/project/blueprint-workspace-dataview'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
@@ -124,7 +125,7 @@ function matches(row: DataRow, filter: unknown, context: Readonly<Record<string,
 }
 
 type PagedataColumn = Readonly<{name: string; type?: string; pattern?: string; patternMessage?: string; computeExpression?: string}>
-type PagedataView = Readonly<{queryConfig?: {fields?: string[]}; filterExpression?: unknown; scopeFilter?: DataViewFilterTree}>
+type PagedataView = Readonly<{autoLoad?: boolean; queryConfig?: {fields?: string[]}; filterExpression?: unknown; scopeFilter?: DataViewFilterTree}>
 type PagedataTable = Readonly<{modelBinding: {modelId: string; modelName: string}; columns?: PagedataColumn[]; views: Record<string, PagedataView>}>
 const readPagedata = (path: string): {tables: Record<string, PagedataTable>} => JSON.parse(readFileSync(resolve(process.cwd(), path), 'utf8'))
 const blueprintPagedata = readPagedata('config/pages/application/project-blueprint/pagedata.json')
@@ -146,6 +147,7 @@ function bindAllViews(dataSet: DataSet, source: Record<string, PagedataTable>, t
   for (const viewId of Object.keys(source[table]!.views)) bindRows(dataSet.getView(table, viewId)!, rows)
 }
 const CATALOG_MODEL_TABLES = ['Base_DataModel', 'Base_DataModel_Field'] as const
+const SPACE_CATALOG = '90A82E287930A234FEC3E687C94A93EA'
 const NAVIGATION_URL_RULE = blueprintPagedata.tables['Base_NavigationInfo']?.columns?.find(column => column.name === 'NavigationUrl')
 const DICTIONARY_VIEWS = ['NavigationType', 'NavigationShowType_Content', 'NavChildrenLocation', 'Navigationposition', 'DataCatalogParamType',
   'Dict_Page_Popup', 'Dict_Desktop_AppType', 'DesktopStyle']
@@ -290,13 +292,17 @@ async function setup(query: Record<string, string | string[] | undefined> = {}, 
       return versionRows
     },
   })
-  const owner = new BlueprintWorkspaceDataView(ownerDataSet, TARGET, () => {
-    if (fixtureState.execution !== 'EXECUTION') throw new Error('owner执行应用已切换')
-  })
+  const spaceCatalogRows = ['SPACE-A', 'SPACE-B', 'SPACE-NEW', 'SPACE-FIRST', 'SPACE-LATER'].map(rowid => ({rowid, Name: '同名业务空间', sysid: 'ORIGINAL-APPLICATION'}))
   const statusScenario = 'FB291E325272007AEED8921C28B93CFD', memberScenario = '0C70F74793F9E858B71E0DBDEC784D57'
-  const runtime = new PageRuntime({pageId: NAVIGATION, scenarioIds: [CATALOG, LowcodeDictionary.editorScenarioId, statusScenario, memberScenario, DIMENSION, LEDGER],
+  const runtime = new PageRuntime({pageId: NAVIGATION, scenarioIds: [CATALOG, SPACE_CATALOG, LowcodeDictionary.editorScenarioId, statusScenario, memberScenario, DIMENSION, LEDGER],
     deferredScenarioIds: [statusScenario, memberScenario, DIMENSION, LEDGER],
     loadScenario: async scenarioId => {
+      if (scenarioId === SPACE_CATALOG) {
+        const catalog = optionDataSet(SPACE_CATALOG, [{model: 'Base_DataSet', fields: ['rowid', 'Name', 'sysid'], rows: spaceCatalogRows,
+          views: {default: {autoLoad: false}, catalog: {autoLoad: false}}}])
+        bindRows(catalog.getView('Base_DataSet', 'catalog')!, spaceCatalogRows)
+        return catalog
+      }
       if (scenarioId === LowcodeDictionary.editorScenarioId) {
         const dictionary = DataSet.fromJson({scenarioId, tables: {_Base_DictData: {modelBinding: {modelId: 'DICT-ID', modelName: '_Base_DictData'},
           columns: ['rowid', 'typeid', 'val', 'txt'].map(name => ({name, type: 'string', isPrimaryKey: name === 'rowid'})),
@@ -336,28 +342,27 @@ async function setup(query: Record<string, string | string[] | undefined> = {}, 
     }})
   await runtime.load()
   disposals.push(() => runtime.dispose())
+  const owner = BlueprintWorkspaceDataView.forEditing(ownerDataSet, TARGET, {
+    assertCurrent: () => {if (fixtureState.execution !== 'EXECUTION') throw new Error('owner执行应用已切换')},
+    dataSpaceCatalog: () => runtime.resolveView(BLUEPRINT_DATA_SPACE_CATALOG_KEY),
+  })
+
   const selectedNode = ref<{nodeId: string}>()
   const revision = ref(0), editingProject = ref('EXECUTION')
-  // 与 useDevState 同口径：正式值取 DataView 原始行，覆盖与原始值不同即为待保存绑定。
-  const conidOf = (read: (field: string) => unknown): string | undefined => {
+  const dataSpaceBinding = computed(() => {
     void revision.value
     const node = selectedNode.value
-    if (!node || owner.nodeId !== node.nodeId || !owner.row || !owner.canRead('conid')) return undefined
-    const value = read('conid')
-    return typeof value === 'string' ? value.trim() : ''
-  }
+    if (!node || owner.nodeId !== node.nodeId || owner.projectId !== TARGET) return undefined
+    return owner.dataSpaceBinding
+  })
   const state = {
     get projectId() {return editingProject.value},
     blueprintWorkspaceDataView: shallowRef(owner), blueprintPageRuntime: shallowRef(runtime),
     selectedNode, externalDataViewRevision: revision,
     activePageId: ref(''), projectRevision: ref(0), aiToolApprovalPending: ref([]),
     hasPendingBlueprintWrite: () => false, hasUnconfirmedBlueprintWrite: () => false, allSaving: ref(false), pageIoBusy: ref(false),
-    persistedDataSpaceId: computed(() => conidOf(field => owner.row?.[field]) ?? ''),
-    sceneBindingPending: computed(() => {
-      const raw = conidOf(field => owner.row?.[field])
-      const current = conidOf(field => owner.value(field) ?? owner.row?.[field])
-      return raw !== undefined && raw !== current
-    }),
+    persistedDataSpaceId: computed(() => dataSpaceBinding.value?.persistedId ?? ''),
+    sceneBindingPending: computed(() => dataSpaceBinding.value?.pending ?? false),
     blueprintNodeFieldAccess: (field: string) => ({read: owner.canRead(field), write: owner.canWrite(field)}),
     hasAnyDirty: computed(() => {void revision.value; return owner.dirty}),
     hasAnyFileDirty: ref(false), blueprintSaving: ref(false), editor: {dirtyScenarioIds: []}, project: {},
@@ -397,7 +402,7 @@ async function setup(query: Record<string, string | string[] | undefined> = {}, 
   }})
   disposals.push(() => wrapper.unmount())
   await flushPromises()
-  return {page: readPageInstance(), state, owner, view, rows, save, wrapper, router, path, versionRows, versionSave, receiptSaves}
+  return {page: readPageInstance(), state, owner, view, rows, spaceCatalogRows, save, wrapper, router, path, versionRows, versionSave, receiptSaves}
 }
 
 describe('application function page entry', () => {
@@ -1295,8 +1300,116 @@ describe('application function page data space', () => {
     expect(page.error.value).toContain('尚未保存回读')
   })
 
+  it.each(['removed-after-selection', 'missing-name', 'duplicate-key'] as const)(
+    'preserves a combined edit when the chosen data space is no longer a complete directory candidate (%s)', async mode => {
+    const {page, wrapper, view, rows, spaceCatalogRows, save, state} = await setup({nodeId: 'NODE-1', blueprintTab: 'dataSpace'})
+    const candidate = spaceCatalogRows.find(row => row.rowid === 'SPACE-A')
+    if (!candidate) throw Error('missing initial catalog candidate')
+    view.updateEditingValue('NODE-1', 'memo', 'keep this draft')
+    sceneChoice.next = candidate.rowid
+    await wrapper.get('.node-basic-info-stub').trigger('click')
+    if (mode === 'removed-after-selection') spaceCatalogRows.splice(spaceCatalogRows.indexOf(candidate), 1)
+    if (mode === 'missing-name') candidate.Name = ''
+    if (mode === 'duplicate-key') spaceCatalogRows.push({...candidate})
+
+    await page.saveBlueprintChanges()
+
+    expect(save).not.toHaveBeenCalled()
+    expect(rows[0]?.['conid']).toBe('')
+    expect(view.getEditingPatch('NODE-1')).toMatchObject({conid: 'SPACE-A', memo: 'keep this draft'})
+    expect(state.sceneBindingPending.value).toBe(true)
+    expect(page.error.value).not.toBe('')
+  })
+
+  it.each(['selection', 'combined-save', 'already-staged'] as const)(
+    'preserves the local data space choice when another workspace has changed the formal node binding (%s)', async mode => {
+    fixtureState.patchRows = rows => {rows[0]!['conid'] = 'SPACE-OLD'}
+    const {page, wrapper, view, rows, save} = await setup({nodeId: 'NODE-1', blueprintTab: 'dataSpace'})
+    expect(page.error.value).toBe('')
+    if (mode === 'combined-save') view.updateEditingValue('NODE-1', 'memo', 'draft memo')
+    if (mode === 'already-staged') {
+      view.updateEditingValue('NODE-1', 'conid', 'SPACE-NEW')
+      expect((await view.applyEditingRows(['NODE-1'])).success).toBe(true)
+    }
+    rows[0]!['conid'] = 'SPACE-OTHER-WORKSPACE'
+
+    if (mode === 'already-staged') await page.saveBlueprintChanges()
+    else {
+      sceneChoice.next = 'SPACE-NEW'
+      await wrapper.get('.node-basic-info-stub').trigger('click')
+      if (mode === 'combined-save') await page.saveBlueprintChanges()
+    }
+    await flushPromises()
+
+    expect(save).not.toHaveBeenCalled()
+    expect(rows[0]?.['conid']).toBe('SPACE-OTHER-WORKSPACE')
+    expect(page.error.value).toContain('原数据空间绑定已变化')
+    expect(view.getEditingRow('NODE-1')?.['conid']).toBe('SPACE-NEW')
+    if (mode === 'combined-save') expect(view.getEditingRow('NODE-1')?.['memo']).toBe('draft memo')
+  })
+
+  it('does not submit a later data space choice using the pending check for an earlier draft', async () => {
+    const {page, wrapper, view, rows, save} = await setup({nodeId: 'NODE-1', blueprintTab: 'dataSpace'})
+    const createQueryView = view.createQueryView.bind(view)
+    let entered = false
+    let release = () => {}
+    const gate = new Promise<void>(resolve => {release = resolve})
+    vi.spyOn(view, 'createQueryView').mockImplementationOnce(name => {
+      const probe = createQueryView(name)
+      const refresh = probe.requestRefresh.bind(probe)
+      vi.spyOn(probe, 'requestRefresh').mockImplementationOnce(async options => {
+        entered = true
+        await gate
+        return refresh(options)
+      })
+      return probe
+    })
+    sceneChoice.next = 'SPACE-FIRST'
+    await wrapper.get('.node-basic-info-stub').trigger('click')
+    try {
+      await vi.waitFor(() => expect(entered).toBe(true))
+      view.updateEditingValue('NODE-1', 'conid', 'SPACE-LATER')
+    } finally {release()}
+    await flushPromises()
+
+    expect(save).not.toHaveBeenCalled()
+    expect(rows[0]?.['conid']).toBe('')
+    expect(view.getEditingRow('NODE-1')?.['conid']).toBe('SPACE-LATER')
+    expect(page.error.value).toContain('待保存的数据空间绑定已变化')
+  })
+
+  it('does not bind a data space when the formal node read returns duplicate identities', async () => {
+    const {page, wrapper, view, rows, save} = await setup({nodeId: 'NODE-1', blueprintTab: 'dataSpace'})
+    rows.push({...rows[0]})
+    sceneChoice.next = 'SPACE-NEW'
+    await wrapper.get('.node-basic-info-stub').trigger('click')
+    await flushPromises()
+
+    expect(save).not.toHaveBeenCalled()
+    expect(page.error.value).not.toBe('')
+    expect(view.getEditingRow('NODE-1')?.['conid']).toBe('SPACE-NEW')
+  })
+
+  it('requires each original binding before submitting a multi-node rewrite', async () => {
+    const {owner, view, rows, save} = await setup({nodeId: 'NODE-1', blueprintTab: 'dataSpace'})
+    view.updateEditingValue('NODE-1', 'conid', 'SPACE-A')
+    view.updateEditingValue('NODE-2', 'conid', 'SPACE-B')
+    rows[1]!['conid'] = 'SPACE-B'
+
+    await expect(owner.saveNodes(['NODE-1', 'NODE-2'])).rejects.toThrow('原数据空间绑定已变化')
+
+    expect(save).not.toHaveBeenCalled()
+    expect(rows[0]?.['conid']).toBe('')
+    expect(view.getEditingRow('NODE-1')?.['conid']).toBe('SPACE-A')
+    expect(view.getEditingRow('NODE-2')?.['conid']).toBe('SPACE-B')
+    rows[1]!['conid'] = ''
+    await owner.saveNodes(['NODE-1', 'NODE-2'])
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(rows.slice(0, 2).map(item => item['conid'])).toEqual(['SPACE-A', 'SPACE-B'])
+  })
+
   it('reports a readback mismatch instead of claiming the binding was saved', async () => {
-    const {page, wrapper, save, rows} = await setup({nodeId: 'NODE-1', blueprintTab: 'dataSpace'})
+    const {page, wrapper, save, rows, state} = await setup({nodeId: 'NODE-1', blueprintTab: 'dataSpace'})
     const actual = save.getMockImplementation()
     if (!actual) throw new Error('fixture save missing')
     // 服务端规范化为不同的数据空间：正式回读与所选值不一致，不得报告保存成功。
@@ -1308,6 +1421,9 @@ describe('application function page data space', () => {
     expect(rows[0]?.['conid']).toBe('SPACE-X')
     expect(page.notice.value).not.toBe('数据空间绑定已保存')
     expect(page.error.value).toContain('conid 保存后读回不一致')
+    expect(state.persistedDataSpaceId.value).toBe('')
+    expect(state.sceneBindingPending.value).toBe(true)
+    expect(page.dataSpace.canOpenDesign.value).toBe(false)
   })
 
   it('lists every node bound to the saved space with its full path through the lazy DataView', async () => {

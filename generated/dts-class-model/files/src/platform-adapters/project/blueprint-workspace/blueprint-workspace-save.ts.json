@@ -91,6 +91,14 @@
             }
           ]
         },
+        "method.dataSpaceCatalog.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.dataSpaceCatalog.return": {
+          "$ref": "../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+        },
         "method.clearPendingRoot.params": {
           "type": "object",
           "properties": {},
@@ -215,7 +223,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "generatedAt": "2026-12-06T06:38:25.199Z",
   "models": {
     "SelectedNodeSaveProgress": {
       "name": "SelectedNodeSaveProgress",
@@ -265,7 +273,7 @@
       "jsdoc": "保存协作者的宿主：刷新、懒加载等待与根模块待核验标记仍由主类及其他协作者提供。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "BlueprintWorkspaceHost & Readonly<{\n    lazyIdle: () => Promise<void>;\n    refreshView: () => Promise<void>;\n    currentRow: () => DataRow;\n    requireRowKey: (row: DataRow) => string | number;\n    /** 恢复路径确认原根模块已读回后撤销其待核验标记。 */\n    clearPendingRoot: () => void;\n}>",
+        "declarationTypeText": "BlueprintWorkspaceHost & Readonly<{\n    lazyIdle: () => Promise<void>;\n    refreshView: () => Promise<void>;\n    currentRow: () => DataRow;\n    requireRowKey: (row: DataRow) => string | number;\n    /** 编辑工作区提供其已装配的正式场景目录。 */\n    dataSpaceCatalog: () => DataView | undefined;\n    /** 恢复路径确认原根模块已读回后撤销其待核验标记。 */\n    clearPendingRoot: () => void;\n}>",
         "declarationRelations": [
           {
             "kind": "intersection",
@@ -274,7 +282,7 @@
           },
           {
             "kind": "intersection",
-            "typeText": "Readonly<{\n    lazyIdle: () => Promise<void>;\n    refreshView: () => Promise<void>;\n    currentRow: () => DataRow;\n    requireRowKey: (row: DataRow) => string | number;\n    /** 恢复路径确认原根模块已读回后撤销其待核验标记。 */\n    clearPendingRoot: () => void;\n}>",
+            "typeText": "Readonly<{\n    lazyIdle: () => Promise<void>;\n    refreshView: () => Promise<void>;\n    currentRow: () => DataRow;\n    requireRowKey: (row: DataRow) => string | number;\n    /** 编辑工作区提供其已装配的正式场景目录。 */\n    dataSpaceCatalog: () => DataView | undefined;\n    /** 恢复路径确认原根模块已读回后撤销其待核验标记。 */\n    clearPendingRoot: () => void;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -339,6 +347,18 @@
                     "name": "number"
                   }
                 ]
+              }
+            },
+            {
+              "name": "dataSpaceCatalog",
+              "jsdoc": "编辑工作区提供其已装配的正式场景目录。",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataView"
+                }
               }
             },
             {

@@ -14,6 +14,7 @@ import { readRepositoryScenarioText } from '@/platform-adapters/resources/reposi
 import { formatFileSnapshotName } from '@/platform-adapters/api/design/lowcode-file-identity'
 import { RequestState } from '@spark-appworks/spark-data'
 import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
+import {BLUEPRINT_DATA_SPACE_CATALOG_KEY} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import type { BlueprintNodeFormData } from '@/platform-adapters/project/blueprint-node-form'
 import { fingerprintBlueprintOwnerScope } from '@/platform-adapters/project/blueprint-owner-lease'
 import type { BlueprintOwnerSession } from '@/services/project/blueprint-owner-session'
@@ -254,7 +255,8 @@ async function loadBlueprintWorkspaceDataView():Promise<BlueprintWorkspaceDataVi
     let session:BlueprintWorkspaceDataView
     try{
       let assertLease:()=>void=()=>{throw new Error('蓝图 DataView owner 尚未取得活动租约')}
-      session=new BlueprintWorkspaceDataView(dataSet,projectKey,()=>assertLease())
+      session=BlueprintWorkspaceDataView.forEditing(dataSet,projectKey,{assertCurrent:()=>assertLease(),
+        dataSpaceCatalog:()=>runtime.resolveView(BLUEPRINT_DATA_SPACE_CATALOG_KEY)})
       const bundle=BlueprintWorkspaceDataView.acquire({key:bundleKey,workspace,scopeFingerprint,executionProjectId,runtime,session:runtimeSession,blueprint:session,attachment:new BlueprintLeaseAttachment()})
       assertLease=()=>ctx.ownerSession.assertCurrent(bundle)
       bundle.assertCurrent=()=>{if(ctx.projectId.value!==projectKey||ctx.currentEditor.value!==workspace)throw new Error('蓝图 DataView scope 已失效')}

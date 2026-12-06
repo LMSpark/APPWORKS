@@ -17,6 +17,7 @@ import {diffBlueprintNodeForm, readBlueprintNodeForm, type BlueprintNodeDataBatc
 import type {BlueprintChildNodeCreate, BlueprintChildNodeCreateAtParent} from '@/platform-adapters/project/blueprint-child-node'
 import type {BlueprintModuleCreateCandidate} from '@/platform-adapters/project/blueprint-module-candidate'
 import type {BlueprintLeafMoveBatchOptions} from '@/platform-adapters/project/blueprint-leaf-move'
+import {newBlueprintBindingId, verifyBlueprintBindingCandidates} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import type {BlueprintWorkspaceHost} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-host'
 import {BlueprintUnconfirmedLedger} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger'
 import {BLUEPRINT_WORKSPACE_MAX_ROWS, BLUEPRINT_WORKSPACE_MODEL_NAME, BLUEPRINT_WORKSPACE_VIEW_NAME} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-shared'
@@ -45,6 +46,14 @@ const VIEW_NAME = BLUEPRINT_WORKSPACE_VIEW_NAME
 /** 一个已查询目标的 DataView 编辑入口；正式元数据和查询权限均由原 DataSpace owner 提供。 */
 export class BlueprintWorkspaceDataView {
   static readonly #ownerLeases = new BlueprintOwnerLeaseIssuer()
+  /** 创建编辑 owner，场景目录与蓝图视图都属于同一个页面运行实例。 */
+  static forEditing(dataSet: DataSet, projectId: string, options: Readonly<{
+    assertCurrent: () => void; dataSpaceCatalog: () => DataView | undefined
+  }>): BlueprintWorkspaceDataView {
+    const owner = new BlueprintWorkspaceDataView(dataSet, projectId, options.assertCurrent)
+    owner.#dataSpaceCatalog = options.dataSpaceCatalog
+    return owner
+  }
   /** 同一工作区与 scope key 上已停放、尚未被接管的租约。 */
   static findOwnerLease(workspace: ProjectWorkspace, key: string): BlueprintOwnerLease | undefined {
     return BlueprintWorkspaceDataView.#ownerLeases.find(workspace, key)
@@ -83,6 +92,7 @@ export class BlueprintWorkspaceDataView {
   #treeQueryLoaded = false
   #loadInFlight: Promise<unknown> | undefined
   #queryOutputFields: ReadonlySet<string>
+  #dataSpaceCatalog: (() => DataView | undefined) | undefined
   /** 一次原提交的未确认行身份、字段快照与批量暂存阻断；由本类持有，只交给下列协作者。 */
   readonly #ledger = new BlueprintUnconfirmedLedger()
   readonly #tree: BlueprintWorkspaceTreeLoader
@@ -148,6 +158,7 @@ export class BlueprintWorkspaceDataView {
       loadChildren: nodeId => this.loadChildren(nodeId),
       assertCanAddChild: parentNodeId => this.assertCanAddChild(parentNodeId),
       preflightChildNode: (parentNodeId, input) => this.preflightChildNode(parentNodeId, input),
+      verifyChildBindings: fields => this.verifyChildBindings(fields),
       addChildNode: (parentNodeId, input, explicitNodeId) => this.addChildNode(parentNodeId, input, explicitNodeId),
       settleDispatchedModuleCandidate: id => this.#modules.settleDispatchedModuleCandidate(id),
     }, this.#ledger)
@@ -159,6 +170,7 @@ export class BlueprintWorkspaceDataView {
       queryProjectRows: (revision, selectedNodeId) => this.#tree.queryProjectRows(revision, selectedNodeId),
       hasPendingChildNode: () => this.#children.hasPendingChild,
       preflightChildNode: (parentNodeId, input) => this.preflightChildNode(parentNodeId, input),
+      verifyChildBindings: fields => this.verifyChildBindings(fields),
       load: nodeId => this.load(nodeId),
       preflightNodeData: next => this.preflightNodeData(next),
       preflightNodeDataBatch: nodes => this.preflightNodeDataBatch(nodes),
@@ -170,6 +182,7 @@ export class BlueprintWorkspaceDataView {
       refreshView: () => this.#tree.refreshView(),
       currentRow: () => this.currentRow(),
       requireRowKey: row => this.requireRowKey(row),
+      dataSpaceCatalog: () => this.#dataSpaceCatalog?.(),
       clearPendingRoot: () => this.#modules.clearPendingRoot(),
     }, this.#ledger)
   }
@@ -191,6 +204,19 @@ export class BlueprintWorkspaceDataView {
   public get row(): DataRow | undefined {
     const row=this.view.currentRow
     return row?.['rowid']===this.#nodeId&&row['SysId']===this.#projectId?row:undefined
+  }
+  /** 当前节点可读的已确认空间，以及是否存在待保存或待回读的绑定。 */
+  public get dataSpaceBinding(): Readonly<{persistedId: string; pending: boolean}> {
+    const row = this.row
+    const id = row ? this.requireRowKey(row) : this.#nodeId
+    const awaitingReadback = Object.hasOwn(this.#ledger.patches.get(id) ?? {}, 'conid')
+    if (!row) return {persistedId: '', pending: awaitingReadback}
+    const staged = this.view.dirtyTracking.isDirty(id) ? this.view.getDirtyChanges(id)['conid'] : undefined
+    const editing = this.view.getEditingPatch(id)
+    const pending = awaitingReadback || staged !== undefined || Object.hasOwn(editing ?? {}, 'conid')
+    if (!this.canRead('conid')) return {persistedId: '', pending}
+    const original = awaitingReadback ? this.#ledger.originalDataSpaceBinding(id) : staged ? staged.from : row['conid']
+    return {persistedId: typeof original === 'string' ? original.trim() : '', pending}
   }
   public get hasTreeProjection(): boolean {return this.#treeQueryLoaded}
   public get dirty(): boolean {
@@ -649,6 +675,23 @@ export class BlueprintWorkspaceDataView {
     const parent=this.view.rows.find(row=>row['rowid']===parentNodeId&&row['SysId']===this.#projectId)
     if(!parent)throw new Error('蓝图 DataView 未返回可识别的所选父节点')
     return parent
+  }
+
+  private async verifyChildBindings(fields: Iterable<Readonly<DataRow>>): Promise<void> {
+    const candidates = new Set<string>()
+    for (const row of fields) {
+      const key = newBlueprintBindingId(row)
+      if (key !== undefined) candidates.add(key)
+    }
+    if (candidates.size === 0) return
+    const revision = this.#revision, nodeId = this.#nodeId
+    const assertQuery = this.view.captureReadResult()
+    const catalog = this.#dataSpaceCatalog?.()
+    await verifyBlueprintBindingCandidates(catalog, candidates)
+    this.assertTarget(revision, nodeId)
+    this.assertWritable()
+    assertQuery()
+    if (!catalog || catalog.destroyed || this.#dataSpaceCatalog?.() !== catalog) throw Error('原数据空间目录实例已变化')
   }
 
   private currentRow(): DataRow {

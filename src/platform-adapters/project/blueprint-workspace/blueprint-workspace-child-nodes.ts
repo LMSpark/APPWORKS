@@ -6,6 +6,7 @@
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import {childCreateFields, moduleChildFields, nextSiblingOrder} from '@/platform-adapters/project/blueprint-child-node'
 import {assertExplicitCandidateId, unsupportedModuleOverride} from '@/platform-adapters/project/blueprint-module-candidate'
+import {assertNewBlueprintBindingReadback, newBlueprintBindingId} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import type {BlueprintChildReceiptState} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt'
 import type {BlueprintWorkspaceHost} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-host'
 import type {BlueprintUnconfirmedLedger} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger'
@@ -28,6 +29,8 @@ export type BlueprintChildNodesHost = BlueprintWorkspaceHost & Readonly<{
   assertCanAddChild: (parentNodeId:string) => void
   /** 对应公开 `preflightChildNode()`。 */
   preflightChildNode: (parentNodeId:string,input:Record<string,unknown>) => Record<string,unknown>
+  /** 首次新增前按本次蓝图查询验证非空空间引用。 */
+  verifyChildBindings: (fields: Iterable<Readonly<DataRow>>) => Promise<void>
   /** 对应公开 `addChildNode()`。 */
   addChildNode: (parentNodeId:string,input:Record<string,unknown>,explicitNodeId?:string) => Promise<string|number>
   settleDispatchedModuleCandidate: (id:string|number) => void
@@ -100,10 +103,16 @@ export class BlueprintWorkspaceChildNodes {
       this.host.synchronizeCurrentRow()
       const row=this.view.rows.find(item=>this.view.getPkKey(item)===id&&item['SysId']===this.projectId&&item['prowid']===parentNodeId)
       if(!row||Object.entries(patch).some(([field,value])=>!sameWireValue(row[field],value)))throw new Error('蓝图子节点未知回执核验回读不一致')
+      assertNewBlueprintBindingReadback(this.view, row, patch)
       this.host.settleDispatchedModuleCandidate(id)
       this.ledger.clear();this.#unconfirmedChildId=undefined;this.#childReceiptState=undefined;return id
     }
     const expected=this.host.preflightChildNode(parentNodeId,input)
+    const scenarioId = newBlueprintBindingId(expected)
+    if (scenarioId !== undefined) {
+      await this.host.verifyChildBindings([expected])
+      this.host.preflightChildNode(parentNodeId, expected)
+    }
     const nodeId=explicitNodeId??crypto.randomUUID().replaceAll('-','').toUpperCase()
     const parent=this.host.requireCurrentParent(parentNodeId)
     const created=await this.view.addChildRow({parentRow:parent,parentField:'rowid',childForeignKey:'prowid',
@@ -114,6 +123,10 @@ export class BlueprintWorkspaceChildNodes {
     if((typeof id!=='string'&&typeof id!=='number')||!String(id).trim()||created['rowid']!==id||created['SysId']!==this.projectId||created['prowid']!==parentNodeId){
       if((typeof id==='string'||typeof id==='number')&&this.view.rows.some(row=>this.view.getPkKey(row)===id&&this.view.dirtyTracking.hasPendingChanges(id)))await this.view.removeRow(id)
       throw new Error('蓝图 DataView owner 未准备有效子节点身份或父级绑定')
+    }
+    if (scenarioId !== undefined && created['conid'] !== scenarioId) {
+      await this.view.removeRow(id)
+      throw Error('蓝图子节点暂存的数据空间与已核候选不一致')
     }
     const validation=this.view.validator?.validateColumns(created,new Set(Object.keys(expected)))
     if(validation&&!validation.valid){await this.view.removeRow(id);throw new Error(validation.errors[0]?.message??'蓝图子节点字段校验失败')}
@@ -127,6 +140,7 @@ export class BlueprintWorkspaceChildNodes {
     this.host.synchronizeCurrentRow()
     const confirmed=this.view.rows.find(row=>this.view.getPkKey(row)===id&&row['SysId']===this.projectId&&row['prowid']===parentNodeId)
     if(!confirmed||Object.entries(expected).some(([field,value])=>!sameWireValue(confirmed[field],value)))throw new Error('蓝图子节点保存后未通过 DataView 正式回读')
+    assertNewBlueprintBindingReadback(this.view, confirmed, expected)
     this.ledger.clear();this.#unconfirmedChildId=undefined;this.#childReceiptState=undefined
     return id
   }

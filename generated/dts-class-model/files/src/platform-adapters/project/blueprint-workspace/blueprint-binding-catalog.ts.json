@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/project/blueprint-workspace/blueprint-binding-catalog",
+    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog.ts",
+    "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/project/blueprint-workspace/blueprint-binding-catalog",
+    "jsdoc": "@module app:lowcode/project/blueprint-workspace/blueprint-binding-catalog\n职责：按拟绑定场景键核对当前人本次可读的正式目录候选。\n边界：复用蓝图运行实例的目录查询 owner，只证明候选可见。引用资格和业务数据权限由正式服务分别核定。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-06T06:38:25.196Z",
+  "models": {}
+}

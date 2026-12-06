@@ -7,10 +7,16 @@
 /** 原提交行身份：与 DataView 主键一致，字符串或数字。 */
 export type BlueprintLedgerRowId = string | number
 
+type BlueprintLedgerStageOptions = Readonly<{
+  originalDataSpaceBindings: Map<BlueprintLedgerRowId, string | null>
+  applyEditingRows: false
+}>
+
 /** 未确认提交账本；ids 返回存活数组（与原实现一致，保存时直接传给 DataSet）。 */
 export class BlueprintUnconfirmedLedger {
   #ids: BlueprintLedgerRowId[] = []
   #patches = new Map<BlueprintLedgerRowId, Record<string, unknown>>()
+  #options: BlueprintLedgerStageOptions | undefined
   /** 批量暂存回滚未确认：保存与取消必须先清理原目标。 */
   #stageBlocked = false
 
@@ -18,24 +24,38 @@ export class BlueprintUnconfirmedLedger {
 
   get patches(): ReadonlyMap<BlueprintLedgerRowId, Record<string, unknown>> {return this.#patches}
 
+  /** 原 DataSet 提交的暂存选项，核验时必须保持一致。 */
+  get applyEditingRows(): false | undefined {return this.#options?.applyEditingRows}
+
   get stageBlocked(): boolean {return this.#stageBlocked}
 
+  /** 字段待回读时，保留该原查询已确认的空间身份。 */
+  originalDataSpaceBinding(id: BlueprintLedgerRowId): string | null | undefined {
+    return this.#options?.originalDataSpaceBindings.get(id)
+  }
+
   /** 登记原提交的行身份与字段快照；两者一起替换。 */
-  stage(ids: BlueprintLedgerRowId[], patches: Map<BlueprintLedgerRowId, Record<string, unknown>>): void {
+  stage(
+    ids: BlueprintLedgerRowId[], patches: Map<BlueprintLedgerRowId, Record<string, unknown>>,
+    options?: BlueprintLedgerStageOptions,
+  ): void {
     this.#ids = ids
     this.#patches = patches
+    this.#options = options
   }
 
   /** 清空行身份与字段快照；不改变阻断标记。 */
   clear(): void {
     this.#ids = []
     this.#patches.clear()
+    this.#options = undefined
   }
 
   /** 仅移除一个行身份及其字段快照。 */
   forget(id: BlueprintLedgerRowId): void {
     this.#ids = this.#ids.filter(item => item !== id)
     this.#patches.delete(id)
+    this.#options?.originalDataSpaceBindings.delete(id)
   }
 
   blockStage(): void {this.#stageBlocked = true}

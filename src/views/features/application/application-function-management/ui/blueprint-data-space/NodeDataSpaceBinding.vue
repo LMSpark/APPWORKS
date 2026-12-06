@@ -34,14 +34,14 @@ AI用途：调整数据空间绑定选择时定位本组件。
 </template>
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
-import {buildDataViewKey, RequestState, type DataView} from '@spark-appworks/spark-data'
+import {RequestState, type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import type { DevState } from '../blueprint-state/useDevState'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
+import {BLUEPRINT_DATA_SPACE_CATALOG_KEY as catalogViewKey} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 const {DisplayAlert, FieldSelect, RendererForm, RendererButton, RendererDialog, RendererFilter, RendererTable, RendererDivider} = SparkComponent
 const CATALOG_SCENARIO_ID = getSystemScenarioResource('dataSpaceCatalog').scenarioId
-const catalogViewKey = buildDataViewKey('Base_DataSet', 'catalog', CATALOG_SCENARIO_ID)
 const blueprintComponentBinding = computed(()=>{
   const owner=props.state.blueprintWorkspaceDataView.value
   return owner?.projectId===props.state.projectId?owner.standardComponentBinding:undefined

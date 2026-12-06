@@ -10,6 +10,8 @@ import {LowcodeApiError} from '@/platform-adapters/api'
 import type {BlueprintWorkspaceHost} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-host'
 import type {BlueprintUnconfirmedLedger} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger'
 import {assertBlueprintBatchSaveCounts} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-receipt'
+import {assertBlueprintBindingChanges, captureBlueprintBindingChanges, readOriginalBlueprintBindings} from './blueprint-binding-preflight'
+import {verifyBlueprintBindingCandidates} from './blueprint-binding-catalog'
 
 /** 单节点交付进度。accepted 只在一条更新的回执已核对后通知，随后仍需正式回读。 */
 export type SelectedNodeSaveProgress = Readonly<{beforeSubmit(): void; accepted(): void; rejected(): void}>
@@ -20,6 +22,8 @@ export type BlueprintSaveHost = BlueprintWorkspaceHost & Readonly<{
   refreshView: () => Promise<void>
   currentRow: () => DataRow
   requireRowKey: (row:DataRow) => string|number
+  /** 编辑工作区提供其已装配的正式场景目录。 */
+  dataSpaceCatalog: () => DataView | undefined
   /** 恢复路径确认原根模块已读回后撤销其待核验标记。 */
   clearPendingRoot: () => void
 }>
@@ -94,7 +98,10 @@ export class BlueprintWorkspaceSave {
       if(targetIds&&this.ledger.ids.some(id=>!targetIds.includes(id)))throw new Error('蓝图 DataView 核验须包含原提交全部节点')
       if (this.#publicationAwaitingReceipt) throw new Error('发布指针原提交缺少权威保存回执，请按原请求核验')
       if (this.host.hasUnconfirmedSave()) {
-        const recovered = await this.dataSet.saveChanges({views: [{tableName: this.view.tableName, viewId: this.view.viewId, ids: this.ledger.ids}]})
+        const recovered = await this.dataSet.saveChanges({
+          ...(this.ledger.applyEditingRows === false ? {applyEditingRows: false} : {}),
+          views: [{tableName: this.view.tableName, viewId: this.view.viewId, ids: this.ledger.ids}],
+        })
         this.host.assertTarget(revision, targetNodeId)
         if (!recovered.success) throw recovered.error ?? new Error(recovered.message ?? '蓝图 DataView 未确认保存仍无法核验')
         if (progress) assertBlueprintBatchSaveCounts({result:recovered,view:this.view,expectedCreated:0,expectedSaved:1})
@@ -108,7 +115,7 @@ export class BlueprintWorkspaceSave {
       const recoveryTargetId=targetNodeId||String(this.ledger.ids[0]??'')
       const recoveredRow = this.view.rows.find(candidate => candidate['rowid'] === recoveryTargetId && candidate['SysId'] === this.projectId)
       if (!recoveredRow) throw new Error('蓝图 DataView 核验后未读回目标行')
-      for(const [key,patch] of this.ledger.patches){const confirmed=this.view.rows.find(candidate=>this.view.getPkKey(candidate)===key);if(!confirmed)throw new Error(`蓝图行 ${String(key)} 核验后未读回`);for(const [field,value] of Object.entries(patch))if(!Object.is(confirmed[field],value))throw new Error(`蓝图字段 ${field} 核验回读不一致`)}
+      this.verifyReadBack('核验')
       this.ledger.clear()
       this.#acceptedReceiptPending=false
       this.host.clearPendingRoot()
@@ -116,6 +123,25 @@ export class BlueprintWorkspaceSave {
     }
     if(this.host.currentNodeId())this.host.currentRow()
     const ids=targetIds??this.view.rows.map(candidate=>this.view.getPkKey(candidate)).filter((key):key is string|number=>key!==undefined)
+    const bindings = captureBlueprintBindingChanges(this.view, ids)
+    if (bindings.size > 0) {
+      const verifyOriginalRead = this.view.captureReadResult()
+      const assertCurrent = () => {
+        this.host.assertTarget(revision, targetNodeId)
+        verifyOriginalRead()
+      }
+      await readOriginalBlueprintBindings(this.view, {projectId: this.projectId, changes: bindings, assertCurrent})
+      assertCurrent()
+      assertBlueprintBindingChanges(this.view, ids, bindings)
+      const candidates = new Set([...bindings.values()].flatMap(({desired}) => desired ? [desired] : []))
+      if (candidates.size > 0) {
+        const catalog = this.host.dataSpaceCatalog()
+        await verifyBlueprintBindingCandidates(catalog, candidates)
+        assertCurrent()
+        if (!catalog || catalog.destroyed || this.host.dataSpaceCatalog() !== catalog) throw Error('原数据空间目录实例已变化')
+        assertBlueprintBindingChanges(this.view, ids, bindings)
+      }
+    }
     const patches=new Map(ids.map(key=>[key,this.view.getEditingPatch(key)]).filter((entry):entry is [string|number,Record<string,unknown>]=>entry[1]!==undefined))
     if ([...patches].some(([key,patch])=>{const target=this.view.rows.find(candidate=>this.view.getPkKey(candidate)===key);return !target||this.view.editActionState(target)!=='enabled'||Object.keys(patch).some(field=>this.view.fieldAccess(target,field).write!=='allowed')})) throw new Error('蓝图编辑包含当前查询不允许写入的字段')
     if (patches.size > 0) {
@@ -123,20 +149,27 @@ export class BlueprintWorkspaceSave {
       this.host.assertTarget(revision, targetNodeId)
       if (!applied.success || !applied.data || applied.data.failedCount > 0) throw new Error(Object.values(applied.data?.failedErrors ?? {})[0] ?? '蓝图 DataView 编辑应用失败')
     }
+    assertBlueprintBindingChanges(this.view, ids, bindings)
     const changedIds=ids.filter(key=>this.view.dirtyTracking.hasPendingChanges(key))
     if (changedIds.length===0) {
       if (progress) throw new Error('发布指针缺少本次节点更新')
       return
     }
     progress?.beforeSubmit()
-    this.ledger.stage([...changedIds],new Map([...patches].filter(([key])=>changedIds.includes(key))))
+    const verification = new Map([...patches].filter(([key])=>changedIds.includes(key)))
+    for (const [id, binding] of bindings) verification.set(id, {...verification.get(id), conid: binding.desired})
+    this.ledger.stage([...changedIds], verification, {
+      originalDataSpaceBindings: new Map([...bindings].map(([id, binding]) => [id, binding.previous])),
+      applyEditingRows: false,
+    })
     this.#publicationAwaitingReceipt = progress !== undefined
-    const result = await this.dataSet.saveChanges({views: [{tableName: this.view.tableName, viewId: this.view.viewId, ids: changedIds}]}).catch(error => {
-      if (progress && !this.host.hasUnconfirmedSave() && (error instanceof SparkData.DataSetSavePreflightError
-        || error instanceof SparkData.DataSpaceApiError || (error instanceof LowcodeApiError && error.code !== 0))) {
+    const result = await this.dataSet.saveChanges({applyEditingRows: false,
+      views: [{tableName: this.view.tableName, viewId: this.view.viewId, ids: changedIds}]}).catch(error => {
+      if (!this.host.hasUnconfirmedSave() && (error instanceof SparkData.DataSetSavePreflightError
+        || (progress && (error instanceof SparkData.DataSpaceApiError || (error instanceof LowcodeApiError && error.code !== 0))))) {
         this.#publicationAwaitingReceipt = false
         this.ledger.clear()
-        progress.rejected()
+        progress?.rejected()
       }
       throw error
     })
@@ -160,9 +193,24 @@ export class BlueprintWorkspaceSave {
     const verificationId=targetNodeId||String(changedIds[0])
     const saved = this.view.rows.find(candidate => candidate['rowid'] === verificationId && candidate['SysId'] === this.projectId)
     if (!saved) throw new Error('蓝图 DataView 保存后未读回目标行')
-    for(const [key,patch] of patches){const confirmed=this.view.rows.find(candidate=>this.view.getPkKey(candidate)===key);if(!confirmed)throw new Error(`蓝图行 ${String(key)} 保存后无法读回`);for(const [field,value] of Object.entries(patch))if(!Object.is(confirmed[field],value))throw new Error(`蓝图字段 ${field} 保存后读回不一致`)}
+    this.verifyReadBack('保存后')
     this.ledger.clear()
     this.#acceptedReceiptPending=false
+  }
+
+  private verifyReadBack(operation: '保存后' | '核验'): void {
+    for (const [key, patch] of this.ledger.patches) {
+      const row = this.view.rows.find(candidate => this.view.getPkKey(candidate) === key
+        && candidate['rowid'] === String(key) && candidate['SysId'] === this.projectId)
+      if (!row) throw new Error(`蓝图行 ${String(key)} ${operation}未读回`)
+      if (Object.hasOwn(patch, 'conid')) this.view.captureReadRow(row, ['rowid', 'SysId', 'conid'])()
+      for (const [field, value] of Object.entries(patch)) {
+        if (!Object.is(row[field], value)) {
+          const detail = operation === '保存后' ? '保存后读回不一致' : '核验回读不一致'
+          throw new Error(`蓝图字段 ${field} ${detail}`)
+        }
+      }
+    }
   }
 
   /**

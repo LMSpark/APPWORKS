@@ -7,7 +7,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import { FieldSelect, FieldText, PAGE_RUNTIME, RendererButton, Spark, useSparkComponent } from '@spark-appworks/spark-component'
 import {getVuePageOptions} from '@/registries/vue-page-registry'
-import { DataSet, DataViewSaveNotAppliedError, type DataRow } from '@spark-appworks/spark-data'
+import { DataSet, DataSetSavePreflightError, DataViewSaveNotAppliedError, type DataRow } from '@spark-appworks/spark-data'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
 import {markFileMutationMayHaveApplied} from '@/platform-adapters/api/design/file-mutation-state'
 import { useDevState } from '@/views/features/application/application-function-management/ui/blueprint-state/useDevState'
@@ -56,12 +56,24 @@ const navTreeState = vi.hoisted(() => ({
 const blueprintRuntime = vi.hoisted(() => ({load:vi.fn()}))
 const blueprintRuntimeTrees = new Map<string,ProjectBlueprintTreeData>()
 const DATA_SPACE_CATALOG_SCENARIO_ID='90A82E287930A234FEC3E687C94A93EA'
-function createDataSpaceCatalogRuntimeDataSet(){
-  return DataSet.fromJson({scenarioId:DATA_SPACE_CATALOG_SCENARIO_ID,tables:{Base_DataSet:{
+function createDataSpaceCatalogRuntimeDataSet(candidates?: readonly DataRow[]){
+  const dataSet = DataSet.fromJson({scenarioId:DATA_SPACE_CATALOG_SCENARIO_ID,tables:{Base_DataSet:{
     modelBinding:{modelId:`${DATA_SPACE_CATALOG_SCENARIO_ID}catalog`,modelName:'Base_DataSet'},
     columns:[{name:'rowid',type:'string',isPrimaryKey:true},{name:'Name',type:'string'}],
     views:{default:{},catalog:{autoLoad:false,page:1,pageSize:10}},
   }}})
+  if (candidates) dataSet.getView('Base_DataSet','catalog')?.bindQueryExecutor({executeQuery: async (_target, params) => {
+    const filter = params.filter
+    const keys: readonly unknown[] | undefined = filter && 'field' in filter && filter.field === 'rowid' && filter.operator === 'in' && Array.isArray(filter.value)
+      ? filter.value : undefined
+    const selected = keys ? candidates.filter(row => keys.includes(row['rowid'])) : [...candidates]
+    return {rows: selected, total: selected.length, countReported: true, resultPrimaryKey: 'rowid',
+      assertIdentity: () => undefined, rowKey: row => row['rowid'], readFieldAccess: () => 'visible',
+      fieldAccess: () => ({read: 'visible', write: 'denied', required: false, component: 'readonly', writeMode: 'readonly'}),
+      addActionState: () => 'disabled', editActionState: () => 'disabled', deleteActionState: () => 'disabled',
+      createChildActionState: () => 'disabled', viewActionState: () => 'enabled'}
+  }})
+  return dataSet
 }
 function createDictionaryRuntimeDataSet(){
   return DataSet.fromJson({scenarioId:LowcodeDictionary.editorScenarioId,tables:{_Base_DictType:{
@@ -238,7 +250,7 @@ function createBlueprintRuntimeDataSet(projectId:string,root:ProjectBlueprintTre
   const hiddenFields=new Set(access.hiddenFields??[]),readonlyFields=new Set(access.readonlyFields??[])
   const view=dataSet.getView('Base_NavigationInfo')!
   const result=(selected:Record<string,unknown>[])=>({
-    rows:selected,total:selected.length,resultPrimaryKey:identityField,
+    rows:selected,total:selected.length,countReported:true,resultPrimaryKey:identityField,
     assertIdentity(identity:{scenarioId:string;metaName:string}){if(identity.scenarioId!==LOWCODE_APPLICATION_CATALOG_FORM_KEY||identity.metaName!=='Base_NavigationInfo')throw new Error('blueprint identity mismatch')},
     rowKey:(row:Readonly<Record<string,unknown>>)=>row[identityField],
     prepareNewRow:(row:Readonly<Record<string,unknown>>)=>({...row,rowid:crypto.randomUUID()}),
@@ -792,6 +804,84 @@ describe('DevState 页面文件闭环', () => {
       expect(state.sceneBindingPending.value).toBe(true)
       await expect(state.createSelectedScenarioViews()).rejects.toThrow(/尚未正式保存并回读/)
     }finally{ownerScope.stop()}
+  })
+
+  it.each(['staged', 'before-dispatch-failed', 'receipt-unknown', 'readback-failed'] as const)(
+    'keeps the previously proven scenario until the selected replacement is confirmed and reread (%s)', async stage => {
+      const root = blueprintRoot([{...node('SCENE-NODE', 'Scene node', 'cfg:scene', 'APP-A'),
+        dataSpace: {scenarioId: 'SCENE-SAVED', models: []}}], 'APP-A')
+      const fixture = createBlueprintRuntimeDataSet('APP-A', root, {}, stage === 'receipt-unknown')
+      const catalog = createDataSpaceCatalogRuntimeDataSet([{rowid: 'SCENE-DRAFT', Name: '目标场景'}])
+      blueprintRuntime.load.mockImplementation(async ({scenarioId}: {scenarioId: string}) =>
+        scenarioId === DATA_SPACE_CATALOG_SCENARIO_ID ? catalog : fixture.dataSet)
+      const ownerScope = effectScope(), state = ownerScope.run(() => useDevState())!
+      try {
+        await state.openEditingProject({projectId: 'APP-A'}, {force: true})
+        const selected = state.treeData.value[0]!
+        await state.selectNode(selected)
+        const owner = await state.loadBlueprintWorkspaceDataView()
+        state.blueprintDraft.dataSpace = {scenarioId: 'SCENE-DRAFT', models: []}
+        if (stage === 'staged') expect((await owner.view.applyEditingRows([selected.nodeId])).success).toBe(true)
+        else {
+          if (stage === 'before-dispatch-failed') {
+            vi.spyOn(owner.dataSet, 'saveChanges').mockRejectedValueOnce(new DataSetSavePreflightError(Error('validated preflight failure')))
+          } else if (stage === 'readback-failed') vi.spyOn(owner.view, 'refresh').mockRejectedValueOnce(Error('binding readback unavailable'))
+          await expect(owner.save()).rejects.toThrow(/validated preflight failure|transport timeout|binding readback unavailable/)
+        }
+        state.notifyExternalDataViewChanged()
+
+        expect(state.persistedDataSpaceId.value).toBe('SCENE-SAVED')
+        expect(state.sceneBindingPending.value).toBe(true)
+        await expect(state.createSelectedScenarioViews()).rejects.toThrow(/尚未正式保存并回读/)
+        expect(fixture.save).toHaveBeenCalledTimes(stage === 'staged' || stage === 'before-dispatch-failed' ? 0 : 1)
+
+        const {batchId} = owner.dataSet.saveJournal
+        await owner.save()
+        if (stage === 'receipt-unknown') expect(owner.dataSet.saveJournal).toMatchObject({batchId, completed: true})
+        state.notifyExternalDataViewChanged()
+        expect(state.persistedDataSpaceId.value).toBe('SCENE-DRAFT')
+        expect(state.sceneBindingPending.value).toBe(false)
+        expect(fixture.save).toHaveBeenCalledTimes(stage === 'receipt-unknown' ? 2 : 1)
+      } finally {ownerScope.stop()}
+    },
+  )
+
+  it.each(['single', 'batch', 'mixed'] as const)('checks original spaces before staging a new blueprint node (%s)', async mode => {
+    const fixture = createBlueprintRuntimeDataSet('APP-A', undefined, {addAllowed: true, childAllowed: true})
+    const candidates: DataRow[] = [{rowid: 'ORIGINAL-ORG', Name: '机构管理'}]
+    const catalog = createDataSpaceCatalogRuntimeDataSet(candidates)
+    blueprintRuntime.load.mockImplementation(async ({scenarioId}: {scenarioId: string}) =>
+      scenarioId === DATA_SPACE_CATALOG_SCENARIO_ID ? catalog : fixture.dataSet)
+    const ownerScope = effectScope(), state = ownerScope.run(() => useDevState())!
+    try {
+      await state.openEditingProject({projectId: 'APP-A'}, {force: true})
+      const owner = await state.loadBlueprintWorkspaceDataView()
+      await owner.loadProjectTree()
+      const root = owner.treeProjection(), leaf = root.children[0]!
+      const newNode = (nodeId: string, conid: string) => ({nodeId, parentNodeId: root.nodeId,
+        fields: {name: nodeId, FunName: nodeId, conType: 'Navitem', FunOrderValue: '9', conid}})
+      const organization = newNode('ORG-MASTER', 'ORIGINAL-ORG')
+      const personnel = newNode('PERSONNEL-MASTER', 'ORIGINAL-PERSONNEL')
+      const create = () => {
+        if (mode === 'single') return owner.addChildNode(root.nodeId, personnel.fields, personnel.nodeId)
+        if (mode === 'batch') return owner.addChildNodes(root.nodeId, [organization, personnel])
+        return owner.addAndUpdateChildNodes([personnel], [{...leaf, capability: {...leaf.capability, description: 'New description'}}])
+      }
+      const addChildRow = vi.spyOn(owner.view, 'addChildRow')
+
+      await expect(create()).rejects.toThrow('拟绑定的数据空间已不在可见目录中')
+      expect(addChildRow).not.toHaveBeenCalled()
+      expect(fixture.save).not.toHaveBeenCalled()
+      expect(owner.dirty).toBe(false)
+
+      candidates.push({rowid: 'ORIGINAL-PERSONNEL', Name: '人员管理'})
+      await create()
+      expect(fixture.save).toHaveBeenCalledTimes(1)
+      expect(owner.view.rows.find(row => row['rowid'] === personnel.nodeId)).toMatchObject({
+        SysId: 'APP-A', prowid: root.nodeId, conid: 'ORIGINAL-PERSONNEL',
+      })
+      expect(owner.hasPendingBlueprintCommand).toBe(false)
+    } finally {ownerScope.stop()}
   })
 
   it('新增根模块通过共享 Base_NavigationInfo DataView 按正式创建权限保存', async () => {

@@ -5,6 +5,7 @@
  * unknown 只核验原提交且不自动重发，not-applied 仅在原快照与权限未变时重放同一批，blocked 不放行任何重放。
  */
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
+import {assertNewBlueprintBindingReadback, newBlueprintBindingId} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import type {BlueprintChildNodeCreateAtParent} from '@/platform-adapters/project/blueprint-child-node'
 import type {BlueprintNodeDataBatchItem, BlueprintNodeFormData} from '@/platform-adapters/project/blueprint-node-form'
 import type {PendingChildCreateBatch} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt'
@@ -23,6 +24,8 @@ export type BlueprintChildBatchHost = BlueprintWorkspaceHost & Readonly<{
   hasPendingChildNode: () => boolean
   /** 对应公开 `preflightChildNode()`。 */
   preflightChildNode: (parentNodeId:string,input:Record<string,unknown>) => Record<string,unknown>
+  /** 本批新增中的非空空间引用共用一次正式目录读取。 */
+  verifyChildBindings: (fields: Iterable<Readonly<DataRow>>) => Promise<void>
   /** 对应公开 `load()`。 */
   load: (nodeId:string) => Promise<void>
   /** 对应公开 `preflightNodeData()`。 */
@@ -49,8 +52,9 @@ export class BlueprintWorkspaceChildBatch {
   get hasPendingBatch(): boolean {return this.#pendingChildBatch!==undefined}
 
   /** Preflight and submit stable leaf IDs under multiple existing parents in one DataSet batch. */
-  async addChildNodesAcrossParents(children:readonly BlueprintChildNodeCreateAtParent[]):Promise<ReadonlyArray<string|number>>{
+  async addChildNodesAcrossParents(requestedChildren:readonly BlueprintChildNodeCreateAtParent[]):Promise<ReadonlyArray<string|number>>{
     this.host.assertWritable()
+    const children = Object.freeze(requestedChildren.map(child => Object.freeze({...child, fields: Object.freeze({...child.fields})})))
     if(children.length<2)throw new Error('蓝图 DataView 批量新增至少需要两个叶节点')
     if(this.host.isBusy()||this.host.hasUnconfirmedSave()||this.host.hasPendingChildNode()||this.#pendingChildBatch!==undefined)throw new Error('蓝图 DataView 正在保存或存在原子节点命令待核验')
     if(this.host.isDirty())throw new Error('蓝图 DataView 有未保存修改，请先保存或取消')
@@ -83,6 +87,10 @@ export class BlueprintWorkspaceChildBatch {
     })
     const ids=expectedEntries.map(item=>item.id)
     const expected=new Map(expectedEntries.map(item=>[item.id,Object.freeze({...item.expected})]))
+    if ([...expected.values()].some(fields => newBlueprintBindingId(fields) !== undefined)) {
+      await this.host.verifyChildBindings(expected.values())
+      for (const child of children) this.host.preflightChildNode(child.parentNodeId, {...child.fields})
+    }
     const added:string[]=[]
     try{
       for(const item of expectedEntries){
@@ -107,7 +115,7 @@ export class BlueprintWorkspaceChildBatch {
         }
       }catch(cause){rollbackError=cause}
       if(rollbackError!==undefined){
-        this.#pendingChildBatch=Object.freeze({children:Object.freeze(children.map(child=>Object.freeze({...child,fields:Object.freeze({...child.fields})}))),updates:Object.freeze([]),
+        this.#pendingChildBatch=Object.freeze({children,updates:Object.freeze([]),
           ids:Object.freeze(ids),expected,outgoing:new Map(),state:'blocked',submitted:false})
         throw new Error(`蓝图批量新增暂存失败且草稿回滚未确认；原命令已锁定：${String(rollbackError)}`)
       }
@@ -115,7 +123,7 @@ export class BlueprintWorkspaceChildBatch {
     }
 
     this.#pendingChildBatch=Object.freeze({
-      children:Object.freeze(children.map(child=>Object.freeze({...child,fields:Object.freeze({...child.fields})}))),
+      children,
       updates:Object.freeze([]),
       ids:Object.freeze(ids),expected,outgoing:this.capturePendingChildBatchOutgoing(ids),state:'unknown',submitted:true})
     await this.dispatchPendingChildBatch(this.#pendingChildBatch)
@@ -124,8 +132,9 @@ export class BlueprintWorkspaceChildBatch {
   }
 
   /** Preflight, stage, and save creates plus existing leaf updates as one DataSet view batch. */
-  async addAndUpdateChildNodes(children:readonly BlueprintChildNodeCreateAtParent[],updates:readonly BlueprintNodeFormData[],beforeStage?:()=>boolean):Promise<ReadonlyArray<string|number>>{
+  async addAndUpdateChildNodes(requestedChildren:readonly BlueprintChildNodeCreateAtParent[],updates:readonly BlueprintNodeFormData[],beforeStage?:()=>boolean):Promise<ReadonlyArray<string|number>>{
     this.host.assertWritable()
+    const children = Object.freeze(requestedChildren.map(child => Object.freeze({...child, fields: Object.freeze({...child.fields})})))
     if(children.length===0||updates.length===0)throw new Error('蓝图 DataView 混合命令必须同时包含新增和更新')
     if(this.host.isBusy()||this.host.hasUnconfirmedSave()||this.host.hasPendingChildNode()||this.#pendingChildBatch!==undefined)throw new Error('蓝图 DataView 正在保存或存在原子节点命令待核验')
     if(this.host.isDirty()||!this.host.isTreeQueryLoaded())throw new Error('蓝图 DataView 混合命令要求干净且已完整加载的项目树')
@@ -158,11 +167,14 @@ export class BlueprintWorkspaceChildBatch {
       if(Object.keys(item.patch).length===0||Object.keys(item.patch).some(field=>field!=='name'&&field!=='memo'))throw new Error(`蓝图 DataView 混合更新只允许非空 name/memo：${item.nodeId}`)
       createExpected.set(item.nodeId,{...item.patch})
     }
+    if ([...createExpected.values()].some(fields => newBlueprintBindingId(fields) !== undefined)) {
+      await this.host.verifyChildBindings(createExpected.values())
+      for (const child of children) this.host.preflightChildNode(child.parentNodeId, {...child.fields})
+    }
     if(beforeStage&&!beforeStage())throw new Error('one DataView command per AI run is allowed; the additional blueprint plan change was rejected before staging')
     const ids=[...children.map(child=>child.nodeId),...prepared.map(item=>item.key)]
-    const pendingChildren=children.map(child=>Object.freeze({...child,fields:Object.freeze({...child.fields})}))
     const pendingUpdates=prepared.map(item=>Object.freeze({nodeId:item.nodeId,parentNodeId:String(this.view.rows.find(row=>this.view.getPkKey(row)===item.key)?.['prowid']??''),patch:Object.freeze({...item.patch})}))
-    const pending:PendingChildCreateBatch=Object.freeze({children:Object.freeze(pendingChildren),updates:Object.freeze(pendingUpdates),ids:Object.freeze(ids),
+    const pending:PendingChildCreateBatch=Object.freeze({children,updates:Object.freeze(pendingUpdates),ids:Object.freeze(ids),
       expected:createExpected,outgoing:new Map(),state:'blocked',submitted:false})
     const singlePrepared=prepared.at(0)
     const created:string[]=[]
@@ -178,6 +190,9 @@ export class BlueprintWorkspaceChildBatch {
         if('success' in row)throw new Error(`蓝图 DataView 未准备混合新增行 ${child.nodeId}`)
         if(this.view.dirtyTracking.hasPendingChanges(child.nodeId))created.push(child.nodeId)
         if(this.view.getPkKey(row)!==child.nodeId||row['rowid']!==child.nodeId||row['SysId']!==this.projectId||row['prowid']!==child.parentNodeId)throw new Error(`蓝图 DataView 混合新增身份不匹配 ${child.nodeId}`)
+        if (newBlueprintBindingId(expected) !== undefined && row['conid'] !== expected['conid']) {
+          throw Error(`蓝图混合新增 ${child.nodeId} 暂存的数据空间与已核候选不一致`)
+        }
       }
     }catch(error){
       const rollbackErrors:string[]=[]
@@ -205,6 +220,10 @@ export class BlueprintWorkspaceChildBatch {
     const pending=this.#pendingChildBatch
     if(!pending)throw new Error('蓝图 DataView 批量新增原命令缺失')
     if(pending.state==='not-applied'){
+      if ([...pending.expected.values()].some(fields => newBlueprintBindingId(fields) !== undefined)) {
+        await this.host.verifyChildBindings(pending.expected.values())
+        if (this.#pendingChildBatch !== pending) throw Error('原蓝图新增批次已变化')
+      }
       this.assertPendingChildBatchReadyForRetry(pending)
       this.#pendingChildBatch=Object.freeze({...pending,state:'unknown'})
       await this.dispatchPendingChildBatch(this.#pendingChildBatch)
@@ -221,6 +240,7 @@ export class BlueprintWorkspaceChildBatch {
         const expected=pending.expected.get(id)
         if(!row||!expected||(create&&row['prowid']!==create.parentNodeId)||(update&&row['prowid']!==update.parentNodeId)
           ||Object.entries(expected).some(([field,value])=>!Object.hasOwn(row,field)||!sameWireValue(row[field],value)))complete=false
+        else if (create) assertNewBlueprintBindingReadback(this.view, row, expected)
       }
       if(!complete)throw new Error('蓝图 DataView 原批次刷新回读仍为部分或不可判明；owner 保持 blocked')
       this.#pendingChildBatch=undefined
@@ -250,6 +270,7 @@ export class BlueprintWorkspaceChildBatch {
         this.#pendingChildBatch=Object.freeze({...pending,state:'blocked'})
         throw new Error(`蓝图 DataView 批量新增逐行 wire 回读不一致：${String(id)}`)
       }
+      if (command) assertNewBlueprintBindingReadback(this.view, row, patch)
     }
     this.#pendingChildBatch=undefined
   }

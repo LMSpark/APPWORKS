@@ -100,6 +100,20 @@
           "type": "object",
           "title": "Record<string, unknown>"
         },
+        "method.verifyChildBindings.params": {
+          "type": "object",
+          "properties": {
+            "fields": {
+              "type": "object",
+              "title": "Iterable<Readonly<DataRow>>"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.verifyChildBindings.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
         "method.load.params": {
           "type": "object",
           "properties": {
@@ -183,7 +197,7 @@
         "method.addChildNodesAcrossParents.params": {
           "type": "object",
           "properties": {
-            "children": {
+            "requestedChildren": {
               "type": "array",
               "items": {
                 "$ref": "../blueprint-child-node.ts.json#/$defs/BlueprintChildNodeCreateAtParent"
@@ -199,7 +213,7 @@
         "method.addAndUpdateChildNodes.params": {
           "type": "object",
           "properties": {
-            "children": {
+            "requestedChildren": {
               "type": "array",
               "items": {
                 "$ref": "../blueprint-child-node.ts.json#/$defs/BlueprintChildNodeCreateAtParent"
@@ -234,14 +248,14 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "generatedAt": "2026-12-06T06:38:25.198Z",
   "models": {
     "BlueprintChildBatchHost": {
       "name": "BlueprintChildBatchHost",
       "jsdoc": "批量协作者的宿主：单节点预检、已有节点更新暂存与树重读仍经主类及其他协作者调用，保证覆盖与间谍有效。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "BlueprintWorkspaceHost & Readonly<{\n    requireCurrentParent: (parentNodeId: string) => DataRow;\n    currentRow: () => DataRow;\n    requireRowKey: (row: DataRow) => string | number;\n    queryProjectRows: (revision: number, selectedNodeId: string) => Promise<DataRow[]>;\n    /** 单节点新增的回执或回读尚未确认。 */\n    hasPendingChildNode: () => boolean;\n    /** 对应公开 `preflightChildNode()`。 */\n    preflightChildNode: (parentNodeId: string, input: Record<string, unknown>) => Record<string, unknown>;\n    /** 对应公开 `load()`。 */\n    load: (nodeId: string) => Promise<void>;\n    /** 对应公开 `preflightNodeData()`。 */\n    preflightNodeData: (next: BlueprintNodeFormData) => Record<string, unknown>;\n    /** 对应公开 `preflightNodeDataBatch()`。 */\n    preflightNodeDataBatch: (nodes: readonly BlueprintNodeFormData[]) => Promise<readonly BlueprintNodeDataBatchItem[]>;\n    /** 对应公开 `updateNodeDataBatch()`。 */\n    updateNodeDataBatch: (prepared: readonly BlueprintNodeDataBatchItem[]) => void;\n}>",
+        "declarationTypeText": "BlueprintWorkspaceHost & Readonly<{\n    requireCurrentParent: (parentNodeId: string) => DataRow;\n    currentRow: () => DataRow;\n    requireRowKey: (row: DataRow) => string | number;\n    queryProjectRows: (revision: number, selectedNodeId: string) => Promise<DataRow[]>;\n    /** 单节点新增的回执或回读尚未确认。 */\n    hasPendingChildNode: () => boolean;\n    /** 对应公开 `preflightChildNode()`。 */\n    preflightChildNode: (parentNodeId: string, input: Record<string, unknown>) => Record<string, unknown>;\n    /** 本批新增中的非空空间引用共用一次正式目录读取。 */\n    verifyChildBindings: (fields: Iterable<Readonly<DataRow>>) => Promise<void>;\n    /** 对应公开 `load()`。 */\n    load: (nodeId: string) => Promise<void>;\n    /** 对应公开 `preflightNodeData()`。 */\n    preflightNodeData: (next: BlueprintNodeFormData) => Record<string, unknown>;\n    /** 对应公开 `preflightNodeDataBatch()`。 */\n    preflightNodeDataBatch: (nodes: readonly BlueprintNodeFormData[]) => Promise<readonly BlueprintNodeDataBatchItem[]>;\n    /** 对应公开 `updateNodeDataBatch()`。 */\n    updateNodeDataBatch: (prepared: readonly BlueprintNodeDataBatchItem[]) => void;\n}>",
         "declarationRelations": [
           {
             "kind": "intersection",
@@ -250,7 +264,7 @@
           },
           {
             "kind": "intersection",
-            "typeText": "Readonly<{\n    requireCurrentParent: (parentNodeId: string) => DataRow;\n    currentRow: () => DataRow;\n    requireRowKey: (row: DataRow) => string | number;\n    queryProjectRows: (revision: number, selectedNodeId: string) => Promise<DataRow[]>;\n    /** 单节点新增的回执或回读尚未确认。 */\n    hasPendingChildNode: () => boolean;\n    /** 对应公开 `preflightChildNode()`。 */\n    preflightChildNode: (parentNodeId: string, input: Record<string, unknown>) => Record<string, unknown>;\n    /** 对应公开 `load()`。 */\n    load: (nodeId: string) => Promise<void>;\n    /** 对应公开 `preflightNodeData()`。 */\n    preflightNodeData: (next: BlueprintNodeFormData) => Record<string, unknown>;\n    /** 对应公开 `preflightNodeDataBatch()`。 */\n    preflightNodeDataBatch: (nodes: readonly BlueprintNodeFormData[]) => Promise<readonly BlueprintNodeDataBatchItem[]>;\n    /** 对应公开 `updateNodeDataBatch()`。 */\n    updateNodeDataBatch: (prepared: readonly BlueprintNodeDataBatchItem[]) => void;\n}>",
+            "typeText": "Readonly<{\n    requireCurrentParent: (parentNodeId: string) => DataRow;\n    currentRow: () => DataRow;\n    requireRowKey: (row: DataRow) => string | number;\n    queryProjectRows: (revision: number, selectedNodeId: string) => Promise<DataRow[]>;\n    /** 单节点新增的回执或回读尚未确认。 */\n    hasPendingChildNode: () => boolean;\n    /** 对应公开 `preflightChildNode()`。 */\n    preflightChildNode: (parentNodeId: string, input: Record<string, unknown>) => Record<string, unknown>;\n    /** 本批新增中的非空空间引用共用一次正式目录读取。 */\n    verifyChildBindings: (fields: Iterable<Readonly<DataRow>>) => Promise<void>;\n    /** 对应公开 `load()`。 */\n    load: (nodeId: string) => Promise<void>;\n    /** 对应公开 `preflightNodeData()`。 */\n    preflightNodeData: (next: BlueprintNodeFormData) => Record<string, unknown>;\n    /** 对应公开 `preflightNodeDataBatch()`。 */\n    preflightNodeDataBatch: (nodes: readonly BlueprintNodeFormData[]) => Promise<readonly BlueprintNodeDataBatchItem[]>;\n    /** 对应公开 `updateNodeDataBatch()`。 */\n    updateNodeDataBatch: (prepared: readonly BlueprintNodeDataBatchItem[]) => void;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -391,6 +405,41 @@
               }
             },
             {
+              "name": "verifyChildBindings",
+              "jsdoc": "本批新增中的非空空间引用共用一次正式目录读取。",
+              "parameters": [
+                {
+                  "name": "fields",
+                  "type": {
+                    "type": "reference",
+                    "name": "Iterable",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "Readonly",
+                        "typeArguments": [
+                          {
+                            "type": "reference",
+                            "name": "DataRow"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            },
+            {
               "name": "load",
               "jsdoc": "对应公开 `load()`。",
               "parameters": [
@@ -524,7 +573,7 @@
               "jsdoc": "Preflight and submit stable leaf IDs under multiple existing parents in one DataSet batch.",
               "parameters": [
                 {
-                  "name": "children",
+                  "name": "requestedChildren",
                   "type": {
                     "type": "unknown",
                     "name": "readonly BlueprintChildNodeCreateAtParent[]"
@@ -559,7 +608,7 @@
               "jsdoc": "Preflight, stage, and save creates plus existing leaf updates as one DataSet view batch.",
               "parameters": [
                 {
-                  "name": "children",
+                  "name": "requestedChildren",
                   "type": {
                     "type": "unknown",
                     "name": "readonly BlueprintChildNodeCreateAtParent[]"

@@ -27,6 +27,25 @@
         }
       ]
     },
+    "BlueprintLedgerStageOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "BlueprintLedgerStageOptions",
+      "properties": {
+        "originalDataSpaceBindings": {
+          "type": "object",
+          "title": "Map<BlueprintLedgerRowId, string | null>"
+        },
+        "applyEditingRows": {
+          "const": false
+        }
+      },
+      "required": [
+        "originalDataSpaceBindings",
+        "applyEditingRows"
+      ],
+      "additionalProperties": false
+    },
     "BlueprintUnconfirmedLedger": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -42,6 +61,9 @@
           "type": "object",
           "title": "ReadonlyMap<BlueprintLedgerRowId, Record<string, unknown>>"
         },
+        "applyEditingRows": {
+          "const": false
+        },
         "stageBlocked": {
           "type": "boolean"
         }
@@ -52,6 +74,21 @@
           "type": "object",
           "properties": {},
           "additionalProperties": false
+        },
+        "method.originalDataSpaceBinding.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/BlueprintLedgerRowId"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.originalDataSpaceBinding.return": {
+          "type": [
+            "null",
+            "string"
+          ]
         },
         "method.stage.params": {
           "type": "object",
@@ -65,6 +102,9 @@
             "patches": {
               "type": "object",
               "title": "Map<BlueprintLedgerRowId, Record<string, unknown>>"
+            },
+            "options": {
+              "$ref": "#/$defs/BlueprintLedgerStageOptions"
             }
           },
           "additionalProperties": false
@@ -101,7 +141,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "generatedAt": "2026-12-06T06:38:25.198Z",
   "models": {
     "BlueprintLedgerRowId": {
       "name": "BlueprintLedgerRowId",
@@ -120,6 +160,35 @@
           }
         ],
         "members": {}
+      }
+    },
+    "BlueprintLedgerStageOptions": {
+      "name": "BlueprintLedgerStageOptions",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    originalDataSpaceBindings: Map<BlueprintLedgerRowId, string | null>;\n    applyEditingRows: false;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    originalDataSpaceBindings: Map<BlueprintLedgerRowId, string | null>;\n    applyEditingRows: false;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "originalDataSpaceBindings",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "applyEditingRows",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
       }
     },
     "BlueprintUnconfirmedLedger": {
@@ -145,12 +214,49 @@
               "writable": false
             },
             {
+              "name": "applyEditingRows",
+              "jsdoc": "原 DataSet 提交的暂存选项，核验时必须保持一致。",
+              "readable": true,
+              "writable": false
+            },
+            {
               "name": "stageBlocked",
               "readable": true,
               "writable": false
             }
           ],
           "methods": [
+            {
+              "name": "originalDataSpaceBinding",
+              "jsdoc": "字段待回读时，保留该原查询已确认的空间身份。",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "reference",
+                    "name": "BlueprintLedgerRowId",
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "union",
+                "types": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
+                  },
+                  {
+                    "type": "literal",
+                    "value": null
+                  },
+                  {
+                    "type": "intrinsic",
+                    "name": "undefined"
+                  }
+                ]
+              }
+            },
             {
               "name": "stage",
               "jsdoc": "登记原提交的行身份与字段快照；两者一起替换。",
@@ -192,6 +298,17 @@
                         ]
                       }
                     ]
+                  }
+                },
+                {
+                  "name": "options",
+                  "type": {
+                    "type": "reference",
+                    "name": "BlueprintLedgerStageOptions",
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
                   }
                 }
               ],

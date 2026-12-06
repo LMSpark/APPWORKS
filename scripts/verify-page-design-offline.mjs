@@ -23,7 +23,7 @@ const testFiles = [
   'tests/runtime/page/design/page-design-gates.test.ts',
   'tests/runtime/page/design/page-design-sop.test.ts',
   'tests/runtime/page/runtime/page-model-view-binding.test.ts',
-  'tests/runtime/auth-nav/repository-scenarios/repository-scenario-resource.test.ts',
+  'tests/runtime/page-delivery/repository-scenarios/repository-scenario-resource.test.ts',
   'tests/runtime/auth-nav/platform-login/public-scenario.test.ts',
   'tests/runtime/page/structured-config/workflow/flow-design/flow-design-page-mount.test.ts',
   'tests/runtime/page/structured-config/workflow/flow-workbench-page.test.ts',

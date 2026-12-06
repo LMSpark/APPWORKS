@@ -1,4 +1,4 @@
-import {withDefinitionResources} from '../../../auth-nav/data-space/view-design/definition-resource.fixture'
+import {withDefinitionResources} from '../../../data-space/view-design/definition-resource.fixture'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import {ProjectWorkspace, ScenarioViewConfig, type ScenarioSubmissionJournal, type ProjectBlueprintTreeData, type ProjectWorkspaceOptions} from '@spark-appworks/spark-project-model'

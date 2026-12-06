@@ -7,11 +7,11 @@
     "sourceFile": "src/services/class-model-artifacts/artifact-urls.ts",
     "packageName": "app",
     "modulePath": "services/class-model-artifacts/artifact-urls",
-    "jsdoc": "@module app:services/class-model-artifacts/artifact-urls\n职责：提供主应用 ClassModel 静态 bundle 的 HTTP manifest URL。\n边界：只解析发布路径；bundle 真源在 generated/dts-class-model/（入库，可人工评审）。\nAI用途：Worker 按需 fetch shard 时，用本模块定位 manifest 入口 URL。",
+    "jsdoc": "@module app:services/class-model-artifacts/artifact-urls\n职责：提供主应用 ClassModel 静态 bundle 的 HTTP manifest URL。\n边界：只解析发布路径；bundle 真源在 generated/dts-class-model/（入库，可人工评审）。\nAI用途：Worker 按需 fetch shard 时，用本模块定位 manifest 入口 URL。\n\n构建产物中的 ClassModel 知识 Worker 地址。",
     "jsdocSource": "leading-jsdoc",
     "symbols": []
   },
   "$defs": {},
-  "generatedAt": "2026-11-20T20:59:32.861Z",
+  "generatedAt": "2026-12-06T05:05:50.883Z",
   "models": {}
 }

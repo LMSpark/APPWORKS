@@ -7,7 +7,7 @@ import {FieldJson, FieldText, PAGE_SERVICE, RendererGraph, RendererTable, Spark,
 import {SystemPageIdentityPool} from '../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
 import WorkflowDesigns from '@/views/app/WorkflowDesigns.vue'
 import type {AgentWorkflowFileDataViewOwner} from '@/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-owner'
-import {agentWorkflowOwnerInput} from '../../runtime/auth-nav/workflow/agent-workflow-design-fixture'
+import {agentWorkflowOwnerInput} from '../../runtime/agent-workflow/agent-workflow-design-fixture'
 import {LowcodeApiError} from '@/platform-adapters/api'
 
 const mocks = vi.hoisted(() => ({

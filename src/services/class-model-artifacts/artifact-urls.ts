@@ -5,6 +5,9 @@
  * AI用途：Worker 按需 fetch shard 时，用本模块定位 manifest 入口 URL。
  */
 
+/** 构建产物中的 ClassModel 知识 Worker 地址。 */
+export { default as classModelKnowledgeWorkerUrl } from './class-model-knowledge.worker.ts?worker&url'
+
 /** HTTP 路径；Vite 插件将 generated/dts-class-model 映射到此前缀。 */
 export const DTS_CLASS_MODEL_MANIFEST_PATH = '/dts-class-model/manifest.json' as const
 

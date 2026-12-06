@@ -20,7 +20,7 @@ import type {
 } from '@spark-appworks/spark-ai/agent'
 import type { ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import type { ProjectBlueprint } from '@spark-appworks/spark-project-model'
-import { getDtsClassModelManifestUrl } from '@/services/class-model-artifacts/artifact-urls'
+import { classModelKnowledgeWorkerUrl, getDtsClassModelManifestUrl } from '@/services/class-model-artifacts/artifact-urls'
 import {
   evaluatePageDesignMutationToolGate,
   evaluatePageDesignScriptOperationGate,
@@ -309,7 +309,7 @@ export const PAGE_DESIGN_PLAN_WITHOUT_TOOL_MARKERS = [
  */
 export function createPageDesignKnowledgeProvider(rootClassName: string): ClassModelKnowledgeProvider {
   return createWorkerDtsClassModelKnowledgeProvider({
-    workerUrl: new URL('../class-model-knowledge.worker.ts', import.meta.url),
+    workerUrl: classModelKnowledgeWorkerUrl,
     dtsClassModelManifestUrl: getDtsClassModelManifestUrl(),
     rootClassName,
   })

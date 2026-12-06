@@ -19,7 +19,7 @@ import {
 } from '@spark-appworks/spark-ai/class-model'
 import { ProjectBlueprint, ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import type { AiAgentHost } from '@spark-appworks/spark-ai/agent'
-import { getDtsClassModelManifestUrl } from '@/services/class-model-artifacts/artifact-urls'
+import { classModelKnowledgeWorkerUrl, getDtsClassModelManifestUrl } from '@/services/class-model-artifacts/artifact-urls'
 import { readWorkflowDefinition } from '@/services/workflow-designs'
 import {
   evaluatePageDesignBeforeFunctionCall,
@@ -269,7 +269,7 @@ function createAgentWorkflowKnowledgeProvider(
   const dtsClassModelManifestUrl = getDtsClassModelManifestUrl()
   return {
     provider: injectedKnowledge ?? createWorkerDtsClassModelKnowledgeProvider({
-      workerUrl: new URL('../class-model-knowledge.worker.ts', import.meta.url),
+      workerUrl: classModelKnowledgeWorkerUrl,
       dtsClassModelManifestUrl,
       rootClassName,
     }),

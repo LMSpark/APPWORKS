@@ -76,7 +76,7 @@ dirty 阻止覆盖与配置刷新，stale 暂停编辑；清除或恢复需要�
 
 ```bash
 pnpm exec vitest run packages/spark-data/src/tests/dataset/dataset-tree-4-plus-7.test.ts
-pnpm exec vitest run tests/runtime/auth-nav/data-space/metadata/lowcode-data-space-tree-query.test.ts
+pnpm exec vitest run tests/runtime/data-space/metadata/tree-query.test.ts
 ```
 
 聚焦回归包括平铺重建、children/path 编排、缓存、currentRow 同步、动作权限与失败。模拟端点测试不等于真实后端已注册对应端点；生产验收需实际模型和请求证据。

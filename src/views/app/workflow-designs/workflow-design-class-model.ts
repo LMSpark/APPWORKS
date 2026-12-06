@@ -5,7 +5,7 @@
  * AI用途：排查设计页 ClassModel 参考面板的查询或文档内容时，从本模块定位。
  */
 import {createWorkerDtsClassModelKnowledgeProvider, type ClassModelKnowledgeProvider} from '@spark-appworks/spark-ai/class-model'
-import {getDtsClassModelManifestUrl} from '@/services/class-model-artifacts/artifact-urls'
+import {classModelKnowledgeWorkerUrl, getDtsClassModelManifestUrl } from '@/services/class-model-artifacts/artifact-urls'
 
 /** 一段可读文档：JSDoc 原文优先，其次摘要。 */
 type ClassModelDoc = {
@@ -69,7 +69,7 @@ function doc(value: Record<string, unknown>): ClassModelDoc {
 /** 以根类创建 ClassModel 知识读取器。 */
 export function createClassModelKnowledgeProvider(rootClassName: string): ClassModelKnowledgeProvider {
   return createWorkerDtsClassModelKnowledgeProvider({
-    workerUrl: new URL('../../../services/class-model-knowledge.worker.ts', import.meta.url),
+    workerUrl: classModelKnowledgeWorkerUrl,
     dtsClassModelManifestUrl: getDtsClassModelManifestUrl(),
     rootClassName,
   })

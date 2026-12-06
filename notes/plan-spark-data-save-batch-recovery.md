@@ -2,6 +2,17 @@
 
 # SPARK Data 保存批次归属与原结果恢复
 
+## 2026-12-06 第 16 包流程模型目录的原提交核验
+
+状态 `implementing`。基线为远端 main `63805f91b7b3ca99e5c50bee9252df72a5922808`。87F0 的 `WFM_FLOW_MODLE@default` 是实际目录新增、编辑、删除的正式视图。现有管理器按整视图保存，关闭表单前只刷新目录；新增和编辑的核验按钮仍调用普通保存，删除丢回执没有目录核验按钮。设计弹窗从同一父入口进入 6E462 的独立设计链。
+
+目录改为单记录原键提交，校验分项后经同表独立 DataView 按键回读，核这次提交字段或确认删除后原键已不可见。原批次未决时仅提供正式只读核验，保留当前运行实例和原修改。明确拒绝保留新增或编辑草稿，删除仅清理原删除草稿。验证零派发、同视图其他草稿、删除失回执、修改回读异常、创建人查询隔离及原设计入口。真实入口使用领码科技登录和正式菜单，业务写入在隔离样本验证。
+
+- 观察到五项改前失败，含同列表另一流程的草稿一并提交、回读字段不符仍报告成功、编辑和删除原回执待核验处理失败。最终工作流设计、目录、相邻管理入口与标准表单的 81 套 1,036 项均通过。本批按影响范围合并回归，最近一次全仓测试证据见上一批。 [改前复现](../artifacts/.responsibility-layout-implementation/f-flow-model-directory-receipt-release/baseline-flow-directory-red.log) · [合并回归](../artifacts/.responsibility-layout-implementation/f-flow-model-directory-receipt-release/candidate-flow-directory-combined-final.log)
+- 补验发现编辑被明确拒绝后，改动从表单补丁进入原行的待提交状态。再次明确保存从同一原行读取待提交差异，保持正式回执和精确回读。零派发、编辑明确拒绝后重试、删除明确拒绝后恢复均复测通过。 [拒绝与零派发专项](../artifacts/.responsibility-layout-implementation/f-flow-model-directory-receipt-release/candidate-flow-refusal-final.log)
+- 领码科技从元数据管理应用的正式菜单打开流程模型目录。新增隔离样本取得回执后按正式键读取，重开同入口仍见原对象。编辑与删除分别在唯一一次写请求后模拟断线，按原键读到匹配的样本状态，均保留待核验且零重发。本批实服流程行零读写。真实保存、服务端按原请求标识查询终态、异实例恢复仍待正式合同及样本。 [浏览器证据](../artifacts/.responsibility-layout-implementation/f-flow-model-directory-receipt-release/flow-directory-browser-1796552367849.json) · [远端交付](../artifacts/.responsibility-layout-implementation/f-flow-model-directory-receipt-release/remote-delivery.json)
+- 公共管理器声明已正式生成并比对 ClassModel 分片，构建重新验证最终源码。 [工程门禁](../artifacts/.responsibility-layout-implementation/f-flow-model-directory-receipt-release/candidate-flow-directory-verify-final.log) · [最终生产构建](../artifacts/.responsibility-layout-implementation/f-flow-model-directory-receipt-release/candidate-flow-directory-build-final.log)
+
 ## 2026-12-06 第 02 包应用数据库关联保存闭环
 
 状态 `implementing`。基线为远端 main `26e4747e6b695f1b6d9bdcbcb38ae19f25117200`。应用管理弹窗与独立应用页共用 93DF 的正式数据库关联视图。新增引用和解除引用都用原视图及正式关系主键。候选来自带应用、排除库名单和资源类型的正式逻辑视图，默认库不可解除。应用初始化和注销分别走各自正式场景。

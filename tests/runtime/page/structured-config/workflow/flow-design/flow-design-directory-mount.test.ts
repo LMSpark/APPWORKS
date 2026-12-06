@@ -86,6 +86,50 @@ it('lets the original flow save complete while creator names are unavailable and
   } finally {wrapper.unmount();load.mockReset()}
 })
 
+it.each(['edit', 'delete'] as const)('keeps the mounted original %s open for read-only receipt verification', async operation => {
+  const catalog = catalogFixture(), design = buildFlowDesignScenario()
+  const view = catalog.ds.getView('WFM_FLOW_MODLE')!
+  const load = vi.mocked(loadLowcodeRuntimeScenario)
+  load.mockImplementation(async args => args.scenarioId === catalogId ? catalog.ds : design.ds)
+  const router = createRouter({history: createMemoryHistory(), routes: [{path, component: FlowModelList,
+    meta: {nodeId: catalogId, blueprintScenarioId: catalogId, systemPageIdentityState: 'resolved'}}]})
+  await router.push(path)
+  const page = new SystemPageIdentityPool().get(router.currentRoute.value, {scope: 'application', projectId: 'APP',
+    nodeId: catalogId, pageId: catalogId, path, title: '流程模型', explicitQuery: {}, component: FlowModelList})
+  const wrapper = mount(withTestPageService(page.view, router), {attachTo: document.body,
+    global: {plugins: [router, ElementPlus, Spark.createPlugin()]}})
+  const body = new DOMWrapper(document.body)
+  const button = (label: string) => body.findAll('button').find(item => item.text().trim() === label)
+  try {
+    await vi.waitFor(() => expect(button('编辑')).toBeDefined())
+    catalog.http.failAfterWrite = true
+    if (operation === 'edit') {
+      await button('编辑')!.trigger('click')
+      view.updateEditingValue('FM-1', 'TITLE', 'New persisted title')
+      await button('保存')!.trigger('click')
+    } else {
+      await button('删除')!.trigger('click')
+      const confirm = () => body.findAll('.el-message-box button').find(item => item.text().trim() === '确定')
+      await vi.waitFor(() => expect(confirm()).toBeDefined())
+      await confirm()!.trigger('click')
+    }
+    await vi.waitFor(() => expect(view.hasUnconfirmedSave).toBe(true))
+    const before = catalog.http.reads.length
+    await vi.waitFor(() => expect(button('核验原保存结果')).toBeDefined())
+    await button('核验原保存结果')!.trigger('click')
+    await vi.waitFor(() => expect(body.text()).toContain('仍缺少原请求终态'))
+    expect(page.isDirty).toBe(true)
+    expect(view.hasUnconfirmedSave).toBe(true)
+    expect(catalog.http.saves).toHaveLength(1)
+    const reads = catalog.http.reads.slice(before)
+    expect(reads).toHaveLength(1)
+    expect(reads[0]).toMatchObject({table: 'WFM_FLOW_MODLE', data: {Table: [
+      {Filter: {Field: 'rowid', Operator: 'in', ValueFun: {Type: 'GetConstValue', Value: ['FM-1']}}},
+    ]}})
+    expect(button('刷新')!.attributes('disabled')).toBeDefined()
+  } finally {wrapper.unmount(); load.mockReset()}
+})
+
 it('runs the approval design tool in the original directory and keeps each save locked until its directory readback completes', async () => {
   const catalog = catalogFixture(), design = buildFlowDesignScenario()
   const load = vi.mocked(loadLowcodeRuntimeScenario)

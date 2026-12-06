@@ -8,6 +8,7 @@
         "modelName": "WFM_FLOW_MODLE",
         "modelId": "87F0EF6AD1B64D67FFE597E7E3285994p000"
       },
+      "crudConfig": {"requireOriginalReceipt": true},
       "views": {
         "default": {
           "commitMode": "staged",

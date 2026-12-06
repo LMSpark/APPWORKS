@@ -1,5 +1,5 @@
 /**
- * @module app:views/features/organization/master-directory/model/relationship-page
+ * @module app:views/features/shared/runtime/master-data-relationship-page
  * 职责：接纳主数据关系视图的本次分页、正式关系键及可读范围。
  */
 import type {DataView} from '@spark-appworks/spark-data'

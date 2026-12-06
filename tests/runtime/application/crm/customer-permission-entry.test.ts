@@ -15,6 +15,7 @@ import pagedata from '../../../../config/pages/application/crm/customer-permissi
 import scenarios from '../../../../config/pages/system-scenarios.json'
 import {ApiBackend} from '../../page/api-provider/api-provider.fixture'
 import {buildFormalModels} from '../../page/structured-config/catalog/structured-config-catalog.fixture'
+import {IncompleteAppointmentPageBackend} from './appointment-page.fixture'
 
 vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime', () => ({loadLowcodeRuntimeScenario: vi.fn()}))
 
@@ -55,8 +56,7 @@ beforeEach(() => {
 })
 afterEach(() => {config.global.stubs = originalStubs; vi.unstubAllGlobals(); vi.mocked(loadLowcodeRuntimeScenario).mockReset()})
 
-async function open(hideKey = false, initial = path) {
-  const http = new ApiBackend()
+async function open(hideKey = false, initial = path, http = new ApiBackend()) {
   http.primaryKeys[modelName] = 'id'
   http.primaryKeys['pmp_customer'] = 'id'
   http.records[modelName] = [record, {...record, id: 'PERMISSION-2', customer_scope: '客户范围乙', is_deleted: null,
@@ -176,6 +176,30 @@ it('keeps a transfer detail closed to related reads when the original response d
     expect(f.reads('pmp_customer')).toHaveLength(0)
     expect(f.reads('Base_User_DJ')).toHaveLength(0)
     expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
+it.each([
+  {entry: path, label: '客户范围甲', customer: '正式客户甲', appointment: '第一任职'},
+  {entry: transferPath, label: '移交流记录', customer: '正式客户乙', appointment: '第二设置任职'},
+])('retries only the original incomplete appointments in $label', async ({entry, label, customer: customerName, appointment: jobName}) => {
+  const http = new IncompleteAppointmentPageBackend()
+  const f = await open(false, entry, http)
+  try {
+    await vi.waitFor(() => expect(f.wrapper.text()).toContain(label))
+    await f.action()
+    await vi.waitFor(() => expect(f.body.text()).toContain('无法确认任职的分页结果'))
+    await vi.waitFor(() => expect(f.body.text()).toContain(customerName))
+    expect(f.body.text()).not.toMatch(/第一任职|第二任职|第二设置任职/)
+    http.incomplete = false
+    await f.button('重试读取任职')
+    await vi.waitFor(() => expect(f.body.text()).toContain(jobName))
+    expect(f.body.text()).toContain(customerName)
+    const reads = f.reads('Base_User_DJ')
+    expect(reads).toHaveLength(2)
+    expect(reads[1]?.data).toEqual(reads[0]?.data)
+    expect(f.reads('pmp_customer')).toHaveLength(1)
+    expect(http.saves).toHaveLength(0)
   } finally {f.wrapper.unmount()}
 })
 

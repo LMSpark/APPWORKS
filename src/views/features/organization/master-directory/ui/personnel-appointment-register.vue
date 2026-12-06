@@ -22,7 +22,7 @@ import {PAGE_RUNTIME, RendererButton, RendererSection, RendererTable, useSparkCo
 import {resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
 import {getVuePageEntry, matchesLegacyVueTarget} from '@/registries/vue-page-registry'
-import {assertMasterDataRelationPage} from '../model/relationship-page'
+import {assertMasterDataRelationPage} from '@/views/features/shared/runtime/master-data-relationship-page'
 
 const props = defineProps<{detailKey: string}>()
 const {sparkConsume, sparkProvide, sparkRemove} = useSparkComponent({type: 'personnel-appointment-register'})

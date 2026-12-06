@@ -16,7 +16,7 @@
 import {onBeforeUnmount, ref} from 'vue'
 import {buildDataViewKey, RequestState, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererSection, RendererTable, useSparkComponent} from '@spark-appworks/spark-component'
-import {assertMasterDataRelationPage} from '../model/relationship-page'
+import {assertMasterDataRelationPage} from '@/views/features/shared/runtime/master-data-relationship-page'
 
 const generalPosition = (value: unknown): boolean => value === null || value === ''
 const rootParentCodes = new Set(['0', '000000', 'null', 'undefined'])

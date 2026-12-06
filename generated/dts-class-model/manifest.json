@@ -26860,19 +26860,6 @@
         "symbols": []
       }
     },
-    "src/views/features/organization/master-directory/model/relationship-page.ts": {
-      "file": "files/src/views/features/organization/master-directory/model/relationship-page.ts.json",
-      "module": {
-        "name": "app:views/features/organization/master-directory/model/relationship-page",
-        "sourcePath": "src/views/features/organization/master-directory/model/relationship-page.ts",
-        "sourceFile": "src/views/features/organization/master-directory/model/relationship-page.ts",
-        "packageName": "app",
-        "modulePath": "views/features/organization/master-directory/model/relationship-page",
-        "jsdoc": "@module app:views/features/organization/master-directory/model/relationship-page\n职责：接纳主数据关系视图的本次分页、正式关系键及可读范围。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": []
-      }
-    },
     "src/views/features/organization/master-directory/ui/department-master-page.vue": {
       "file": "files/src/views/features/organization/master-directory/ui/department-master-page.vue.json",
       "module": {
@@ -27055,6 +27042,19 @@
         "modulePath": "views/features/shared/record/feature-record-fields",
         "jsdoc": "app 的 views/features/shared/record/feature-record-fields 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
         "jsdocSource": "inferred",
+        "symbols": []
+      }
+    },
+    "src/views/features/shared/runtime/master-data-relationship-page.ts": {
+      "file": "files/src/views/features/shared/runtime/master-data-relationship-page.ts.json",
+      "module": {
+        "name": "app:views/features/shared/runtime/master-data-relationship-page",
+        "sourcePath": "src/views/features/shared/runtime/master-data-relationship-page.ts",
+        "sourceFile": "src/views/features/shared/runtime/master-data-relationship-page.ts",
+        "packageName": "app",
+        "modulePath": "views/features/shared/runtime/master-data-relationship-page",
+        "jsdoc": "@module app:views/features/shared/runtime/master-data-relationship-page\n职责：接纳主数据关系视图的本次分页、正式关系键及可读范围。",
+        "jsdocSource": "leading-jsdoc",
         "symbols": []
       }
     },

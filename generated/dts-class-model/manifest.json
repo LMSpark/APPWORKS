@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1754,
+  "scannedFileCount": 1755,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -16044,6 +16044,19 @@
         "modulePath": "platform-adapters/page-delivery/runtime-read",
         "jsdoc": "@module app:lowcode/page-delivery/runtime-read\n职责：在正式页面实例范围内读取工具文件与已发布证明。",
         "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/platform-adapters/project/blueprint-node-read.ts": {
+      "file": "files/src/platform-adapters/project/blueprint-node-read.ts.json",
+      "module": {
+        "name": "app:platform-adapters/project/blueprint-node-read",
+        "sourcePath": "src/platform-adapters/project/blueprint-node-read.ts",
+        "sourceFile": "src/platform-adapters/project/blueprint-node-read.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/project/blueprint-node-read",
+        "jsdoc": "@module app:lowcode/project/blueprint-node-read\n职责：读取正式已保存蓝图，并按原查询的字段许可投影蓝图节点。\n边界：已保存节点使用场景声明的命名视图。只有设计工作区的当前树可提供编辑覆层。",
+        "jsdocSource": "leading-jsdoc",
         "symbols": []
       }
     },

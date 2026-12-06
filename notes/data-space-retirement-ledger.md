@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**D／第 01、02 包 · 应用导航读取正式已保存蓝图。** 运行导航与设计发布前核验共用已保存节点 DataView。运行入口只读取同项目已保存节点和当前人的授权菜单，编辑覆层由设计工作区使用。视图缺失或无法证明完整结果时，停止后续菜单查询。 [实施与验收](../artifacts/.responsibility-layout-implementation/d-runtime-blueprint-saved-view-release/stage-log.md)
+
 **C／第 02 包 · 蓝图工作区与页面文件归位。** 正式蓝图 DataView、租约、节点模型及命令协作者集中到已有工作区目录。蓝图负责核验租约持有者和操作代次，页面交付负责把核验接入文件 DataView。功能管理、授权导航、项目策划和数据空间设计沿各自原入口使用。 [本批验收](../artifacts/.responsibility-layout-implementation/c-blueprint-workspace-placement-release/stage-log.md)
 
 **D／第 01、02 包 · 默认项目读取区分缺字段与确实未设置。** 登录、应用管理设置及启停删除前共用原企业配置读取。原查询漏回配置字段时，登录提示读取失败，设置及退出保护停止办理，清除收到回执后仍保留同一原行的回读。四条改前反例，定向 43 项通过。 [本批验收](../artifacts/.responsibility-layout-implementation/d-default-configuration-proof-release/stage-log.md)

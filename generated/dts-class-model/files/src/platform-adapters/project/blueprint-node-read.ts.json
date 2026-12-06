@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/project/blueprint-node-read",
+    "sourcePath": "src/platform-adapters/project/blueprint-node-read.ts",
+    "sourceFile": "src/platform-adapters/project/blueprint-node-read.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/project/blueprint-node-read",
+    "jsdoc": "@module app:lowcode/project/blueprint-node-read\n职责：读取正式已保存蓝图，并按原查询的字段许可投影蓝图节点。\n边界：已保存节点使用场景声明的命名视图。只有设计工作区的当前树可提供编辑覆层。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {
+    "SavedBlueprintQuery": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "SavedBlueprintQuery",
+      "properties": {
+        "projectId": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.assertCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertCurrent.return": true
+      }
+    },
+    "BlueprintProjection": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "BlueprintProjection",
+      "properties": {
+        "view": {
+          "$ref": "../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+        },
+        "projectId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.hasOutput.params": {
+          "type": "object",
+          "properties": {
+            "field": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.hasOutput.return": {
+          "type": "boolean"
+        },
+        "method.readEditingRow.params": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.readEditingRow.return": {
+          "$ref": "../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-06T16:41:56.399Z",
+  "models": {
+    "SavedBlueprintQuery": {
+      "name": "SavedBlueprintQuery",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    projectId: string;\n    assertCurrent: () => void;\n    fields?: readonly string[];\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    projectId: string;\n    assertCurrent: () => void;\n    fields?: readonly string[];\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "projectId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "fields",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "assertCurrent",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "BlueprintProjection": {
+      "name": "BlueprintProjection",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    view: DataView;\n    projectId: string;\n    hasOutput: (field: string) => boolean;\n    readEditingRow?: (key: string | number) => Readonly<DataRow> | undefined;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    view: DataView;\n    projectId: string;\n    hasOutput: (field: string) => boolean;\n    readEditingRow?: (key: string | number) => Readonly<DataRow> | undefined;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "view",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "projectId",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "hasOutput",
+              "parameters": [
+                {
+                  "name": "field",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "readEditingRow",
+              "parameters": [
+                {
+                  "name": "key",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "Readonly",
+                  "typeArguments": [
+                    {
+                      "type": "reference",
+                      "name": "DataRow"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

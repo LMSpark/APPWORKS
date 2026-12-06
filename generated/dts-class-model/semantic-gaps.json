@@ -1,5 +1,5 @@
 {
-  "gapCount": 11635,
+  "gapCount": 11645,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -70583,6 +70583,123 @@
     },
     {
       "kind": "module",
+      "className": "app:platform-adapters/project/blueprint-node-read",
+      "moduleName": "app:platform-adapters/project/blueprint-node-read",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:platform-adapters/project/blueprint-node-read 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/platform-adapters/project/blueprint-node-read.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/project/blueprint-node-read.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/project/blueprint-node-read.ts"
+    },
+    {
+      "kind": "model",
+      "className": "SavedBlueprintQuery",
+      "reason": "missing-jsdoc",
+      "chainBreak": "SavedBlueprintQuery 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/project/blueprint-node-read.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/project/blueprint-node-read.ts",
+      "declarationLine": 10,
+      "sourceFile": "src/platform-adapters/project/blueprint-node-read.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "SavedBlueprintQuery",
+      "memberName": "projectId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "SavedBlueprintQuery.projectId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/project/blueprint-node-read.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/project/blueprint-node-read.ts",
+      "declarationLine": 11,
+      "sourceFile": "src/platform-adapters/project/blueprint-node-read.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "method",
+      "className": "SavedBlueprintQuery",
+      "memberName": "assertCurrent",
+      "reason": "missing-jsdoc",
+      "chainBreak": "SavedBlueprintQuery.assertCurrent 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/project/blueprint-node-read.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/project/blueprint-node-read.ts",
+      "declarationLine": 12,
+      "sourceFile": "src/platform-adapters/project/blueprint-node-read.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "SavedBlueprintQuery",
+      "memberName": "fields",
+      "reason": "missing-jsdoc",
+      "chainBreak": "SavedBlueprintQuery.fields 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/project/blueprint-node-read.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/project/blueprint-node-read.ts",
+      "declarationLine": 13,
+      "sourceFile": "src/platform-adapters/project/blueprint-node-read.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "model",
+      "className": "BlueprintProjection",
+      "reason": "missing-jsdoc",
+      "chainBreak": "BlueprintProjection 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/project/blueprint-node-read.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/project/blueprint-node-read.ts",
+      "declarationLine": 17,
+      "sourceFile": "src/platform-adapters/project/blueprint-node-read.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "BlueprintProjection",
+      "memberName": "view",
+      "reason": "missing-jsdoc",
+      "chainBreak": "BlueprintProjection.view 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/project/blueprint-node-read.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/project/blueprint-node-read.ts",
+      "declarationLine": 18,
+      "sourceFile": "src/platform-adapters/project/blueprint-node-read.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "BlueprintProjection",
+      "memberName": "projectId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "BlueprintProjection.projectId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/project/blueprint-node-read.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/project/blueprint-node-read.ts",
+      "declarationLine": 19,
+      "sourceFile": "src/platform-adapters/project/blueprint-node-read.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "method",
+      "className": "BlueprintProjection",
+      "memberName": "hasOutput",
+      "reason": "missing-jsdoc",
+      "chainBreak": "BlueprintProjection.hasOutput 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/project/blueprint-node-read.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/project/blueprint-node-read.ts",
+      "declarationLine": 20,
+      "sourceFile": "src/platform-adapters/project/blueprint-node-read.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "method",
+      "className": "BlueprintProjection",
+      "memberName": "readEditingRow",
+      "reason": "missing-jsdoc",
+      "chainBreak": "BlueprintProjection.readEditingRow 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/project/blueprint-node-read.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/project/blueprint-node-read.ts",
+      "declarationLine": 21,
+      "sourceFile": "src/platform-adapters/project/blueprint-node-read.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
       "className": "app:platform-adapters/project/blueprint-record-tree",
       "moduleName": "app:platform-adapters/project/blueprint-record-tree",
       "reason": "weak-module-jsdoc",
@@ -71801,7 +71918,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.dataSet 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 30,
+      "declarationLine": 29,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -71813,7 +71930,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.view 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 49,
+      "declarationLine": 48,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -71825,7 +71942,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.constructor 的构造语义链断开：构造签名没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 50,
+      "declarationLine": 49,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -71837,7 +71954,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.projectId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 51,
+      "declarationLine": 50,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -71849,7 +71966,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.nodeId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 58,
+      "declarationLine": 57,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -71861,7 +71978,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.row 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -71873,7 +71990,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.hasTreeProjection 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 65,
+      "declarationLine": 64,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -71885,7 +72002,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.dirty 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 66,
+      "declarationLine": 65,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -71897,7 +72014,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.hasUnconfirmedSave 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 67,
+      "declarationLine": 66,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -71909,7 +72026,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.isBusy 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 70,
+      "declarationLine": 69,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -71921,7 +72038,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.load 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 71,
+      "declarationLine": 70,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -71933,7 +72050,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.hasOutput 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 112,
+      "declarationLine": 111,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -71945,7 +72062,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.hasPendingRootCreate 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 113,
+      "declarationLine": 112,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -71957,7 +72074,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.hasPendingChildCreate 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 114,
+      "declarationLine": 113,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -71969,7 +72086,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.assertCanAddChild 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 125,
+      "declarationLine": 124,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -71981,7 +72098,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.preflightChildNode 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 126,
+      "declarationLine": 125,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -71993,7 +72110,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.addChildNode 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 127,
+      "declarationLine": 126,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -72005,7 +72122,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.childCreateActionState 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 149,
+      "declarationLine": 148,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -72017,7 +72134,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.canRead 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 150,
+      "declarationLine": 149,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -72029,7 +72146,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.canWrite 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 151,
+      "declarationLine": 150,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -72041,7 +72158,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.canWriteFields 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 152,
+      "declarationLine": 151,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -72053,7 +72170,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.value 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 155,
+      "declarationLine": 154,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -72065,7 +72182,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.update 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 156,
+      "declarationLine": 155,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -72077,7 +72194,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.save 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 159,
+      "declarationLine": 158,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },
@@ -72089,7 +72206,7 @@
       "chainBreak": "BlueprintWorkspaceDataView.dispose 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
-      "declarationLine": 172,
+      "declarationLine": 171,
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts",
       "declarationKind": "class"
     },

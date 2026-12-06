@@ -16,7 +16,7 @@ import type {
 import { createAiAgentHost } from '@spark-appworks/spark-ai/agent'
 import { runProjectPlanningAiSession } from '@/services/project-planning/project-planning-ai-runner'
 import { resolveProjectPlanningDomainRoot } from '@/services/project-planning/project-planning-agent-workflow-binding'
-import { BLUEPRINT_WORKSPACE_FIELD_NAMES } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
+import { BLUEPRINT_NODE_FIELDS } from '@/platform-adapters/project/blueprint-node-read'
 
 const mocks = vi.hoisted(() => {
   const projectPlanningRun = vi.fn()
@@ -249,8 +249,8 @@ describe('runProjectPlanningAiSession', () => {
     const owner = {
       projectId: 'demo', hasTreeProjection: true, dirty: false,
       treeProjection: () => current,
-      view: { queryColumns: BLUEPRINT_WORKSPACE_FIELD_NAMES.map(name => ({ name })) },
-      hasOutput: (field: string) => BLUEPRINT_WORKSPACE_FIELD_NAMES.includes(field as never),
+      view: { queryColumns: BLUEPRINT_NODE_FIELDS.map(name => ({ name })) },
+      hasOutput: (field: string) => BLUEPRINT_NODE_FIELDS.includes(field as never),
       addChildNode: vi.fn(async (parentId: string, fields: Record<string, unknown>, id?: string) => {
         current = { ...current, children: [...current.children, { nodeId: id!, parentNodeId: current.nodeId, projectId: 'demo', kind: 'page', capability: { name: 'Planned' }, source: { ...fields, rowid: id!, prowid: parentId, SysId: 'demo' } }] }
         return id!
@@ -288,8 +288,8 @@ describe('runProjectPlanningAiSession', () => {
     const owner = {
       projectId: 'demo', hasTreeProjection: true, dirty: false,
       treeProjection: () => current,
-      view: { queryColumns: BLUEPRINT_WORKSPACE_FIELD_NAMES.map(name => ({ name })) },
-      hasOutput: (field: string) => BLUEPRINT_WORKSPACE_FIELD_NAMES.includes(field as never),
+      view: { queryColumns: BLUEPRINT_NODE_FIELDS.map(name => ({ name })) },
+      hasOutput: (field: string) => BLUEPRINT_NODE_FIELDS.includes(field as never),
       addChildNodes: vi.fn(async (parentId: string, additions: readonly { nodeId: string; fields: Record<string, unknown> }[]) => {
         current = { ...current, children: [...current.children, ...additions.map(({nodeId, fields}) => ({
           nodeId, parentNodeId: parentId, projectId: 'demo', kind: 'page' as const,
@@ -365,8 +365,8 @@ describe('runProjectPlanningAiSession', () => {
     const owner = {
       projectId: 'demo', hasTreeProjection: true, dirty: false,
       treeProjection: () => confirmed,
-      view: { queryColumns: BLUEPRINT_WORKSPACE_FIELD_NAMES.map(name => ({ name })) },
-      hasOutput: (field: string) => BLUEPRINT_WORKSPACE_FIELD_NAMES.includes(field as never),
+      view: { queryColumns: BLUEPRINT_NODE_FIELDS.map(name => ({ name })) },
+      hasOutput: (field: string) => BLUEPRINT_NODE_FIELDS.includes(field as never),
       addChildNodesAcrossParents,
     }
     mocks.projectPlanningRun.mockImplementationOnce(async () => {
@@ -416,8 +416,8 @@ describe('runProjectPlanningAiSession', () => {
       projectId: 'demo', hasTreeProjection: true, dirty: false,
       get hasPendingChildCreate() { return pending }, hasUnconfirmedSave: false,
       treeProjection: () => current,
-      view: { queryColumns: BLUEPRINT_WORKSPACE_FIELD_NAMES.map(name => ({ name })) },
-      hasOutput: (field: string) => BLUEPRINT_WORKSPACE_FIELD_NAMES.includes(field as never),
+      view: { queryColumns: BLUEPRINT_NODE_FIELDS.map(name => ({ name })) },
+      hasOutput: (field: string) => BLUEPRINT_NODE_FIELDS.includes(field as never),
       addChildNode: vi.fn(async () => { pending = true; throw new Error('readback not confirmed') }),
     }
     mocks.projectPlanningRun.mockImplementationOnce(async () => {

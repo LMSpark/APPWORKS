@@ -11,7 +11,7 @@ import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { parseQuery } from 'vue-router'
 import { matchesLegacyVueTarget } from '@/registries/vue-page-registry'
 import { buildConfigPageNavigationPath } from '@/platform-adapters/application-access/application-scope'
-import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
+import { BLUEPRINT_NODE_FIELDS, projectBlueprintNodeRows, readSavedBlueprintNodeView } from '../project/blueprint-node-read'
 import { loadLowcodeRuntimeScenario } from '../data-space/lowcode-data-space-runtime'
 import { readLowcodeApplicationById, readLowcodeNavigationRootId } from './lowcode-application-catalog'
 import { lowcodeApi } from '../lowcode-http'
@@ -261,14 +261,16 @@ export async function readLowcodeRuntimeNavigation(projectId?: string): Promise<
         return loadLowcodeRuntimeScenario({projectId: executionProjectId, scenarioId})
       },
     })
-    let owner: BlueprintWorkspaceDataView | undefined
     try {
       await readWithinExecutionScope(runtime.load())
       assertExecutionScope()
       const dataSet = runtime.getDataSet(LOWCODE_APPLICATION_CATALOG_FORM_KEY)
       if (!dataSet) throw new Error('启动导航运行时缺少正式蓝图 DataSet')
-      owner = new BlueprintWorkspaceDataView(dataSet, application.id, assertExecutionScope)
-      const records = await readWithinExecutionScope(owner.loadProjectRecords())
+      const view = await readWithinExecutionScope(readSavedBlueprintNodeView(dataSet, {
+        projectId: application.id, assertCurrent: assertExecutionScope, fields: BLUEPRINT_NODE_FIELDS,
+      }))
+      const outputs = new Set(view.queryColumns.map(column => column.name))
+      const records = projectBlueprintNodeRows({view, projectId: application.id, hasOutput: field => outputs.has(field)})
       const identity = {applicationName: application.name, projectId: application.id, navigationRootId}
       const root = records.find(record => record.nodeId === navigationRootId)
       // 新应用只有无目标的容器根和未发布节点时，尚无业务菜单可授权。
@@ -290,7 +292,6 @@ export async function readLowcodeRuntimeNavigation(projectId?: string): Promise<
         ...identity, records, authorization,
       })
     } finally {
-      owner?.dispose()
       runtimeSession.dispose()
     }
   } catch (error) {

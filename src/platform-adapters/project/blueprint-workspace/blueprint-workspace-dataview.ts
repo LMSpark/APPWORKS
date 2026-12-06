@@ -9,10 +9,11 @@
  */
 import {buildDataViewKey, DataViewFilter, RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
-import {decodeProjectBlueprintRows, validateProjectBlueprintRecords, type ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
+import type {ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
 import type {PageRuntime, ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData, ProjectWorkspace} from '@spark-appworks/spark-project-model'
 import {BlueprintOwnerLeaseIssuer, type AcquireBlueprintOwnerLeaseInput, type BlueprintOwnerLease, type ResumeBlueprintOwnerLeaseInput} from './blueprint-owner-lease'
 import type {BlueprintDataSpaceImpact} from './blueprint-data-space-impact'
+import {BLUEPRINT_NODE_FIELDS, projectBlueprintNodeRows} from '../blueprint-node-read'
 import {diffBlueprintNodeForm, readBlueprintNodeForm, type BlueprintNodeDataBatchItem, type BlueprintNodeFormData} from './blueprint-node-form'
 import type {BlueprintChildNodeCreate, BlueprintChildNodeCreateAtParent} from './blueprint-child-node'
 import type {BlueprintModuleCreateCandidate} from './blueprint-module-candidate'
@@ -33,13 +34,6 @@ export type {BlueprintNodeDataBatchItem, BlueprintNodeFormData} from './blueprin
 export type {BlueprintChildNodeCreate, BlueprintChildNodeCreateAtParent} from './blueprint-child-node'
 export type {BlueprintModuleCreateCandidate} from './blueprint-module-candidate'
 export type {BlueprintLeafMoveBatchCommand, BlueprintLeafMoveBatchOptions} from './blueprint-leaf-move'
-export const BLUEPRINT_WORKSPACE_FIELD_NAMES = Object.freeze([
-  'rowid', 'SysId', 'prowid', 'FunOrderValue', 'name', 'funCode', 'FunName', 'memo', 'htmlDesc', 'conid', 'conType', 'NavigationUrl', 'VersionId',
-  'DifficultyFactor', 'Manhour', 'Number', 'Sum', 'Total', 'personCharge', 'status', 'IsShowAtNav', 'NavigationType',
-  'NavigationImageWxz', 'MobileUrl', 'IsShowChildItem', 'BeginGroup', 'NavigationShowType', 'ChildItemLocation',
-  'HorizontalAlignment',
-] as const)
-
 const MODEL_NAME = BLUEPRINT_WORKSPACE_MODEL_NAME
 const VIEW_NAME = BLUEPRINT_WORKSPACE_VIEW_NAME
 
@@ -114,7 +108,7 @@ export class BlueprintWorkspaceDataView {
     this.view = view
     this.view.commitMode = 'staged'
     const queryOutputFields = new Set(this.view.queryColumns.map(column => column.name))
-    const queryFields = BLUEPRINT_WORKSPACE_FIELD_NAMES.filter(field => queryOutputFields.has(field))
+    const queryFields = BLUEPRINT_NODE_FIELDS.filter(field => queryOutputFields.has(field))
     this.#queryOutputFields = new Set(queryFields)
     if (!queryOutputFields.has('rowid') || !queryOutputFields.has('SysId')) {
       throw new Error('蓝图 DataView 缺少正式可输出的 rowid 或 SysId')
@@ -407,7 +401,7 @@ export class BlueprintWorkspaceDataView {
   public nodeData(): BlueprintNodeFormData {
     const row=this.currentRow(),key=this.requireRowKey(row),overlay=this.view.getEditingRow(key)??row
     const visible:Record<string,unknown>={}
-    for(const field of BLUEPRINT_WORKSPACE_FIELD_NAMES)if(this.hasOutput(field)&&this.view.fieldAccess(row,field).read==='visible'&&Object.hasOwn(overlay,field))visible[field]=overlay[field]
+    for(const field of BLUEPRINT_NODE_FIELDS)if(this.hasOutput(field)&&this.view.fieldAccess(row,field).read==='visible'&&Object.hasOwn(overlay,field))visible[field]=overlay[field]
     return readBlueprintNodeForm(visible)
   }
 
@@ -417,7 +411,7 @@ export class BlueprintWorkspaceDataView {
     const row=this.currentRow(),before=this.nodeData()
     if(next.nodeId!==this.#nodeId||next.projectId!==this.#projectId||next.parentNodeId!==before.parentNodeId)throw new Error('蓝图节点编辑不得改变节点身份或父节点')
     if(next.kind!==before.kind&&!this.canWrite('conType'))throw new Error('蓝图 DataView 不允许写入正式字段 conType')
-    const wireFields=BLUEPRINT_WORKSPACE_FIELD_NAMES.filter(field=>field!=='conType'||before.kind!=='unknown'||next.kind!=='unknown')
+    const wireFields=BLUEPRINT_NODE_FIELDS.filter(field=>field!=='conType'||before.kind!=='unknown'||next.kind!=='unknown')
     const changed=diffBlueprintNodeForm({before,next,fields:wireFields})
     for(const [field] of changed){
       if(!this.hasOutput(field)||!Object.hasOwn(row,field)||this.view.fieldAccess(row,field).read!=='visible'||!this.canWrite(field))throw new Error(`蓝图 DataView 不允许读写正式字段 ${field}`)
@@ -503,24 +497,8 @@ export class BlueprintWorkspaceDataView {
   private projectedRecords(): readonly ProjectBlueprintRecord[] {
     this.assertUsable()
     if(!this.#treeQueryLoaded)throw new Error('蓝图 DataView 尚未加载完整项目树行')
-    for(const field of ['rowid','SysId','prowid','FunOrderValue'])if(!this.hasOutput(field))throw new Error(`蓝图 DataView 未输出树投影字段 ${field}`)
-    if(!this.hasOutput('name')&&!this.hasOutput('FunName'))throw new Error('蓝图 DataView 未输出树节点名称')
-    const fields=['Manhour','NavigationUrl','funCode','Sum','personCharge','FunName','IsShowChildItem','Number','conid',
-      'MobileUrl','status','FunOrderValue','Total','memo','name','ChildItemLocation','SysId','NavigationShowType',
-      'NavigationImageWxz','NavigationType','conType','rowid','VersionId','IsShowAtNav','BeginGroup','HorizontalAlignment',
-      'DifficultyFactor','prowid','htmlDesc']
-    const rows=this.view.rows.map(row=>{
-      for(const field of ['rowid','SysId','prowid','FunOrderValue'])if(this.view.fieldAccess(row,field).read!=='visible')throw new Error(`蓝图 DataView 无权读取树投影字段 ${field}`)
-      if(!['name','FunName'].some(field=>this.hasOutput(field)&&this.view.fieldAccess(row,field).read==='visible'))throw new Error('蓝图 DataView 无权读取树节点名称')
-      const key=this.view.getPkKey(row)
-      const overlay=key===undefined?undefined:this.view.getEditingRow(key)
-      const source=overlay??row
-      const visible:Record<string,unknown>={}
-      for(const field of fields)if(this.hasOutput(field)&&this.view.fieldAccess(row,field).read==='visible'&&Object.hasOwn(source,field))visible[field]=source[field]
-      return visible
-    })
-    for(const row of rows)if(!String(row['rowid']??'').trim())throw new Error('蓝图 DataView 返回了缺少 rowid 的树行')
-    return validateProjectBlueprintRecords(this.#projectId,decodeProjectBlueprintRows(rows))
+    return projectBlueprintNodeRows({view: this.view, projectId: this.#projectId,
+      hasOutput: field => this.hasOutput(field), readEditingRow: key => this.view.getEditingRow(key) ?? undefined})
   }
 
   public childCreateActionState(parentNodeId:string):'enabled'|'hidden'|'disabled'|'unknown'{

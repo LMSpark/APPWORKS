@@ -12,6 +12,7 @@ import type {BlueprintUnconfirmedLedger} from './blueprint-workspace-ledger'
 import {assertBlueprintBatchSaveCounts} from './blueprint-workspace-receipt'
 import {assertBlueprintBindingChanges, captureBlueprintBindingChanges, readOriginalBlueprintBindings} from './blueprint-binding-preflight'
 import {verifyBlueprintBindingCandidates} from './blueprint-binding-catalog'
+import {readSavedBlueprintNodeView} from '../blueprint-node-read'
 
 /** 单节点交付进度。accepted 只在一条更新的回执已核对后通知，随后仍需正式回读。 */
 export type SelectedNodeSaveProgress = Readonly<{beforeSubmit(): void; accepted(): void; rejected(): void}>
@@ -220,14 +221,7 @@ export class BlueprintWorkspaceSave {
   async readSavedProjectNodes(fields:readonly string[],assertCurrent:()=>void):Promise<ReadonlyArray<Readonly<{row:Readonly<DataRow>;hidden:readonly string[]}>>>{
     this.host.assertUsable()
     for(const field of ['rowid','SysId','prowid'])if(!this.host.hasOutput(field))throw new Error(`蓝图 DataView 未正式输出树字段 ${field}`)
-    const nodes=this.dataSet.getView(this.view.tableName,'savedProjectNodes')
-    if(!nodes)throw new Error('蓝图运行时缺少 savedProjectNodes 视图')
-    nodes.queryContext={projectId:this.projectId}
-    await nodes.refresh()
-    assertCurrent()
-    if(nodes.loadingError)throw nodes.loadingError
-    if(!Number.isSafeInteger(nodes.total)||nodes.total!==nodes.rows.length)throw new Error(`蓝图节点读取不完整：total=${nodes.total} rows=${nodes.rows.length}`)
-    if(nodes.rows.some(row=>row['SysId']!==this.projectId||typeof row['rowid']!=='string'))throw new Error('蓝图节点读取返回了跨项目或缺少 rowid 的行')
+    const nodes=await readSavedBlueprintNodeView(this.dataSet,{projectId:this.projectId,assertCurrent})
     return nodes.rows.map(row=>Object.freeze({row:Object.freeze({...row}),
       hidden:Object.freeze(fields.filter(field=>!this.host.hasOutput(field)||nodes.fieldAccess(row,field).read!=='visible'))}))
   }

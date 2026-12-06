@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1735,
+  "scannedFileCount": 1736,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -2512,6 +2512,7 @@
           "RuntimePagePublicationResolution",
           "RuntimePageNavigationReceiptState",
           "RuntimePageNavigationReceipt",
+          "PreparedPageRuntime",
           "PageRuntimePoolOptions",
           "PageRuntimePool"
         ]
@@ -14876,7 +14877,8 @@
         "jsdoc": "@module app:lowcode/application-access/lowcode-navigation\n职责：把正式蓝图记录与授权菜单装配为运行导航，并核对发布 proof。\n边界：授权结果只经 DataView；导航不直接读取 wire。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": [
-          "LowcodeRuntimeNavigationAssemblyInput"
+          "LowcodeRuntimeNavigationAssemblyInput",
+          "BusinessHomeCandidate"
         ]
       }
     },
@@ -19758,6 +19760,19 @@
           "BlueprintOwnerRequestScope",
           "BlueprintOwnerSession"
         ]
+      }
+    },
+    "src/services/project/navigation/application-history-recovery.ts": {
+      "file": "files/src/services/project/navigation/application-history-recovery.ts.json",
+      "module": {
+        "name": "app:services/project/navigation/application-history-recovery",
+        "sourcePath": "src/services/project/navigation/application-history-recovery.ts",
+        "sourceFile": "src/services/project/navigation/application-history-recovery.ts",
+        "packageName": "app",
+        "modulePath": "services/project/navigation/application-history-recovery",
+        "jsdoc": "app 的 services/project/navigation/application-history-recovery 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+        "jsdocSource": "inferred",
+        "symbols": []
       }
     },
     "src/services/project/navigation/page-unload-protection.ts": {
@@ -28826,6 +28841,10 @@
       "sourcePath": "src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts",
       "file": "files/src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts.json"
     },
+    "BusinessHomeCandidate": {
+      "sourcePath": "src/platform-adapters/application-access/lowcode-navigation.ts",
+      "file": "files/src/platform-adapters/application-access/lowcode-navigation.ts.json"
+    },
     "ButtonTemplateProps": {
       "sourcePath": "packages/spark-component/src/page/actions/button-templates.ts",
       "file": "files/packages/spark-component/src/page/actions/button-templates.ts.json"
@@ -34357,6 +34376,10 @@
     "PreparedLeafMove": {
       "sourcePath": "src/platform-adapters/project/blueprint-leaf-move.ts",
       "file": "files/src/platform-adapters/project/blueprint-leaf-move.ts.json"
+    },
+    "PreparedPageRuntime": {
+      "sourcePath": "packages/spark-app/src/router/page-runtime-pool.ts",
+      "file": "files/packages/spark-app/src/router/page-runtime-pool.ts.json"
     },
     "PrepareFlowRunDetailPageCommand": {
       "sourcePath": "src/platform-adapters/resources/system/workflow/manage/flow-run-detail/flow-run-detail-runtime.ts",

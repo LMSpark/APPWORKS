@@ -38,12 +38,42 @@
         "currentRoute": {
           "type": "object",
           "title": "ShallowRef<RouteLocationNormalizedLoadedGeneric>"
+        },
+        "afterEach": {
+          "type": "object",
+          "title": "(guard: NavigationHookAfter) => () => void"
+        },
+        "onError": {
+          "type": "object",
+          "title": "(handler: _ErrorListener) => () => void"
         }
       },
       "required": [
         "resolve",
         "options",
         "push",
+        "replace",
+        "currentRoute",
+        "afterEach",
+        "onError"
+      ],
+      "additionalProperties": false
+    },
+    "DefaultLandingRouter": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DefaultLandingRouter",
+      "properties": {
+        "replace": {
+          "type": "object",
+          "title": "(to: RouteLocationRaw) => Promise<NavigationFailure | void | undefined>"
+        },
+        "currentRoute": {
+          "type": "object",
+          "title": "ShallowRef<RouteLocationNormalizedLoadedGeneric>"
+        }
+      },
+      "required": [
         "replace",
         "currentRoute"
       ],
@@ -84,6 +114,19 @@
         "method.isPlatformWorkspacePath.return": {
           "type": "boolean"
         },
+        "method.readBusinessHomeCandidates.params": {
+          "type": "object",
+          "properties": {
+            "navigation": {
+              "$ref": "../../../../packages/spark-app/src/navigation/runtime-navigation.ts.json#/$defs/RuntimeNavigation"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.readBusinessHomeCandidates.return": {
+          "type": "object",
+          "title": "Iterable<BusinessHomeCandidate>"
+        },
         "method.reportRecovery.params": {
           "type": "object",
           "properties": {
@@ -114,6 +157,15 @@
           "additionalProperties": false
         },
         "method.installRouteSubmission.return": true,
+        "method.captureSubmission.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.captureSubmission.return": {
+          "type": "object",
+          "title": "() => boolean"
+        },
         "method.captureDeniedApplicationRecovery.params": {
           "type": "object",
           "properties": {},
@@ -122,6 +174,19 @@
         "method.captureDeniedApplicationRecovery.return": {
           "type": "object",
           "title": "(projectId: string) => Promise<void>"
+        },
+        "method.navigateDefaultApplication.params": {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.navigateDefaultApplication.return": {
+          "type": "object",
+          "title": "Promise<NavigationFailure | void>"
         },
         "method.commit.params": {
           "type": "object",
@@ -135,7 +200,7 @@
         },
         "method.commit.return": {
           "type": "object",
-          "title": "NavigationGuardReturn"
+          "title": "Promise<NavigationGuardReturn>"
         },
         "method.resolve.params": {
           "type": "object",
@@ -158,18 +223,18 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T00:50:37.108Z",
+  "generatedAt": "2026-12-06T02:13:05.015Z",
   "models": {
     "NavigationRouter": {
       "name": "NavigationRouter",
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Pick<Router, 'resolve' | 'options' | 'push' | 'replace' | 'currentRoute'>",
+        "declarationTypeText": "Pick<Router, 'resolve' | 'options' | 'push' | 'replace' | 'currentRoute' | 'afterEach' | 'onError'>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Pick<Router, 'resolve' | 'options' | 'push' | 'replace' | 'currentRoute'>",
+            "typeText": "Pick<Router, 'resolve' | 'options' | 'push' | 'replace' | 'currentRoute' | 'afterEach' | 'onError'>",
             "targetName": "Pick"
           }
         ],
@@ -199,6 +264,45 @@
               "name": "currentRoute",
               "readable": true,
               "writable": true
+            },
+            {
+              "name": "afterEach",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "onError",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    },
+    "DefaultLandingRouter": {
+      "name": "DefaultLandingRouter",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Pick<NavigationRouter, 'replace' | 'currentRoute'>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Pick<NavigationRouter, 'replace' | 'currentRoute'>",
+            "targetName": "Pick"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "replace",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "currentRoute",
+              "readable": true,
+              "writable": true
             }
           ]
         }
@@ -209,7 +313,7 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "{\n    /** 在当前路由注册表解析恢复目标，确认其仍有实际匹配记录。 */\n    router: NavigationRouter;\n    publicPaths: ReadonlySet<string>;\n    publicHomePath: string;\n    isPlatformWorkspacePath: (path: string) => boolean;\n    /** 由仍有效的切换报告原始失败，供界面展示恢复原因。 */\n    reportRecovery: (cause: unknown) => void;\n}",
+        "declarationTypeText": "{\n    /** 在当前路由注册表解析恢复目标，确认其仍有实际匹配记录。 */\n    router: NavigationRouter;\n    publicPaths: ReadonlySet<string>;\n    publicHomePath: string;\n    isPlatformWorkspacePath: (path: string) => boolean;\n    readBusinessHomeCandidates?: (navigation: RuntimeNavigation) => Iterable<BusinessHomeCandidate>;\n    /** 由仍有效的切换报告原始失败，供界面展示恢复原因。 */\n    reportRecovery: (cause: unknown) => void;\n}",
         "members": {
           "attributes": [
             {
@@ -244,6 +348,28 @@
               "type": {
                 "type": "intrinsic",
                 "name": "boolean"
+              }
+            },
+            {
+              "name": "readBusinessHomeCandidates",
+              "parameters": [
+                {
+                  "name": "navigation",
+                  "type": {
+                    "type": "reference",
+                    "name": "RuntimeNavigation"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Iterable",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "BusinessHomeCandidate"
+                  }
+                ]
               }
             },
             {
@@ -289,7 +415,7 @@
           "methods": [
             {
               "name": "installRouteSubmission",
-              "jsdoc": "在途切换再次提交当前历史条目时，于 Vue Router 的重复判定前用 replace 重入守卫。\n空闲的同址提交仍返回原来的重复结果。浏览器前进后退不经过这里。",
+              "jsdoc": "在途切换再次提交当前历史条目时，于 Vue Router 的重复判定前用 replace 重入守卫。\n提交保持到路由器完成守卫、重定向和挂载前的决议。空闲的同址提交仍沿路由器的重复语义。",
               "parameters": [],
               "type": {
                 "type": "intrinsic",
@@ -297,8 +423,26 @@
               }
             },
             {
+              "name": "captureSubmission",
+              "parameters": [],
+              "type": {
+                "type": "reflection",
+                "declaration": {
+                  "signatures": [
+                    {
+                      "parameters": [],
+                      "type": {
+                        "type": "intrinsic",
+                        "name": "boolean"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
               "name": "captureDeniedApplicationRecovery",
-              "jsdoc": "当前应用的正式菜单拒绝只恢复原浏览器条目，后续导航拥有控制权。",
+              "jsdoc": "仅续办原应用和原浏览器条目收到的正式拒绝，较晚的导航保有控制权。",
               "parameters": [],
               "type": {
                 "type": "reflection",
@@ -330,6 +474,38 @@
               }
             },
             {
+              "name": "navigateDefaultApplication",
+              "jsdoc": "捕获当前登录页和会话，登记一次默认应用跳转。",
+              "parameters": [
+                {
+                  "name": "projectId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "reference",
+                        "name": "NavigationFailure"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "void"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
               "name": "commit",
               "jsdoc": "Runs only after Vue Router has checked that earlier navigation steps were not superseded.",
               "parameters": [
@@ -343,7 +519,13 @@
               ],
               "type": {
                 "type": "reference",
-                "name": "NavigationGuardReturn"
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "NavigationGuardReturn"
+                  }
+                ]
               }
             },
             {

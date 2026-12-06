@@ -10,7 +10,8 @@
     "jsdoc": "@module app:lowcode/application-access/lowcode-navigation\n职责：把正式蓝图记录与授权菜单装配为运行导航，并核对发布 proof。\n边界：授权结果只经 DataView；导航不直接读取 wire。",
     "jsdocSource": "source-file-jsdoc",
     "symbols": [
-      "LowcodeRuntimeNavigationAssemblyInput"
+      "LowcodeRuntimeNavigationAssemblyInput",
+      "BusinessHomeCandidate"
     ]
   },
   "$defs": {
@@ -98,7 +99,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T00:27:12.000Z",
+  "generatedAt": "2026-12-06T02:17:12.481Z",
   "models": {
     "LowcodePageNavigationReceiptCommand": {
       "name": "LowcodePageNavigationReceiptCommand",

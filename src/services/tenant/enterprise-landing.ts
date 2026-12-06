@@ -4,15 +4,16 @@
  * 边界：企业配置经入驻场景 tenantEnterprise 视图的 JSON 成员读写，只提交本企业行的 ent_config；
  *   默认应用须在当前可见应用目录中才进入；未设置、不可见或读取失败均提示后进入应用列表，不静默。
  */
-import {isNavigationFailure, NavigationFailureType, type Router} from 'vue-router'
+import type {Router} from 'vue-router'
 import type {PageServiceCapability} from '@spark-appworks/spark-component'
 import type {DataRow, DataSet, DataSetSaveJournal, DataView} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import { getFormalModelView } from '@/platform-adapters/data-space/catalog-dataview'
 import { loadLowcodeEnterpriseCatalog } from '@/platform-adapters/tenant/enterprise-catalog'
 import { findLowcodeApplicationById, STOPPED_APPLICATION_STATUS } from '@/platform-adapters/application-access/lowcode-application-catalog'
-import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath, buildApplicationRootPath} from '@/platform-adapters/application-access/application-scope'
+import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath} from '@/platform-adapters/application-access/application-scope'
 import {isCommittedApplicationPage} from '../../platform-adapters/project/project-shell'
+import {captureEnterpriseLandingNavigation, replaceEnterpriseDefaultApplication} from '../project/navigation/project-navigation-guard'
 
 const DEFAULT_APPLICATION = {field: 'ent_config', path: ['defaultApplicationId']} as const
 type DefaultApplicationRecovery =
@@ -245,24 +246,24 @@ export async function enterEnterpriseLanding(input: Readonly<{
   const {router, ui} = input
   const source = router.currentRoute.value
   const authenticationIsCurrent = lowcodeApi.platform.captureAuthenticationScope()
-  const isCurrent = (): boolean => router.currentRoute.value === source && authenticationIsCurrent()
+  const navigationIsCurrent = captureEnterpriseLandingNavigation(router)
+  const isCurrent = (): boolean => router.currentRoute.value === source && authenticationIsCurrent() && navigationIsCurrent()
   const landing = await resolveEnterpriseLanding(() => {
     if (!isCurrent()) throw new Error('企业默认应用读取已失效')
   })
   if (!isCurrent()) return
   if ('applicationId' in landing) {
     try {
-      const failure = await router.replace(buildApplicationRootPath({projectId: landing.applicationId}))
+      const failure = await replaceEnterpriseDefaultApplication(router, landing.applicationId)
       if (!failure && isCommittedApplicationPage(router.currentRoute.value, landing.applicationId)) return
-      if (isNavigationFailure(failure, NavigationFailureType.cancelled)) return
       if (!isCurrent()) return
-      ui.showMessage('企业默认应用导航未完成，正在进入应用列表', 'warning')
+      ui.showMessage('企业默认应用导航未完成', 'warning')
     } catch (error) {
       if (!isCurrent()) return
-      ui.showMessage(`企业默认应用进入失败：${error instanceof Error ? error.message : String(error)}，正在进入应用列表`, 'warning')
+      ui.showMessage(`企业默认应用进入失败：${error instanceof Error ? error.message : String(error)}`, 'warning')
     }
-  } else {
-    ui.showMessage(landing.message, landing.level)
+    return
   }
+  ui.showMessage(landing.message, landing.level)
   await router.replace(buildApplicationPath({projectId: APPLICATION_CATALOG_PROJECT_ID}, '/app-list'))
 }

@@ -245,6 +245,24 @@
         "method.getPageRuntime.return": {
           "$ref": "../../../spark-project-model/src/page/runtime-page.ts.json#/$defs/PageRuntime"
         },
+        "method.preparePageRuntime.params": {
+          "type": "object",
+          "properties": {
+            "route": {
+              "type": "object",
+              "title": "RouteLocationNormalizedLoaded"
+            },
+            "assertPendingRoute": {
+              "type": "object",
+              "title": "() => void"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.preparePageRuntime.return": {
+          "type": "object",
+          "title": "Promise<Readonly<{\n        assertCurrent(route: RouteLocationNormalizedLoaded): void;\n        adopt(): void;\n        dispose(): void;\n    }> | Readonly<{\n        unavailable: Error;\n    }>>"
+        },
         "method.getSystemPageInstance.params": {
           "type": "object",
           "properties": {
@@ -431,7 +449,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T00:45:58.231Z",
+  "generatedAt": "2026-12-06T02:09:07.733Z",
   "models": {
     "SystemPageInstanceView": {
       "name": "SystemPageInstanceView",
@@ -788,6 +806,67 @@
                   "type": "reference",
                   "name": "PageRuntime"
                 }
+              }
+            },
+            {
+              "name": "preparePageRuntime",
+              "jsdoc": "在自动导航提交前装配此发布页，供同一次路由提交接收。",
+              "parameters": [
+                {
+                  "name": "route",
+                  "type": {
+                    "type": "reference",
+                    "name": "RouteLocationNormalizedLoaded"
+                  }
+                },
+                {
+                  "name": "assertPendingRoute",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "reference",
+                        "name": "Readonly",
+                        "typeArguments": [
+                          {
+                            "type": "unknown",
+                            "name": "{\n        assertCurrent(route: RouteLocationNormalizedLoaded): void;\n        adopt(): void;\n        dispose(): void;\n    }"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "reference",
+                        "name": "Readonly",
+                        "typeArguments": [
+                          {
+                            "type": "unknown",
+                            "name": "{\n        unavailable: Error;\n    }"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
               }
             },
             {

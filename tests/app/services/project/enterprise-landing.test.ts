@@ -67,6 +67,15 @@ const dataSet = vi.hoisted(() => ({
 const ui = vi.hoisted(() => ({
   showMessage: (message: string, type: 'info' | 'warning' = 'info') => state.messages.push(`${type}:${message}`),
 }))
+const navigationState = vi.hoisted(() => ({revision:0}))
+vi.mock('@/services/project/navigation/project-navigation-guard', () => ({
+  captureEnterpriseLandingNavigation: () => {
+    const revision = navigationState.revision
+    return () => navigationState.revision === revision
+  },
+  replaceEnterpriseDefaultApplication: (router: Pick<import('vue-router').Router, 'replace'>, projectId: string) =>
+    router.replace(`/apps/${projectId}`),
+}))
 vi.mock('@spark-appworks/spark-app', () => ({
   getDynamicRouter: () => ({getApplicationNavTree: () => ({projectId: state.currentProjectId})}),
 }))
@@ -170,14 +179,14 @@ describe('enterprise landing', () => {
     expect(state.destroyed).toBe(1)
   })
 
-  it('falls back when switching into the default application fails', async () => {
+  it('reports a failed default navigation without a second recovery instruction', async () => {
     state.config['defaultApplicationId'] = 'APP-A'
     const router = routerProbe()
     router.replace.mockRejectedValueOnce(new Error('dirty page'))
     await land(router)
 
-    expect(router.replace).toHaveBeenCalledWith(catalogPath)
-    expect(state.messages).toEqual(['warning:企业默认应用进入失败：dirty page，正在进入应用列表'])
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith('/apps/APP-A')
+    expect(state.messages).toEqual(['warning:企业默认应用进入失败：dirty page'])
   })
 })
 
@@ -332,6 +341,22 @@ it('ignores a late enterprise default application after the user leaves the logi
   expect(state.destroyed).toBe(1)
 })
 
+
+it('does not submit a default application when a newer navigation is still on the login route', async () => {
+  state.config['defaultApplicationId'] = 'APP-A'
+  const router = routerProbe()
+  await router.push('/login')
+  let settle: ((result: LandingState['refresh']) => void) | undefined
+  view.requestRefresh.mockImplementationOnce(() => new Promise(resolve => {settle = resolve}))
+  const pending = enterEnterpriseLanding({router, ui})
+  await vi.waitFor(() => expect(settle).toBeDefined())
+  navigationState.revision++
+  settle?.({success:true})
+  await pending
+  expect(router.currentRoute.value.path).toBe('/login')
+  expect(router.replace).not.toHaveBeenCalled()
+  expect(state.messages).toEqual([])
+})
 
 it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise','wrong-enterprise','hidden-config','different-value','confirmed',
   'clear-retired', 'clear-conflict', 'unknown-confirmed', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry'] as const)(

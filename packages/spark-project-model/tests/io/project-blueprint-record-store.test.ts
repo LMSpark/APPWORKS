@@ -79,6 +79,25 @@ function row(id: string, parentId: string, showAtNavigation: number): Readonly<R
 }
 
 describe('ProjectBlueprintRecordStore', () => {
+  it('reads one formal publication node by project and node keys using the registered model', async () => {
+    const source = {...row('TOOL-1', 'ROOT', 1), conType:'Navitem', NavigationUrl:'cfg:shared/orders', VersionId:'r=1;s=1;t=1;m=1'}
+    const http = new FixtureHttpClient({Code:200, Result:{Items:[source]}})
+    const {reader} = fixture(http)
+    await expect(reader.readRecord('P1', 'TOOL-1')).resolves.toMatchObject({projectId:'P1', nodeId:'TOOL-1',
+      navigation:{target:'cfg:shared/orders', publishInMenu:true}, source:{VersionId:'r=1;s=1;t=1;m=1'}})
+    expect(http.requestConfig?.data).toMatchObject({Table:[{Name:'Base_NavigationInfo'}], PageParam:{index:1,size:2}})
+    const request = JSON.stringify(http.requestConfig?.data)
+    expect(request).toContain('TOOL-1')
+    expect(request).toContain('P1')
+  })
+
+  it.each(['different node', 'duplicate', 'hidden pointer'] as const)('rejects a publication record with %s', async variant => {
+    const source = {...row(variant === 'different node' ? 'OTHER' : 'TOOL-1', 'ROOT', 1), conType:'Navitem', NavigationUrl:'cfg:TOOL',
+      VersionId:'r=1;s=1;t=1;m=1', ...(variant === 'hidden pointer' ? {lingma_sys_params:{e:[], h:['VersionId'], m:[], r:[], d:false}} : {})}
+    const http = new FixtureHttpClient({Code:200, Result:{Items:variant === 'duplicate' ? [source, source] : [source]}})
+    await expect(fixture(http).reader.readRecord('P1','TOOL-1')).rejects.toThrow(/发布字段不可读|完整且唯一|原查询不一致/)
+  })
+
   it('keeps capability, navigation, scenario and prototype in their formal groups', async () => {
     const http = new FixtureHttpClient({
       Code: 200,

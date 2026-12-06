@@ -79,11 +79,30 @@ export type RuntimePageNavigationReceipt = Readonly<{
     version: number
     text: string
   }>>
+  /** 本次正式读取明确该候选没有可启动的发布。 */
+  unavailableForLanding?: true
+  /** 当前调用提交前重新读取同一个正式入口。 */
+  recheck?: () => Promise<RuntimePageNavigationReceipt | undefined>
   assertCurrent(): void
 }>
 
 type RuntimeRouteEntry = { runtime: PageRuntime; view: Component; route: RouteLocationNormalizedLoaded; nodeId: string; key: string;
-  assertCurrent?: () => void; onApplicationNavigation?: (tree: RuntimeNavigation) => void }
+  assertCurrent?: () => void; recheckPrepared?: () => Promise<void>; onApplicationNavigation?: (tree: RuntimeNavigation) => void }
+
+/** 暂未登记的配置页。只有同一个导航成功提交后才能移交给运行池。 */
+export type PreparedPageRuntime = Readonly<{
+  assertCurrent(route: RouteLocationNormalizedLoaded): void
+  adopt(): void
+  dispose(): void
+}>
+
+type PageRuntimePreparation = PreparedPageRuntime | Readonly<{unavailable: Error}>
+
+class PageNavigationReceiptError extends Error {
+  constructor(readonly receipt: RuntimePageNavigationReceipt) {
+    super(`PAGE_NAVIGATION_RECEIPT_${receipt.state}: ${receipt.reason ?? '页面发布导航收据未就绪'}`)
+  }
+}
 
 function hasCompleteNavigationReceipt(receipt: RuntimePageNavigationReceipt | undefined): boolean {
   if (receipt?.state !== 'READY') return true
@@ -172,9 +191,7 @@ export class PageRuntimePool {
     }
   }
 
-  /** 按路由调用身份获取或创建页面实例；非配置页返回 undefined，目标非法时抛错。 */
-  getPageRuntime(route: RouteLocationNormalizedLoaded): PageRuntime | undefined {
-    if (route.meta['type'] !== 'config-page') return undefined
+  private resolveBinding(route: RouteLocationNormalizedLoaded) {
     const programmatic = route.meta['programmaticTool'] === true
     const tool = programmatic
       ? { pageId: route.params['pageId'], projectId: route.params['projectId'] }
@@ -190,18 +207,83 @@ export class PageRuntimePool {
       && (this.options.resolvePagePublication !== undefined || this.options.resolvePageNavigationReceipt !== undefined)
     const key = JSON.stringify([published ? 'published' : 'design', projectId, route.meta['nodeId'],
       tool.pageId, route.meta['blueprintScenarioId'], query, route.hash])
+    return {key, projectId, pageId: tool.pageId, call, published, programmatic}
+  }
+
+  /** 按路由调用身份获取或创建页面实例；非配置页返回 undefined，目标非法时抛错。 */
+  getPageRuntime(route: RouteLocationNormalizedLoaded): PageRuntime | undefined {
+    if (route.meta['type'] !== 'config-page') return undefined
+    const binding = this.resolveBinding(route)
+    const {key} = binding
     const existing = this.pageInstances.get(key)
     if (existing && !existing.runtime.destroyed) {
       existing.assertCurrent?.()
       return existing.runtime
     }
+    const entry = this.createEntry(route, binding)
+    this.pageInstances.set(key, entry)
+    return entry.runtime
+  }
+
+  /** 沿正式发布读取装配配置首页，挂载之前不登记标签、运行脚本或发起业务查询。 */
+  async preparePageRuntime(route: RouteLocationNormalizedLoaded, assertPendingRoute: () => void): Promise<PageRuntimePreparation> {
+    if (route.meta['type'] !== 'config-page' || !this.options.resolvePageNavigationReceipt) {
+      throw new Error('配置首页缺少正式发布导航收据')
+    }
+    const binding = this.resolveBinding(route)
+    if (!binding.published) throw new Error('配置首页必须是已登记的发布入口')
+    let adopted = false
+    const entry = this.createEntry(route, binding, () => {
+      if (adopted) return false
+      assertPendingRoute()
+      return true
+    })
+    try {
+      await entry.runtime.load()
+      entry.assertCurrent?.()
+      await entry.recheckPrepared?.()
+      entry.assertCurrent?.()
+      entry.runtime.materialize()
+    } catch (cause) {
+      entry.runtime.dispose()
+      assertPendingRoute()
+      if (cause instanceof PageNavigationReceiptError && cause.receipt.unavailableForLanding === true) {
+        return {unavailable: cause}
+      }
+      throw cause
+    }
+    return {
+      assertCurrent: (target) => {
+        if (entry.runtime.destroyed || target.fullPath !== route.fullPath
+          || target.matched.at(-1) !== route.matched.at(-1) || this.resolveBinding(target).key !== binding.key
+          || this.pageInstances.has(binding.key)) {
+          throw new Error('PAGE_RUNTIME_STALE: 配置首页调用在提交前已改变')
+        }
+        entry.assertCurrent?.()
+      },
+      adopt: () => {
+        adopted = true
+        this.pageInstances.set(binding.key, entry)
+      },
+      dispose: () => {
+        if (!adopted) entry.runtime.dispose()
+      },
+    }
+  }
+
+  private createEntry(
+    route: RouteLocationNormalizedLoaded,
+    binding: ReturnType<PageRuntimePool['resolveBinding']>,
+    checkPendingRoute?: () => boolean,
+  ): RuntimeRouteEntry {
+    const {key, projectId, pageId, call, published, programmatic} = binding
     const prepared = this.options.preparePageCall?.(route)
     prepared?.assertCurrent()
     const inputText = route.query['scenarioInputs']
     if (prepared && inputText !== undefined) throw new Error('此页面调用参数由宿主提供')
     if (inputText !== undefined && (typeof inputText !== 'string' || !inputText.trim())) throw new Error('scenarioInputs 必须是单个非空 JSON 参数')
     const scenarioInputs = prepared?.scenarioInputs ?? (inputText === undefined ? undefined : PageRuntime.parseScenarioInputs(inputText))
-    const page = new PageTool({ pageId: tool.pageId })
+    const page = new PageTool({ pageId })
     const reader = this.options.readPageFile
     let pagedata = new Map<string, RuntimePagePublicationPagedata>()
     let dataset = new Map<string, RuntimePagePublicationDataset>()
@@ -219,7 +301,7 @@ export class PageRuntimePool {
     }
     const assertBindingCurrent = (): void => {
       const currentRoute = this.options.readCurrentRoute?.()
-      if (currentRoute !== undefined
+      if (checkPendingRoute?.() !== true && currentRoute !== undefined
         && (currentRoute.fullPath !== routeFullPath || currentRoute.meta['nodeId'] !== route.meta['nodeId']
           || currentRoute.params['projectId'] !== route.params['projectId'])) {
         throw new Error('PAGE_RUNTIME_STALE: 路由或调用身份已改变，必须重新打开页面')
@@ -281,7 +363,7 @@ export class PageRuntimePool {
         assertCallCurrent()
         nextReceipt?.assertCurrent()
         if (nextReceipt && nextReceipt.state !== 'READY') {
-          throw new Error(`PAGE_NAVIGATION_RECEIPT_${nextReceipt.state}: ${nextReceipt.reason ?? '页面发布导航收据未就绪'}`)
+          throw new PageNavigationReceiptError(nextReceipt)
         }
         const nextPublication = nextReceipt?.publication ?? resolved
         if (!hasCompleteNavigationReceipt(nextReceipt)) {
@@ -458,12 +540,15 @@ export class PageRuntimePool {
           ...(host ? {host} : {}),
         })
       } }))
-    this.pageInstances.set(key, { runtime, view, route: snapshot, nodeId: String(route.meta['nodeId']), key,
+    return { runtime, view, route: snapshot, nodeId: String(route.meta['nodeId']), key,
       ...(published ? {onApplicationNavigation(tree: RuntimeNavigation) {
         if (tree.projectId === projectId && !matchesRegisteredNode(tree)) publishedBindingInvalidated = true
       }} : {}),
-      ...(prepared || published ? {assertCurrent: assertSourceCurrent} : {}) })
-    return runtime
+      ...(checkPendingRoute && published ? {async recheckPrepared() {
+        const rejection = await receipt?.recheck?.()
+        if (rejection) throw new PageNavigationReceiptError(rejection)
+      }} : {}),
+      ...(prepared || published ? {assertCurrent: assertSourceCurrent} : {}) }
   }
 
   /** 记录已提交的同应用授权投影，后台实例也不能借之后恢复的投影继续旧读取。 */

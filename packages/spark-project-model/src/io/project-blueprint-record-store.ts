@@ -77,6 +77,34 @@ export class ProjectBlueprintRecordStore {
     return (await this.readQuery(projectId)).records
   }
 
+  /** 读取指定项目内唯一的原节点，供发布调用核对工具、场景、可见性和指针。 */
+  public async readRecord(projectId: string, nodeId: string): Promise<ProjectBlueprintRecord | undefined> {
+    const normalizedProjectId = projectId.trim(), normalizedNodeId = nodeId.trim()
+    if (!normalizedProjectId || normalizedProjectId !== projectId || !normalizedNodeId || normalizedNodeId !== nodeId) {
+      throw Error('正式蓝图查询缺少有效的项目或节点原键')
+    }
+    const identityFields = ['rowid', 'SysId', 'conid', 'NavigationUrl', 'IsShowAtNav', 'VersionId', 'status']
+    const context = await this.#owner.query(this.#identity, {
+      filter: DataViewFilter.group({logic: 'and', filters: [
+        {field: 'sysid', operator: 'eq', value: projectId}, {field: 'rowid', operator: 'eq', value: nodeId},
+      ]}),
+      fields: [...identityFields, 'prowid', 'conType', 'FunName', 'name'],
+      page: {index: 1, size: 2},
+    })
+    const rows = context.rows
+    if (!context.countReported || rows.length !== context.total || rows.length > 1 || context.nextPageAvailable === true) {
+      throw Error('无法证明正式蓝图节点查询完整且唯一')
+    }
+    const row = rows[0]
+    if (!row) return undefined
+    if (String(context.rowKey(row)) !== nodeId || identityFields.some(field => context.readFieldAccess(row, field) !== 'visible')) {
+      throw Error('正式蓝图节点身份或发布字段不可读')
+    }
+    const [record] = validateProjectBlueprintRecords(projectId, decodeProjectBlueprintRows([row]))
+    if (record?.nodeId !== nodeId) throw Error('正式蓝图节点与原查询不一致')
+    return record
+  }
+
   /** 只更新一个导航节点的六阶段所属字段，并以正式 GetData 读回确认。 */
   public async updateNodeFields(
     projectId: string,
@@ -160,5 +188,8 @@ export class ProjectBlueprintRecordStore {
 /** Runtime/publication consumers receive a read-only projection, not a second editing API. */
 export function createProjectBlueprintRecordReader(options: BlueprintRecordStoreOptions) {
   const store = new ProjectBlueprintRecordStore(options)
-  return { readRecords: (projectId: string) => store.readRecords(projectId) }
+  return {
+    readRecords: (projectId: string) => store.readRecords(projectId),
+    readRecord: (projectId: string, nodeId: string) => store.readRecord(projectId, nodeId),
+  }
 }

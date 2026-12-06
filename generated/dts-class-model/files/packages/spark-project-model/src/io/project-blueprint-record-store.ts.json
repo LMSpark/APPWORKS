@@ -668,6 +668,22 @@
           "type": "object",
           "title": "Promise<readonly ProjectBlueprintRecord[]>"
         },
+        "method.readRecord.params": {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string"
+            },
+            "nodeId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.readRecord.return": {
+          "type": "object",
+          "title": "Promise<ProjectBlueprintRecord | undefined>"
+        },
         "method.updateNodeFields.params": {
           "type": "object",
           "properties": {
@@ -738,7 +754,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T07:49:17.462Z",
+  "generatedAt": "2026-12-06T02:17:12.477Z",
   "models": {
     "ProjectBlueprintMutableField": {
       "name": "ProjectBlueprintMutableField",
@@ -1155,6 +1171,40 @@
                   {
                     "type": "unknown",
                     "name": "readonly ProjectBlueprintRecord[]"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "readRecord",
+              "jsdoc": "读取指定项目内唯一的原节点，供发布调用核对工具、场景、可见性和指针。",
+              "parameters": [
+                {
+                  "name": "projectId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "nodeId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "ProjectBlueprintRecord",
+                      "sourcePath": "packages/spark-project-model/src/blueprint/project-blueprint-record.ts"
+                    }
                   }
                 ]
               }

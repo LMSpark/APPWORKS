@@ -273,6 +273,11 @@ export class DynamicRouter {
     return this.isNavigationScopeCurrent(this.committedNavigationScope) ? this.runtimePool.getPageRuntime(route) : undefined
   }
 
+  /** 在自动导航提交前装配此发布页，供同一次路由提交接收。 */
+  preparePageRuntime(route: RouteLocationNormalizedLoaded, assertPendingRoute: () => void) {
+    return this.runtimePool.preparePageRuntime(route, assertPendingRoute)
+  }
+
   get systemPageRevision(): Readonly<Ref<number>> { return this.systemPages.revision }
 
   getSystemPageInstance(route: RouteLocationNormalizedLoaded): SystemPageInstanceView | undefined {

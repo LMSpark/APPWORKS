@@ -17,6 +17,7 @@
       "RuntimePagePublicationResolution",
       "RuntimePageNavigationReceiptState",
       "RuntimePageNavigationReceipt",
+      "PreparedPageRuntime",
       "PageRuntimePoolOptions",
       "PageRuntimePool"
     ]
@@ -369,10 +370,22 @@
             ],
             "additionalProperties": false
           }
+        },
+        "unavailableForLanding": {
+          "const": true
         }
       },
       "additionalProperties": false,
       "$defs": {
+        "method.recheck.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.recheck.return": {
+          "type": "object",
+          "title": "Promise<RuntimePageNavigationReceipt | undefined>"
+        },
         "method.assertCurrent.params": {
           "type": "object",
           "properties": {},
@@ -380,6 +393,58 @@
         },
         "method.assertCurrent.return": true
       }
+    },
+    "PreparedPageRuntime": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "PreparedPageRuntime",
+      "$defs": {
+        "method.assertCurrent.params": {
+          "type": "object",
+          "properties": {
+            "route": {
+              "type": "object",
+              "title": "RouteLocationNormalizedLoaded"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.assertCurrent.return": true,
+        "method.adopt.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.adopt.return": true,
+        "method.dispose.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.dispose.return": true
+      }
+    },
+    "PageRuntimePreparation": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "PageRuntimePreparation",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PreparedPageRuntime"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "unavailable": {
+              "type": "object",
+              "title": "Error"
+            }
+          },
+          "required": [
+            "unavailable"
+          ],
+          "additionalProperties": false
+        }
+      ]
     },
     "PageRuntimePoolOptions": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -595,6 +660,24 @@
         "method.getPageRuntime.return": {
           "$ref": "../../../spark-project-model/src/page/runtime-page.ts.json#/$defs/PageRuntime"
         },
+        "method.preparePageRuntime.params": {
+          "type": "object",
+          "properties": {
+            "route": {
+              "type": "object",
+              "title": "RouteLocationNormalizedLoaded"
+            },
+            "assertPendingRoute": {
+              "type": "object",
+              "title": "() => void"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.preparePageRuntime.return": {
+          "type": "object",
+          "title": "Promise<PageRuntimePreparation>"
+        },
         "method.acceptApplicationNavigation.params": {
           "type": "object",
           "properties": {
@@ -683,7 +766,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T00:45:24.544Z",
+  "generatedAt": "2026-12-06T02:17:12.480Z",
   "models": {
     "RuntimeScenarioLoadCommand": {
       "name": "RuntimeScenarioLoadCommand",
@@ -974,11 +1057,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    state: RuntimePageNavigationReceiptState;\n    reason?: string;\n    publication?: RuntimePagePublicationResolution;\n    files?: ReadonlyArray<Readonly<{\n        fileName: 'rule.json' | 'script.js' | 'style.css';\n        version: number;\n        text: string;\n    }>>;\n    assertCurrent(): void;\n}>",
+        "declarationTypeText": "Readonly<{\n    state: RuntimePageNavigationReceiptState;\n    reason?: string;\n    publication?: RuntimePagePublicationResolution;\n    files?: ReadonlyArray<Readonly<{\n        fileName: 'rule.json' | 'script.js' | 'style.css';\n        version: number;\n        text: string;\n    }>>;\n    /** 本次正式读取明确该候选没有可启动的发布。 */\n    unavailableForLanding?: true;\n    /** 当前调用提交前重新读取同一个正式入口。 */\n    recheck?: () => Promise<RuntimePageNavigationReceipt | undefined>;\n    assertCurrent(): void;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    state: RuntimePageNavigationReceiptState;\n    reason?: string;\n    publication?: RuntimePagePublicationResolution;\n    files?: ReadonlyArray<Readonly<{\n        fileName: 'rule.json' | 'script.js' | 'style.css';\n        version: number;\n        text: string;\n    }>>;\n    assertCurrent(): void;\n}>",
+            "typeText": "Readonly<{\n    state: RuntimePageNavigationReceiptState;\n    reason?: string;\n    publication?: RuntimePagePublicationResolution;\n    files?: ReadonlyArray<Readonly<{\n        fileName: 'rule.json' | 'script.js' | 'style.css';\n        version: number;\n        text: string;\n    }>>;\n    /** 本次正式读取明确该候选没有可启动的发布。 */\n    unavailableForLanding?: true;\n    /** 当前调用提交前重新读取同一个正式入口。 */\n    recheck?: () => Promise<RuntimePageNavigationReceipt | undefined>;\n    assertCurrent(): void;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -1003,9 +1086,34 @@
               "name": "files",
               "readable": true,
               "writable": false
+            },
+            {
+              "name": "unavailableForLanding",
+              "jsdoc": "本次正式读取明确该候选没有可启动的发布。",
+              "readable": true,
+              "writable": false
             }
           ],
           "methods": [
+            {
+              "name": "recheck",
+              "jsdoc": "当前调用提交前重新读取同一个正式入口。",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "RuntimePageNavigationReceipt",
+                      "sourcePath": "packages/spark-app/src/router/page-runtime-pool.ts"
+                    }
+                  }
+                ]
+              }
+            },
             {
               "name": "assertCurrent",
               "parameters": [],
@@ -1016,6 +1124,78 @@
             }
           ]
         }
+      }
+    },
+    "PreparedPageRuntime": {
+      "name": "PreparedPageRuntime",
+      "jsdoc": "暂未登记的配置页。只有同一个导航成功提交后才能移交给运行池。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    assertCurrent(route: RouteLocationNormalizedLoaded): void;\n    adopt(): void;\n    dispose(): void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    assertCurrent(route: RouteLocationNormalizedLoaded): void;\n    adopt(): void;\n    dispose(): void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "methods": [
+            {
+              "name": "assertCurrent",
+              "parameters": [
+                {
+                  "name": "route",
+                  "type": {
+                    "type": "reference",
+                    "name": "RouteLocationNormalizedLoaded"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "adopt",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "dispose",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "PageRuntimePreparation": {
+      "name": "PageRuntimePreparation",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "PreparedPageRuntime | Readonly<{\n    unavailable: Error;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "union",
+            "typeText": "PreparedPageRuntime",
+            "targetName": "PreparedPageRuntime"
+          },
+          {
+            "kind": "union",
+            "typeText": "Readonly<{\n    unavailable: Error;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {}
       }
     },
     "PageRuntimePoolOptions": {
@@ -1270,6 +1450,47 @@
                   "type": "reference",
                   "name": "PageRuntime"
                 }
+              }
+            },
+            {
+              "name": "preparePageRuntime",
+              "jsdoc": "沿正式发布读取装配配置首页，挂载之前不登记标签、运行脚本或发起业务查询。",
+              "parameters": [
+                {
+                  "name": "route",
+                  "type": {
+                    "type": "reference",
+                    "name": "RouteLocationNormalizedLoaded"
+                  }
+                },
+                {
+                  "name": "assertPendingRoute",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "PageRuntimePreparation",
+                    "sourcePath": "packages/spark-app/src/router/page-runtime-pool.ts"
+                  }
+                ]
               }
             },
             {

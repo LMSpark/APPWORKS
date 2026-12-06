@@ -38,11 +38,13 @@ type LowcodeReceiptFileReader = (
 type LowcodePageNavigationReceiptDetails = Readonly<{
   assertCurrent: () => void
   reason: string
-  proof?: Pick<RuntimePageNavigationReceipt, 'publication' | 'files'>
+  unavailableForLanding?: true
+  proof?: Pick<RuntimePageNavigationReceipt, 'publication' | 'files' | 'recheck'>
 }>
 
 function receipt(state: RuntimePageNavigationReceipt['state'], details: LowcodePageNavigationReceiptDetails): RuntimePageNavigationReceipt {
-  return {state, reason: details.reason, assertCurrent: details.assertCurrent, ...details.proof}
+  const {proof, ...result} = details
+  return {state, ...result, ...proof}
 }
 
 function findAuthorization(
@@ -109,7 +111,7 @@ export async function resolveLowcodePageNavigationReceipt(
   execution.assertCurrent()
   const authorizedNode = findAuthorization(authorization.items, record.nodeId)
   if (!record.navigation?.publishInMenu || !authorizedNode) {
-    return receipt('BLUEPRINT_ONLY', {assertCurrent: execution.assertCurrent, reason: '蓝图节点未出现在正式授权菜单中'})
+    return receipt('BLUEPRINT_ONLY', {assertCurrent: execution.assertCurrent, unavailableForLanding: true, reason: '蓝图节点未出现在正式授权菜单中'})
   }
   const target = record.navigation.target
   if (record.projectId !== command.projectId || target === undefined || !target.startsWith('cfg:')
@@ -128,10 +130,14 @@ export async function resolveLowcodePageNavigationReceipt(
   }
   const raw = record.source['VersionId'] ?? record.source['versionId']
   const versionId = typeof raw === 'string' ? raw.trim() : ''
-  if (!versionId) return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent, reason: '授权菜单没有可读的发布清单指针'})
+  if (!versionId) return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent,
+    ...(raw === undefined || raw === null || typeof raw === 'string' ? {unavailableForLanding: true} : {}),
+    reason: '授权菜单没有可读的发布清单指针'})
   const versions = ProjectModel.parsePageToolPublicationVersions(versionId)
   if (versions.manifest === null || versions.rule === null || versions.script === null || versions.style === null) {
-    return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent, reason: '当前导航发布仅有旧三文件指针或指针不完整'})
+    const legacyOnly = versions.manifest === null && versions.rule !== null && versions.script !== null && versions.style !== null
+    return receipt('MANIFEST_MISSING', {assertCurrent: execution.assertCurrent,
+      ...(legacyOnly ? {unavailableForLanding: true} : {}), reason: '当前导航发布仅有旧三文件指针或指针不完整'})
   }
   const io = createPageToolFilesIo(command.projectId)
   let manifestText: string | null
@@ -197,12 +203,37 @@ export async function resolveLowcodePageNavigationReceipt(
     files.push({fileName, version: proof.version, text})
   }
   execution.assertCurrent()
+  const recheck = async (): Promise<RuntimePageNavigationReceipt | undefined> => {
+    execution.assertCurrent()
+    const [currentRecord, currentAuthorization] = await Promise.all([
+      lowcodeBlueprintRecords.readRecord(command.projectId, command.nodeId),
+      readNavigationAuthorizationDataView({applicationId: command.projectId,
+        navigationRootId: active.navigationRootId, assertCurrent: execution.assertCurrent}),
+    ])
+    execution.assertCurrent()
+    if (lowcodeApi.application.get()?.navigationRootId !== active.navigationRootId) {
+      throw Error('PAGE_NAVIGATION_RECEIPT_SCOPE_STALE: 原导航根已失效')
+    }
+    const grant = findAuthorization(currentAuthorization.items, command.nodeId)
+    if (!currentRecord?.navigation?.publishInMenu || !grant || currentRecord.capability.deliveryStatus?.toLowerCase() === 'maintenance') {
+      return receipt('BLUEPRINT_ONLY', {assertCurrent: execution.assertCurrent, unavailableForLanding: true,
+        reason: '打开页面期间，原页面入口已撤下或失去授权'})
+    }
+    const currentPointer = currentRecord.source['VersionId'] ?? currentRecord.source['versionId']
+    if (currentRecord.projectId !== command.projectId || currentRecord.nodeId !== command.nodeId
+      || currentRecord.navigation.target !== target || currentRecord.dataSpace?.scenarioId !== blueprintScenarioId
+      || currentPointer !== raw || !matchesConfigPageGrant(grant, target, blueprintScenarioId)) {
+      return receipt('IDENTITY_CONFLICT', {assertCurrent: execution.assertCurrent,
+        reason: '打开页面期间，原节点指针、场景声明或个人授权已改变'})
+    }
+    return undefined
+  }
   return receipt('READY', {
     assertCurrent: execution.assertCurrent,
     reason: '导航发布四文件 proof 已确认',
     proof: {
       publication: {publicationRef: versionId, manifest, assertCurrent: execution.assertCurrent},
-      files,
+      files, recheck,
     },
   })
 }
@@ -362,7 +393,7 @@ function systemPageLandingPath(item: RuntimeNavigationItem): string {
   return `${routeTarget}${separator}${encodeURIComponent(SYSTEM_PAGE_NAVIGATION_ID_QUERY)}=${encodeURIComponent(item.id)}${hash}`
 }
 
-type BusinessHomeCandidate = Readonly<{nodeId: string; path: string}>
+export type BusinessHomeCandidate = Readonly<{nodeId: string; path: string}>
 const businessHomeNodes = new WeakMap<RuntimeNavigation, readonly RuntimeNavigationItem[]>()
 
 /** 同一份正式导航给应用落点和工作台提供当前登录人可打开的业务入口。 */

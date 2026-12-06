@@ -60,7 +60,7 @@ import { hasLowcodeSession, lowcodeApi } from './platform-adapters/lowcode-http'
 // 模块加载即登记正式目录读取器；应用选择发生在路由守卫，不能等到导航守卫首次被调用。
 import './platform-adapters/application-access/lowcode-application-entry'
 import { readLowcodePageFiles } from './platform-adapters/page-delivery/runtime-read'
-import { resolveLowcodePageNavigationReceipt, readLowcodeRuntimeNavigation } from './platform-adapters/application-access/lowcode-navigation'
+import { readLowcodeBusinessHomeCandidates, resolveLowcodePageNavigationReceipt, readLowcodeRuntimeNavigation } from './platform-adapters/application-access/lowcode-navigation'
 import { lowcodePlatformNavigation } from './platform-adapters/application-access/system-navigation'
 import {
   APPLICATION_CATALOG_PROJECT_ID,
@@ -394,6 +394,7 @@ async function startApp() {
           publicPaths,
           publicHomePath: preAuthNavTree.homePath ?? '/',
           isPlatformWorkspacePath,
+          readBusinessHomeCandidates: readLowcodeBusinessHomeCandidates,
         })
         navigationGuard.installRouteSubmission()
         router.beforeEach((to, from) => navigationGuard.resolve(to, from))

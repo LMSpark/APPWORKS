@@ -108,6 +108,18 @@
         "method.prepareSaveJournal.return": {
           "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
         },
+        "method.preparedSaveOptions.params": {
+          "type": "object",
+          "properties": {
+            "batchId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.preparedSaveOptions.return": {
+          "$ref": "../../types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesOptions"
+        },
         "method.prepareSaveJournalPhases.params": {
           "type": "object",
           "properties": {
@@ -262,7 +274,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T07:11:42.435Z",
+  "generatedAt": "2026-12-06T07:35:09.313Z",
   "models": {
     "DataSetSaveJournalDelegate": {
       "name": "DataSetSaveJournalDelegate",
@@ -431,6 +443,24 @@
               "type": {
                 "type": "reference",
                 "name": "DataSetSaveJournal",
+                "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "preparedSaveOptions",
+              "jsdoc": "返回仍可以首次派发的同一单阶段批次选项。调用者在同一同步段进入执行器。",
+              "parameters": [
+                {
+                  "name": "batchId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataSetSaveChangesOptions",
                 "sourcePath": "packages/spark-data/src/types.ts"
               }
             },

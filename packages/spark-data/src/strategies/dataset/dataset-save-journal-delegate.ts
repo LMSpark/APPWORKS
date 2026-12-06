@@ -124,6 +124,17 @@ export class DataSetSaveJournalDelegate {
     return this.host.readSaveJournal()
   }
 
+  /** 返回仍可以首次派发的同一单阶段批次选项。调用者在同一同步段进入执行器。 */
+  preparedSaveOptions(batchId: string): DataSetSaveChangesOptions {
+    const current = this.state.journal, phase = current?.phases[0]
+    if (!current?.prepared || current.batchId !== batchId || current.phases.length !== 1 || current.completed || !phase || phase.dispatched === true
+      || phase.views.some(view => view.state !== 'pending' || view.draftDiscarded)
+      || this.state.inFlight > 0 || this.state.dispatchOwner || this.host.isDestroyed()) {
+      throw new Error('DATA_SET_SAVE_JOURNAL_BATCH: 原准备批次已变化、派发或结算')
+    }
+    return phase.options
+  }
+
   /** Capture the ordered phases under the same journal. */
   prepareSaveJournalPhases(phases: readonly DataSetSaveChangesOptions[]): DataSetSaveJournal {
     if (phases.length === 0) throw new Error('DATA_SET_SAVE_JOURNAL_PHASE: 至少需要一个阶段')

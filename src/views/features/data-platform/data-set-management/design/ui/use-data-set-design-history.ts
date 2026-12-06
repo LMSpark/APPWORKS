@@ -7,6 +7,7 @@
 import {computed} from 'vue'
 import type {DataView} from '@spark-appworks/spark-data'
 import {ScenarioDefinitionDocument} from '@spark-appworks/spark-project-model'
+import {prepareScenarioDefinitionSave} from '@/services/project/scenario-definition-save-receipt'
 import type {DataSetDesignState} from './use-data-set-design-state'
 
 /** 历史簇输入：共享页面状态。 */
@@ -60,12 +61,11 @@ export function useDataSetDesignHistory(options: DataSetDesignHistoryOptions) {
     const current = session.value, document = historyDocument.value, ownGeneration = currentGeneration()
     if (!current || document?.dataSet !== current.metadataDataSet || !document.isDirty) throw new Error('SCENARIO_VIEW_DRAFT_STALE: 没有待保存的历史定义草稿')
     const documentDirty = (): boolean => document.isDirty
-    const result = await current.metadataDataSet.saveChanges({views: document.viewSelectors})
     const isCurrent = () => session.value === current && ownGeneration === currentGeneration() && historyDocument.value === document
-    if (!isCurrent()) throw new Error('SCENARIO_VIEW_SCOPE_STALE: 历史定义保存目标已切换')
-    if (!result.success) throw result.error ?? new Error(result.message ?? '历史定义保存失败')
-    const receipt = result.data
-    if (!receipt || receipt.createdCount + receipt.savedCount + receipt.deletedCount === 0) throw Error('缺少历史定义保存回执')
+    const save = prepareScenarioDefinitionSave({dataSet: document.dataSet, scenarioId: document.scenarioId, views: document.viewSelectors,
+      assertCurrent: () => {if (!isCurrent()) throw Error('SCENARIO_VIEW_SCOPE_STALE: 历史定义保存目标已切换')}})
+    const receipt = await save()
+    if (receipt.state === 'not-submitted') throw Error('缺少历史定义保存回执')
     const followUpError = receipt.followUpError?.message
     if (documentDirty()) {changed(); return followUpError}
     let readbackError: string | undefined

@@ -51,6 +51,133 @@ async function loadDefinitions(workspace:ProjectWorkspace,scenarioId:string):Pro
 }
 
 describe('pageDesign inline delivery',()=>{
+  it.each(['all-original', 'withdrawn', 'replacement', 'partial-receipt-lost', 'same-key-late-draft', 'receipt-lost-with-later-view'] as const)(
+    'checks each original named view row in inline delivery (%s)', async mode => {
+      const tables = {Orders: {modelBinding: {modelId: 'orders-model', modelName: 'Orders'},
+        views: {default: {pageSize: 20}, detail: {pageSize: 20}, audit: {pageSize: 20}}}}
+      let remote = JSON.stringify({scenarioId: 'SCENE-A', tables}), writes = 0
+      const losesReceipt = mode === 'partial-receipt-lost' || mode === 'receipt-lost-with-later-view'
+      const scenarioViews = {readScope: () => 'scope-A', readText: async () => remote,
+        writeText: async (_id: string, text: string) => {
+          remote = text
+          if (++writes === 1 && losesReceipt) throw Error('scene receipt lost')
+        }}
+      const owner = createFileOwner({scenarioViews, scenarioDefinitions: loadDefinitions})
+      let reopened: ProjectWorkspace | undefined
+      const coldRead = async (tableName: string) => {
+        reopened?.dispose()
+        reopened = new ProjectWorkspace({projectId: 'APP', blueprint: {}, scenarioViews, scenarioDefinitions: loadDefinitions})
+        const independent = await reopened.loadScenarioDefinitions({scenarioId: 'SCENE-A'})
+        const view = independent.getView(tableName)
+        if (!view) throw Error(`missing reopened definition ${tableName}`)
+        await view.refresh()
+        if (view.loadingError) throw view.loadingError
+        return view
+      }
+      try {
+        await owner.bind('script.js')
+        owner.page.setFileText('script.js', 'script delivered independently')
+        const scene = await owner.workspace.loadScenarioDefinitions({scenarioId: 'SCENE-A'})
+        const definitions = scene.getView('DataViewDefinition')!
+        await definitions.refresh()
+        const layout = scene.getView('DataSpaceLayoutDefinition')!
+        if (mode === 'receipt-lost-with-later-view') await layout.refresh()
+        const id = (name: string) => {
+          const row = definitions.rows.find(item => item['viewId'] === name)
+          const key = row && definitions.getPkKey(row)
+          if (key === undefined) throw Error(`missing original view definition ${name}`)
+          return key
+        }
+        const retained = id('default'), withdrawn = id('detail'), later = id('audit')
+        definitions.updateEditingValue(retained, 'pageSize', 37)
+        definitions.updateEditingValue(withdrawn, 'pageSize', 45)
+        const port = createPageDesignInlineDeliveryPort({autoSave: true})
+        let initialFile = true
+        const deliver = () => port.save({editor: owner.workspace, pageId: 'PAGE', scenarioId: 'SCENE-A',
+          savePageFile: async (pageId, name) => {
+            if (initialFile && mode !== 'all-original') {
+              initialFile = false
+              if (mode === 'same-key-late-draft') definitions.updateEditingValue(retained, 'pageSize', 56)
+              else {
+                definitions.discardPendingChanges([withdrawn])
+                if (mode === 'replacement') definitions.updateEditingValue(later, 'pageSize', 90)
+              }
+            }
+            await owner.savePageFile(pageId, name)
+          }})
+        const first = await deliver()
+        expect(owner.uploads).toHaveBeenCalledTimes(1)
+        expect(owner.files.get('APP/PAGE/script.js')).toBe('script delivered independently')
+        let read = await coldRead('DataViewDefinition')
+        const pages = () => Object.fromEntries(read.rows.map(row => [String(row['viewId']), row['pageSize']]))
+        if (mode === 'same-key-late-draft') {
+          expect(writes).toBe(0)
+          expect(pages()).toEqual({default: 20, detail: 20, audit: 20})
+          expect(first.status).toBe('failed')
+          expect(definitions.getEditingRow(retained)?.['pageSize']).toBe(56)
+          expect(definitions.getEditingRow(withdrawn)?.['pageSize']).toBe(45)
+          expect((await deliver()).status).toBe('saved')
+          expect(writes).toBe(1)
+          read = await coldRead('DataViewDefinition')
+          expect(pages()).toEqual({default: 56, detail: 45, audit: 20})
+          expect(owner.uploads).toHaveBeenCalledTimes(1)
+          return
+        }
+        expect(writes).toBe(1)
+        expect(pages()).toEqual({default: 37, detail: mode === 'all-original' ? 45 : 20, audit: 20})
+
+        if (mode === 'all-original') {
+          expect(first).toMatchObject({status: 'saved', artifacts: [
+            {kind: 'page-file', name: 'script.js', status: 'saved'},
+            {kind: 'scenario-view', name: 'SCENE-A', status: 'saved'},
+          ]})
+          return
+        }
+        expect(first.artifacts.find(artifact => artifact.kind === 'page-file')?.status).toBe('saved')
+        let settled = first
+        if (losesReceipt) {
+          expect(first.status).toBe('failed')
+          expect(definitions.hasUnconfirmedSave).toBe(true)
+          const id = scene.saveJournal.batchId
+          if (mode === 'receipt-lost-with-later-view') {
+            layout.updateEditingValue(layout.getPkKey(layout.rows[0]!)!, 'modelPositions', {Model: {x: 44, y: 55}})
+          }
+          const ordinary = vi.spyOn(scene, 'saveChanges')
+          const verify = vi.spyOn(scene, 'verifySaveJournalAndRead')
+          settled = await deliver()
+          expect(scene.saveJournal.batchId).toBe(id)
+          expect(definitions.hasUnconfirmedSave).toBe(false)
+          expect(ordinary).not.toHaveBeenCalled()
+          expect(verify).toHaveBeenCalledExactlyOnceWith({batchId: id, receiptViews: [definitions], readbackViews: []})
+          ordinary.mockRestore()
+          verify.mockRestore()
+        }
+        expect(writes).toBe(1)
+        expect(owner.uploads).toHaveBeenCalledTimes(1)
+        expect(settled).toMatchObject({status: 'failed', message: expect.stringContaining('场景定义保存仅部分确认'),
+          artifacts: expect.arrayContaining([{kind: 'scenario-view', name: 'SCENE-A', status: 'dirty'}])})
+        if (mode === 'receipt-lost-with-later-view') {
+          const reloadedLayout = await coldRead('DataSpaceLayoutDefinition')
+          expect(reloadedLayout.rows[0]?.['modelPositions']).toBeUndefined()
+          expect(layout.getEditingRow(layout.getPkKey(layout.rows[0]!)!)?.['modelPositions']).toEqual({Model: {x: 44, y: 55}})
+          expect((await deliver()).status).toBe('saved')
+          expect(writes).toBe(2)
+          const afterExplicitSave = await coldRead('DataSpaceLayoutDefinition')
+          expect(afterExplicitSave.rows[0]?.['modelPositions']).toEqual({Model: {x: 44, y: 55}})
+          expect(owner.uploads).toHaveBeenCalledTimes(1)
+        }
+        if (mode === 'replacement') {
+          expect(definitions.getEditingRow(later)?.['pageSize']).toBe(90)
+          expect((await deliver()).status).toBe('saved')
+          expect(writes).toBe(2)
+          expect(owner.uploads).toHaveBeenCalledTimes(1)
+          read = await coldRead('DataViewDefinition')
+          expect(pages()).toEqual({default: 37, detail: 20, audit: 90})
+        }
+      } finally {reopened?.dispose(); owner.dispose()}
+    },
+  )
+
   it.each(['script.js','style.css'] as const)('keeps successful DataView receipts when %s is rejected',async failedName=>{
     const owner=createFileOwner({rejectFile:failedName})
     try{

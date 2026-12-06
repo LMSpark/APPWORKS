@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1742,
+  "scannedFileCount": 1743,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -19873,6 +19873,19 @@
         "symbols": [
           "ProjectUiSettings"
         ]
+      }
+    },
+    "src/services/project/scenario-definition-save-receipt.ts": {
+      "file": "files/src/services/project/scenario-definition-save-receipt.ts.json",
+      "module": {
+        "name": "app:services/project/scenario-definition-save-receipt",
+        "sourcePath": "src/services/project/scenario-definition-save-receipt.ts",
+        "sourceFile": "src/services/project/scenario-definition-save-receipt.ts",
+        "packageName": "app",
+        "modulePath": "services/project/scenario-definition-save-receipt",
+        "jsdoc": "场景定义的显式保存与只读续核，沿原 DataSet 捕获的视图、行键及回执结算。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
       }
     },
     "src/services/smart-bid/content-draft-save-rule.ts": {

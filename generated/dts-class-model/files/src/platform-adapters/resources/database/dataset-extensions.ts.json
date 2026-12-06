@@ -369,6 +369,10 @@
           "type": "object",
           "title": "(options?: SparkData.DataSetSaveChangesOptions) => SparkData.DataSetSaveJournal"
         },
+        "savePreparedChanges": {
+          "type": "object",
+          "title": "(batchId: string) => Promise<SparkData.CrudResult<SparkData.DataSetSaveChangesResult>>"
+        },
         "prepareSaveJournalPhases": {
           "type": "object",
           "title": "(phases: readonly SparkData.DataSetSaveChangesOptions[]) => SparkData.DataSetSaveJournal"
@@ -556,6 +560,7 @@
         "bindPeerDataSets",
         "resolveOptionView",
         "prepareSaveJournal",
+        "savePreparedChanges",
         "prepareSaveJournalPhases",
         "cancelPreparedSaveJournal",
         "abandonPreparedSaveJournal",
@@ -871,7 +876,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T06:45:01.000Z",
+  "generatedAt": "2026-12-06T07:30:49.000Z",
   "models": {
     "DataColumn": {
       "name": "DataColumn",
@@ -1315,6 +1320,11 @@
             },
             {
               "name": "prepareSaveJournal",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "savePreparedChanges",
               "readable": true,
               "writable": true
             },

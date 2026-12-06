@@ -256,6 +256,27 @@ describe('formal query-save receipt identity', () => {
     } finally {stop(); f.dataSet.destroy()}
   })
 
+  it('rejects a superseded or settled original batch before dispatching another draft', async () => {
+    const f = await resourceOwners()
+    const options = {views: [{tableName: 'Items', viewId: 'default'}]}
+    try {
+      f.items.updateEditingValue('1', 'title', 'Original')
+      const original = f.dataSet.prepareSaveJournal(options).batchId
+      if (!original) throw Error('missing original batch')
+      f.dataSet.cancelPreparedSaveJournal(options, original)
+      f.items.updateEditingValue('1', 'title', 'Later')
+      const next = f.dataSet.prepareSaveJournal(options).batchId
+      if (!next) throw Error('missing later batch')
+      expect(() => f.dataSet.savePreparedChanges(original)).toThrow('原准备批次已变化')
+      expect(f.database.save).not.toHaveBeenCalled()
+      expect((await f.dataSet.savePreparedChanges(next)).success).toBe(true)
+      expect(() => f.dataSet.savePreparedChanges(next)).toThrow('原准备批次已变化')
+      expect(f.database.save).toHaveBeenCalledOnce()
+      expect(f.dataSet.saveJournal.views).toMatchObject([{state: 'applied', confirmedCount: 1}])
+      expect(f.stored.get('Items')?.[0]?.['title']).toBe('Later')
+    } finally {f.dataSet.destroy()}
+  })
+
   it.each(['replaced','disposed','deferred'] as const)('retains the confirmed journal when post-save readback is %s',async mode=>{
     const f=await resourceOwners()
     const persist=f.database.save.getMockImplementation()!

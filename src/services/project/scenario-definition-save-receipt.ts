@@ -1,0 +1,88 @@
+/** 场景定义的显式保存与只读续核，沿原 DataSet 捕获的视图、行键及回执结算。 */
+import type {DataSet, DataSetSaveJournal, DataView} from '@spark-appworks/spark-data'
+import {ScenarioDefinitionRecords} from '@spark-appworks/spark-project-model'
+
+type DefinitionSelector = Readonly<{tableName: string; viewId: string}>
+type ScenarioDefinitionSaveInput = Readonly<{
+  dataSet: DataSet
+  scenarioId: string
+  views: readonly DefinitionSelector[]
+  assertCurrent?: () => void
+}>
+type ScenarioDefinitionSaveResult = Readonly<{
+  state: 'confirmed' | 'not-submitted'
+  followUpError?: Error
+}>
+
+function requireOriginalDefinitionView(input: ScenarioDefinitionSaveInput, target: DefinitionSelector): DataView {
+  const {dataSet, scenarioId} = input
+  const view = dataSet.getView(target.tableName, target.viewId)
+  if (!view || view.destroyed || view.dataSet !== dataSet || view.dataTable?.resourceType !== 'file'
+    || !Object.entries(ScenarioDefinitionRecords.resources).some(([tableName, resource]) =>
+      tableName === target.tableName && resource === view.dataTable?.resourceId)
+    || view.queryContext['dataSpaceId'] !== scenarioId) throw Error('场景定义原视图已失效')
+  return view
+}
+
+function settleDefinitionSave(journal: DataSetSaveJournal, error?: Error, followUpError?: Error): ScenarioDefinitionSaveResult {
+  const intended = journal.views.reduce((count, view) => count + view.ids.length, 0)
+  const confirmed = journal.views.reduce((count, view) => count + view.confirmedCount, 0)
+  if (confirmed === 0) {
+    if (error) throw error
+    return {state: 'not-submitted'}
+  }
+  if (error || !journal.completed || !journal.views.every(view => view.state === 'applied' && view.confirmedCount === view.ids.length)) {
+    const details = [error?.message, followUpError?.message].filter(Boolean).join('；')
+    throw Error(`场景定义保存仅部分确认：${confirmed} / ${intended}${details ? `；${details}` : ''}`)
+  }
+  return {state: 'confirmed', ...(followUpError === undefined ? {} : {followUpError})}
+}
+
+/** 在其他来源启动前绑定原场景草稿。返回的动作只派发新批次或核验原结果之一。 */
+export function prepareScenarioDefinitionSave(input: ScenarioDefinitionSaveInput): () => Promise<ScenarioDefinitionSaveResult> {
+  input.assertCurrent?.()
+  const {dataSet, views} = input
+  const allowed = views.map(target => ({target, view: requireOriginalDefinitionView(input, target)}))
+  const original = dataSet.saveJournal
+  const recovering = original.views.some(view => view.state === 'unknown')
+  if (!recovering && allowed.some(({view}) => view.hasUnconfirmedSave)) throw Error('场景定义缺少待核验的原保存批次')
+  const prepared = recovering ? original : dataSet.prepareSaveJournal({views: [...views]})
+  const batchId = prepared.batchId
+  if (!batchId || prepared.phases.length !== 1) throw Error('场景定义缺少可用的原保存批次')
+
+  return async () => {
+    const assertCurrent = () => {
+      input.assertCurrent?.()
+      if (dataSet.saveJournal.batchId !== batchId) throw Error('场景定义原保存批次已变化')
+    }
+    try {
+      assertCurrent()
+      const originalViews = prepared.views.map(target => {
+        const view = requireOriginalDefinitionView(input, target)
+        if (!allowed.some(candidate => candidate.view === view)) throw Error('场景定义回执不属于本次办理范围')
+        return {target, view}
+      })
+      if (recovering) {
+        const receiptViews = originalViews.filter(({target}) => target.state === 'unknown').map(({view}) => view)
+        const verified = await dataSet.verifySaveJournalAndRead({batchId, receiptViews, readbackViews: []})
+        assertCurrent()
+        if (verified.settlement === 'unknown') throw verified.verificationError ?? Error('场景定义原提交仍待核验')
+        if (verified.settlement === 'not-applied') throw Error('场景定义原提交明确未生效')
+        return settleDefinitionSave(verified.journal)
+      }
+      const result = await dataSet.savePreparedChanges(batchId)
+      assertCurrent()
+      return settleDefinitionSave(dataSet.saveJournal, result.success ? undefined : result.error ?? Error(result.message ?? '场景定义保存失败'),
+        result.data?.followUpError)
+    } catch (cause) {
+      const current = dataSet.saveJournal
+      if (current.batchId === batchId && !current.completed
+        && current.views.every(view => view.state !== 'unknown' && allowed.some(candidate =>
+          candidate.target.tableName === view.tableName && candidate.target.viewId === view.viewId))) {
+        // 本次已无待核回执。保留草稿，下一次显式保存才能捕获新内容。
+        try {dataSet.abandonPreparedSaveJournal(batchId)} catch { /* 在途批次仍由原执行者持有。 */ }
+      }
+      throw cause
+    }
+  }
+}

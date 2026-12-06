@@ -697,6 +697,19 @@
         "method.prepareSaveJournal.return": {
           "$ref": "types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveJournal"
         },
+        "method.savePreparedChanges.params": {
+          "type": "object",
+          "properties": {
+            "batchId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.savePreparedChanges.return": {
+          "type": "object",
+          "title": "Promise<CrudResult<DataSetSaveChangesResult>>"
+        },
         "method.prepareSaveJournalPhases.params": {
           "type": "object",
           "properties": {
@@ -992,7 +1005,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T06:54:58.914Z",
+  "generatedAt": "2026-12-06T07:35:09.252Z",
   "models": {
     "DataSet": {
       "name": "DataSet",
@@ -2175,6 +2188,37 @@
                 "type": "reference",
                 "name": "DataSetSaveJournal",
                 "sourcePath": "packages/spark-data/src/types.ts"
+              }
+            },
+            {
+              "name": "savePreparedChanges",
+              "jsdoc": "仅首次派发该实例尚未开始的原单阶段批次；批次替换、已派发或待核验时拒绝创建新提交。",
+              "parameters": [
+                {
+                  "name": "batchId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "CrudResult",
+                    "sourcePath": "packages/spark-data/src/types.ts",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "DataSetSaveChangesResult",
+                        "sourcePath": "packages/spark-data/src/types.ts"
+                      }
+                    ]
+                  }
+                ]
               }
             },
             {

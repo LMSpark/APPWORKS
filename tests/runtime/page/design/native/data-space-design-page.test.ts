@@ -2728,11 +2728,12 @@ describe('native data-space design entry', () => {
     const {instance} = await page('?scenarioId=A')
     expect(instance.isDirty).toBe(false)
   })
-  it.each(['preview', 'readback failure', 'later draft', 'readback draft'])('restores from a fresh overview and retains confirmed history saves (%s)', async stage => {
+  it.each(['preview', 'readback failure', 'later draft', 'readback draft', 'partial receipt'])('restores from a fresh overview and retains confirmed history saves (%s)', async stage => {
     const f = fixture({overviewOnly: true})
     const {wrapper} = await page('?scenarioId=A')
     const historical = JSON.parse(f.stored.get('A')!) as {tables: Record<string, {views: Record<string, Record<string, unknown>>}>}
     historical.tables['OrdersAlias']!.views['default']!['pageSize'] = 37
+    if (stage === 'partial receipt') historical.tables['OrdersAlias']!.views['detail'] = {pageSize: 52}
     const snapshot = JSON.stringify(historical)
     const session = f.sessions[0]!
     const source = session.metadataDataSet.getView('DataViewDefinition')!
@@ -2752,6 +2753,25 @@ describe('native data-space design entry', () => {
     expect(source.rows.length).toBeGreaterThan(0)
     expect(source.hasEditingChanges()).toBe(true)
     expect(f.fileWrites).toEqual([])
+    if (stage === 'partial receipt') {
+      const detail = source.rows.find(row => row['tableName'] === 'OrdersAlias' && row['viewId'] === 'detail')!
+      const key = source.getPkKey(detail)!
+      expect(source.dirtyTracking.isPendingCreate(key)).toBe(true)
+      const original = session.metadataDataSet.saveChanges.bind(session.metadataDataSet)
+      const dispatch = vi.spyOn(session.metadataDataSet, 'saveChanges').mockImplementationOnce(options => {
+        source.discardPendingChanges([key]); return original(options)
+      })
+      try {
+        const panel = wrapper.get('[aria-label="场景历史"]')
+        await panel.get('[data-test="scene-save"]').trigger('click'); await flushPromises()
+        expect(f.fileWrites).toHaveLength(1)
+        const reopened = await f.open('A')
+        expect(reopened.definitionDataSet?.getView('OrdersAlias')?.pageSize).toBe(37)
+        expect(reopened.definitionDataSet?.getView('OrdersAlias', 'detail')).toBeUndefined()
+        expect(panel.get('[role="alert"]').text()).toContain('场景定义保存仅部分确认')
+        expect(panel.text()).not.toContain('定义已显式保存')
+      } finally {dispatch.mockRestore()}
+    }
     if (stage === 'readback failure') {
       const refresh = vi.spyOn(session, 'refresh').mockRejectedValueOnce(new Error('历史定义隔离回读失败'))
       try {

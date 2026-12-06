@@ -6,7 +6,7 @@
  */
 import type { PageToolFileName, ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import { PAGE_TOOL_FILE_NAMES, ScenarioDefinitionRecords } from '@spark-appworks/spark-project-model'
-import type {DataSet} from '@spark-appworks/spark-data'
+import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import {
   toError,
   type AiDeliveryArtifact,
@@ -17,6 +17,7 @@ import {
   isPageDesignDataSetOnlyMode,
   type PageDesignAllowedOperations,
 } from '@/services/page-design/page-design-gates'
+import {prepareScenarioDefinitionSave} from '@/services/project/scenario-definition-save-receipt'
 
 // --- delivery ---
 
@@ -73,9 +74,10 @@ function createPageDesignDeliveryPort(
       const scenarioId = context.scenarioId
       const scene = scenarioId === undefined ? null : context.editor.getScenarioDefinitions(scenarioId)
       if (scenarioId !== undefined && scene === null) throw new Error('PAGE_DESIGN_SCENARIO_MISSING: 场景尚未加载')
-      const sceneViews = scene === null || scenarioId === undefined ? [] : pendingDefinitionViews(scene, scenarioId)
-      const shouldSaveScene = options.allowedOperations?.dataSet !== false && sceneViews.length > 0
-      const sceneArtifact: AiDeliveryArtifact[] = scene === null || scenarioId === undefined ? [] : [{ kind: 'scenario-view', name: scenarioId, status: sceneViews.length ? 'dirty' : 'skipped' }]
+      const sceneViews = scene === null || scenarioId === undefined ? [] : definitionViews(scene, scenarioId)
+      const sceneDirty = sceneViews.some(hasDefinitionDraft)
+      const shouldSaveScene = options.allowedOperations?.dataSet !== false && sceneDirty
+      const sceneArtifact: AiDeliveryArtifact[] = scene === null || scenarioId === undefined ? [] : [{ kind: 'scenario-view', name: scenarioId, status: sceneDirty ? 'dirty' : 'skipped' }]
       if (!options.shouldSave || (targetNames.length === 0 && !shouldSaveScene)) {
         return {
           mode: options.mode,
@@ -100,6 +102,18 @@ function createPageDesignDeliveryPort(
           })
         }
       }
+      let submitScene: ReturnType<typeof prepareScenarioDefinitionSave> | undefined
+      if (scene && shouldSaveScene && scenarioId !== undefined) {
+        try {
+          submitScene = prepareScenarioDefinitionSave({dataSet: scene, scenarioId,
+            views: sceneViews.map(({tableName, viewId}) => ({tableName, viewId})),
+            assertCurrent: () => {
+              if (context.editor.project.getActivePage() !== page || context.editor.getScenarioDefinitions(scenarioId) !== scene) {
+                throw Error('PAGE_DESIGN_REQUEST_MISMATCH: 交付页面或场景已变化')
+              }
+            }})
+        } catch (cause) {submitScene = () => Promise.reject(toError(cause))}
+      }
       // 具名文件共享同一个 DataSet，各自提交和结算。场景定义由独立 DataSet 持有。
       const fileResults = (async () => {
         const results: Array<PromiseSettledResult<void>> = []
@@ -113,17 +127,7 @@ function createPageDesignDeliveryPort(
         }
         return results
       })()
-      const sceneSave = scene && shouldSaveScene ? scene.saveChanges({views: sceneViews}).then(result => {
-        if (!result.success) throw result.error ?? new Error(result.message ?? '场景定义保存失败')
-        const receipt = result.data
-        if (!receipt) throw new Error('缺少场景定义保存回执')
-        if (receipt.createdCount + receipt.savedCount + receipt.deletedCount === 0) return {state: 'not-submitted' as const}
-        const confirmed = sceneViews.every(target => receipt.viewResults.some(view =>
-          view.tableName === target.tableName && view.viewId === target.viewId
-          && view.createdCount + view.savedCount + view.deletedCount > 0))
-        if (!confirmed) throw new Error('场景定义保存仅部分确认，请核对原命名视图')
-        return {state: 'confirmed' as const, followUpError: receipt.followUpError}
-      }) : undefined
+      const sceneSave = submitScene?.()
       const scenarioResults = Promise.allSettled(sceneSave ? [sceneSave] : [])
       const [files, scenarios] = await Promise.all([fileResults, scenarioResults])
       const sceneResult = scenarios[0]
@@ -134,7 +138,7 @@ function createPageDesignDeliveryPort(
         errors.push(`场景定义保存已确认，后续处理失败：${sceneOutcome.followUpError.message}`)
       }
       const remainingFiles = new Set(context.editor.project.findPageTool(context.pageId)?.getDirtyFileNames() ?? [])
-      const scenePending = scene !== null && scenarioId !== undefined && pendingDefinitionViews(scene, scenarioId).length > 0
+      const scenePending = scene !== null && scenarioId !== undefined && definitionViews(scene, scenarioId).some(hasDefinitionDraft)
       const sceneStatus = scenePending ? 'dirty' : sceneOutcome?.state === 'confirmed' ? 'saved'
         : sceneOutcome?.state === 'not-submitted' ? 'skipped' : 'dirty'
       const artifacts: AiDeliveryArtifact[] = [...targetNames.map((name, index): AiDeliveryArtifact => ({kind: 'page-file', name,
@@ -158,7 +162,7 @@ function createPageDesignDeliveryPort(
       const artifactNames = options.saveFileNames ?? dirtyFileNames
       const scenarioId = context.scenarioId
       const scene = scenarioId === undefined ? null : context.editor.getScenarioDefinitions(scenarioId)
-      const sceneArtifacts: AiDeliveryArtifact[] = scene === null || scenarioId === undefined ? [] : [{ kind: 'scenario-view', name: scenarioId, status: pendingDefinitionViews(scene, scenarioId).length ? 'dirty' : 'skipped' }]
+      const sceneArtifacts: AiDeliveryArtifact[] = scene === null || scenarioId === undefined ? [] : [{ kind: 'scenario-view', name: scenarioId, status: definitionViews(scene, scenarioId).some(hasDefinitionDraft) ? 'dirty' : 'skipped' }]
       return Promise.resolve({
         mode: options.mode,
         status: 'skipped',
@@ -169,14 +173,17 @@ function createPageDesignDeliveryPort(
   }
 }
 
-/** Only already edited definition views for this target participate in delivery; other metadata drafts remain separate. */
-function pendingDefinitionViews(dataSet: DataSet, target: string): Array<{tableName: string; viewId: string}> {
+/** 当前场景中可参加定义交付和原回执核验的视图。实际脏行由原 DataSet 捕获。 */
+function definitionViews(dataSet: DataSet, target: string): DataView[] {
   return Object.entries(ScenarioDefinitionRecords.resources).flatMap(([name, resourceId]) => {
     const table = dataSet.getTable(name)
     if (table?.resourceType !== 'file' || table.resourceId !== resourceId) throw new Error(`PAGE_DESIGN_SCENARIO_IDENTITY: 缺少正式定义资源 ${name}`)
-    return table.viewList.filter(view => view.queryContext['dataSpaceId'] === target && (view.hasUnconfirmedSave || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()))
-      .map(view => ({tableName: view.tableName, viewId: view.viewId}))
+    return table.viewList.filter(view => view.queryContext['dataSpaceId'] === target)
   })
+}
+
+function hasDefinitionDraft(view: DataView): boolean {
+  return view.hasUnconfirmedSave || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()
 }
 
 function resolveDeliveryTargetFileNames(

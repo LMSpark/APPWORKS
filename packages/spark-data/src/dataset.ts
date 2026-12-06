@@ -762,6 +762,11 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     return this.saveDelegate.journal.prepareSaveJournal(options)
   }
 
+  /** 仅首次派发该实例尚未开始的原单阶段批次；批次替换、已派发或待核验时拒绝创建新提交。 */
+  savePreparedChanges(batchId: string): Promise<CrudResult<DataSetSaveChangesResult>> {
+    return this.saveChanges(this.saveDelegate.journal.preparedSaveOptions(batchId))
+  }
+
   /** Capture the ordered phases under the same journal. */
   prepareSaveJournalPhases(phases: readonly DataSetSaveChangesOptions[]): DataSetSaveJournal {
     return this.saveDelegate.journal.prepareSaveJournalPhases(phases)

@@ -1,5 +1,5 @@
 {
-  "gapCount": 11465,
+  "gapCount": 11478,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -31850,7 +31850,7 @@
       "chainBreak": "DataSetSaveJournalDelegate.saveJournalOptionSignature 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts",
-      "declarationLine": 32,
+      "declarationLine": 34,
       "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts",
       "declarationKind": "class"
     },
@@ -31862,7 +31862,7 @@
       "chainBreak": "DataSetSaveJournalDelegate.journalViewOptions 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts",
-      "declarationLine": 34,
+      "declarationLine": 36,
       "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts",
       "declarationKind": "class"
     },
@@ -31874,7 +31874,7 @@
       "chainBreak": "DataSetSaveJournalDelegate.assertJournalViews 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts",
-      "declarationLine": 35,
+      "declarationLine": 37,
       "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts",
       "declarationKind": "class"
     },
@@ -31886,7 +31886,7 @@
       "chainBreak": "DataSetSaveJournalDelegate.settleSaveJournal 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts",
-      "declarationLine": 42,
+      "declarationLine": 44,
       "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts",
       "declarationKind": "class"
     },
@@ -31898,7 +31898,7 @@
       "chainBreak": "DataSetSaveJournalDelegate.refreshSaveJournalCompletion 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts",
-      "declarationLine": 43,
+      "declarationLine": 45,
       "sourceFile": "packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts",
       "declarationKind": "class"
     },
@@ -75229,6 +75229,18 @@
     {
       "kind": "attribute",
       "className": "DataSet",
+      "memberName": "savePreparedChanges",
+      "reason": "missing-jsdoc",
+      "chainBreak": "DataSet.savePreparedChanges 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/database/dataset-extensions.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/database/dataset-extensions.ts",
+      "declarationLine": 10,
+      "sourceFile": "src/platform-adapters/resources/database/dataset-extensions.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "DataSet",
       "memberName": "saveRecord",
       "reason": "missing-jsdoc",
       "chainBreak": "DataSet.saveRecord 的成员语义链断开：attribute 声明没有 JSDoc。",
@@ -91202,6 +91214,146 @@
       "declarationLine": 56,
       "sourceFile": "src/services/project/navigation/project-navigation-guard.ts",
       "declarationKind": "class"
+    },
+    {
+      "kind": "module",
+      "className": "app:services/project/scenario-definition-save-receipt",
+      "moduleName": "app:services/project/scenario-definition-save-receipt",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:services/project/scenario-definition-save-receipt 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/services/project/scenario-definition-save-receipt.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/services/project/scenario-definition-save-receipt.ts"
+    },
+    {
+      "kind": "model",
+      "className": "DefinitionSelector",
+      "reason": "missing-jsdoc",
+      "chainBreak": "DefinitionSelector 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/project/scenario-definition-save-receipt.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationLine": 3,
+      "sourceFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "DefinitionSelector",
+      "memberName": "tableName",
+      "reason": "missing-jsdoc",
+      "chainBreak": "DefinitionSelector.tableName 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/services/project/scenario-definition-save-receipt.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationLine": 4,
+      "sourceFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "DefinitionSelector",
+      "memberName": "viewId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "DefinitionSelector.viewId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/services/project/scenario-definition-save-receipt.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationLine": 5,
+      "sourceFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "model",
+      "className": "ScenarioDefinitionSaveInput",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ScenarioDefinitionSaveInput 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/project/scenario-definition-save-receipt.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationLine": 7,
+      "sourceFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "ScenarioDefinitionSaveInput",
+      "memberName": "dataSet",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ScenarioDefinitionSaveInput.dataSet 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/services/project/scenario-definition-save-receipt.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationLine": 8,
+      "sourceFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "ScenarioDefinitionSaveInput",
+      "memberName": "scenarioId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ScenarioDefinitionSaveInput.scenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/services/project/scenario-definition-save-receipt.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationLine": 9,
+      "sourceFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "ScenarioDefinitionSaveInput",
+      "memberName": "views",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ScenarioDefinitionSaveInput.views 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/services/project/scenario-definition-save-receipt.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationLine": 10,
+      "sourceFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "method",
+      "className": "ScenarioDefinitionSaveInput",
+      "memberName": "assertCurrent",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ScenarioDefinitionSaveInput.assertCurrent 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 src/services/project/scenario-definition-save-receipt.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationLine": 11,
+      "sourceFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "model",
+      "className": "ScenarioDefinitionSaveResult",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ScenarioDefinitionSaveResult 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/services/project/scenario-definition-save-receipt.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationLine": 13,
+      "sourceFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "ScenarioDefinitionSaveResult",
+      "memberName": "state",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ScenarioDefinitionSaveResult.state 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/services/project/scenario-definition-save-receipt.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationLine": 14,
+      "sourceFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "ScenarioDefinitionSaveResult",
+      "memberName": "followUpError",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ScenarioDefinitionSaveResult.followUpError 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/services/project/scenario-definition-save-receipt.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationLine": 15,
+      "sourceFile": "src/services/project/scenario-definition-save-receipt.ts",
+      "declarationKind": "interface"
     },
     {
       "kind": "module",

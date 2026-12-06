@@ -614,7 +614,7 @@
         },
         "save": {
           "type": "object",
-          "title": "(command: Readonly<{ changes: readonly DataSpaceRuntimeSaveChange[]; signal?: AbortSignal; }>) => Promise<DataSpaceRequestSaveResult>"
+          "title": "(command: Readonly<{ assertDispatchCurrent?: () => void; changes: readonly DataSpaceRuntimeSaveChange[]; signal?: AbortSignal; }>) => Promise<DataSpaceRequestSaveResult>"
         }
       },
       "required": [
@@ -754,7 +754,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T02:17:12.477Z",
+  "generatedAt": "2026-12-06T02:23:53.000Z",
   "models": {
     "ProjectBlueprintMutableField": {
       "name": "ProjectBlueprintMutableField",

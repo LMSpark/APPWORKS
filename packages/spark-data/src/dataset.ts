@@ -218,7 +218,7 @@ export class DataSet extends SparkAIModel implements DataSetContract {
 
   #formalQueryGuard?: () => void
 
-  /** 固定本次运行调用的正式查询检查，不参与已接纳结果的保存或核验。 */
+  /** 绑定原页面调用的有效性检查。正式查询、保存派发和新增回读均沿该原调用。 */
   bindFormalQueryGuard(guard: () => void): void {
     if (this.destroyed || this.#formalQueryGuard) throw new Error('DATA_SET_QUERY_GUARD: 原查询检查不可替换')
     this.#formalQueryGuard = guard

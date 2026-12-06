@@ -51,6 +51,33 @@ async function addInput(view: ReturnType<typeof setup>['view'], values: Record<s
 }
 
 describe('DataSet command submit helper', () => {
+  it('does not send a command after the original page call changed during proof preparation', async () => {
+    const f = setup()
+    let current = true
+    let enter = () => {}, release = () => {}
+    const started = new Promise<void>(resolve => {enter = resolve})
+    const hold = new Promise<void>(resolve => {release = resolve})
+    f.dataSet.bindFormalQueryGuard(() => {if (!current) throw Error('Original page call changed')})
+    await addInput(f.view, {ServerName: 'Retained command'})
+    const digest = crypto.subtle.digest.bind(crypto.subtle)
+    const pause = vi.spyOn(crypto.subtle, 'digest').mockImplementationOnce(async (algorithm, body) => {
+      enter()
+      await hold
+      return digest(algorithm, body)
+    })
+    try {
+      const saving = f.save()
+      const rejected = expect(saving).rejects.toThrow('Original page call changed')
+      await started
+      current = false
+      release()
+      await rejected
+      expect(f.submit).not.toHaveBeenCalled()
+      expect(f.verify).not.toHaveBeenCalled()
+      expect(f.view.hasUnconfirmedSave).toBe(false)
+    } finally {release(); pause.mockRestore(); f.dataSet.destroy()}
+  })
+
   it('initializes the first bound command result before staging, then accepts the one original receipt', async () => {
     const f = setup()
     try {

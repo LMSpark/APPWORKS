@@ -524,7 +524,7 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
       const readBackWrite=async(input:Readonly<{view:DataView;target:FileResourceTarget;baseline:FileResourceSnapshot|null;text:string;mismatch:string}>):Promise<FileResourceSnapshot>=>{
         const {view,target,baseline,text}=input,state=stateFor(view)
         const confirmed=await (async()=>{
-          try{const readback=await transport.read(target);assertScope(view,target,bound)
+          try{command.assertDispatchCurrent?.();const readback=await transport.read(target);assertScope(view,target,bound);command.assertDispatchCurrent?.()
             if(readback?.text!==text)throw new Error(input.mismatch)
             return readback
           }catch(error){state.pending.set(target.key,{target,operation:'write',baseline,text,state:'unknown',message:errorMessage(error),projectionNotified:false});throw error}
@@ -537,6 +537,7 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
       }
       const dispatchWrite=async(input:Readonly<{view:DataView;target:FileResourceTarget;baseline:FileResourceSnapshot|null;text:string;mismatch:string}>):Promise<FileResourceSnapshot>=>{
         const {target,text,baseline}=input,state=stateFor(input.view)
+        command.assertDispatchCurrent?.()
         try{await transport.write({target,text,baseline})}
         catch(error){
           if(transport.isUnknown(error))state.pending.set(target.key,
@@ -554,7 +555,9 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
         conflict:string
       }>):Promise<FileResourceSnapshot>=>{
         const {view,target,prior}=input
+        command.assertDispatchCurrent?.()
         const remote=await transport.read(prior.target);assertCurrent(view,target,bound)
+        command.assertDispatchCurrent?.()
         const state=stateFor(view)
         if(state.pending.get(target.key)!==prior)throw new Error('FILE_RESOURCE_VERIFY_STALE: 原文件提交核验状态已变化')
         if(remote!==null&&isFileResourceReadbackConfirmed(prior.text,remote)){
@@ -649,7 +652,9 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
         if(prior){
           if(prior.operation!=='delete')throw new Error('FILE_RESOURCE_UNKNOWN_CONFLICT: 原文件提交与当前删除操作不一致')
           assertCurrent(view,prior.target,bound)
+          command.assertDispatchCurrent?.()
           const remote=await transport.read(prior.target);assertCurrent(view,prior.target,bound)
+          command.assertDispatchCurrent?.()
             if(state.pending.get(target.key)!==prior)throw new Error('FILE_RESOURCE_VERIFY_STALE: 原文件提交核验状态已变化')
           if(remote===null){confirmFileDeletion(state,prior)}
           else if(prior.state==='confirmed')throw new Error('FILE_RESOURCE_UNKNOWN_CONFLICT: 原删除已确认，但来源随后变化')
@@ -663,11 +668,12 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
               if(pending.historyScope===target.historyScope)throw new Error('FILE_RESOURCE_HISTORY_PENDING: 文件范围内的快照仍在提交或待核')
             }
           }
+          command.assertDispatchCurrent?.()
           state.removing.set(target.key,target)
           const attempt:PendingDelete={target,operation:'delete',baseline,origin:change,state:'unknown',message:null}
           try{await remove.call(transport,{target,baseline})}
           catch(error){if(transport.isUnknown(error))state.pending.set(target.key,{...attempt,message:errorMessage(error)});throw error}
-          try{const readback=await transport.read(target);assertScope(view,target,bound)
+          try{command.assertDispatchCurrent?.();const readback=await transport.read(target);assertScope(view,target,bound);command.assertDispatchCurrent?.()
             if(readback!==null)throw new Error('FILE_RESOURCE_READBACK: 文件删除回读仍存在')
           }catch(error){state.pending.set(target.key,{...attempt,message:errorMessage(error)});throw error}
           confirmFileDeletion(state,attempt)

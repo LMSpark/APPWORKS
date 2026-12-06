@@ -989,7 +989,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T02:05:22.046Z",
+  "generatedAt": "2026-12-06T02:37:01.432Z",
   "models": {
     "DataSet": {
       "name": "DataSet",
@@ -1133,7 +1133,7 @@
             },
             {
               "name": "bindFormalQueryGuard",
-              "jsdoc": "固定本次运行调用的正式查询检查，不参与已接纳结果的保存或核验。",
+              "jsdoc": "绑定原页面调用的有效性检查。正式查询、保存派发和新增回读均沿该原调用。",
               "parameters": [
                 {
                   "name": "guard",

@@ -35,6 +35,28 @@ function fixture(){
 }
 
 describe('file resource in-flight binding capture',()=>{
+  it('does not write after the original page call changed during the file baseline read', async () => {
+    const f = fixture(), io = f.transport('actual')
+    let current = true
+    f.bind(io, () => undefined)
+    f.dataSet.bindFormalQueryGuard(() => {if (!current) throw Error('Original page call changed')})
+    try {
+      await f.view.refresh()
+      const id = f.view.getPkKey(f.view.rows[0]!)!
+      await f.view.editRowById(id, {text: 'Retained file draft'})
+      io.holdRead()
+      const saving = f.dataSet.saveChanges({views: [{tableName: 'Files', viewId: 'default'}]})
+      const rejected = expect(saving).rejects.toThrow('Original page call changed')
+      await vi.waitFor(() => expect(io.reads).toHaveLength(1))
+      current = false
+      io.reads[0]?.release()
+      await rejected
+      expect(io.write).not.toHaveBeenCalled()
+      expect(f.view.getEditingRow(id)?.['text']).toBe('Retained file draft')
+      expect(f.view.hasUnconfirmedSave).toBe(false)
+    } finally {io.reads[0]?.release(); f.dataSet.destroy()}
+  })
+
   it('Q1 rejects a late query whose own scope expired after a same-target rebind',async()=>{
     const f=fixture(),a=f.transport('A'),b=f.transport('B');let aExpired=false
     try{

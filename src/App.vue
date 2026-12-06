@@ -84,20 +84,21 @@ AI用途：需要理解应用入口、平台视图或业务服务接线时，用
             />
           </div>
         </div>
-        <div v-if="configPending && !contextGuard" role="status">
-          页面配置已更新。
+        <div v-if="(configPending || configIssueMessage) && !contextGuard" role="status">
+          {{ configIssueMessage || '页面配置已有新发布。' }}
           <RendererButton label="刷新配置" button-size="small" :disabled="configRefreshing" :loading="configRefreshing" @click="reloadCurrentConfiguration" />
           <span v-if="configRefreshError">{{ configRefreshError }}</span>
         </div>
+        <div v-if="isConfigPageRoute && !contextGuard && !activeManagedView" role="alert">当前页面已不可用，请从导航菜单重新选择。</div>
         <keep-alive :include="runtimeNames">
           <component v-if="!contextGuard && activeManagedView" :is="activeManagedView" :key="activeManagedInstanceId" ref="runtimeRenderer" />
         </keep-alive>
         <keep-alive v-if="mode === 'multi'">
-          <component v-if="!contextGuard && !activeManagedView && !isSystemPageIdentityHost" :is="Component" :key="route.fullPath" />
+          <component v-if="!contextGuard && !activeManagedView && !isSystemPageIdentityHost && !isConfigPageRoute" :is="Component" :key="route.fullPath" />
         </keep-alive>
         <component v-if="mode === 'multi' && !contextGuard && !activeManagedView && isSystemPageIdentityHost" :is="Component" :key="route.fullPath" />
         <transition v-if="mode === 'single'" name="fade" mode="out-in">
-          <component v-if="!contextGuard && !activeManagedView" :is="Component" :key="route.fullPath" />
+          <component v-if="!contextGuard && !activeManagedView && !isConfigPageRoute" :is="Component" :key="route.fullPath" />
         </transition>
       </router-view>
 
@@ -183,6 +184,7 @@ const router = useRouter()
 const pageService = buildPageService(router, { pageService: appPageUiService })
 const isLoginPage = computed(() => route.path === '/login' || route.path === '/')
 const isSystemPageIdentityHost = computed(() => route.meta['systemPageIdentityHost'] === true)
+const isConfigPageRoute = computed(() => route.meta['type'] === 'config-page')
 const publicPaths = getPublicPaths()
 const currentUsername = computed(() => {
   const principal = readLowcodePrincipal()
@@ -211,8 +213,13 @@ useColorScheme()
 const activeSettingsScope = ref<string | null>(null)
 let isApplyingProjectUiSettings = false
 let _stopPageConfigChange: (() => void) | null = null
-const runtimeView = computed(() => contextGuard.value ? undefined : getDynamicRouter()?.getPageRuntimeView(router.currentRoute.value))
-const runtimeInstanceId = computed(() => contextGuard.value ? undefined : getDynamicRouter()?.getPageRuntime(router.currentRoute.value)?.instanceId)
+const runtime = computed(() => {
+  const dynamic = getDynamicRouter()
+  void dynamic?.systemPageRevision.value
+  return contextGuard.value ? undefined : dynamic?.getPageRuntime(router.currentRoute.value)
+})
+const runtimeView = computed(() => runtime.value ? getDynamicRouter()?.getPageRuntimeView(router.currentRoute.value) : undefined)
+const runtimeInstanceId = computed(() => runtime.value?.instanceId)
 const systemPageInstance = computed(() => {
   const dynamic = getDynamicRouter()
   if (!dynamic) return undefined
@@ -224,19 +231,27 @@ const activeManagedInstanceId = computed(() => systemPageInstance.value?.instanc
 const runtimeNames = computed(() => tabs.value.flatMap(tab => tab.runtimeName ? [tab.runtimeName] : []))
 const runtimeRenderer = ref<ComponentPublicInstance>()
 const configurationRevision = ref(0)
+const configIssue = ref<Readonly<{instanceId: string; outcome: 'unavailable' | 'conflict'}>>()
 const configRefreshing = ref(false)
 const configRefreshError = ref('')
+const configIssueMessage = computed(() => {
+  const issue = configIssue.value
+  if (!issue || issue.instanceId !== runtimeInstanceId.value) return ''
+  return issue.outcome === 'conflict' ? '同一发布编号返回了不同配置，请核对正式发布。' : '当前页面的发布入口已不可用。'
+})
 const configPending = computed(() => {
   void configurationRevision.value
-  return getDynamicRouter()?.getPageRuntime(router.currentRoute.value)?.configPending === true
+  return runtime.value?.configPending === true
 })
 async function reloadCurrentConfiguration(): Promise<void> {
+  const originalInstanceId = runtimeInstanceId.value
   configRefreshing.value = true
   configRefreshError.value = ''
   try {
     const reload: unknown = runtimeRenderer.value === undefined ? undefined : Reflect.get(runtimeRenderer.value, 'reload')
     if (typeof reload !== 'function') throw new Error('当前页面缺少配置刷新能力')
     await Reflect.apply(reload, runtimeRenderer.value, [])
+    if (runtimeInstanceId.value === originalInstanceId) configIssue.value = undefined
   } catch (failure) { configRefreshError.value = failure instanceof Error ? failure.message : String(failure) }
   finally { configRefreshing.value = false; configurationRevision.value++ }
 }
@@ -496,9 +511,19 @@ function emitModuleContextChange(
   }
 }
 
-function handlePageConfigChange(event: FileChangeEvent): void {
-  getDynamicRouter()?.markPageConfigPending(event.pageId)
-  configurationRevision.value++
+async function handlePageConfigChange(event: FileChangeEvent): Promise<void> {
+  const subscription = _stopPageConfigChange
+  const current = router.currentRoute.value
+  if (!subscription || current.meta['type'] !== 'config-page' || contextGuard.value) return
+  try {
+    const instanceId = runtimeInstanceId.value
+    if (!instanceId) return
+    const result = await getDynamicRouter()?.checkPublishedPageConfiguration(current, event.pageId)
+    if (!result || subscription !== _stopPageConfigChange || router.currentRoute.value !== current
+      || runtimeInstanceId.value !== instanceId) return
+    configIssue.value = result === 'unavailable' || result === 'conflict' ? {instanceId, outcome: result} : undefined
+    configurationRevision.value++
+  } catch { /* 待核提示可以在路由切换中失效，正式页面继续按原入口处理。 */ }
 }
 
 const moduleContextCapability: ModuleContextCapability = {

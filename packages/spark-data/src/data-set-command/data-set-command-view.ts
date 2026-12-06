@@ -376,7 +376,7 @@ export function bindDataSetCommandSubmit(view: DataView, options: BindCommandSub
         catch (error) { throw new DataViewSaveNotAppliedError([change], toErrorMessage(error)) }
       }
       const admitDispatch = (): void => {
-        try { commandDispatchGuards.get(view)?.admit(key) }
+        try { command.assertDispatchCurrent?.(); commandDispatchGuards.get(view)?.admit(key) }
         catch (error) { throw new DataViewSaveNotAppliedError([change], toErrorMessage(error)) }
       }
       const input = JSON.stringify(stableCommandValue(original))
@@ -395,7 +395,9 @@ export function bindDataSetCommandSubmit(view: DataView, options: BindCommandSub
       if (received.has(change.context)) {
         accepted = received.get(change.context)
       } else if (pending.has(change.context)) {
+        command.assertDispatchCurrent?.()
         accepted = await options.verify(structuredClone(original), proof)
+        command.assertDispatchCurrent?.()
         options.guard()
         if (accepted === undefined) {
           pending.delete(change.context)

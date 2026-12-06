@@ -226,6 +226,10 @@
       "type": "object",
       "title": "SaveCommand",
       "properties": {
+        "assertDispatchCurrent": {
+          "type": "object",
+          "title": "() => void"
+        },
         "changes": {
           "type": "array",
           "items": {
@@ -434,7 +438,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:03:44.205Z",
+  "generatedAt": "2026-12-06T02:23:53.000Z",
   "models": {
     "Executor": {
       "name": "Executor",
@@ -675,6 +679,11 @@
         "declarationTypeText": "Parameters<NonNullable<Executor['save']>>[0]",
         "members": {
           "attributes": [
+            {
+              "name": "assertDispatchCurrent",
+              "readable": true,
+              "writable": false
+            },
             {
               "name": "changes",
               "readable": true,

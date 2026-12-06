@@ -363,16 +363,23 @@
           "additionalProperties": false
         },
         "method.disposePageRuntimes.return": true,
-        "method.markPageConfigPending.params": {
+        "method.checkPublishedPageConfiguration.params": {
           "type": "object",
           "properties": {
+            "route": {
+              "type": "object",
+              "title": "RouteLocationNormalizedLoaded"
+            },
             "pageId": {
               "type": "string"
             }
           },
           "additionalProperties": false
         },
-        "method.markPageConfigPending.return": true,
+        "method.checkPublishedPageConfiguration.return": {
+          "type": "object",
+          "title": "Promise<\"current\" | \"conflict\" | \"updated\" | \"unavailable\" | undefined>"
+        },
         "method.registerRoutes.params": {
           "type": "object",
           "properties": {},
@@ -449,7 +456,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T02:09:07.733Z",
+  "generatedAt": "2026-12-06T02:29:32.903Z",
   "models": {
     "SystemPageInstanceView": {
       "name": "SystemPageInstanceView",
@@ -1015,8 +1022,16 @@
               }
             },
             {
-              "name": "markPageConfigPending",
+              "name": "checkPublishedPageConfiguration",
+              "jsdoc": "只核对当前正式调用，返回当次发布提示的可证结果。",
               "parameters": [
+                {
+                  "name": "route",
+                  "type": {
+                    "type": "reference",
+                    "name": "RouteLocationNormalizedLoaded"
+                  }
+                },
                 {
                   "name": "pageId",
                   "type": {
@@ -1026,8 +1041,35 @@
                 }
               ],
               "type": {
-                "type": "intrinsic",
-                "name": "void"
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "literal",
+                        "value": "current"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "conflict"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "updated"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "unavailable"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "undefined"
+                      }
+                    ]
+                  }
+                ]
               }
             },
             {

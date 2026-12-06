@@ -50,6 +50,7 @@ type DataSpaceRequestSaveChange = Readonly<{
 }>
 /** 同场景且模型不重复的批量保存目标；无实际变更不能提交。 */
 type DataSpaceRequestSaveCommand = Readonly<{
+  assertDispatchCurrent?: () => void
   changes: readonly DataSpaceRequestSaveChange[]
   config?: DataSpaceRequestConfig
   signal?: AbortSignal
@@ -176,16 +177,34 @@ export class DataSpaceRequest {
     const config = command.config ?? DataSpaceRequestConfig.resolveSave([])
     const headers = config.mergeHeaders(this.scenarioHeaders(scope, scenarioId))
     this.assertCurrent(captured)
+    const {assertDispatchCurrent} = command
+    assertDispatchCurrent?.()
+    // 缺少传输观测时保守核验。只有观察到请求在进入适配器前停止，才确认本次未发送。
+    const transport: {attempted?: boolean} = {}
     let response: unknown
     try {
       response = await this.#http.request<unknown>({
         ...config.endpoint, method: 'POST', data, headers,
         ...(config.timeout === undefined ? {} : {timeout: config.timeout}),
         retry: 0, cache: false, meta: { rawEnvelope: true },
+        onTransportAttempt: started => {
+          transport.attempted ??= false
+          if (!started) return
+          assertDispatchCurrent?.()
+          this.assertCurrent(captured)
+          for (const target of targets) target.context.assertIdentity(target.identity)
+          transport.attempted = true
+        },
         ...(command.signal === undefined ? {} : { signal: command.signal }),
       })
+      // 已有响应时，随后执行域失效应转入原提交核验。
+      transport.attempted = true
       this.assertCurrent(captured)
-    } catch (cause) {throw new DataSpaceSaveUnconfirmedError('保存请求已发出但未取得可确认的响应', cause)}
+    } catch (cause) {
+      if (transport.attempted === false) throw cause
+      const message = transport.attempted ? '保存请求已发出但未取得可确认的响应' : '未取得可确认的保存响应'
+      throw new DataSpaceSaveUnconfirmedError(message, cause)
+    }
     try {
       const decoded = decodeEnvelope(response, '保存')
       const receipts = readDataSpaceSaveReceipt(decoded, groups)

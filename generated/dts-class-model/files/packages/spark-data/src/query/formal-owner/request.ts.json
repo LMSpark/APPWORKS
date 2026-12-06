@@ -214,10 +214,15 @@
           "title": "AbortSignal"
         }
       },
-      "required": [
-        "changes"
-      ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "$defs": {
+        "method.assertDispatchCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertDispatchCurrent.return": true
+      }
     },
     "DataSpaceRequestSaveResult": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -282,7 +287,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T06:57:31.423Z",
+  "generatedAt": "2026-12-06T02:36:24.774Z",
   "models": {
     "DataSpaceSaveUnconfirmedError": {
       "name": "DataSpaceSaveUnconfirmedError",
@@ -447,11 +452,11 @@
       "jsdoc": "同场景且模型不重复的批量保存目标；无实际变更不能提交。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    changes: readonly DataSpaceRequestSaveChange[];\n    config?: DataSpaceRequestConfig;\n    signal?: AbortSignal;\n}>",
+        "declarationTypeText": "Readonly<{\n    assertDispatchCurrent?: () => void;\n    changes: readonly DataSpaceRequestSaveChange[];\n    config?: DataSpaceRequestConfig;\n    signal?: AbortSignal;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    changes: readonly DataSpaceRequestSaveChange[];\n    config?: DataSpaceRequestConfig;\n    signal?: AbortSignal;\n}>",
+            "typeText": "Readonly<{\n    assertDispatchCurrent?: () => void;\n    changes: readonly DataSpaceRequestSaveChange[];\n    config?: DataSpaceRequestConfig;\n    signal?: AbortSignal;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -471,6 +476,16 @@
               "name": "signal",
               "readable": true,
               "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "assertDispatchCurrent",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
             }
           ]
         }

@@ -306,6 +306,27 @@
         },
         "manifest": {
           "$ref": "#/$defs/RuntimePagePublicationManifest"
+        },
+        "manifestFile": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "number"
+            },
+            "canonicalPublicationRef": {
+              "type": "string"
+            },
+            "authenticationIsCurrent": {
+              "type": "object",
+              "title": "() => boolean"
+            }
+          },
+          "required": [
+            "version",
+            "canonicalPublicationRef",
+            "authenticationIsCurrent"
+          ],
+          "additionalProperties": false
         }
       },
       "additionalProperties": false,
@@ -393,6 +414,16 @@
         },
         "method.assertCurrent.return": true
       }
+    },
+    "PublicationCheck": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "PublicationCheck",
+      "enum": [
+        "current",
+        "updated",
+        "unavailable",
+        "conflict"
+      ]
     },
     "PreparedPageRuntime": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -753,20 +784,27 @@
           "additionalProperties": false
         },
         "method.invalidatePageRuntimes.return": true,
-        "method.markPageConfigPending.params": {
+        "method.checkPublishedPageConfiguration.params": {
           "type": "object",
           "properties": {
+            "route": {
+              "type": "object",
+              "title": "RouteLocationNormalizedLoaded"
+            },
             "pageId": {
               "type": "string"
             }
           },
           "additionalProperties": false
         },
-        "method.markPageConfigPending.return": true
+        "method.checkPublishedPageConfiguration.return": {
+          "type": "object",
+          "title": "Promise<PublicationCheck>"
+        }
       }
     }
   },
-  "generatedAt": "2026-12-06T02:17:12.480Z",
+  "generatedAt": "2026-12-06T02:33:07.834Z",
   "models": {
     "RuntimeScenarioLoadCommand": {
       "name": "RuntimeScenarioLoadCommand",
@@ -983,11 +1021,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    publicationRef: string;\n    manifest: RuntimePagePublicationManifest;\n    assertCurrent(): void;\n}>",
+        "declarationTypeText": "Readonly<{\n    publicationRef: string;\n    manifest: RuntimePagePublicationManifest;\n    /** 从正式指针解析的清单文件位置及本次登录身份。 */\n    manifestFile?: Readonly<{\n        version: number;\n        canonicalPublicationRef: string;\n        authenticationIsCurrent(): boolean;\n    }>;\n    assertCurrent(): void;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    publicationRef: string;\n    manifest: RuntimePagePublicationManifest;\n    assertCurrent(): void;\n}>",
+            "typeText": "Readonly<{\n    publicationRef: string;\n    manifest: RuntimePagePublicationManifest;\n    /** 从正式指针解析的清单文件位置及本次登录身份。 */\n    manifestFile?: Readonly<{\n        version: number;\n        canonicalPublicationRef: string;\n        authenticationIsCurrent(): boolean;\n    }>;\n    assertCurrent(): void;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -1000,6 +1038,12 @@
             },
             {
               "name": "manifest",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "manifestFile",
+              "jsdoc": "从正式指针解析的清单文件位置及本次登录身份。",
               "readable": true,
               "writable": false
             }
@@ -1124,6 +1168,37 @@
             }
           ]
         }
+      }
+    },
+    "PublicationCheck": {
+      "name": "PublicationCheck",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "'current' | 'updated' | 'unavailable' | 'conflict' | undefined",
+        "declarationRelations": [
+          {
+            "kind": "union",
+            "typeText": "'current'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'updated'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'unavailable'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'conflict'"
+          },
+          {
+            "kind": "union",
+            "typeText": "undefined"
+          }
+        ],
+        "members": {}
       }
     },
     "PreparedPageRuntime": {
@@ -1608,9 +1683,16 @@
               }
             },
             {
-              "name": "markPageConfigPending",
-              "jsdoc": "标记该页面的所有实例配置待刷新。",
+              "name": "checkPublishedPageConfiguration",
+              "jsdoc": "无来源保证的文件提示只能核验当前已打开的发布调用。",
               "parameters": [
+                {
+                  "name": "route",
+                  "type": {
+                    "type": "reference",
+                    "name": "RouteLocationNormalizedLoaded"
+                  }
+                },
                 {
                   "name": "pageId",
                   "type": {
@@ -1620,8 +1702,15 @@
                 }
               ],
               "type": {
-                "type": "intrinsic",
-                "name": "void"
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "PublicationCheck",
+                    "sourcePath": "packages/spark-app/src/router/page-runtime-pool.ts"
+                  }
+                ]
               }
             }
           ]

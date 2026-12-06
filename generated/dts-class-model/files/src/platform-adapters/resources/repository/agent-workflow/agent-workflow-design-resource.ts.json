@@ -177,6 +177,10 @@
       "type": "object",
       "title": "SaveCommand",
       "properties": {
+        "assertDispatchCurrent": {
+          "type": "object",
+          "title": "() => void"
+        },
         "changes": {
           "type": "array",
           "items": {
@@ -447,7 +451,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.656Z",
+  "generatedAt": "2026-12-06T02:23:53.000Z",
   "models": {
     "ViewConfig": {
       "name": "ViewConfig",
@@ -658,6 +662,11 @@
         "declarationTypeText": "Parameters<NonNullable<QueryExecutor['save']>>[0]",
         "members": {
           "attributes": [
+            {
+              "name": "assertDispatchCurrent",
+              "readable": true,
+              "writable": false
+            },
             {
               "name": "changes",
               "readable": true,

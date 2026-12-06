@@ -3,9 +3,10 @@
  * 职责：在正式页面实例范围内读取工具文件与已发布证明。
  */
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
+import type { RuntimePagePublicationResolution } from '@spark-appworks/spark-app'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { loadLowcodeRuntimeScenario, readLowcodeExecutionProject } from '../data-space/lowcode-data-space-runtime'
-import { lowcodeBlueprintRecords } from '../lowcode-http'
+import { lowcodeApi, lowcodeBlueprintRecords } from '../lowcode-http'
 import { createPageToolFilesIo, toolFilePath } from './file-transport'
 import { readPageToolFileText } from './page-tool-file-operations'
 import { parsePageToolPublicationManifest } from './page-tool-publication'
@@ -41,6 +42,14 @@ export async function readLowcodePageFile(command: ProjectModel.PageFileReadComm
   const [text] = await readLowcodePageFiles([command])
   if (text === undefined) throw new Error('PAGE_TOOL_FILE_MISSING: 未找到指定工具文件')
   return text
+}
+
+/** 记录文件对象和登录代次，保留原导航指针供精确回读。 */
+export function capturePublicationManifestFile(versions: ReturnType<typeof ProjectModel.parsePageToolPublicationVersions>):
+NonNullable<RuntimePagePublicationResolution['manifestFile']> {
+  if (versions.manifest === null) throw new Error('PAGE_PUBLICATION_MANIFEST_MISSING: 缺少清单文件编号')
+  return {version: versions.manifest, canonicalPublicationRef: ProjectModel.encodePageToolPublicationVersions(versions),
+    authenticationIsCurrent: lowcodeApi.platform.captureAuthenticationScope()}
 }
 
 export async function resolveLowcodePagePublication(command: Readonly<{

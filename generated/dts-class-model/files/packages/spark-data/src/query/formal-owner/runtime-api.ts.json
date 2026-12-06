@@ -186,10 +186,15 @@
           "title": "AbortSignal"
         }
       },
-      "required": [
-        "changes"
-      ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "$defs": {
+        "method.assertDispatchCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertDispatchCurrent.return": true
+      }
     },
     "DataSpaceRuntimeSaveResult": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -485,7 +490,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-29T00:49:59.828Z",
+  "generatedAt": "2026-12-06T02:36:24.778Z",
   "models": {
     "DataSpaceRuntimeApiOptions": {
       "name": "DataSpaceRuntimeApiOptions",
@@ -555,11 +560,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    changes: readonly DataSpaceRuntimeSaveChange[];\n    signal?: AbortSignal;\n}>",
+        "declarationTypeText": "Readonly<{\n    assertDispatchCurrent?: () => void;\n    changes: readonly DataSpaceRuntimeSaveChange[];\n    signal?: AbortSignal;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    changes: readonly DataSpaceRuntimeSaveChange[];\n    signal?: AbortSignal;\n}>",
+            "typeText": "Readonly<{\n    assertDispatchCurrent?: () => void;\n    changes: readonly DataSpaceRuntimeSaveChange[];\n    signal?: AbortSignal;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -574,6 +579,16 @@
               "name": "signal",
               "readable": true,
               "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "assertDispatchCurrent",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
             }
           ]
         }

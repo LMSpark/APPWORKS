@@ -59,6 +59,8 @@ export type RuntimePagePublicationManifest = RuntimePagePublicationManifestCommo
 export type RuntimePagePublicationResolution = Readonly<{
   publicationRef: string
   manifest: RuntimePagePublicationManifest
+  /** 从正式指针解析的清单文件位置及本次登录身份。 */
+  manifestFile?: Readonly<{version: number; canonicalPublicationRef: string; authenticationIsCurrent(): boolean}>
   assertCurrent(): void
 }>
 
@@ -87,7 +89,11 @@ export type RuntimePageNavigationReceipt = Readonly<{
 }>
 
 type RuntimeRouteEntry = { runtime: PageRuntime; view: Component; route: RouteLocationNormalizedLoaded; nodeId: string; key: string;
-  assertCurrent?: () => void; recheckPrepared?: () => Promise<void>; onApplicationNavigation?: (tree: RuntimeNavigation) => void }
+  assertCurrent?: () => void; recheckPrepared?: () => Promise<void>; isPublicationUnavailable?: () => boolean;
+  onApplicationNavigation?: (tree: RuntimeNavigation) => void; checkPublication?: () => Promise<PublicationCheck> }
+
+type PublicationCheck = 'current' | 'updated' | 'unavailable' | 'conflict' | undefined
+type ManifestObservation = Readonly<{sourceRevision: string; conflict: boolean}>
 
 /** 暂未登记的配置页。只有同一个导航成功提交后才能移交给运行池。 */
 export type PreparedPageRuntime = Readonly<{
@@ -102,6 +108,10 @@ class PageNavigationReceiptError extends Error {
   constructor(readonly receipt: RuntimePageNavigationReceipt) {
     super(`PAGE_NAVIGATION_RECEIPT_${receipt.state}: ${receipt.reason ?? '页面发布导航收据未就绪'}`)
   }
+}
+
+class PagePublicationSnapshotConflictError extends Error {
+  constructor() {super('PAGE_PUBLICATION_SNAPSHOT_CONFLICT: 同一发布清单编号出现不同内容，请核对正式发布')}
 }
 
 function hasCompleteNavigationReceipt(receipt: RuntimePageNavigationReceipt | undefined): boolean {
@@ -160,8 +170,27 @@ export type PageRuntimePoolOptions = Readonly<{
 /** 页面调用实例池：按路由调用身份复用 PageRuntime，负责创建、视图包装、关闭与脏检查。 */
 export class PageRuntimePool {
   private readonly pageInstances = new Map<string, RuntimeRouteEntry>()
+  private readonly manifestObservations = new Map<string, ManifestObservation>()
+  private observationAuthentication: (() => boolean) | undefined
   /** 由 DynamicRouter 注入渲染、读取、场景与导航依赖。 */
   constructor(private readonly options: PageRuntimePoolOptions) {}
+
+  /** 本次登录内记录已核验清单的摘要，独立于打开的页面及当前选择的应用。 */
+  private observeManifest(projectId: string, pageId: string, publication: RuntimePagePublicationResolution): void {
+    const file = publication.manifestFile
+    if (!file) return
+    if (!file.authenticationIsCurrent()) throw new Error('PAGE_RUNTIME_STALE: 原发布认证已失效')
+    if (!this.observationAuthentication?.()) {
+      this.manifestObservations.clear()
+      this.observationAuthentication = () => file.authenticationIsCurrent()
+    }
+    const key = JSON.stringify([projectId, pageId, file.version]), previous = this.manifestObservations.get(key)
+    const sourceRevision = publication.manifest.sourceRevision
+    if (!previous) {this.manifestObservations.set(key, {sourceRevision, conflict: false}); return}
+    if (!previous.conflict && previous.sourceRevision === sourceRevision) return
+    this.manifestObservations.set(key, {...previous, conflict: true})
+    throw new PagePublicationSnapshotConflictError()
+  }
 
   private async proofText(text: string, expected: string, label: string): Promise<void> {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
@@ -217,6 +246,7 @@ export class PageRuntimePool {
     const {key} = binding
     const existing = this.pageInstances.get(key)
     if (existing && !existing.runtime.destroyed) {
+      if (existing.isPublicationUnavailable?.() === true) return undefined
       existing.assertCurrent?.()
       return existing.runtime
     }
@@ -290,6 +320,8 @@ export class PageRuntimePool {
     let publication: RuntimePagePublicationResolution | undefined
     let receipt: RuntimePageNavigationReceipt | undefined
     let publishedBindingInvalidated = false
+    let unavailableGeneration: number | undefined
+    let conflictGeneration: number | undefined
     const routeFullPath = route.fullPath
     const findNode = (nodes: readonly RuntimeNavigationItem[]): RuntimeNavigationItem | undefined => {
       for (const node of nodes) {
@@ -308,15 +340,20 @@ export class PageRuntimePool {
       }
       assertRegisteredNodeCurrent()
     }
-    const assertRegisteredNodeCurrent = (): void => {
-      if (programmatic) return
+    const isBindingAvailable = (): boolean => {
+      if (programmatic) return true
+      if (unavailableGeneration === runtime.generation) return false
       const navTree = published && this.options.readApplicationNavTree
         ? this.options.readApplicationNavTree()
         : this.options.readNavTree()
       if (publishedBindingInvalidated || (navTree !== null && !matchesRegisteredNode(navTree))) {
         if (published) publishedBindingInvalidated = true
-        throw new Error('PAGE_RUNTIME_STALE: 蓝图工具绑定已改变，必须重新打开页面')
+        return false
       }
+      return true
+    }
+    const assertRegisteredNodeCurrent = (): void => {
+      if (!isBindingAvailable()) throw new Error('PAGE_RUNTIME_STALE: 蓝图工具绑定已改变，必须重新打开页面')
     }
     const matchesRegisteredNode = (tree: RuntimeNavigation): boolean => {
       const node = findNode(tree.items)
@@ -336,48 +373,101 @@ export class PageRuntimePool {
     const assertGenerationCurrent = (generation: number): void => {
       if (runtime.destroyed || runtime.generation !== generation) throw new Error('PAGE_RUNTIME_STALE: 页面装配已失效')
     }
+    const readPublishedProof = async () => {
+      assertCallCurrent()
+      const nodeId = route.meta['nodeId']
+      if (!this.options.resolvePageNavigationReceipt) {
+        const result = await this.options.resolvePagePublication?.({
+          projectId, pageId: page.pageId, scenarioIds: call.ids, ...(typeof nodeId === 'string' ? {nodeId} : {}),
+        })
+        return {publication: result, receipt: undefined}
+      }
+      if (typeof nodeId !== 'string' || nodeId.trim() === '') {
+        throw new Error('PAGE_NAVIGATION_RECEIPT_IDENTITY_CONFLICT: 导航节点身份缺失')
+      }
+      const result = await this.options.resolvePageNavigationReceipt({
+        projectId, pageId: page.pageId, nodeId, scenarioIds: call.ids,
+        ...(call.main === undefined ? {} : {mainScenarioId: call.main}),
+      })
+      return {publication: result.publication, receipt: result}
+    }
+
+    const acceptPublishedProof = (proof: Awaited<ReturnType<typeof readPublishedProof>>, generation: number) => {
+      assertGenerationCurrent(generation)
+      assertCallCurrent()
+      proof.receipt?.assertCurrent()
+      if (proof.receipt && proof.receipt.state !== 'READY') throw new PageNavigationReceiptError(proof.receipt)
+      if (!hasCompleteNavigationReceipt(proof.receipt)) {
+        throw new Error('PAGE_NAVIGATION_RECEIPT_IDENTITY_CONFLICT: READY 收据缺少完整工具文件 proof')
+      }
+      if (!proof.publication?.manifest || !proof.publication.publicationRef.trim()) {
+        throw new Error('PAGE_RUNTIME_PUBLICATION_REQUIRED: 发布运行必须读取 publication manifest')
+      }
+      proof.publication.assertCurrent()
+      const {manifest} = proof.publication
+      if (manifest.pageId !== page.pageId) throw new Error('PAGE_PUBLICATION_MANIFEST_CONFLICT: manifest pageId 不一致')
+      if (manifest.scenarioIds.length !== call.ids.length
+        || new Set(manifest.scenarioIds).size !== call.ids.length
+        || manifest.scenarioIds.some(id => !call.ids.includes(id))) {
+        throw new Error('PAGE_PUBLICATION_MANIFEST_CONFLICT: manifest 场景集合不一致')
+      }
+      if (proof.receipt) this.observeManifest(projectId, pageId, proof.publication)
+      return proof.publication
+    }
+
+    async function checkLatestPublication(): Promise<PublicationCheck> {
+      if (runtime.destroyed || !runtime.isLoaded) return undefined
+      try {
+        assertSourceCurrent()
+        const generation = runtime.generation
+        const source = runtime.source
+        const originalFile = publication?.manifestFile
+        const latest = acceptPublishedProof(await readPublishedProof(), generation)
+        if (latest.publicationRef === source.publicationRef || (originalFile !== undefined
+          && latest.manifestFile?.canonicalPublicationRef === originalFile.canonicalPublicationRef)) {
+          if (latest.manifest.sourceRevision !== source.sourceRevision) throw new PagePublicationSnapshotConflictError()
+          return 'current'
+        }
+        runtime.markConfigPending()
+        return 'updated'
+      } catch (cause) {
+        if (cause instanceof PageNavigationReceiptError && cause.receipt.unavailableForLanding) {
+          unavailableGeneration = runtime.generation
+          return 'unavailable'
+        }
+        if (cause instanceof PagePublicationSnapshotConflictError) {
+          conflictGeneration = runtime.generation
+          return 'conflict'
+        }
+        return undefined
+      }
+    }
+
+    let requestedPublicationCheck = false
+    let publicationCheck: ReturnType<typeof checkLatestPublication> | undefined
+    function checkPublication(): ReturnType<typeof checkLatestPublication> {
+      requestedPublicationCheck = true
+      publicationCheck ??= Promise.resolve().then(async () => {
+        let result: Awaited<ReturnType<typeof checkLatestPublication>>
+        try {
+          while (requestedPublicationCheck) {
+            requestedPublicationCheck = false
+            result = await checkLatestPublication() ?? result
+          }
+          return result
+        } finally {publicationCheck = undefined}
+      })
+      return publicationCheck
+    }
+
     const runtime: PageRuntime = markRaw(new PageRuntime({
       tool: page, scenarioIds: call.ids, ...(call.main === undefined ? {} : { mainScenarioId: call.main }),
       ...(scenarioInputs === undefined ? {} : { scenarioInputs }),
       ...(published ? {resolveSource: async (): Promise<PageRuntimeSource> => {
         const generation = runtime.generation
-        assertCallCurrent()
-        const resolved = this.options.resolvePageNavigationReceipt
-          ? undefined
-          : await this.options.resolvePagePublication?.({
-            projectId, pageId: page.pageId, scenarioIds: call.ids,
-            ...(typeof route.meta['nodeId'] === 'string' ? {nodeId: route.meta['nodeId']} : {}),
-          })
-        let nextReceipt: RuntimePageNavigationReceipt | undefined
-        if (this.options.resolvePageNavigationReceipt) {
-          const nodeId = route.meta['nodeId']
-          if (typeof nodeId !== 'string' || nodeId.trim() === '') {
-            throw new Error('PAGE_NAVIGATION_RECEIPT_IDENTITY_CONFLICT: 导航节点身份缺失')
-          }
-          nextReceipt = await this.options.resolvePageNavigationReceipt({
-            projectId, pageId: page.pageId, nodeId, scenarioIds: call.ids,
-            ...(call.main === undefined ? {} : {mainScenarioId: call.main}),
-          })
-        }
-        assertGenerationCurrent(generation)
-        assertCallCurrent()
-        nextReceipt?.assertCurrent()
-        if (nextReceipt && nextReceipt.state !== 'READY') {
-          throw new PageNavigationReceiptError(nextReceipt)
-        }
-        const nextPublication = nextReceipt?.publication ?? resolved
-        if (!hasCompleteNavigationReceipt(nextReceipt)) {
-          throw new Error('PAGE_NAVIGATION_RECEIPT_IDENTITY_CONFLICT: READY 收据缺少完整工具文件 proof')
-        }
-        if (!nextPublication?.manifest) {
-          throw new Error('PAGE_RUNTIME_PUBLICATION_REQUIRED: 发布运行必须读取 publication manifest')
-        }
-        if (!nextPublication.publicationRef.trim()) {
-          throw new Error('PAGE_RUNTIME_PUBLICATION_REQUIRED: 发布运行必须读取 publication manifest')
-        }
-        nextPublication.assertCurrent()
-        receipt = nextReceipt
-        publication = nextPublication
+        const proof = await readPublishedProof()
+        publication = acceptPublishedProof(proof, generation)
+        receipt = proof.receipt
         return {
           mode: 'published' as const,
           sourceRevision: publication.manifest.sourceRevision,
@@ -519,6 +609,9 @@ export class PageRuntimePool {
         const renderer = ref<ComponentPublicInstance>()
         expose({ reload: async () => {
           if (runtime.isDirty) throw new Error('页面有未保存修改，必须先保存或明确放弃')
+          if (conflictGeneration === runtime.generation && await checkLatestPublication() !== 'updated') {
+            throw new PagePublicationSnapshotConflictError()
+          }
           await this.options.refreshRoutes()
           await runtime.reload()
           const reload: unknown = renderer.value === undefined ? undefined : Reflect.get(renderer.value, 'reload')
@@ -541,9 +634,13 @@ export class PageRuntimePool {
         })
       } }))
     return { runtime, view, route: snapshot, nodeId: String(route.meta['nodeId']), key,
-      ...(published ? {onApplicationNavigation(tree: RuntimeNavigation) {
-        if (tree.projectId === projectId && !matchesRegisteredNode(tree)) publishedBindingInvalidated = true
-      }} : {}),
+      ...(published && this.options.resolvePageNavigationReceipt ? {checkPublication} : {}),
+      ...(published ? {
+        isPublicationUnavailable: () => unavailableGeneration === runtime.generation,
+        onApplicationNavigation(tree: RuntimeNavigation) {
+          if (tree.projectId === projectId && !matchesRegisteredNode(tree)) publishedBindingInvalidated = true
+        },
+      } : {}),
       ...(checkPendingRoute && published ? {async recheckPrepared() {
         const rejection = await receipt?.recheck?.()
         if (rejection) throw new PageNavigationReceiptError(rejection)
@@ -593,8 +690,13 @@ export class PageRuntimePool {
     this.pageInstances.clear()
   }
 
-  /** 标记该页面的所有实例配置待刷新。 */
-  markPageConfigPending(pageId: string): void {
-    for (const entry of this.pageInstances.values()) if (entry.runtime.pageId === pageId) entry.runtime.markConfigPending()
+  /** 无来源保证的文件提示只能核验当前已打开的发布调用。 */
+  async checkPublishedPageConfiguration(route: RouteLocationNormalizedLoaded, pageId: string) {
+    if (route.meta['type'] !== 'config-page') return undefined
+    try {
+      const binding = this.resolveBinding(route)
+      if (binding.pageId !== pageId) return undefined
+      return await this.pageInstances.get(binding.key)?.checkPublication?.()
+    } catch {return undefined}
   }
 }

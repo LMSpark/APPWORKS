@@ -157,6 +157,8 @@ export type DataViewQuerySaveChange = Readonly<{
 }>
 /** 同场景视图的一次保存命令；同模型各视图的记录须不重叠，保留独立查询基线，不承诺事务。 */
 export type DataViewQuerySaveCommand = Readonly<{
+  /** Recheck the originating page before dispatch or an additional recovery read. */
+  assertDispatchCurrent?: () => void
   changes: readonly DataViewQuerySaveChange[]
 }>
 /** 模型保存回执；真实接受行、逐行更新字段和新上下文用于接纳结果并保留在途新编辑。 */

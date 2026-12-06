@@ -21,6 +21,35 @@ class DataSpaceSaveFixtureHttp extends HttpClientBase {
 }
 
 describe('original save recovery after post-dispatch invalidation', () => {
+  it.each(['late receipt', 'lost response'] as const)('settles the original guarded write separately from later requests when it has a %s', async mode => {
+    const http = new DataSpaceSaveFixtureHttp({retry: 0})
+    const api = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'scope', headers: {}})})
+    const identity = {scenarioId: 'SCENE', metaName: 'Items'}
+    http.response = {Code: 200, Result: {primaryKeyField: 'id', data: {Items: [{id: 1, value: 'Before',
+      lingma_sys_key: 'fixture-row', lingma_sys_params: {r: ['value'], e: ['value']}}], Count: 1}}}
+    const context = await api.query(identity)
+    http.response = {Code: 200, Result: {maplistedit: [{physical: [{id: 1, value: 'Saved'}]}]}}
+    let current = true
+    const command = {changes: [{identity, context, changes: {changed: [{id: 1, value: 'Saved'}]}}],
+      assertDispatchCurrent() {if (!current) throw Error('Original page call changed')}}
+    http.afterRequest = () => {
+      current = false
+      if (mode === 'lost response') throw Error('Original transport reply was lost')
+    }
+    const saving = api.save(command)
+    if (mode === 'late receipt') {
+      await expect(saving).resolves.toMatchObject([{changed: [{id: 1, value: 'Saved'}]}])
+      expect(api.hasUnconfirmedSave(context)).toBe(false)
+    } else {
+      await expect(saving).rejects.toBeInstanceOf(DataSpaceSaveUnconfirmedError)
+      expect(api.hasUnconfirmedSave(context)).toBe(true)
+      await expect(api.save(command)).rejects.toThrow('Original page call changed')
+      expect(api.hasUnconfirmedSave(context)).toBe(true)
+    }
+    expect(http.calls.map(config => config.url)).toEqual(['/api/DataOperation/GetData', '/api/DataOperation/BatchTableOperateRequestByCRUD'])
+  })
+
+
   it.each(['scope', 'abort', 'ordinary-read-error'] as const)('preserves both original models when the second added-row permission read encounters %s', async mode => {
     const controller = new AbortController()
     let scope = 'original', queries = 0, writes = 0
@@ -135,6 +164,22 @@ describe('SPARK same-scenario save request', () => {
     }
     return { http, request, change, changeScope: () => { token = 'other' } }
   }
+
+  it('checks the formal call after HTTP preparation and leaves a blocked write undispatched', async () => {
+    const {http, request, change} = fixture()
+    let current = true
+    http.interceptors.request.use({onRequest: async config => {
+      await Promise.resolve()
+      current = false
+      return config
+    }})
+    const outcome = request.save({changes: [change()], assertDispatchCurrent() {
+      if (!current) throw Error('Original page call changed')
+    }})
+    await expect(outcome).rejects.toThrow('Original page call changed')
+    await expect(outcome).rejects.not.toBeInstanceOf(DataSpaceSaveUnconfirmedError)
+    expect(http.calls).toEqual([])
+  })
 
   it('sends different models once with request-level app and scenario headers', async () => {
     const { http, request, change } = fixture()

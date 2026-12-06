@@ -49,6 +49,7 @@ type DataSpaceRuntimePreparedSaveChange = DataSpaceRuntimeSaveChange & Readonly<
   recovery: NonNullable<DataSpaceRuntimeSaveChange['recovery']>
 }>
 type DataSpaceRuntimeSaveCommand = Readonly<{
+  assertDispatchCurrent?: () => void
   changes: readonly DataSpaceRuntimeSaveChange[]
   signal?: AbortSignal
 }>
@@ -581,7 +582,7 @@ export class DataSpaceRuntimeApi {
 
   public async save(command: DataSpaceRuntimeSaveCommand): Promise<DataSpaceRuntimeSaveResult> {
     const scope = this.currentScope()
-    const signal = command.signal
+    const {signal, assertDispatchCurrent} = command
     signal?.throwIfAborted()
     const targets = command.changes.map(change => ({...change,
       identity: new DataSpaceQueryTable(change.identity).identity, changes: structuredClone(change.changes)}))
@@ -615,6 +616,7 @@ export class DataSpaceRuntimeApi {
       }))
       this.assertScope(scope)
       changes.forEach(change => this.assertContextOwner(scope, change))
+      assertDispatchCurrent?.()
       const pending = pendingFor()
       if (!pending) this.assertNoOtherPendingSave(scope, changes)
       this.invalidateQueryCache()
@@ -622,7 +624,10 @@ export class DataSpaceRuntimeApi {
       let responseAccepted = false
       try {
         if (pending !== undefined) {
-          try { receipts = await this.verifyUnconfirmedSave({changes: pending.captures, scope, keys}) }
+          try {
+            receipts = await this.verifyUnconfirmedSave({changes: pending.captures, scope, keys, assertDispatchCurrent})
+            assertDispatchCurrent?.()
+          }
           catch (cause) {
             throw new Error(`SPARK_SAVE_UNVERIFIABLE: 原提交精确回读未能确认: ${
               cause instanceof Error ? cause.message : String(cause)}`, {cause})
@@ -641,7 +646,8 @@ export class DataSpaceRuntimeApi {
           }
           return receipts
         }
-        receipts = await this.#saveRequest.save({ changes, config, ...(signal === undefined ? {} : { signal }) })
+        receipts = await this.#saveRequest.save({ changes, config, ...(signal === undefined ? {} : { signal }),
+          ...(assertDispatchCurrent === undefined ? {} : {assertDispatchCurrent}) })
         responseAccepted = true
         this.assertScope(scope)
         for (const [index, receipt] of receipts.entries()) {
@@ -652,7 +658,8 @@ export class DataSpaceRuntimeApi {
           if (origin) this.#queryOrigins.set(receipt.context, origin)
           if (receipt.added.length && receipt.context.hasPendingSavedRowPermissions) {
             try {
-              const context = await this.refreshSavedPermissions({context:receipt.context,identity:change.identity,scope,heldMutationKeys:new Set(keys),targetIds:receipt.added.map(row => receipt.context.rowKey(row))})
+              assertDispatchCurrent?.()
+              const context = await this.refreshSavedPermissions({context:receipt.context,identity:change.identity,scope,heldMutationKeys:new Set(keys),targetIds:receipt.added.map(row => receipt.context.rowKey(row)),assertQueryCurrent:assertDispatchCurrent})
               receipts[index] = {...receipt, context, added: receipt.added.map(row => context.rows.find(queried =>
                 Object.is(context.rowKey(queried), receipt.context.rowKey(row))) ?? row)}
             }
@@ -706,9 +713,10 @@ export class DataSpaceRuntimeApi {
     changes: readonly DataSpaceRuntimePreparedSaveChange[]
     scope: string
     keys: readonly string[]
+    assertDispatchCurrent?: (() => void) | undefined
   }>): Promise<DataSpaceRuntimeSaveResult> {
     const receipts: DataSpaceRuntimeSaveResult = []
-    const {changes, scope, keys} = parameters
+    const {changes, scope, keys, assertDispatchCurrent} = parameters
     for (const change of changes) {
       this.assertContextOwner(scope, change)
       const origin = this.#queryOrigins.get(change.context)
@@ -741,6 +749,7 @@ export class DataSpaceRuntimeApi {
           allPages: true, maxRows: identities.length + 1, singleFlight: false},
         ...(origin.accept === undefined ? {} : {accept: origin.accept}),
         ...(origin.definition === undefined ? {} : {definition: origin.definition}),
+        ...(assertDispatchCurrent === undefined ? {} : {assertQueryCurrent: assertDispatchCurrent}),
       }, new Set(keys))
       this.assertScope(scope)
       this.assertContextOwner(scope, change)
@@ -751,8 +760,8 @@ export class DataSpaceRuntimeApi {
     return receipts
   }
 
-    private async refreshSavedPermissions(parameters:Readonly<{context:DataSpaceQueryContext;identity:DataSpaceQueryIdentity;scope:string;heldMutationKeys?:ReadonlySet<string>|undefined;targetIds?:readonly unknown[]|undefined}>): Promise<DataSpaceQueryContext> {
- const {context,identity,scope,heldMutationKeys,targetIds}=parameters
+    private async refreshSavedPermissions(parameters:Readonly<{context:DataSpaceQueryContext;identity:DataSpaceQueryIdentity;scope:string;heldMutationKeys?:ReadonlySet<string>|undefined;targetIds?:readonly unknown[]|undefined;assertQueryCurrent?: (() => void) | undefined}>): Promise<DataSpaceQueryContext> {
+ const {context,identity,scope,heldMutationKeys,targetIds,assertQueryCurrent}=parameters
 
     this.assertContextOwner(scope, {identity, context, changes: {}})
     if (!context.hasPendingSavedRowPermissions) return context
@@ -771,6 +780,7 @@ export class DataSpaceRuntimeApi {
         pagination: 'paged', page: {index: 1, size: ids.length}, allPages: true, maxRows: ids.length + 1, singleFlight: false},
       ...(origin.accept === undefined ? {} : {accept: origin.accept}),
       ...(origin.definition === undefined ? {} : {definition: origin.definition}),
+      ...(assertQueryCurrent === undefined ? {} : {assertQueryCurrent}),
     }, heldMutationKeys)
     this.assertScope(scope); this.assertContextOwner(scope, {identity, context, changes: {}})
     if (queried.rows.some(row => !ids.some(id => Object.is(id, queried.rowKey(row))))) throw new Error('SPARK_SAVED_ROW_IDENTITY: 回读超出新增目标')

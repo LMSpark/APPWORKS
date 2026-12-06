@@ -18,7 +18,7 @@ import { readLowcodeApplicationById, readLowcodeNavigationRootId } from './lowco
 import { lowcodeApi, lowcodeBlueprintRecords } from '../lowcode-http'
 import { createPageToolFilesIo, toolFilePath } from '../page-delivery/file-transport'
 import { isRootBlueprintParent, sortBlueprintRecords } from '../project/blueprint-record-tree'
-import { readLowcodePageFiles } from '../page-delivery/runtime-read'
+import { capturePublicationManifestFile, readLowcodePageFiles } from '../page-delivery/runtime-read'
 import { readNavigationAuthorizationDataView } from '../resources/shared/navigation-authorization-resource'
 import type { LowcodeNavigationAuthorizationEvidence, LowcodeNavigationAuthorizationItem, LowcodeNavigationTargetKind } from '../resources/shared/navigation-authorization-wire'
 import { applicationDesignItems, lowcodeEnterpriseNavigation, withApplicationDesign } from './system-navigation'
@@ -232,7 +232,7 @@ export async function resolveLowcodePageNavigationReceipt(
     assertCurrent: execution.assertCurrent,
     reason: '导航发布四文件 proof 已确认',
     proof: {
-      publication: {publicationRef: versionId, manifest, assertCurrent: execution.assertCurrent},
+      publication: {publicationRef: versionId, manifest, manifestFile: capturePublicationManifestFile(versions), assertCurrent: execution.assertCurrent},
       files, recheck,
     },
   })

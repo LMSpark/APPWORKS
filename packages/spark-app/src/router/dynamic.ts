@@ -322,9 +322,12 @@ export class DynamicRouter {
     this.runtimePool.disposePageRuntimes()
   }
 
-  markPageConfigPending(pageId: string): void {
-    this.runtimePool.markPageConfigPending(pageId)
+  /** 只核对当前正式调用，返回当次发布提示的可证结果。 */
+  checkPublishedPageConfiguration(route: RouteLocationNormalizedLoaded, pageId: string) {
+    return this.isNavigationScopeCurrent(this.committedNavigationScope)
+      ? this.runtimePool.checkPublishedPageConfiguration(route, pageId) : Promise.resolve(undefined)
   }
+
 
   private normalizePath(path: string): string {
     const trimmed = path.trim()

@@ -1002,6 +1002,79 @@ describe('tool and shared scenario editing owners',()=>{
    return {assembled, sources}
   }
 
+  it('checks a stale working style before creating any publication snapshot', async () => {
+    configurePagedataAssembly()
+    const {page,state,save,wrapper} = await openPublication('[]')
+    try {
+      const style = await state.loadPageToolFileDataView({pageId:'orders-page',fileName:'style.css'})
+      const originalRead = httpGet.getMockImplementation()
+      if (!originalRead) throw Error('缺少原工作文件读取')
+      httpGet.mockImplementation(async (url: string) => url === 'designfile:homepage/orders-page/style.css'
+        ? {content:'.updated {color: red}'} : originalRead(url))
+      expect(style.currentRow?.['text']).toBe('')
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(state.statusMessages.value.map(message => message.text).join(' ')).toContain('交付保存失败'))
+      expect(designVersions.size).toBe(0)
+      expect(scenarioCreateCalls).toEqual([])
+      expect(save).not.toHaveBeenCalled()
+    } finally {wrapper.unmount()}
+  })
+
+  it.each(['before-snapshot','before-pointer'] as const)('checks the independent Plan generation %s', async stage => {
+    const {sources} = configurePublicationSources('Dataset Plan')
+    const newText = buildRuntimeDataSetPlanText({
+      scenarioId:'extra', space:{rowid:'extra', Name:'更新空间', Type:'数据源'},
+      models:[{rowid:'orders-model', Name:'Orders', Type:'数据库表', OutputType:'Table', IsBusiness:1, IsBusinessMain:1}],
+      fields:[{rowid:'orders-id', dataModelId:'orders-model', type:'dataModel', Name:'id', FieldType:'varchar', IsOutput:1, IsPKey:1}],
+      relations:[], scenarioConfig:{scenarioId:'extra',tables:{Orders:{
+        modelBinding:{modelId:'orders-model',modelName:'Orders'},views:{default:{pageSize:61}},
+      }}},
+    })
+    const {page,state,save,wrapper} = await openPublication('[]')
+    if (stage === 'before-snapshot') {
+      assemblePlan.mockImplementation(async ({scenarioId}: {scenarioId: string}) => {
+        sources.set('extra',newText)
+        return scenario(scenarioId)
+      })
+    } else beforePublicationVersionRead.mockImplementation(async name => {
+      if (name === 'rule.json') sources.set('extra',newText)
+    })
+    try {
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(state.statusMessages.value.map(message => message.text).join(' '))
+        .toContain('场景 extra 的 Dataset Plan 来源已变化'))
+      if (stage === 'before-snapshot') expect(designVersions.size).toBe(0)
+      else expect(designVersions.size).toBeGreaterThan(0)
+      expect(save).not.toHaveBeenCalled()
+      expect(savedVersions.has('orders-page-node')).toBe(false)
+    } finally {beforePublicationVersionRead.mockReset();wrapper.unmount()}
+  })
+
+  it('checks the second working scenario before creating any publication snapshot', async () => {
+    configurePagedataAssembly()
+    const {page,state,save,wrapper} = await openPublication('[]')
+    const originalRead = httpGet.getMockImplementation()
+    const originalAssembly = previewLoad.getMockImplementation()
+    if (!originalRead || !originalAssembly) throw Error('缺少场景读取')
+    let changed = false
+    previewLoad.mockImplementation(async (input: {scenarioId:string}) => {
+      const result = await originalAssembly(input)
+      if (input.scenarioId === 'extra') changed = true
+      return result
+    })
+    httpGet.mockImplementation(async (url:string) => changed && url === 'scenario:extra'
+      ? {content:fixtureText(61).replaceAll('"scene"', '"extra"')} : originalRead(url))
+    try {
+      page.actions.value.saveDelivery()
+      const status = () => state.statusMessages.value.map(message => message.text).join(' ')
+      await vi.waitFor(() => expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
+      expect(status()).toContain('场景 extra 的工作来源已变化')
+      expect(designVersions.size).toBe(0)
+      expect(scenarioCreateCalls).toEqual([])
+      expect(save).not.toHaveBeenCalled()
+    } finally {wrapper.unmount()}
+  })
+
   const materializeCascade = (options: Record<string, unknown>) => {
    const scenario=JSON.parse(fixtureText(20))
    scenario.viewCascades=[{kind:'query',cascadeId:'orders-parent',parentTable:'Orders',parentViewId:'detail',childTable:'Orders',childViewId:'default',

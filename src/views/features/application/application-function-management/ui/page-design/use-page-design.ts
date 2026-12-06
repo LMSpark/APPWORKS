@@ -524,6 +524,35 @@ export function usePageDesign(state: DevState) {
             ...(source && resourceTableNames.length ? {plan: parseRuntimeDataSetPlanFile(source.text, scenarioId)} : {})})
         }
       }
+      const verifyDatasetSources = async (): Promise<void> => {
+        await Promise.all(datasetSources.map(async source => {
+          if (!source) return
+          const text = await readRuntimeDataSetPlan({
+            scenarioId:source.scenarioId, dataSet:current.dataSet, assertCurrent:() => assertTarget(),
+          })
+          assertTarget()
+          if (text !== source.text) throw new Error(`场景 ${source.scenarioId} 的 Dataset Plan 来源已变化`)
+        }))
+      }
+      const verifyWorkingSources = async (): Promise<void> => {
+        await Promise.all([
+          ...DELIVERY_FILES.map(async fileName => {
+            const view = fileViews.get(fileName)
+            if (!view) throw new Error(`${fileName} 缺少本次交付的文件视图`)
+            const source = await view.previewSource()
+            assertTarget()
+            if (source.content !== texts.get(fileName)) throw new Error(`FILE_RESOURCE_SOURCE_CONFLICT: ${fileName} 的工作来源已变化`)
+          }),
+          ...scenarioSources.map(async source => {
+            const currentSource = await source.fileView.previewSource()
+            assertTarget()
+            if (currentSource.content !== source.text || String(currentSource.version) !== source.sourceRevision) {
+              throw new Error(`SCENARIO_VIEW_CONFLICT: 场景 ${source.scenarioId} 的工作来源已变化`)
+            }
+          }),
+          verifyDatasetSources(),
+        ])
+      }
       let validated = false
       // 原快照可以继续核验。新增写入要先用本次捕获的来源完成运行时绑定校验。
       async function validateNewPublication(): Promise<void> {
@@ -561,6 +590,9 @@ export function usePageDesign(state: DevState) {
         } finally {
           validationRuntime.dispose()
         }
+        assertCapturedFiles()
+        assertPlanViewDefaults()
+        await verifyWorkingSources()
         assertCapturedFiles()
         assertPlanViewDefaults()
         validated = true
@@ -653,6 +685,9 @@ export function usePageDesign(state: DevState) {
         return
       }
       await validateNewPublication()
+      await verifyDatasetSources()
+      assertCapturedFiles()
+      assertPlanViewDefaults()
       expectedVersionId = nextVersionId
       current.update('VersionId', expectedVersionId)
       state.notifyExternalDataViewChanged()

@@ -17,9 +17,18 @@ import {PageRuntime, ScenarioDefinitionResource, type ProjectWorkspace} from '@s
 import metadataConfig from '../../../config/pages/data-platform/data-space-design/pagedata.json'
 import appConfig from '../../../config/pages/application/project-blueprint/pagedata.json'
 
+const workingFileEvents = vi.hoisted((): {
+  subscriber?: (event: {pageId: string; file: string; timestamp: number}) => void
+} => ({}))
+
 vi.mock('@/services/sse-events', async importOriginal => ({
   ...await importOriginal<typeof import('@/services/sse-events')>(),
-  onPageConfigChange: () => () => {},
+  onPageConfigChange: (subscriber: NonNullable<typeof workingFileEvents.subscriber>) => {
+    workingFileEvents.subscriber = subscriber
+    return () => {
+      if (workingFileEvents.subscriber === subscriber) delete workingFileEvents.subscriber
+    }
+  },
 }))
 
 const { httpGet, httpPost, httpPut, httpRequestFull, httpClearCache, httpInterceptors, readModels, previewLoad, previewCalls, savedVersions,
@@ -2053,4 +2062,157 @@ describe('tool and shared scenario editing owners',()=>{
  it('loads only the requested tool file DataView from the formal ProjectToolFile mapping',async()=>{const state=createDevStateWithConfigPages();const fileView=await state.loadPageToolFileDataView({pageId:'orders-page',fileName:'script.js'});expect(Reflect.has(state.editor,'ensureActivePageFilesLoaded')).toBe(false);expect(appConfig.tables.ProjectToolFile.resourceType).toBe('file');expect(appConfig.tables.ProjectToolFile.resourceId).toBe('project:tool-file');expect(appConfig.tables.ProjectToolFile.columns.map(column=>column.name)).toEqual(['fileKey','pageId','fileName','versionId','text','localDirty']);expect(fileView.tableName).toBe('ProjectToolFile');expect(fileView.dataTable?.resourceId).toBe('project:tool-file');expect(fileView.viewId).toBe('page-orders-page-script.js');expect(fileView.currentRow).toMatchObject({pageId:'orders-page',fileName:'script.js'});expect(state.pageFileNames).toEqual(['rule.json','script.js','style.css'])})
  it('loads scene views through the scene gateway and undoes to a clean shared baseline',async()=>{let remote=fixtureText(20);httpGet.mockImplementation(async(url:string)=>({content:url.startsWith('scenario:')?remote:''}));httpPut.mockImplementation(async(_url:string,payload:{content:string})=>{remote=payload.content});const state=createDevStateWithConfigPages();state.project.replaceBlueprintChildren([sceneNode()]);await state.selectNode(sceneNode());await state.loadSelectedScenarioViews();expect(state.scenarioDefinitionDocument.value?.scenarioId).toBe('scene');await state.writeScenarioViewText(fixtureText(50));expect(state.pageDataDirty.value).toBe(true);expect(await state.scenarioDefinitionDocument.value?.undo()).toBe(true);state.scenarioDefinitionRevision.value++;expect(state.pageDataDirty.value).toBe(false);await state.writeScenarioViewText(fixtureText(70));await state.saveScenarioViewText();expect(JSON.parse(remote)).toEqual(JSON.parse(fixtureText(70)));expect(state.pageDataDirty.value).toBe(false);expect(state.project.readDirtyProjection().dirtyFiles).not.toContain('pagedata.json')})
  it('rejects model structure edits and preserves the last valid scene document',async()=>{httpGet.mockImplementation(async(url:string)=>({content:url.startsWith('scenario:')?fixtureText(20):''}));const state=createDevStateWithConfigPages();state.project.replaceBlueprintChildren([sceneNode()]);await state.selectNode(sceneNode());await state.loadSelectedScenarioViews();const previous=state.scenarioDefinitionDocument.value?.getText();await expect(state.writeScenarioViewText(JSON.stringify({scenarioId:'scene',tables:{Orders:{columns:[],views:{default:{}}}}}))).rejects.toThrow();expect(state.scenarioDefinitionDocument.value?.getText()).toBe(previous);expect(state.pageDataDirty.value).toBe(false)})
+})
+
+const toolId = 'orders-page'
+const scriptPath = `designfile:homepage/${toolId}/script.js`
+const original = '/* original working script */'
+const draft = '/* local draft */'
+const remote = '/* remote script */'
+
+async function openDesign() {
+  let script: string | Promise<string> = original
+  httpGet.mockImplementation(async (path: string) => ({content: path.startsWith('scenario:')
+    ? fixtureText(20) : path === scriptPath ? await script : path.endsWith('/rule.json') ? '[]' : ''}))
+  const state = createDevStateWithConfigPages([], '')
+  const node = sceneNode()
+  previewCalls.set(node.nodeId, {target: `cfg:${toolId}`, main: 'scene', publish: true})
+  state.project.replaceBlueprintChildren([node])
+  await state.selectNode(node)
+  await ensureDevStateActivePageLoaded(state)
+  const wrapper = mount(defineComponent({setup() {usePageDesign(state); return () => h('div')}}))
+  const tool = state.project.getActivePage()
+  if (!tool) throw new Error('缺少测试工具')
+  const view = await state.loadPageToolFileDataView({pageId: toolId, fileName: 'script.js'})
+  const status = () => state.statusMessages.value.map(item => item.text).join(' ')
+  httpGet.mockClear()
+  return {state, tool, view, wrapper, status, setScript: (text: string | Promise<string>) => {script = text}}
+}
+
+function hint(file: string, pageId = toolId): void {
+  if (!workingFileEvents.subscriber) throw new Error('测试文件提示未接入')
+  workingFileEvents.subscriber({pageId, file, timestamp: 1})
+}
+
+describe('page designer working file notices', () => {
+  beforeEach(() => {
+    isolateAppProjectWorkspaceForTest()
+    localStorage.clear()
+    sessionStorage.clear()
+    httpGet.mockReset()
+    httpPut.mockReset()
+    vi.spyOn(LowcodeDictionary, 'loadEditor').mockResolvedValue({dataSet: DataSet.fromJson({
+      scenarioId: LowcodeDictionary.editorScenarioId, tables: {_Base_DictType: {
+        modelBinding: {modelId: `${LowcodeDictionary.editorScenarioId}dictionary`, modelName: '_Base_DictType'},
+        columns: [{name: 'rowid', type: 'string', isPrimaryKey: true}, {name: 'Name', type: 'string'}], views: {default: {}},
+      }},
+    })})
+  })
+  afterEach(() => {previewCalls.clear(); vi.restoreAllMocks()})
+  it('does not invalidate the tool for another project path or an unrelated file', async () => {
+    const {state, status, tool, wrapper} = await openDesign()
+    try {
+      const revision = state.project.revision
+      hint(`another-application/${toolId}/script.js`)
+      hint(`homepage/${toolId}/1__script.js`)
+      hint('script.js', 'another-tool')
+      await flushPromises()
+      expect(httpGet).not.toHaveBeenCalled()
+      expect(state.project.revision).toBe(revision)
+      expect(tool.isLoaded).toBe(true)
+      expect(status()).not.toContain('远端正文')
+    } finally {wrapper.unmount()}
+  })
+
+  it('probes the original working file without invalidating a matching baseline', async () => {
+    const {state, status, tool, wrapper} = await openDesign()
+    try {
+      tool.setFileText('script.js', draft)
+      const revision = state.project.revision
+      hint('script.js')
+      await flushPromises()
+      expect(httpGet).toHaveBeenCalledExactlyOnceWith(scriptPath)
+      expect(state.project.revision).toBe(revision)
+      expect(tool.getFileText('script.js')).toBe(draft)
+      expect(status()).not.toContain('远端正文')
+      expect(httpPut).not.toHaveBeenCalled()
+    } finally {wrapper.unmount()}
+  })
+
+  it.each([false, true])('reports the changed working file without changing the loaded view (draft: %s)', async dirty => {
+    const {state, status, tool, view, wrapper, setScript} = await openDesign()
+    try {
+      if (dirty) tool.setFileText('script.js', draft)
+      setScript(remote)
+      hint(`homepage/${toolId}/script.js`)
+      await vi.waitFor(() => expect(status()).toContain('script.js 的远端正文已变化'))
+      expect(httpGet).toHaveBeenCalledExactlyOnceWith(scriptPath)
+      expect(tool.getFileText('script.js')).toBe(dirty ? draft : original)
+      expect(tool.isFileDirty('script.js')).toBe(dirty)
+      expect(view.currentRow?.['text']).toBe(original)
+      expect(state.pageToolFileDataViewState(toolId, 'script.js').view).toBe(view)
+      expect(httpPut).not.toHaveBeenCalled()
+      if (dirty) expect(status()).toContain('已保留本地草稿')
+      else {
+        await state.loadPageToolFileDataView({pageId: toolId, fileName: 'script.js', forceReload: true})
+        expect(tool.getFileText('script.js')).toBe(remote)
+      }
+    } finally {wrapper.unmount()}
+  })
+
+  it('leaves an ambiguous original write and its draft for explicit verification', async () => {
+    const {state, status, tool, view, wrapper, setScript} = await openDesign()
+    try {
+      tool.setFileText('script.js', draft)
+      httpPut.mockRejectedValueOnce(new Error('fixture lost write response'))
+      await expect(state.savePageToolFile({pageId: toolId, fileName: 'script.js'})).rejects.toThrow()
+      expect(view.hasUnconfirmedSave).toBe(true)
+      const journal = view.dataSet?.saveJournal
+      const pending = state.pageToolFileDataViewState(toolId, 'script.js')
+      expect(pending.view).toBe(view)
+      expect(() => view.captureReadResult()).not.toThrow()
+      expect((view.dirtyTracking.getOriginal(pending.id) ?? pending.row)['text']).toBe(original)
+      setScript(remote)
+      httpGet.mockClear()
+      hint('script.js')
+      await vi.waitFor(() => expect(status()).toContain('原提交仍待核验'))
+      expect(httpGet).toHaveBeenCalledExactlyOnceWith(scriptPath)
+      expect(httpPut).toHaveBeenCalledOnce()
+      expect(tool.getFileText('script.js')).toBe(draft)
+      expect(view.dataSet?.saveJournal).toEqual(journal)
+      expect(view.hasUnconfirmedSave).toBe(true)
+    } finally {wrapper.unmount()}
+  })
+
+  it('drops a delayed result when the design pane has been closed', async () => {
+    const {status, wrapper, setScript} = await openDesign()
+    let release = (text: string) => {void text}
+    setScript(new Promise<string>(resolve => {release = resolve}))
+    hint('script.js')
+    await vi.waitFor(() => expect(httpGet).toHaveBeenCalledExactlyOnceWith(scriptPath))
+    wrapper.unmount()
+    release(remote)
+    await flushPromises()
+    expect(status()).not.toContain('远端正文已变化')
+    expect(httpPut).not.toHaveBeenCalled()
+  })
+
+  it('ignores an older source read after a newer hint for the same working file', async () => {
+    const {status, wrapper, tool, setScript} = await openDesign()
+    let release = (text: string) => {void text}
+    try {
+      setScript(new Promise<string>(resolve => {release = resolve}))
+      hint('script.js')
+      await vi.waitFor(() => expect(httpGet).toHaveBeenCalledExactlyOnceWith(scriptPath))
+      setScript(original)
+      hint('script.js')
+      await vi.waitFor(() => expect(httpGet.mock.calls).toEqual([[scriptPath], [scriptPath]]))
+      await flushPromises()
+      release(remote)
+      await flushPromises()
+      expect(status()).not.toContain('远端正文已变化')
+      expect(tool.getFileText('script.js')).toBe(original)
+      expect(httpPut).not.toHaveBeenCalled()
+    } finally {release(remote); wrapper.unmount()}
+  })
 })

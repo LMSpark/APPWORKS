@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1736,
+  "scannedFileCount": 1737,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -22485,6 +22485,19 @@
         "symbols": [
           "DevPreviewRequest"
         ]
+      }
+    },
+    "src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts": {
+      "file": "files/src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts.json",
+      "module": {
+        "name": "app:views/features/application/application-function-management/ui/page-design/use-working-file-notices",
+        "sourcePath": "src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts",
+        "sourceFile": "src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts",
+        "packageName": "app",
+        "modulePath": "views/features/application/application-function-management/ui/page-design/use-working-file-notices",
+        "jsdoc": "@module app:views/features/application/application-function-management/ui/page-design/use-working-file-notices\n职责：按活动工作区核验工具文件提示，反馈工作文件基线变化。\n边界：只预览已经装配的原文件来源，不接纳远端正文、重绑视图或结算原提交。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
       }
     },
     "src/views/features/application/application-function-management/ui/page-design/useDevFileEditor.ts": {

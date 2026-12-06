@@ -1,5 +1,5 @@
 {
-  "gapCount": 11384,
+  "gapCount": 11389,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -114315,6 +114315,64 @@
       "declarationFile": "src/views/features/application/application-function-management/ui/page-design/use-page-design.ts",
       "declarationLine": 15,
       "sourceFile": "src/views/features/application/application-function-management/ui/page-design/use-page-design.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/application-function-management/ui/page-design/use-working-file-notices",
+      "moduleName": "app:views/features/application/application-function-management/ui/page-design/use-working-file-notices",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/application-function-management/ui/page-design/use-working-file-notices 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts"
+    },
+    {
+      "kind": "model",
+      "className": "WorkingFileScope",
+      "reason": "missing-jsdoc",
+      "chainBreak": "WorkingFileScope 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts",
+      "declarationLine": 9,
+      "sourceFile": "src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "WorkingFileScope",
+      "memberName": "projectId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "WorkingFileScope.projectId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts",
+      "declarationLine": 10,
+      "sourceFile": "src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "WorkingFileScope",
+      "memberName": "pageId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "WorkingFileScope.pageId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts",
+      "declarationLine": 11,
+      "sourceFile": "src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "WorkingFileScope",
+      "memberName": "owner",
+      "reason": "missing-jsdoc",
+      "chainBreak": "WorkingFileScope.owner 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts",
+      "declarationLine": 12,
+      "sourceFile": "src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts",
       "declarationKind": "interface"
     },
     {

@@ -13,7 +13,6 @@ import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { validatePageScriptSyntax } from '@spark-appworks/spark-component'
 import { toErrorMessage } from '@spark-appworks/spark-utils'
 import { buildConfigPageNavigationPath, readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
-import { onPageConfigChange } from '@/services/sse-events'
 import { reloadAndSyncNavigation } from '@/platform-adapters/project/project-shell'
 import {
   createPageToolPublicationManifest,
@@ -28,6 +27,7 @@ import { assembleLowcodeRuntimeDataSetPlan, assembleLowcodeRuntimeScenario } fro
 import {readRuntimeDataSetPlan,runtimePlanResourceTableNames} from '@/platform-adapters/data-space/runtime-data-set-plan-file'
 import type { DevState } from '../blueprint-state/useDevState'
 import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-file-identity'
+import { useWorkingFileNotices } from './use-working-file-notices'
 
 const PAGE_DESIGN_PROMPT_ROW = 'page-design-prompt'
 const DELIVERY_FILES = ProjectModel.PAGE_TOOL_FILE_NAMES
@@ -64,8 +64,6 @@ export function usePageDesign(state: DevState) {
   }
   /** 预览中的业务修改或工具/场景写入待核验：页面离开与节点切换都须先处理。 */
   const hasPendingWork = (): boolean => state.hasPendingBlueprintWrite() || hasPendingPreview()
-  const isPageFileName = (value: string): value is ProjectModel.PageToolFileName =>
-    state.pageFileNames.some((name) => name === value)
 
   const previewRequest = shallowRef<DevPreviewRequest>()
   let previewSequence = 0
@@ -169,11 +167,7 @@ export function usePageDesign(state: DevState) {
   }
   function notifyPageDesignPromptChanged(): void { pageDesignPromptRevision.value++ }
 
-  const stopPageConfigChange = onPageConfigChange((event) => {
-    if (event.pageId !== state.activePageId.value) return
-    state.editor.notifyPageFileChanged(event.pageId, isPageFileName(event.file) ? event.file : '__bulk')
-  })
-  onScopeDispose(stopPageConfigChange)
+  useWorkingFileNotices(state, actionScope)
 
   const currentNavigationTarget = computed(() => {
     void state.externalDataViewRevision.value

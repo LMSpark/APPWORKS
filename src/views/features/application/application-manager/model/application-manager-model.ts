@@ -6,12 +6,15 @@
  */
 import {buildDataViewKey, resolveDataViewKey, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
+import {isRecord} from '@spark-appworks/spark-utils'
+import {STOPPED_APPLICATION_STATUS} from '@/platform-adapters/application-access/lowcode-application-catalog'
+import {ApplicationDeletion, isOriginalStagedDelete, type StagedApplicationDelete} from './application-delete-settlement'
 
 export const APPLICATION_MANAGER_SCENARIO = '0C70F74793F9E858B71E0DBDEC784D57'
 export const DATABASE_RELATIONS_SCENARIO = '93DF05182084B1F0E8DA7283E83BBE0C'
 export const PERSON_SCENARIO = 'FB291E325272007AEED8921C28B93CFD'
 /** 参考页只允许删除“停用”状态（AppType=6）的应用。 */
-export const APPLICATION_DELETABLE_STATUS = '6'
+export const APPLICATION_DELETABLE_STATUS = STOPPED_APPLICATION_STATUS
 const MAIN = 'Base_AppSystemList', RELATION = 'Base_AppAndSource_Relation', OWNER = 'Base_MainBody_RoleUser', NAVIGATION = 'Base_NavigationInfo'
 const FLAGS = ['IsProjectRelation', 'isSass', 'isWeChat'] as const
 
@@ -118,7 +121,15 @@ export function readApplicationId(row: Readonly<DataRow> | null | undefined, vie
   return readText(row, 'rowid')
 }
 
-type ApplicationManagerRecordState = Readonly<{dataSet: DataSet; appId: string; created: boolean; ownerId?: string | number}>
+type ApplicationDefaultReferenceCheck = (appId: string) => Promise<void>
+
+type ApplicationManagerRecordState = Readonly<{
+  dataSet: DataSet
+  appId: string
+  created: boolean
+  ownerId?: string | number
+  checkDefaultReference?: ApplicationDefaultReferenceCheck
+}>
 
 /**
  * 一次新增或编辑弹窗的记录编排；值都写在原视图（主表编辑覆盖、依附视图待新增行），本对象只记行身份。
@@ -130,6 +141,7 @@ export class ApplicationManagerRecord {
   readonly appId: string
   readonly created: boolean
   readonly ownerId: string | number | undefined
+  private readonly checkDefaultReference: ApplicationDefaultReferenceCheck | undefined
   private relationId: string | number | undefined
   private rootAdded = false
   private mainConfirmed = false
@@ -141,6 +153,7 @@ export class ApplicationManagerRecord {
     this.appId = state.appId
     this.created = state.created
     this.ownerId = state.ownerId
+    this.checkDefaultReference = state.checkDefaultReference
   }
 
   get main(): DataView { return requireView(this.dataSet, MAIN, 'form') }
@@ -178,7 +191,7 @@ export class ApplicationManagerRecord {
     }
   }
 
-  static async openEdit(dataSet: DataSet, appId: string): Promise<ApplicationManagerRecord> {
+  static async openEdit(dataSet: DataSet, appId: string, checkDefaultReference: ApplicationDefaultReferenceCheck): Promise<ApplicationManagerRecord> {
     const main = requireView(dataSet, MAIN, 'form'), relation = requireView(dataSet, RELATION), owner = requireView(dataSet, OWNER)
     assertIdle([main, relation, owner])
     await Promise.all([loadFor(main, appId), loadFor(relation, appId), loadFor(owner, appId)])
@@ -189,7 +202,7 @@ export class ApplicationManagerRecord {
     let ownerId = existing ? owner.getPkKey(existing) : undefined
     if (ownerId === undefined && owner.addActionState() === 'enabled') ownerId = rowId(owner, await owner.addRow({sysId: appId}))
     if (ownerId !== undefined) owner.setCurrentRowById(ownerId)
-    return new ApplicationManagerRecord({dataSet, appId, created: false, ...(ownerId === undefined ? {} : {ownerId})})
+    return new ApplicationManagerRecord({dataSet, appId, created: false, checkDefaultReference, ...(ownerId === undefined ? {} : {ownerId})})
   }
 
   /** 默认数据库关联的当前（编辑覆盖）行；编辑时只读展示原关联。 */
@@ -280,6 +293,29 @@ export class ApplicationManagerRecord {
     }
   }
 
+  private needsDefaultExitCheck(): boolean {
+    if (this.created || readText(this.main.getEditingRow(this.appId), 'AppType') !== STOPPED_APPLICATION_STATUS) return false
+    const main = this.main
+    const baseline = main.dirtyTracking.getOriginal(this.appId) ?? main.rows.find(row => main.getPkKey(row) === this.appId)
+    return readText(baseline, 'AppType') !== STOPPED_APPLICATION_STATUS
+  }
+
+  private async verifyPlannedStop(): Promise<(() => void) | undefined> {
+    if (!this.needsDefaultExitCheck()) return undefined
+    const main = this.main, row = main.rows.find(item => main.getPkKey(item) === this.appId)
+    if (!row || !this.checkDefaultReference || main.fieldAccess(row, 'AppType').read !== 'visible') {
+      throw Error('无法确认原应用状态或本企业默认项目')
+    }
+    const assertOriginal = main.captureReadRow(row, ['rowid'])
+    await this.checkDefaultReference(this.appId)
+    return () => {
+      assertOriginal()
+      if (!this.needsDefaultExitCheck() || main.fieldAccess(row, 'AppType').read !== 'visible') {
+        throw Error('待提交的停用状态已变化，请重新保存')
+      }
+    }
+  }
+
   async save(): Promise<ApplicationManagerSaveOutcome> {
     if (this.needsAddressReadback) return this.verifyConfirmedAddress()
     const pending = this.saveViews.filter(view => view.hasUnconfirmedSave)
@@ -319,6 +355,9 @@ export class ApplicationManagerRecord {
     const mainTarget = {tableName: main.tableName, viewId: main.viewId, ids: [this.appId]}
     try {
       if (!this.created) {
+        const assertStop = await this.verifyPlannedStop()
+        if (assertStop) assertStop()
+        else if (this.needsDefaultExitCheck()) throw Error('待提交的停用状态已变化，请重新保存')
         const expectedAddress = main.getEditingPatch(this.appId)?.['WebUrl']
         const save = this.dataSet.saveChangesInPhases([{views: [mainTarget, ...ownerTarget]}])
         const batchId = this.dataSet.saveJournal.batchId
@@ -380,33 +419,133 @@ export class ApplicationManagerRecord {
 
 /**
  * 删除停用应用：项目蓝图下仍有节点则拒绝；先删负责人关系、全部数据库关联和导航根，再删主表。
- * 返回提示文本；分阶段非事务，第一阶段完成后主表失败会如实说明。
+ * 返回原批次，供同一实例独立核验与回读；分阶段提交不提供事务。
  */
-export async function deleteApplication(dataSet: DataSet, row: Readonly<DataRow>): Promise<string> {
+export async function deleteApplication(dataSet: DataSet, row: Readonly<DataRow>, options: Readonly<{
+  assertCallerCurrent: () => void; checkDefaultReference: ApplicationDefaultReferenceCheck
+}>): Promise<ApplicationDeletion> {
   const list = requireView(dataSet, MAIN), appId = readApplicationId(row, list)
   if (!appId) throw new Error('应用系统缺少可读的身份')
   if (readText(row, 'AppType') !== APPLICATION_DELETABLE_STATUS) throw new Error('仅“停用”状态的应用系统可删除')
   if (list.deleteActionState(row) !== 'enabled') throw new Error('当前无删除该应用系统的权限')
+  const assertOriginal = list.captureReadRow(row, ['rowid', 'AppType']), login = lowcodeApi.session.get()
+  const assertOwner = () => {
+    if (!login || lowcodeApi.session.get() !== login) throw new Error('当前登录会话已变化，请重新选择应用')
+  }
+  const assertCurrent = () => {
+    assertOwner()
+    options.assertCallerCurrent()
+    assertOriginal()
+  }
   const main = requireView(dataSet, MAIN, 'form'), children = requireView(dataSet, NAVIGATION, 'children')
   const cleanup = requireView(dataSet, RELATION, 'cleanup'), owner = requireView(dataSet, OWNER), root = requireView(dataSet, NAVIGATION)
-  assertIdle([main, cleanup, owner, root])
-  await Promise.all([loadFor(main, appId), loadFor(children, appId), loadFor(cleanup, appId), loadFor(owner, appId), loadFor(root, appId)])
-  const target = main.rows.find(item => String(main.getPkKey(item)) === appId)
-  if (!target || readText(target, 'AppType') !== APPLICATION_DELETABLE_STATUS || main.deleteActionState(target) !== 'enabled') {
+  const writeViews = [main, cleanup, owner, root]
+  assertCurrent()
+  assertDeleteViewsIdle(writeViews)
+  const proofs = await Promise.all([...writeViews, children].map(view => readApplicationDeleteView(view, appId)))
+  const assertReadSet = () => {
+    assertCurrent()
+    for (const proof of proofs) proof()
+  }
+  assertReadSet()
+  assertDeleteViewsIdle(writeViews)
+  if (children.rows.length > 0 || children.total > 0) throw new Error('该应用的项目蓝图下仍有节点，不能删除')
+  assertDeleteCount(children, '项目蓝图子节点')
+  const [target] = main.rows
+  assertDeleteCount(main, '应用主记录')
+  if (main.rows.length !== 1 || !target || readApplicationId(target, main) !== appId
+    || main.fieldAccess(target, 'AppType').read !== 'visible' || readText(target, 'AppType') !== APPLICATION_DELETABLE_STATUS) {
     throw new Error('应用系统状态已变化或不可删除，请刷新列表')
   }
-  if (children.rows.length > 0 || children.total > 0) throw new Error('该应用的项目蓝图下仍有节点，不能删除')
-  const companions = [owner, cleanup, root].map(view => ({view, ids: view.rows.map(item => rowId(view, item))}))
-  for (const {view} of companions) if (view.rows.some(item => view.deleteActionState(item) !== 'enabled')) throw new Error(`当前无删除 ${view.tableName} 关联记录的权限`)
-  for (const {view, ids} of companions) for (const id of ids) await view.removeRow(id)
-  await main.removeRow(appId)
-  const firstPhase = companions.filter(item => item.ids.length > 0).map(({view, ids}) => ({tableName: view.tableName, viewId: view.viewId, ids}))
-  const mainPhase = {views: [{tableName: main.tableName, viewId: main.viewId, ids: [appId]}]}
-  const result = await dataSet.saveChangesInPhases(firstPhase.length ? [{views: firstPhase}, mainPhase] : [mainPhase])
-  if (result.success) return '删除成功'
-  const reason = result.results.at(-1)?.error?.message ?? '结果未确认，请刷新核验'
-  for (const view of [main, ...companions.map(item => item.view)]) {
-    if (!view.hasUnconfirmedSave && view.dirtyTracking.hasPendingChanges()) view.discardPendingChanges()
+  if (root.rows.length > 1 || owner.rows.length > 1) throw new Error('应用导航根或负责人关系不唯一，请核对后再删除')
+  const companions = [owner, cleanup, root].map(view => prepareApplicationDeleteRows(view, appId))
+  const primary = prepareApplicationDeleteRows(main, appId)
+  const targets = [...companions, primary].filter(item => item.rows.length > 0).map(({view, rows}) => ({
+    view, ids: rows.map(item => item.id), context: JSON.stringify(view.queryContext), scope: JSON.stringify(view.scopeFilter),
+  }))
+  const selectors = targets.map(({view, ids}) => ({tableName: view.tableName, viewId: view.viewId, ids}))
+  const phases = [...(selectors.length > 1 ? [{views: selectors.slice(0, -1)}] : []), {views: selectors.slice(-1)}]
+  await options.checkDefaultReference(appId)
+  assertReadSet()
+  assertDeleteViewsIdle(writeViews)
+  const staged: StagedApplicationDelete[] = []
+  try {
+    for (const {view, rows} of [...companions, primary]) for (const item of rows) {
+      assertReadSet()
+      item.assertOriginal()
+      if (view.deleteActionState(item.row) !== 'enabled' || view.commitMode !== 'staged') throw new Error('原记录的删除许可或暂存方式已变化')
+      const removal = view.removeRow(item.id)
+      const snapshot = view.dirtyTracking.getPendingDeleteSnapshot(item.id)
+      if (snapshot) staged.push({view, id: item.id, snapshot})
+      if (await removal !== true || !snapshot) throw new Error('应用原记录未进入当前删除批次')
+    }
+    assertReadSet()
+    if (staged.some(item => !isOriginalStagedDelete(item))) throw new Error('原删除草稿已变化，请刷新后重新办理')
+    const {batchId} = dataSet.prepareSaveJournalPhases(phases)
+    if (!batchId) throw new Error('原应用删除缺少正式批次')
+    const [settlement] = await Promise.allSettled([dataSet.saveChangesInPhases(phases)])
+    const reason = settlement.status === 'rejected' ? failure(settlement.reason)
+      : settlement.value.results.at(-1)?.error?.message ?? dataSet.saveJournal.originalError?.message ?? ''
+    return new ApplicationDeletion({dataSet, batchId, appId, main, targets, staged, assertOwner, reason})
+  } catch (cause) {
+    for (const item of staged) if (isOriginalStagedDelete(item) && !item.view.hasUnconfirmedSave) item.view.discardPendingChanges([item.id])
+    throw cause
   }
-  throw new Error(firstPhase.length && result.completedPhases >= 1 ? `关联记录已删除，应用主记录删除未完成：${reason}` : `删除未完成，应用仍保留：${reason}`)
+}
+
+/** 删除不能替别人撤销同一实例尚在办理的编辑或核验。 */
+function assertDeleteViewsIdle(views: readonly DataView[]): void {
+  if (views.some(view => view.mutating || view.hasUnconfirmedSave || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())) {
+    throw new Error('存在其他待处理修改或原保存待核验，请先完成原办理')
+  }
+  if (views.some(view => view.commitMode !== 'staged')) throw new Error('应用删除需要正式暂存视图')
+}
+
+async function readApplicationDeleteView(view: DataView, appId: string): Promise<() => void> {
+  view.queryContext = {...view.queryContext, appId}
+  const result = await view.requestRefresh({defer: false})
+  if (!result.success || result.refreshStatus !== 'read') throw view.loadingError ?? new Error(`${view.tableName} 正式删除检查读取未完成`)
+  return view.captureReadResult()
+}
+
+function assertDeleteCount(view: DataView, label: string): void {
+  if (view.countReported !== true || view.total !== view.rows.length || view.nextPageAvailable === true) {
+    throw new Error(`未能确认${label}已读全`)
+  }
+}
+
+/** 只核正式范围中的等值条件，负责人类型等常量从本次 DataView 场景取得。 */
+function prepareApplicationDeleteRows(view: DataView, appId: string) {
+  assertDeleteCount(view, `${view.tableName} 关联记录`)
+  const scope = view.scopeFilter
+  if (!scope || ('logic' in scope && scope.logic !== 'and')) throw new Error('应用删除视图缺少正式作用范围')
+  const conditions = 'logic' in scope ? scope.filters : [scope]
+  const expected = new Map<string, string>()
+  let hasApplicationKey = false
+  for (const condition of conditions) {
+    if ('logic' in condition || condition.operator !== 'eq') throw new Error('应用删除视图的正式范围无效')
+    const value = condition.value
+    if (isRecord(value) && value['Type'] === 'GetInputParam' && value['ParamName'] === 'appId') {
+      expected.set(condition.field, appId)
+      hasApplicationKey = true
+    } else if (typeof value === 'string' || typeof value === 'number') expected.set(condition.field, String(value))
+    else throw new Error('应用删除视图包含无法核对的正式范围')
+  }
+  if (!hasApplicationKey) throw new Error('应用删除视图缺少原应用键范围')
+  const additionalFields = view.tableName === MAIN ? ['AppType'] : view.tableName === OWNER ? ['sysId'] : []
+  const fields = [...new Set([view.primaryKey, ...expected.keys(), ...additionalFields])]
+  const unique = new Set<string>()
+  const rows = view.rows.map(row => {
+    const id = view.getPkKey(row)
+    if (id === undefined || id === '' || unique.has(String(id)) || [...expected].some(([field, value]) => readText(row, field) !== value)) {
+      throw new Error('关联记录与原应用查询范围不一致')
+    }
+    const assertOriginal = view.captureReadRow(row, fields)
+    const ownerApplication = view.tableName === OWNER ? readText(row, 'sysId') : ''
+    if (ownerApplication && ownerApplication !== appId) throw new Error('负责人关系与原应用查询范围不一致')
+    if (view.deleteActionState(row) !== 'enabled') throw new Error(`当前无删除 ${view.tableName} 记录的权限`)
+    unique.add(String(id))
+    return {id, row, assertOriginal}
+  })
+  return {view, rows}
 }

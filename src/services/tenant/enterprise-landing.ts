@@ -114,6 +114,18 @@ export class EnterpriseDefaultApplication {
     if (this.view.hasEditingChanges() || this.recoveryAction) throw Error('上一次企业配置尚未保存或确认')
   }
 
+  /** 停用或删除前按本企业原键重新读取，保留原配置和未结算操作。 */
+  async assertNotReferenced(applicationId: string): Promise<void> {
+    const assertAvailable = () => {
+      this.assertCurrent()
+      if (this.saving || this.recoveryAction || this.view.hasEditingChanges() || this.view.dirtyTracking.hasPendingChanges(this.recordId)) throw Error('上一次企业默认项目配置尚未确认')
+    }
+    assertAvailable()
+    const current = await this.refreshApplicationId()
+    assertAvailable()
+    if (current === applicationId) throw Error('该应用仍是本企业默认项目，请先清除或改设企业默认项目')
+  }
+
   /** 按办理时所见旧值重新读取同一企业，并在新快照上只编辑默认项目成员。 */
   async save(applicationId: string | null, expectedApplicationId = this.applicationId): Promise<void> {
     if (this.saving) throw new Error('本企业默认项目正在保存')

@@ -5,6 +5,7 @@ import {defineComponent, h} from 'vue'
 import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import ElementPlus, {ElMessage} from 'element-plus'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
+import {isRecord} from '@spark-appworks/spark-utils'
 import {SystemPageIdentityPool} from '../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
 import {PAGE_SERVICE, RendererButton, RendererTable, Spark, registerAllRenderers, useSparkComponent, type PageServiceCapability} from '@spark-appworks/spark-component'
 import {getVuePageEntry} from '@/registries/vue-page-registry'
@@ -43,6 +44,7 @@ vi.mock('@/services/tenant/enterprise-landing', () => ({EnterpriseDefaultApplica
   get blocksDeparture() {return defaultApp.recovery === 'receipt'},
   save: (id: string | null, expected?: string) => defaultApp.save(id, expected),
   verifyOriginalSave: () => defaultApp.verify(),
+  assertNotReferenced: (id: string) => defaultApp.checkExit(id),
   destroy: () => { defaultApp.destroyed++ },
 })}}))
 
@@ -79,6 +81,7 @@ beforeEach(() => {
   Object.assign(defaultApp, {id: '', writable: true, destroyed: 0, recovery: null})
   defaultApp.save.mockClear()
   defaultApp.verify.mockClear()
+  defaultApp.checkExit.mockClear()
   confirmBox.mockReset().mockResolvedValue('confirm')
   pageMocks.submitDocument.mockReset()
   pageUi.showMessage.mockClear()
@@ -652,6 +655,60 @@ describe('application manager restored with standard components and formal DataV
     expect(http.records['Base_AppSystemList']?.some(row => row['rowid'] === 'APP-6')).toBe(false)
     expect(http.records['Base_NavigationInfo']?.some(row => row['rowid'] === 'APP-6')).toBe(false)
     expect(http.records['Base_AppAndSource_Relation']?.some(row => row['sysid'] === 'APP-6')).toBe(false)
+    expect(pageUi.showMessage).toHaveBeenCalledWith('原应用删除已确认并回读', 'success')
+  })
+
+  it('preserves the original application and its companions if the enterprise default changes during deletion checks', async () => {
+    const {wrapper, dataSet} = await open()
+    http.beforeDefinitionRead = async table => {
+      if (table === 'Base_NavigationInfo') defaultApp.id = 'APP-6'
+    }
+    rowButtonFor(wrapper, 'fixture record 6', '删除').click()
+    await settle()
+    expect(defaultApp.checkExit).toHaveBeenCalledExactlyOnceWith('APP-6')
+    expect(wrapper.text()).toContain('请先清除或改设企业默认项目')
+    expect(wrapper.text()).toContain('APP-6')
+    expect(http.saves).toHaveLength(0)
+    expect(dataSet().saveJournal.batchId).toBeNull()
+    expect(http.records['Base_NavigationInfo']?.some(row => row['SysId'] === 'APP-6')).toBe(true)
+  })
+
+  it('does not delete dependencies if the current enterprise default cannot be checked', async () => {
+    const {wrapper, dataSet} = await open()
+    defaultApp.checkExit.mockRejectedValueOnce(Error('无法读取本企业默认项目'))
+    rowButtonFor(wrapper, 'fixture record 6', '删除').click()
+    await settle()
+    expect(wrapper.text()).toContain('无法读取本企业默认项目')
+    expect(http.saves).toHaveLength(0)
+    expect(dataSet().saveJournal.batchId).toBeNull()
+  })
+
+  it('blocks a new stopped status for the default application and preserves its edit draft', async () => {
+    defaultApp.id = 'APP-1'
+    const {wrapper, view} = await open()
+    rowButtonFor(wrapper, 'needle description', '编辑').click()
+    await settle()
+    const form = view('Base_AppSystemList', 'form')
+    form.updateEditingValue('APP-1', 'AppType', '6')
+    await click('保存')
+    expect(defaultApp.checkExit).toHaveBeenCalledExactlyOnceWith('APP-1')
+    expect(bodyText()).toContain('请先清除或改设企业默认项目')
+    expect(form.getEditingRow('APP-1')?.['AppType']).toBe('6')
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('still saves other fields of an already stopped application with a legacy default reference', async () => {
+    defaultApp.id = 'APP-1'
+    const prior = http.records['Base_AppSystemList']?.find(row => row['rowid'] === 'APP-1')
+    if (!prior) throw Error('missing original application record')
+    prior['AppType'] = '6'
+    const {wrapper, view} = await open()
+    rowButtonFor(wrapper, 'needle description', '编辑').click()
+    await settle()
+    view('Base_AppSystemList', 'form').updateEditingValue('APP-1', 'AppDesc', '更正应用简称')
+    await click('保存')
+    expect(defaultApp.checkExit).not.toHaveBeenCalled()
+    expect(http.saves.filter(item => item.table === 'Base_AppSystemList')[0]?.changed).toEqual([{rowid: 'APP-1', AppDesc: '更正应用简称'}])
   })
 
   it('refuses to delete an application whose blueprint still has navigation children', async () => {
@@ -660,6 +717,149 @@ describe('application manager restored with standard components and formal DataV
     rowButtonFor(wrapper, 'fixture record 12', '删除').click(); await settle()
     expect(bodyText()).toContain('该应用的项目蓝图下仍有节点，不能删除')
     expect(http.saves).toHaveLength(0)
+  })
+
+  it('rejects the confirmed deletion when a later list read contains the same application key', async () => {
+    const {wrapper, view} = await open()
+    let confirm = () => {}
+    confirmBox.mockImplementationOnce(() => new Promise(resolve => {confirm = () => resolve('confirm')}))
+    rowButtonFor(wrapper, 'fixture record 6', '删除').click()
+    await vi.waitFor(() => expect(confirmBox).toHaveBeenCalledTimes(1))
+    await view('Base_AppSystemList').refresh()
+    confirm()
+    await settle()
+    expect(bodyText()).toContain('原应用列表已变化')
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('does not treat a child query with no reported count as an empty blueprint', async () => {
+    const {wrapper} = await open()
+    http.amendReadResult = (table, result) => {
+      if (table === 'Base_NavigationInfo' && Array.isArray(result['Items']) && result['Items'].length === 0) delete result['Count']
+    }
+    rowButtonFor(wrapper, 'fixture record 6', '删除').click(); await settle()
+    expect(bodyText()).toContain('数据资源分页缺少后端总数')
+    expect(http.saves).toHaveLength(0)
+    expect(http.records['Base_NavigationInfo']?.some(row => row['rowid'] === 'APP-6')).toBe(true)
+  })
+
+  it('does not delete rows returned under the wrong application relationship', async () => {
+    const {wrapper} = await open()
+    http.amendReadResult = (table, result) => {
+      if (table === 'Base_AppAndSource_Relation' && Array.isArray(result['Items'])) {
+        result['Items'] = result['Items'].map((row: unknown) => isRecord(row) ? {...row, sysid: 'APP-12'} : row)
+      }
+    }
+    rowButtonFor(wrapper, 'fixture record 6', '删除').click(); await settle()
+    expect(bodyText()).toContain('关联记录与原应用查询范围不一致')
+    expect(http.saves).toHaveLength(0)
+    expect(http.records['Base_AppAndSource_Relation']?.some(row => row['rowid'] === 'RELATION-6')).toBe(true)
+  })
+
+  it('preserves an earlier form draft when deletion is requested from the application list', async () => {
+    const {wrapper, view} = await open()
+    const form = view('Base_AppSystemList', 'form')
+    form.queryContext = {appId: 'APP-1'}
+    await form.refresh()
+    form.updateEditingValue('APP-1', 'AppDesc', '另一次办理的草稿')
+    rowButtonFor(wrapper, 'fixture record 6', '删除').click(); await settle()
+    expect(bodyText()).toContain('存在其他待处理修改')
+    expect(form.getEditingPatch('APP-1')?.['AppDesc']).toBe('另一次办理的草稿')
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('does not prepare the deletion of ambiguous navigation roots', async () => {
+    const {wrapper} = await open()
+    http.records['Base_NavigationInfo']?.push({rowid: 'OTHER-ROOT-6', SysId: 'APP-6', prowid: '000000'})
+    rowButtonFor(wrapper, 'fixture record 6', '删除').click(); await settle()
+    expect(bodyText()).toContain('应用导航根或负责人关系不唯一')
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('does not conclude that the application was deleted when the original companion receipt is lost', async () => {
+    const {wrapper, router, dataSet} = await open()
+    http.failAfterWrite = true
+    rowButtonFor(wrapper, 'fixture record 6', '删除').click(); await settle()
+    expect(bodyText()).toContain('结果未知')
+    expect(http.saves.map(item => item.table)).toEqual(['Base_AppAndSource_Relation', 'Base_NavigationInfo'])
+    expect(http.records['Base_AppSystemList']?.some(row => row['rowid'] === 'APP-6')).toBe(true)
+    const original = dataSet().saveJournal.batchId, route = router.currentRoute.value.fullPath
+    await router.push('/apps/OTHER/unrelated')
+    expect(router.currentRoute.value.fullPath).toBe(route)
+    await click('核验原应用删除')
+    await vi.waitFor(() => expect(bodyText()).toContain('主记录尚未提交'))
+    expect(dataSet().saveJournal.batchId).toBe(original)
+    expect(http.saves).toHaveLength(2)
+    await click('结束原删除办理')
+    await vi.waitFor(() => expect(buttons('结束原删除办理')).toHaveLength(0))
+    expect(dataSet().saveJournal.batchId).toBeNull()
+    expect(http.records['Base_AppSystemList']?.some(row => row['rowid'] === 'APP-6')).toBe(true)
+    expect(http.saves).toHaveLength(2)
+  })
+
+  it('retries a confirmed application deletion by using only the original keys for readback', async () => {
+    const root = http.records['Base_NavigationInfo']?.find(row => row['SysId'] === 'APP-6')
+    if (!root) throw Error('缺少原导航根')
+    root['rowid'] = 'ROOT-6'
+    const {wrapper} = await open()
+    let attemptedReadback = false
+    http.beforeDefinitionRead = async table => {
+      if (!attemptedReadback && table === 'Base_AppSystemList' && http.saves.some(save => save.table === table)) {
+        attemptedReadback = true
+        http.failNextTable = table
+      }
+    }
+    rowButtonFor(wrapper, 'fixture record 6', '删除').click(); await settle()
+    await vi.waitFor(() => expect(bodyText()).toContain('删除回执已确认，按原键回读失败'))
+    const count = http.saves.length, reads = http.reads.length
+    await click('核验原应用删除')
+    await vi.waitFor(() => expect(bodyText()).toContain('原应用删除已确认并回读'))
+    expect(http.saves).toHaveLength(count)
+    expect(http.reads.slice(reads).map(read => [read.table, JSON.stringify(read.data)])).toEqual(expect.arrayContaining([
+      ['Base_AppSystemList', expect.stringContaining('APP-6')], ['Base_AppAndSource_Relation', expect.stringContaining('RELATION-6')],
+      ['Base_NavigationInfo', expect.stringContaining('ROOT-6')],
+    ]))
+  })
+
+  it('verifies a lost application main-record receipt without repeating either phase', async () => {
+    const {wrapper, dataSet} = await open()
+    let dispatches = 0
+    http.beforeSave = async () => {if (++dispatches === 2) http.failAfterWrite = true}
+    rowButtonFor(wrapper, 'fixture record 6', '删除').click(); await settle()
+    expect(bodyText()).toContain('结果未知')
+    const count = http.saves.length, batchId = dataSet().saveJournal.batchId
+    await click('核验原应用删除')
+    await vi.waitFor(() => expect(bodyText()).toContain('原应用删除已确认并回读'))
+    expect(dataSet().saveJournal.batchId).toBe(batchId)
+    expect(http.saves).toHaveLength(count)
+    expect(http.records['Base_AppSystemList']?.some(row => row['rowid'] === 'APP-6')).toBe(false)
+  })
+
+  it('preserves a newer same-key draft when the operator tries to end a settled partial deletion', async () => {
+    const {wrapper, dataSet, view} = await open()
+    http.failAfterWrite = true
+    rowButtonFor(wrapper, 'fixture record 6', '删除').click(); await settle()
+    await click('核验原应用删除')
+    await vi.waitFor(() => expect(bodyText()).toContain('主记录尚未提交'))
+    const batchId = dataSet().saveJournal.batchId, main = view('Base_AppSystemList', 'form')
+    main.discardPendingChanges(['APP-6'])
+    main.updateEditingValue('APP-6', 'AppDesc', '后来编辑的原应用')
+    await click('结束原删除办理')
+    expect(bodyText()).toContain('原删除草稿已变化')
+    expect(main.getEditingPatch('APP-6')?.['AppDesc']).toBe('后来编辑的原应用')
+    expect(dataSet().saveJournal.batchId).toBe(batchId)
+    expect(http.saves).toHaveLength(2)
+  })
+
+  it('reports the confirmed companion receipts when the application record is explicitly rejected', async () => {
+    const {wrapper} = await open()
+    http.beforeSave = async () => {http.rejectNextSave = true}
+    rowButtonFor(wrapper, 'fixture record 6', '删除').click(); await settle()
+    expect(bodyText()).toContain('已确认 2 组关联记录的删除回执')
+    expect(bodyText()).toContain('应用删除未确认')
+    expect(pageUi.showMessage).not.toHaveBeenCalledWith('原应用删除已确认并回读', 'success')
+    expect(http.records['Base_AppSystemList']?.some(row => row['rowid'] === 'APP-6')).toBe(true)
+    expect(http.saves.map(item => item.table)).toEqual(['Base_AppAndSource_Relation', 'Base_NavigationInfo'])
   })
 
   it('opens the reused database relations content for the selected application in a dialog', async () => {

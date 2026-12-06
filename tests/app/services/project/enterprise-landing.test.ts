@@ -39,6 +39,7 @@ const view = vi.hoisted(() => ({
   fieldAccess: () => ({read: 'visible', write: state.write}),
   readFieldMember: (_row: EnterpriseRow, member: {path: readonly string[]}) => state.config[member.path[0]!],
   hasEditingChanges: () => false,
+  dirtyTracking: {hasPendingChanges: vi.fn(() => false)},
   hasUnconfirmedSave: false,
   hasUnconfirmedSaveFor: () => state.unconfirmed,
   updateEditingMember: vi.fn((_id: string, edit: {path: readonly string[]; value: unknown}) => {
@@ -191,6 +192,42 @@ describe('EnterpriseDefaultApplication', () => {
     await expect(config.save('APP-A')).rejects.toThrow(message)
     expect(dataSet.saveRecord).not.toHaveBeenCalled()
     config.destroy()
+  })
+
+  it('checks the original enterprise default using a fresh read without requiring configuration write permission', async () => {
+    state.write = 'denied'
+    const config = await EnterpriseDefaultApplication.load(() => undefined)
+    try {
+      await expect(config.assertNotReferenced('APP-A')).resolves.toBeUndefined()
+      state.config['defaultApplicationId'] = 'APP-A'
+      await expect(config.assertNotReferenced('APP-A')).rejects.toThrow('请先清除或改设企业默认项目')
+      state.refresh = {success: false, refreshStatus: 'failed', message: '本企业配置暂不可读'}
+      await expect(config.assertNotReferenced('APP-B')).rejects.toThrow('本企业配置暂不可读')
+      expect(view.requestRefresh).toHaveBeenCalledTimes(4)
+      expect(dataSet.saveRecord).not.toHaveBeenCalled()
+    } finally {config.destroy()}
+  })
+
+  it('keeps an existing enterprise configuration draft untouched during application exit', async () => {
+    const config = await EnterpriseDefaultApplication.load(() => undefined)
+    try {
+      view.dirtyTracking.hasPendingChanges.mockReturnValueOnce(true)
+      await expect(config.assertNotReferenced('APP-A')).rejects.toThrow('上一次企业默认项目配置尚未确认')
+      expect(view.requestRefresh).toHaveBeenCalledTimes(1)
+      expect(dataSet.saveRecord).not.toHaveBeenCalled()
+    } finally {config.destroy()}
+  })
+
+  it('rejects application exit when the identity changes during the enterprise read', async () => {
+    const config = await EnterpriseDefaultApplication.load(() => undefined)
+    try {
+      view.requestRefresh.mockImplementationOnce(async () => {
+        state.authenticationVersion++
+        return state.refresh
+      })
+      await expect(config.assertNotReferenced('APP-A')).rejects.toThrow('企业配置所属登录会话已变化')
+      expect(dataSet.saveRecord).not.toHaveBeenCalled()
+    } finally {config.destroy()}
   })
 
   it('rejects a different original key even when the enterprise nickname matches', async () => {

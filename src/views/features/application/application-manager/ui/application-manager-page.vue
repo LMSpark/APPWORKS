@@ -13,11 +13,13 @@ AI用途：恢复应用管理入口时复用本地正式场景、标准组件与
     <p v-if="message" role="alert">{{ message }}</p>
     <RendererSection v-if="(ready && defaultApplicationId) || defaultRecoveryAction" title="企业默认项目" :bordered="false" :grid-columns="1">
       <p v-if="ready && defaultApplicationId">{{ defaultApplicationId }}</p>
-      <RendererButton v-if="ready && defaultWritable && !defaultRecoveryAction" label="清除默认项目" :disabled="defaultSaving || busy"
+      <RendererButton v-if="ready && defaultWritable && !defaultRecoveryAction" label="清除默认项目" :disabled="defaultSaving || mutationBlocked"
         @click="saveDefaultApplication(null)" />
       <RendererButton v-if="defaultRecoveryAction && !record" :disabled="defaultSaving"
         :label="defaultRecoveryAction === 'receipt' ? '核验原默认项目提交' : '核对默认项目回读'" @click="recoverDefaultApplication" />
     </RendererSection>
+    <RendererButton v-if="ready && deleteAction === 'verify'" label="核验原应用删除" :disabled="busy" @click="recoverDeletion('verify')" />
+    <RendererButton v-if="ready && deleteAction === 'finish'" label="结束原删除办理" :disabled="busy" @click="recoverDeletion('finish')" />
     <RendererTable v-if="ready" :data-view-key="viewKey" :children="fields" :filter="filter"
       :actions="actions" :auto-columns="false" :stripe="true" :show-row-index="true" :highlight-current-row="true"
       :show-data-view-meta="false" :pagination="{pageSizes: [10, 20, 50, 100], showJumper: true}" />
@@ -33,12 +35,13 @@ import {onBeforeRouteLeave, onBeforeRouteUpdate, useRouter} from 'vue-router'
 import {getNavHomePath, SYSTEM_PAGE_NAVIGATION_ID_QUERY, useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {buildDataViewKey, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {RendererButton, RendererSection, RendererTable, useSparkComponent, type RFilterProps, type RToolbarProps, consumeRequiredPageService} from '@spark-appworks/spark-component'
-import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
+import {lowcodeApi, readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 import {submitBlueprintDocument} from '@/platform-adapters/resources/application/project-blueprint-document'
 import {buildApplicationPath} from '@/platform-adapters/application-access/application-scope'
 import {PROJECT_MANAGEMENT_PATH, PROJECT_MANAGEMENT_NODE_ID} from '@/services/project/navigation/project-management-target'
 import {EnterpriseDefaultApplication} from '@/services/tenant/enterprise-landing'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
+import type {ApplicationDeletion} from '../model/application-delete-settlement'
 import * as Model from '../model/application-manager-model'
 import ApplicationManagerFormDialog from './application-manager-form-dialog.vue'
 import ApplicationRelationDialogs from './application-relation-dialogs.vue'
@@ -47,9 +50,14 @@ const {APPLICATION_MANAGER_SCENARIO: scenarioId, ApplicationManagerRecord, readA
 const modelName = 'Base_AppSystemList'
 const {sparkConsume} = useSparkComponent({type: 'application-manager-page'})
 const pageService = consumeRequiredPageService(sparkConsume, 'application-manager-page')
+const deletion = shallowRef<ApplicationDeletion | null>(null)
+const deleteAction = ref<'verify' | 'finish' | 'none'>('none'), deleting = ref(false)
+let deleteSession: ReturnType<typeof lowcodeApi.session.get> | undefined
+const ownsPendingDelete = () => deleteSession !== undefined && lowcodeApi.session.get() === deleteSession
+  && (deleting.value || deletion.value !== null)
 const defaultApplication = shallowRef<EnterpriseDefaultApplication | null>(null)
 const ownsPendingDefault = () => defaultApplication.value?.blocksDeparture === true
-useSystemPageDirtySource({get isDirty() {return ownsPendingDefault()}})
+useSystemPageDirtySource({get isDirty() {return ownsPendingDefault() || ownsPendingDelete()}})
 const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId,
   modelName,
@@ -57,7 +65,7 @@ const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePa
   title: '应用系统列表',
   optionModels: ['应用系统状态'],
   peerScenarioIds: [Model.DATABASE_RELATIONS_SCENARIO, Model.PERSON_SCENARIO],
-  preserveRuntime: ownsPendingDefault,
+  preserveRuntime: () => ownsPendingDelete() || ownsPendingDefault(),
 })
 const statusViewKey = buildDataViewKey('应用系统状态', 'default', scenarioId)
 const userViewKey = buildDataViewKey('Base_UserInfo', 'default', Model.PERSON_SCENARIO)
@@ -81,8 +89,10 @@ const pageView = () => {
 const failure = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
 const notDelivered = (label: string) => () => pageService.showMessage(`${label}尚未交付`, 'info')
 
+const mutationBlocked = computed(() => busy.value || deletion.value !== null)
+
 const header = computed(() => ({children: [
-  {type: 'r-button', props: {label: '新增', buttonType: 'primary', disabled: !ready.value || busy.value, onClick: openCreate}},
+  {type: 'r-button', props: {label: '新增', buttonType: 'primary', disabled: !ready.value || mutationBlocked.value, onClick: openCreate}},
   {type: 'r-button', props: {label: '导出', onClick: notDelivered('导出')}},
   ...(ready.value ? [{type: 'r-button', props: {dataViewKey: viewKey.value, label: '刷新', action: 'refresh'}}] : []),
 ]}))
@@ -121,25 +131,26 @@ const rowButton = (label: string, onClick: (row: DataRow) => unknown, options: R
 const hasId: RowGuard = (row, view) => Boolean(readApplicationId(row, view))
 const isDefault: RowGuard = (row, view) => Boolean(defaultApplicationId.value && readApplicationId(row, view) === defaultApplicationId.value)
 const actions = computed<RToolbarProps>(() => ({wrap: true, gap: 4, children: [
-  rowButton('编辑', row => openEdit(row), {visible: row => canEdit(row)}),
-  rowButton('删除', row => removeApplication(row), {buttonType: 'danger', disabled: busy.value, visible: (row, view) =>
+  rowButton('编辑', row => openEdit(row), {disabled: mutationBlocked.value, visible: row => canEdit(row)}),
+  rowButton('删除', row => removeApplication(row), {buttonType: 'danger', disabled: mutationBlocked.value, visible: (row, view) =>
     readText(row, 'AppType') === Model.APPLICATION_DELETABLE_STATUS && view.deleteActionState(row) === 'enabled'}),
   rowButton('应用链接', openApplicationLink),
   rowButton('打开应用', openApplicationLink),
   rowButton('进入应用', openApplication, {visible: hasId}),
   rowButton('默认', () => undefined, {buttonType: 'success', disabled: true, visible: isDefault}),
-  rowButton('设为默认', row => saveDefaultApplication(row), {disabled: defaultSaving.value || Boolean(defaultRecoveryAction.value),
+  rowButton('设为默认', row => saveDefaultApplication(row), {disabled: defaultSaving.value || Boolean(defaultRecoveryAction.value) || mutationBlocked.value,
     visible: (row, view) => defaultWritable.value && hasId(row, view) && !isDefault(row, view)}),
-  rowButton('取消默认', row => saveDefaultApplication(null, row), {buttonType: 'danger', disabled: defaultSaving.value || Boolean(defaultRecoveryAction.value),
+  rowButton('取消默认', row => saveDefaultApplication(null, row), {buttonType: 'danger', disabled: defaultSaving.value || Boolean(defaultRecoveryAction.value) || mutationBlocked.value,
     visible: (row, view) => defaultWritable.value && isDefault(row, view)}),
   rowButton('项目管理', openProjectManagement, {visible: hasId}),
   rowButton('需求说明书', row => submitApplicationDocument(row, 'requirements-specification'), {disabled: documentSubmitting.value, visible: hasId}),
   rowButton('功能设计说明书', row => submitApplicationDocument(row, 'system-detailed-design'), {disabled: documentSubmitting.value, visible: hasId}),
   rowButton('报价管理', notDelivered('报价管理')),
-  rowButton('关联数据库', openRelations, {visible: (row, view) => hasId(row, view) && view.editActionState(row) === 'enabled'}),
+  rowButton('关联数据库', openRelations, {disabled: mutationBlocked.value, visible: (row, view) => hasId(row, view) && view.editActionState(row) === 'enabled'}),
 ]}))
 
 function canEdit(row: Readonly<DataRow>): boolean {
+  if (deletion.value) return false
   try {
     const view = pageView()
     return Boolean(readApplicationId(row, view)) && view.editActionState(row) === 'enabled'
@@ -154,7 +165,7 @@ async function refreshUsers(): Promise<void> {
 }
 
 async function openRecord(open: () => Promise<Model.ApplicationManagerRecord>): Promise<void> {
-  if (busy.value || record.value) return
+  if (mutationBlocked.value || record.value) return
   busy.value = true; message.value = ''
   try {
     await refreshUsers()
@@ -171,7 +182,7 @@ function openEdit(row: Readonly<DataRow>): Promise<void> {
   return openRecord(() => {
     const id = readApplicationId(row, pageView())
     if (!id) throw new Error('应用目录缺少可读的应用身份')
-    return ApplicationManagerRecord.openEdit(dataSet(), id)
+    return ApplicationManagerRecord.openEdit(dataSet(), id, checkDefaultReference)
   })
 }
 async function afterSaved(): Promise<void> {
@@ -180,26 +191,81 @@ async function afterSaved(): Promise<void> {
 }
 
 async function removeApplication(row: DataRow): Promise<void> {
-  if (busy.value) return
-  const title = readText(row, 'AppDesc') || readText(row, 'AppName') || readText(row, 'rowid')
-  const confirmed = await pageService.showConfirm(`确认删除应用系统“${title}”吗？`, '删除确认', {type: 'warning'})
-  if (!confirmed) return
-  busy.value = true; message.value = ''
+  if (mutationBlocked.value) return
+  busy.value = true; deleting.value = true; message.value = ''
   try {
-    pageService.showMessage(await Model.deleteApplication(dataSet(), row), 'success')
-    await pageView().refresh()
-  } catch (cause) { message.value = `删除应用系统失败：${failure(cause)}` } finally { busy.value = false }
+    const source = pageView(), original = dataSet(), login = lowcodeApi.session.get()
+    if (!login) throw new Error('未登录，无法删除应用')
+    deleteSession = login
+    const titleField = ['AppDesc', 'AppName'].find(field => source.fieldAccess(row, field).read === 'visible' && readText(row, field)) ?? 'rowid'
+    const title = readText(row, titleField)
+    const assertRow = source.captureReadRow(row, [...new Set(['rowid', 'AppType', titleField])])
+    const assertCurrent = () => {
+      try {
+        if (lowcodeApi.session.get() !== login || source !== pageView() || original !== dataSet()) throw new Error('原应用页已离开')
+        assertRow()
+      } catch {throw new Error('原应用列表已变化，请重新选择应用')}
+    }
+    if (!await pageService.showConfirm(`确认删除应用系统“${title}”吗？`, '删除确认', {type: 'warning'})) return
+    assertCurrent()
+    const operation = await Model.deleteApplication(original, row, {assertCallerCurrent: assertCurrent, checkDefaultReference})
+    if (lowcodeApi.session.get() !== login || original.destroyed || !ready.value || source !== pageView()) return
+    deletion.value = operation
+    deleteAction.value = 'verify'
+    await settleDeletion(operation, 'initial')
+  } catch (cause) { message.value = `删除应用系统失败：${failure(cause)}` } finally {
+    busy.value = false; deleting.value = false
+    if (!deletion.value) deleteSession = undefined
+  }
 }
 
-function keepPendingDefault(): boolean {
-  if (!ownsPendingDefault()) return true
-  message.value = '原默认项目提交待确认，请在当前页面完成核验'
+async function checkDefaultReference(appId: string): Promise<void> {
+  const config = defaultApplication.value
+  if (!config) throw Error('无法读取本企业默认项目，请刷新后重办')
+  try {await config.assertNotReferenced(appId)} finally {
+    if (defaultApplication.value === config) reflectDefaultApplication(config)
+  }
+}
+
+async function settleDeletion(operation: ApplicationDeletion, step: 'initial' | 'verify' | 'finish'): Promise<void> {
+  const source = pageView()
+  const outcome = step === 'finish' ? await operation.finish() : await operation.inspect(step === 'verify')
+  if (deletion.value !== operation || !ready.value || source !== pageView()) return
+  deleteAction.value = outcome.action
+  message.value = outcome.message
+  if (outcome.action !== 'none') return
+  deletion.value = null
+  deleteSession = undefined
+  if (step !== 'finish') pageService.showMessage(outcome.message, 'success')
+  const listed = await source.requestRefresh({defer: false})
+  if (ready.value && source === pageView() && listed.refreshStatus !== 'read') {
+    message.value = `${outcome.message}，列表刷新未完成。`
+  }
+}
+
+async function recoverDeletion(action: 'verify' | 'finish'): Promise<void> {
+  const operation = deletion.value
+  if (!operation || busy.value || deleteAction.value !== action) return
+  busy.value = true
+  try {await settleDeletion(operation, action)}
+  catch (cause) {if (deletion.value === operation && ready.value) message.value = `原应用删除办理未完成：${failure(cause)}`}
+  finally {busy.value = false}
+}
+
+function keepPendingOperations(): boolean {
+  if (ownsPendingDefault()) {
+    message.value = '原默认项目提交待确认，请在当前页面完成核验'
+    return false
+  }
+  if (!ready.value || !ownsPendingDelete()) return true
+  message.value = '原应用删除待处理，请先在当前页面完成办理'
   return false
 }
-onBeforeRouteLeave(keepPendingDefault)
-onBeforeRouteUpdate(keepPendingDefault)
+onBeforeRouteLeave(keepPendingOperations)
+onBeforeRouteUpdate(keepPendingOperations)
 
 function openRelations(row: DataRow): void {
+  if (mutationBlocked.value) return
   const id = readApplicationId(row, pageView())
   if (!id) { pageService.showMessage('关联数据库缺少可读的应用身份', 'error'); return }
   relationTarget.value = {id, title: readText(row, 'AppDesc') || readText(row, 'AppName')}
@@ -244,7 +310,7 @@ async function loadDefaultApplication(): Promise<void> {
 }
 async function saveDefaultApplication(row: DataRow | null, clearingRow?: DataRow): Promise<void> {
   const config = defaultApplication.value
-  if (!config || defaultSaving.value || config.recoveryAction || busy.value) return
+  if (!config || defaultSaving.value || config.recoveryAction || mutationBlocked.value) return
   const expectedApplicationId = defaultApplicationId.value
   message.value = ''
   defaultSaving.value = true
@@ -352,6 +418,11 @@ watch(ready, value => {
   record.value = null
   relationTarget.value = null
   message.value = ''
+  if (!value && !ownsPendingDelete()) {
+    deletion.value = null
+    deleteAction.value = 'none'
+    deleteSession = undefined
+  }
   if (!ownsPendingDefault()) {
     if (value) void loadDefaultApplication()
     else releaseDefaultApplication()

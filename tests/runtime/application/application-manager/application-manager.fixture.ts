@@ -54,6 +54,7 @@ const userRecords = [{ID: 'USER-1', rowid: 'USER-1', UserName: '张三'}, {ID: '
 
 class ApplicationManagerBackend extends ApiBackend {
   failNextTable = ''
+  amendReadResult?: (table: string, result: Record<string, unknown>) => void
   private nextReadHold: {table: string; promise: Promise<void>} | undefined
 
   holdNextRead(table: string): () => void {
@@ -81,6 +82,9 @@ class ApplicationManagerBackend extends ApiBackend {
       const queryResult = response.data['Result']['data']
       const items = queryResult['Items']
       if (Array.isArray(items)) queryResult['Items'] = items.slice((page['index'] - 1) * page['size'], page['index'] * page['size'])
+    }
+    if (isRecord(response.data) && isRecord(response.data['Result']) && isRecord(response.data['Result']['data'])) {
+      this.amendReadResult?.(tableName, response.data['Result']['data'])
     }
     const hold = this.nextReadHold
     if (hold?.table === tableName) {

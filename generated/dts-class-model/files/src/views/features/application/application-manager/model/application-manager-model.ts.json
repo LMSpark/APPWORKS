@@ -123,6 +123,10 @@
             },
             "appId": {
               "type": "string"
+            },
+            "checkDefaultReference": {
+              "type": "object",
+              "title": "ApplicationDefaultReferenceCheck"
             }
           },
           "additionalProperties": false
@@ -162,7 +166,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T08:03:15.571Z",
+  "generatedAt": "2026-12-06T01:44:23.101Z",
   "models": {
     "ApplicationManagerSaveOutcome": {
       "name": "ApplicationManagerSaveOutcome",
@@ -196,6 +200,15 @@
             }
           ]
         }
+      }
+    },
+    "ApplicationDefaultReferenceCheck": {
+      "name": "ApplicationDefaultReferenceCheck",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "(appId: string) => Promise<void>",
+        "members": {}
       }
     },
     "ApplicationManagerRecord": {
@@ -319,6 +332,14 @@
                   "type": {
                     "type": "intrinsic",
                     "name": "string"
+                  }
+                },
+                {
+                  "name": "checkDefaultReference",
+                  "type": {
+                    "type": "reference",
+                    "name": "ApplicationDefaultReferenceCheck",
+                    "sourcePath": "src/views/features/application/application-manager/model/application-manager-model.ts"
                   }
                 }
               ],

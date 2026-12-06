@@ -93,6 +93,19 @@
           "type": "object",
           "title": "Promise<EnterpriseDefaultApplication>"
         },
+        "method.assertNotReferenced.params": {
+          "type": "object",
+          "properties": {
+            "applicationId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.assertNotReferenced.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
         "method.save.params": {
           "type": "object",
           "properties": {
@@ -130,7 +143,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T00:59:59.450Z",
+  "generatedAt": "2026-12-06T01:44:23.099Z",
   "models": {
     "DefaultApplicationRecovery": {
       "name": "DefaultApplicationRecovery",
@@ -231,6 +244,29 @@
                     "type": "reference",
                     "name": "EnterpriseDefaultApplication",
                     "sourcePath": "src/services/tenant/enterprise-landing.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "assertNotReferenced",
+              "jsdoc": "停用或删除前按本企业原键重新读取，保留原配置和未结算操作。",
+              "parameters": [
+                {
+                  "name": "applicationId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
                   }
                 ]
               }

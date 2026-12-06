@@ -4,6 +4,7 @@
  * 边界：派发与回执状态以原 DataSet 日志为准。核验、回读与结束不派发写入。
  */
 import type {DataRow, DataSet, DataSetSaveJournalView, DataView} from '@spark-appworks/spark-data'
+import {readFormalRecordAbsence} from '@/platform-adapters/data-space/formal-record-absence'
 
 type RecordId = string | number
 type Target = Readonly<{view: DataView; ids: readonly RecordId[]; context: string; scope: string | undefined}>
@@ -107,28 +108,11 @@ export class ApplicationDeletion {
   }
 
   private async readDeleted(targets: readonly Target[]): Promise<string | undefined> {
-    const results = await Promise.allSettled(targets.map(target => this.readAbsent(target)))
+    const results = await Promise.allSettled(targets.map(({view, ids}) => readFormalRecordAbsence({
+      view, ids, queryContext: {...view.queryContext, appId: this.input.appId}, assertCurrent: () => this.assertOwner(),
+    })))
     this.assertOwner()
     const incomplete = results.find(result => result.status === 'rejected')
     return incomplete ? failure(incomplete.reason) : undefined
-  }
-
-  private async readAbsent({view, ids}: Target): Promise<void> {
-    this.assertOwner()
-    const [field] = view.effectivePkFields
-    if (!field || field === '_pk' || view.effectivePkFields.length !== 1) throw new Error('应用删除回读缺少唯一正式主键')
-    const probe = view.createQueryView(`applicationDeleteReadback_${crypto.randomUUID()}`)
-    try {
-      probe.queryContext = {...view.queryContext, appId: this.input.appId}
-      probe.queryConfig = {...probe.queryConfig, allPages: false, pagination: 'paged', cacheType: 'none', fields: [field]}
-      const exact = await probe.loadFromServer({page: 1, pageSize: 1, filter: {field, operator: 'in', value: [...ids]}})
-      this.assertOwner()
-      if (!exact.success || probe.countReported !== true || probe.total !== 0 || probe.rows.length !== 0 || probe.nextPageAvailable === true) {
-        throw new Error(exact.message ?? `${view.tableName} 尚未按原键确认删除`)
-      }
-      probe.captureReadResult()()
-    } finally {
-      if (!probe.destroyed) probe.dataTable?.destroyView(probe.viewId)
-    }
   }
 }

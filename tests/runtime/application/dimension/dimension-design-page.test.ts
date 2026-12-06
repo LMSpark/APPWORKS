@@ -4,6 +4,7 @@ import {defineComponent, h} from 'vue'
 import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import ElementPlus, {ElButton, ElTable, ElTableColumn} from 'element-plus'
 import {RequestState} from '@spark-appworks/spark-data'
+import {isRecord} from '@spark-appworks/spark-utils'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {RendererButton, RendererTable, Spark, registerAllRenderers} from '@spark-appworks/spark-component'
 import {createDynamicRouter} from '../../../../packages/spark-app/src/router/dynamic'
@@ -104,26 +105,113 @@ async function open(options: OpenOptions = {}) {
   return {...f, router, dynamic, instance, wrapper, button, click, switchTab}
 }
 
+const directoryDeleteCases = [
+  {table: 'Bil_Dimension_Definition', tab: '维度定义', id: 'D1', key: 'id', code: 'definition_code', ref: 'Bil_Dimension_Source_Mapping',
+    row: {id: 'D1', definition_code: 'cost', definition_name: '成本'},
+    reference: {id: 'REF-1', target_definition_id: 'D1', target_definition_code: 'cost'}},
+  {table: 'Bil_Dimension_Biz_Category', tab: '业务分类', id: 'C1', key: 'rowid', code: 'biz_category_code', ref: 'Bil_Dimension_Rule',
+    row: {rowid: 'C1', biz_category_code: 'unused', biz_category_name: '未引用分类'},
+    reference: {rowid: 'REF-1', biz_category: 'unused'}},
+] as const
+
+async function directoryDeleteConfirmation(f: Awaited<ReturnType<typeof open>>, entry: typeof directoryDeleteCases[number]) {
+  const view = f.dataSet.getView(entry.table)
+  if (!view) throw Error('缺少原目录视图')
+  const rendered = f.wrapper.findAllComponents(RendererTable).find(item => item.props('dataViewKey')?.endsWith(`@${entry.table}@default`))
+  const action = rendered?.props('actions')?.children?.find(item => typeof item === 'object' && item?.props?.['label'] === '删除')
+  const row = view.rows.find(item => view.getPkKey(item) === entry.id)
+  if (!row || typeof action !== 'object' || typeof action.props?.['onClick'] !== 'function') throw Error('缺少原目录删除入口')
+  action.props['onClick'](row)
+  await flushPromises()
+  const confirm = Array.from(document.querySelectorAll<HTMLButtonElement>('.el-message-box__btns button'))
+    .reverse().find(button => button.textContent?.trim() === '确定')
+  if (!confirm) throw Error('缺少原目录删除确认')
+  return confirm
+}
+
 describe('维度规则页面入口与生命周期', () => {
-  it.each([
-    ['Bil_Dimension_Definition','维度定义','D1','withdrawn'],
-    ['Bil_Dimension_Biz_Category','业务分类','C1','withdrawn'],
-    ['Bil_Dimension_Definition','维度定义','D1','unknown'],
-    ['Bil_Dimension_Biz_Category','业务分类','C1','unknown'],
-  ] as const)('%s separates deletion dispatch and receipt (%s %s %s)',async (table,tab,id,outcome)=>{
-    const f=await open({tab,prepare:fixture=>{
-      fixture.http.records[table]=table==='Bil_Dimension_Definition'
-        ? [{id,definition_code:'cost',definition_name:'成本'}]
-        : [{rowid:id,biz_category_code:'unused',biz_category_name:'未引用分类'}]
-    }}),view=f.dataSet.getView(table)!
-    const begin=async()=>{
-      const rendered=f.wrapper.findAllComponents(RendererTable).find(item=>item.props('dataViewKey')?.endsWith(`@${table}@default`))!
-      const action=rendered.props('actions')?.children?.find(item=>typeof item==='object'&&item?.props?.['label']==='删除')
-      const row=view.rows.find(item=>view.getPkKey(item)===id)
-      if(!row||typeof action!=='object'||typeof action.props?.['onClick']!=='function')throw new Error('缺少原单键删除入口')
-      action.props['onClick'](row);await flushPromises()
-      const confirm=[...document.querySelectorAll<HTMLButtonElement>('.el-message-box__btns button')].reverse().find(button=>button.textContent?.trim()==='确定')!
-      confirm.click();await flushPromises()
+  it.each(directoryDeleteCases)('$tab blocks deletion when the reference response claims missing rows', async entry => {
+    const f = await open({tab: entry.tab, prepare: fixture => {fixture.http.records[entry.table] = [{...entry.row}]}})
+    f.http.beforeDefinitionRead = async table => {
+      if (table !== entry.ref) return
+      const release = f.http.interceptors.response.use({onResponse: response => {
+        release()
+        const envelope = response.data
+        const result = isRecord(envelope) ? envelope['Result'] : undefined
+        const page = isRecord(result) ? result['data'] : undefined
+        if (!isRecord(page)) throw Error('缺少引用回包')
+        page['Count'] = 1
+        return response
+      }})
+    }
+    const confirm = await directoryDeleteConfirmation(f, entry)
+    confirm.click()
+    await flushPromises()
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.wrapper.text()).toContain('无法确认原目录引用')
+  })
+
+  it.each(directoryDeleteCases)('$tab rechecks references created while confirmation is open', async entry => {
+    const f = await open({tab: entry.tab, prepare: fixture => {fixture.http.records[entry.table] = [{...entry.row}]}})
+    const confirm = await directoryDeleteConfirmation(f, entry)
+    f.http.records[entry.ref] = [{...entry.reference}]
+    confirm.click()
+    await flushPromises()
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.wrapper.text()).toContain('不能删除')
+  })
+
+  it.each(directoryDeleteCases)('$tab blocks deletion when the original directory code has changed', async entry => {
+    const f = await open({tab: entry.tab, prepare: fixture => {fixture.http.records[entry.table] = [{...entry.row}]}})
+    const confirm = await directoryDeleteConfirmation(f, entry)
+    f.http.records[entry.table] = [{...entry.row, [entry.code]: 'new-directory-code'}]
+    confirm.click()
+    await flushPromises()
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.wrapper.text()).toContain('原目录编码已变化')
+  })
+
+  it.each(directoryDeleteCases)('$tab honors the current original-record deletion decision', async entry => {
+    const f = await open({tab: entry.tab, prepare: fixture => {fixture.http.records[entry.table] = [{...entry.row}]}})
+    const confirm = await directoryDeleteConfirmation(f, entry)
+    f.http.denyDelete.add(entry.table)
+    confirm.click()
+    await flushPromises()
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.wrapper.text()).toContain('当前原目录记录不允许删除')
+  })
+
+  it.each(directoryDeleteCases)('$tab retains read-only retry until the original record is absent', async entry => {
+    const f = await open({tab: entry.tab, prepare: fixture => {fixture.http.records[entry.table] = [{...entry.row}]}})
+    f.http.beforeDefinitionRead = async table => {
+      if (table === entry.table && f.http.saves.length === 1) f.http.records[entry.table] = [{...entry.row}]
+    }
+    const confirm = await directoryDeleteConfirmation(f, entry)
+    confirm.click()
+    await flushPromises()
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.wrapper.text()).toContain('删除已确认，但目录回读失败')
+    expect(f.wrapper.text()).not.toContain('删除成功')
+    expect(f.instance.isDirty).toBe(true)
+    delete f.http.beforeDefinitionRead
+    f.http.records[entry.table] = []
+    await f.click('重试目录删除回读')
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.wrapper.text()).toContain('删除成功')
+    expect(f.http.reads.filter(read => read.table === entry.table).map(read => read.data)).toContainEqual(expect.objectContaining({
+      Table: [expect.objectContaining({Filter: expect.objectContaining({Field: entry.key})})],
+      PageParam: {index: 1, size: 1},
+    }))
+  })
+
+  it.each(directoryDeleteCases.flatMap(entry => (['withdrawn', 'unknown'] as const).map(outcome => ({entry, outcome}))))(
+    '$entry.tab separates deletion dispatch and receipt ($outcome)', async ({entry, outcome}) => {
+    const {table, tab, id} = entry
+    const f=await open({tab,prepare:fixture=>{fixture.http.records[table]=[{...entry.row}]}}),view=f.dataSet.getView(table)!
+    const begin = async () => {
+      const confirm = await directoryDeleteConfirmation(f, entry)
+      confirm.click()
+      await flushPromises()
     }
     if(outcome==='withdrawn'){
       const original=f.dataSet.saveChanges.bind(f.dataSet)
@@ -151,6 +239,9 @@ describe('维度规则页面入口与生命周期', () => {
     expect(f.http.saves).toHaveLength(1)
     expect(f.http.records[table]?.some(row=>(row['id']??row['rowid'])===id)).toBe(false)
     delete f.http.beforeDefinitionRead
+    await f.click('重试目录删除回读')
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.wrapper.text()).toContain('删除成功')
   })
   it('实际标准表行按钮传递原生行并打开事件锚点所属应用节点', async () => {
     vi.stubGlobal('ResizeObserver', class {observe() {} unobserve() {} disconnect() {}})

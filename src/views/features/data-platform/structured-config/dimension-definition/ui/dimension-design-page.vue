@@ -11,7 +11,11 @@ AI用途：迁移参考仓 integration/dimension 页面时，核对规则启用�
       <RendererButton label="刷新" :disabled="busy || !!dialog || !!ruleDialog || !!deletion || !!recordDeletion" @click="refreshAll" />
     </template>
     <DisplayAlert v-if="message" :alert-type="deletion ? 'warning' : 'info'" :closable="false" :show-icon="true" :title="message" />
-    <RendererButton v-if="recordDeletion" label="核验目录删除结果" :disabled="busy" @click="verifyRecordDeletion" />
+    <RendererButton v-if="recordDeletion?.phase === 'receipt'" label="核验目录删除结果" :disabled="busy" @click="verifyRecordDeletion" />
+    <template v-if="recordDeletion?.phase === 'readback'">
+      <RendererButton label="重试目录删除回读" :disabled="busy" @click="verifyRecordDeletion" />
+      <RendererButton label="返回并核对目录删除" :disabled="busy" @click="dismissRecordDeletionReadback" />
+    </template>
     <div v-if="deletion" class="dimension-page__actions">
       <RendererButton v-if="deletion.phase === 'verify'" label="核验原删除结果" :disabled="busy" @click="verifyDelete" />
       <RendererButton v-if="deletion.phase === 'verify'" label="放弃核验并回读" :disabled="busy" @click="abandonDelete" />
@@ -99,6 +103,8 @@ import {abandonRuleDeletion, retryRuleDeletionReadback, settleRuleDeletion, stag
   verifyRuleDeletion, type DimensionRuleDeletion} from './dimension-rule-deletion'
 import {CATEGORY_SPECS, DEFINITION_SPECS, FLAG_DISPLAY, YES_NO_DISPLAY, text} from './dimension-field-spec'
 import {buildApplicationBlueprintTarget} from '@/services/application-entry/application-blueprint-target'
+import {readFormalRecordAbsence} from '@/platform-adapters/data-space/formal-record-absence'
+import {assertDimensionDirectoryUnreferenced} from '@/platform-adapters/resources/structured-config/dimension-source/directory-reference-check'
 
 const scenarioId = '88A4D51B01702C3856F4632E234BF34B'
 const router = useRouter()
@@ -116,11 +122,13 @@ const conditionKey = key('Rule_Condition', 'byRule'), resultKey = key('Rule_Resu
 
 type Dialog = Readonly<{key: string; id: string | number; created: boolean; title: string; specs: readonly FeatureFieldSpec[]
   columns: number; validate?: (row: Readonly<DataRow>) => string | undefined; epoch: number}>
+type DirectoryDeleteTarget = Readonly<{viewKey: string; view: DataView; id: string | number; queryContext: DataView['queryContext']}>
+type DirectoryDeletion = DirectoryDeleteTarget & Readonly<{phase: 'receipt'; batchId: string} | {phase: 'readback'}>
 const tab = ref('binding'), busy = ref(false), message = ref(''), revision = ref(0)
 const dialog = shallowRef<Dialog>()
 const ruleDialog = shallowRef<Readonly<{id: string | number; created: boolean; epoch: number}>>()
 const deletion = shallowRef<DimensionRuleDeletion>()
-const recordDeletion = shallowRef<Readonly<{view: DataView; id: string | number; batchId: string}>>()
+const recordDeletion = shallowRef<DirectoryDeletion>()
 const workspaceViews: Readonly<Record<string, readonly string[]>> = {
   binding: [bindingKey()], event: [templateKey], rule: [ruleKey, templateKey],
   definition: [definitionKey], dictionary: [dictTypeKey], category: [categoryKey],
@@ -353,69 +361,79 @@ async function confirmDelete(label: string): Promise<boolean> {
     throw cause
   }
 }
-async function referenced(viewKey: string, context: Record<string, string>): Promise<boolean> {
-  return (await load(viewKey, context)).rows.length > 0
-}
-async function deleteGuard(viewKey: string, row: DataRow, id: string | number): Promise<string | undefined> {
-  if (viewKey === definitionKey) {
-    const code = text(row, 'definition_code')
-    if (await referenced(key('Source_Mapping', 'byDefinition'), {definitionId: String(id), definitionCode: code})) return '该维度已被来源映射引用，不能删除'
-    if (await referenced(key('Rule_Result', 'byDimCode'), {dimCode: code})) return '该维度已被规则结果引用，不能删除'
-  }
-  if (viewKey === categoryKey) {
-    const code = text(row, 'biz_category_code')
-    if (await referenced(key('Rule', 'byCategory'), {bizCategory: code})) return '该业务分类已被规则引用，不能删除'
-    if (await referenced(key('Rule_Template', 'byCategory'), {bizCategory: code})) return '该业务分类已被事件合同引用，不能删除'
-  }
-  return undefined
-}
 const LABEL_FIELDS = ['definition_name', 'biz_category_name', 'field_code', 'dim_code']
-async function readDeletedRecord(target: DataView): Promise<void> {
-  const result = await target.requestRefresh({defer: false})
-  if (result.refreshStatus !== 'read') throw new Error(`删除已确认，但目录回读失败：${result.message ?? '本次读取未完成'}`)
-  message.value = '删除成功'
+function assertDirectoryDeleteOwner(target: DirectoryDeleteTarget): void {
+  if (target.view.destroyed || view(target.viewKey) !== target.view) throw Error('原目录删除目标已变化')
+}
+async function readDeletedRecord(target: DirectoryDeleteTarget): Promise<void> {
+  const assertCurrent = () => assertDirectoryDeleteOwner(target)
+  try {
+    await readFormalRecordAbsence({view: target.view, ids: [target.id], queryContext: target.queryContext, assertCurrent})
+    const result = await target.view.requestRefresh({defer: false})
+    assertCurrent()
+    if (!result.success || result.refreshStatus !== 'read') throw result.error ?? Error(result.message ?? '本次目录读取未完成')
+    target.view.captureReadResult()()
+    if (target.view.rows.some(row => target.view.getPkKey(row) === target.id)) throw Error('刷新后的目录仍包含原记录')
+    recordDeletion.value = undefined
+    message.value = '删除成功'
+  } catch (cause) {
+    throw Error(`删除已确认，但目录回读失败：${failure(cause)}`, {cause})
+  }
+}
+function dismissRecordDeletionReadback(): void {
+  const original = recordDeletion.value
+  if (busy.value || original?.phase !== 'readback') return
+  recordDeletion.value = undefined
+  message.value = `删除回执已确认，目录回读未完成，请核对记录 ${String(original.id)}`
 }
 const remove = (viewKey: string, row: DataRow) => guarded(async () => {
   const target = view(viewKey), id = target.getPkKey(row)
   const ds = target.dataSet
   if (id === undefined || !ds) throw new Error('记录缺少原生身份')
-  const assertRow = target.captureReadRow(row, [viewKey === definitionKey ? 'definition_code' : 'biz_category_code'])
-  const blocked = await deleteGuard(viewKey, row, id)
-  if (blocked) throw new Error(blocked)
+  const original = {view: target, viewKey, id, queryContext: {...target.queryContext}}
   if (!await confirmDelete(LABEL_FIELDS.map(field => text(row, field)).find(Boolean) ?? String(id))) return
-  if (view(viewKey) !== target) throw new Error('原删除目标已变化')
-  assertRow()
+  const assertCurrent = () => assertDirectoryDeleteOwner(original)
+  await assertDimensionDirectoryUnreferenced(target, row, assertCurrent)
+  assertCurrent()
   const staged = await target.removeRow(id)
   if (!staged || typeof staged === 'object' && !staged.success) throw new Error('本次删除未暂存')
+  const draft = target.dirtyTracking.getPendingDeleteSnapshot(id)
   let receipt: Awaited<ReturnType<typeof ds.saveRecord>>
-  try {receipt = await ds.saveRecord(target, id)} catch (cause) {
+  try {
+    assertCurrent()
+    receipt = await ds.saveRecord(target, id, {discardNotApplied: true})
+  } catch (cause) {
     const {batchId} = ds.saveJournal
-    if (target.hasUnconfirmedSave && batchId) recordDeletion.value = {view: target, id, batchId}
-    else if (!target.destroyed) target.discardPendingChanges([id])
+    if (batchId && target.hasUnconfirmedSaveFor([id])) recordDeletion.value = {...original, phase: 'receipt', batchId}
+    else if (draft && !target.destroyed && target.dirtyTracking.getPendingDeleteSnapshot(id) === draft) target.discardPendingChanges([id])
     throw cause
   }
+  recordDeletion.value = {...original, phase: 'readback'}
   if (receipt.followUpError) throw new Error(`删除已确认，但后续处理失败：${receipt.followUpError.message}`, {cause: receipt.followUpError})
-  await readDeletedRecord(target)
+  await readDeletedRecord(original)
 })
 const verifyRecordDeletion = () => guarded(async () => {
-  const original = recordDeletion.value, target = original?.view, ds = target?.dataSet
-  if (!original || !target || !ds || !target.hasUnconfirmedSave || !ds.saveJournal.views.some(item => item.state === 'unknown'
-    && item.tableName === target.tableName && item.viewId === target.viewId && item.ids.length === 1 && item.ids[0] === original.id)) {
+  const original = recordDeletion.value
+  if (!original) throw Error('原目录删除捕获已失效')
+  assertDirectoryDeleteOwner(original)
+  if (original.phase === 'readback') return readDeletedRecord(original)
+  const target = original.view, ds = target.dataSet
+  if (!ds || ds.saveJournal.batchId !== original.batchId || !target.hasUnconfirmedSaveFor([original.id])) {
     throw new Error('原目录删除捕获已失效')
   }
-  const result = await ds.verifySaveJournalAndRead({batchId: original.batchId, receiptViews: [target], readbackViews: []})
-  if (result.settlement !== 'confirmed') {
-    const cause = result.verificationError ?? result.journal.originalError
-    if (result.settlement === 'not-applied') {
-      ds.releaseSettledSaveJournal(original.batchId)
-      recordDeletion.value = undefined
-      target.discardPendingChanges([original.id])
-      throw new Error('原目录删除明确未生效', {cause})
-    }
-    throw cause ?? new Error('原目录删除尚未确认')
+  const result = await ds.verifySaveJournalAndRead({batchId: original.batchId, receiptViews: [target], readbackViews: [], discardNotApplied: true})
+  assertDirectoryDeleteOwner(original)
+  const receipt = result.journal.views.find(item => item.tableName === target.tableName && item.viewId === target.viewId
+    && item.ids.length === 1 && item.ids[0] === original.id)
+  if (result.settlement === 'not-applied' && receipt?.state === 'not-applied') {
+    recordDeletion.value = undefined
+    throw Error('原目录删除明确未生效', {cause: result.cleanupError ?? result.releaseError})
   }
-  recordDeletion.value = undefined
-  await readDeletedRecord(target)
+  if (result.settlement !== 'confirmed' || receipt?.state !== 'applied' || receipt.confirmedCount !== 1) {
+    throw result.verificationError ?? Error('原目录删除尚未确认')
+  }
+  recordDeletion.value = {...original, phase: 'readback'}
+  await readDeletedRecord(original)
 }, true)
 const removeRule = (row: DataRow) => guarded(async () => {
   const rule = view(ruleKey), id = rule.getPkKey(row)

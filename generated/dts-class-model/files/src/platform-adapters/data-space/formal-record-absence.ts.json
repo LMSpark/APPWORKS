@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/data-space/formal-record-absence",
+    "sourcePath": "src/platform-adapters/data-space/formal-record-absence.ts",
+    "sourceFile": "src/platform-adapters/data-space/formal-record-absence.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/data-space/formal-record-absence",
+    "jsdoc": "@module app:platform-adapters/data-space/formal-record-absence\n职责：在原模型 owner 上按记录正式主键回读删除结果。\n边界：本函数只验证本次查询中的精确空结果，提交回执由调用方确认。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {
+    "FormalRecordAbsence": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "FormalRecordAbsence",
+      "properties": {
+        "view": {
+          "$ref": "../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+        },
+        "ids": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          }
+        },
+        "queryContext": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.assertCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertCurrent.return": true
+      }
+    }
+  },
+  "generatedAt": "2026-12-06T19:13:28.451Z",
+  "models": {
+    "FormalRecordAbsence": {
+      "name": "FormalRecordAbsence",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    view: DataView;\n    ids: ReadonlyArray<string | number>;\n    queryContext: DataView['queryContext'];\n    assertCurrent: () => void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    view: DataView;\n    ids: ReadonlyArray<string | number>;\n    queryContext: DataView['queryContext'];\n    assertCurrent: () => void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "view",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "ids",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "queryContext",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "assertCurrent",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

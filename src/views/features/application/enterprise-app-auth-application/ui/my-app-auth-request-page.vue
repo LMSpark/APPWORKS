@@ -37,8 +37,9 @@ import {PageTool} from '@spark-appworks/spark-project-model'
 import {RendererButton, RendererDetail, RendererDialog, RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
-import {APP_AUTH_SCENARIOS, commitAppAuthRecord, confirmAppAuth, formatRequestedAt, readAppAuthRelation, readAppAuthSession,
-  type ConfirmedAppAuthRequestUpdate, type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
+import {APP_AUTH_SCENARIOS, captureAppAuthAuthentication, capturePendingAppAuthReceipt, commitAppAuthRecord, confirmAppAuth,
+  formatRequestedAt, readAppAuthRelation, readAppAuthSession, verifyAppAuthOriginalReceipt, type ConfirmedAppAuthRequestUpdate,
+  type ConfirmedAppAuthSubmission, type PendingAppAuthReceipt} from '../model/enterprise-app-auth-application-model'
 import AppAuthSubmissionResult from './app-auth-submission-result.vue'
 import AppAuthApplicationEntry from './app-auth-application-entry.vue'
 import ApplyAppAuthContent from './apply-app-auth-content.vue'
@@ -103,6 +104,7 @@ const detailFields = computed<SparkNode[]>(() => {
 const applyOpen = ref(false), busy = ref(false), actionError = ref(''), revision = ref(0)
 const applyMounted = ref(false), applyBusy = ref(false)
 const confirmedSubmission = shallowRef<ConfirmedAppAuthSubmission | ConfirmedAppAuthRequestUpdate>()
+const pendingReceipt = shallowRef<PendingAppAuthReceipt & Readonly<{submission: ConfirmedAppAuthRequestUpdate}>>()
 const applyContent = useTemplateRef('applyContent')
 const REAPPLY_FROM = new Set(['REJECTED', 'CANCELLED', 'REVOKED', 'FAILED'])
 
@@ -113,6 +115,7 @@ watch(ready, value => {
   applyMounted.value = false
   applyBusy.value = false
   confirmedSubmission.value = undefined
+  pendingReceipt.value = undefined
 })
 
 function status(view: DataView, row: DataRow): string {
@@ -137,7 +140,7 @@ const rendererHost = computed(() => {
   return {runtime, assertCurrent, async invoke(command: string, input: unknown) {
     assertCurrent()
     if (command === 'requests.connect') return {
-      state: () => ({busy: busy.value, error: actionError.value || selectionError.value}),
+      state: () => ({busy: busy.value, error: actionError.value || selectionError.value, verifyReceipt: pendingReceipt.value !== undefined}),
       canCancel: (row: unknown) => {revision.value; return isDataRow(row) && canCancel({row: toRaw(row), dataSource: view})},
       canReapply: (row: unknown) => {revision.value; return isDataRow(row) && canReapply({row: toRaw(row), dataSource: view})},
       formatRequestedAt,
@@ -150,6 +153,7 @@ const rendererHost = computed(() => {
     if (command === 'requests.result' && isDataRow(input)) await openDetail(input)
     if (command === 'requests.cancel' && isDataRow(input)) await operate(input, cancel)
     if (command === 'requests.reapply' && isDataRow(input)) await operate(input, reapply)
+    if (command === 'requests.verifyReceipt') await verifyOriginalReceipt()
     return undefined
   }}
 })
@@ -163,12 +167,14 @@ function appLabel(view: DataView, row: DataRow): string {
 }
 async function operate(row: DataRow, operation: Operation): Promise<void> {
   const view = listView.value, runtime = session.runtime
-  if (!view || !runtime || busy.value) return
+  if (!view || !runtime || busy.value || pendingReceipt.value) return
   const original = toRaw(row)
   const allowed = operation.to === 'CANCELLED' ? canCancel : canReapply
   const action = {row: original, dataSource: view}
   actionError.value = ''
   busy.value = true
+  const authenticationIsCurrent = captureAppAuthAuthentication()
+  let submitted: ConfirmedAppAuthRequestUpdate | undefined
   try {
     const id = view.getPkKey(original), appId = original['app_id']
     const {entShortName, userId} = readAppAuthSession()
@@ -191,18 +197,47 @@ async function operate(row: DataRow, operation: Operation): Promise<void> {
     if (!session.isCurrent(runtime) || listView.value !== view) return
     assertOriginal()
     const actor = readAppAuthSession()
-    if (actor.entShortName !== entShortName || actor.userId !== userId) throw Error('原申请会话已失效')
+    if (!authenticationIsCurrent() || actor.entShortName !== entShortName || actor.userId !== userId) throw Error('原申请会话已失效')
     if (currentStatus !== previousStatus) throw Error('原申请状态已变化，请刷新申请列表后重新确认')
     if (!allowed(action)) throw new Error('当前申请状态或权限不允许此操作')
     if (view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id)) throw new Error('当前申请存在另一份待处理的修改')
     confirmedSubmission.value = undefined
     view.updateEditingValue(id, 'auth_status', operation.to)
     view.updateEditingValue(id, 'operator', userId)
+    submitted = submission
     const receipt = await commitAppAuthRecord(view, id)
-    if (!session.isCurrent(runtime) || listView.value !== view) return
+    if (!session.isCurrent(runtime) || listView.value !== view || !authenticationIsCurrent()) return
     if (receipt.viewResults[0]?.savedCount !== 1) throw Error('原申请没有已确认的更新回执')
     confirmedSubmission.value = submission
     await view.refresh()
+  } catch (cause) {
+    if (session.isCurrent(runtime)) {
+      const pending = submitted && capturePendingAppAuthReceipt(view, submitted.relationId, authenticationIsCurrent)
+      if (pending && submitted) pendingReceipt.value = {...pending, submission: submitted}
+      actionError.value = cause instanceof Error ? cause.message : String(cause)
+    }
+  } finally {
+    busy.value = false; revision.value++
+  }
+}
+async function verifyOriginalReceipt(): Promise<void> {
+  const pending = pendingReceipt.value, runtime = session.runtime
+  if (!pending || !runtime || busy.value) return
+  const current = () => session.isCurrent(runtime) && listView.value === pending.view && pendingReceipt.value === pending
+  busy.value = true
+  actionError.value = ''
+  try {
+    const result = await verifyAppAuthOriginalReceipt(pending, current, '申请')
+    if (!result || !current() || !pending.authenticationIsCurrent()) return
+    if (result.state === 'unknown') {
+      actionError.value = result.message
+      return
+    }
+    pendingReceipt.value = undefined
+    if (result.state === 'applied') {
+      confirmedSubmission.value = pending.submission
+      await pending.view.refresh()
+    } else actionError.value = '原申请操作未生效，请重新核对记录'
   } catch (cause) {
     if (session.isCurrent(runtime)) actionError.value = cause instanceof Error ? cause.message : String(cause)
   } finally {

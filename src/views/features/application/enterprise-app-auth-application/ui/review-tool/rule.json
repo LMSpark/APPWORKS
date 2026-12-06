@@ -5,6 +5,7 @@
     "props": {
       "class": "app-auth-review", "title": "申请列表", "bordered": false, "gridColumns": 1,
       "header": {"children": [
+        {"type": "r-button", "props": {"label": "核验原审核", "onBeforeRender": "bindListVerify", "onClick": "verifyReceipt"}},
         {"type": "r-button", "props": {"label": "刷新", "action": "refresh", "dataViewKey": "C06D41607B6258106F35A0A319B71804@enterprise_app_auth@default"}}
       ]}
     },
@@ -39,6 +40,7 @@
       "on": {"update:modelValue": "onDialogChange"},
       "footer": {"children": [
         {"type": "r-button", "props": {"label": "取消", "onBeforeRender": "bindCancel", "onClick": "closeAudit"}},
+        {"type": "r-button", "props": {"label": "核验原审核", "onBeforeRender": "bindDialogVerify", "onClick": "verifyReceipt"}},
         {"type": "r-button", "props": {"label": "通过", "buttonType": "success", "icon": "Select", "onBeforeRender": "bindDecision", "onClick": "approve"}},
         {"type": "r-button", "props": {"label": "不通过", "buttonType": "danger", "icon": "CloseBold", "onBeforeRender": "bindDecision", "onClick": "reject"}}
       ]}

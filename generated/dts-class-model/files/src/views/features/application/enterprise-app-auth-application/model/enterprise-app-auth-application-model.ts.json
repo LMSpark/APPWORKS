@@ -12,7 +12,8 @@
     "symbols": [
       "ConfirmedAppAuthSubmission",
       "ConfirmedAppAuthDecision",
-      "ConfirmedAppAuthRequestUpdate"
+      "ConfirmedAppAuthRequestUpdate",
+      "PendingAppAuthReceipt"
     ]
   },
   "$defs": {
@@ -211,9 +212,185 @@
         "assertRow"
       ],
       "additionalProperties": false
+    },
+    "PendingAppAuthReceipt": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "PendingAppAuthReceipt",
+      "properties": {
+        "view": {
+          "$ref": "../../../../../../packages/spark-data/src/data-view.ts.json#/$defs/DataView"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "batchId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.authenticationIsCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.authenticationIsCurrent.return": {
+          "type": "boolean"
+        }
+      }
+    },
+    "AppAuthReceiptVerification": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "AppAuthReceiptVerification",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "applied"
+            },
+            "receipt": {
+              "type": "object",
+              "properties": {
+                "tableName": {
+                  "type": "string"
+                },
+                "viewId": {
+                  "type": "string"
+                },
+                "appliedEditingRows": {
+                  "type": "number"
+                },
+                "failedEditingRows": {
+                  "type": "number"
+                },
+                "createdCount": {
+                  "type": "number"
+                },
+                "createdIdentities": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "submittedId": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ]
+                      },
+                      "savedId": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "submittedId",
+                      "savedId"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "savedCount": {
+                  "type": "number"
+                },
+                "deletedCount": {
+                  "type": "number"
+                },
+                "failedCount": {
+                  "type": "number"
+                },
+                "failedIds": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
+                "failedErrors": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "tableName",
+                "viewId",
+                "appliedEditingRows",
+                "failedEditingRows",
+                "createdCount",
+                "savedCount",
+                "deletedCount",
+                "failedCount",
+                "failedIds",
+                "failedErrors"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "state",
+            "receipt"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "not-applied"
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "unknown"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      ]
     }
   },
-  "generatedAt": "2026-12-05T19:55:41.653Z",
+  "generatedAt": "2026-12-06T09:10:42.281Z",
   "models": {
     "ConfirmedAppAuthSubmission": {
       "name": "ConfirmedAppAuthSubmission",
@@ -412,6 +589,84 @@
           "attributes": [
             {
               "name": "view",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "PendingAppAuthReceipt": {
+      "name": "PendingAppAuthReceipt",
+      "jsdoc": "回执留在原 DataSet，只在宿主保留定位和认证证明。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    view: DataView;\n    id: string | number;\n    batchId: string;\n    authenticationIsCurrent: () => boolean;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    view: DataView;\n    id: string | number;\n    batchId: string;\n    authenticationIsCurrent: () => boolean;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "view",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "id",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "batchId",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "authenticationIsCurrent",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "AppAuthReceiptVerification": {
+      "name": "AppAuthReceiptVerification",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    state: 'applied';\n    receipt: Readonly<DataSetSaveChangesViewResult> | undefined;\n}> | Readonly<{\n    state: 'not-applied';\n}> | Readonly<{\n    state: 'unknown';\n    message: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "union",
+            "typeText": "Readonly<{\n    state: 'applied';\n    receipt: Readonly<DataSetSaveChangesViewResult> | undefined;\n}>",
+            "targetName": "Readonly"
+          },
+          {
+            "kind": "union",
+            "typeText": "Readonly<{\n    state: 'not-applied';\n}>",
+            "targetName": "Readonly"
+          },
+          {
+            "kind": "union",
+            "typeText": "Readonly<{\n    state: 'unknown';\n    message: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "state",
               "readable": true,
               "writable": false
             }

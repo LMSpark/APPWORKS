@@ -1,5 +1,5 @@
 {
-  "gapCount": 11545,
+  "gapCount": 11551,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -116992,6 +116992,77 @@
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationLine": 47,
+      "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "PendingAppAuthReceipt",
+      "memberName": "view",
+      "reason": "missing-jsdoc",
+      "chainBreak": "PendingAppAuthReceipt.view 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
+      "declarationLine": 60,
+      "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "PendingAppAuthReceipt",
+      "memberName": "id",
+      "reason": "missing-jsdoc",
+      "chainBreak": "PendingAppAuthReceipt.id 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
+      "declarationLine": 61,
+      "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "PendingAppAuthReceipt",
+      "memberName": "batchId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "PendingAppAuthReceipt.batchId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
+      "declarationLine": 62,
+      "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "method",
+      "className": "PendingAppAuthReceipt",
+      "memberName": "authenticationIsCurrent",
+      "reason": "missing-jsdoc",
+      "chainBreak": "PendingAppAuthReceipt.authenticationIsCurrent 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
+      "declarationLine": 63,
+      "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "model",
+      "className": "AppAuthReceiptVerification",
+      "reason": "missing-jsdoc",
+      "chainBreak": "AppAuthReceiptVerification 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
+      "declarationLine": 66,
+      "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "AppAuthReceiptVerification",
+      "memberName": "state",
+      "reason": "missing-jsdoc",
+      "chainBreak": "AppAuthReceiptVerification.state 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
+      "declarationLine": 67,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "interface"
     },

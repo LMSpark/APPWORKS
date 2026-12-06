@@ -6,8 +6,9 @@
  */
 import {ref, shallowRef, toRaw} from 'vue'
 import {isDataRow, type DataRow, type DataView} from '@spark-appworks/spark-data'
-import {commitAppAuthRecord, formatRequestedAt, readAppAuthRelation, readAppAuthSession,
-  type ConfirmedAppAuthDecision} from '../model/enterprise-app-auth-application-model'
+import {captureAppAuthAuthentication, capturePendingAppAuthReceipt, commitAppAuthRecord, formatRequestedAt, readAppAuthRelation,
+  readAppAuthSession, verifyAppAuthOriginalReceipt, type ConfirmedAppAuthDecision,
+  type PendingAppAuthReceipt} from '../model/enterprise-app-auth-application-model'
 
 /** Single-call bindings supplied by the native review entry after it resolves both formal views. */
 type ReviewOptions = {
@@ -47,9 +48,10 @@ function isPendingRequest(view: DataView, row: DataRow, publisher: unknown): pub
 /** Preserve the original list and audit query proofs through the user's review decision. */
 export function createAppAuthReview({list, audit, isCurrent, onConfirmed}: ReviewOptions) {
   const active = shallowRef<ReviewRecord>()
+  const pendingReceipt = shallowRef<PendingAppAuthReceipt & Readonly<{decision: ConfirmedAppAuthDecision}>>()
   const loading = ref(false), ready = ref(false), busy = ref(false), error = ref('')
 
-  const canAudit = (row: unknown) => isDataRow(row) && listAccess(toRaw(row))
+  const canAudit = (row: unknown) => !pendingReceipt.value && isDataRow(row) && listAccess(toRaw(row))
   const listAccess = (row: DataRow) => list.fieldAccess(row, 'auth_status').write === 'allowed'
     && isPendingRequest(list, row, list.queryContext['entShortName'])
   const canWriteDecision = (view: DataView, row: DataRow) => view.fieldAccess(row, 'auth_status').write === 'allowed'
@@ -65,7 +67,7 @@ export function createAppAuthReview({list, audit, isCurrent, onConfirmed}: Revie
   }
 
   async function open(row: unknown): Promise<void> {
-    if (active.value || !isCurrent() || !isDataRow(row)) return
+    if (active.value || pendingReceipt.value || busy.value || !isCurrent() || !isDataRow(row)) return
     error.value = ''
     const original = toRaw(row)
     const id = list.getPkKey(original)
@@ -151,6 +153,8 @@ export function createAppAuthReview({list, audit, isCurrent, onConfirmed}: Revie
     if (status !== 'INITIALIZING' && status !== 'REJECTED') return
     busy.value = true
     error.value = ''
+    const authenticationIsCurrent = captureAppAuthAuthentication()
+    let submitted: ConfirmedAppAuthDecision | undefined
     try {
       const assertLocalReview = () => {
         record.assertList()
@@ -179,7 +183,7 @@ export function createAppAuthReview({list, audit, isCurrent, onConfirmed}: Revie
       if (!owns(record)) return
       assertLocalReview()
       const actor = readAppAuthSession()
-      if (actor.userId !== userId || actor.entShortName !== entShortName) throw Error('原审核会话已失效')
+      if (!authenticationIsCurrent() || actor.userId !== userId || actor.entShortName !== entShortName) throw Error('原审核会话已失效')
       if (read.editComment) {
         if (audit.fieldAccess(read.row, 'review_comment').write !== 'allowed') throw new Error('无权修改审核意见')
         if (!Object.is(audit.getEditingRow(record.id)?.['review_comment'], draft)) throw Error('审核意见已变化，请确认后重新提交')
@@ -187,15 +191,49 @@ export function createAppAuthReview({list, audit, isCurrent, onConfirmed}: Revie
       }
       audit.updateEditingValue(record.id, 'auth_status', status)
       audit.updateEditingValue(record.id, 'operator', userId)
+      submitted = {...record.target, entShortName, userId, relationId: record.id,
+        decision: status === 'INITIALIZING' ? 'approve' : 'reject'}
       const result = await commitAppAuthRecord(audit, record.id)
-      if (!owns(record)) return
+      if (!owns(record) || !authenticationIsCurrent()) return
       if (result.viewResults[0]?.savedCount !== 1) throw Error('审核未返回原行更新的确认回执')
-      reset()
-      onConfirmed({...record.target, entShortName, userId, relationId: record.id,
-        decision: status === 'INITIALIZING' ? 'approve' : 'reject'})
-      void list.refresh()
+      complete(submitted)
     } catch (cause) {
-      if (owns(record)) error.value = cause instanceof Error ? cause.message : String(cause)
+      if (owns(record)) {
+        const pending = submitted && capturePendingAppAuthReceipt(audit, submitted.relationId, authenticationIsCurrent)
+        if (pending && submitted) pendingReceipt.value = {...pending, decision: submitted}
+        error.value = cause instanceof Error ? cause.message : String(cause)
+      }
+    } finally {
+      busy.value = false
+    }
+  }
+
+  function complete(decision: ConfirmedAppAuthDecision): void {
+    reset()
+    onConfirmed(decision)
+    void list.refresh()
+  }
+
+  async function verifyOriginalReceipt(): Promise<void> {
+    const pending = pendingReceipt.value
+    if (!pending || busy.value || !isCurrent()) return
+    const current = () => isCurrent() && pendingReceipt.value === pending && pending.view === audit
+    busy.value = true
+    try {
+      const result = await verifyAppAuthOriginalReceipt(pending, current, '审核')
+      if (!result || !current() || !pending.authenticationIsCurrent()) return
+      if (result.state === 'unknown') {
+        error.value = result.message
+        return
+      }
+      pendingReceipt.value = undefined
+      if (result.state === 'applied') complete(pending.decision)
+      else {
+        ready.value = false
+        error.value = '原审核未生效，请重新核对记录'
+      }
+    } catch (cause) {
+      if (current()) error.value = cause instanceof Error ? cause.message : String(cause)
     } finally {
       busy.value = false
     }
@@ -213,12 +251,15 @@ export function createAppAuthReview({list, audit, isCurrent, onConfirmed}: Revie
     const record = active.value
     if (!record || !owns(record) || busy.value) return
     if (record.read && !audit.hasUnconfirmedSaveFor([record.id])) audit.discardPendingChanges([record.id])
+    const pendingError = pendingReceipt.value ? error.value : ''
     reset()
+    error.value = pendingError
     void list.refresh()
   }
 
-  return {formatRequestedAt, originalComment, canAudit, open, close, decide, state: () => ({
+  return {formatRequestedAt, originalComment, canAudit, open, close, decide, verifyOriginalReceipt, state: () => ({
     recordId: active.value?.id, ready: ready.value, loading: loading.value, busy: busy.value,
     commentEditable: active.value?.read?.editComment === true, error: error.value, unconfirmed: audit.hasUnconfirmedSave,
+    verifyReceipt: pendingReceipt.value !== undefined,
   })}
 }

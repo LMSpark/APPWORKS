@@ -22906,7 +22906,8 @@
         "symbols": [
           "ConfirmedAppAuthSubmission",
           "ConfirmedAppAuthDecision",
-          "ConfirmedAppAuthRequestUpdate"
+          "ConfirmedAppAuthRequestUpdate",
+          "PendingAppAuthReceipt"
         ]
       }
     },
@@ -34459,6 +34460,10 @@
     "PdfInspectionUploadResourceInput": {
       "sourcePath": "src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts",
       "file": "files/src/platform-adapters/resources/semi-structured/pdf-inspect/upload-resource.ts.json"
+    },
+    "PendingAppAuthReceipt": {
+      "sourcePath": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
+      "file": "files/src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts.json"
     },
     "PendingChildCreateBatch": {
       "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt.ts",

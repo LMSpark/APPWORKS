@@ -131,6 +131,14 @@ async function type(placeholder: string, value: string): Promise<void> {
 }
 const authReads = () => http.reads.filter(read => read.table === 'enterprise_app_auth').map(read => JSON.stringify(read.data))
 
+function expectOriginalReceiptRead(start: number, id: string): void {
+  const added = authReads().slice(start)
+  expect(added).toHaveLength(1)
+  expect(JSON.parse(added[0]!)).toMatchObject({Table: [{Filter: {
+    Field: 'id', Operator: 'in', ValueFun: {Type: 'GetConstValue', Value: [id]},
+  }}]})
+}
+
 function expectOriginalRelationQuery(enterprise: string, id: string): void {
   const query = http.reads.filter(read => read.table === 'enterprise_app_auth').at(-1)?.data
   const required = Object.entries({ent_shortname: enterprise, request_type: 'REQUEST', id}).map(([field, value]) =>
@@ -485,6 +493,36 @@ describe('我的申请', () => {
     } finally {
       session.identity.userId = initialUser
     }
+  })
+
+  it.each([
+    ['取消申请', 'A1', 'CANCELLED'],
+    ['重新申请', 'A2', 'PENDING'],
+  ])('%s丢回执后只核原关系，换会话后拒绝读取', async (label, id, state) => {
+    const {runtime, wrapper} = await open(MyPage, MY)
+    const view = runtime().resolveView(`${MY}@enterprise_app_auth@default`)!
+    const dataSet = view.dataSet!
+    http.failAfterWrite = true
+    await click(label)
+    const batchId = dataSet.saveJournal.batchId
+    expect(batchId).toEqual(expect.any(String))
+    expect(view.hasUnconfirmedSaveFor([id])).toBe(true)
+    expect(http.records['enterprise_app_auth']?.find(row => row['id'] === id)?.['auth_status']).toBe(state)
+    const start = authReads().length
+
+    await click('核验原申请')
+    expectOriginalReceiptRead(start, id)
+    expect(view.hasUnconfirmedSaveFor([id])).toBe(true)
+    expect(dataSet.saveJournal.batchId).toBe(batchId)
+    expect(wrapper.find('.app-auth-submission-result').exists()).toBe(false)
+    expect(document.body.textContent).toContain('原申请结果仍待核验')
+    expect(http.saves).toHaveLength(1)
+
+    authenticationGeneration++
+    await click('核验原申请')
+    expectOriginalReceiptRead(start, id)
+    expect(http.saves).toHaveLength(1)
+    expect(document.body.textContent).toContain('原申请批次或会话已失效')
   })
 
   it('does not confirm an authorization update when the original DataSet rejects the editing row', async () => {
@@ -921,7 +959,6 @@ describe('申请应用授权', () => {
 
     authenticationGeneration++
     await click('核验原申请')
-    console.info('ORIGINAL READ SHAPES', authReads().slice(originalReads))
     expect(authReads().slice(originalReads)).toHaveLength(1)
     expect(http.saves).toHaveLength(1)
     expect(document.body.textContent).toContain('原申请批次或会话已失效')
@@ -1259,28 +1296,45 @@ describe('申请列表', () => {
     expect(http.records['enterprise_app_auth']?.find(row => row['id'] === 'R1')?.['review_comment']).toBe('请批准')
   })
 
-  it('keeps a lost review receipt pending when strict verification reads a later REJECTED row', async () => {
-    const {runtime} = await open(ReviewPage, REVIEW)
+  it.each([
+    {label: '通过', state: 'INITIALIZING', close: false},
+    {label: '不通过', state: 'REJECTED', close: true},
+  ])('审核$label丢回执后按原审核键核验', async ({label, state, close}) => {
+    const {runtime, wrapper} = await open(ReviewPage, REVIEW)
     await click('审核')
     const audit = runtime().resolveView(`${REVIEW}@enterprise_app_auth@audit`)!
     const dataSet = audit.dataSet!
     http.failAfterWrite = true
-    await click('不通过')
+    await click(label)
     expect(document.body.textContent).toContain('保存结果未知')
     expect(audit.hasUnconfirmedSaveFor(['R1'])).toBe(true)
     expect(decisionReads()).toHaveLength(0)
-    expect(buttons('不通过')[0]?.disabled).toBe(true)
+    expect(buttons(label)[0]?.disabled).toBe(true)
     expect(http.saves).toHaveLength(1)
-    expect(http.records['enterprise_app_auth']?.find(row => row['id'] === 'R1')?.['auth_status']).toBe('REJECTED')
+    expect(http.records['enterprise_app_auth']?.find(row => row['id'] === 'R1')?.['auth_status']).toBe(state)
 
     const batchId = dataSet.saveJournal.batchId
     if (!batchId) throw Error('缺少原审核批次')
-    const recovered = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [audit], readbackViews: [], requireOriginalReceipt: true})
-    expect(recovered.settlement).toBe('unknown')
-    expect(recovered.journal.batchId).toBe(batchId)
+    if (close) {
+      await click('取消')
+      expect(document.querySelector('[role="dialog"]')).toBeNull()
+      expect(runtime().resolveView(`${REVIEW}@enterprise_app_auth@default`)?.rows.some(row => row['id'] === 'R1')).toBe(false)
+    }
+    const start = authReads().length
+    await click('核验原审核')
+    expectOriginalReceiptRead(start, 'R1')
+    expect(dataSet.saveJournal.batchId).toBe(batchId)
     expect(audit.hasUnconfirmedSaveFor(['R1'])).toBe(true)
     expect(decisionReads()).toHaveLength(0)
+    expect(wrapper.find('.app-auth-submission-result').exists()).toBe(false)
+    expect(document.body.textContent).toContain('原审核结果仍待核验')
     expect(http.saves).toHaveLength(1)
+
+    authenticationGeneration++
+    await click('核验原审核')
+    expectOriginalReceiptRead(start, 'R1')
+    expect(http.saves).toHaveLength(1)
+    expect(document.body.textContent).toContain('原审核批次或会话已失效')
   })
 
   it('不通过写 REJECTED，留空保留申请说明，填写时写入拒绝原因；取消不写入', async () => {

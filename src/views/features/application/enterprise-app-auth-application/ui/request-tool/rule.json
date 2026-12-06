@@ -11,6 +11,7 @@
       "header": {
         "children": [
           {"type": "r-button", "props": {"label": "申请应用授权", "buttonType": "primary", "onBeforeRender": "bindRequestAction", "onClick": "openApply"}},
+          {"type": "r-button", "props": {"label": "核验原申请", "onBeforeRender": "bindVerifyReceipt", "onClick": "verifyReceipt"}},
           {"type": "r-button", "props": {"label": "刷新", "dataViewKey": "47DA54EA853C8780976D43CF2369B096@enterprise_app_auth@default", "action": "refresh"}}
         ]
       }

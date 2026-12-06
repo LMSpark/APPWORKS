@@ -84,7 +84,8 @@ export class QueryLoadDelegate {
         view.dataSet?.formalQueryGuard?.()
         // 查询 owner 一次运行只绑定一次，释放只在 destroy；此处核对后若已释放则 ownsLoadRequest 返回 false，不会读取到释放后的 owner。
         if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) return this.host.createRequestSupersededResult()
-        queryResult = await executor.executeQuery(view, loadParams)
+        const isInvocationCurrent = () => requestId === this.host.getLoadRequestId() && isScopeCurrent()
+        queryResult = await executor.executeQuery(view, loadParams, isInvocationCurrent)
         if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) return this.host.createRequestSupersededResult()
         if (loadParams.parentResult) {
           const parent = DataViewParentResult.resolve(view)

@@ -60,7 +60,7 @@
         },
         "executeQuery": {
           "type": "object",
-          "title": "(view: DataView, params: QueryParams) => Promise<DataViewQueryResult>"
+          "title": "(view: DataView, params: QueryParams, isInvocationCurrent?: () => boolean) => Promise<DataViewQueryResult>"
         },
         "save": {
           "type": "object",
@@ -696,7 +696,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T08:43:45.000Z",
+  "generatedAt": "2026-12-06T10:46:20.000Z",
   "models": {
     "DataTableQueryExecutor": {
       "name": "DataTableQueryExecutor",

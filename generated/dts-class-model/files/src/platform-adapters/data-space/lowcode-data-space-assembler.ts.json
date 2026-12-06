@@ -162,7 +162,7 @@
               },
               "executeQuery": {
                 "type": "object",
-                "title": "(view: SparkData.DataView, params: SparkData.QueryParams) => Promise<DataViewQueryResult>"
+                "title": "(view: SparkData.DataView, params: SparkData.QueryParams, isInvocationCurrent?: () => boolean) => Promise<DataViewQueryResult>"
               },
               "save": {
                 "type": "object",
@@ -361,7 +361,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T08:43:45.000Z",
+  "generatedAt": "2026-12-06T10:46:20.000Z",
   "models": {
     "FormalModel": {
       "name": "FormalModel",

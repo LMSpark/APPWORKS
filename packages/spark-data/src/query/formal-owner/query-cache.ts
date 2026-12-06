@@ -29,6 +29,8 @@ type DataSpaceQueryCacheOptions = ConstructorParameters<typeof DataSpaceQueryRes
 type DataSpaceQueryCacheQueryInput = Readonly<{
   /** 按原 DataSet 检查本次读取，缓存命中或加入在途查询也必须核对。 */
   assertQueryCurrent?: () => void
+  /** 原视图本次加载仍有效。调用归属独立于查询键及缓存定义。 */
+  isInvocationCurrent?: () => boolean
   /** 正式模型图生成的本次结果列及守卫；独立于页面结果缓存策略。 */
   projection?: DataSpaceQueryProjection
   identity: DataSpaceQueryIdentity
@@ -41,6 +43,7 @@ type DataSpaceQueryCacheQueryInput = Readonly<{
 
 type DataSpaceQueryCacheLoadInput = Readonly<{
   assertQueryCurrent?: () => void
+  isInvocationCurrent?: () => boolean
   /** 派发与分页沿用同一次模型图快照。 */
   projection?: DataSpaceQueryProjection
   key: string
@@ -50,11 +53,22 @@ type DataSpaceQueryCacheLoadInput = Readonly<{
   accept?: ResultCacheRequest['accept']
 }>
 
+type DataSpaceQueryFlight = Readonly<{
+  result: Promise<DataSpaceQueryContext>
+  invocations: Set<(() => boolean) | undefined>
+  isCurrent: () => boolean
+}>
+
+/** 正式查询的调用已被撤销或替换时，原传输和接纳均停止。 */
+export function assertQueryInvocationCurrent(isCurrent?: () => boolean): void {
+  if (isCurrent?.() === false) throw Error('SPARK_QUERY_INVOCATION_STALE: 原查询调用已失效')
+}
+
 /** 请求owner内的执行器、在途请求及显式配置的结果复用；保留原权限上下文。 */
 export class DataSpaceQueryCache {
   readonly #options: DataSpaceQueryCacheOptions
   readonly #resources = new Map<string, DataSpaceQueryResource>()
-  readonly #flights = new Map<string, Promise<DataSpaceQueryContext>>()
+  readonly #flights = new Map<string, DataSpaceQueryFlight>()
   readonly #results = new DataViewQueryCache<DataSpaceQueryContext>()
   readonly #objectIds = new WeakMap<object, number>()
   readonly #symbolIds = new Map<symbol, number>()
@@ -85,6 +99,8 @@ export class DataSpaceQueryCache {
   public async query(input: DataSpaceQueryCacheQueryInput): Promise<DataSpaceQueryContext> {
     input.projection?.assertCurrent()
     input.assertQueryCurrent?.()
+    const isInvocationCurrent = input.isInvocationCurrent
+    assertQueryInvocationCurrent(isInvocationCurrent)
     const options = input.options ?? {}
     const config = input.config ?? DataSpaceRequestConfig.resolveQuery()
     const cache = input.cache
@@ -96,13 +112,16 @@ export class DataSpaceQueryCache {
       ...(executionOptions.filter === undefined ? {} : { filter: executionOptions.filter?.toJSON() ?? null }) }])
     const load = () => this.load({key, normalized, executionOptions, config, ...(cache?.accept ? {accept: cache.accept} : {}),
       ...(input.assertQueryCurrent ? {assertQueryCurrent: input.assertQueryCurrent} : {}),
+      ...(isInvocationCurrent ? {isInvocationCurrent} : {}),
       ...(input.projection === undefined ? {} : {projection: input.projection})})
     const context = cache === undefined ? await load() : await this.#results.query({
-      key, page: cache.page, load, isCurrent: () => this.currentScope() === scope && cache.isCurrent(),
+      key, page: cache.page, load, isCurrent: () => this.currentScope() === scope && cache.isCurrent()
+        && isInvocationCurrent?.() !== false,
     })
     context.assertIdentity(normalized)
     input.projection?.assertCurrent()
     input.assertQueryCurrent?.()
+    assertQueryInvocationCurrent(isInvocationCurrent)
     return context
   }
 
@@ -118,24 +137,33 @@ export class DataSpaceQueryCache {
   }
 
   private async load(input: DataSpaceQueryCacheLoadInput): Promise<DataSpaceQueryContext> {
-    const {key, normalized, executionOptions, config, accept, projection, assertQueryCurrent} = input
+    const {key, normalized, executionOptions, config, accept, projection, assertQueryCurrent, isInvocationCurrent} = input
     const existing = this.#flights.get(key)
-    if (existing) return existing
+    if (existing?.isCurrent()) {
+      existing.invocations.add(isInvocationCurrent)
+      return existing.result
+    }
     let resource = this.#resources.get(normalized.scenarioId)
     if (resource === undefined) {
       resource = new DataSpaceQueryResource(this.#options)
       this.#resources.set(normalized.scenarioId, resource)
     }
-    const flight = resource.query(normalized, executionOptions, {config,
-      ...(projection ? {projection} : {}), ...(assertQueryCurrent ? {assertQueryCurrent} : {})}).then(context => {
+    const invocations = new Set([isInvocationCurrent])
+    const isCurrent = () => [...invocations].some(check => check?.() !== false)
+    const assertFlightCurrent = () => {
       assertQueryCurrent?.()
+      assertQueryInvocationCurrent(isCurrent)
+    }
+    const result = resource.query(normalized, executionOptions, {config, assertQueryCurrent: assertFlightCurrent,
+      ...(projection ? {projection} : {})}).then(context => {
+      assertFlightCurrent()
       accept?.(context)
       return context
     }).finally(() => {
-      if (this.#flights.get(key) === flight) this.#flights.delete(key)
+      if (this.#flights.get(key)?.result === result) this.#flights.delete(key)
     })
-    this.#flights.set(key, flight)
-    return flight
+    this.#flights.set(key, {result, invocations, isCurrent})
+    return result
   }
 
   private currentScope(): string {

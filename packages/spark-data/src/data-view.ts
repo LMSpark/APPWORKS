@@ -1648,7 +1648,7 @@ treeManager?: TreeManager | undefined
       bindQueryExecutorOn: (temporary, executor, resource) => {
         temporary.bindQueryExecutor({
           localAggregates: executor.localAggregates !== false,
-          executeQuery: (_view, params) => executor.executeQuery(this, params),
+          executeQuery: (_view, params, isInvocationCurrent) => executor.executeQuery(this, params, isInvocationCurrent),
         }, resource === undefined ? undefined : { resource })
       },
       bindOptionQueryTable: (table, primaryKey) => {

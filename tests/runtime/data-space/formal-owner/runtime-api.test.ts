@@ -1847,7 +1847,7 @@ describe('DataView original query execution boundary', () => {
     expect(crud).not.toHaveBeenCalled()
     expect(executeQuery).toHaveBeenCalledWith(view, expect.objectContaining({
       page: 1, pageSize: 20, context: { enabled: false, offset: 0, text: '' }, viewId: 'list',
-    }))
+    }), expect.any(Function))
     expect(view.rows[0]).toMatchObject({ rowid: 'ROW-1', salary: 100 })
     expect(view.rows[0]).not.toHaveProperty('lingma_sys_params')
     expect(view).not.toHaveProperty('permissionSnapshot')
@@ -1875,7 +1875,7 @@ describe('DataView original query execution boundary', () => {
     await view.requestData()
     expect(executeQuery).toHaveBeenCalledWith(view, expect.objectContaining({
       filter: { field: 'salary', operator: 'gt', value: 0 }, sort: 'salary:desc',
-    }))
+    }), expect.any(Function))
     expect(view.rows[0]?.['rowid']).toBe('ROW-1')
     expect(http.requestConfig?.data).toMatchObject({ PageParam: { index: 1, size: 20 }, Table: [{
       Name: 'Payroll',

@@ -874,3 +874,62 @@ it('does not display the previous department after its read returns on another a
     expect(f.dataSets[0]?.destroyed).toBe(true)
   } finally {release?.(); f.wrapper.unmount()}
 })
+
+it.each([
+  {label: 'department parent', entry: departments, master: '经营中心', model: departments.model, token: 'D-PARENT',
+    start: checkParentCode, visible: '隔离上级机构'},
+  {label: 'applicable positions', entry: departments, master: '经营中心', model: departmentPositionsModel, token: 'D-101',
+    start: openDepartmentPositions, visible: '机构专属岗'},
+  {label: 'department appointments', entry: departments, master: '经营中心', model: departmentRosterModel, token: 'D-101',
+    start: openDepartmentRoster, visible: '合同复核'},
+  {label: 'personnel number', entry: people, master: '人员乙', model: people.model, token: 'U-222',
+    start: openDepartmentRoster, visible: '隔离任职岗位'},
+])('stops $label before transport once its original detail closes', async target => {
+  const f = await open()
+  let reachedPreparation: () => void = () => undefined
+  let releaseQuery: () => void = () => undefined
+  const pause = new Promise<void>(resolve => {releaseQuery = resolve})
+  const preparing = new Promise<void>(resolve => {reachedPreparation = resolve})
+  try {
+    f.http.records[departments.model]?.push({rowid: 'PARENT-KEY', DepID: 'D-PARENT', DepName: '隔离上级机构', Prowid: '000000'})
+    f.http.records[departmentRosterModel]?.push({rowid: 'PERSONNEL-ASSIGNMENT', UserID: 'U-222',
+      DepName: '隔离任职机构', JobName: '隔离任职岗位', lingma_sys_is_delete: 0})
+    await f.navigate(target.entry)
+    await openRowDetail(f.wrapper, target.master)
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(
+      target.entry === people ? 'P-KEY-B' : 'D-KEY-1'))
+    const relatedReads = () => f.http.reads.filter(item => item.table === target.model && JSON.stringify(item.data).includes(target.token))
+    const initialCount = relatedReads().length
+    let held = false
+    const remove = f.http.interceptors.request.use({onRequest: async request => {
+      const data = JSON.stringify(request.data)
+      if (!held && request.url === '/api/DataOperation/GetData'
+        && data.includes(`"Name":"${target.model}"`) && data.includes(target.token)) {
+        held = true
+        reachedPreparation()
+        await pause
+      }
+      return request
+    }})
+    try {
+      target.start()
+      await preparing
+      expect(relatedReads()).toHaveLength(initialCount)
+      const close = Array.from(departmentDialog()?.querySelectorAll('button') ?? [])
+        .find(button => button.textContent?.trim() === '关闭')
+      if (!close) throw Error('Missing close detail action')
+      close.click()
+      await vi.waitFor(() => expect(departmentDialog()).toBeNull())
+      releaseQuery()
+      await flushPromises()
+      expect(relatedReads()).toHaveLength(initialCount)
+    } finally {remove()}
+    await openRowDetail(f.wrapper, target.master)
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(
+      target.entry === people ? 'P-KEY-B' : 'D-KEY-1'))
+    target.start()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(target.visible))
+    expect(relatedReads()).toHaveLength(initialCount + 1)
+    expect(f.http.saves).toHaveLength(0)
+  } finally {releaseQuery(); f.wrapper.unmount()}
+})

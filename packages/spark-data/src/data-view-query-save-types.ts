@@ -100,7 +100,8 @@ export type DataViewQueryExecutor = Readonly<{
   releaseQueryCache?(page: object): void
   /** 本来源实际可查询的字段；从原绑定定义派生，不是数据权限或当前视图的输出投影。 */
   queryColumns?(view: DataView): readonly DataColumn[]
-  executeQuery(view: DataView, params: QueryParams): Promise<DataViewQueryResult>
+  /** 正式查询可在实际传输前复核本次视图调用，准备期间失效时停止派发。 */
+  executeQuery(view: DataView, params: QueryParams, isInvocationCurrent?: () => boolean): Promise<DataViewQueryResult>
   save?(command: DataViewQuerySaveCommand): Promise<DataViewQuerySaveReceipt[]>
   /** 只核验原提交。只有来源证明该请求的终态时才返回正式回执。 */
   verifyPendingSave?(command: DataViewQuerySaveCommand): Promise<DataViewQuerySaveReceipt[]>

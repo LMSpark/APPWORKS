@@ -41,6 +41,40 @@ describe('SPARK model query flight cache', () => {
     expect(http.calls).toHaveLength(2)
   })
 
+
+  it.each(['joined', 'replaced'] as const)(
+    'keeps the current caller when a prepared read has been %s', async mode => {
+      const http = new DataSpaceRequestFixtureHttp()
+      const cache = new DataSpaceQueryCache({http, readScope: () => ({token: 'S1', headers: {}})})
+      const identity = {scenarioId: 'SCENE', metaName: 'Orders'}
+      let reachedPreparation: () => void = () => undefined
+      let releaseQuery: () => void = () => undefined
+      const preparing = new Promise<void>(resolve => {reachedPreparation = resolve})
+      const release = new Promise<void>(resolve => {releaseQuery = resolve})
+      let pause = true, originalCurrent = true
+      const remove = http.interceptors.request.use({onRequest: async request => {
+        if (pause && request.url === '/api/DataOperation/GetData') {
+          pause = false
+          reachedPreparation()
+          await release
+        }
+        return request
+      }})
+      try {
+        const original = cache.query({identity, isInvocationCurrent: () => originalCurrent})
+        const rejected = expect(original).rejects.toThrow('SPARK_QUERY_INVOCATION_STALE')
+        await preparing
+        if (mode === 'replaced') originalCurrent = false
+        const current = cache.query({identity, isInvocationCurrent: () => true})
+        if (mode === 'joined') originalCurrent = false
+        if (mode === 'replaced') await current
+        releaseQuery()
+        await rejected
+        await current
+        expect(http.calls).toHaveLength(1)
+      } finally {releaseQuery(); remove()}
+    })
+
   it('keeps different filter values and scenario/model identities on separate flights', async () => {
     const http = new DataSpaceRequestFixtureHttp()
     const cache = new DataSpaceQueryCache({ http, readScope: () => ({ token: 'S1', headers: {} }) })

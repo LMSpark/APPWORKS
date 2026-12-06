@@ -92,7 +92,15 @@
           "properties": {},
           "additionalProperties": false
         },
-        "method.assertQueryCurrent.return": true
+        "method.assertQueryCurrent.return": true,
+        "method.isInvocationCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.isInvocationCurrent.return": {
+          "type": "boolean"
+        }
       }
     },
     "DataSpaceQueryCache": {
@@ -168,7 +176,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-27T20:30:49.111Z",
+  "generatedAt": "2026-12-06T10:51:58.535Z",
   "models": {
     "ResultCacheRequest": {
       "name": "ResultCacheRequest",
@@ -257,11 +265,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 按原 DataSet 检查本次读取，缓存命中或加入在途查询也必须核对。 */\n    assertQueryCurrent?: () => void;\n    /** 正式模型图生成的本次结果列及守卫；独立于页面结果缓存策略。 */\n    projection?: DataSpaceQueryProjection;\n    identity: DataSpaceQueryIdentity;\n    options?: DataSpaceQueryOptions;\n    config?: DataSpaceRequestConfig;\n    cache?: ResultCacheRequest;\n    /** 可能提供写入权限的正式结果由本次 DataView 持有。 */\n    queryOwner?: object;\n}>",
+        "declarationTypeText": "Readonly<{\n    /** 按原 DataSet 检查本次读取，缓存命中或加入在途查询也必须核对。 */\n    assertQueryCurrent?: () => void;\n    /** 原视图本次加载仍有效。调用归属独立于查询键及缓存定义。 */\n    isInvocationCurrent?: () => boolean;\n    /** 正式模型图生成的本次结果列及守卫；独立于页面结果缓存策略。 */\n    projection?: DataSpaceQueryProjection;\n    identity: DataSpaceQueryIdentity;\n    options?: DataSpaceQueryOptions;\n    config?: DataSpaceRequestConfig;\n    cache?: ResultCacheRequest;\n    /** 可能提供写入权限的正式结果由本次 DataView 持有。 */\n    queryOwner?: object;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    /** 按原 DataSet 检查本次读取，缓存命中或加入在途查询也必须核对。 */\n    assertQueryCurrent?: () => void;\n    /** 正式模型图生成的本次结果列及守卫；独立于页面结果缓存策略。 */\n    projection?: DataSpaceQueryProjection;\n    identity: DataSpaceQueryIdentity;\n    options?: DataSpaceQueryOptions;\n    config?: DataSpaceRequestConfig;\n    cache?: ResultCacheRequest;\n    /** 可能提供写入权限的正式结果由本次 DataView 持有。 */\n    queryOwner?: object;\n}>",
+            "typeText": "Readonly<{\n    /** 按原 DataSet 检查本次读取，缓存命中或加入在途查询也必须核对。 */\n    assertQueryCurrent?: () => void;\n    /** 原视图本次加载仍有效。调用归属独立于查询键及缓存定义。 */\n    isInvocationCurrent?: () => boolean;\n    /** 正式模型图生成的本次结果列及守卫；独立于页面结果缓存策略。 */\n    projection?: DataSpaceQueryProjection;\n    identity: DataSpaceQueryIdentity;\n    options?: DataSpaceQueryOptions;\n    config?: DataSpaceRequestConfig;\n    cache?: ResultCacheRequest;\n    /** 可能提供写入权限的正式结果由本次 DataView 持有。 */\n    queryOwner?: object;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -308,6 +316,15 @@
               "type": {
                 "type": "intrinsic",
                 "name": "void"
+              }
+            },
+            {
+              "name": "isInvocationCurrent",
+              "jsdoc": "原视图本次加载仍有效。调用归属独立于查询键及缓存定义。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
               }
             }
           ]

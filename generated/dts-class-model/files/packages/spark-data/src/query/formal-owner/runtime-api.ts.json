@@ -395,6 +395,10 @@
             },
             "params": {
               "$ref": "../../types/view-and-query.ts.json#/$defs/QueryParams"
+            },
+            "isInvocationCurrent": {
+              "type": "object",
+              "title": "() => boolean"
             }
           },
           "additionalProperties": false
@@ -509,7 +513,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T08:54:46.763Z",
+  "generatedAt": "2026-12-06T10:51:58.527Z",
   "models": {
     "DataSpaceRuntimeApiOptions": {
       "name": "DataSpaceRuntimeApiOptions",
@@ -989,6 +993,26 @@
                     "type": "reference",
                     "name": "QueryParams",
                     "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                },
+                {
+                  "name": "isInvocationCurrent",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "boolean"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "flags": {
+                    "isOptional": true
                   }
                 }
               ],

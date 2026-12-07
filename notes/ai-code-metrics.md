@@ -6649,3 +6649,10 @@
 - **总耗时** 从首轮定向复现到全量验收约 106 分钟，含两轮主仓全量。七套定向 273 项通过。定版 844 套、14,402 项通过，用时 1,704.71 秒。
 - **返工、审查与人工干预** 回滚 0 次，单独方案审查 0 轮。第一轮主仓全量完成 843 套后定位产物扫描，结束旧 worker，改用正式清单并修正 jsdom 下的路径定位。范围边界经可见源码和忽略目录反例验证。无额外人工介入。
 - **30 天存活待回填** 2027-01-06 核对三份测试的等待、源码扫描范围与原业务断言。验证经验记录在实施台账。 [全量验收](data-space-retirement-ledger.md#当前推进看板)
+
+### 2026-12-07 D 默认项目配置字段完整性
+
+- **复杂度与复用** 中等。复用企业配置的正式原行判定与 JSON 字段声明，覆盖登录、默认项目保存、清除回读和停用前核引用。
+- **总耗时** 从基线检查到全量验收约 45 分钟。改前复现三个反例，改后五套 272 项通过。ClassModel 52 项通过，根回归 844 套、14,406 项通过，用时 1,446.06 秒。
+- **返工、审查与人工干预** 回滚 0 次，单独方案审查 0 轮，无额外人工介入。领码科技会话两次读取同一认证企业原行，当前默认项目为空，业务写入为零。 [只读回执](../artifacts/.responsibility-layout-implementation/d-default-configuration-projection-release/enterprise-default-live-evidence.json)
+- **30 天存活待回填** 2027-01-06 核对源字段完整性守卫及共享原键读取，追踪获准非空配置的冷登录证据。 [全量回归回执](../artifacts/.responsibility-layout-implementation/d-default-configuration-projection-release/main-projection-full-coverage-acceptance.json)

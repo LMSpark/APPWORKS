@@ -6244,7 +6244,7 @@
     "src/services/tenant/enterprise-landing.ts": {
       "sourceFile": "src/services/tenant/enterprise-landing.ts",
       "shardFile": "files/src/services/tenant/enterprise-landing.ts.json",
-      "sourceModifiedAt": "2026-12-07T11:45:41.741Z"
+      "sourceModifiedAt": "2026-12-07T14:11:00.090Z"
     },
     "src/services/tenant/enterprise-session-startup.ts": {
       "sourceFile": "src/services/tenant/enterprise-session-startup.ts",

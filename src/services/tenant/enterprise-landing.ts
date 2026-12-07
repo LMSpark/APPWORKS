@@ -10,24 +10,15 @@ import type {DataRow, DataSet, DataSetSaveJournal, DataView} from '@spark-appwor
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import { getFormalModelView } from '@/platform-adapters/data-space/catalog-dataview'
 import { loadLowcodeEnterpriseCatalog } from '@/platform-adapters/tenant/enterprise-catalog'
+import {ENTERPRISE_DEFAULT_APPLICATION, readEnterpriseConfigRow} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback'
 import { findLowcodeApplicationById, getDefaultApplicationStatusIssue } from '@/platform-adapters/application-access/lowcode-application-catalog'
 import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath} from '@/platform-adapters/application-access/application-scope'
 import {isCommittedApplicationPage} from '../../platform-adapters/project/project-shell'
 import {captureEnterpriseLandingNavigation, replaceEnterpriseDefaultApplication} from '../project/navigation/project-navigation-guard'
 
-const DEFAULT_APPLICATION = {field: 'ent_config', path: ['defaultApplicationId']} as const
 type DefaultApplicationRecovery =
   | Readonly<{kind: 'receipt'; batchId: string; desired: string}>
   | Readonly<{kind: 'readback'; desired: string}>
-
-function readSingleEnterpriseRow(view: DataView, enterpriseId: string): DataRow | undefined {
-  const row = view.rows[0]
-  if (!row || view.countReported !== true || view.total !== 1 || view.rows.length !== 1 || view.nextPageAvailable === true
-    || view.fieldAccess(row, 'rowid').read !== 'visible' || row['rowid'] !== enterpriseId || view.getPkKey(row) !== enterpriseId) {
-    return undefined
-  }
-  return row
-}
 
 /** 本企业默认应用配置；持有目录作用域 DataSet，使用后须 destroy。 */
 export class EnterpriseDefaultApplication {
@@ -61,7 +52,7 @@ export class EnterpriseDefaultApplication {
       const result = await view.requestRefresh({defer: false})
       assertActive()
       if (!result.success || result.refreshStatus !== 'read') throw new Error(result.message ?? '企业配置查询未完成')
-      if (!readSingleEnterpriseRow(view, enterpriseId)) throw new Error('未读取到唯一的本企业配置记录')
+      if (!readEnterpriseConfigRow(view, enterpriseId)) throw new Error('未读取到唯一的本企业配置记录')
       return new EnterpriseDefaultApplication(dataSet, view, enterpriseId, assertActive)
     } catch (error) {
       dataSet.destroy()
@@ -71,23 +62,25 @@ export class EnterpriseDefaultApplication {
 
   private get row(): DataRow {
     this.assertCurrent()
-    const row = readSingleEnterpriseRow(this.view, this.recordId)
+    const row = readEnterpriseConfigRow(this.view, this.recordId)
     if (!row) throw new Error('未读取到唯一的原企业配置记录')
     return row
   }
 
-  /** 已保存的默认应用 ID；未设置时为空串。 */
+  /** 已保存的默认应用 ID。已读取的空配置返回空串，配置字段缺失或不可读时抛出错误。 */
   get applicationId(): string {
     const row = this.row
-    if (this.view.fieldAccess(row, 'ent_config').read !== 'visible') throw new Error('无权读取企业配置')
-    const value = this.view.readFieldMember(row, DEFAULT_APPLICATION)
+    const {field} = ENTERPRISE_DEFAULT_APPLICATION
+    if (this.view.fieldAccess(row, field).read !== 'visible') throw new Error('无权读取企业配置')
+    if (!Object.hasOwn(row, field) || row[field] === undefined) throw new Error('原企业查询缺少企业配置字段')
+    const value = this.view.readFieldMember(row, ENTERPRISE_DEFAULT_APPLICATION)
     if (value === undefined || value === null || value === '') return ''
     if (typeof value !== 'string') throw new Error('企业默认应用配置格式无效')
     return value.trim()
   }
 
   get writable(): boolean {
-    return this.view.fieldAccess(this.row, 'ent_config').write === 'allowed'
+    return this.view.fieldAccess(this.row, ENTERPRISE_DEFAULT_APPLICATION.field).write === 'allowed'
   }
 
   /** 原回执未知和已收到回执后的读取失败使用不同的续办动作。 */
@@ -152,7 +145,7 @@ export class EnterpriseDefaultApplication {
       this.assertWritableConfig()
       const desired = applicationId ?? ''
       if (currentApplicationId === desired) return
-      this.view.updateEditingMember(this.recordId, {...DEFAULT_APPLICATION, value: applicationId ?? undefined})
+      this.view.updateEditingMember(this.recordId, {...ENTERPRISE_DEFAULT_APPLICATION, value: applicationId ?? undefined})
       try {await this.dataSet.saveRecord(this.view, this.recordId, {discardNotApplied: true})} catch (cause) {
         if (this.view.hasUnconfirmedSave) {
           const journal = this.dataSet.saveJournal

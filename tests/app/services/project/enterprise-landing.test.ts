@@ -142,7 +142,7 @@ beforeEach(() => {
   navigationState.beforeVerify = undefined
   navigationState.verifyFailure = ''
   Object.assign(state, {enterpriseId: 'ENT-1', identityEnterpriseId: 'ENT-1', sessionRevision: 0,
-    currentProjectId: null, config: {}, rows: [{rowid: 'ENT-1', ShortName: 'acme'}], applications: [{id: 'APP-A', appType: '4'}],
+    currentProjectId: null, config: {}, rows: [{rowid: 'ENT-1', ShortName: 'acme', ent_config: '{}'}], applications: [{id: 'APP-A', appType: '4'}],
     rowidRead: 'visible', entConfigRead: 'visible', countReported: true, write: 'allowed', refresh: {success: true, refreshStatus: 'read'},
     saveError: null, unconfirmed: false, destroyed: 0, messages: [], pending: null})
   view.queryContext = {}
@@ -188,7 +188,7 @@ describe('enterprise landing', () => {
 
   it('enters the formal application home through the router', async () => {
     state.config['defaultApplicationId'] = 'APP-A'
-    state.rows = [{rowid: 'ENT-1', ShortName: 'renamed'}]
+    state.rows = [{rowid: 'ENT-1', ShortName: 'renamed', ent_config: '{}'}]
     const {router} = await land()
 
     expect(view.queryContext).toEqual({enterpriseId: 'ENT-1'})
@@ -225,6 +225,15 @@ describe('enterprise landing', () => {
 
     expect(router.replace).toHaveBeenCalledWith(catalogPath)
     expect(state.messages).toEqual(['info:企业未设置默认应用，已进入应用列表'])
+  })
+
+  it('reports a configuration read failure when the enterprise result omits the configuration field', async () => {
+    state.rows = [{rowid: 'ENT-1', ShortName: 'acme'}]
+    const {router} = await land()
+
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith(catalogPath)
+    expect(state.messages).toEqual(['warning:企业默认应用读取失败：原企业查询缺少企业配置字段，已进入应用列表'])
+    expect(dataSet.saveRecord).not.toHaveBeenCalled()
   })
 
   it('falls back with a warning when the default application is not visible', async () => {
@@ -450,7 +459,8 @@ it('does not submit a default application when a newer navigation is still on th
   expect(state.messages).toEqual([])
 })
 
-it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise','wrong-enterprise','hidden-config','different-value','confirmed',
+it.each(['missing-config-before-write','missing-config-after-clear','explicit-empty-config',
+  'zero-write','deferred-reload','extra-enterprise','missing-enterprise','wrong-enterprise','hidden-config','different-value','confirmed',
   'clear-retired', 'clear-conflict', 'unknown-confirmed', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry'] as const)(
   'keeps actual enterprise default receipts distinct (%s)', async mode => {
   const {DataSet,DataSpaceRuntimeApi}=await import('@spark-appworks/spark-data')
@@ -459,8 +469,9 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
   const {getFormalModelView}=await import('@/platform-adapters/data-space/catalog-dataview')
   const backend=new ApiBackend()
   const model='Base_Enterprise_Info', id='ENT-1'
-  const clearing = mode === 'clear-retired' || mode === 'clear-conflict'
-  backend.records[model]=[{rowid:id,ent_config:clearing ? '{"defaultApplicationId":"APP-REMOVED","registerAudit":false}' : '{}'}]
+  const clearing = mode === 'clear-retired' || mode === 'clear-conflict' || mode === 'missing-config-after-clear'
+  backend.records[model]=[{rowid:id,ent_config:clearing ? '{"defaultApplicationId":"APP-REMOVED","registerAudit":false}'
+    : mode === 'explicit-empty-config' ? null : '{}'}]
   const ds=DataSet.fromJson({scenarioId:'ENT-SCENE',tables:{enterpriseRows:{
     modelBinding:{modelId:'ENT-MODEL',modelName:model},
     columns:[{name:'rowid',type:'string',isPrimaryKey:true},{name:'ent_config',type:'string'}],
@@ -478,7 +489,31 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
   vi.mocked(getFormalModelView).mockReturnValueOnce(formal)
   const config=await EnterpriseDefaultApplication.load(()=>undefined)
   try{
-    if (clearing) {
+    if (mode === 'missing-config-before-write') {
+      backend.records[model] = [{rowid: id}]
+      await expect(config.save('APP-A', '')).rejects.toThrow('原企业查询缺少企业配置字段')
+      await expect(config.assertNotReferenced('APP-A')).rejects.toThrow('原企业查询缺少企业配置字段')
+      expect(backend.saves).toHaveLength(0)
+      expect(backend.reads).toHaveLength(3)
+    } else if (mode === 'missing-config-after-clear') {
+      const stop = ds.setSaveCompletionHandler(() => {backend.records[model] = [{rowid: id}]})
+      try {
+        await expect(config.save(null, 'APP-REMOVED')).rejects.toThrow('默认应用已提交，但回读失败')
+      } finally {stop()}
+      expect(config.recoveryAction).toBe('readback')
+      expect(backend.saves).toHaveLength(1)
+      backend.records[model] = [{rowid: id, ent_config: '{"registerAudit":false}'}]
+      await config.verifyOriginalSave()
+      expect(config.applicationId).toBe('')
+      expect(config.recoveryAction).toBeNull()
+      expect(backend.saves).toHaveLength(1)
+      expect(backend.reads).toHaveLength(4)
+    } else if (mode === 'explicit-empty-config') {
+      expect(config.applicationId).toBe('')
+      await config.save('APP-A')
+      expect(config.applicationId).toBe('APP-A')
+      expect(backend.saves).toHaveLength(1)
+    } else if (clearing) {
       const persisted = backend.records[model]?.[0]
       if (!persisted) throw Error('缺少企业配置样本')
       persisted['ent_config'] = JSON.stringify({defaultApplicationId: mode === 'clear-conflict' ? 'APP-B' : 'APP-REMOVED',

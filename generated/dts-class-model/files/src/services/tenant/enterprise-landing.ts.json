@@ -156,7 +156,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-07T11:45:41.741Z",
+  "generatedAt": "2026-12-07T14:11:00.090Z",
   "models": {
     "DefaultApplicationRecovery": {
       "name": "DefaultApplicationRecovery",
@@ -205,7 +205,7 @@
           "attributes": [
             {
               "name": "applicationId",
-              "jsdoc": "已保存的默认应用 ID；未设置时为空串。",
+              "jsdoc": "已保存的默认应用 ID。已读取的空配置返回空串，配置字段缺失或不可读时抛出错误。",
               "readable": true,
               "writable": false
             },

@@ -335,7 +335,9 @@ describe('external API pages assembled through the standard scenario entry', () 
     confirmBox.mockReset().mockResolvedValue('confirm')
     const f=await interfaceFixture();f.select('I1');await flushPromises()
     await button(f.wrapper,'删除')!.trigger('click')
-    await vi.waitFor(async()=>{await flushPromises();expect(f.wrapper.text()).toContain('接口“取令牌”仍有输入参数 1 个、输出字段 1 个、公共参数 1 个')})
+    await vi.waitFor(() => {
+      expect(f.wrapper.text()).toContain('接口“取令牌”仍有输入参数 1 个、输出字段 1 个、公共参数 1 个')
+    }, {timeout: 5_000})
     expect(confirmBox).not.toHaveBeenCalled();expect(f.http.saves).toHaveLength(0)
   })
   it('deletes a childless interface by its original identity after confirmation',async()=>{

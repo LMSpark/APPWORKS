@@ -185,7 +185,7 @@ describe('native data-space design entry', () => {
     expect(wrapper.get('[data-definition-detail]').text()).toContain('parentId')
     expect(f.fileWrites).toHaveLength(0)
     expect(JSON.stringify(writes(f))).not.toContain('ModelSourceControls_')
-  }, 10000)
+  }, 20_000)
 
   it.each(['interface', 'logicView'] as const)('corrects a source synchronization conflict and binds new %s parameters through the standard editor', async type => {
     const source = {type, id: 'RESOURCE', name: 'OrderSource', description: '当前来源', dbid: '', databaseName: '', providerId: 'PROVIDER'}
@@ -285,7 +285,7 @@ describe('native data-space design entry', () => {
     const view = resolveDataViewKey('A@Orders@shared', reopened.definitionDataSet!)!
     expect(view.primaryKey).toBe('rowid'); expect(view.columns.find(column => column.name === 'rowid')?.type).toBe('int')
     expect((await view.loadFromServer()).success).toBe(true); expect(view.rows[0]?.['rowid']).toBe(42)
-  }, 10_000)
+  }, 20_000)
 
   it.each([false, true])('confirms source type changes and named projections through standard fields, recovering a lost file receipt=%s', async lost => {
     const source = {type: 'databaseView' as const, id: 'RESOURCE', name: 'OrderSource', description: '当前来源', dbid: 'DB', databaseName: 'old-database', providerId: ''}

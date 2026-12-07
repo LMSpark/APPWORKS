@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/resources/structured-config/dimension-source/binding-readback",
+    "sourcePath": "src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts",
+    "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/resources/structured-config/dimension-source/binding-readback",
+    "jsdoc": "来源绑定确认回执之后，从该次绑定、映射、集合视图核对原键及已提交的值。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {
+    "ReadbackInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "ReadbackInput",
+      "properties": {
+        "binding": {
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+        },
+        "bindingId": {
+          "$ref": "view-support.ts.json#/$defs/Id"
+        },
+        "mapping": {
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+        },
+        "collection": {
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+        },
+        "collectionParents": {
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+        }
+      },
+      "required": [
+        "binding",
+        "bindingId",
+        "mapping",
+        "collection",
+        "collectionParents"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-07T06:41:43.412Z",
+  "models": {
+    "ReadbackInput": {
+      "name": "ReadbackInput",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    binding: DataView;\n    bindingId: Id;\n    mapping: DataView;\n    collection: DataView;\n    collectionParents: DataView;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    binding: DataView;\n    bindingId: Id;\n    mapping: DataView;\n    collection: DataView;\n    collectionParents: DataView;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "binding",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "bindingId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "mapping",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "collection",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "collectionParents",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -13,6 +13,8 @@ AI用途：调整维度来源设计布局时修改本组件，不在此另建查
     <DisplayAlert v-if="dialogNotice" :description="dialogNotice" alert-type="success" :closable="false" />
     <DisplayAlert v-if="unknown" description="上次保存结果未知，只能重试“保存来源绑定”核验原提交或关闭后重新核对，不能继续编辑。"
       alert-type="warning" :closable="false" />
+    <DisplayAlert v-if="needsReadback" description="原提交已确认，可核对本次来源绑定的回读结果。"
+      alert-type="warning" :closable="false" />
     <DisplayAlert v-if="loading" description="正在读取正式来源合同与蓝图绑定…" alert-type="info" :closable="false" />
     <template v-else>
       <div class="dimension-source__header">
@@ -29,7 +31,7 @@ AI用途：调整维度来源设计布局时修改本组件，不在此另建查
       <DisplayAlert v-if="sourceLabel" :description="`当前来源：${sourceLabel}`" alert-type="info" :closable="false" />
       <template v-if="bindingId !== undefined">
         <h3>来源绑定</h3>
-        <FeatureRecordFields :data-view-key="bindingViewKey" :record-id="bindingId" :specs="bindingSpecs" :locked="locked" :columns="2" />
+        <FeatureRecordFields :key="bindingFormVersion" :data-view-key="bindingViewKey" :record-id="bindingId" :specs="bindingSpecs" :locked="locked" :columns="2" />
 
         <template v-if="sourceKind === 'data-model'">
           <div class="dimension-source__header">
@@ -70,7 +72,7 @@ AI用途：调整维度来源设计布局时修改本组件，不在此另建查
     </template>
     <template #footer>
       <RendererButton label="关闭" :disabled="busy" @click="close()" />
-      <RendererButton label="保存来源绑定" button-type="primary" :disabled="loading || busy || subOpen || bindingId === undefined"
+      <RendererButton :label="needsReadback ? '核对原绑定回读' : '保存来源绑定'" button-type="primary" :disabled="loading || busy || subOpen || bindingId === undefined"
         :loading="busy" @click="save" />
     </template>
   </RendererDialog>
@@ -88,9 +90,9 @@ import type {useApplicationFunctionDimensionSource} from './use-application-func
 
 const props = defineProps<{source: ReturnType<typeof useApplicationFunctionDimensionSource>}>()
 const source = props.source
-const {loading, busy, dialogError, dialogNotice, unknown, locked, candidateKind, modelCount, sourceKind, sourceLabel,
+const {loading, busy, dialogError, dialogNotice, unknown, needsReadback, locked, candidateKind, modelCount, sourceKind, sourceLabel,
   platformNonDimensionFields, modelViewKey, contractViewKey, bindingViewKey, mappingViewKey, collectionViewKey, collectionId, bindingId,
-  bindingSpecs, mappingColumns, collectionColumns, collectionSpecs, modelColumns, contractColumns, modelActions, contractActions, mappingActions,
+  bindingFormVersion, bindingSpecs, mappingColumns, collectionColumns, collectionSpecs, modelColumns, contractColumns, modelActions, contractActions, mappingActions,
   collectionActions, eventEntryReason, commitEntryReason, eventOpen, commitOpen, chooseCandidateKind, addMapping, addCollection,
   openEventEditor, openCommitEditor, save, close} = source
 const subOpen = computed(() => eventOpen.value || commitOpen.value)

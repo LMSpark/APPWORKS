@@ -1,5 +1,5 @@
 {
-  "gapCount": 11727,
+  "gapCount": 11734,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -83049,6 +83049,88 @@
       "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts",
       "declarationLine": 30,
       "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "module",
+      "className": "app:platform-adapters/resources/structured-config/dimension-source/binding-readback",
+      "moduleName": "app:platform-adapters/resources/structured-config/dimension-source/binding-readback",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:platform-adapters/resources/structured-config/dimension-source/binding-readback 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts"
+    },
+    {
+      "kind": "model",
+      "className": "ReadbackInput",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ReadbackInput 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts",
+      "declarationLine": 4,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "ReadbackInput",
+      "memberName": "binding",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ReadbackInput.binding 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts",
+      "declarationLine": 5,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "ReadbackInput",
+      "memberName": "bindingId",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ReadbackInput.bindingId 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts",
+      "declarationLine": 6,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "ReadbackInput",
+      "memberName": "mapping",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ReadbackInput.mapping 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts",
+      "declarationLine": 7,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "ReadbackInput",
+      "memberName": "collection",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ReadbackInput.collection 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts",
+      "declarationLine": 8,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "ReadbackInput",
+      "memberName": "collectionParents",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ReadbackInput.collectionParents 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts",
+      "declarationLine": 9,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts",
       "declarationKind": "interface"
     },
     {

@@ -347,6 +347,47 @@ describe('维度来源绑定编辑 owner：账套字段、投影角色与版本'
     expect(f.http.records['Bil_Dimension_Source_Mapping']?.[0]?.['mapping_value']).toBe('拦截期修改')
   })
 
+  it.each(['stale-status', 'masked-status', 'missing-mapping', 'returned-deleted-mapping'] as const)(
+    'checks original binding changes before reporting a completed save (%s)', async fault => {
+      const f = await open({bindings: [binding()], mappings: [savedMapping]})
+      await f.editor.selectSource('data-model', 'MODEL')
+      const bindingTable = 'Bil_Dimension_Source_Binding', mappingTable = 'Bil_Dimension_Source_Mapping'
+      if (fault === 'returned-deleted-mapping') {
+        edit(f, {status: '0'})
+        await f.editor.removeMapping('M1')
+      } else if (fault === 'missing-mapping') {
+        f.editor.mapping.updateEditingValue('M1', 'required_flag', false)
+      } else edit(f, {status: '0'})
+      const restore = new Map<string, Array<Record<string, unknown>>>()
+      f.http.beforeDefinitionRead = async table => {
+        if (!f.http.saves.length || restore.has(table) || (table !== bindingTable && table !== mappingTable)) return
+        if (table === bindingTable && fault === 'stale-status') {
+          restore.set(table, structuredClone(f.http.records[table] ?? []))
+          f.http.records[table] = (f.http.records[table] ?? []).map(row => ({...row, status: '1'}))
+        } else if (table === bindingTable && fault === 'masked-status') {
+          restore.set(table, structuredClone(f.http.records[table] ?? []))
+          f.http.maskedFields[table] = ['status']
+        } else if (table === mappingTable && (fault === 'missing-mapping' || fault === 'returned-deleted-mapping')) {
+          restore.set(table, structuredClone(f.http.records[table] ?? []))
+          f.http.records[table] = fault === 'missing-mapping' ? [] : [{...savedMapping}]
+        }
+      }
+      await expect(f.editor.save()).rejects.toThrow('原绑定回读待确认')
+      expect(f.editor.savedBinding()).toBeUndefined()
+      expect(f.editor.needsReadback).toBe(true)
+      await expect(f.editor.addMapping()).rejects.toThrow('请先核验原来源绑定的回读结果')
+      const writes = structuredClone(f.http.saves)
+      delete f.http.beforeDefinitionRead
+      delete f.http.maskedFields[bindingTable]
+      for (const [table, rows] of restore) f.http.records[table] = rows
+      await expect(f.editor.save()).resolves.toBe(true)
+      expect(f.editor.savedBinding()?.id).toBe('B1')
+      expect(f.editor.needsReadback).toBe(false)
+      expect(f.editor.binding.currentRow?.['id']).toBe('B1')
+      expect(f.http.saves).toEqual(writes)
+    },
+  )
+
   it('retries only the original read after an accepted save', async () => {
     const f = await open({bindings: [binding()], mappings: [savedMapping]})
     await f.editor.selectSource('data-model', 'MODEL')

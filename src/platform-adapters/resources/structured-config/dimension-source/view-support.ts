@@ -46,7 +46,7 @@ export async function saveDimensionBindingPhase({dataSet, targets, label, assert
   if (targets.some(({view}) => view.hasUnconfirmedSave)) {
     const batchId = dataSet.saveJournal.batchId
     if (!batchId) throw new Error(`${label}缺少原保存批次`)
-    const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: targets.map(({view}) => view), readbackViews: []})
+    const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: targets.map(({view}) => view), readbackViews: [], requireOriginalReceipt: true})
     assertCurrent()
     if (result.settlement === 'unknown') throw result.verificationError ?? new Error(`${label}原保存结果仍未确认`)
     assertCompleteSave(result.journal, batchId, label)

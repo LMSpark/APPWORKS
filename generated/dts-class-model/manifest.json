@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1773,
+  "scannedFileCount": 1774,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -18069,6 +18069,19 @@
           "DimensionSourceBindingEditorInput",
           "DimensionSourceBindingEditor"
         ]
+      }
+    },
+    "src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts": {
+      "file": "files/src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/structured-config/dimension-source/binding-readback",
+        "sourcePath": "src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts",
+        "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/structured-config/dimension-source/binding-readback",
+        "jsdoc": "来源绑定确认回执之后，从该次绑定、映射、集合视图核对原键及已提交的值。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
       }
     },
     "src/platform-adapters/resources/structured-config/dimension-source/collection-rules.ts": {

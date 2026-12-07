@@ -178,6 +178,9 @@
         },
         "modelCount": {
           "type": "number"
+        },
+        "needsReadback": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false,
@@ -363,7 +366,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-07T06:41:43.414Z",
   "models": {
     "DimensionSourceKind": {
       "name": "DimensionSourceKind",
@@ -671,6 +674,12 @@
             {
               "name": "modelCount",
               "jsdoc": "节点数据空间正式模型数量。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "needsReadback",
+              "jsdoc": "正式回执已确认，当前只可核对同一批来源配置。",
               "readable": true,
               "writable": false
             }

@@ -9,6 +9,7 @@
  */
 import {DataViewFilter, DataViewOptionCatalog, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
+import {captureDimensionBindingReadback} from './binding-readback'
 import {normalizeCollection, validateCollectionModels, validateCollectionTree, type DimensionSourceCollection} from './collection-rules'
 import {dimensionSourceContract, DIMENSION_SOURCE_CONTRACTS, type DimensionSourceContract} from './source-contracts'
 import {assertReadable, bit, catalogView, changed, columnValue, formalBit, liveIds, normalized, positiveInteger, readFormalModels, refreshView,
@@ -108,6 +109,7 @@ export class DimensionSourceBindingEditor {
   #bindingId: Id | undefined
   #persisted: Snapshot | undefined
   #readbackPending = false
+  #verifyReadback: ReturnType<typeof captureDimensionBindingReadback> | undefined
   #mappingIds = new Set<Id>()
   #collectionIds = new Set<Id>()
 
@@ -179,6 +181,9 @@ export class DimensionSourceBindingEditor {
   collectionIds(): readonly Id[] {
     return liveIds(this.collection)
   }
+
+  /** 正式回执已确认，当前只可核对同一批来源配置。 */
+  get needsReadback(): boolean { return this.#readbackPending }
 
   /** 本编辑器持有的绑定、映射或集合存在未保存修改。 */
   hasDraft(): boolean {
@@ -316,40 +321,44 @@ export class DimensionSourceBindingEditor {
   async save(): Promise<boolean> {
     const {dataSet, target} = this.#input
     if (!this.#readbackPending) {
-      const assertDraft = this.unknown ? target.assertCurrent : await this.#validateDraft()
-      assertDraft()
-      if (!await saveDimensionBindingPhase({dataSet, targets: this.#owned(), label: '来源绑定', assertCurrent: target.assertCurrent})) return false
+      const targets = this.#owned()
+      if (this.unknown) {
+        target.assertCurrent()
+      } else {
+        const assertDraft = await this.#validateDraft()
+        assertDraft()
+        if (!this.hasDraft()) return false
+        this.#verifyReadback = captureDimensionBindingReadback({binding: this.binding, bindingId: this.#requireBinding(),
+          mapping: this.mapping, collection: this.collection, collectionParents: this.collectionParents})
+      }
+      if (!this.#verifyReadback) throw Error('缺少原来源绑定的提交证明')
+      if (!await saveDimensionBindingPhase({dataSet, targets, label: '来源绑定', assertCurrent: target.assertCurrent})) return false
       this.#readbackPending = true
     }
     try {
-      await this.#readback()
+      const verify = this.#verifyReadback
+      if (!verify) throw Error('缺少原来源绑定的提交证明')
+      await verify(target.assertCurrent)
+      this.#acceptReadback()
     } catch (cause) {
-      throw new Error('来源绑定已保存，原绑定回读待确认，请重试读取', {cause})
+      const reason = cause instanceof Error ? cause.message : String(cause)
+      throw new Error(`来源绑定已保存，原绑定回读待确认，请重试读取：${reason}`, {cause})
     }
     this.#readbackPending = false
+    this.#verifyReadback = undefined
     return true
   }
 
-  async #readback(): Promise<void> {
+  #acceptReadback(): void {
     const {target} = this.#input
-    const bindingId = this.#requireBinding()
-    for (const view of [this.binding, this.mapping, this.collection, this.collectionParents]) {
-      await this.#refresh(view)
-      view.captureReadResult()()
-    }
-    const rows = this.binding.rows.filter(row => this.binding.getPkKey(row) === bindingId)
-    const row = rows.length === 1 ? rows[0] : undefined
-    if (!row) throw new Error(`来源绑定 ${String(bindingId)} 未唯一回读`)
-    assertReadable(this.binding, row, ['source_application_id', 'source_node_id', ...Object.keys(SNAPSHOT_KINDS)])
+    const row = this.binding.rows.find(item => this.binding.getPkKey(item) === this.#bindingId)
+    if (!row) throw Error('未能读回原来源绑定')
+    this.binding.captureReadRow(row, ['id', 'source_application_id', 'source_node_id', 'source_kind', 'status', 'effective_from',
+      'effective_to', ...Object.keys(SNAPSHOT_KINDS)])()
     if (text(row['source_application_id']) !== target.applicationId || text(row['source_node_id']) !== target.nodeId) {
       throw new Error('回读结果不属于当前蓝图节点')
     }
-    for (const view of [this.mapping, this.collection]) {
-      for (const child of view.rows) {
-        assertReadable(view, child, ['binding_id'])
-        if (text(child['binding_id']) !== String(bindingId)) throw new Error('回读结果不属于原绑定')
-      }
-    }
+    this.binding.setCurrentRow(row)
     this.#mappingIds = new Set(this.mappingIds())
     this.#collectionIds = new Set(this.collectionIds())
     this.#persisted = this.#snapshot()
@@ -441,12 +450,14 @@ export class DimensionSourceBindingEditor {
     this.#bindingId = undefined
     this.#persisted = undefined
     this.#readbackPending = false
+    this.#verifyReadback = undefined
     this.#mappingIds = new Set()
     this.#collectionIds = new Set()
   }
 
   #requireBinding(): Id {
     this.#assertSettled()
+    if (this.#readbackPending) throw Error('请先核验原来源绑定的回读结果')
     if (this.#bindingId === undefined || !this.#kind) throw new Error('请先选择来源')
     return this.#bindingId
   }

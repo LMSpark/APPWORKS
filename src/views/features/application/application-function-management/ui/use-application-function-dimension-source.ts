@@ -144,6 +144,7 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
   const busy = ref(false)
   const dialogError = ref('')
   const dialogNotice = ref('')
+  const bindingFormVersion = ref(0)
   const editor = shallowRef<DimensionSourceBindingEditor>()
   const candidateKind = ref<DimensionSourceKind>('data-model')
   const eventOpen = ref(false)
@@ -189,8 +190,9 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
   })
   const platformNonDimensionFields = computed(() => active()?.platformNonDimensionFields() ?? [])
   const unknown = computed(() => active()?.unknown ?? false)
+  const needsReadback = computed(() => active()?.needsReadback ?? false)
   const subOpen = computed(() => eventOpen.value || commitOpen.value)
-  const locked = computed(() => busy.value || loading.value || unknown.value || subOpen.value)
+  const locked = computed(() => busy.value || loading.value || unknown.value || needsReadback.value || subOpen.value)
   const savedBinding = computed(() => active()?.savedBinding())
   const eventEntryReason = computed(() => savedBinding.value ? '' : '请先保存并回读当前数据模型来源绑定，再维护其事件。')
   const commitEntryReason = computed(() => savedBinding.value ? '' : '请先保存并回读当前来源绑定，再维护来源提交协议。')
@@ -452,6 +454,7 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
   /** 一次保存绑定、映射与子集合并回读核验；成功后保持打开，以便继续维护事件与提交协议。 */
   const save = () => run(async current => {
     const saved = await current.save()
+    if (saved) bindingFormVersion.value++
     const message = saved ? '维度来源绑定已保存并回读确认' : '维度来源绑定没有修改'
     dialogNotice.value = message
     input.notice.value = message
@@ -541,10 +544,10 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
   }
 
   return {
-    open, loading, busy, dialogError, dialogNotice, canOpen, disabledReason, unknown, locked,
+    open, loading, busy, dialogError, dialogNotice, canOpen, disabledReason, unknown, needsReadback, locked,
     candidateKind, modelCount, sourceKind, sourceLabel, platformNonDimensionFields,
     modelViewKey, contractViewKey, bindingViewKey, mappingViewKey, collectionViewKey, collectionId, bindingId,
-    bindingSpecs, mappingColumns, collectionColumns: COLLECTION_COLUMNS, collectionSpecs,
+    bindingFormVersion, bindingSpecs, mappingColumns, collectionColumns: COLLECTION_COLUMNS, collectionSpecs,
     modelColumns: DIMENSION_SOURCE_MODEL_COLUMNS, contractColumns: DIMENSION_SOURCE_CONTRACT_COLUMNS,
     modelActions, contractActions, mappingActions, collectionActions,
     eventEntryReason, commitEntryReason,

@@ -4,7 +4,7 @@
  * 边界：只读取当前会话的企业简称与用户ID作为查询参数和操作人，不判断身份放行；提交只经所属DataSet按记录ID保存。
  */
 import type {PageServiceCapability} from '@spark-appworks/spark-component'
-import type {DataSetSaveChangesResult, DataView} from '@spark-appworks/spark-data'
+import type {DataSetSaveChangesResult, DataSetSaveChangesViewResult, DataView} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 
 export const APP_AUTH_SCENARIOS = {
@@ -106,6 +106,35 @@ export async function commitAppAuthRecord(view: DataView, id: string | number): 
   } catch (cause) {
     const unknown = view.hasUnconfirmedSaveFor([id])
     const reason = cause instanceof Error ? cause.message : String(cause)
-    throw new Error(unknown ? `保存结果未知，请刷新核对，不要重复操作：${reason}` : `保存失败：${reason}`)
+    throw new Error(unknown ? `保存结果未知，请核验原提交，不要重复操作：${reason}` : `保存失败：${reason}`)
   }
+}
+
+/** 原批次中本视图单条记录的核验结论。applied 附本次接纳的原回执；unknown 附仍未确认的原因。 */
+export type AppAuthReceiptVerification =
+  | Readonly<{state: 'applied'; id: string | number; receipt?: DataSetSaveChangesViewResult}>
+  | Readonly<{state: 'not-applied'; id: string | number}>
+  | Readonly<{state: 'unknown'; id: string | number; message: string}>
+
+/**
+ * 只读核验本视图在原保存批次中的唯一记录，不派发新提交。明确未应用时按原签名清理草稿。
+ * 三页共用此入口，原批次由所属 DataSet 持有，页面不另存提交状态。
+ */
+export async function verifyAppAuthRecordReceipt(view: DataView): Promise<AppAuthReceiptVerification> {
+  const dataSet = view.dataSet, journal = dataSet?.saveJournal
+  const matches = (item: Readonly<{tableName: string; viewId: string; ids: ReadonlyArray<string | number>}>) =>
+    item.tableName === view.tableName && item.viewId === view.viewId && item.ids.length === 1
+  const id = journal?.views.find(matches)?.ids[0]
+  if (!dataSet || !journal?.batchId || id === undefined || !view.hasUnconfirmedSaveFor([id])) {
+    throw new Error('当前没有待核验的原授权提交')
+  }
+  const result = await dataSet.verifySaveJournalAndRead({batchId: journal.batchId, receiptViews: [view], readbackViews: [],
+    discardNotApplied: true})
+  const record = result.journal.views.find(item => matches(item) && item.ids[0] === id)
+  if (record?.state === 'applied') {
+    const receipt = result.confirmedViewResults?.find(item => item.tableName === view.tableName && item.viewId === view.viewId)
+    return receipt ? {state: 'applied', id, receipt} : {state: 'applied', id}
+  }
+  if (record?.state === 'not-applied') return {state: 'not-applied', id}
+  return {state: 'unknown', id, message: result.verificationError?.message ?? record?.originalError?.message ?? '原授权提交仍未确认'}
 }

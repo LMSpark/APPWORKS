@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1801,
+  "scannedFileCount": 1800,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -20085,19 +20085,6 @@
         ]
       }
     },
-    "src/services/application-entry/application-blueprint-target.ts": {
-      "file": "files/src/services/application-entry/application-blueprint-target.ts.json",
-      "module": {
-        "name": "app:services/application-entry/application-blueprint-target",
-        "sourcePath": "src/services/application-entry/application-blueprint-target.ts",
-        "sourceFile": "src/services/application-entry/application-blueprint-target.ts",
-        "packageName": "app",
-        "modulePath": "services/application-entry/application-blueprint-target",
-        "jsdoc": "@module app:services/application-entry/application-blueprint-target\n职责：按项目蓝图的系统页登记构造应用入口，保留来源节点的定位参数。",
-        "jsdocSource": "source-file-jsdoc",
-        "symbols": []
-      }
-    },
     "src/services/application-entry/application-history-recovery.ts": {
       "file": "files/src/services/application-entry/application-history-recovery.ts.json",
       "module": {
@@ -20375,7 +20362,7 @@
         "sourceFile": "src/services/project/navigation/project-management-target.ts",
         "packageName": "app",
         "modulePath": "services/project/navigation/project-management-target",
-        "jsdoc": "@module app:services/project/navigation/project-management-target\n职责：项目管理系统页的唯一导航身份及蓝图来源节点路由。\n边界：仅构造路由；应用选择、未保存保护及节点归属由现有路由守卫和目标宿主处理。",
+        "jsdoc": "@module app:services/project/navigation/project-management-target\n职责：项目管理系统页的导航身份及蓝图来源节点路由，身份取自正式页面登记。\n边界：仅构造路由；应用选择、未保存保护及节点归属由现有路由守卫和目标宿主处理。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": []
       }
@@ -21584,7 +21571,8 @@
         "symbols": [
           "ConfirmedAppAuthSubmission",
           "ConfirmedAppAuthDecision",
-          "ConfirmedAppAuthRequestUpdate"
+          "ConfirmedAppAuthRequestUpdate",
+          "AppAuthReceiptVerification"
         ]
       }
     },
@@ -29255,6 +29243,10 @@
     "ApiObjectValidationFinding": {
       "sourcePath": "packages/spark-ai/src/class-model/metadata/validate-api-object-metadata.ts",
       "file": "files/packages/spark-ai/src/class-model/metadata/validate-api-object-metadata.ts.json"
+    },
+    "AppAuthReceiptVerification": {
+      "sourcePath": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
+      "file": "files/src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts.json"
     },
     "AppConfig": {
       "sourcePath": "packages/spark-app/src/types.ts",

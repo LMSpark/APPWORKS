@@ -24,6 +24,7 @@ import { capturePublicationManifestFile, readLowcodePageFiles } from '../page-de
 import { readNavigationAuthorizationDataView } from '../resources/shared/navigation-authorization-resource'
 import type { LowcodeNavigationAuthorizationEvidence, LowcodeNavigationAuthorizationItem, LowcodeNavigationTargetKind } from '../resources/shared/navigation-authorization-wire'
 import { applicationDesignItems, lowcodeEnterpriseNavigation, withApplicationDesign } from './system-navigation'
+import { findBlueprintNavigationGrant, isBlueprintNodeInMaintenance, matchesConfigPageGrant } from './blueprint-navigation-authorization'
 
 type LowcodePageNavigationReceiptCommand = Readonly<{
   projectId: string
@@ -49,22 +50,6 @@ type LowcodePageNavigationReceiptDetails = Readonly<{
 function receipt(state: RuntimePageNavigationReceipt['state'], details: LowcodePageNavigationReceiptDetails): RuntimePageNavigationReceipt {
   const {proof, ...result} = details
   return {state, ...result, ...proof}
-}
-
-function findAuthorization(
-  items: readonly LowcodeNavigationAuthorizationItem[],
-  nodeId: string,
-): LowcodeNavigationAuthorizationItem | undefined {
-  for (const item of items) {
-    if (item.id === nodeId) return item
-    const child = findAuthorization(item.children, nodeId)
-    if (child) return child
-  }
-  return undefined
-}
-
-function matchesConfigPageGrant(item: LowcodeNavigationAuthorizationItem, target: string, scenarioId: string): boolean {
-  return item.targetKind === 'cfg' && item.target === target && item.formKey === scenarioId
 }
 
 function rawPublicationPointer(record: ProjectModel.ProjectBlueprintRecord): unknown {
@@ -132,8 +117,8 @@ export async function resolveLowcodePageNavigationReceipt(
   }
   const authorization = await readAuthorization()
   assertCurrent()
-  const authorizedNode = findAuthorization(authorization.items, record.nodeId)
-  if (!record.navigation?.publishInMenu || !authorizedNode || record.capability.deliveryStatus?.toLowerCase() === 'maintenance') {
+  const authorizedNode = findBlueprintNavigationGrant(authorization.items, record.nodeId)
+  if (!record.navigation?.publishInMenu || !authorizedNode || isBlueprintNodeInMaintenance(record)) {
     return receipt('BLUEPRINT_ONLY', {assertCurrent, unavailableForLanding:true, reason: '当前蓝图节点没有可用的正式授权入口'})
   }
   const target = record.navigation.target
@@ -249,8 +234,8 @@ export async function resolveLowcodePageNavigationReceipt(
     assertCurrent()
     const [currentRecord, currentAuthorization] = await Promise.all([readRecord(), readAuthorization()])
     assertCurrent()
-    const currentGrant = findAuthorization(currentAuthorization.items, command.nodeId)
-    if (!currentRecord?.navigation?.publishInMenu || !currentGrant || currentRecord.capability.deliveryStatus?.toLowerCase() === 'maintenance') {
+    const currentGrant = findBlueprintNavigationGrant(currentAuthorization.items, command.nodeId)
+    if (!currentRecord?.navigation?.publishInMenu || !currentGrant || isBlueprintNodeInMaintenance(currentRecord)) {
       return receipt('BLUEPRINT_ONLY', {assertCurrent, unavailableForLanding: true, reason: '打开页面期间，原页面入口已撤下或失去授权'})
     }
     if (currentRecord.projectId !== command.projectId || currentRecord.nodeId !== command.nodeId
@@ -366,7 +351,7 @@ function buildRuntimeNavigationItem(
     ...(target.linkTarget === undefined ? {} : { linkTarget: target.linkTarget }),
     ...(record.navigation?.icon === undefined ? {} : { icon: record.navigation.icon }),
     order: (record.navigation?.order ?? 0),
-    disabled: (record.capability.deliveryStatus ?? '').toLowerCase() === 'maintenance',
+    disabled: isBlueprintNodeInMaintenance(record),
     children,
   }
 }

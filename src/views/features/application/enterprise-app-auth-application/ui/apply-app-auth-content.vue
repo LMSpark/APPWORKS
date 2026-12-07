@@ -19,11 +19,12 @@ AI用途：复用同一个申请宿主接入入口，保存和核验均保留原
 <script setup lang="ts">
 import {computed, ref, shallowRef, toRaw, watch, watchEffect} from 'vue'
 import {useRoute} from 'vue-router'
-import {buildDataViewKey, isDataRow, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, isDataRow, type DataRow, type DataSetSaveChangesViewResult, type DataView} from '@spark-appworks/spark-data'
 import {RendererButton, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
-import {APP_AUTH_SCENARIOS, commitAppAuthRecord, readAppAuthSession, type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
+import {APP_AUTH_SCENARIOS, commitAppAuthRecord, readAppAuthSession, verifyAppAuthRecordReceipt,
+  type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
 import AppAuthSubmissionResult from './app-auth-submission-result.vue'
 import rule from './apply-tool/rule.json?raw'
 import script from './apply-tool/script.js?raw'
@@ -62,6 +63,8 @@ const applyId = ref<string | number>(), appName = ref(''), revision = ref(0)
 const busy = ref(false), error = ref(''), applyError = ref('')
 const confirmedSubmission = shallowRef<ConfirmedAppAuthSubmission>()
 let applicationTarget: Omit<ConfirmedAppAuthSubmission, 'relationId'> | undefined
+/** 回执未知的原申请目标，只用于核验确认后沿原成功路径呈现。 */
+let unconfirmedTarget: Omit<ConfirmedAppAuthSubmission, 'relationId'> | undefined
 let failedFormRefresh: DataView | undefined
 const published = computed(() => ready.value ? session.runtime?.resolveView(publishedKey) : undefined)
 const auths = computed(() => ready.value ? session.runtime?.resolveView(authKey) : undefined)
@@ -86,12 +89,12 @@ const rendererHost = computed(() => {
   }
   return {runtime, assertCurrent, invoke(command: string) {
     assertCurrent()
-    return command === 'apply.connect' ? {state, canApply, open, cancel, submit} : undefined
+    return command === 'apply.connect' ? {state, canApply, open, cancel, submit, verifyOriginalReceipt} : undefined
   }}
 })
 function state() {
   return {id: applyId.value, appName: appName.value, busy: busy.value, error: error.value,
-    applyError: applyError.value, unconfirmed: unconfirmed()}
+    applyError: applyError.value, unconfirmed: unconfirmed(), pendingReceipt: unconfirmed()}
 }
 function unconfirmed(): boolean {
   revision.value
@@ -160,24 +163,67 @@ async function submit(): Promise<void> {
     if (!session.isCurrent(runtime)) return
     applyId.value = undefined
     applicationTarget = undefined
-    const receipt = result.viewResults[0], identities = receipt?.createdIdentities
-    const identity = identities?.length === 1 ? identities[0] : undefined
-    const savedId = receipt?.createdCount === 1 && identity?.submittedId === id ? identity.savedId : undefined
-    const hasRelationId = typeof savedId === 'string' ? Boolean(savedId.trim()) : typeof savedId === 'number' && Number.isFinite(savedId)
-    const relationId = hasRelationId ? savedId : undefined
-    const submission = relationId === undefined ? target : {...target, relationId}
-    if (props.embedded) emit('applied', submission)
-    else confirmedSubmission.value = submission
-    if (await refreshConfirmedForm(view) && !props.embedded) await published.value?.refresh()
+    await confirmSubmission({view, target, id, receipt: result.viewResults[0]})
   } catch (cause) {
     if (!session.isCurrent(runtime)) return
     const message = cause instanceof Error ? cause.message : String(cause)
+    if (view.hasUnconfirmedSaveFor([id])) unconfirmedTarget = target
     if (view.hasUnconfirmedSaveFor([id]) || view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id)) applyError.value = message
     else {
       applyId.value = undefined
       applicationTarget = undefined
       error.value = message
     }
+  } finally {
+    busy.value = false
+    bump()
+  }
+}
+/** 已确认新增的原视图、申请目标、提交键与本次接纳的原回执。 */
+type ConfirmedApply = Readonly<{
+  view: DataView
+  target: Omit<ConfirmedAppAuthSubmission, 'relationId'>
+  id: string | number
+  receipt: DataSetSaveChangesViewResult | undefined
+}>
+/** 已确认的新增申请：按回执的正式关系键呈现结果，并重读原申请表。 */
+async function confirmSubmission({view, target, id, receipt}: ConfirmedApply): Promise<void> {
+  const identities = receipt?.createdIdentities
+  const identity = identities?.length === 1 ? identities[0] : undefined
+  const savedId = receipt?.createdCount === 1 && identity?.submittedId === id ? identity.savedId : undefined
+  const hasRelationId = typeof savedId === 'string' ? Boolean(savedId.trim()) : typeof savedId === 'number' && Number.isFinite(savedId)
+  const relationId = hasRelationId ? savedId : undefined
+  const submission = relationId === undefined ? target : {...target, relationId}
+  if (props.embedded) emit('applied', submission)
+  else confirmedSubmission.value = submission
+  if (await refreshConfirmedForm(view) && !props.embedded) await published.value?.refresh()
+}
+/** 回执未知时只核验原批次；已应用沿原成功路径呈现，明确未应用可重新申请。 */
+async function verifyOriginalReceipt(): Promise<void> {
+  const runtime = session.runtime, view = auths.value, target = unconfirmedTarget
+  if (!runtime || !view || busy.value || !unconfirmed()) return
+  busy.value = true
+  error.value = ''
+  applyError.value = ''
+  const report = (message: string) => {
+    if (applyId.value !== undefined) applyError.value = message
+    else error.value = message
+  }
+  try {
+    const outcome = await verifyAppAuthRecordReceipt(view)
+    if (!session.isCurrent(runtime) || auths.value !== view) return
+    if (outcome.state === 'unknown') {
+      report(`原申请仍未确认：${outcome.message}`)
+      return
+    }
+    unconfirmedTarget = undefined
+    applyId.value = undefined
+    applicationTarget = undefined
+    if (outcome.state === 'not-applied') error.value = '原申请提交未生效，可重新申请'
+    else if (target) await confirmSubmission({view, target, id: outcome.id, receipt: outcome.receipt})
+    else await refreshConfirmedForm(view)
+  } catch (cause) {
+    if (session.isCurrent(runtime)) report(cause instanceof Error ? cause.message : String(cause))
   } finally {
     busy.value = false
     bump()

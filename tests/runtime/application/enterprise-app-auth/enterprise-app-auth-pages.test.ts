@@ -389,6 +389,27 @@ describe('我的申请', () => {
     expect(http.saves).toHaveLength(1)
   })
 
+  it('取消申请回执丢失后可核验原操作，确认后呈现办理结果且不再派发', async () => {
+    const {wrapper, runtime} = await open(MyPage, MY)
+    http.failAfterWrite = true
+    await click('取消申请')
+    const view = runtime().resolveView(`${MY}@enterprise_app_auth@default`)
+    if (!view) throw new Error('缺少原申请列表视图')
+    expect(view.hasUnconfirmedSaveFor(['A1'])).toBe(true)
+    expect(document.body.textContent).toContain('保存结果未知')
+    expect(buttons('核验原申请')).toHaveLength(1)
+    http.failAfterWrite = false
+
+    await click('核验原申请')
+
+    expect(http.saves).toHaveLength(1)
+    expect(view.hasUnconfirmedSave).toBe(false)
+    expect(buttons('核验原申请')).toHaveLength(0)
+    const result = wrapper.get('.app-auth-submission-result')
+    expect(result.text()).toContain('已收到「取消申请」的保存回执')
+    expect(result.text()).toContain('已取消')
+  })
+
   it('does not send cancellation when the original pending relation is already active', async () => {
     await open(MyPage, MY)
     const original = http.records['enterprise_app_auth']?.find(row => row['id'] === 'A1')
@@ -878,9 +899,29 @@ describe('申请应用授权', () => {
     http.failAfterWrite = true
     await click('申请')
     await click('提交申请')
-    expect(document.body.textContent).toContain('保存结果未知，请刷新核对，不要重复操作')
+    expect(document.body.textContent).toContain('保存结果未知，请核验原提交，不要重复操作')
     expect(http.saves).toHaveLength(1)
     expect(buttons('提交申请')[0]?.disabled).toBe(true)
+  })
+
+  it('申请回执丢失后可核验原批次，确认后呈现申请结果且不再派发', async () => {
+    const {wrapper, runtime} = await open(ApplyPage, MY)
+    await click('申请')
+    http.failAfterWrite = true
+    await click('提交申请')
+    const view = runtime().resolveView(applyKey)
+    if (!view) throw new Error('缺少原申请视图')
+    expect(view.hasUnconfirmedSave).toBe(true)
+    expect(buttons('核验原申请')).toHaveLength(1)
+    http.failAfterWrite = false
+
+    await click('核验原申请')
+
+    expect(http.saves).toHaveLength(1)
+    expect(view.hasUnconfirmedSave).toBe(false)
+    expect(buttons('核验原申请')).toHaveLength(0)
+    expect(submissionCard(wrapper).text()).toContain('申请提交结果')
+    expect(buttons('申请').filter(button => !button.disabled).length).toBeGreaterThan(0)
   })
 })
 
@@ -1235,6 +1276,27 @@ describe('申请列表', () => {
     expect(recovered.settlement).toBe('confirmed')
     expect(audit.hasUnconfirmedSaveFor(['R1'])).toBe(false)
     expect(http.saves).toHaveLength(1)
+  })
+
+  it('审核回执丢失后可在窗口内核验原审核，确认后呈现原决定结果且不再派发', async () => {
+    const {wrapper, runtime} = await open(ReviewPage, REVIEW)
+    await click('审核')
+    const audit = runtime().resolveView(`${REVIEW}@enterprise_app_auth@audit`)!
+    http.failAfterWrite = true
+    await click('不通过')
+    expect(audit.hasUnconfirmedSaveFor(['R1'])).toBe(true)
+    expect(buttons('不通过')[0]?.disabled).toBe(true)
+    expect(buttons('核验原审核')).toHaveLength(1)
+    http.failAfterWrite = false
+
+    await click('核验原审核')
+
+    expect(http.saves).toHaveLength(1)
+    expect(audit.hasUnconfirmedSave).toBe(false)
+    expect(buttons('核验原审核')).toHaveLength(0)
+    expect(decisionCard(wrapper).text()).toContain('已收到「不通过」的保存回执')
+    expect(decisionCard(wrapper).text()).toContain('已拒绝')
+    expect(decisionReads().at(-1)).toContain('"Name":"decisionRecordId","Value":"R1"')
   })
 
   it('不通过写 REJECTED，留空保留申请说明，填写时写入拒绝原因；取消不写入', async () => {

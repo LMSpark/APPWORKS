@@ -5297,7 +5297,7 @@
     "src/platform-adapters/application-access/lowcode-navigation.ts": {
       "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
       "shardFile": "files/src/platform-adapters/application-access/lowcode-navigation.ts.json",
-      "sourceModifiedAt": "2026-12-07T10:36:44.280Z",
+      "sourceModifiedAt": "2026-12-07T20:10:06.031Z",
       "declarationFingerprint": "db5be29b9c43b3ae7a6b5b70e613acfae3ae1d67496075b4382db4d8d047a43b"
     },
     "src/platform-adapters/application-access/system-navigation.ts": {
@@ -6665,7 +6665,7 @@
     "src/platform-adapters/resources/structured-config/dimension-source/directory-reference-check.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/directory-reference-check.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/dimension-source/directory-reference-check.ts.json",
-      "sourceModifiedAt": "2026-12-07T09:02:36.315Z",
+      "sourceModifiedAt": "2026-12-07T20:10:17.367Z",
       "declarationFingerprint": "3f35c593d4f0030c7d2df32fe6659b8db8826a08f497e9315d02548ef7fcdfab"
     },
     "src/platform-adapters/resources/structured-config/dimension-source/event-editor.ts": {
@@ -6677,8 +6677,8 @@
     "src/platform-adapters/resources/structured-config/dimension-source/ledger-guard.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/ledger-guard.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/dimension-source/ledger-guard.ts.json",
-      "sourceModifiedAt": "2026-12-07T11:17:03.401Z",
-      "declarationFingerprint": "9569f088f2d04f062a479683486d0d40342558ba0d38777e676fdb996ea82986"
+      "sourceModifiedAt": "2026-12-07T20:10:28.906Z",
+      "declarationFingerprint": "d765f52a68fda7cbd1227bc7b6877db76a19363fac3593fbe9e4b3f81b1abf7e"
     },
     "src/platform-adapters/resources/structured-config/dimension-source/model-rules.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/model-rules.ts",
@@ -7352,12 +7352,6 @@
       "sourceModifiedAt": "2026-12-02T08:03:15.551Z",
       "declarationFingerprint": "609593bc76ba14521e506c780c1de5c39fa1d4ede59cad35986f96648b4386d2"
     },
-    "src/services/application-entry/application-blueprint-target.ts": {
-      "sourceFile": "src/services/application-entry/application-blueprint-target.ts",
-      "shardFile": "files/src/services/application-entry/application-blueprint-target.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:35:54.324Z",
-      "declarationFingerprint": "e6e89f641e090bb3b976296865e4f0169e2e9634823a61573507a4c297eb6b07"
-    },
     "src/services/application-entry/application-history-recovery.ts": {
       "sourceFile": "src/services/application-entry/application-history-recovery.ts",
       "shardFile": "files/src/services/application-entry/application-history-recovery.ts.json",
@@ -7463,8 +7457,8 @@
     "src/services/project/navigation/project-management-target.ts": {
       "sourceFile": "src/services/project/navigation/project-management-target.ts",
       "shardFile": "files/src/services/project/navigation/project-management-target.ts.json",
-      "sourceModifiedAt": "2026-12-07T09:00:16.609Z",
-      "declarationFingerprint": "0fb20c4508c3a4167ecc37036c60c5cc10cbf894004cccac84b4c1f1d956f945"
+      "sourceModifiedAt": "2026-12-07T20:09:35.554Z",
+      "declarationFingerprint": "17bf6c4b98ef28c45cc5fe80f033ccf00caf39021de0e8decb98a9eee1c2ca85"
     },
     "src/services/project/navigation/project-navigation-guard.ts": {
       "sourceFile": "src/services/project/navigation/project-navigation-guard.ts",
@@ -7901,7 +7895,7 @@
     "src/views/features/application/application-manager/ui/application-manager-page.vue": {
       "sourceFile": "src/views/features/application/application-manager/ui/application-manager-page.vue",
       "shardFile": "files/src/views/features/application/application-manager/ui/application-manager-page.vue.json",
-      "sourceModifiedAt": "2026-12-07T17:57:09.315Z",
+      "sourceModifiedAt": "2026-12-07T20:09:35.561Z",
       "declarationFingerprint": "720c2acbad2528546f9260e00b918ba43830a5f1497e24d738c9125ca36063d0"
     },
     "src/views/features/application/application-manager/ui/application-reference-dialog.vue": {
@@ -7967,8 +7961,8 @@
     "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts": {
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "shardFile": "files/src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts.json",
-      "sourceModifiedAt": "2026-12-07T09:13:51.265Z",
-      "declarationFingerprint": "424dac2696d6bcf3ffb291d5c1430fe248e3d68ec7e9ae9c3fc1068833c9216b"
+      "sourceModifiedAt": "2026-12-07T20:01:09.175Z",
+      "declarationFingerprint": "fdddf3394eb8dfe1c04c79609ecf74a4aabc2fd83922273b88ad41d6e660d681"
     },
     "src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue": {
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue",
@@ -7979,8 +7973,8 @@
     "src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts": {
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts",
       "shardFile": "files/src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts.json",
-      "sourceModifiedAt": "2026-12-07T09:13:51.363Z",
-      "declarationFingerprint": "675ac4540f91b2367dbc6505ba2a6b4f31d8ce014d85332f677cc87b5119b1e6"
+      "sourceModifiedAt": "2026-12-07T20:02:37.629Z",
+      "declarationFingerprint": "07635697f49b178d5505633aad689f03d9999bab35a547287ef801109ca4d501"
     },
     "src/views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result.vue": {
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result.vue",
@@ -7991,7 +7985,7 @@
     "src/views/features/application/enterprise-app-auth-application/ui/apply-app-auth-content.vue": {
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/ui/apply-app-auth-content.vue",
       "shardFile": "files/src/views/features/application/enterprise-app-auth-application/ui/apply-app-auth-content.vue.json",
-      "sourceModifiedAt": "2026-12-07T09:13:51.462Z",
+      "sourceModifiedAt": "2026-12-07T20:21:46.508Z",
       "declarationFingerprint": "cf9e298ce89f2350e7769d9ecdf97d5cabe242dbe37e2f62cc3826af5667d08f"
     },
     "src/views/features/application/enterprise-app-auth-application/ui/apply-app-auth-page.vue": {
@@ -8009,7 +8003,7 @@
     "src/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue": {
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue",
       "shardFile": "files/src/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue.json",
-      "sourceModifiedAt": "2026-12-07T09:13:51.565Z",
+      "sourceModifiedAt": "2026-12-07T20:03:04.539Z",
       "declarationFingerprint": "720c2acbad2528546f9260e00b918ba43830a5f1497e24d738c9125ca36063d0"
     },
     "src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts": {

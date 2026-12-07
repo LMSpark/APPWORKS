@@ -102,7 +102,7 @@
 | U3-13、15、16、17 | 同一人重新登录后阻断派发、读取、进入应用 | 同一人同一执行域的权限不变，属会话级加固 |
 | U3-22 | 模块撤销后按原关系精确回读 | `saveRecord` 已核回执分项计数，随后刷新列表并呈现回读失败；按键精确回读属加固 |
 | U4-16、20、21 | 流程模型目录逐条保存、按原值比对回读 | 整视图 `saveChanges` 在数据层已“未知时只核验原捕获”（`dataset.ts:789`），回读走数据层后续读取；逐值比对属加固 |
-| U5-07 | 维度台账并发核验隔离 | 串扰时返回他绑定记录会抛错，失败安全；属并发加固 |
+| U5-07 | 维度台账并发核验隔离 | 串扰时返回他绑定记录会抛错，失败安全；属并发加固。已随 WO-03 改用共用独立查询视图而消除 |
 
 ### 5. 层级 4 仅测试丢失（33 条，不整体补回）
 
@@ -159,3 +159,16 @@ U1-01、02、09、10、14；U2-01、04、06、07、09、11、12、13、14、16�
 | G5 | 恢复提交 `b5965b2e4` 至 `9f769fc05` 中重新加回的页面级加固与设计漂移（如 `c04b43dc1` 的 FB29 借用、`9f769fc05` 的进入应用复核）是否保留 | 已交付的保留，不再扩展；FB29 借用由 WO-02 收口 |
 | G6 | 6 个悬空提交（`5caaab27f`、`bab3b0990`、`0c563c694`、`723d08d7c`、`8a60e64ce`、`a9febf835`，12-01/02，不在任何分支）；远端分支 `refactor/spark-data-redundancy` 上的 `7df78e88b` | 悬空提交视为被取代的草稿；远端分支交负责人决定 |
 | G7 | 矩阵不确定项：11-30 两项“待入库”（工具版本目录原行核验、四文件预览）找不到提交；13 包三处查询归属是否入库 | 各做一次只读核对再定 |
+
+## 十、迭代复核记录
+
+### 第 1 轮：修复 S1、S2（WO-01、WO-03）
+
+- **S1 已修复。** 模型层新增三页共用的 `verifyAppAuthRecordReceipt`：从所属 DataSet 的原保存批次取本视图唯一待核验记录，调用 `verifySaveJournalAndRead` 只读核验，返回已应用、未应用或仍未知。申请、我的申请、审核三个宿主向原脚本提供 `pendingReceipt`／`verifyReceipt` 状态和核验方法；已应用沿原成功路径呈现结果卡，未应用提示可重新办理，仍未知保留核验入口。原 `rule.json` 与 `script.js` 未改。未知结果提示改为“请核验原提交，不要重复操作”。
+- **S2 已修复。** 项目管理页导航身份改由 `readProjectManagementNavigationId` 从页面登记读取并校验作用域，删除硬编码常量和孤立的 `application-blueprint-target.ts`。`lowcode-navigation.ts` 删去 `findAuthorization`、`matchesConfigPageGrant` 两份复制实现与三处维护判断，改用 `blueprint-navigation-authorization.ts` 的共用函数。维度目录引用核验与台账核验改用共用的 `readDimensionReference`；台账核验因此改为独立查询视图，层级 3 的 U5-07 随之消除。
+- **保留的孤立代码及理由。** `saveAuthorizationRelation`、`readRevokedModuleAuthorization`、`readSavedBlueprintNodeView` 只服务于第四节第 4 小节的可后置加固，按 G3 待用户决定去留；`assertEnterpriseConfigValues`、`findBlueprintNavigationGrant`、`matchesVuePageGrant` 在所在文件内仍被调用，不是死代码。
+- **验证。** 三条新用例在原代码上失败、改后通过；授权页 81 项，维度、应用管理、运行导航与页面发布等相邻 7 套 322 项通过；类型检查、ESLint、ClassModel 52 项与 `pnpm run verify` 退出 0；全量 845 套 14,501 项通过。ClassModel 正式重新生成，生成器顺序抖动的 4 个等价 `spark-data` 分片恢复原字节。
+
+### 第 1 轮复核
+
+- **脚本与宿主一致性。** S1 属于“页面脚本调用宿主不提供的命令或成员”。对全部 46 个页面工具脚本扫描：命令全部有处理方（流程办理页按前缀分发，12 个动作均有实现）；成员级候选在扩大到所属功能目录及标准组件后只剩 1 条，经核为宿主在辅助模块中提供，属误报。未发现同类缺口。

@@ -38,7 +38,7 @@ import {RendererButton, RendererDetail, RendererDialog, RendererSection, SparkPa
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
 import {APP_AUTH_SCENARIOS, commitAppAuthRecord, confirmAppAuth, formatRequestedAt, readAppAuthRelation, readAppAuthSession,
-  type ConfirmedAppAuthRequestUpdate, type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
+  verifyAppAuthRecordReceipt, type ConfirmedAppAuthRequestUpdate, type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
 import AppAuthSubmissionResult from './app-auth-submission-result.vue'
 import AppAuthApplicationEntry from './app-auth-application-entry.vue'
 import ApplyAppAuthContent from './apply-app-auth-content.vue'
@@ -103,6 +103,8 @@ const detailFields = computed<SparkNode[]>(() => {
 const applyOpen = ref(false), busy = ref(false), actionError = ref(''), revision = ref(0)
 const applyMounted = ref(false), applyBusy = ref(false)
 const confirmedSubmission = shallowRef<ConfirmedAppAuthSubmission | ConfirmedAppAuthRequestUpdate>()
+/** 回执未知的原取消或重新申请，只用于核验确认后沿原成功路径呈现。 */
+let unconfirmedUpdate: ConfirmedAppAuthRequestUpdate | undefined
 const applyContent = useTemplateRef('applyContent')
 const REAPPLY_FROM = new Set(['REJECTED', 'CANCELLED', 'REVOKED', 'FAILED'])
 
@@ -121,6 +123,11 @@ function status(view: DataView, row: DataRow): string {
 }
 const writable = (view: DataView, row: DataRow) => !view.hasUnconfirmedSave
   && view.fieldAccess(row, 'auth_status').write === 'allowed' && view.fieldAccess(row, 'operator').write === 'allowed'
+/** 原列表视图持有回执未知的提交时，开放只读核验。 */
+function pendingReceipt(view: DataView): boolean {
+  revision.value
+  return view.hasUnconfirmedSave
+}
 const canCancel = ({row, dataSource}: {row?: DataRow | null; dataSource?: DataView | null}) =>
   Boolean(row && dataSource && writable(dataSource, row) && status(dataSource, row) === 'PENDING')
 const canReapply = ({row, dataSource}: {row?: DataRow | null; dataSource?: DataView | null}) =>
@@ -137,7 +144,7 @@ const rendererHost = computed(() => {
   return {runtime, assertCurrent, async invoke(command: string, input: unknown) {
     assertCurrent()
     if (command === 'requests.connect') return {
-      state: () => ({busy: busy.value, error: actionError.value || selectionError.value}),
+      state: () => ({busy: busy.value, error: actionError.value || selectionError.value, verifyReceipt: pendingReceipt(view)}),
       canCancel: (row: unknown) => {revision.value; return isDataRow(row) && canCancel({row: toRaw(row), dataSource: view})},
       canReapply: (row: unknown) => {revision.value; return isDataRow(row) && canReapply({row: toRaw(row), dataSource: view})},
       formatRequestedAt,
@@ -150,6 +157,7 @@ const rendererHost = computed(() => {
     if (command === 'requests.result' && isDataRow(input)) await openDetail(input)
     if (command === 'requests.cancel' && isDataRow(input)) await operate(input, cancel)
     if (command === 'requests.reapply' && isDataRow(input)) await operate(input, reapply)
+    if (command === 'requests.verifyReceipt') await verifyOriginalReceipt()
     return undefined
   }}
 })
@@ -198,10 +206,37 @@ async function operate(row: DataRow, operation: Operation): Promise<void> {
     confirmedSubmission.value = undefined
     view.updateEditingValue(id, 'auth_status', operation.to)
     view.updateEditingValue(id, 'operator', userId)
-    const receipt = await commitAppAuthRecord(view, id)
+    const receipt = await commitAppAuthRecord(view, id).catch((cause: unknown) => {
+      if (view.hasUnconfirmedSaveFor([id])) unconfirmedUpdate = submission
+      throw cause
+    })
     if (!session.isCurrent(runtime) || listView.value !== view) return
     if (receipt.viewResults[0]?.savedCount !== 1) throw Error('原申请没有已确认的更新回执')
     confirmedSubmission.value = submission
+    await view.refresh()
+  } catch (cause) {
+    if (session.isCurrent(runtime)) actionError.value = cause instanceof Error ? cause.message : String(cause)
+  } finally {
+    busy.value = false; revision.value++
+  }
+}
+/** 回执未知时只核验原批次；已应用呈现原办理结果，明确未应用可重新办理。 */
+async function verifyOriginalReceipt(): Promise<void> {
+  const view = listView.value, runtime = session.runtime
+  if (!view || !runtime || busy.value || !view.hasUnconfirmedSave) return
+  actionError.value = ''
+  busy.value = true
+  try {
+    const outcome = await verifyAppAuthRecordReceipt(view)
+    if (!session.isCurrent(runtime) || listView.value !== view) return
+    if (outcome.state === 'unknown') {
+      actionError.value = `原操作仍未确认：${outcome.message}`
+      return
+    }
+    const update = unconfirmedUpdate
+    unconfirmedUpdate = undefined
+    if (outcome.state === 'not-applied') actionError.value = '原操作未生效，可重新办理'
+    else if (update?.relationId === outcome.id) confirmedSubmission.value = update
     await view.refresh()
   } catch (cause) {
     if (session.isCurrent(runtime)) actionError.value = cause instanceof Error ? cause.message : String(cause)

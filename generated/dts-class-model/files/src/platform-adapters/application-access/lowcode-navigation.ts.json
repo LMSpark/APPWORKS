@@ -102,7 +102,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-07T10:36:44.280Z",
+  "generatedAt": "2026-12-07T20:10:06.031Z",
   "models": {
     "LowcodePageNavigationReceiptCommand": {
       "name": "LowcodePageNavigationReceiptCommand",

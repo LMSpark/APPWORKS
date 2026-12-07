@@ -12,7 +12,8 @@
     "symbols": [
       "ConfirmedAppAuthSubmission",
       "ConfirmedAppAuthDecision",
-      "ConfirmedAppAuthRequestUpdate"
+      "ConfirmedAppAuthRequestUpdate",
+      "AppAuthReceiptVerification"
     ]
   },
   "$defs": {
@@ -211,9 +212,91 @@
         "assertRow"
       ],
       "additionalProperties": false
+    },
+    "AppAuthReceiptVerification": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "AppAuthReceiptVerification",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "applied"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "receipt": {
+              "$ref": "../../../../../../packages/spark-data/src/types/dataset-save-and-journal.ts.json#/$defs/DataSetSaveChangesViewResult"
+            }
+          },
+          "required": [
+            "state",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "not-applied"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "unknown"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "id",
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      ]
     }
   },
-  "generatedAt": "2026-12-07T09:13:51.265Z",
+  "generatedAt": "2026-12-07T20:01:09.175Z",
   "models": {
     "ConfirmedAppAuthSubmission": {
       "name": "ConfirmedAppAuthSubmission",
@@ -412,6 +495,45 @@
           "attributes": [
             {
               "name": "view",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "AppAuthReceiptVerification": {
+      "name": "AppAuthReceiptVerification",
+      "jsdoc": "原批次中本视图单条记录的核验结论。applied 附本次接纳的原回执；unknown 附仍未确认的原因。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    state: 'applied';\n    id: string | number;\n    receipt?: DataSetSaveChangesViewResult;\n}> | Readonly<{\n    state: 'not-applied';\n    id: string | number;\n}> | Readonly<{\n    state: 'unknown';\n    id: string | number;\n    message: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "union",
+            "typeText": "Readonly<{\n    state: 'applied';\n    id: string | number;\n    receipt?: DataSetSaveChangesViewResult;\n}>",
+            "targetName": "Readonly"
+          },
+          {
+            "kind": "union",
+            "typeText": "Readonly<{\n    state: 'not-applied';\n    id: string | number;\n}>",
+            "targetName": "Readonly"
+          },
+          {
+            "kind": "union",
+            "typeText": "Readonly<{\n    state: 'unknown';\n    id: string | number;\n    message: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "state",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "id",
               "readable": true,
               "writable": false
             }

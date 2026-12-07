@@ -39,7 +39,7 @@ import {lowcodeApi, readLowcodePrincipal} from '@/platform-adapters/lowcode-http
 import {submitBlueprintDocument} from '@/platform-adapters/resources/application/project-blueprint-document'
 import {buildApplicationPath} from '@/platform-adapters/application-access/application-scope'
 import {isCommittedApplicationPage} from '@/platform-adapters/project/project-shell'
-import {PROJECT_MANAGEMENT_PATH, PROJECT_MANAGEMENT_NODE_ID} from '@/services/project/navigation/project-management-target'
+import {PROJECT_MANAGEMENT_PATH, readProjectManagementNavigationId} from '@/services/project/navigation/project-management-target'
 import {pushApplicationHome} from '@/services/project/navigation/project-navigation-guard'
 import {EnterpriseDefaultApplication} from '@/services/tenant/enterprise-landing'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
@@ -375,7 +375,7 @@ async function openApplication(row: DataRow): Promise<void> {
 }
 async function openProjectManagement(row: DataRow): Promise<void> {
   try {
-    await enterApplication(row, {path: PROJECT_MANAGEMENT_PATH, query: {[SYSTEM_PAGE_NAVIGATION_ID_QUERY]: PROJECT_MANAGEMENT_NODE_ID}})
+    await enterApplication(row, {path: PROJECT_MANAGEMENT_PATH, query: {[SYSTEM_PAGE_NAVIGATION_ID_QUERY]: readProjectManagementNavigationId()}})
   } catch (cause) { pageService.showMessage(`进入项目管理失败：${failure(cause)}`, 'error') }
 }
 

@@ -14,15 +14,15 @@ const DELETE_FIELD = 'lingma_sys_is_delete'
 /** 原绑定存在当前登录人可核对的有效结果时返回 true；结果不完整或不可读时抛错。 */
 export async function hasDimensionLedgerRecords(ledger: DataSet, bindingId: string, assertCurrent: () => void): Promise<boolean> {
   if (!bindingId.trim()) throw new Error('维度台账核验缺少来源绑定 id')
-  const view = requireView(ledger, 'Bil_Dimension_Set', 'bySourceBinding')
+  const view = requireView(ledger, MODEL, 'bySourceBinding')
   view.queryContext = {bindingId}
   await refreshView(view, assertCurrent)
   view.captureReadResult()()
   let active = false
   for (const row of view.rows) {
-    assertReadable(view, row, ['source_binding_id', 'lingma_sys_is_delete'])
-    if (text(row['source_binding_id']) !== bindingId) throw new Error('维度台账查询返回了其他来源绑定的记录')
-    const deleted = formalBit(row['lingma_sys_is_delete'])
+    assertReadable(view, row, [...IDENTITY_FIELDS, DELETE_FIELD])
+    if (text(row[IDENTITY_FIELDS[1]]) !== bindingId) throw new Error('维度台账查询返回了其他来源绑定的记录')
+    const deleted = formalBit(row[DELETE_FIELD])
     if (deleted === undefined) throw new Error('维度台账删除状态无法确认')
     if (deleted === 0) active = true
   }

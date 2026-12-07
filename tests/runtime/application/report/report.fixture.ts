@@ -36,6 +36,7 @@ export async function createReportRuntime(scenario: string, http = createReportB
     queryConfig: {fields: ['rowid', 'UserName'], allPages: true, autoQuery: false}}
   const tables = Object.fromEntries(Object.entries(fields).map(([name, names]) => [name, {
     modelBinding: {modelId: `${name}-model`, modelName: name},
+    ...(reportPolicies.has(name) ? {crudConfig: reportPolicies.get(name)} : {}),
     views: name === 'Base_UserInfo' ? {default: creatorView, versionCreators: creatorView} : {default: {commitMode: 'staged', valueField: 'rowid',
       ...(name === 'Base_AppSystemList' ? {labelField: 'AppDesc'} : {}),
       queryConfig: {fields: names, allPages: true, ...(name === 'Base_ReportInfo' ? {autoQuery: false} : {})}},

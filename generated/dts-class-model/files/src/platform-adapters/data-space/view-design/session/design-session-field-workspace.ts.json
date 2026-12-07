@@ -23,7 +23,13 @@
           "type": "string"
         },
         "metadataDataSet": {
-          "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+        },
+        "state": {
+          "$ref": "design-session-state.ts.json#/$defs/DesignSessionState"
+        },
+        "validation": {
+          "$ref": "design-session-validation.ts.json#/$defs/DesignSessionValidation"
         }
       },
       "additionalProperties": false,
@@ -81,7 +87,7 @@
         "method.readFunctionDefinition.return": {
           "anyOf": [
             {
-              "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             {
               "$ref": "../../../../../packages/spark-project-model/src/scenario/scenario-view-config.ts.json#/$defs/ScenarioViewConfig"
@@ -90,100 +96,6 @@
               "type": "null"
             }
           ]
-        },
-        "method.validateFieldOutputs.params": {
-          "type": "object",
-          "properties": {
-            "changes": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "original": {
-                    "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
-                  },
-                  "patch": {
-                    "type": "object",
-                    "title": "Record<string, unknown>"
-                  },
-                  "creating": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "original",
-                  "patch"
-                ],
-                "additionalProperties": false
-              }
-            },
-            "modelPatch": {
-              "type": "object",
-              "title": "Record<string, unknown>"
-            },
-            "viewId": {
-              "enum": [
-                "default",
-                "modelFields"
-              ]
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.validateFieldOutputs.return": {
-          "type": "object",
-          "title": "Promise<() => void>"
-        },
-        "method.assertModelFieldDrafts.params": {
-          "type": "object",
-          "properties": {
-            "modelId": {
-              "type": "string"
-            },
-            "viewId": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.assertModelFieldDrafts.return": true,
-        "method.validateFieldCreation.params": {
-          "type": "object",
-          "properties": {
-            "modelId": {
-              "type": "string"
-            },
-            "values": {
-              "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.validateFieldCreation.return": {
-          "type": "object",
-          "title": "Promise<() => void>"
-        },
-        "method.validateFieldRemoval.params": {
-          "type": "object",
-          "properties": {
-            "row": {
-              "$ref": "../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
-            },
-            "views": {
-              "type": "array",
-              "items": {
-                "$ref": "../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
-              }
-            },
-            "ownerKey": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.validateFieldRemoval.return": {
-          "type": "object",
-          "title": "Promise<() => void>"
         },
         "method.getModelEdit.params": {
           "type": "object",
@@ -239,7 +151,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-07T08:54:06.654Z",
   "models": {
     "DesignSessionFieldWorkspaceHost": {
       "name": "DesignSessionFieldWorkspaceHost",

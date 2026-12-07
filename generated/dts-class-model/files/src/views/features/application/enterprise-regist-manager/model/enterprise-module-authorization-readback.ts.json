@@ -33,7 +33,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T11:34:28.570Z",
+  "generatedAt": "2026-12-07T08:35:55.214Z",
   "models": {
     "EnterpriseModuleRevocationTarget": {
       "name": "EnterpriseModuleRevocationTarget",

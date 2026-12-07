@@ -142,12 +142,6 @@
           "additionalProperties": false
         },
         "method.beginEdit.return": true,
-        "method.cancelCurrent.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.cancelCurrent.return": true,
         "method.saveCurrent.params": {
           "type": "object",
           "properties": {},
@@ -169,15 +163,6 @@
         "method.removeRow.return": {
           "type": "object",
           "title": "Promise<FlowModelSaveResult>"
-        },
-        "method.verifyOriginalSave.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.verifyOriginalSave.return": {
-          "type": "object",
-          "title": "Promise<FlowModelSaveResult | undefined>"
         },
         "method.readModelKey.params": {
           "type": "object",
@@ -220,7 +205,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-07T09:13:50.357Z",
   "models": {
     "FlowModelListResult": {
       "name": "FlowModelListResult",
@@ -395,14 +380,6 @@
               }
             },
             {
-              "name": "cancelCurrent",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
               "name": "saveCurrent",
               "parameters": [],
               "type": {
@@ -436,25 +413,6 @@
                     "type": "reference",
                     "name": "FlowModelSaveResult",
                     "sourcePath": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "verifyOriginalSave",
-              "jsdoc": "原提交未知时只调用此次 DataSet 的正式核验入口。明确未生效可继续处理原编辑。",
-              "parameters": [],
-              "type": {
-                "type": "reference",
-                "name": "Promise",
-                "typeArguments": [
-                  {
-                    "type": "optional",
-                    "elementType": {
-                      "type": "reference",
-                      "name": "FlowModelSaveResult",
-                      "sourcePath": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts"
-                    }
                   }
                 ]
               }

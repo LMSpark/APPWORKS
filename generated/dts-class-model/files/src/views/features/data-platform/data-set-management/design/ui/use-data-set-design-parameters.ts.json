@@ -76,7 +76,7 @@
         },
         "runtimePlanState": {
           "type": "object",
-          "title": "import(\"vue\").ComputedRef<Readonly<{ status: import(\"../../../../../../platform-adapters/data-space/view-design/lowcode-data-space-view-design-types\").RuntimeDataSetPlanStatus; message?: string; }> | { readonly status: \"idle\"; readonly message: undefined; }>"
+          "title": "import(\"vue\").ComputedRef<Readonly<{ status: import(\"../../../../../../platform-adapters/data-space/view-design/view-design-types\").RuntimeDataSetPlanStatus; message?: string; }> | { readonly status: \"idle\"; readonly message: undefined; }>"
         },
         "parameterState": {
           "type": "object",
@@ -84,7 +84,7 @@
         },
         "inspection": {
           "type": "object",
-          "title": "import(\"vue\").ComputedRef<{ result: import(\"../../../../../../platform-adapters/data-space/input-parameters/lowcode-data-space-input-parameter-references\").InputParameterInspection | null; error: string; }>"
+          "title": "import(\"vue\").ComputedRef<{ result: import(\"../../../../../../platform-adapters/data-space/input-parameters/input-parameter-references\").InputParameterInspection | null; error: string; }>"
         },
         "resumeRuntimeDataSetPlan": {
           "type": "object",
@@ -119,7 +119,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "generatedAt": "2026-12-07T08:42:46.451Z",
   "models": {
     "DataSetDesignParametersOptions": {
       "name": "DataSetDesignParametersOptions",

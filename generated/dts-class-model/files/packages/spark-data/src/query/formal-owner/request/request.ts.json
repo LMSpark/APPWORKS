@@ -221,13 +221,7 @@
           "properties": {},
           "additionalProperties": false
         },
-        "method.assertDispatchCurrent.return": true,
-        "method.assertNewWriteCurrent.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.assertNewWriteCurrent.return": true
+        "method.assertDispatchCurrent.return": true
       }
     },
     "DataSpaceRequestSaveResult": {
@@ -293,7 +287,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:52:33.536Z",
+  "generatedAt": "2026-12-07T09:13:48.270Z",
   "models": {
     "DataSpaceSaveUnconfirmedError": {
       "name": "DataSpaceSaveUnconfirmedError",
@@ -458,11 +452,11 @@
       "jsdoc": "同场景且模型不重复的批量保存目标；无实际变更不能提交。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    assertDispatchCurrent?: () => void;\n    assertNewWriteCurrent?: () => void;\n    changes: readonly DataSpaceRequestSaveChange[];\n    config?: DataSpaceRequestConfig;\n    signal?: AbortSignal;\n}>",
+        "declarationTypeText": "Readonly<{\n    changes: readonly DataSpaceRequestSaveChange[];\n    config?: DataSpaceRequestConfig;\n    signal?: AbortSignal;\n    assertDispatchCurrent?: () => void;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    assertDispatchCurrent?: () => void;\n    assertNewWriteCurrent?: () => void;\n    changes: readonly DataSpaceRequestSaveChange[];\n    config?: DataSpaceRequestConfig;\n    signal?: AbortSignal;\n}>",
+            "typeText": "Readonly<{\n    changes: readonly DataSpaceRequestSaveChange[];\n    config?: DataSpaceRequestConfig;\n    signal?: AbortSignal;\n    assertDispatchCurrent?: () => void;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -487,14 +481,6 @@
           "methods": [
             {
               "name": "assertDispatchCurrent",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "assertNewWriteCurrent",
               "parameters": [],
               "type": {
                 "type": "intrinsic",

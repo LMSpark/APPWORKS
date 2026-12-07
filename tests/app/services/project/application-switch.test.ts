@@ -63,23 +63,24 @@ vi.mock('@spark-appworks/spark-project-model', async importOriginal => {
     constructor(readonly options: {scenarioIds: string[]; loadScenario: (id: string) => Promise<unknown>}) {}
     async load() {for (const id of this.options.scenarioIds) await this.options.loadScenario(id)}
     getDataSet() {return {getView: () => ({primaryKey: 'rowid', queryConfig: {allPages: true, distinct: true},
-      dataTable: {modelBinding: {modelName: 'Base_AppSystemList'}}, rows: appListData.rows,
-      fieldAccess: () => ({read: 'visible'}), requestRefresh: appListData.refresh}), onAnyViewChange: () => () => undefined}}
+      dataTable: {modelBinding: {modelName: 'Base_AppSystemList'}}, rows: appListData.rows, countReported: true,
+      total: appListData.rows.length, fieldAccess: () => ({read: 'visible'}), requestRefresh: appListData.refresh,
+      getPkKey: (row: {rowid: string}) => row.rowid, captureReadResult: () => () => undefined,
+      captureReadRow: (row: (typeof appListData.rows)[number]) => () => {
+        if (!appListData.rows.includes(row)) throw new Error('应用目录行已失效')
+      },
+      events: {on: () => undefined, off: () => undefined},
+    }), onAnyViewChange: () => () => undefined}}
     dispose() {this.destroyed = true}
   }}
 })
-vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', () => ({
+vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', async importOriginal => ({
+  ...await importOriginal<typeof import('@/platform-adapters/application-access/lowcode-application-catalog')>(),
   loadLowcodeApplicationCatalog: vi.fn(async () => ({scenarioId: '7AB874097A1E8711A42FD845939A6E05'})),
 }))
 vi.mock('@/platform-adapters/data-space/catalog-dataview', () => ({
-  getFormalModelView: () => ({primaryKey: 'rowid', queryConfig: {allPages: true},
-    dataTable: {modelBinding: {modelName: 'Base_AppSystemList'}}, rows: appListData.rows,
-    countReported: true, total: appListData.rows.length, fieldAccess: () => ({read: 'visible'}), requestRefresh: appListData.refresh,
-    getPkKey: (row: {rowid: string}) => row.rowid, captureReadResult: () => () => {},
-    captureReadRow: (row: typeof appListData.rows[number]) => () => {
-      if (!appListData.rows.includes(row)) throw new Error('应用卡片的原目录行已失效')
-    },
-    events: {on: () => {}, off: () => {}}}),
+  getFormalModelView: (dataSet: {getView: () => unknown}) => dataSet.getView(),
+  captureAuthenticatedScope: (assertCurrent: () => void) => assertCurrent,
 }))
 
 vi.mock('@/platform-adapters/project/project-shell', async importOriginal => ({
@@ -238,7 +239,7 @@ afterEach(() => {
 async function mountMixedNavigation(mountShell = true) {
   const { router, dynamic, wrapper } = await mountRealApp(mountShell)
   const reportRecovery = vi.fn()
-  const guard = new ApplicationNavigationGuard({
+  const guard = new ProjectNavigationGuard({
     router,
     reportRecovery,
     publicPaths: new Set(['/login', '/']),
@@ -358,7 +359,7 @@ async function mountRealCatalog() {
   const { wrapper, showMessage } = mountWithPageService(AppList, {
     router, provide: {}, stubs: { DisplayIcon: true, RendererList: RendererListProbe, RendererPageHeader: true },
   })
-  await flushPromises()
+  await vi.waitFor(() => expect(wrapper.findAll('button').some(button => button.text().includes('进入应用'))).toBe(true))
   const enter = wrapper.findAll('button').find(button => button.text().includes('进入应用'))
   if (enter === undefined) throw new Error('AppList did not render the entry')
   return { enter, router, dynamic, showMessage, reportRecovery }
@@ -386,21 +387,6 @@ it('isolated navigation recovery reports AppList failure without a success toast
   expect(messagesOf(showMessage, 'success')).toEqual([])
   expect(messagesOf(showMessage, 'error')).toEqual(['dirty page'])
   expect(reportRecovery).not.toHaveBeenCalled()
-})
-
-it('keeps the app directory open when a card is no longer its original row', async () => {
-  const {enter, router, showMessage} = await mountRealCatalog()
-  const original = appListData.rows[0]
-  if (!original) throw new Error('Missing application card')
-  appListData.rows.splice(0, 1, {...original, AppDesc: 'Same key, successor result'})
-  try {
-    await enter.trigger('click')
-    await flushPromises()
-    expect(router.currentRoute.value.fullPath).toBe('/apps/homepage/app-list')
-    expect(activateLowcodeApplication).not.toHaveBeenCalled()
-    expect(messagesOf(showMessage, 'error')).toEqual(['应用卡片的原目录行已失效'])
-    expect(messagesOf(showMessage, 'success')).toEqual([])
-  } finally {appListData.rows.splice(0, 1, original)}
 })
 
 it('isolated navigation recovery sends real platform and home toolbar actions through the same selection', async () => {

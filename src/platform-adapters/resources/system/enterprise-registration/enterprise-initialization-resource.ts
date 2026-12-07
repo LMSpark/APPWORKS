@@ -1,7 +1,7 @@
 /**
- * @module @/platform-adapters/api:platform/resources/system/enterprise-initialization-resource
- * 职责：提交单次企业初始化命令，保留原任务受理回执，并经同一 DataSet 查询原企业的审核状态。
- * 边界：已收到本次受理回执且原企业状态为已入驻时结清该命令。开通就绪需要独立服务证据。
+ * @module @/platform-adapters/resources:system/enterprise-registration/enterprise-initialization-resource
+ * 职责：提交单次企业初始化命令，确认本次受理回执并查询原企业的审核状态。
+ * 边界：已收到本次受理回执且原企业状态为已入驻时结清该命令。企业开通就绪需要独立服务证据。
  */
 import {DataSetCommandAttempt,type BindCommandSubmitOptions,type DataRow,type DataView} from '@spark-appworks/spark-data'
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
@@ -64,14 +64,13 @@ export class EnterpriseInitializationResource{
   }
   const receipt=(row:Readonly<DataRow>)=>({commandId:row['commandId'],enterpriseId:row['enterpriseId'],outcome:'accepted-admission-observed'})
   const verifyAdmission=async(intent:Intent)=>{
-   readback.queryContext={...readback.queryContext,enterpriseId:intent.enterpriseId}
-   const result=await readback.requestRefresh({defer:false});guard()
-   if(result.refreshStatus!=='read')throw new EnterpriseInitializationUnknown('原企业审核状态读取失败，结果仍未知；请核验原提交',{cause:readback.loadingError})
-   const row=readback.rows.length===1&&readback.nextPageAvailable!==true&&(!readback.countReported||readback.total===1)?readback.rows[0]:undefined
-   if(!row||readback.getPkKey(row)!==intent.enterpriseId||readback.fieldAccess(row,'rowid').read!=='visible'
-    ||readback.fieldAccess(row,'CheckState').read!=='visible')throw new EnterpriseInitializationUnknown('回读未得到唯一可读的原企业记录，结果仍未知')
-   readback.captureReadRow(row,['rowid','CheckState'])()
-   if(String(row['CheckState'])!=='1')throw new EnterpriseInitializationUnknown('原企业审核状态尚未变为已入驻；结果未知，请核验原提交')
+   let state: string
+   try {
+    state=await readEnterpriseAuditState(readback,intent.enterpriseId,guard)
+   } catch (cause) {
+    throw new EnterpriseInitializationUnknown(`原结果待核：${cause instanceof Error?cause.message:String(cause)}`,{cause})
+   }
+   if(state!=='1')throw new EnterpriseInitializationUnknown('原企业审核状态尚未变为已入驻；结果未知，请核验原提交')
    if(!intent.accepted)throw new EnterpriseInitializationUnknown('原企业审核状态为已入驻，本次任务受理结果仍未知；禁止重发')
    intent.attempt.confirm()
   }
@@ -85,7 +84,8 @@ export class EnterpriseInitializationResource{
     if(typeof id!=='string'||!id||intents.has(id)||submitting||command.hasUnconfirmedSave||[...intents.values()].some(intent=>intent.attempt.isActive()))throw Error('ENTERPRISE_INIT_CAPTURE: 原初始化命令未处理或命令身份重复')
     if(typeof enterpriseId!=='string'||!enterpriseId)throw Error('ENTERPRISE_INIT_CAPTURE: 缺少企业身份')
     const {row:sourceRow,shortName}=source(enterpriseId)
-    intents.set(id,{enterpriseId,shortName,assertRead:list.captureReadRow(sourceRow,['CheckState','ShortName']),attempt:new DataSetCommandAttempt(),accepted:false})
+    intents.set(id,{enterpriseId,shortName,assertRead:list.captureReadRow(sourceRow,['rowid','CheckState','ShortName']),
+     attempt:new DataSetCommandAttempt(),accepted:false})
    },
    submit:async row=>{
     guard();const intent=capture(row)
@@ -101,6 +101,8 @@ export class EnterpriseInitializationResource{
         assertSource(intent)
         intent.attempt.dispatch()
        }})
+      if(!intent.attempt.isDispatched())throw Error('企业初始化请求未发生正式派发')
+      if(typeof acknowledgement!=='string'||!acknowledgement.trim())throw Error('未收到本次初始化任务受理回执')
       intent.accepted=true
      }catch(cause){
       if(!intent.attempt.isDispatched())throw cause

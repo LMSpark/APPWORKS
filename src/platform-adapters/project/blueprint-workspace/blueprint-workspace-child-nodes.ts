@@ -4,8 +4,9 @@
  * 边界：只经同一蓝图 DataView 新增并保存；共享状态经 BlueprintChildNodesHost 与未确认账本读写；未知回执只核验原新增，不创建第二条。
  */
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
-import {childCreateFields, moduleChildFields, nextSiblingOrder} from '@/platform-adapters/project/blueprint-child-node'
-import {assertExplicitCandidateId, unsupportedModuleOverride} from '@/platform-adapters/project/blueprint-module-candidate'
+import {assertBlueprintNavigationTargetScope} from '@/platform-adapters/resources/system/project-blueprint/model-rules'
+import {childCreateFields, moduleChildFields, nextSiblingOrder} from '@/platform-adapters/project/blueprint-workspace/blueprint-child-node'
+import {assertExplicitCandidateId, unsupportedModuleOverride} from '@/platform-adapters/project/blueprint-workspace/blueprint-module-candidate'
 import {assertNewBlueprintBindingReadback, newBlueprintBindingId} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import type {BlueprintChildReceiptState} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt'
 import type {BlueprintWorkspaceHost} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-host'

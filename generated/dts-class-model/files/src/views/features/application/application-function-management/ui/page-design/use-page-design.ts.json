@@ -45,7 +45,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-05T05:51:23.896Z",
+  "generatedAt": "2026-12-07T09:37:10.120Z",
   "models": {
     "DevPreviewRequest": {
       "name": "DevPreviewRequest",

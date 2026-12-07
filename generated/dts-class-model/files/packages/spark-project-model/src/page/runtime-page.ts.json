@@ -424,7 +424,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-07T09:02:36.279Z",
   "models": {
     "PageScenarioInputs": {
       "name": "PageScenarioInputs",
@@ -509,7 +509,7 @@
       "jsdoc": "一次页面调用的工具、明确场景列表及真实装配回调；局部绑定仅使用显式主场景。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "{\n    /** 三文件工具；与系统页pageId二选一。 */\n    tool?: PageTool;\n    /** 已注册Vue系统页的稳定身份；无三文件工具，仍复用同一数据运行链。 */\n    pageId?: string;\n    scenarioIds: readonly string[];\n    /** 已声明但由业务工作区显式按需装配的空间；不影响未配置此项的原装载行为。 */\n    deferredScenarioIds?: readonly string[];\n    mainScenarioId?: string;\n    /** 按已声明空间 ID 提供 JSON 业务输入，覆盖该空间各视图的同名 queryContext。 */\n    scenarioInputs?: PageScenarioInputs;\n    instanceId?: string;\n    /** Static design/preview source. Published routes resolve the source before loading any file. */\n    source?: PageRuntimeSource;\n    /** Resolves a published source atomically before tool or scenario materialization. */\n    resolveSource?: () => Promise<PageRuntimeSource>;\n    /** 宿主在工具及非延后场景完成装配后复核原来源，通过后才公开 DataSet。 */\n    verifyLoadedSource?: () => Promise<void>;\n    loadScenario: (scenarioId: string) => Promise<DataSet>;\n    loadTool?: () => Promise<PageTool>;\n}",
+        "declarationTypeText": "{\n    /** 三文件工具；与系统页pageId二选一。 */\n    tool?: PageTool;\n    /** 已注册Vue系统页的稳定身份；无三文件工具，仍复用同一数据运行链。 */\n    pageId?: string;\n    scenarioIds: readonly string[];\n    /** 已声明但由业务工作区显式按需装配的空间；不影响未配置此项的原装载行为。 */\n    deferredScenarioIds?: readonly string[];\n    mainScenarioId?: string;\n    /** 按已声明空间 ID 提供 JSON 业务输入，覆盖该空间各视图的同名 queryContext。 */\n    scenarioInputs?: PageScenarioInputs;\n    instanceId?: string;\n    /** Static design/preview source. Published routes resolve the source before loading any file. */\n    source?: PageRuntimeSource;\n    /** Resolves a published source atomically before tool or scenario materialization. */\n    resolveSource?: () => Promise<PageRuntimeSource>;\n    /** 宿主在工具及非延后场景完成装配后复核原来源，通过后才公开 DataSet。 */\n    verifyLoadedSource?: () => Promise<void>;\n    loadScenario: (scenarioId: string) => Promise<DataSet>;\n    loadTool?: () => Promise<PageTool>;\n    /** 整组场景装配成功后、向页面交付之前，复核本次调用的正式来源。 */\n    verifyLoad?: () => Promise<void>;\n}",
         "members": {
           "attributes": [
             {

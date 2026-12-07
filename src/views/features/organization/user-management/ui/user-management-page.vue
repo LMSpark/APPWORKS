@@ -17,8 +17,6 @@ import OrganizationDirectory from '../../organization-directory.vue'
 import rule from './tool/rule.json?raw'
 import script from './tool/script.js?raw'
 import style from './tool/style.css?raw'
-import DepartmentAppointmentScope from './department-appointment-scope.vue'
-import UnassignedPeopleDirectory from './unassigned-people-directory.vue'
 
 const {scenarioId} = getSystemScenarioResource('organizationStructure')
 function createTool(pageId: string): PageTool {

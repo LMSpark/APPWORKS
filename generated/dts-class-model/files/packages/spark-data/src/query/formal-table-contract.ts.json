@@ -801,7 +801,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T12:52:33.543Z",
+  "generatedAt": "2026-12-03T08:26:16.448Z",
   "models": {
     "DataSpaceQueryIdentity": {
       "name": "DataSpaceQueryIdentity",

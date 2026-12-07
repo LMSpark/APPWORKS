@@ -42,7 +42,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T12:52:33.507Z",
+  "generatedAt": "2026-12-05T12:27:54.678Z",
   "models": {
     "DataViewSaveWriteback": {
       "name": "DataViewSaveWriteback",

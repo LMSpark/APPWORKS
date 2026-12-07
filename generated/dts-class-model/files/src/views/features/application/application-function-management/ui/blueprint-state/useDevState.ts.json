@@ -900,7 +900,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T16:25:53.806Z",
+  "generatedAt": "2026-12-07T09:06:20.225Z",
   "models": {
     "DevState": {
       "name": "DevState",

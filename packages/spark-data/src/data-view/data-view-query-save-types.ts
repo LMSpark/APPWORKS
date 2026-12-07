@@ -161,10 +161,6 @@ export type DataViewQuerySaveChange = Readonly<{
 }>
 /** 同场景视图的一次保存命令；同模型各视图的记录须不重叠，保留独立查询基线，不承诺事务。 */
 export type DataViewQuerySaveCommand = Readonly<{
-  /** Recheck the originating page before dispatch or an additional recovery read. */
-  assertDispatchCurrent?: () => void
-  /** Verify the captured business selection only before a new transport write. */
-  assertNewWriteCurrent?: () => void
   changes: readonly DataViewQuerySaveChange[]
   /** 核当前正式页面调用，并在新的写入或核验读取派发前复核。 */
   assertDispatchCurrent?: () => void

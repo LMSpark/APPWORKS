@@ -156,7 +156,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:52:33.556Z",
+  "generatedAt": "2026-12-03T08:26:16.467Z",
   "models": {
     "QuerySaveBatchEntry": {
       "name": "QuerySaveBatchEntry",

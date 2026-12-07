@@ -37,7 +37,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T03:24:31.351Z",
+  "generatedAt": "2026-12-04T22:07:07.024Z",
   "models": {
     "StartupSession": {
       "name": "StartupSession",

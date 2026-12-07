@@ -28,7 +28,7 @@
           "type": "string"
         },
         "metadataDataSet": {
-          "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "viewMetadata": {
           "$ref": "../view-metadata.ts.json#/$defs/LowcodeDataSpaceViewMetadata"
@@ -97,7 +97,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-07T08:54:06.657Z",
   "models": {
     "DesignSessionInvalidateHost": {
       "name": "DesignSessionInvalidateHost",

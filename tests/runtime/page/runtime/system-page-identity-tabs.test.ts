@@ -555,7 +555,7 @@ describe('system page identity pool', () => {
     await flushPromises()
     const assertClean = vi.spyOn(dynamic, 'assertPageRuntimesClean').mockImplementation(() => { throw new Error('dirty cfg page') })
     const resetNative = vi.spyOn(dynamic, 'resetSystemPageInstances')
-    const guard = new ApplicationNavigationGuard({
+    const guard = new ProjectNavigationGuard({
       router,
       publicPaths: new Set(['/login', '/']),
       publicHomePath: '/',

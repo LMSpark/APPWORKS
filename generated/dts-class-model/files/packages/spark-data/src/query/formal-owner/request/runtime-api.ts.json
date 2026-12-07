@@ -193,13 +193,7 @@
           "properties": {},
           "additionalProperties": false
         },
-        "method.assertDispatchCurrent.return": true,
-        "method.assertNewWriteCurrent.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.assertNewWriteCurrent.return": true
+        "method.assertDispatchCurrent.return": true
       }
     },
     "DataSpaceRuntimeSaveResult": {
@@ -395,10 +389,6 @@
             },
             "params": {
               "$ref": "../../../types/view-and-query.ts.json#/$defs/QueryParams"
-            },
-            "isInvocationCurrent": {
-              "type": "object",
-              "title": "() => boolean"
             }
           },
           "additionalProperties": false
@@ -513,7 +503,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:52:33.538Z",
+  "generatedAt": "2026-12-07T11:17:03.390Z",
   "models": {
     "DataSpaceRuntimeApiOptions": {
       "name": "DataSpaceRuntimeApiOptions",
@@ -583,11 +573,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    assertDispatchCurrent?: () => void;\n    assertNewWriteCurrent?: () => void;\n    changes: readonly DataSpaceRuntimeSaveChange[];\n    signal?: AbortSignal;\n}>",
+        "declarationTypeText": "Readonly<{\n    changes: readonly DataSpaceRuntimeSaveChange[];\n    signal?: AbortSignal;\n    assertDispatchCurrent?: () => void;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    assertDispatchCurrent?: () => void;\n    assertNewWriteCurrent?: () => void;\n    changes: readonly DataSpaceRuntimeSaveChange[];\n    signal?: AbortSignal;\n}>",
+            "typeText": "Readonly<{\n    changes: readonly DataSpaceRuntimeSaveChange[];\n    signal?: AbortSignal;\n    assertDispatchCurrent?: () => void;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -607,14 +597,6 @@
           "methods": [
             {
               "name": "assertDispatchCurrent",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "void"
-              }
-            },
-            {
-              "name": "assertNewWriteCurrent",
               "parameters": [],
               "type": {
                 "type": "intrinsic",
@@ -994,26 +976,6 @@
                     "name": "QueryParams",
                     "sourcePath": "packages/spark-data/src/types.ts"
                   }
-                },
-                {
-                  "name": "isInvocationCurrent",
-                  "type": {
-                    "type": "reflection",
-                    "declaration": {
-                      "signatures": [
-                        {
-                          "parameters": [],
-                          "type": {
-                            "type": "intrinsic",
-                            "name": "boolean"
-                          }
-                        }
-                      ]
-                    }
-                  },
-                  "flags": {
-                    "isOptional": true
-                  }
                 }
               ],
               "type": {
@@ -1156,7 +1118,7 @@
             },
             {
               "name": "verifyPendingSave",
-              "jsdoc": "按原键核对已派发目标。通用数据接口只提供现态，缺原提交终态时保留原批次。",
+              "jsdoc": "精确回读原目标。通用数据接口没有原请求终态时保留原批次和行围栏。",
               "parameters": [
                 {
                   "name": "command",

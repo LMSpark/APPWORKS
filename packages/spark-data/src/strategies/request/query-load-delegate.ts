@@ -1,6 +1,6 @@
 /**
  * @module @spark-appworks/spark-data:strategies/request/query-load-delegate
- * 职责：编排列表、独立树和本地级联的加载及结果接纳，核对请求代次与原展示行。
+ * 职责：从原查询 owner 或 CRUD 列表接口拉取一页结果，带防重入、请求代次竞态保护与原展示行保护，并组装树模式查询参数。
  * 边界：无状态；请求代次、结果与父结果守卫归 DataView，经 QueryRequestHost 读取，写入各走一个窄宿主方法。
  */
 
@@ -9,11 +9,10 @@ import type { DataView } from '../../data-view/data-view'
 import { DataViewParentResult } from '../../query/data-view-parent-result'
 import { DataViewQuery } from '../../query/data-view-query'
 import { DataViewFilterLookup } from '../../query/filter/data-view-filter-lookup'
-import { sameQueryReplacementValue } from '../../data-view/data-view-query-replacement'
-import { dataViewRowFromRecord, normalizeServerRowsData } from '../../data-view/data-view-rows'
-import { isDataRow } from '../../core/data-row-guards'
 import type { FetchNestedInput } from '../../node-tree/tree-manager'
 import type { DataViewFilterTree } from '../../query/filter/data-view-filter-contract'
+import { sameQueryReplacementValue } from '../../data-view/data-view-query-replacement'
+import { dataViewRowFromRecord, normalizeServerRowsData } from '../../data-view/data-view-rows'
 import { DataViewUnsavedChangesError } from '../../data-view/data-view-unsaved-changes-error'
 import type { DataViewQueryResult } from '../../data-view/data-view-query-save-types'
 import { restoreDetachedCreateDrafts } from '../query-save/detached-create-drafts'
@@ -21,19 +20,10 @@ import type { MixedQueryDraftRecovery } from './mixed-query-draft-recovery'
 import { QueryCascadeProof } from './query-cascade-proof'
 import { rememberQueryInput } from './query-result-input'
 import { RequestState } from '../../types'
-import type { CrudResult, DataRow, NestedTreeNode, QueryParams } from '../../types'
+import type { CrudResult, NestedTreeNode, QueryParams } from '../../types'
 import type { QueryIngestDelegate } from './query-ingest-delegate'
 import type { QueryRequestHost } from './query-request-host'
 import type { QueryScopeDelegate } from './query-scope-delegate'
-
-function queryChildren(row: DataRow): DataRow[] {
-  const children = row['children']
-  return Array.isArray(children) ? children.filter(isDataRow) : []
-}
-
-function sameDisplayedRows(current: readonly DataRow[], original: readonly DataRow[]): boolean {
-  return current.length === original.length && original.every((row, index) => current[index] === row)
-}
 
 /** 查询加载委托；不含状态。 */
 export class QueryLoadDelegate {
@@ -68,7 +58,7 @@ export class QueryLoadDelegate {
       const matchesQuery = this.scope.captureQueryScope(resultRefreshIdentity)
       isScopeCurrent = recovery ? () => matchesQuery() && recovery.matchesReadbackScope() : matchesQuery
       this.host.setRequestState(RequestState.Loading)
-      if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) return this.host.createRequestSupersededResult()
+      if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) return this.host.createRequestSupersededResult<NestedTreeNode[]>()
       const loadParams = this.buildTreeModeParams({...DataViewQuery.capture(view.queryConfig), ...params})
       Object.assign(loadParams, DataViewQuery.capture(loadParams))
       this.host.withViewQueryDefaults(loadParams)
@@ -110,7 +100,8 @@ export class QueryLoadDelegate {
         try {suppliedInput = structuredClone(dispatchParams)} catch { /* Ordinary reads have no mixed-draft proof requirement. */ }
         try {cascade = QueryCascadeProof.capture(view)} catch { /* Only original-source recovery requires this proof. */ }
         const parentRead = loadParams.parentResult ? this.observeParentRead(loadParams.parentResult.childModelName) : undefined
-        try {queryResult = await executor.executeQuery(view, dispatchParams)}
+        try {queryResult = await executor.executeQuery(view, dispatchParams,
+          () => this.scope.ownsLoadRequest(requestId, isScopeCurrent))}
         finally {parentRead?.release()}
         if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) return this.host.createRequestSupersededResult()
         parentCapture = parentRead?.capture()
@@ -174,7 +165,7 @@ export class QueryLoadDelegate {
     } catch (error) {
       if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) {
         this.host.logDebug(`loadFromServer 请求 ${requestId} 异常被忽略（已被新请求替代）`)
-        return this.host.createRequestSupersededResult()
+        return this.host.createRequestSupersededResult<NestedTreeNode[]>()
       }
 
       view.loadingError = toError(error)
@@ -210,8 +201,8 @@ export class QueryLoadDelegate {
     }
   }
 
-  /** Request-local proof only; does not create an editable row store or change dirty tracking. */
-  captureQueryReplacementGuard():()=>void{
+  /** 独立树接口沿本视图的加载代次和原展示行接纳结果。 */
+  async loadTreeNested(input: FetchNestedInput): Promise<CrudResult<NestedTreeNode[]>> {
     const view = this.view
     view.assertResultReplacementAllowed()
     if (view.queryConfig.cacheType && view.queryConfig.cacheType !== 'none') {
@@ -222,7 +213,6 @@ export class QueryLoadDelegate {
     const requestId = this.host.advanceLoadRequestId()
     const isScopeCurrent = this.scope.captureQueryScope()
     view.loadingError = null
-
     try {
       this.host.setRequestState(RequestState.Loading)
       if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) return this.host.createRequestSupersededResult()
@@ -232,16 +222,15 @@ export class QueryLoadDelegate {
         this.host.logDebug(`loadTreeNested 请求 ${requestId} 被更新的请求 ${this.host.getLoadRequestId()} 替代，忽略响应`)
         return this.host.createRequestSupersededResult()
       }
-
       assertOriginalResult()
       view.updateFromServer(rows.map(dataViewRowFromRecord))
       this.host.applyComputedColumns(view.rows)
-      if (!this.scope.completeLoadRequest(requestId, isScopeCurrent)) return this.host.createRequestSupersededResult()
+      if (!this.scope.completeLoadRequest(requestId, isScopeCurrent)) return this.host.createRequestSupersededResult<NestedTreeNode[]>()
       return {success: true, data: rows}
     } catch (error) {
       if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) {
         this.host.logDebug(`loadTreeNested 请求 ${requestId} 异常被忽略（已被新请求替代）`)
-        return this.host.createRequestSupersededResult()
+        return this.host.createRequestSupersededResult<NestedTreeNode[]>()
       }
       view.loadingError = toError(error)
       this.host.setRequestState(RequestState.Failed)
@@ -258,28 +247,16 @@ export class QueryLoadDelegate {
     this.scope.completeLoadRequest(requestId, isScopeCurrent)
   }
 
-  /** 捕获原展示行及标准子关系，仅供本次查询接纳前复核。 */
-  private captureQueryReplacementGuard(): () => void {
+  /** Request-local proof only; does not create an editable row store or change dirty tracking. */
+  captureQueryReplacementGuard():()=>void{
     const view = this.view
-    const currentFields = () => view.columns.map(column => column.name)
-      .filter(name => name !== '_pk' && !name.startsWith('lingma_sys_') && !view.computedColumnNames.has(name))
-    const fields = currentFields()
-    const roots = view.rows.slice()
-    const rows = new Set(roots)
-    const childrenByRow = new Map<DataRow, DataRow[]>()
-    for (const row of rows) {
-      const children = queryChildren(row)
-      childrenByRow.set(row, children)
-      for (const child of children) rows.add(child)
-    }
-    const displayedRows = [...childrenByRow]
-    const values = structuredClone(displayedRows.map(([row]) => fields.map(field => row[field])))
-    return () => {
-      const current = new Set(currentFields())
-      if (current.size !== fields.length || fields.some(field => !current.has(field))
-        || !sameDisplayedRows(view.rows, roots)
-        || displayedRows.some(([row, children], index) => !sameDisplayedRows(queryChildren(row), children)
-          || !sameQueryReplacementValue(fields.map(field => row[field]), values[index]))) {
+    const currentFields=()=>view.columns.map(column=>column.name).filter(name=>name!=='_pk'&&!name.startsWith('lingma_sys_')&&!view.computedColumnNames.has(name))
+    const fields=currentFields()
+    const rows=view.rows.slice(),values=structuredClone(rows.map(row=>fields.map(field=>row[field])))
+    return()=>{
+      const current=new Set(currentFields())
+      if(current.size!==fields.length||fields.some(field=>!current.has(field))||view.rows.length!==rows.length||rows.some((row,index)=>view.rows[index]!==row
+        ||!sameQueryReplacementValue(fields.map(field=>row[field]),values[index]))){
         throw new DataViewUnsavedChangesError(`DATA_VIEW_UNSAVED_CHANGES: ${view.tableName}@${view.viewId} 查询期间原数据已变化，保留修改并拒绝覆盖`)
       }
     }

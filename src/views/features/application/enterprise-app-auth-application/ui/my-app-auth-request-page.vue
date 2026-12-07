@@ -119,7 +119,8 @@ function status(view: DataView, row: DataRow): string {
   const value = row['auth_status']
   return view.fieldAccess(row, 'auth_status').read === 'visible' && typeof value === 'string' ? value.trim() : ''
 }
-const writable = (view: DataView, row: DataRow) => !view.hasUnconfirmedSave && canWriteAppAuthStatus(view, row)
+const writable = (view: DataView, row: DataRow) => !view.hasUnconfirmedSave
+  && view.fieldAccess(row, 'auth_status').write === 'allowed' && view.fieldAccess(row, 'operator').write === 'allowed'
 const canCancel = ({row, dataSource}: {row?: DataRow | null; dataSource?: DataView | null}) =>
   Boolean(row && dataSource && writable(dataSource, row) && status(dataSource, row) === 'PENDING')
 const canReapply = ({row, dataSource}: {row?: DataRow | null; dataSource?: DataView | null}) =>
@@ -149,7 +150,6 @@ const rendererHost = computed(() => {
     if (command === 'requests.result' && isDataRow(input)) await openDetail(input)
     if (command === 'requests.cancel' && isDataRow(input)) await operate(input, cancel)
     if (command === 'requests.reapply' && isDataRow(input)) await operate(input, reapply)
-    if (command === 'requests.verifyReceipt') await verifyOriginalReceipt()
     return undefined
   }}
 })
@@ -163,14 +163,12 @@ function appLabel(view: DataView, row: DataRow): string {
 }
 async function operate(row: DataRow, operation: Operation): Promise<void> {
   const view = listView.value, runtime = session.runtime
-  if (!view || !runtime || busy.value || pendingReceipt.value) return
+  if (!view || !runtime || busy.value) return
   const original = toRaw(row)
   const allowed = operation.to === 'CANCELLED' ? canCancel : canReapply
   const action = {row: original, dataSource: view}
   actionError.value = ''
   busy.value = true
-  const authenticationIsCurrent = captureAppAuthAuthentication()
-  let submitted: ConfirmedAppAuthRequestUpdate | undefined
   try {
     const id = view.getPkKey(original), appId = original['app_id']
     const {entShortName, userId} = readAppAuthSession()
@@ -205,34 +203,6 @@ async function operate(row: DataRow, operation: Operation): Promise<void> {
     if (receipt.viewResults[0]?.savedCount !== 1) throw Error('原申请没有已确认的更新回执')
     confirmedSubmission.value = submission
     await view.refresh()
-  } catch (cause) {
-    if (session.isCurrent(runtime)) {
-      const pending = submitted && capturePendingAppAuthReceipt(view, submitted.relationId, authenticationIsCurrent)
-      if (pending && submitted) pendingReceipt.value = {...pending, submission: submitted}
-      actionError.value = cause instanceof Error ? cause.message : String(cause)
-    }
-  } finally {
-    busy.value = false; revision.value++
-  }
-}
-async function verifyOriginalReceipt(): Promise<void> {
-  const pending = pendingReceipt.value, runtime = session.runtime
-  if (!pending || !runtime || busy.value) return
-  const current = () => session.isCurrent(runtime) && listView.value === pending.view && pendingReceipt.value === pending
-  busy.value = true
-  actionError.value = ''
-  try {
-    const result = await verifyAppAuthOriginalReceipt(pending, current, '申请')
-    if (!result || !current() || !pending.authenticationIsCurrent()) return
-    if (result.state === 'unknown') {
-      actionError.value = result.message
-      return
-    }
-    pendingReceipt.value = undefined
-    if (result.state === 'applied') {
-      confirmedSubmission.value = pending.submission
-      await pending.view.refresh()
-    } else actionError.value = '原申请操作未生效，请重新核对记录'
   } catch (cause) {
     if (session.isCurrent(runtime)) actionError.value = cause instanceof Error ? cause.message : String(cause)
   } finally {

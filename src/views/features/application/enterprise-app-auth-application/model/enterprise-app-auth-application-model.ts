@@ -6,7 +6,6 @@
 import type {PageServiceCapability} from '@spark-appworks/spark-component'
 import type {DataSetSaveChangesResult, DataView} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
-import {saveAuthorizationRelation} from '@/platform-adapters/resources/system/application-authorization/authorization-relation-save'
 
 export const APP_AUTH_SCENARIOS = {
   myRequests: '47DA54EA853C8780976D43CF2369B096',
@@ -80,67 +79,6 @@ export function readAppAuthSession(): Readonly<{entShortName: string; userId: st
   const entShortName = session?.enterprise.shortName.trim() ?? '', userId = session?.identity.userId.trim() ?? ''
   if (!entShortName || !userId) throw new Error('当前会话缺少企业英文简称或用户身份')
   return {entShortName, userId}
-}
-
-/** 只在发起原提交的登录代次内核验；同人重新登录也不承接旧实例的捕获。 */
-export function captureAppAuthAuthentication(): () => boolean {
-  return lowcodeApi.platform.captureAuthenticationScope()
-}
-
-/** 状态变更必须同时获准写入本次查询的关系状态和操作人。 */
-export function canWriteAppAuthStatus(view: DataView, row: DataRow): boolean {
-  return view.fieldAccess(row, 'auth_status').write === 'allowed' && view.fieldAccess(row, 'operator').write === 'allowed'
-}
-
-/** 回执留在原 DataSet，只在宿主保留定位和认证证明。 */
-export type PendingAppAuthReceipt = Readonly<{
-  view: DataView
-  id: string | number
-  batchId: string
-  authenticationIsCurrent: () => boolean
-}>
-
-export function capturePendingAppAuthReceipt(view: DataView, id: string | number,
-  authenticationIsCurrent: () => boolean): PendingAppAuthReceipt | undefined {
-  const journal = view.dataSet?.saveJournal, record = journal?.views[0]
-  if (!authenticationIsCurrent() || !view.hasUnconfirmedSaveFor([id]) || !journal?.batchId || journal.views.length !== 1
-    || record?.tableName !== view.tableName || record.viewId !== view.viewId || record.state !== 'unknown'
-    || record.ids.length !== 1 || record.ids[0] !== id) return undefined
-  return {view, id, batchId: journal.batchId, authenticationIsCurrent}
-}
-
-type AppAuthReceiptVerification =
-  | Readonly<{state: 'applied'; receipt: Readonly<DataSetSaveChangesViewResult> | undefined}>
-  | Readonly<{state: 'not-applied'}>
-  | Readonly<{state: 'unknown'; message: string}>
-
-/** 按原提交核验正式回执，当前关系状态不足以结算该次请求。 */
-export async function verifyAppAuthOriginalReceipt(original: PendingAppAuthReceipt, isCurrent: () => boolean,
-  subject: '申请' | '审核'): Promise<AppAuthReceiptVerification | undefined> {
-  const {view, id, batchId, authenticationIsCurrent} = original
-  const dataSet = view.dataSet
-  if (!isCurrent() || !authenticationIsCurrent() || dataSet?.saveJournal.batchId !== batchId
-    || !view.hasUnconfirmedSaveFor([id])) throw Error(`原${subject}批次或会话已失效`)
-  try {
-    const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: [],
-      discardNotApplied: true, requireOriginalReceipt: true})
-    if (!isCurrent() || !authenticationIsCurrent()) return undefined
-    const record = result.journal.views[0]
-    if (result.journal.batchId !== batchId || result.journal.views.length !== 1 || record?.tableName !== view.tableName
-      || record.viewId !== view.viewId || record.ids.length !== 1 || record.ids[0] !== id) throw Error(`原${subject}批次已失效`)
-    if (record.state === 'applied' && record.confirmedCount === 1) {
-      if (!result.journalReleased) dataSet.releaseSettledSaveJournal(batchId)
-      const receipt = result.confirmedViewResults?.find(item => item.tableName === view.tableName && item.viewId === view.viewId)
-      return {state: 'applied', receipt}
-    }
-    if (record.state === 'not-applied') return {state: 'not-applied'}
-    const detail = result.verificationError?.message
-    const message = `原${subject}结果仍待核验`
-    return {state: 'unknown', message: detail ? `${message}：${detail}` : message}
-  } catch (cause) {
-    if (isCurrent() && authenticationIsCurrent()) throw cause
-    return undefined
-  }
 }
 
 /** 申请时间按 yyyy-MM-dd HH:mm:ss 截取前19位，空值显示“-”。 */

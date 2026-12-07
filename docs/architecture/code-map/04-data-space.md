@@ -36,7 +36,7 @@
 
 `assemble` 末尾调用 `runtime.validateQueryDefinitions`。关系诊断非空时，运行时装载会销毁这份 DataSet。
 
-`lowcode-data-space-runtime.ts` 解析工作场景和发布来源。场景定义由 `lowcode-scenario-data-set.ts` 读取正式模型与关系并装配，运行页、设计器和蓝图读取复用这一入口。发布和原生工作 Plan 按各自来源核验 Dataset，再调用 `assembleRuntimePlan`。两类 DataSet 都登记接口模型、导航宿主和维度来源的保存规则。
+`runtime.ts` 解析工作场景和发布来源，读取正式模型与关系并装配。运行页、设计器和蓝图读取复用这一入口。发布和原生工作 Plan 按各自来源核验 Dataset，再调用 `assembleRuntimePlan`。两类 DataSet 都登记接口模型、导航宿主和维度来源的保存规则。
 
 `ScenarioViewConfig` 与 Plan 的 builder、parser、compiler 对视图语义各做一套校验。发布 manifest 同时认识 v1 和 v2。两份配置都不含业务行、权限凭据和草稿。
 

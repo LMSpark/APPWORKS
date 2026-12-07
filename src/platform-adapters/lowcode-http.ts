@@ -4,7 +4,9 @@
  * 边界：应用目录读取器由应用入口模块登记；本模块不导入目录或导航。
  */
 import * as LowcodePlatform from '@/platform-adapters/api'
+import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
 import { LowcodeRealtimeApi } from '@spark-appworks/spark-ai/agent'
+import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { createRequest } from '@spark-appworks/spark-utils'
 
 /** 当前真实登录身份与选中应用；未选中应用时 applicationId 为 null。 */
@@ -22,6 +24,11 @@ export const lowcodeApi = new LowcodePlatform.LowcodeApi({
   ...(typeof window === 'undefined' ? {} : { sessionStorage: window.sessionStorage }),
 })
 
+/** Runtime and publication reads use the registered blueprint model and existing request owner. */
+export const lowcodeBlueprintRecords = ProjectModel.createProjectBlueprintRecordReader({
+  owner: lowcodeApi.dataSpace.runtime,
+  identity: {scenarioId: LOWCODE_APPLICATION_CATALOG_FORM_KEY, metaName: 'Base_NavigationInfo'},
+})
 /** Realtime transport shares the authenticated HTTP client and reads the host's current session on demand. */
 export const lowcodeRealtime = new LowcodeRealtimeApi({
   http: lowcodeHttp,

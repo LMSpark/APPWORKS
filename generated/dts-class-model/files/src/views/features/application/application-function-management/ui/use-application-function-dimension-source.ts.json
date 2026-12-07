@@ -119,7 +119,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T08:02:15.335Z",
+  "generatedAt": "2026-12-07T08:35:54.925Z",
   "models": {
     "ApplicationFunctionDimensionSourceInput": {
       "name": "ApplicationFunctionDimensionSourceInput",

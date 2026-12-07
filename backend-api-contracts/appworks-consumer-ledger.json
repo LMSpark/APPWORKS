@@ -7,8 +7,8 @@
     "Dynamic path segments are normalized to {dynamic}; unmatched does not prove a missing backend route.",
     "Presence in this ledger proves a static consumer reference, not successful runtime behavior."
   ],
-  "consumerCount": 233,
-  "directUnmatchedCount": 110,
+  "consumerCount": 235,
+  "directUnmatchedCount": 111,
   "consumers": [
     {
       "expression": "/api/ai-agent/create",
@@ -535,7 +535,7 @@
     {
       "expression": "/api/users/{id}",
       "sourceFile": "packages/spark-data/src/tests/data-view/data-view-events.test.ts",
-      "sourceLine": 515,
+      "sourceLine": 462,
       "scope": "tooling"
     },
     {
@@ -1256,6 +1256,18 @@
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/application-query.ts",
       "sourceLine": 40,
+      "scope": "app-composition"
+    },
+    {
+      "expression": "/api/DataOperation/GetData",
+      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/tests/workspace.fixture.ts",
+      "sourceLine": 38,
+      "scope": "app-composition"
+    },
+    {
+      "expression": "/api/DataOperation/BatchTableOperateRequestByCRUD",
+      "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/dictionary/tests/workspace.fixture.ts",
+      "sourceLine": 63,
       "scope": "app-composition"
     },
     {

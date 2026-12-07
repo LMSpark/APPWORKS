@@ -83,7 +83,8 @@ export class DataSetSaveVerificationDelegate {
     this.state.beginInFlight()
     try {
       const receipts = new Map<DataView, SaveChangesData>()
-      const resolution = await this.scope.withCascadeSuspended(() => DataView.resolveQuerySaves(originals.map(record => record.view), receipts))
+      const resolution = await this.scope.withCascadeSuspended(() => DataView.resolveQuerySaves(
+        originals.map(record => record.view), receipts, requireOriginalReceipt))
       this.settleJournalRecovery(journal, resolution, {originals, receipts})
       const confirmedViewResults = this.confirmedViewResults(originals, receipts)
       if (this.state.completion === completion) this.notifyRecoveredSave(journal, confirmedViewResults)

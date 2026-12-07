@@ -396,7 +396,7 @@ async function startApp() {
         // ── 认证路由守卫（应用路径） ──
         // publicPaths 从 Vue page registry scope='public' 自动派生，消除硬编码
         const navigationUi = buildPageService(router)
-        const navigationGuard = new ApplicationNavigationGuard({
+        const navigationGuard = new ProjectNavigationGuard({
           router,
           reportRecovery: (cause) => navigationUi.showMessage(cause instanceof Error ? cause.message : String(cause), 'error'),
           publicPaths,

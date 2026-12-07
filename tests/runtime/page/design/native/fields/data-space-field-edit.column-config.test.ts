@@ -12,7 +12,7 @@ vi.mock('@/platform-adapters/data-space/runtime', async () => {
     scenarioId, tables: {Base_NavigationInfo: {columns: [{name: 'rowid', type: 'string', isPrimaryKey: true}], views: {default: {}}}},
   }))}
 })
-vi.mock('@/platform-adapters/project/blueprint-workspace-dataview', () => ({
+vi.mock('@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview', () => ({
   BlueprintWorkspaceDataView: class {
     view: unknown
     constructor(dataSet: {getView: (table: string, view: string) => unknown}) {this.view = dataSet.getView('Base_NavigationInfo', 'default')}

@@ -228,9 +228,12 @@ export class QuerySaveDispatchDelegate {
       })
     }) : this.querySaveDispatchBatches(dispatchItems)
     const readOnly = new Map<DataView, () => void>()
-    if (resolution) {
+    if (recovering) {
       for (const batch of batches) {
-        if (!batch.some(({view}) => this.host.resolve(view).host.isResultStale())) continue
+        const requiresOriginalReceipt = resolution?.requireOriginalReceipt === true
+          || batch.some(({capture}) => capture.tableConfig?.crudConfig?.requireOriginalReceipt === true)
+        const detached = resolution !== undefined && batch.some(({view}) => this.host.resolve(view).host.isResultStale())
+        if (!requiresOriginalReceipt && !detached) continue
         if (!batch[0]?.executor.verifyPendingSave) throw new Error('DATA_VIEW_SAVE_RECOVERY: 原来源缺少只读核验能力')
         for (const {view, capture} of batch) readOnly.set(view, this.host.resolve(view).capturePendingVerification(capture))
       }

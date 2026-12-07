@@ -16,6 +16,7 @@ import {ApplicationCreateCompanion} from './application-create-companion'
 
 export const APPLICATION_MANAGER_SCENARIO = '0C70F74793F9E858B71E0DBDEC784D57'
 export const DATABASE_RELATIONS_SCENARIO = '93DF05182084B1F0E8DA7283E83BBE0C'
+export const PERSON_SCENARIO = 'FB291E325272007AEED8921C28B93CFD'
 /** 参考页只允许删除“停用”状态（AppType=6）的应用。 */
 export const APPLICATION_DELETABLE_STATUS = STOPPED_APPLICATION_STATUS
 const MAIN = 'Base_AppSystemList', RELATION = 'Base_AppAndSource_Relation', OWNER = 'Base_MainBody_RoleUser', NAVIGATION = 'Base_NavigationInfo'
@@ -163,7 +164,6 @@ export class ApplicationManagerRecord {
   private readonly checkDefaultReference: ApplicationDefaultReferenceCheck | undefined
 
   private constructor(state: ApplicationManagerRecordState) {
-    this.ownerCandidates = state.ownerCandidates
     this.dataSet = state.dataSet
     this.appId = state.appId
     this.created = state.created
@@ -198,8 +198,7 @@ export class ApplicationManagerRecord {
   /** 默认数据库原提交待结算或已确认时，保留原选择供核验。 */
   get canChooseCreationDatabase(): boolean { return this.created && !this.hasUnconfirmedSave && !this.databaseCreate?.accepted }
 
-  static async openCreate(source: ApplicationManagerSource, appType: string): Promise<ApplicationManagerRecord> {
-    const {dataSet} = source
+  static async openCreate(dataSet: DataSet, appType: string): Promise<ApplicationManagerRecord> {
     const main = requireView(dataSet, MAIN, 'form'), relation = requireView(dataSet, RELATION)
     const owner = requireView(dataSet, OWNER), root = requireView(dataSet, NAVIGATION)
     assertIdle([main, relation, owner, root])
@@ -213,7 +212,7 @@ export class ApplicationManagerRecord {
       if (owner.addActionState() !== 'enabled') throw new Error('当前无新增负责人关系的权限')
       const ownerId = rowId(owner, await owner.addRow({sysId: appId}))
       owner.setCurrentRowById(ownerId)
-      return new ApplicationManagerRecord({...source, appId, created: true, ownerId})
+      return new ApplicationManagerRecord({dataSet, appId, created: true, ownerId})
     } catch (cause) {
       for (const view of [owner, main]) if (view.dirtyTracking.hasPendingChanges() && !view.hasUnconfirmedSave) view.discardPendingChanges()
       throw cause

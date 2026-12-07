@@ -43,43 +43,6 @@
         "method.assertCurrent.return": true
       }
     },
-    "PageToolFileRead": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "title": "PageToolFileRead",
-      "anyOf": [
-        {
-          "type": "object",
-          "properties": {
-            "fileName": {
-              "$ref": "../../../packages/spark-project-model/src/page/page-file.ts.json#/$defs/PageToolFileName"
-            },
-            "versionId": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "fileName"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "fileName": {
-              "const": "publication-manifest.json"
-            },
-            "versionId": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "fileName",
-            "versionId"
-          ],
-          "additionalProperties": false
-        }
-      ]
-    },
     "PendingPageToolFileCreate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -154,7 +117,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T17:06:42.173Z",
+  "generatedAt": "2026-12-07T09:13:49.339Z",
   "models": {
     "PageFileOperationScope": {
       "name": "PageFileOperationScope",
@@ -200,40 +163,6 @@
                 "type": "intrinsic",
                 "name": "void"
               }
-            }
-          ]
-        }
-      }
-    },
-    "PageToolFileRead": {
-      "name": "PageToolFileRead",
-      "jsdoc": "",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    fileName: PageToolFileName;\n    versionId?: string;\n}> | Readonly<{\n    fileName: 'publication-manifest.json';\n    versionId: string;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "union",
-            "typeText": "Readonly<{\n    fileName: PageToolFileName;\n    versionId?: string;\n}>",
-            "targetName": "Readonly"
-          },
-          {
-            "kind": "union",
-            "typeText": "Readonly<{\n    fileName: 'publication-manifest.json';\n    versionId: string;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "fileName",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "versionId",
-              "readable": true,
-              "writable": false
             }
           ]
         }

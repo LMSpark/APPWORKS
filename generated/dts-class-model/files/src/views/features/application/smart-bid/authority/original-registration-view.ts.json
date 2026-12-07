@@ -65,7 +65,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T22:42:28.457Z",
+  "generatedAt": "2026-12-07T08:42:32.366Z",
   "models": {
     "RegistrationViewHost": {
       "name": "RegistrationViewHost",

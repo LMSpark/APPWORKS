@@ -27,7 +27,7 @@ import { createFormalFieldProjection, resolveFormalFields, resolveFormalOutputFi
 import type {DataSpaceModelBindingOptions} from '../model/model-binding'
 import {DataSpaceModelCommandNotDispatchedError} from '../model/model-command-error'
 import { DataSpaceQueryAggregation } from '../query/query-aggregation'
-import { assertQueryInvocationCurrent, DataSpaceQueryCache } from '../query/query-cache'
+import { DataSpaceQueryCache } from '../query/query-cache'
 import { DataSpaceQueryContext } from '../query/query-context'
 import {DataSpaceQueryGraph} from '../query/query-graph'
 import { captureDataSpaceViewQuery } from '../query/query-options'
@@ -49,8 +49,6 @@ type DataSpaceRuntimePreparedSaveChange = DataSpaceRuntimeSaveChange & Readonly<
   recovery: NonNullable<DataSpaceRuntimeSaveChange['recovery']>
 }>
 type DataSpaceRuntimeSaveCommand = Readonly<{
-  assertDispatchCurrent?: () => void
-  assertNewWriteCurrent?: () => void
   changes: readonly DataSpaceRuntimeSaveChange[]
   signal?: AbortSignal
   assertDispatchCurrent?: () => void
@@ -64,7 +62,6 @@ type DataSpaceRuntimeUnconfirmed = Readonly<{
 }>
 type DataSpaceQueryWithConfigInput = Readonly<{
   assertQueryCurrent?: () => void
-  isInvocationCurrent?: () => boolean
   /** 正式子查询解析产生的本次只读投影与模型图守卫。 */
   projection?: DataSpaceQueryProjection
   identity: DataSpaceQueryIdentity
@@ -160,7 +157,7 @@ export class DataSpaceRuntimeApi {
   public releaseQueryCache(page: object): void {this.queryCache.releaseResults(page)}
 
   private async queryWithConfig(input: DataSpaceQueryWithConfigInput, heldMutationKeys?: ReadonlySet<string>): Promise<DataSpaceQueryContext> {
-    const {identity, options, config, view, accept, definition, treeProofFields, assertQueryCurrent, isInvocationCurrent} = input
+    const {identity, options, config, view, accept, definition, treeProofFields, assertQueryCurrent} = input
     const scope = this.currentScope()
     const normalized = new DataSpaceQueryTable(identity).identity
     const key = this.resourceKey(scope, normalized)
@@ -179,7 +176,6 @@ export class DataSpaceRuntimeApi {
     const queryOwner = output === 'Join' || output === 'Navigation' || output === 'HierarchyData' ? undefined : view
     const flight = this.queryCache.query({
       ...(assertQueryCurrent ? {assertQueryCurrent} : {}),
-      ...(isInvocationCurrent ? {isInvocationCurrent} : {}),
       ...(queryOwner === undefined ? {} : { queryOwner }),
       ...(input.projection === undefined ? {} : {projection: input.projection}),
       identity: normalized,
@@ -339,15 +335,11 @@ export class DataSpaceRuntimeApi {
   }
 
   /** 命名视图选择正式输出，安全聚合及显式分组由GetData执行；不改模型永久定义。 */
-  public async executeQuery(view: DataView, params: QueryParams, isInvocationCurrent?: () => boolean): Promise<DataSpaceQueryContext> {
+  public async executeQuery(view: DataView, params: QueryParams): Promise<DataSpaceQueryContext> {
     const assertQueryCurrent = view.dataSet?.formalQueryGuard
-    const assertReadCurrent = () => {
-      assertQueryCurrent?.()
-      assertQueryInvocationCurrent(isInvocationCurrent)
-    }
-    assertReadCurrent()
+    assertQueryCurrent?.()
     const read = (captured: QueryParams) => this.queryWithConfig({...this.prepareQuery(view, captured),
-      ...(assertQueryCurrent ? {assertQueryCurrent} : {}), ...(isInvocationCurrent ? {isInvocationCurrent} : {})})
+      ...(assertQueryCurrent ? {assertQueryCurrent} : {})})
     const binding=view.dataTable?this.#models.get(view.dataTable):undefined
     if(binding?.adapter){
       this.assertScope(binding.scope)
@@ -359,14 +351,14 @@ export class DataSpaceRuntimeApi {
         guard();const context=await read(captured);guard();originals.add(context);return context
       }})
       guard()
-      assertReadCurrent()
+      assertQueryCurrent?.()
       if(!originals.has(result.result))throw new Error('SPARK_MODEL_ADAPTER_RESULT: 分页结果不是本次正式读取结果')
       return result.nextPageAvailable===undefined?result.result:result.result.withNextPageAvailable(result.nextPageAvailable)
     }
     if (params.parentResult) {
       const parentBinding = this.prepareParentQuery(view, params)
       await DataViewParentResult.request(view)
-      assertReadCurrent()
+      assertQueryCurrent?.()
       this.assertScope(parentBinding.scope)
       const source = DataViewParentResult.resolve(view)
       if (!source) throw new Error('SPARK_PARENT_MODEL: 父来源不存在')

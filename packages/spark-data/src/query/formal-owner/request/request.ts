@@ -50,8 +50,6 @@ type DataSpaceRequestSaveChange = Readonly<{
 }>
 /** 同场景且模型不重复的批量保存目标；无实际变更不能提交。 */
 type DataSpaceRequestSaveCommand = Readonly<{
-  assertDispatchCurrent?: () => void
-  assertNewWriteCurrent?: () => void
   changes: readonly DataSpaceRequestSaveChange[]
   config?: DataSpaceRequestConfig
   signal?: AbortSignal

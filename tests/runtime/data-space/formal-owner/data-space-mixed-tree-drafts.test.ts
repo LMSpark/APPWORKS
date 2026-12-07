@@ -105,7 +105,7 @@ describe('explicit readback of a formal SelfRef tree with pending drafts', () =>
       expect(hasDetachedCreateDrafts(view)).toBe(false)
       expect(view.dirtyTracking.isPendingDelete('ROW-2')).toBe(true)
       expect(view.rows.map(row => row['rowid'])).toEqual(['ROW-1'])
-      expect(view['_ensureTreeManager']().getAllNodes().map(row => row.id)).toEqual(['ROW-1'])
+      expect(view.treeManager?.getAllNodes().map(row => row.id)).toEqual(['ROW-1'])
       expect(http.saveRequests).toHaveLength(1)
     } finally {ds.destroy()}
   })
@@ -149,7 +149,9 @@ describe('explicit readback of a formal SelfRef tree with pending drafts', () =>
   it('keeps the existing tree cache when fresh rows cannot be projected', async () => {
     const {http, ds, view} = await stageTree({mode: 'parent', draft: 'edit', order: true})
     try {
-      const cache = view['_ensureTreeManager'](), node = cache.getNode('ROW-1'), oldRows = view.rows
+      const cache = view.treeManager
+      if (!cache) throw new Error('fixture tree cache is missing')
+      const node = cache.getNode('ROW-1'), oldRows = view.rows
       expect(node).toBeDefined()
       http.result = payload({firstRank: 'invalid'})
       expect(await view.requestRefresh({defer: false})).toMatchObject({success: false, refreshStatus: 'failed',

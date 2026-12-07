@@ -81,9 +81,7 @@ import type {
   DataViewQuerySaveTarget,
   DataViewQuerySaveValidationInput, DataViewResourceIdentity,
 } from './data-view-query-save-types'
-import {
-  dataRowFromPartial, withoutPermissionWireFields,
-} from './data-view-rows'
+import { dataRowFromPartial, withoutPermissionWireFields } from './data-view-rows'
 import type { DataSetSaveResolution } from './data-view-save-resolution'
 import type {
   DataViewChildRowInput, DataViewNewRowIdentity, DataViewRecomputeColumnsOptions, DataViewServerRowsPayload,
@@ -1227,7 +1225,7 @@ treeManager?: TreeManager | undefined
       getParentResultGuard: () => this.#parentResultGuard,
       replaceParentResultGuard: (guard) => { this.#parentResultGuard = guard },
       queryIdentity: () => this.queryIdentity(),
-      createRequestSupersededResult: () => this._createRequestSupersededResult(),
+      createRequestSupersededResult: <T>() => this._createRequestSupersededResult<T>(),
       editingRows: () => this.editingRowsDelegate,
       newRows: () => this.newRowDelegate,
       logDebug: (message) => { this.logger.debug(message) },
@@ -1650,7 +1648,7 @@ treeManager?: TreeManager | undefined
       bindQueryExecutorOn: (temporary, executor, resource) => {
         temporary.bindQueryExecutor({
           localAggregates: executor.localAggregates !== false,
-          executeQuery: (_view, params, isInvocationCurrent) => executor.executeQuery(this, params, isInvocationCurrent),
+          executeQuery: (_view, params) => executor.executeQuery(this, params),
         }, resource === undefined ? undefined : { resource })
       },
       bindOptionQueryTable: (table, primaryKey) => {
@@ -1906,46 +1904,9 @@ protected logger = Logger('DataView')
     return this.requestDelegate.record.retrieveRecordById(id, options)
   }
 
-    /** 无未保存修改时加载嵌套树；拒绝发生在请求前，不改变原查询状态。 */
-async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit?: number): Promise<CrudResult<NestedTreeNode[]>> {
-    this.assertResultReplacementAllowed()
-    if (this.queryConfig.cacheType && this.queryConfig.cacheType !== 'none') {
-      throw new Error('DATA_VIEW_QUERY_CACHE_UNSUPPORTED: 独立树API未接入结果缓存，请使用已支持的视图查询链')
-    }
-    if (this.requestState === RequestState.Loading) return { success: false, message: 'Already loading' }
-
-    const scope = this.requestDelegate.scope
-    const isScopeCurrent = scope.captureQueryScope()
-    const requestId = ++this.currentLoadRequestId
-    this.loadingError = null
-
-    try {
-      this.setRequestState(RequestState.Loading)
-      if (!scope.ownsLoadRequest(requestId, isScopeCurrent)) return this._createRequestSupersededResult()
-      const treeManager: TreeManager = this._ensureTreeManager()
-      const rows = await treeManager.fetchNested({ rootId, limit, depthLimit, treeMode: 'nested' })
-
-      if (!scope.ownsLoadRequest(requestId, isScopeCurrent)) {
-        this.logger.debug(`loadTreeNested 请求 ${requestId} 被更新的请求 ${this.currentLoadRequestId} 替代，忽略响应`)
-        return this._createRequestSupersededResult()
-      }
-      this.assertTreeManagerCurrent(treeManager)
-
-      this.updateFromServer(rows.map(dataViewRowFromRecord))
-      // 确保树形数据的所有子节点计算列已求值，再触发 autoFirst（会级联到子视图）
-      this._applyComputedColumns(this.rows)
-      if (!scope.completeLoadRequest(requestId, isScopeCurrent)) return this._createRequestSupersededResult()
-      return { success: true, data: rows }
-    } catch (error) {
-      if (!scope.ownsLoadRequest(requestId, isScopeCurrent)) {
-        this.logger.debug(`loadTreeNested 请求 ${requestId} 异常被忽略（已被新请求替代）`)
-        return this._createRequestSupersededResult()
-      }
-
-      this.loadingError = toError(error)
-      this.setRequestState(RequestState.Failed)
-      throw error
-    }
+  /** 无未保存修改时加载嵌套树；原展示变化时拒绝覆盖。 */
+  loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit?: number): Promise<CrudResult<NestedTreeNode[]>> {
+    return this.requestDelegate.load.loadTreeNested({rootId, limit, depthLimit})
   }
 
   /** 沿当前视图配置重新查询，保护现有草稿和未确认提交。 */
@@ -1992,7 +1953,6 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
     this._newRowDelegate?.rebaseRemainingChildCreates(this.#queryResult, context)
     this.#queryResult = context
   }
-
   private assertResultWritable(): void {
     this.checkDestroyed()
     if (this._isDisposing) throw new Error('DATA_VIEW_DISPOSING: 视图正在释放')
@@ -2020,21 +1980,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
    * @param filter 已合并所有输入值与视图自身条件的过滤表达式。
    */
   applyInMemoryCascade(filter: DataViewFilterTree | undefined): void {
-    const scope = this.requestDelegate.scope
-    const requestId = this.currentLoadRequestId
-    const isScopeCurrent = scope.captureQueryScope()
-    // 从 DataTable.rows 读取全量静态源数据（可在多次父行切换中反复过滤）
-    const srcRows: DataRow[] = this._dataTable?.rows ?? []
-    let filteredRows = srcRows.slice()
-
-    if (filter !== undefined) {
-      const local = new DataViewFilterLocal(this._parseFilter(filter))
-      local.validateFields(this._getAvailableLocalFilterFields())
-      filteredRows = srcRows.filter(row => local.matches(row))
-    }
-
-    this.updateFromServer(filteredRows)
-    scope.completeLoadRequest(requestId, isScopeCurrent)
+    this.requestDelegate.load.applyInMemoryCascade(filter)
   }
 
   // ─────────────────────────────────────────────
@@ -2046,7 +1992,6 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
     this.assertResultReplacementAllowed()
     this.publishServerRows(data)
   }
-
   private publishServerRows(data: DataViewServerRowsPayload | DataRow[]): void {
     this.localMutationDelegate.updateFromServer(data)
     if (!this.#ingestingQueryResult) this.#queryOriginalRows = new WeakMap<DataRow, DataViewQueryRow>()
@@ -2629,6 +2574,7 @@ async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit
     this._queryReadResultDelegate?.onCurrentRowChanged()
     this.events.emit('currentRowChanged', this.currentRow, originatorId)
   }
+
   /** 发射 selectedRowsChanged 事件（立即） */
   private emitSelectedRowsChanged(originatorId?: string): void {
     this._selectionIdsVersion++

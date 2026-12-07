@@ -43,7 +43,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-07T06:41:43.412Z",
+  "generatedAt": "2026-12-07T08:35:53.532Z",
   "models": {
     "ReadbackInput": {
       "name": "ReadbackInput",

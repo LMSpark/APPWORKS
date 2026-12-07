@@ -10,7 +10,7 @@ import type {RuntimeNavigation} from '@spark-appworks/spark-app'
 import {refreshRoutes} from '@spark-appworks/spark-app'
 import {lowcodeHttp as http} from '@/platform-adapters/lowcode-http'
 import {getAppProjectBlueprintWorkspace} from '@/platform-adapters/project/project-shell'
-import {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace-dataview'
+import {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {
   httpFns,
   navTreeState,

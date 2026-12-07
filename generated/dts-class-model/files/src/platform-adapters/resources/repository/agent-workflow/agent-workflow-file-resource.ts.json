@@ -196,14 +196,6 @@
       "type": "object",
       "title": "FileSaveCommand",
       "properties": {
-        "assertDispatchCurrent": {
-          "type": "object",
-          "title": "() => void"
-        },
-        "assertNewWriteCurrent": {
-          "type": "object",
-          "title": "() => void"
-        },
         "changes": {
           "type": "array",
           "items": {
@@ -571,7 +563,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-11-23T08:03:44.229Z",
   "models": {
     "AgentWorkflowFileName": {
       "name": "AgentWorkflowFileName",
@@ -852,16 +844,6 @@
         "declarationTypeText": "Parameters<NonNullable<FileQueryExecutor['save']>>[0]",
         "members": {
           "attributes": [
-            {
-              "name": "assertDispatchCurrent",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "assertNewWriteCurrent",
-              "readable": true,
-              "writable": false
-            },
             {
               "name": "changes",
               "readable": true,

@@ -2233,7 +2233,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T15:42:24.667Z",
+  "generatedAt": "2026-12-07T10:06:25.922Z",
   "models": {
     "DataViewSaveNotAppliedError": {
       "name": "DataViewSaveNotAppliedError",

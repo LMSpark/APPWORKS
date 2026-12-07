@@ -15,6 +15,26 @@
 
 ## 当前推进看板
 
+**登录提交默认项目选择前复核。** 目录重组后的守卫已恢复远端 `a6f64603b` 已验的原企业配置复核。第一次读取的 `tenantEnterprise` 实例保留到导航结束，在平台提交应用会话前复核本次正式目录状态和同一企业原行，较晚的手动导航使旧选择失效。改前四种配置样本都缺第二次查询，改后三套 125 项通过。两份相关 ClassModel 由生成器更新，52 项门禁通过。领码科技实服登录后，两次按同一正式键读取企业行，结果为当前未配置默认项目，业务写入为零。当前源码的已配置实服落点与推送仍待验。 [实施与验证](plan-enterprise-default-activation-recheck.md)
+
+**冻结源码的合并验收。** 上一轮旧工作区全量回归以 834 套通过、10 套失败结束，共 14,376 项通过、20 项失败；后续针对原失败文件的 293 项已通过。首次定版校验副本固定 5,190 个 Git 路径，类型和 Lint 通过，跨层门禁发现两条报表夹具仍将按键回读判为原请求终态。现已改为保留原批次并断言零重发，主仓跨层 2 项包用例与 15 项报表用例通过。 [首份定版门禁](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-frozen-release-recheck/verify-frozen.log) · [回执门禁复测](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-frozen-release-recheck/cross-layer-release-recheck.log)
+
+**定版 Git 盘点。** `main` 当前领先实查远端 `cba611c41` 12 个提交，暂存 0 项。主仓状态列出 1,028 项。754 项只变更 ClassModel 源文件时间，95 项按 Git 规则核算的对象哈希与 HEAD 一致。其余 179 项通过暂存试运行，保留原时间戳的候选 ClassModel 包通过正式完整性检查。主仓与定版副本 `82a30b5e` 仅两份验收日志有内容差异，类型、Lint 与规则检查退出 0。根目录检查使用同一判定函数核对冻结的 Git 路径清单。全量回归正在运行。默认 TLS 实现握手失败，使用 Git 命令级 OpenSSL 后推送试运行和远端回读成功，远端提交仍是 `cba611c41`。 [定版范围清单](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-frozen-release-recheck/git-frozen-scope-audit.json) · [暂存试运行](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-frozen-release-recheck/git-scoped-stage-preview.json) · [ClassModel 候选包](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-frozen-release-recheck/git-scope-class-model-evidence.json) · [定版门禁](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-frozen-release-recheck/verify-frozen-v2.log)
+
+**流程模型目录原保存核验。** 87F0 目录新增可点的原回执核验入口，编辑弹窗沿同一标准 DataSet 原批次。页面测试分别经删除、编辑复现丢回执，核验只读原键、各只派发一次、原批次仍待确认。独立目录读不到已删行时，原实例仍保留待核验结果。三套 22 项、类型及定向 Lint 通过。实服编辑、删除与原请求终态待授权验收。 [阶段计划与证据](plan-flow-model-directory-save-recovery.md)
+
+**合并回归重新核对。** 应用切换夹具沿当前目录 DataView 的完整读取、正式行投影和原行校验，保留成功只提示一次、切换失败保留来源目录的断言。应用切换及目录两套 16 项通过。覆盖旧全量报错和新增流程页面反例的集中复跑共 11 套 293 项通过，当前类型检查退出 0。原全量进程始于旧工作区版本，阶段 Git 定版仍待其结束和最终范围核对。 [集中复跑](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-native-plan-node-release/current-original-failures-combined.log) · [应用目录](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-native-plan-node-release/current-app-navigation-retest.log)
+
+**变基后原生 Plan 与发布收据。** 主仓两条入口共用正式蓝图原节点视图。工作 Plan 先核原节点，再核当前人菜单和主场景。配置页核发布指针，保留装配后的原节点与授权复核。主仓 3 套 210 项通过，类型、定向 Lint、架构、页面配置、蓝图真源与 ClassModel 完整性检查退出 0。原生 Plan 候选已用领码科技会话独立装配两次，验证 6 个模型。主仓用同一企业会话独立两次核验 SmartBid Page04 的发布收据和原入口，业务行读取和业务写入为零。 [合并烟测及实服证据](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-native-plan-node-release/main-git-backlog.md) · [原生实服证据](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/native-plan-original-node.md)
+
+**主仓 Git 积压。** 19:05 主仓工作区 1,019 项、暂存 0 项。ClassModel 生成目录占 903 项，18:45 逐文件核对中有 746 项只变更分片时间戳，85 项规范化后无内容差异。待推送的 12 笔提交仍含 7 个重复页面路径和 3 个重复场景，工作区已修复。文档检查跳过已忽略的产物目录后通过，整套规则门禁复跑退出 0。全量回归已观察到 18 项失败，报表、流程模型回执各有一条在独立复测中仍失败。该次工作区未提交或推送，远端 `main` 回读为 `cba611c41`。 [逐类核对、全量输出及复现](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-native-plan-node-release/main-git-backlog.md)
+
+**变基后原回执恢复与 ClassModel 收敛。** 主仓恢复按原 owner 严格只读核验，维度、流程、报表和包级回执共 103 项通过。企业配置回读与场景加载的候选均只有一个声明，类型、定向 Lint 和 ClassModel 门禁通过。候选验证场景消费者 162 项、默认项目 40 项、入驻配置 30 项、ClassModel 52 项。主仓在途改动选用了不同的场景入口落点，尚需核合并后的模型装配、原节点精确读取及个人授权。暂存为 0，远端仍为 `cba611c41`。 [本批验证与补丁](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/class-model-contract-followup.md)
+
+**变基后蓝图装配与保存核验。** 主仓共享装配器统一注册正式蓝图导航规则，定向 108 项及架构门禁通过。回执补丁在当前源码快照通过类型检查和 219 项跨层回归，待与主仓 DataView 同段在途改动合并。既有 ClassModel 仍有两项公开类型重名。当前暂存为 0，远端 `main` 回读为 `cba611c41`。 [本批实施与验收](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-followup-receipt-and-blueprint.md)
+
+**变基入口恢复。** 主仓清除 7 条页面和 3 条场景的重复登记，保留与远端发布相符的条目。Vue 登记回归 26 项通过。7 套业务烟测恢复收集，168 项通过，维度原回执两项与蓝图 DataSet Plan 导航校验一项失败。主仓暂存为 0，本地 12 个提交待合并验收。ClassModel 公开类型重复及 lint 结果见本批记录。 [Git 与入口恢复日志](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-git-queue-audit.md)
+
 **F／第 07 包 · 来源绑定保存前按原键查台账引用。** 每次独立使用 07D2 正式 DataView 查询该绑定，排除确定已删除的历史。只有获准读取的原键和有效结果可用于判断引用，空结果以完整查询回执为准。并行核验不会复用另一个目标的结果。引用读取与维度目录共享独立查询与释放。已只读核对 07D2 的结果、明细、事实、对象身份四模型。生产投影状态、权限全集和服务端原子裁决仍需验证。 [阶段日志](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-read-proof-release/stage-log.md)
 
 **F／第 07 包 · 来源提交协议按正式版本与事实行核对。** 原蓝图绑定、策略和事实按 88A4 的既有命名视图读取。共用正式 DataSet 整阶段回执，确认后逐键核本次版本、字段、事实归属及有序 JSON 路径。原回执不明时只核原提交，原回执已确认但回读失败时只读原版本。成功后展示原不可变版本，另有明确的下一版草稿入口。真实启用与服务端并发版本裁决仍待验。 [阶段日志](../artifacts/.responsibility-layout-implementation/f-dimension-policy-exact-readback-release/stage-log.md)

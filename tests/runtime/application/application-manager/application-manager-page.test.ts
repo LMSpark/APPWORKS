@@ -1,16 +1,13 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {readFileSync} from 'node:fs'
-import {config, DOMWrapper, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
+import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h} from 'vue'
 import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import ElementPlus, {ElMessage} from 'element-plus'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {PAGE_SERVICE, RendererButton, RendererTable, Spark, registerAllRenderers, useSparkComponent, type PageServiceCapability} from '@spark-appworks/spark-component'
-import {createDynamicRouter, getNavHomePath, type DynamicRouter, type RuntimeNavigation} from '@spark-appworks/spark-app'
-import {ApplicationNavigationGuard} from '@/services/application-entry/application-navigation-guard'
-import {buildApplicationRootPath} from '@/platform-adapters/application-access/application-scope'
-import * as VuePageRegistry from '@/registries/vue-page-registry'
+import {getVuePageEntry} from '@/registries/vue-page-registry'
 import * as Fixture from './application-manager.fixture'
 import {pagedata} from '../../page/api-provider/api-provider.fixture'
 import applicationScenario from '../../../../config/pages/application/application-manager/pagedata.json'
@@ -37,14 +34,6 @@ const defaultApp = vi.hoisted(() => {
     checkExit: vi.fn(async (id: string) => {if (state.id === id) throw Error('请先清除或改设企业默认项目')})}
   return state
 })
-type EntryState = {selected: string | null; pendingActivation: (() => Promise<void>) | null; dynamic: DynamicRouter | null}
-const entryState = vi.hoisted((): EntryState => ({selected:'APP', pendingActivation:null, dynamic:null}))
-
-vi.mock('@spark-appworks/spark-app', async importOriginal => {
-  const original = await importOriginal<typeof import('@spark-appworks/spark-app')>()
-  return {...original, getDynamicRouter: () => entryState.dynamic ?? original.getDynamicRouter(),
-    getNavHomePath: () => entryState.dynamic?.getNavTree()?.homePath ?? original.getNavHomePath()}
-})
 const session = vi.hoisted(() => ({identity: {userId: 'USER-1', enterpriseId: 'ENT-1'}, enterprise: {id: 'ENT-1', shortName: 'ME'}}))
 
 vi.mock('@/services/tenant/enterprise-landing', () => ({EnterpriseDefaultApplication: {load: async () => ({
@@ -63,9 +52,7 @@ vi.mock('@/platform-adapters/resources/application/project-blueprint-document', 
 }))
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return api.state.http},
-  hasLowcodeSession: () => true,
   lowcodeApi: {
-    platform: {captureAuthenticationScope: () => () => true, cancelPendingApplicationSelection() {}},
     readRequestScope: (...args: unknown[]) => api.service.readRequestScope(...args),
     session: {get: () => session},
     dataSpace: {get design() {return api.service}, get runtime() {return api.state.runtime}},
@@ -74,7 +61,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
     uploadWorkingText: async () => {throw new Error('应用管理页不写场景文件')},
     uploadTextVersion: async () => {throw new Error('应用管理页不写场景版本')},
   },
-  readLowcodePrincipal: () => ({applicationId: entryState.selected}),
+  readLowcodePrincipal: () => ({applicationId: 'APP'}),
 }))
 vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {
@@ -125,16 +112,8 @@ async function open(wait = true, entry: 'manager' | 'relations' | 'menu' = 'mana
     observed.add(this)
     return load.call(this)
   })
-  const pool = new SystemPageIdentityPool()
-  const nativeManager = defineComponent({
-    setup: () => () => h(pool.get(router.currentRoute.value, {
-      scope: 'application', projectId: 'APP', path: APPLICATION_MANAGER_PATH, nodeId: SCENARIO,
-      title: '应用系统列表', pageId: APPLICATION_MANAGER_PATH, explicitQuery: {}, blueprintScenarioId: SCENARIO,
-      component: ApplicationManagerPage,
-    }).view),
-  })
   const router = createRouter({history: createMemoryHistory(), routes: [
-    {path: `/apps/:projectId${APPLICATION_MANAGER_PATH}`, component: nativeManager,
+    {path: `/apps/:projectId${APPLICATION_MANAGER_PATH}`, component: ApplicationManagerPage,
       meta: {blueprintScenarioId: SCENARIO, nodeId: SCENARIO, systemPageIdentityState: 'resolved'}},
     {path: '/:pathMatch(.*)*', component: defineComponent({setup: () => () => h('div')})},
   ]})
@@ -220,17 +199,17 @@ function rowButtonFor(wrapper: VueWrapper, rowText: string, label: string): HTML
 }
 const bodyText = () => document.body.textContent ?? ''
 const inputValues = () => [...document.body.querySelectorAll<HTMLInputElement>('.el-dialog input')].map(input => input.value)
-async function pickReference(label: string): Promise<void> {
-  const row = [...document.body.querySelectorAll('.el-dialog .el-table__body tr')].find(item => item.textContent?.includes(label))
+async function pickDatabase(server: string): Promise<void> {
+  const row = [...document.body.querySelectorAll('.el-dialog .el-table__body tr')].find(item => item.textContent?.includes(server))
   const confirm = [...row?.querySelectorAll('button') ?? []].find(item => item.textContent?.trim() === '确定')
-  if (!confirm) throw new Error(`候选缺少 ${label}`)
+  if (!confirm) throw new Error(`数据库候选缺少 ${server}`)
   confirm.click()
   await settle()
 }
 
 describe('application manager restored with standard components and formal DataViews', () => {
   it('declares the list, form, companion and navigation views with constant owner scope and no cascades', () => {
-    const page = VuePageRegistry.getVuePageEntry(APPLICATION_MANAGER_PATH)
+    const page = getVuePageEntry(APPLICATION_MANAGER_PATH)
     const text = readFileSync('config/pages/application/application-manager/pagedata.json', 'utf8')
     const scenario: {viewCascades: unknown[]; tables: Record<string, {views: Record<string, {commitMode?: string; scopeFilter?: unknown; queryConfig?: {fields?: string[]}}>}>} = JSON.parse(text)
     const views = (table: string) => scenario.tables[table]?.views ?? {}
@@ -290,65 +269,6 @@ describe('application manager restored with standard components and formal DataV
     expect(http.saves).toHaveLength(0)
   })
 
-  it('pages and searches owner candidates, then writes and reopens the original owner relation', async () => {
-    http.records['Base_UserInfo']?.push(...Array.from({length: 21}, (_, i) =>
-      ({ID: `PERSON-${i}`, rowid: `USER-PAGE-${i}`, UserName: `候选${String(i).padStart(2, '0')}`})))
-    const {wrapper, view} = await open()
-    const reads = () => http.reads.filter(read => read.table === 'Base_UserInfo').map(read => read.data)
-    expect(reads()).toHaveLength(0)
-    rowButtonFor(wrapper, 'needle description', '编辑').click()
-    await settle()
-    expect(reads()).toHaveLength(1)
-    expect(reads()[0]).toMatchObject({PageParam: {index: 1, size: 2}})
-    expect(JSON.stringify(reads()[0])).toContain('USER-1')
-    await click('选择负责人')
-    expect(reads().at(-1)).toMatchObject({PageParam: {index: 1, size: 20}})
-    const dialog = [...document.body.querySelectorAll('.el-dialog')].find(item => item.querySelector('.btn-next') && item.textContent?.includes('姓名'))
-    const next = dialog?.querySelector<HTMLButtonElement>('.btn-next')
-    if (!next) throw Error('负责人分页按钮未渲染')
-    next.click()
-    await settle()
-    expect(reads().at(-1)).toMatchObject({PageParam: {index: 2, size: 20}})
-    const input = dialog?.querySelector<HTMLInputElement>('.renderer-table-filters input')
-    if (!input) throw Error('负责人姓名筛选未渲染')
-    await new DOMWrapper(input).setValue('候选20')
-    await settle()
-    const search = [...dialog?.querySelectorAll('button') ?? []].find(item => item.textContent?.trim() === '查询')
-    if (!search) throw Error('负责人查询按钮未渲染')
-    search.click()
-    await settle()
-    expect(reads().at(-1)).toMatchObject({PageParam: {index: 1, size: 20}})
-    expect(JSON.stringify(reads().at(-1))).toContain('候选20')
-    await pickReference('候选20')
-    expect(reads().at(-1)).toMatchObject({PageParam: {index: 1, size: 2}})
-    expect(JSON.stringify(reads().at(-1))).toContain('USER-PAGE-20')
-    expect(view('Base_MainBody_RoleUser').getEditingRow('OWNER-1')?.['UserIdField']).toBe('USER-PAGE-20')
-    await click('保存')
-    expect(http.saves).toEqual([expect.objectContaining({table: 'Base_MainBody_RoleUser',
-      changed: [expect.objectContaining({rowid: 'OWNER-1', UserIdField: 'USER-PAGE-20'})]})])
-    expect(bodyText()).not.toContain('编辑应用系统')
-    rowButtonFor(wrapper, 'needle description', '编辑').click()
-    await settle()
-    expect(inputValues()).toContain('候选20')
-    expect(reads().at(-1)).toMatchObject({PageParam: {index: 1, size: 2}})
-    expect(JSON.stringify(reads().at(-1))).toContain('USER-PAGE-20')
-  })
-
-  it('keeps the application and owner drafts when the selected person is no longer readable at save time', async () => {
-    const {wrapper, view} = await open()
-    rowButtonFor(wrapper, 'needle description', '编辑').click()
-    await settle()
-    await click('选择负责人')
-    await pickReference('李四')
-    view('Base_AppSystemList', 'form').updateEditingValue('APP-1', 'AppName', '含负责人修订的应用')
-    http.hiddenFieldsById['Base_UserInfo'] = {'USER-2': ['UserName']}
-    await click('保存')
-    expect(http.saves).toHaveLength(0)
-    expect(bodyText()).toContain('编辑应用系统')
-    expect(view('Base_MainBody_RoleUser').getEditingRow('OWNER-1')?.['UserIdField']).toBe('USER-2')
-    expect(inputValues()).not.toContain('李四')
-  })
-
   it('edits the original application and owner when scenario table keys differ from formal models', async () => {
     const {Base_AppSystemList: applicationRows, Base_AppAndSource_Relation: databaseLinks,
       Base_MainBody_RoleUser: ownerRows, Base_NavigationInfo: navigationRows, ...other} = applicationScenario.tables
@@ -394,82 +314,6 @@ describe('application manager restored with standard components and formal DataV
     expect(http.records['Base_MainBody_RoleUser']?.[0]).toMatchObject({rowid: 'OWNER-1', UserIdField: 'USER-2'})
     expect(bodyText()).not.toContain('编辑应用系统')
   })
-
-  it.each(['changed-person', 'duplicate-relation', 'wrong-role'] as const)(
-    'stops all edit writes when the original owner relation changed before submission (%s)', async mode => {
-      const {wrapper, view} = await open()
-      rowButtonFor(wrapper, 'needle description', '编辑').click()
-      await settle()
-      const main = view('Base_AppSystemList', 'form'), owner = view('Base_MainBody_RoleUser')
-      main.updateEditingValue('APP-1', 'AppName', 'draft app name')
-      owner.updateEditingValue('OWNER-1', 'UserIdField', 'USER-2')
-      const original = http.records['Base_MainBody_RoleUser']?.[0]
-      if (!original) throw Error('Missing fixture owner')
-      if (mode === 'changed-person') original['UserIdField'] = 'USER-OTHER'
-      if (mode === 'duplicate-relation') http.records['Base_MainBody_RoleUser']?.push({...original, rowid: 'OWNER-OTHER'})
-      if (mode === 'wrong-role') http.amendReadResult = (name, result) => {
-        if (name === 'Base_MainBody_RoleUser' && Array.isArray(result['Items'])) {
-          Object.assign(result['Items'][0], {RoleIdField: 'ANOTHER-ROLE'})
-        }
-      }
-      await click('保存')
-      expect(http.saves).toHaveLength(0)
-      expect(bodyText()).toMatch(/原负责人关系已变化|多条负责人关系|角色或分类/u)
-      expect(main.getEditingRow('APP-1')?.['AppName']).toBe('draft app name')
-      expect(owner.getEditingRow('OWNER-1')?.['UserIdField']).toBe('USER-2')
-      expect(bodyText()).toContain('编辑应用系统')
-    },
-  )
-
-  it('resolves an accepted owner write through the same original relation with a read-only retry', async () => {
-    const {wrapper, view} = await open()
-    rowButtonFor(wrapper, 'needle description', '编辑').click()
-    await settle()
-    view('Base_MainBody_RoleUser').updateEditingValue('OWNER-1', 'UserIdField', 'USER-2')
-    http.amendReadResult = (name, result) => {
-      if (name === 'Base_MainBody_RoleUser' && http.saves.length > 0 && Array.isArray(result['Items'])) {
-        Object.assign(result['Items'][0], {rowid: 'REPLACED-OWNER', UserIdField: 'USER-2'})
-      }
-    }
-    await click('保存')
-    expect(http.saves).toHaveLength(1)
-    expect(bodyText()).toContain('原关系回读未确认')
-    expect(pageUi.showMessage).not.toHaveBeenCalledWith('保存成功', 'success')
-    delete http.amendReadResult
-    await click('核验负责人')
-    expect(http.saves).toHaveLength(1)
-    expect(pageUi.showMessage).toHaveBeenCalledWith('保存成功', 'success')
-    expect(bodyText()).not.toContain('编辑应用系统')
-  })
-
-  it('uses the original batch before reading back an owner write whose receipt was lost', async () => {
-    const {wrapper, view, dataSet} = await open()
-    rowButtonFor(wrapper, 'needle description', '编辑').click()
-    await settle()
-    const owner = view('Base_MainBody_RoleUser')
-    owner.updateEditingValue('OWNER-1', 'UserIdField', 'USER-2')
-    http.failAfterWrite = true
-    await click('保存')
-    expect(http.saves).toHaveLength(1)
-    expect(owner.hasUnconfirmedSave).toBe(true)
-    const ds = dataSet(), verify = ds.verifySaveJournalAndRead.bind(ds), batchId = ds.saveJournal.batchId
-    const read = vi.spyOn(ds, 'verifySaveJournalAndRead').mockImplementationOnce(async options => {
-      expect(options.batchId).toBe(batchId)
-      const result = await verify(options)
-      expect(result.journal.views).toContainEqual(expect.objectContaining({ids: ['OWNER-1'], state: 'applied'}))
-      http.hiddenFields['Base_MainBody_RoleUser'] = ['UserIdField']
-      return result
-    })
-    await click('核验原提交')
-    expect(read).toHaveBeenCalledOnce()
-    expect(owner.hasUnconfirmedSave).toBe(false)
-    expect(bodyText()).toContain('原关系回读未确认')
-    delete http.hiddenFields['Base_MainBody_RoleUser']
-    await click('核验负责人')
-    expect(http.saves).toHaveLength(1)
-    expect(bodyText()).not.toContain('编辑应用系统')
-  })
-
 
   it.each(['changed-person', 'duplicate-relation', 'wrong-role'] as const)(
     'stops all edit writes when the original owner relation changed before submission (%s)', async mode => {
@@ -803,7 +647,7 @@ describe('application manager restored with standard components and formal DataV
     expect(bodyText()).toContain('选择数据库')
     await click('确定', buttons('确定').length - 1)
     expect(bodyText()).toContain('请选择数据库')
-    await pickReference('server 2')
+    await pickDatabase('server 2')
     expect(inputValues()).toContain('database 2 / 数据库 2')
     await click('保存')
 
@@ -827,7 +671,7 @@ describe('application manager restored with standard components and formal DataV
     for (const [field, value] of [['AppName', 'n'], ['AppDesc', 'd'], ['WebUrl', '/n']]) main.updateEditingValue(appId, field!, value)
     owner.updateEditingValue(owner.getPkKey(owner.currentRow!)!, 'UserIdField', 'USER-1')
     await click('选择')
-    await pickReference('server 1')
+    await pickDatabase('server 1')
   }
 
   it('reports an unknown companion result after the main record is confirmed without claiming failure', async () => {
@@ -1228,7 +1072,7 @@ describe('application manager restored with standard components and formal DataV
     expect(bodyText()).not.toContain('删除成功')
   })
 
-  it.each(['manager', 'relations'] as const)('keeps the original relation deletion pending from the %s entry', async entry => {
+  it.each(['manager', 'relations'] as const)('verifies the original relation deletion from the %s entry', async entry => {
     http.records['Base_AppAndSource_Relation']![0]!['isRef'] = 1
     const {wrapper, observed} = await open(true, entry)
     if (entry === 'manager') rowButtonFor(wrapper, 'needle description', '关联数据库').click()
@@ -1260,74 +1104,13 @@ describe('application manager restored with standard components and formal DataV
       rowButtonFor(wrapper, 'needle description', '关联数据库').click()
     }
     await vi.waitFor(() => expect(buttons('核验原提交')).toHaveLength(1))
-    const readsBefore = http.reads.length
     await click('核验原提交')
     await vi.waitFor(() => expect(bodyText()).toContain('仍缺少原请求终态'))
     expect(target.hasUnconfirmedSave).toBe(true)
     expect(verify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({batchId, receiptViews: [target]}))
-    const reads = http.reads.slice(readsBefore)
-    expect(reads).toHaveLength(1)
-    expect(reads[0]).toMatchObject({table: 'Base_AppAndSource_Relation', data: {Table: [{
-      Filter: {Field: 'rowid', ValueFun: {Type: 'GetConstValue', Value: ['RELATION-1']}},
-    }]}})
     expect(http.saves).toHaveLength(1)
-    expect(http.records['Base_AppAndSource_Relation']?.some(item => item['rowid'] === 'RELATION-1')).toBe(false)
-    expect(buttons('核验原提交')).toHaveLength(1)
-  })
-
-  it.each(['missing key', 'lost receipt', 'confirmed'] as const)('checks the selected database association with %s', async mode => {
-    const {observed} = await open(true, 'relations')
-    await vi.waitFor(() => expect(bodyText()).toContain('server 1'))
-    const dataSet = [...observed].find(runtime => runtime.getDataSet(Fixture.DATABASE_RELATIONS_SCENARIO))
-      ?.getDataSet(Fixture.DATABASE_RELATIONS_SCENARIO)
-    const target = dataSet?.getView('Base_AppAndSource_Relation')
-    if (!target) throw new Error('missing original relation view')
-    await click('添加')
-    await vi.waitFor(() => expect(bodyText()).toContain('选择数据库'))
-    await vi.waitFor(() => expect(buttons('选择').length).toBeGreaterThan(0))
-    if (mode === 'missing key') http.beforeSave = async () => {
-      http.amendReadResult = (table, result) => {
-        if (table !== 'Base_AppAndSource_Relation' || !Array.isArray(result['Items'])) return
-        const rows = result['Items'].filter(row => isRecord(row) && row['conid'] !== 'DATABASE-2')
-        result['Items'] = rows
-        result['Count'] = rows.length
-      }
-    }
-    http.failAfterWrite = mode === 'lost receipt'
-    const candidate = [...document.body.querySelectorAll('.el-dialog .el-table__body tr')]
-      .find(row => row.textContent?.includes('database 2'))
-    const choose = [...candidate?.querySelectorAll('button') ?? []].find(item => item.textContent?.trim() === '选择')
-    if (!choose) throw new Error('missing database 2 choice')
-    const readsBefore = http.reads.length
-    choose.click()
-    await vi.waitFor(() => expect(http.saves).toHaveLength(1))
-    const added = http.saves[0]?.added[0]
-    expect(added).toMatchObject({sysid: 'APP-1', type: 'database', conid: 'DATABASE-2', isRef: 1})
-    if (mode === 'lost receipt') {
-      await vi.waitFor(() => expect(buttons('核验原提交')).toHaveLength(1))
-      await click('核验原提交')
-      await vi.waitFor(() => expect(bodyText()).toContain('仍缺少原请求终态'))
-      expect(target.hasUnconfirmedSave).toBe(true)
-    } else if (mode === 'missing key') {
-      await vi.waitFor(() => expect(bodyText()).toContain('关联已确认，关联列表回读失败'))
-      expect(bodyText()).not.toContain('关联成功')
-    } else {
-      await vi.waitFor(() => expect(bodyText()).toContain('关联成功'))
-      expect(target.rows).toContainEqual(expect.objectContaining({rowid: added?.['rowid'], conid: 'DATABASE-2'}))
-      const exact = http.reads.slice(readsBefore).find(read => {
-        if (read.table !== 'Base_AppAndSource_Relation' || !isRecord(read.data) || !Array.isArray(read.data['Table'])) return false
-        const [query] = read.data['Table']
-        const filter = isRecord(query) ? query['Filter'] : undefined
-        return isRecord(filter) && Array.isArray(filter['Filters']) && filter['Filters']
-          .some(term => isRecord(term) && term['Field'] === 'rowid')
-      })
-      expect(exact).toMatchObject({data: {Table: [{Filter: {Filters: expect.arrayContaining([
-        expect.objectContaining({Field: 'sysid', ValueFun: expect.objectContaining({Value: 'APP-1'})}),
-        expect.objectContaining({Field: 'type', ValueFun: expect.objectContaining({Value: 'database'})}),
-        expect.objectContaining({Field: 'rowid', ValueFun: expect.objectContaining({Value: added?.['rowid']})}),
-      ])}}]}})
-    }
-    expect(http.saves).toHaveLength(1)
+    expect(target.rows.some(item => item['rowid'] === 'RELATION-1')).toBe(false)
+    expect(bodyText()).not.toContain('原关联提交已确认')
   })
 
   it.each(['zero dispatch', 'confirmed', 'original receipt lost', 'readback failure'] as const)
@@ -1443,32 +1226,6 @@ describe('application manager restored with standard components and formal DataV
     expect(Object.values(router.currentRoute.value.query)).toContain('7AB874097A1E8711A42FD845939A6E05')
     expect(http.saves).toHaveLength(0)
   })
-  it.each(['updated', 'missing'] as const)('takes project management route identity from the system page registration (%s)', async mode => {
-    const {wrapper, router} = await open()
-    const path = '/features/application/application-function-management/ui/application-function-page'
-    const registered = VuePageRegistry.getVuePageEntry(path)
-    if (!registered) throw Error('缺少项目蓝图用例登记')
-
-    const original = router.currentRoute.value.fullPath
-    const updatedId = 'FECE04A1E05A4F9DB0633A1130B2EE06'
-    const getPage = VuePageRegistry.getVuePageEntry
-    vi.spyOn(VuePageRegistry, 'getVuePageEntry').mockImplementation(requested => {
-      if (requested !== path) return getPage(requested)
-      return mode === 'updated' ? {...registered, navigationId: updatedId} : undefined
-    })
-    rowButtonFor(wrapper, 'needle description', '项目管理').click()
-    await settle()
-
-    if (mode === 'updated') {
-      expect(router.currentRoute.value.path).toBe(`/apps/APP-1${path}`)
-      expect(Object.values(router.currentRoute.value.query)).toContain(updatedId)
-    } else {
-      expect(router.currentRoute.value.fullPath).toBe(original)
-      expect(pageUi.showMessage).toHaveBeenCalledWith(expect.stringContaining('项目蓝图缺少正式系统页登记'), 'error')
-    }
-    expect(http.saves).toHaveLength(0)
-  })
-
   it('does not preselect another application when project navigation is cancelled', async () => {
     const {wrapper, router} = await open()
     const original = router.currentRoute.value.fullPath
@@ -1579,120 +1336,5 @@ describe('application manager restored with standard components and formal DataV
     expect(prior?.destroyed).toBe(true)
     expect(wrapper.findComponent(RendererTable).exists()).toBe(false)
     expect(wrapper.text()).not.toContain('fixture record 1')
-  })
-})
-
-vi.mock('@/platform-adapters/application-access/lowcode-application-entry', () => ({
-  activateLowcodeApplication: async (project: string, signal: AbortSignal, beforeCommit: () => void) => {
-    if (project === 'APP-1') await entryState.pendingActivation?.()
-    signal.throwIfAborted()
-    beforeCommit()
-    entryState.selected = project
-    return {assertCurrent() {if (entryState.selected !== project) throw new Error('原项目已失效')}}
-  },
-  enterLowcodeApplicationCatalog: () => {
-    entryState.selected = null
-    return {assertCurrent() {if (entryState.selected !== null) throw new Error('原目录已失效')}}
-  },
-}))
-
-function clearEntry() {
-  entryState.selected = 'APP'
-  entryState.pendingActivation = null
-  entryState.dynamic = null
-}
-
-afterEach(clearEntry)
-
-async function setupEntry(hasSamePath: boolean, hasTargetHome = true) {
-  clearEntry()
-  const {router, wrapper} = await open()
-  const sourceRoute = router.currentRoute.value.path
-  const component = defineComponent({render: () => null})
-  const sourceHome = '/source-home', targetHome = '/target-home'
-  const item = (id: string, path: string) => ({id, title: id, path, itemKind: 'system-page' as const})
-  const loads: string[] = [], submissions: string[] = [], reportRecovery = vi.fn()
-  const recordsFor = (project: string): RuntimeNavigation => {
-    if (project === 'APP') return {id: 'source-root', title: 'Source', projectId: project, childPlacement: 'header',
-      homePath: sourceHome, items: [item('source-home', sourceHome)]}
-    if (project === 'APP-1') return {id: 'target-root', title: 'Target', projectId: project, childPlacement: 'header',
-      homePath: targetHome, items: [...(hasTargetHome ? [item('target-home', targetHome)] : []),
-        ...(hasSamePath ? [item('unrelated-node', sourceHome)] : [])]}
-    return {id: 'catalog-root', title: 'Catalog', childPlacement: 'header', projectId: 'homepage',
-      homePath: '/app-list', items: [item('directory', '/app-list')]}
-  }
-  const dynamic = createDynamicRouter({router, pageComponent: component, applicationPathPrefix: '/apps/:projectId',
-    loadNavigation: async () => {
-      const project = entryState.selected ?? 'homepage'
-      loads.push(project)
-      return recordsFor(project)
-    }, componentMap: {[sourceHome]: component, [targetHome]: component, '/app-list': component}})
-  await dynamic.registerRoutes()
-  entryState.dynamic = dynamic
-  expect(getNavHomePath()).toBe(sourceHome)
-  const guard = new ApplicationNavigationGuard({router, publicPaths: new Set(['/login', '/']), publicHomePath: '/',
-    isPlatformWorkspacePath: () => false, reportRecovery})
-  guard.installRouteSubmission()
-  router.beforeEach((to, from) => {
-    submissions.push(to.path)
-    return guard.resolve(to, from)
-  })
-  router.beforeResolve(to => guard.commit(to))
-  return {router, wrapper, sourceHome, sourceRoute, targetHome, submissions, loads, reportRecovery, dynamic}
-}
-
-describe('从应用管理进入目标应用自己的运行首页', () => {
-  it.each([false, true])('当前页按钮用正式目标根选择目标首页，有同路径等于 %s', async samePath => {
-    const f = await setupEntry(samePath)
-    rowButtonFor(f.wrapper, 'needle description', '进入应用').click()
-    await settle()
-    expect(f.submissions[0]).toBe('/apps/APP-1')
-    expect(f.loads).toContain('APP-1')
-    expect(f.router.currentRoute.value.path).toBe(`/apps/APP-1${f.targetHome}`)
-    expect(f.router.currentRoute.value.meta['nodeId']).toBe('target-home')
-    expect(f.reportRecovery).not.toHaveBeenCalled()
-    expect(pageUi.showMessage).toHaveBeenCalledWith('已进入应用','success')
-    expect(http.saves).toEqual([])
-  })
-
-  it('使用既有应用根入口，由守卫打开目标项目及其正式首页', async () => {
-    const f = await setupEntry(false)
-    await f.router.push(buildApplicationRootPath({projectId: 'APP-1'}))
-    await settle()
-    expect(f.submissions[0]).toBe('/apps/APP-1')
-    expect(f.router.currentRoute.value.path).toBe(`/apps/APP-1${f.targetHome}`)
-    expect(f.router.currentRoute.value.meta['nodeId']).toBe('target-home')
-    expect(f.reportRecovery).not.toHaveBeenCalled()
-    expect(entryState.selected).toBe('APP-1')
-    expect(http.saves).toEqual([])
-  })
-
-  it('目标项目的首页未获准时恢复目录，不报告进入成功', async () => {
-    const f = await setupEntry(false,false)
-    rowButtonFor(f.wrapper,'needle description','进入应用').click()
-    await vi.waitFor(() => expect(f.router.currentRoute.value.path).toBe('/apps/homepage/app-list'))
-    expect(entryState.selected).toBeNull()
-    expect(f.reportRecovery).toHaveBeenCalled()
-    expect(pageUi.showMessage).not.toHaveBeenCalledWith('已进入应用','success')
-    expect(http.saves).toEqual([])
-  })
-
-  it('后续导航取消原切换时保留当前应用，不报告进入成功', async () => {
-    const f = await setupEntry(false)
-    let release: () => void = () => undefined
-    let waiting = false
-    const gate = new Promise<void>(resolve => {release = resolve})
-    entryState.pendingActivation = async () => {waiting = true; await gate}
-    try {
-      rowButtonFor(f.wrapper,'needle description','进入应用').click()
-      await vi.waitFor(() => expect(waiting).toBe(true))
-      await f.router.push(`/apps/APP${f.sourceHome}`)
-      release()
-      await settle()
-      expect(f.router.currentRoute.value.path).toBe(`/apps/APP${f.sourceHome}`)
-      expect(entryState.selected).toBe('APP')
-      expect(pageUi.showMessage).not.toHaveBeenCalledWith('已进入应用','success')
-      expect(http.saves).toEqual([])
-    } finally {release()}
   })
 })

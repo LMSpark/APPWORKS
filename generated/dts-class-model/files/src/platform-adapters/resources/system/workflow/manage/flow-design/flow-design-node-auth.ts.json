@@ -66,7 +66,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T05:37:38.525Z",
+  "generatedAt": "2026-12-07T08:35:54.067Z",
   "models": {
     "SyncFlowDesignNodeAuthCommand": {
       "name": "SyncFlowDesignNodeAuthCommand",

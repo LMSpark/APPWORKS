@@ -696,7 +696,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:52:33.497Z",
+  "generatedAt": "2026-12-07T08:35:51.053Z",
   "models": {
     "DataTableQueryExecutor": {
       "name": "DataTableQueryExecutor",

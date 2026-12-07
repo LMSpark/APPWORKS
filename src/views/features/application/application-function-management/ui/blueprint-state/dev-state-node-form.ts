@@ -7,8 +7,8 @@
 import { computed, reactive } from 'vue'
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
 import type * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
-import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
-import type { BlueprintNodeFormData } from '@/platform-adapters/project/blueprint-node-form'
+import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
+import type { BlueprintNodeFormData } from '@/platform-adapters/project/blueprint-workspace/blueprint-node-form'
 import { NODE_FORM_GROUP_FIELDS, nodeFormGroup } from './dev-state-node-form-fields'
 
 export type DevStateNodeFormOptions = Readonly<{

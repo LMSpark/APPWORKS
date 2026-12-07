@@ -1,5 +1,5 @@
 /**
- * @module app:lowcode/project/blueprint-workspace/blueprint-owner-lease
+ * @module app:lowcode/project/blueprint-owner-lease
  * 职责：按工作区与 scope key 签发蓝图 DataView owner 租约，代次只在这里递增。
  * 边界：不持有 Vue 状态，不查询或保存业务数据。调用方传入认证作用域与项目身份核验。
  * 另一认证上下文不能续接；已被其他工作区接管则失败。
@@ -7,7 +7,7 @@
 import type { NativePageRuntimeSession } from '@spark-appworks/spark-app'
 import type { PageRuntime, ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import type { PageToolFileBindingScope } from '@/platform-adapters/page-delivery/page-tool-file-dataview'
-import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
+import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 
 const HELD_BY_OTHER_WORKSPACE = '蓝图 DataView owner 当前未被同项目工作区持有'
 const STALE_OPERATION = 'PAGE_TOOL_FILE_VIEW_STALE: 原工作区租约已失效'
@@ -133,6 +133,13 @@ export class BlueprintOwnerLeaseIssuer {
     return () => {
       if (lease.leaseGeneration !== generation) throw new Error(STALE_OPERATION)
       this.assertHeld(lease)
+    }
+  }
+
+  pageFileScope(lease: BlueprintOwnerLease): PageToolFileBindingScope {
+    return {
+      assertCurrent: () => this.assertHeld(lease),
+      captureOperationScope: () => this.captureOperation(lease),
     }
   }
 

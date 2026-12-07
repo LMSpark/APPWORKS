@@ -5,8 +5,8 @@
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
 import type { RuntimePagePublicationResolution } from '@spark-appworks/spark-app'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
-import { loadLowcodeRuntimeScenario, readLowcodeExecutionProject } from '../data-space/runtime'
-import { lowcodeApi, lowcodeBlueprintRecords } from '../lowcode-http'
+import { loadLowcodeRuntimeScenario, readLowcodeExecutionProject, readLowcodeSavedBlueprintNode } from '../data-space/runtime'
+import { lowcodeApi } from '../lowcode-http'
 import { createPageToolFilesIo, toolFilePath } from './file-transport'
 import { readPageToolFileText } from './page-tool-file-operations'
 import { parsePageToolPublicationManifest, type PageToolPublicationManifest } from './page-tool-publication'
@@ -64,9 +64,11 @@ export async function resolveLowcodePagePublication(command: Readonly<{
   }
   execution.assertCurrent()
   if (!command.nodeId) return undefined
-  const records = await lowcodeBlueprintRecords.readRecords(command.projectId)
+  const record = await readLowcodeSavedBlueprintNode({
+    projectId: command.projectId, nodeId: command.nodeId,
+    assertCurrent: execution.assertCurrent, includePublication: true,
+  })
   execution.assertCurrent()
-  const record = records.find(item => item.nodeId === command.nodeId)
   if (record?.projectId !== command.projectId) {
     throw new Error('PAGE_PUBLICATION_POINTER_MISSING: 导航节点发布记录不存在')
   }

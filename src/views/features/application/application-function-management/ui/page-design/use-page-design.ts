@@ -308,8 +308,8 @@ export function usePageDesign(state: DevState) {
     }
     if (recoverPublication) void recoverPublication()
     else {
-      const target = actionScope.value
-      if (target && verifyOriginalSnapshots.value) void saveDelivery(target, true)
+      const recoveryTarget = actionScope.value
+      if (recoveryTarget && verifyOriginalSnapshots.value) void saveDelivery(recoveryTarget, true)
       else void state.verifyUnconfirmedBlueprintWrites()
     }
   }

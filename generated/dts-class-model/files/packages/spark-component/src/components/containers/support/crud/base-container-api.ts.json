@@ -249,7 +249,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-11-20T20:59:31.734Z",
   "models": {
     "BaseCrudContainerApi": {
       "name": "BaseCrudContainerApi",

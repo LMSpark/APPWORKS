@@ -57,7 +57,12 @@ const host = useFeaturePageRuntime({
 })
 const {viewKey, ready, loading, error, loadCurrentRoute} = host
 const {opening, selectionError, detailError, detailLoading, detailReady, openDetail, closeDetail} = useScopedRecordDetail({
-  host, detailKey, keyParameter: 'settingId', primaryKey: 'id', recordName: '设置', validateDetail: requireSettingKind,
+  host, detailKey, keyParameter: 'settingId', primaryKey: 'id', recordName: '设置',
+  validateDetail: async result => {
+    if (result.rows.some(row => result.readFieldAccess(row, 'setting_kind') !== 'visible' || row['setting_kind'] !== kind)) {
+      throw Error('当前查询无法核对原设置类型')
+    }
+  },
 })
 
 const listLabels = {

@@ -91,7 +91,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-11-26T03:38:32.454Z",
   "models": {
     "WorkflowTriggerCondition": {
       "name": "WorkflowTriggerCondition",

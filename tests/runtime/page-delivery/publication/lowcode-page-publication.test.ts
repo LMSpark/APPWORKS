@@ -4,6 +4,7 @@ import {createMemoryHistory, createRouter} from 'vue-router'
 import {createDynamicRouter} from '@spark-appworks/spark-app'
 import {buildRuntimeDataSetPlanText, DataSet, parseRuntimeDataSetPlanFile} from '@spark-appworks/spark-data'
 import * as runtimeSpace from '@/platform-adapters/data-space/runtime'
+import * as repositoryScenarios from '@/platform-adapters/resources/repository/scenarios/resource'
 import blueprintFileConfig from '../../../../config/pages/application/project-blueprint/pagedata.json'
 import { DataSpaceDesignApi, LowcodeApiError } from '@/platform-adapters/api'
 import {PageRuntime, PageTool, type ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
@@ -29,6 +30,22 @@ function saveExecutionScope(applicationId: string): void {
   })
 }
 
+function mockRegisteredBlueprintMetadata() {
+  const scenarioId = blueprintFileConfig.scenarioId
+  const {modelId, modelName} = blueprintFileConfig.tables.Base_NavigationInfo.modelBinding
+  const config = vi.spyOn(repositoryScenarios, 'readRepositoryScenarioText').mockResolvedValue(JSON.stringify(blueprintFileConfig))
+  vi.spyOn(lowcodeApi.dataSpace.design, 'readSpaceDefinition').mockResolvedValue({dataSpaceId: scenarioId, name: 'Blueprint'})
+  vi.spyOn(lowcodeApi.dataSpace.design, 'readRelations').mockResolvedValue([])
+  const models = vi.spyOn(lowcodeApi.dataSpace.design, 'readModelBatch').mockResolvedValue([{
+    id: modelId, metaName: modelName, name: modelName, sourceType: '数据库表', sourceId: 'DB', sourceName: modelName,
+    primaryKey: 'rowid', businessMain: false, raw: {},
+    fields: ['rowid', 'SysId', 'conid', 'NavigationUrl', 'IsShowAtNav', 'status', 'VersionId', 'prowid', 'conType', 'FunName', 'name']
+      .map(name => ({id: name, modelId, name, canonicalName: name, type: 'varchar', description: '', output: true, computed: false,
+        order: 0, orderType: '', primaryKey: name === 'rowid', raw: {}})),
+  }])
+  return {config, models}
+}
+
 function blueprintRecord(applicationId: string, pageId: string, versionId: string): ProjectBlueprintRecord {
   return {
     nodeId: 'NODE', parentNodeId: 'ROOT', projectId: applicationId, kind: 'page',
@@ -47,8 +64,12 @@ const authorizedNode = {
 }
 
 beforeEach(() => {
-  vi.spyOn(lowcodeBlueprintRecords, 'readRecord').mockImplementation(async (projectId, nodeId) =>
-    (await lowcodeBlueprintRecords.readRecords(projectId)).find(record => record.nodeId === nodeId))
+  vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockImplementation(async ({projectId, nodeId, assertCurrent}) => {
+    assertCurrent()
+    const records = await lowcodeBlueprintRecords.readRecords(projectId)
+    assertCurrent()
+    return records.find(record => record.nodeId === nodeId)
+  })
 })
 
 afterEach(() => {
@@ -59,6 +80,56 @@ afterEach(() => {
 })
 
 describe('lowcode page publication resolver', () => {
+  it('reads only the requested formal blueprint row before opening a configuration page', async () => {
+    const projectId = 'APP-EXACT-PUBLICATION'
+    saveExecutionScope(projectId)
+    vi.mocked(runtimeSpace.readLowcodeSavedBlueprintNode).mockRestore()
+    const {models} = mockRegisteredBlueprintMetadata()
+    const views = vi.spyOn(DataSet.prototype, 'getView')
+    vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({
+      items: [authorizedNode], contexts: [],
+    })
+    const query = vi.spyOn(lowcodeHttp, 'request').mockResolvedValue({
+      status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result: {
+        primaryKeyField: 'rowid', data: {Count: 1, Items: [{
+          rowid: 'NODE', prowid: 'ROOT', SysId: projectId, conType: 'Navitem', FunName: 'TOOL',
+          conid: 'SCENE', NavigationUrl: 'cfg:TOOL', IsShowAtNav: 1, status: 'ready',
+          VersionId: 'rule=2;script=3;style=4;manifest=6',
+        }]},
+      }},
+    })
+    const files = {'rule.json': '[]', 'script.js': '', 'style.css': ''} as const
+    const manifest = await createPageToolPublicationManifest({pageId: 'TOOL', files: [
+      {fileName: 'rule.json', version: 2, text: files['rule.json']},
+      {fileName: 'script.js', version: 3, text: files['script.js']},
+      {fileName: 'style.css', version: 4, text: files['style.css']},
+    ], pagedata: [{scenarioId: 'SCENE', version: 5, sourceRevision: 'original',
+      text: JSON.stringify({scenarioId: 'SCENE', tables: {}})}]})
+    const readBytes = vi.spyOn(lowcodeApi.design, 'readFileBytes')
+      .mockResolvedValue(new TextEncoder().encode(JSON.stringify(manifest)))
+
+    const result = await resolveLowcodePageNavigationReceipt({
+      projectId, nodeId: 'NODE', pageId: 'TOOL', mainScenarioId: 'SCENE', scenarioIds: ['SCENE'],
+    }, async commands => commands.map(command => files[command.fileName]))
+
+    expect(result).toMatchObject({state: 'READY', publication: {publicationRef: 'rule=2;script=3;style=4;manifest=6'}})
+    expect(query).toHaveBeenCalledTimes(2)
+    expect(views).toHaveBeenCalledWith('Base_NavigationInfo', 'savedProjectNode')
+    expect(models).toHaveBeenCalledWith(expect.objectContaining({metaNames: ['Base_NavigationInfo']}), undefined)
+    for (const [request] of query.mock.calls) {
+      expect(request).toMatchObject({url: '/api/DataOperation/GetData', headers: {'X-AppId': projectId},
+        data: {Table: [{Name: 'Base_NavigationInfo'}], PageParam: {index: 1, size: 2}}})
+      const body = JSON.stringify(request?.data)
+      expect(body).toContain('"Field":"rowid"')
+      expect(body).toContain('"Value":"NODE"')
+      expect(body).toContain(`"Value":"${projectId}"`)
+    }
+    expect(readBytes).toHaveBeenCalledExactlyOnceWith({
+      appType: 'designfile', customPath: `${projectId}/TOOL`, fileName: '6__publication-manifest.json',
+    })
+  })
+
+
   it('cold opens the released Dataset after the working Plan changes or is removed', async () => {
     const projectId = 'APP', scenarioId = 'SCENE'
     saveExecutionScope(projectId)

@@ -59,22 +59,6 @@
           ],
           "additionalProperties": false
         },
-        "dataSpaceBinding": {
-          "type": "object",
-          "properties": {
-            "persistedId": {
-              "type": "string"
-            },
-            "pending": {
-              "type": "boolean"
-            }
-          },
-          "required": [
-            "persistedId",
-            "pending"
-          ],
-          "additionalProperties": false
-        },
         "hasTreeProjection": {
           "type": "boolean"
         },
@@ -222,6 +206,32 @@
         "method.captureOwnerLeaseOperation.return": {
           "type": "object",
           "title": "() => void"
+        },
+        "method.ownerLeasePageFileScope.params": {
+          "type": "object",
+          "properties": {
+            "lease": {
+              "$ref": "blueprint-owner-lease.ts.json#/$defs/BlueprintOwnerLease"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.ownerLeasePageFileScope.return": {
+          "type": "object",
+          "properties": {
+            "assertCurrent": {
+              "type": "object",
+              "title": "() => void"
+            },
+            "captureOperationScope": {
+              "type": "object",
+              "title": "() => () => void"
+            }
+          },
+          "required": [
+            "assertCurrent"
+          ],
+          "additionalProperties": false
         },
         "method.rebindScope.params": {
           "type": "object",
@@ -812,7 +822,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T16:25:30.612Z",
+  "generatedAt": "2026-12-07T10:42:06.277Z",
   "models": {
     "BlueprintWorkspaceDataView": {
       "name": "BlueprintWorkspaceDataView",
@@ -1103,6 +1113,30 @@
                     }
                   ]
                 }
+              }
+            },
+            {
+              "name": "ownerLeasePageFileScope",
+              "jsdoc": "页面文件绑定使用的当前性核验，跟随租约持有者而不是绑定时的工作区实例。",
+              "parameters": [
+                {
+                  "name": "lease",
+                  "type": {
+                    "type": "reference",
+                    "name": "BlueprintOwnerLease",
+                    "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-owner-lease.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Readonly",
+                "typeArguments": [
+                  {
+                    "type": "unknown",
+                    "name": "{\n        assertCurrent: () => void;\n        captureOperationScope?: () => () => void;\n    }"
+                  }
+                ]
               }
             },
             {

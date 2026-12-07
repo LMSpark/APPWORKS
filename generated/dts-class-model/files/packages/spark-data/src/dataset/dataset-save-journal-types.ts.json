@@ -445,10 +445,10 @@
         },
         "owner": {
           "enum": [
-            "database",
-            "file",
             "command",
-            "pagedata"
+            "file",
+            "pagedata",
+            "database"
           ]
         },
         "state": {
@@ -700,7 +700,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:52:33.516Z",
+  "generatedAt": "2026-12-07T08:41:53.249Z",
   "models": {
     "DataSetSavePreflightError": {
       "name": "DataSetSavePreflightError",

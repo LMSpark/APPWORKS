@@ -80,7 +80,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-05T12:17:36.975Z",
   "models": {
     "DefinitionSelector": {
       "name": "DefinitionSelector",

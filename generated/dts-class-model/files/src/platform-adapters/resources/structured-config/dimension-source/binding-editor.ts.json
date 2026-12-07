@@ -366,7 +366,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-07T06:41:43.414Z",
+  "generatedAt": "2026-12-07T11:17:03.395Z",
   "models": {
     "DimensionSourceKind": {
       "name": "DimensionSourceKind",

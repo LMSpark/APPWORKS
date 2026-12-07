@@ -407,9 +407,6 @@
             ],
             "additionalProperties": false
           }
-        },
-        "unavailableForLanding": {
-          "const": true
         }
       },
       "additionalProperties": false,
@@ -823,7 +820,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T08:27:43.749Z",
+  "generatedAt": "2026-12-07T09:13:47.917Z",
   "models": {
     "RuntimeScenarioLoadCommand": {
       "name": "RuntimeScenarioLoadCommand",
@@ -923,11 +920,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    scenarioId: string;\n    fileName: string;\n    sha256: string;\n    sourceRevision: string;\n    /** Available when the release also fixes the formal model binding. */\n    modelBindingSha256?: string;\n    modelBindingVersion?: 2;\n    /** Version 3 reads the original Plan from the published manifest. */\n    text?: string;\n}>",
+        "declarationTypeText": "Readonly<{\n    scenarioId: string;\n    fileName: string;\n    sha256: string;\n    sourceRevision: string;\n    /** 正式模型绑定证明。显式版本 2 同时覆盖正式执行规则。 */\n    modelBindingSha256?: string;\n    modelBindingVersion?: 2;\n    /** 第三版发布清单交付的原 Plan 文本，由场景装配器核验并使用。 */\n    text?: string;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    scenarioId: string;\n    fileName: string;\n    sha256: string;\n    sourceRevision: string;\n    /** Available when the release also fixes the formal model binding. */\n    modelBindingSha256?: string;\n    modelBindingVersion?: 2;\n    /** Version 3 reads the original Plan from the published manifest. */\n    text?: string;\n}>",
+            "typeText": "Readonly<{\n    scenarioId: string;\n    fileName: string;\n    sha256: string;\n    sourceRevision: string;\n    /** 正式模型绑定证明。显式版本 2 同时覆盖正式执行规则。 */\n    modelBindingSha256?: string;\n    modelBindingVersion?: 2;\n    /** 第三版发布清单交付的原 Plan 文本，由场景装配器核验并使用。 */\n    text?: string;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -955,7 +952,7 @@
             },
             {
               "name": "modelBindingSha256",
-              "jsdoc": "Available when the release also fixes the formal model binding.",
+              "jsdoc": "正式模型绑定证明。显式版本 2 同时覆盖正式执行规则。",
               "readable": true,
               "writable": false
             },
@@ -966,7 +963,7 @@
             },
             {
               "name": "text",
-              "jsdoc": "Version 3 reads the original Plan from the published manifest.",
+              "jsdoc": "第三版发布清单交付的原 Plan 文本，由场景装配器核验并使用。",
               "readable": true,
               "writable": false
             }
@@ -1137,11 +1134,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    state: RuntimePageNavigationReceiptState;\n    reason?: string;\n    publication?: RuntimePagePublicationResolution;\n    files?: ReadonlyArray<Readonly<{\n        fileName: 'rule.json' | 'script.js' | 'style.css';\n        version: number;\n        text: string;\n    }>>;\n    /** 本次正式读取明确该候选没有可启动的发布。 */\n    unavailableForLanding?: true;\n    /** 当前调用提交前重新读取同一个正式入口。 */\n    recheck?: () => Promise<RuntimePageNavigationReceipt | undefined>;\n    assertCurrent(): void;\n}>",
+        "declarationTypeText": "Readonly<{\n    state: RuntimePageNavigationReceiptState;\n    reason?: string;\n    /** 读取或解析失败的原始原因，界面提示仍读取 reason。 */\n    cause?: unknown;\n    /** 正式入口已撤下或没有可选的发布版本，自动落点可继续判断下一候选。 */\n    unavailableForLanding?: true;\n    publication?: RuntimePagePublicationResolution;\n    /** 仅重读同一发布的原节点与个人入口，仍可交付时返回 undefined。 */\n    recheck?: () => Promise<RuntimePageNavigationReceipt | undefined>;\n    files?: ReadonlyArray<Readonly<{\n        fileName: 'rule.json' | 'script.js' | 'style.css';\n        version: number;\n        text: string;\n    }>>;\n    assertCurrent(): void;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    state: RuntimePageNavigationReceiptState;\n    reason?: string;\n    publication?: RuntimePagePublicationResolution;\n    files?: ReadonlyArray<Readonly<{\n        fileName: 'rule.json' | 'script.js' | 'style.css';\n        version: number;\n        text: string;\n    }>>;\n    /** 本次正式读取明确该候选没有可启动的发布。 */\n    unavailableForLanding?: true;\n    /** 当前调用提交前重新读取同一个正式入口。 */\n    recheck?: () => Promise<RuntimePageNavigationReceipt | undefined>;\n    assertCurrent(): void;\n}>",
+            "typeText": "Readonly<{\n    state: RuntimePageNavigationReceiptState;\n    reason?: string;\n    /** 读取或解析失败的原始原因，界面提示仍读取 reason。 */\n    cause?: unknown;\n    /** 正式入口已撤下或没有可选的发布版本，自动落点可继续判断下一候选。 */\n    unavailableForLanding?: true;\n    publication?: RuntimePagePublicationResolution;\n    /** 仅重读同一发布的原节点与个人入口，仍可交付时返回 undefined。 */\n    recheck?: () => Promise<RuntimePageNavigationReceipt | undefined>;\n    files?: ReadonlyArray<Readonly<{\n        fileName: 'rule.json' | 'script.js' | 'style.css';\n        version: number;\n        text: string;\n    }>>;\n    assertCurrent(): void;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -1178,18 +1175,12 @@
               "name": "files",
               "readable": true,
               "writable": false
-            },
-            {
-              "name": "unavailableForLanding",
-              "jsdoc": "本次正式读取明确该候选没有可启动的发布。",
-              "readable": true,
-              "writable": false
             }
           ],
           "methods": [
             {
               "name": "recheck",
-              "jsdoc": "当前调用提交前重新读取同一个正式入口。",
+              "jsdoc": "仅重读同一发布的原节点与个人入口，仍可交付时返回 undefined。",
               "parameters": [],
               "type": {
                 "type": "reference",
@@ -1723,7 +1714,7 @@
             },
             {
               "name": "invalidatePageRuntimes",
-              "jsdoc": "授权范围失效时释放旧实例及编辑态，后续请求不再持有原运行环境。",
+              "jsdoc": "正式执行域失效后释放原调用，旧草稿和回执不能进入新的身份。",
               "parameters": [],
               "type": {
                 "type": "intrinsic",

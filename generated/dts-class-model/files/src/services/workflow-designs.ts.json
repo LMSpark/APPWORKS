@@ -532,7 +532,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-03T10:45:30.577Z",
+  "generatedAt": "2026-12-07T08:51:00.605Z",
   "models": {
     "JsonRecord": {
       "name": "JsonRecord",

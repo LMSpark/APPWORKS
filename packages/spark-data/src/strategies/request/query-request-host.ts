@@ -66,7 +66,7 @@ export type QueryRequestHost = Readonly<{
   /** 写入 `#parentResultGuard`：安装本次结果的守卫，或在摄取失败时恢复原守卫。 */
   readonly replaceParentResultGuard: (guard: (() => void) | undefined) => void
   readonly queryIdentity: () => DataViewQueryIdentity
-  readonly createRequestSupersededResult: () => CrudResult
+  readonly createRequestSupersededResult: <T = unknown>() => CrudResult<T>
   readonly editingRows: () => EditingRowsDelegate
   readonly newRows: () => NewRowDelegate
   readonly logDebug: (message: string) => void

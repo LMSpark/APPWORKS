@@ -58,7 +58,6 @@ import {computed, onBeforeUnmount, ref, toRaw} from 'vue'
 import {submitDataSetCommand} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import type {DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
-import {readEnterpriseAuditState} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback'
 const {PAGE_RUNTIME, RendererDialog, RendererSection, RendererForm, RendererButton, FieldText, FieldImage, useSparkComponent, useDataViewRecordEditing, consumeRequiredPageService} = Components
 const props = defineProps<{listKey: string; commandKey: string; rejectionReadbackKey: string; recordId: string; title: string}>()
 const emit = defineEmits<{close: [result: DataViewRecordEditingFinish]}>()
@@ -124,8 +123,8 @@ async function showObservedAdmission(): Promise<void> {
   pageService.showMessage('初始化任务已受理，原企业审核状态为已入驻。企业开通仍待核验。', 'info')
   try {
     const result = await view.requestRefresh()
-    if (!result.success || result.refreshStatus !== 'read') throw Error(result.message ?? '企业列表未完成读取')
-    if (sameCommand()) cancel()
+    if (result.refreshStatus !== 'read') throw Error(result.message ?? '企业列表未完成读取')
+    cancel()
   } catch (cause) {
     hint.value = `原企业为已入驻。${cause instanceof Error ? cause.message : String(cause)}`
   }
@@ -139,7 +138,7 @@ async function approve(): Promise<void> {
     if (!assertOriginal) return
     await submitDataSetCommand(command, {enterpriseId: props.recordId}, {assertCurrent: () => {
       assertOriginal()
-      if (!sameCommand()) throw Error('原企业审核入口已失效')
+      if (runtime()?.resolveView(props.commandKey) !== command) throw Error('原企业审核入口已失效')
     }})
     if (runtime()?.resolveView(props.commandKey) === command && active) await showObservedAdmission()
   } catch (cause) {

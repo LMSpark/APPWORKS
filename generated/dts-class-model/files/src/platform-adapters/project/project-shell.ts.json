@@ -41,7 +41,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-05T03:09:38.796Z",
+  "generatedAt": "2026-12-07T09:00:16.582Z",
   "models": {
     "ProjectWorkspaceScope": {
       "name": "ProjectWorkspaceScope",

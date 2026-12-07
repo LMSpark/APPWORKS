@@ -93,10 +93,6 @@ export type RuntimePageNavigationReceipt = Readonly<{
     version: number
     text: string
   }>>
-  /** 本次正式读取明确该候选没有可启动的发布。 */
-  unavailableForLanding?: true
-  /** 当前调用提交前重新读取同一个正式入口。 */
-  recheck?: () => Promise<RuntimePageNavigationReceipt | undefined>
   assertCurrent(): void
 }>
 
@@ -520,14 +516,6 @@ export class PageRuntimePool {
           scenarioIds: call.ids,
         })
       }}),
-      ...(published && this.options.resolvePageNavigationReceipt ? {verifyLoadedSource: async () => {
-        const generation = runtime.generation
-        assertSourceCurrent()
-        const rejection = await receipt?.recheck?.()
-        assertGenerationCurrent(generation)
-        assertSourceCurrent()
-        if (rejection) throw new PageNavigationReceiptError(rejection)
-      }} : {}),
       loadTool: async () => {
         assertSourceCurrent()
         const currentPublication = publication

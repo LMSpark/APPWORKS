@@ -29,7 +29,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:52:33.523Z",
+  "generatedAt": "2026-11-23T08:03:44.609Z",
   "models": {
     "DataSpaceModelCommandNotDispatchedError": {
       "name": "DataSpaceModelCommandNotDispatchedError",

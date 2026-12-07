@@ -39,7 +39,7 @@ vi.mock('@/platform-adapters/page-delivery/file-transport', () => ({
 vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({ scenarioViews: { readText: mocks.readText } }),
 }))
-vi.mock('@/platform-adapters/application-access/lowcode-navigation', () => ({
+vi.mock('@/platform-adapters/application-access/blueprint-navigation-authorization', () => ({
   verifyLowcodeNativeApplicationPlan: mocks.verifyNativeApplicationPlan,
 }))
 vi.mock('@/platform-adapters/lowcode-http', async () => {
@@ -1094,7 +1094,9 @@ describe('D99 application entry explicitly reads its working Dataset Plan', () =
       expect(catalog.sortExpression).toEqual([{field:'id',direction:'asc'}])
       expect(catalog.pageSize).toBe(10)
       expect(mocks.request).not.toHaveBeenCalled()
-      expect(mocks.verifyNativeApplicationPlan).toHaveBeenCalledWith(expect.objectContaining({nodeId:catalogScenario,routePath:catalogPath}))
+      expect(mocks.verifyNativeApplicationPlan).toHaveBeenCalledWith(expect.objectContaining({
+        nodeId:catalogScenario, routePath:catalogPath, readBlueprintNode:expect.any(Function),
+      }))
       expect(mocks.readTextFile).toHaveBeenCalledWith(expect.objectContaining({fileName:`${catalogScenario}.dataset.json`}))
     } finally {dataSet.destroy()}
   })

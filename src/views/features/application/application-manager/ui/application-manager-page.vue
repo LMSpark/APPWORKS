@@ -44,7 +44,6 @@ import {EnterpriseDefaultApplication} from '@/services/tenant/enterprise-landing
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import type {ApplicationDeletion} from '../model/application-delete-settlement'
 import * as Model from '../model/application-manager-model'
-import {ApplicationOwnerCandidates, PERSON_SCENARIO} from '../model/application-owner-candidates'
 import ApplicationManagerFormDialog from './application-manager-form-dialog.vue'
 import ApplicationRelationDialogs from './application-relation-dialogs.vue'
 
@@ -70,6 +69,7 @@ const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePa
   preserveRuntime: () => ownsPendingDelete() || ownsPendingDefault(),
 })
 const statusViewKey = buildDataViewKey('应用系统状态', 'default', scenarioId)
+const userViewKey = buildDataViewKey('Base_UserInfo', 'default', Model.PERSON_SCENARIO)
 /** 项目管理进入目标应用的应用功能管理页，导航身份为该页正式节点。 */
 const router = useRouter()
 const record = shallowRef<Model.ApplicationManagerRecord | null>(null)
@@ -89,8 +89,6 @@ const pageView = () => {
 }
 const failure = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
 const notDelivered = (label: string) => () => pageService.showMessage(`${label}尚未交付`, 'info')
-const mutationBlocked = computed(() => busy.value || deletion.value !== null)
-
 const mutationBlocked = computed(() => busy.value || deletion.value !== null)
 
 const header = computed(() => ({children: [
@@ -123,6 +121,7 @@ const filter: RFilterProps = {
 }
 type RowGuard = (row: DataRow, view: DataView) => boolean
 type RowButtonOptions = Readonly<{visible?: RowGuard; buttonType?: string; disabled?: boolean}>
+type ApplicationTarget = Readonly<{path: string; query?: Record<string, string>}>
 type RowRenderContext = Readonly<{row?: DataRow | null; dataSource?: DataView | null}>
 const rowButton = (label: string, onClick: (row: DataRow) => unknown, options: RowButtonOptions = {}) =>
   ({type: 'r-button', props: {dataViewKey: viewKey.value, label, link: true, onClick,
@@ -158,25 +157,25 @@ function canEdit(row: Readonly<DataRow>): boolean {
   } catch { return false }
 }
 
-function recordSource() {
-  const runtime = session.runtime
-  if (!runtime) throw Error('应用管理尚未就绪')
-  return {dataSet: dataSet(), ownerCandidates: new ApplicationOwnerCandidates(runtime)}
+async function refreshUsers(): Promise<void> {
+  const users = session.runtime?.resolveView(userViewKey)
+  if (!users) throw new Error('应用管理缺少人员视图')
+  await users.refresh()
+  if (users.loadingError) throw new Error(`获取人员列表失败：${users.loadingError.message}`)
 }
 
 async function openRecord(open: () => Promise<Model.ApplicationManagerRecord>): Promise<void> {
   if (mutationBlocked.value || record.value) return
   busy.value = true; message.value = ''
   try {
-    const runtime = session.runtime
-    const opened = await open()
-    if (runtime && session.isCurrent(runtime)) record.value = opened
+    await refreshUsers()
+    record.value = await open()
   } catch (cause) { message.value = failure(cause) } finally { busy.value = false }
 }
 function openCreate(): Promise<void> {
   return openRecord(() => {
     const status = session.runtime?.resolveView(statusViewKey)
-    return ApplicationManagerRecord.openCreate(recordSource(), readText(status?.rows[0], 'val') || '0')
+    return ApplicationManagerRecord.openCreate(dataSet(), readText(status?.rows[0], 'val') || '0')
   })
 }
 function openEdit(row: Readonly<DataRow>): Promise<void> {
@@ -373,7 +372,7 @@ async function openApplication(row: DataRow): Promise<void> {
 }
 async function openProjectManagement(row: DataRow): Promise<void> {
   try {
-    await enterApplication(row, buildApplicationBlueprintTarget)
+    await enterApplication(row, {path: PROJECT_MANAGEMENT_PATH, query: {[SYSTEM_PAGE_NAVIGATION_ID_QUERY]: PROJECT_MANAGEMENT_NODE_ID}})
   } catch (cause) { pageService.showMessage(`进入项目管理失败：${failure(cause)}`, 'error') }
 }
 

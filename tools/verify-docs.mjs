@@ -261,6 +261,8 @@ function collectDocFiles(root) {
       || rel === 'dist'
       || rel.startsWith('dist/')
       || rel.includes('/dist/')
+      || rel === 'artifacts'
+      || rel.startsWith('artifacts/')
   }
   return excludeGitIgnored(root, [...walkFiles(root, { extensions: docExtensions, exclude })])
     .sort((left, right) => relativePath(root, left).localeCompare(relativePath(root, right)))

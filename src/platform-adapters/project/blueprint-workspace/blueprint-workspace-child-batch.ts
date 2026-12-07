@@ -6,8 +6,8 @@
  */
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import {assertNewBlueprintBindingReadback, newBlueprintBindingId} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
-import type {BlueprintChildNodeCreateAtParent} from '@/platform-adapters/project/blueprint-child-node'
-import type {BlueprintNodeDataBatchItem, BlueprintNodeFormData} from '@/platform-adapters/project/blueprint-node-form'
+import type {BlueprintChildNodeCreateAtParent} from '@/platform-adapters/project/blueprint-workspace/blueprint-child-node'
+import type {BlueprintNodeDataBatchItem, BlueprintNodeFormData} from '@/platform-adapters/project/blueprint-workspace/blueprint-node-form'
 import type {PendingChildCreateBatch} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt'
 import type {BlueprintWorkspaceHost} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-host'
 import type {BlueprintUnconfirmedLedger} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger'

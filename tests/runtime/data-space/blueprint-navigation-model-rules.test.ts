@@ -14,8 +14,8 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeDesignFileUpload: {},
 }))
 
-const {loadScenarioDataSet} = await import('@/platform-adapters/data-space/lowcode-scenario-data-set')
-const {assembleLowcodeRuntimeDataSetPlan} = await import('@/platform-adapters/data-space/lowcode-data-space-runtime')
+const {loadScenarioDataSet} = await import('@/platform-adapters/data-space/runtime')
+const {assembleLowcodeRuntimeDataSetPlan} = await import('@/platform-adapters/data-space/runtime')
 const model = 'Base_NavigationInfo', scenarioId = blueprint.scenarioId
 const {modelBinding, columns} = blueprint.tables.Base_NavigationInfo
 const fields = ['rowid', 'SysId', 'prowid', 'FunName', 'NavigationUrl', 'VersionId']

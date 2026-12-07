@@ -7,11 +7,11 @@
     "sourceFile": "src/views/features/organization/job-management/ui/hr-job-master-page.vue",
     "packageName": "app",
     "modulePath": "views/features/organization/job-management/ui/hr-job-master-page",
-    "jsdoc": "@module app:views/features/organization/job-management/ui/hr-job-master-page\n职责：在原人力资源岗位场景按机构级别读取岗位并维护获准的岗位说明。\n边界：复用原场景的两本字典。所属机构展示岗位记录的登记值。",
+    "jsdoc": "@module app:views/features/organization/job-management/ui/hr-job-master-page\n职责：在原人力资源岗位场景按选中的机构级别读取岗位列表与原档案。\n边界：复用原场景的两本字典。所属机构展示岗位记录的登记值。",
     "jsdocSource": "source-file-jsdoc",
     "symbols": []
   },
   "$defs": {},
-  "generatedAt": "2026-12-07T05:26:29.179Z",
+  "generatedAt": "2026-12-07T09:02:36.716Z",
   "models": {}
 }

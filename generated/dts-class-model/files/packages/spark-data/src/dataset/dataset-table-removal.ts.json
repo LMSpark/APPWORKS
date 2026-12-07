@@ -51,7 +51,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-03T10:41:49.918Z",
+  "generatedAt": "2026-12-07T08:39:09.912Z",
   "models": {
     "DataSetTableRemovalCheckOptions": {
       "name": "DataSetTableRemovalCheckOptions",

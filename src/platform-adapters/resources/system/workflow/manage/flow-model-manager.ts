@@ -3,7 +3,7 @@
  * 职责：流程模型目录的正式读取与写入，供模型列表页编排新建、编辑与删除。
  * 边界：经 spark-data DataView 提交变更，不从前端 Vue 直接调用 lowcodeApi。
  */
-import {DataViewFilter, type DataView, type DataRow, type DataSetSaveChangesViewResult, RequestState} from '@spark-appworks/spark-data'
+import {DataViewFilter, type DataView, type DataRow, RequestState} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 
@@ -42,8 +42,6 @@ export class WorkflowFlowModelManager {
   readonly #view: DataView
   readonly #userView: DataView | undefined
   readonly #assertCurrent: () => void
-  #editingId: string | number | undefined
-  #pending: Readonly<{batchId: string; write: FlowModelWrite}> | undefined
 
   constructor(view: DataView, options: Readonly<{userView?: DataView | undefined; assertCurrent?: () => void}> = {}) {
     this.#view = requireView(view, '流程模型')
@@ -74,7 +72,6 @@ export class WorkflowFlowModelManager {
 
   async beginAdd(): Promise<void> {
     this.#assertCurrent()
-    this.#assertNoUnknown()
     if (!this.canAdd()) throw new Error('当前不允许新增流程模型')
     const principal = readLowcodePrincipal()
     if (!principal?.userId.trim()) throw new Error('流程模型新建缺少当前登录用户')
@@ -83,42 +80,25 @@ export class WorkflowFlowModelManager {
     const row = await this.#view.addRow({TITLE: '', MEMO: '', CRTUSER: principal.userId,
       CRTDATE: date, STATE: '1', BusinessTable: '', sysid: principal.applicationId ?? ''})
     this.#assertCurrent()
-    const id = isRecord(row) ? this.#view.getPkKey(row) : undefined
-    if (id === undefined) throw new Error('无法取得流程模型新增键')
-    this.#editingId = id
+    if (!isRecord(row)) throw new Error('无法开始新增流程模型')
     this.#view.setCurrentRow(row)
   }
 
   beginEdit(row: DataRow): void {
     this.#assertCurrent()
-    this.#assertNoUnknown()
-    const id = this.#view.getPkKey(row)
-    if (id === undefined || !this.canEditRow(row)) throw new Error('当前不允许编辑该流程模型')
-    this.#view.captureReadRow(row, [this.#view.primaryKey])()
-    this.#editingId = id
+    if (!this.canEditRow(row)) throw new Error('当前不允许编辑该流程模型')
     this.#view.setCurrentRow(row)
   }
 
   async saveCurrent(): Promise<FlowModelSaveResult> {
     this.#assertCurrent()
-    this.#assertNoUnknown()
-    if (this.#editingId !== undefined) this.#view.discardPendingChanges([this.#editingId])
-    this.#editingId = undefined
-    this.#view.setCurrentRow(null)
-  }
-
-  async saveCurrent(): Promise<FlowModelSaveResult> {
-    this.#assertCurrent()
-    this.#assertNoUnknown()
     const current = this.#view.currentRow
-    const key = this.#editingId
-    if (key === undefined || !current || this.#view.getPkKey(current) !== key) throw new Error('原流程模型编辑对象已变化')
-    const row = this.#view.getEditingRow(key)
-    if (!row) throw new Error('尚未选择要保存的流程模型')
+    const key = current && this.#view.getPkKey(current)
+    const row = key === null || key === undefined ? null : this.#view.getEditingRow(key)
+    if (!row || key === null || key === undefined) throw new Error('尚未选择要保存的流程模型')
     const title = normalizeText(row['TITLE'])
     if (!title) throw new Error('请输入流程名称')
-    const creating = this.#view.dirtyTracking.isPendingCreate(key)
-    if (creating && !normalizeText(row['sysid'])) throw new Error('请选择应用系统')
+    if (this.#view.dirtyTracking.isPendingCreate(key) && !normalizeText(row['sysid'])) throw new Error('请选择应用系统')
     for (const field of ['TITLE', 'MEMO']) {
       if (typeof row[field] !== 'string') continue
       const value = normalizeText(row[field])
@@ -129,11 +109,9 @@ export class WorkflowFlowModelManager {
 
   async removeRow(row: DataRow): Promise<FlowModelSaveResult> {
     this.#assertCurrent()
-    this.#assertNoUnknown()
     if (!this.canDeleteRow(row)) throw new Error('当前不允许删除该流程模型')
     const id = this.#view.getPkKey(row)
     if (id === undefined) throw new Error('流程模型缺少 rowid')
-    this.#view.captureReadRow(row, [this.#view.primaryKey])()
     await this.#view.removeRow(id)
     return this.#saveAndRefresh()
   }
@@ -141,25 +119,7 @@ export class WorkflowFlowModelManager {
   async #saveAndRefresh(): Promise<FlowModelSaveResult> {
     const dataSet = this.#view.dataSet
     if (!dataSet) throw new Error('流程模型 DataSet 已失效')
-    let receipt: DataSetSaveChangesViewResult | undefined
-    try {
-      const result = await dataSet.saveRecord(this.#view, write.id, {discardNotApplied: write.kind === 'delete'})
-      receipt = result.viewResults[0]
-      if (result.followUpError) return {readbackError: result.followUpError}
-    } catch (cause) {
-      const journal = dataSet.saveJournal, [entry] = journal.views
-      if (this.#view.hasUnconfirmedSave && journal.batchId && journal.views.length === 1
-        && entry?.tableName === this.#view.tableName && entry.viewId === this.#view.viewId
-        && entry.state === 'unknown' && entry.ids.length === 1 && entry.ids[0] === write.id) {
-        this.#pending = {batchId: journal.batchId, write}
-      }
-      throw cause
-    }
-    return this.#readBack(write, receipt)
-  }
-
-  /** 原提交未知时只调用此次 DataSet 的正式核验入口。明确未生效可继续处理原编辑。 */
-  async verifyOriginalSave(): Promise<FlowModelSaveResult | undefined> {
+    const result = await dataSet.saveChanges({views:[{tableName:this.#view.tableName,viewId:this.#view.viewId}]})
     this.#assertCurrent()
     if (!result.success) throw result.error ?? new Error(result.message ?? '保存流程模型失败')
     if (result.data?.followUpError) return {readbackError:result.data.followUpError}

@@ -385,13 +385,6 @@ constructor(
         const toVal = current[key]
         if (!Object.is(fromVal, toVal)) diff[key] = { from: fromVal, to: toVal }
       }
-    } else {
-      const allKeys = new Set([...Object.keys(original), ...Object.keys(current)])
-      for (const key of allKeys) {
-        const fromVal = original[key]
-        const toVal = current[key]
-        if (!Object.is(fromVal, toVal)) diff[key] = { from: fromVal, to: toVal }
-      }
     }
     return diff
   }

@@ -13,7 +13,7 @@ import {captureDimensionBindingReadback} from './binding-readback'
 import {normalizeCollection, validateCollectionModels, validateCollectionTree, type DimensionSourceCollection} from './collection-rules'
 import {dimensionSourceContract, DIMENSION_SOURCE_CONTRACTS, type DimensionSourceContract} from './source-contracts'
 import {assertReadable, bit, catalogView, changed, columnValue, formalBit, liveIds, normalized, positiveInteger, readFormalModels, refreshView,
-  requireView, saveDimensionSourceViews, text, type DimensionSourceTarget, type FieldKind, type Id} from './view-support'
+  requireView, saveDimensionSourcePhase, text, type DimensionSourceTarget, type FieldKind, type Id} from './view-support'
 
 /** 维度来源类别：节点数据空间模型或平台注册事件。 */
 export type DimensionSourceKind = 'data-model' | 'platform-event'
@@ -320,12 +320,45 @@ export class DimensionSourceBindingEditor {
   /** 业务核验后以一次 DataSet 保存提交绑定、映射与集合并回读；无修改返回 false。保存结果未知时重试只核验原提交。 */
   async save(): Promise<boolean> {
     const {dataSet, target} = this.#input
-    const assertDraft = this.unknown ? target.assertCurrent : await this.#validateDraft()
-    assertDraft()
-    if (!await saveDimensionSourceViews({dataSet, targets: this.#owned(), label: '来源绑定', assertCurrent: target.assertCurrent})) return false
-    const bindingId = this.#requireBinding()
-    if (!this.binding.rows.some(row => this.binding.getPkKey(row) === bindingId)) throw new Error(`来源绑定已提交，但回读核验失败：${String(bindingId)} 未回读`)
-    await this.#refresh(this.collectionParents)
+    if (!this.#readbackPending) {
+      const targets = this.#owned()
+      if (this.unknown) {
+        target.assertCurrent()
+      } else {
+        const assertDraft = await this.#validateDraft()
+        assertDraft()
+        if (!this.hasDraft()) return false
+        this.#verifyReadback = captureDimensionBindingReadback({binding: this.binding, bindingId: this.#requireBinding(),
+          mapping: this.mapping, collection: this.collection, collectionParents: this.collectionParents})
+      }
+      if (!this.#verifyReadback) throw Error('缺少原来源绑定的提交证明')
+      if (!await saveDimensionSourcePhase({dataSet, targets, label: '来源绑定', assertCurrent: target.assertCurrent})) return false
+      this.#readbackPending = true
+    }
+    try {
+      const verify = this.#verifyReadback
+      if (!verify) throw Error('缺少原来源绑定的提交证明')
+      await verify(target.assertCurrent)
+      this.#acceptReadback()
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : String(cause)
+      throw new Error(`来源绑定已保存，原绑定回读待确认，请重试读取：${reason}`, {cause})
+    }
+    this.#readbackPending = false
+    this.#verifyReadback = undefined
+    return true
+  }
+
+  #acceptReadback(): void {
+    const {target} = this.#input
+    const row = this.binding.rows.find(item => this.binding.getPkKey(item) === this.#bindingId)
+    if (!row) throw Error('未能读回原来源绑定')
+    this.binding.captureReadRow(row, ['id', 'source_application_id', 'source_node_id', 'source_kind', 'status', 'effective_from',
+      'effective_to', ...Object.keys(SNAPSHOT_KINDS)])()
+    if (text(row['source_application_id']) !== target.applicationId || text(row['source_node_id']) !== target.nodeId) {
+      throw new Error('回读结果不属于当前蓝图节点')
+    }
+    this.binding.setCurrentRow(row)
     this.#mappingIds = new Set(this.mappingIds())
     this.#collectionIds = new Set(this.collectionIds())
     this.#persisted = this.#snapshot()
@@ -372,7 +405,8 @@ export class DimensionSourceBindingEditor {
       || text(header['effective_to']) !== persisted.effectiveTo)
     if (enabled && (!persisted?.enabled || protectedChanged || effectiveWindowChanged)) await this.#assertDefinitionsEnabled(mappings)
     assertDraft()
-    if (protectedChanged && await this.#input.hasLedgerRecords(String(bindingId), assertDraft)) {
+    const referenced = protectedChanged && await this.#input.hasLedgerRecords(String(bindingId), assertDraft)
+    if (referenced) {
       throw new Error('已有正式维度结果使用此来源绑定，不能变更角色、模型、关联字段或绑定版本，也不能变更维度映射')
     }
     assertDraft()

@@ -95,7 +95,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T06:38:25.197Z",
+  "generatedAt": "2026-12-05T18:52:25.609Z",
   "models": {
     "NodeKey": {
       "name": "NodeKey",

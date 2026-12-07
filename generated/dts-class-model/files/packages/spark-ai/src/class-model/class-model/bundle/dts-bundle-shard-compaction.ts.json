@@ -74,7 +74,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-03T10:43:03.718Z",
+  "generatedAt": "2026-12-07T08:51:00.582Z",
   "models": {
     "TypeReferenceTarget": {
       "name": "TypeReferenceTarget",

@@ -86,12 +86,12 @@ const rendererHost = computed(() => {
   }
   return {runtime, assertCurrent, invoke(command: string) {
     assertCurrent()
-    return command === 'apply.connect' ? {state, canApply, open, cancel, submit, verifyOriginalReceipt} : undefined
+    return command === 'apply.connect' ? {state, canApply, open, cancel, submit} : undefined
   }}
 })
 function state() {
   return {id: applyId.value, appName: appName.value, busy: busy.value, error: error.value,
-    applyError: applyError.value, unconfirmed: unconfirmed(), pendingReceipt: pendingReceipt.value !== undefined}
+    applyError: applyError.value, unconfirmed: unconfirmed()}
 }
 function unconfirmed(): boolean {
   revision.value
@@ -151,7 +151,6 @@ async function submit(): Promise<void> {
   if (!runtime || !view || id === undefined || !target || busy.value || unconfirmed()) return
   busy.value = true
   applyError.value = ''
-  const authenticationIsCurrent = captureAppAuthAuthentication()
   try {
     const {entShortName, userId} = readAppAuthSession()
     const draft = view.getEditingRow(id) ?? view.rows.find(row => view.getPkKey(row) === id)
@@ -171,7 +170,7 @@ async function submit(): Promise<void> {
     else confirmedSubmission.value = submission
     if (await refreshConfirmedForm(view) && !props.embedded) await published.value?.refresh()
   } catch (cause) {
-    if (!session.isCurrent(runtime) || !authenticationIsCurrent()) return
+    if (!session.isCurrent(runtime)) return
     const message = cause instanceof Error ? cause.message : String(cause)
     if (view.hasUnconfirmedSaveFor([id]) || view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id)) applyError.value = message
     else {
@@ -179,57 +178,6 @@ async function submit(): Promise<void> {
       applicationTarget = undefined
       error.value = message
     }
-  } finally {
-    busy.value = false
-    bump()
-  }
-}
-
-async function finishConfirmed(view: DataView, original: Pick<PendingApplicationReceipt, 'id' | 'target' | 'authenticationIsCurrent'>,
-  receipt?: Readonly<DataSetSaveChangesViewResult>): Promise<void> {
-  const {id, target} = original
-  applyId.value = undefined
-  applicationTarget = undefined
-  pendingReceipt.value = undefined
-  applyError.value = ''
-  error.value = ''
-  const identities = receipt?.createdIdentities
-  const identity = identities?.length === 1 ? identities[0] : undefined
-  const savedId = receipt?.createdCount === 1 && identity?.submittedId === id ? identity.savedId : undefined
-  const hasRelationId = typeof savedId === 'string' ? Boolean(savedId.trim()) : typeof savedId === 'number' && Number.isFinite(savedId)
-  const relationId = hasRelationId ? savedId : undefined
-  const submission: ConfirmedAppAuthSubmission = {...target, authenticationIsCurrent: original.authenticationIsCurrent,
-    ...(relationId === undefined ? {} : {relationId})}
-  if (props.embedded) emit('applied', submission)
-  else confirmedSubmission.value = submission
-  if (await refreshConfirmedForm(view) && !props.embedded) await published.value?.refresh()
-}
-
-async function verifyOriginalReceipt(): Promise<void> {
-  const original = pendingReceipt.value, runtime = session.runtime
-  if (!original || !runtime || busy.value) return
-  const {view, id, target} = original
-  const current = () => session.isCurrent(runtime) && auths.value === view && pendingReceipt.value === original
-  const feedback = applyId.value === id ? applyError : error
-  busy.value = true
-  feedback.value = ''
-  try {
-    const result = await verifyAppAuthOriginalReceipt(original, current, '申请')
-    if (!result || !current() || !original.authenticationIsCurrent()) return
-    if (result.state === 'applied') {
-      await finishConfirmed(view, original, result.receipt)
-    } else if (result.state === 'not-applied') {
-      pendingReceipt.value = undefined
-      error.value = '原申请未生效'
-      const hasDraft = view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id)
-      applyId.value = hasDraft ? id : undefined
-      applicationTarget = hasDraft ? target : undefined
-      applyError.value = hasDraft ? '原申请未生效，当前草稿已保留' : ''
-    } else {
-      feedback.value = result.message
-    }
-  } catch (cause) {
-    if (current()) feedback.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
     busy.value = false
     bump()

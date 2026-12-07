@@ -32,7 +32,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T12:52:33.515Z",
+  "generatedAt": "2026-12-05T12:12:51.642Z",
   "models": {
     "DataSetHistoryScopeSource": {
       "name": "DataSetHistoryScopeSource",

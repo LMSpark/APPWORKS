@@ -23,7 +23,7 @@ vi.mock('@/platform-adapters/lowcode-http', async importOriginal => {
     readRequestScope: () => ({token:'PAGE-TEST',headers:{'X-AppId':'APP'}}),
   })}
 })
-vi.mock('@/platform-adapters/project/blueprint-workspace-dataview', () => ({BlueprintWorkspaceDataView: class {
+vi.mock('@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview', () => ({BlueprintWorkspaceDataView: class {
   dataSet: DataSet
   view: DataView
   constructor(dataSet: DataSet) {this.dataSet=dataSet;this.view = dataSet.getView('Base_NavigationInfo', 'default')!}

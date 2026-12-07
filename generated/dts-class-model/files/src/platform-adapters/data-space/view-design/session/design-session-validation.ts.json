@@ -124,7 +124,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-03T13:46:20.681Z",
+  "generatedAt": "2026-12-07T08:54:06.666Z",
   "models": {
     "DesignSessionValidationHost": {
       "name": "DesignSessionValidationHost",

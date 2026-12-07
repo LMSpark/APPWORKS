@@ -5,7 +5,7 @@
   模块树随所选应用经数据空间查询级联加载，状态和操作权限取自本次正式关系查询。
 -->
 <template>
-  <RendererDialog :model-value="true" :title="title" :width="1080" :append-to-body="true" :close-disabled="closeBlocked"
+  <RendererDialog :model-value="true" :title="title" :width="1080" :append-to-body="true" :close-disabled="busy || unconfirmed"
     @update:model-value="close">
     <p v-if="loading" role="status">正在读取应用授权…</p>
     <p v-if="error" role="alert">{{ error }}</p>
@@ -62,7 +62,6 @@ function resolve(key: string): DataView {
 const apps = resolve(appKey), auths = resolve(authKey), navigation = resolve(navigationKey), modules = resolve(moduleKey)
 const loading = ref(true), ready = ref(false), busy = ref(false), error = ref(''), revision = ref(0)
 const originalRuntime = sparkConsume(PAGE_RUNTIME)
-const authenticationIsCurrent = lowcodeApi.platform.captureAuthenticationScope()
 let active = true
 type ApplicationTarget = EnterpriseAppAuthorizationTarget & Readonly<{added: boolean}>
 type AuthorizationSave = Readonly<{id: string; success: string; application?: ApplicationTarget}>
@@ -139,7 +138,6 @@ const unconfirmed = computed(() => {
   revision.value
   return auths.hasUnconfirmedSave || modules.hasUnconfirmedSave
 })
-const closeBlocked = computed(() => busy.value || (unconfirmed.value && authenticationIsCurrent()))
 
 const canAuthorize = ({row}: {row?: DataRow | null}) => {
   if (applicationReadback.value || !row || !readText(apps, row, 'rowid')) return false
@@ -208,10 +206,8 @@ onMounted(async () => {
     }
     auths.queryContext = {...auths.queryContext, enterpriseId: props.recordId}
     modules.queryContext = {...modules.queryContext, enterpriseId: props.recordId}
-    assertAuthorizationOwner(auths, props.recordId)
     apps.page = 1
     await Promise.all([apps.refresh(), auths.refresh(), modules.refresh()])
-    assertAuthorizationOwner(auths, props.recordId)
     const failed = [apps, auths, modules].find(view => view.loadingError)
     if (failed?.loadingError) throw failed.loadingError
     ready.value = true
@@ -275,7 +271,6 @@ async function commit(view: DataView, operation: AuthorizationSave): Promise<boo
   const {id, success, application} = operation
   const dataSet = view.dataSet
   if (!dataSet) throw new Error('授权视图未接入数据空间')
-  const enterpriseId = (operation.application ?? operation.module).enterpriseId
   const deleting = view.dirtyTracking.isPendingDelete(id)
   let receipt: DataSetSaveChangesViewResult | undefined
   try {
@@ -293,7 +288,6 @@ async function commit(view: DataView, operation: AuthorizationSave): Promise<boo
       if (deleting) {
         // 本地还原的删除快照不提供新的原行证明，下一次人工提交前先按原视图读取。
         try {
-          assertAuthorizationOwner(view, enterpriseId)
           const readback = await view.requestRefresh({defer: false})
           if (readback.refreshStatus !== 'read') throw new Error(readback.message ?? '查询未完成')
         } catch (cause) {
@@ -349,7 +343,7 @@ async function verifyOriginalReceipt(): Promise<void> {
     } else if (receipt?.state==='not-applied') {
       pendingReceipt.value = undefined
       error.value = '原授权提交未生效'
-    } else error.value = result.verificationError?.message ?? receipt?.originalError?.message ?? '原授权结果仍未知'
+    } else error.value = receipt?.originalError?.message ?? '原授权结果仍未知'
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
@@ -458,7 +452,7 @@ function cancelModule(node: DataRow): Promise<void> {
   })
 }
 function close(): void {
-  if (closeBlocked.value) return
+  if (busy.value || unconfirmed.value) return
   emit('close')
 }
 </script>

@@ -10,7 +10,7 @@ import type {DataRow, DataSet, DataSetSaveJournal, DataView} from '@spark-appwor
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import { getFormalModelView } from '@/platform-adapters/data-space/catalog-dataview'
 import { loadLowcodeEnterpriseCatalog } from '@/platform-adapters/tenant/enterprise-catalog'
-import { findLowcodeApplicationById, STOPPED_APPLICATION_STATUS } from '@/platform-adapters/application-access/lowcode-application-catalog'
+import { findLowcodeApplicationById, getDefaultApplicationStatusIssue } from '@/platform-adapters/application-access/lowcode-application-catalog'
 import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath} from '@/platform-adapters/application-access/application-scope'
 import {isCommittedApplicationPage} from '../../platform-adapters/project/project-shell'
 import {captureEnterpriseLandingNavigation, replaceEnterpriseDefaultApplication} from '../project/navigation/project-navigation-guard'
@@ -110,6 +110,13 @@ export class EnterpriseDefaultApplication {
     return this.applicationId
   }
 
+  /** 项目会话提交前用原企业视图确认自动落点仍是正式默认项目。 */
+  async confirmLandingTarget(applicationId: string): Promise<void> {
+    if (await this.refreshApplicationId() !== applicationId) {
+      throw Error('企业默认项目已变更，已进入应用列表')
+    }
+  }
+
   private assertWritableConfig(): void {
     if (!this.writable) throw Error('无权修改企业配置')
     if (this.view.hasEditingChanges() || this.recoveryAction) throw Error('上一次企业配置尚未保存或确认')
@@ -137,8 +144,8 @@ export class EnterpriseDefaultApplication {
         const candidate = await findLowcodeApplicationById(applicationId, this.assertCurrent)
         this.assertCurrent()
         if (candidate?.id !== applicationId) throw Error('目标项目不再位于当前可见应用目录')
-        if (candidate.appType === undefined) throw Error('无法确认目标应用的系统状态')
-        if (candidate.appType === STOPPED_APPLICATION_STATUS) throw Error('停用的应用不能设为企业默认项目')
+        const issue = getDefaultApplicationStatusIssue(candidate)
+        if (issue) throw Error(issue.setting)
       }
       const currentApplicationId = await this.refreshApplicationId()
       if (currentApplicationId !== expectedApplicationId) throw Error('默认项目已变化，请按当前配置重新办理')
@@ -209,31 +216,15 @@ export class EnterpriseDefaultApplication {
   }
 }
 
-type EnterpriseLanding = Readonly<{applicationId: string} | {level: 'info' | 'warning'; message: string}>
+type EnterpriseLanding = Readonly<{applicationId: string; config: EnterpriseDefaultApplication} | {level: 'info' | 'warning'; message: string}>
 
-async function resolveEnterpriseLanding(assertCurrent: () => void): Promise<EnterpriseLanding> {
-  let config: EnterpriseDefaultApplication
-  try {
-    config = await EnterpriseDefaultApplication.load(assertCurrent)
-  } catch (error) {
-    return {level: 'warning', message: `企业默认应用读取失败：${error instanceof Error ? error.message : String(error)}，已进入应用列表`}
-  }
-  try {
-    const applicationId = config.applicationId
-    if (!applicationId) return {level: 'info', message: '企业未设置默认应用，已进入应用列表'}
-    const application = await findLowcodeApplicationById(applicationId, assertCurrent)
-    if (application === null) {
-      return {level: 'warning', message: '企业默认应用不在当前可见应用中，已进入应用列表'}
-    }
-    if (application.appType === STOPPED_APPLICATION_STATUS) {
-      return {level: 'warning', message: '企业默认应用已停用，已进入应用列表'}
-    }
-    return {applicationId}
-  } catch (error) {
-    return {level: 'warning', message: `企业默认应用读取失败：${error instanceof Error ? error.message : String(error)}，已进入应用列表`}
-  } finally {
-    config.destroy()
-  }
+async function resolveEnterpriseLanding(config: EnterpriseDefaultApplication, assertCurrent: () => void): Promise<EnterpriseLanding> {
+  const applicationId = config.applicationId
+  if (!applicationId) return {level: 'info', message: '企业未设置默认应用，已进入应用列表'}
+  const application = await findLowcodeApplicationById(applicationId, assertCurrent)
+  if (!application) return {level: 'warning', message: '企业默认应用不在当前可见应用中，已进入应用列表'}
+  const issue = getDefaultApplicationStatusIssue(application)
+  return issue ? {level: 'warning', message: `${issue.landing}，已进入应用列表`} : {applicationId, config}
 }
 
 /** 登录后的统一落点：进入企业默认应用首页，否则提示原因并进入应用列表。 */
@@ -246,22 +237,35 @@ export async function enterEnterpriseLanding(input: Readonly<{
   const authenticationIsCurrent = lowcodeApi.platform.captureAuthenticationScope()
   const navigationIsCurrent = captureEnterpriseLandingNavigation(router)
   const isCurrent = (): boolean => router.currentRoute.value === source && authenticationIsCurrent() && navigationIsCurrent()
-  const landing = await resolveEnterpriseLanding(() => {
+  const assertCurrent = () => {
     if (!isCurrent()) throw new Error('企业默认应用读取已失效')
-  })
-  if (!isCurrent()) return
-  if ('applicationId' in landing) {
-    try {
-      const failure = await replaceEnterpriseDefaultApplication(router, landing.applicationId)
-      if (!failure && isCommittedApplicationPage(router.currentRoute.value, landing.applicationId)) return
-      if (!isCurrent()) return
-      ui.showMessage('企业默认应用导航未完成', 'warning')
-    } catch (error) {
-      if (!isCurrent()) return
-      ui.showMessage(`企业默认应用进入失败：${error instanceof Error ? error.message : String(error)}`, 'warning')
-    }
-    return
   }
-  ui.showMessage(landing.message, landing.level)
-  await router.replace(buildApplicationPath({projectId: APPLICATION_CATALOG_PROJECT_ID}, '/app-list'))
+  let config: EnterpriseDefaultApplication | undefined
+  try {
+    let landing: EnterpriseLanding
+    try {
+      config = await EnterpriseDefaultApplication.load(assertCurrent)
+      landing = await resolveEnterpriseLanding(config, assertCurrent)
+    } catch (error) {
+      landing = {level: 'warning', message: `企业默认应用读取失败：${error instanceof Error ? error.message : String(error)}，已进入应用列表`}
+    }
+    if (!isCurrent()) return
+    if ('applicationId' in landing) {
+      const {applicationId, config: original} = landing
+      try {
+        const failure = await replaceEnterpriseDefaultApplication(router, applicationId, () => original.confirmLandingTarget(applicationId))
+        if (!failure && isCommittedApplicationPage(router.currentRoute.value, applicationId)) return
+        if (!isCurrent()) return
+        ui.showMessage('企业默认应用导航未完成', 'warning')
+      } catch (error) {
+        if (!isCurrent()) return
+        ui.showMessage(`企业默认应用进入失败：${error instanceof Error ? error.message : String(error)}`, 'warning')
+      }
+      return
+    }
+    ui.showMessage(landing.message, landing.level)
+    await router.replace(buildApplicationPath({projectId: APPLICATION_CATALOG_PROJECT_ID}, '/app-list'))
+  } finally {
+    config?.destroy()
+  }
 }

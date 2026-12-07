@@ -48,14 +48,7 @@ import { NativePageRuntimeSession } from '@spark-appworks/spark-app'
 import {PAGE_RUNTIME, RendererList, RendererPageHeader, RendererSection, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import type { DataRow, DataView, SparkNode } from '@spark-appworks/spark-data'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
-import { getFormalModelView } from '@/platform-adapters/data-space/catalog-dataview'
-import { loadLowcodeApplicationCatalog } from '@/platform-adapters/application-access/lowcode-application-catalog'
-
-type ProjectItem = {
-  projectId: string
-  name: string
-  description: string
-}
+import {loadLowcodeApplicationCatalog, projectLowcodeApplication, readLowcodeApplicationCatalogView} from '@/platform-adapters/application-access/lowcode-application-catalog'
 
 const router = useRouter()
 const { sparkProvide, sparkRemove, sparkConsume } = useSparkComponent({ type: 'app-list' })

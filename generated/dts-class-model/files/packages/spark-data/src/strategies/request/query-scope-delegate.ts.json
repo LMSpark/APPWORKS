@@ -79,6 +79,10 @@
             "isScopeCurrent": {
               "type": "object",
               "title": "() => boolean"
+            },
+            "beforeCompleted": {
+              "type": "object",
+              "title": "() => void"
             }
           },
           "additionalProperties": false
@@ -111,7 +115,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:52:33.563Z",
+  "generatedAt": "2026-12-07T09:02:36.269Z",
   "models": {
     "QueryScopeDelegate": {
       "name": "QueryScopeDelegate",
@@ -239,7 +243,7 @@
             },
             {
               "name": "completeLoadRequest",
-              "jsdoc": "自动定位与状态通知可同步切换查询。完成事件只属于回调返回后仍有效的原查询。",
+              "jsdoc": "自动定位与状态通知可同步切换查询。完成事件只属于经过这些通知后仍有效的原查询。",
               "parameters": [
                 {
                   "name": "requestId",
@@ -263,6 +267,26 @@
                         }
                       ]
                     }
+                  }
+                },
+                {
+                  "name": "beforeCompleted",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "flags": {
+                    "isOptional": true
                   }
                 }
               ],

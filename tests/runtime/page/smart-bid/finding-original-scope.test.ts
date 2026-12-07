@@ -11,7 +11,7 @@ import {Spark,SparkPageRenderer,registerAllRenderers} from '@spark-appworks/spar
 import {preparePublishedSmartBidPageCall} from '@/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call'
 import {bidFindingRegistrationResultView} from '@/views/features/application/smart-bid/collaboration/tasks/bid-finding-registration-reader'
 import {bidFindingRecheckResultView} from '@/views/features/application/smart-bid/collaboration/tasks/bid-finding-recheck-reader'
-import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
+import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {ApiBackend} from '../api-provider/api-provider.fixture'
 import {buildFormalModels} from '../structured-config/catalog/structured-config-catalog.fixture'
 

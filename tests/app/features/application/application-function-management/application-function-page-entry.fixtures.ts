@@ -8,7 +8,7 @@ import ElementPlus from 'element-plus'
 import {DataSet, DataViewFilter, isDataRow, type DataRow, type DataView, type DataViewFilterTree, type DataViewNewRowIdentity} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {LOWCODE_APPLICATION_CATALOG_FORM_KEY} from '@/platform-adapters/api'
-import {BlueprintWorkspaceDataView, type BlueprintModuleCreateCandidate} from '@/platform-adapters/project/blueprint-workspace-dataview'
+import {BlueprintWorkspaceDataView, type BlueprintModuleCreateCandidate} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {BLUEPRINT_DATA_SPACE_CATALOG_KEY} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config/dictionary/resource'
@@ -55,6 +55,7 @@ function matches(row: DataRow, filter: unknown, context: Readonly<Record<string,
   const actual = row[filter['field']], expected = isDataRow(raw) && raw['Type'] === 'GetInputParam' ? context[String(raw['ParamName'])]
     : isDataRow(raw) && raw['Type'] === 'GetConstValue' ? raw['Value'] : raw
   if (filter['operator'] === 'in') return Array.isArray(expected) && expected.includes(actual)
+  if (filter['operator'] === 'ne') return actual !== expected
   if (filter['operator'] === 'is-empty') return actual === undefined || actual === null || actual === ''
   return actual === expected
 }

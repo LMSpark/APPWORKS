@@ -15,20 +15,15 @@ export type PageFileOperationScope=Readonly<{
   viewScope?:PageToolFileBindingScope
 }>
 
-type PageToolFileRead = Readonly<{fileName: PageToolFileName; versionId?: string}>
-  | Readonly<{fileName: 'publication-manifest.json'; versionId: string}>
-
-/** 通过正式视图读取指定工作文件或发布版本。发布清单必须提供明确指针。 */
+/** Read an exact working file or release pointer through the formal tool DataView. */
 export async function readPageToolFileText(
-  input: PageFileOperationScope & PageToolFileRead,
+  input: PageFileOperationScope & Readonly<{fileName: PageToolFileName; versionId?: string}>,
 ): Promise<string> {
   assertPageTarget(input)
-  if (input.fileName === 'publication-manifest.json' ? !input.versionId.trim() : input.versionId !== undefined && !input.versionId.trim()) {
+  if (input.versionId !== undefined && !input.versionId.trim()) {
     throw new Error('PAGE_TOOL_FILE_VERSION_SCOPE: 发布指针不能为空')
   }
-  const view = input.fileName === 'publication-manifest.json'
-    ? createPagePublicationManifestFileView({...input,...input.viewScope})
-    : createPageFileResourceView({...input,...input.viewScope})
+  const view = createPageFileResourceView({...input,...input.viewScope})
   await view.refresh()
   assertPageTarget(input)
   if (view.loadingError) throw view.loadingError

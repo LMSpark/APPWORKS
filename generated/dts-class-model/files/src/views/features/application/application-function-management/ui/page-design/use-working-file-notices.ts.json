@@ -44,7 +44,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-04T23:19:23.188Z",
   "models": {
     "WorkingFileScope": {
       "name": "WorkingFileScope",

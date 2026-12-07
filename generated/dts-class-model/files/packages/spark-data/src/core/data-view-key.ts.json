@@ -340,7 +340,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T12:52:33.496Z",
+  "generatedAt": "2026-12-03T08:26:16.419Z",
   "models": {
     "DataMember": {
       "name": "DataMember",

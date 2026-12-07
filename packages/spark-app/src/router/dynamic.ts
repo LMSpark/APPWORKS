@@ -220,11 +220,7 @@ export class DynamicRouter {
   private registrationGeneration = 0
 
     /** 创建 Dynamic Router 实例。 */
-  private readonly readNavigationScope: DynamicRouterOptions['readNavigationScope']
-  private readonly captureDeniedNavigationRecovery: DynamicRouterOptions['captureDeniedNavigationRecovery']
-  private committedNavigationScope: NavigationExecutionScope | undefined
-
-  constructor(options: DynamicRouterOptions) {
+constructor(options: DynamicRouterOptions) {
     this.router = options.router
     this.systemPages = SystemPageIdentityResolver.forRouter(options.router, () => this.isNavigationScopeCurrent(this.committedNavigationScope))
 
@@ -240,8 +236,6 @@ export class DynamicRouter {
       : null
 
     // 导航加载函数（统一数据源）
-    this.readNavigationScope = options.readNavigationScope
-    this.captureDeniedNavigationRecovery = options.captureDeniedNavigationRecovery
     this._loadNavigation = options.loadNavigation
     this._loadPlatformNavigation = options.loadPlatformNavigation
     this.platformPathPrefix = normalizeNavRuntimePath(options.platformPathPrefix ?? '/platform')

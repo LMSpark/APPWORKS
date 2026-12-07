@@ -123,18 +123,19 @@ describe('报表系统页的新增生命周期', () => {
       await f.click('核验原保存结果')
       expect(save).not.toHaveBeenCalled()
       expect(verify).toHaveBeenCalledExactlyOnceWith({batchId, receiptViews: [f.info, f.report], readbackViews: []})
-      expect(document.body.textContent).not.toContain('SPARK_SAVE_UNVERIFIABLE')
-      expect(f.info.hasUnconfirmedSave).toBe(false)
-      expect(f.report.hasUnconfirmedSave).toBe(false)
+      await vi.waitFor(() => expect(document.body.textContent).toContain('仍缺少原请求终态'))
+      expect(f.info.hasUnconfirmedSave).toBe(true)
+      expect(f.report.hasUnconfirmedSave).toBe(true)
+      expect(dataSet.saveJournal).toMatchObject({batchId, completed: false})
     }
-    await vi.waitFor(() => expect(f.instance.isDirty).toBe(false))
+    await vi.waitFor(() => expect(f.instance.isDirty).toBe(lost))
     const persisted = await readPersistedReport(scenario, f.http)
     expect(persisted.info.rows).toMatchObject([{rowid: id, RptName: '测试报表', modid: 'APP'}])
     expect(persisted.versions.rows).toMatchObject([{rowid: persisted.info.rows[0]?.['version_id'], RptID: id}])
     expect(f.http.beforeSave).toHaveBeenCalledOnce()
     expect(f.http.saves).toHaveLength(2)
     await f.router.push('/clean')
-    expect(f.router.currentRoute.value.path).toBe('/clean')
+    expect(f.router.currentRoute.value.path).toBe(lost ? '/report' : '/clean')
   })
 
   it('用户明确放弃部分结果核验后，目录保留原目标与非回滚提示', async () => {
@@ -245,11 +246,14 @@ it('keeps the original report receipt in its own runtime when the same record is
     const batchId = first.dataSet.saveJournal.batchId
     if (!batchId) throw new Error('Missing original report save batch')
     await expect(first.dataSet.verifySaveJournalAndRead({batchId, receiptViews: [first.info], readbackViews: []}))
-      .resolves.toMatchObject({settlement: 'confirmed', journal: {batchId, completed: true}})
+      .resolves.toMatchObject({settlement: 'unknown', journal: {batchId, completed: false},
+        verificationError: expect.objectContaining({message: expect.stringContaining('仍缺少原请求终态')})})
     expect(http.reads).toHaveLength(readsBefore + 1)
     expect(http.saves).toHaveLength(1)
     const reopened = await readPersistedReport(scenario, http)
     expect(reopened.info.rows.find(row => row['rowid'] === target)?.['RptDesc']).toBe('本次提交')
+    expect(first.info.hasUnconfirmedSave).toBe(true)
+    expect(first.dataSet.saveJournal).toMatchObject({batchId, completed: false})
   } finally {
     first.runtime.dispose()
     second.runtime.dispose()

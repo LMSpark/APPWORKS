@@ -279,7 +279,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:52:33.564Z",
+  "generatedAt": "2026-12-03T08:26:16.479Z",
   "models": {
     "EmitCurrentRowChangedFn": {
       "name": "EmitCurrentRowChangedFn",

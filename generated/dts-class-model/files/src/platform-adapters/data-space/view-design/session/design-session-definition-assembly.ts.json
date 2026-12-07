@@ -23,7 +23,7 @@
           "type": "string"
         },
         "metadataDataSet": {
-          "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "options": {
           "$ref": "../view-design-types.ts.json#/$defs/ViewDesignOptions"
@@ -54,78 +54,11 @@
           "properties": {},
           "additionalProperties": false
         },
-        "method.assertMetadataClean.return": true,
-        "method.getFile.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.getFile.return": {
-          "anyOf": [
-            {
-              "$ref": "../../../../../packages/spark-project-model/src/scenario/scenario-view-file.ts.json#/$defs/ScenarioViewFile"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "method.getGeneration.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.getGeneration.return": {
-          "type": "number"
-        },
-        "method.setDefinitionError.params": {
-          "type": "object",
-          "properties": {
-            "value": {
-              "type": [
-                "null",
-                "object"
-              ],
-              "title": "Error"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.setDefinitionError.return": true,
-        "method.setDefinitionState.params": {
-          "type": "object",
-          "properties": {
-            "state": {
-              "type": "object",
-              "properties": {
-                "projectionConfig": {
-                  "type": "string"
-                },
-                "diagnostics": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "definition": {
-                  "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
-                }
-              },
-              "required": [
-                "projectionConfig",
-                "diagnostics",
-                "definition"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.setDefinitionState.return": true
+        "method.assertMetadataClean.return": true
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-07T08:54:06.650Z",
   "models": {
     "DesignSessionDefinitionAssemblyHost": {
       "name": "DesignSessionDefinitionAssemblyHost",

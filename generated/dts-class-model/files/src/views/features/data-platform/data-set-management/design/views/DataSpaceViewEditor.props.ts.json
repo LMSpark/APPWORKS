@@ -72,7 +72,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-03T10:22:11.638Z",
+  "generatedAt": "2026-12-07T08:42:46.459Z",
   "models": {
     "DataSpaceViewEditorProps": {
       "name": "DataSpaceViewEditorProps",

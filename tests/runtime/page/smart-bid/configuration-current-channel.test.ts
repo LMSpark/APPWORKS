@@ -10,7 +10,7 @@ import {PageRuntime,PageTool,ScenarioViewConfig} from '@spark-appworks/spark-pro
 import {Spark,SparkPageRenderer,registerAllRenderers} from '@spark-appworks/spark-component'
 import {preparePublishedSmartBidPageCall} from '@/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call'
 import {configurationChannelReadView} from '@/views/features/application/smart-bid/configuration/configuration-channel-reader'
-import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
+import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {ApiBackend} from '../api-provider/api-provider.fixture'
 import {buildFormalModels} from '../structured-config/catalog/structured-config-catalog.fixture'
 

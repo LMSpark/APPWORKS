@@ -7,11 +7,11 @@
     "sourceFile": "src/views/features/organization/user-management/ui/user-management-page.vue",
     "packageName": "app",
     "modulePath": "views/features/organization/user-management/ui/user-management-page",
-    "jsdoc": "@module app:views/features/organization/user-management/ui/user-management-page\n职责：在原企业人员入口组织任职人员和未分配人员查询。\n边界：两个目录各自读取同一组织空间中的正式视图。未分配人员按显式选择装配。\nAI用途：恢复人员目录时，核对导航身份与所消费机构空间的绑定。",
+    "jsdoc": "@module app:views/features/organization/user-management/ui/user-management-page\n职责：展示当前租户人员任职目录并提供姓名、机构查询、重置、刷新和分页。\n边界：人员及机构选项在同一实例内各自读取机构空间正式 DataView，不提供人员编辑或跨租户切换。\nAI用途：恢复人员目录时，核对导航身份与所消费机构空间的绑定。",
     "jsdocSource": "source-file-jsdoc",
     "symbols": []
   },
   "$defs": {},
-  "generatedAt": "2026-12-07T01:22:44.924Z",
+  "generatedAt": "2026-12-07T09:37:10.126Z",
   "models": {}
 }

@@ -7,7 +7,7 @@
     "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
     "packageName": "app",
     "modulePath": "platform-adapters/application-access/lowcode-navigation",
-    "jsdoc": "@module app:lowcode/application-access/lowcode-navigation\n职责：把正式蓝图记录与授权菜单装配为运行导航。\n边界：授权结果只经 DataView；导航不直接读取 wire。",
+    "jsdoc": "@module app:lowcode/application-access/lowcode-navigation\n职责：把正式蓝图记录与授权菜单装配为运行导航，并核对发布 proof。\n边界：授权结果只经 DataView；导航不直接读取 wire。",
     "jsdocSource": "source-file-jsdoc",
     "symbols": [
       "LowcodeRuntimeNavigationAssemblyInput",
@@ -15,6 +15,41 @@
     ]
   },
   "$defs": {
+    "LowcodePageNavigationReceiptCommand": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "LowcodePageNavigationReceiptCommand",
+      "properties": {
+        "projectId": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string"
+        },
+        "nodeId": {
+          "type": "string"
+        },
+        "mainScenarioId": {
+          "type": "string"
+        },
+        "scenarioIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scenarioInputText": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectId",
+        "pageId",
+        "nodeId",
+        "scenarioIds"
+      ],
+      "additionalProperties": false
+    },
     "LowcodeRuntimeNavigationAssemblyInput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -67,8 +102,66 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T15:26:28.776Z",
+  "generatedAt": "2026-12-07T10:36:44.280Z",
   "models": {
+    "LowcodePageNavigationReceiptCommand": {
+      "name": "LowcodePageNavigationReceiptCommand",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    projectId: string;\n    pageId: string;\n    nodeId: string;\n    mainScenarioId?: string;\n    scenarioIds: readonly string[];\n    scenarioInputText?: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    projectId: string;\n    pageId: string;\n    nodeId: string;\n    mainScenarioId?: string;\n    scenarioIds: readonly string[];\n    scenarioInputText?: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "projectId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "pageId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "nodeId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "mainScenarioId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "scenarioIds",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "scenarioInputText",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "LowcodeReceiptFileReader": {
+      "name": "LowcodeReceiptFileReader",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "(commands: readonly ProjectModel.PageFileReadCommand[]) => Promise<string[]>",
+        "members": {}
+      }
+    },
     "LowcodeRuntimeNavigationAssemblyInput": {
       "name": "LowcodeRuntimeNavigationAssemblyInput",
       "jsdoc": "正式蓝图记录和后端授权证据，按节点身份投影宿主导航。",

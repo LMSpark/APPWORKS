@@ -25,7 +25,7 @@ import type { ProjectWorkspaceScope } from '@/platform-adapters/project/project-
 import { lowcodeApi, readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
 import { APPLICATION_CATALOG_PROJECT_ID } from '@/platform-adapters/application-access/application-scope'
 import { hasPendingPageFileViews, hasUnconfirmedPageFileViews } from '@/platform-adapters/page-delivery/page-tool-file-dataview'
-import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
+import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import { BlueprintOwnerSession } from '@/services/project/blueprint-owner-session'
 import {
   PAGE_FILE_TABLE,

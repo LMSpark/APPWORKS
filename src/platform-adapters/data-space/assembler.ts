@@ -12,6 +12,7 @@ import { isRecord, type HttpClientBase } from '@spark-appworks/spark-utils'
 import { LowcodeModelRelationAdapter } from './lowcode-model-relation-adapter'
 import { LowcodeDataSpaceViewFields } from './view-design/view-fields'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
+import {registerBlueprintNavigationModelRules} from '../resources/system/project-blueprint/model-rules'
 
 /** readModel 返回的正式模型定义，持有模型身份及规范输出字段。 */
 type FormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
@@ -235,14 +236,13 @@ export class LowcodeDataSpaceAssembler {
       new Set(LowcodeDataSpaceViewFields.selectionColumns(view, outputNames).map(column => column.name)))
     }, ...(input.modelAdapters?.[model.id] === undefined ? {} : {adapter: input.modelAdapters[model.id]})})
    }
-   this.bindResourceOwners(dataSet, input)
-   this.runtime.validateQueryDefinitions(dataSet)
+   this.bindOwnersAndValidate(dataSet, input)
    return {dataSet, diagnostics: relations.diagnostics}
   } catch (error) { dataSet.destroy(); throw error }
  }
 
- /** Bind the owners declared by this instance after its tables have been assembled. */
- private bindResourceOwners(dataSet: DataSet, input: Pick<LowcodeDataSpaceAssemblerInput, 'fileExecutors' | 'commandBindings'>): void {
+ /** 装配资源 owner，并对两种正式场景入口应用相同的模型规则和查询校验。 */
+ private bindOwnersAndValidate(dataSet: DataSet, input: Pick<LowcodeDataSpaceAssemblerInput, 'fileExecutors' | 'commandBindings'>): void {
    for (const table of Object.values(dataSet.tables)) {
     if (table.resourceType !== 'file' || table.modelBinding) continue
     const resourceId = table.resourceId, executor = input.fileExecutors && Object.hasOwn(input.fileExecutors, table.tableName) ? input.fileExecutors[table.tableName] : undefined
@@ -270,6 +270,8 @@ export class LowcodeDataSpaceAssembler {
      bindDataSetCommandSubmit(view,options)
     })
    }
+   registerBlueprintNavigationModelRules(dataSet)
+   this.runtime.validateQueryDefinitions(dataSet)
  }
 
  /** Materialize the backend-owned independent Dataset Plan, then bind the verified formal model owners. */
@@ -325,8 +327,7 @@ export class LowcodeDataSpaceAssembler {
        if (!table) continue
        this.bindFormalModel({dataSet, tableName: model.metaName, model})
      }
-     this.bindResourceOwners(dataSet, input)
-     this.runtime.validateQueryDefinitions(dataSet)
+     this.bindOwnersAndValidate(dataSet, input)
      return {dataSet, diagnostics: []}
    } catch (error) {
      dataSet.destroy()

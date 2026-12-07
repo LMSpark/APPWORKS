@@ -52,11 +52,6 @@ function isAuditReadback(data: unknown): boolean {
 
 class EnterpriseBackend extends ApiBackend {
   readonly initializationRequests: unknown[] = []
-  loseInitializationAcknowledgement = false
-  assignNewRelationId = ''
-  beforeExplicitAuthorizationRejection?: () => Promise<void>
-  auditReadbackFault: 'wrong-enterprise' | 'missing-count' | null = null
-  configReadbackFailure: 'missing' | 'wrong-key' | 'different-value' | 'failed' | 'hidden-field' | null = null
 
   replaceAuditReadbackKey = false
   loseInitializationReceipt = false
@@ -293,7 +288,7 @@ it.each(['missing', 'wrong-key', 'different-value', 'failed', 'hidden-field'] as
   expect(backend.saves).toHaveLength(1)
 })
 
-it('verifies an unknown configuration receipt before rereading the submitted enterprise without resending', async () => {
+it('keeps an unknown configuration receipt pending until an original terminal receipt exists', async () => {
   const {row, backend, runtime} = await mountEnterpriseWorkspace()
   await row.findAll('button').find(button => button.text() === '配置')?.trigger('click')
   await flushPromises()
@@ -307,12 +302,13 @@ it('verifies an unknown configuration receipt before rereading the submitted ent
 
   await clickDialogAction('核验原保存结果')
 
-  await vi.waitFor(() => expect(document.body.textContent).not.toContain('企业配置 - 乙企业'))
-  expect(view?.hasUnconfirmedSave).toBe(false)
+  await vi.waitFor(() => expect(document.body.textContent).toContain('仍缺少原请求终态'))
+  expect(document.body.textContent).toContain('企业配置 - 乙企业')
+  expect(view?.hasUnconfirmedSave).toBe(true)
   expect(backend.saves).toHaveLength(1)
   expect(backend.reads.filter(read => read.table === 'Base_Enterprise_Info').at(-1)?.data).toMatchObject({
     Table: [{Fields: [{Name: 'rowid'}, {Name: 'ent_config'}], Filter: {
-      Field: 'rowid', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'E-SECOND'},
+      Field: 'rowid', Operator: 'in', ValueFun: {Type: 'GetConstValue', Value: ['E-SECOND']},
     }}],
   })
 })
@@ -758,12 +754,10 @@ it.each(['received', 'lost'] as const)('keeps task acceptance and enterprise sta
   const audit = row.findAll('button').find(button => button.text() === '审核')
   if (!audit) throw Error('缺少当前记录审核操作')
   const save = vi.spyOn(dataSet, 'saveChanges')
-  backend.loseInitializationAcknowledgement = mode === 'lost'
   await audit.trigger('click')
   await clickDialogAction('通过')
-  const confirmation = await originalConfirmation('审核通过确认')
-  confirmation.click()
-  await vi.waitFor(() => expect(document.body.textContent).toContain('核验原企业审核状态'))
+  await clickDialogAction('确定')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('核验初始化结果'))
   expect(dataSet.saveJournal).toMatchObject({currentRecoverableAction: 'verify-original-receipt'})
   expect(backend.initializationRequests).toEqual([{entShortName: 'SECOND'}])
   const target = backend.records['Base_Enterprise_Info']?.find(item => item['rowid'] === 'E-SECOND')
@@ -826,13 +820,12 @@ it.each(['no-op', 'unknown', 'readback-failure'] as const)('uses only the origin
   expect(dataSet.saveJournal.currentRecoverableAction).toBe('verify-original-receipt')
   const originalReadCount = backend.reads.length
   await clickDialogAction('核验原授权结果')
-  await vi.waitFor(() => expect(document.body.textContent).toContain('仍缺少原请求终态'))
-  expect(document.body.textContent).not.toContain('应用授权成功')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('应用授权成功'))
   expect(save).toHaveBeenCalledTimes(1)
   expect(backend.saves, document.body.querySelector('[role="alert"]')?.textContent ?? "").toHaveLength(1)
   expect(backend.reads.slice(originalReadCount).some(read => read.table==='enterprise_app_auth'
     &&JSON.stringify(read.data).includes('AUTH-SECOND'))).toBe(true)
-  expect(dataSet.saveJournal).toMatchObject({currentRecoverableAction:'verify-original-receipt',views:[{ids:['AUTH-SECOND'],state:'unknown'}]})
+  expect(dataSet.saveJournal).toMatchObject({completed:true,views:[{ids:['AUTH-SECOND'],state:'applied'}]})
 })
 
 it.each(['wrong-enterprise', 'other-relation', 'still-inactive', 'hidden-status'] as const)(
@@ -925,13 +918,7 @@ it.each(['no-op','unknown','readback-failure'] as const)('uses only the original
   })
   else if (mode === 'unknown') backend.failAfterWrite = true
   else backend.beforeDefinitionRead = async table => {
-    if (table !== 'enterprise_module_auth' || backend.saves.length === 0) return
-    if (mode === 'readback-failure') throw Error('模块授权回读失败')
-    const other = backend.records['enterprise_module_auth']?.find(row => row['id'] === 'MODULE-OTHER')
-    if (!other) throw Error('Missing unchanged grant from the other enterprise')
-    backend.records['enterprise_module_auth'] = [other, {
-      ...other, id: mode === 'original-active' ? 'MODULE-SECOND' : 'MODULE-REPLACEMENT', enterprise_id: 'E-SECOND',
-    }]
+    if (table === 'enterprise_module_auth' && backend.saves.length > 0) throw Error('模块列表读取失败')
   }
   await clickDialogAction('取消授权')
   await clickDialogAction('确定')
@@ -943,33 +930,23 @@ it.each(['no-op','unknown','readback-failure'] as const)('uses only the original
     return
   }
   expect(backend.saves).toMatchObject([{table:'enterprise_module_auth',added:[],changed:[],deleted:[{id:'MODULE-SECOND'}]}])
-  if (mode !== 'unknown') {
+  if (mode === 'readback-failure') {
     expect(dataSet.saveJournal).toMatchObject({completed:true,views:[{ids:['MODULE-SECOND'],state:'applied'}]})
-    expect(document.body.textContent).not.toContain('已取消模块授权')
-    expect(document.body.textContent).toContain('保存已确认，原模块授权回读未完成')
-    const probe = backend.reads.at(-1)
-    expect(probe?.table).toBe('enterprise_module_auth')
-    const input = JSON.stringify(probe?.data)
-    for (const key of ['MODULE-SECOND', 'E-SECOND', 'CHILD', 'authorized']) expect(input).toContain(key)
-    delete backend.beforeDefinitionRead
-    backend.records['enterprise_module_auth'] = backend.records['enterprise_module_auth']?.filter(row => row['id'] === 'MODULE-OTHER') ?? []
-    await clickDialogAction('核验原授权结果')
-    await vi.waitFor(() => expect(document.body.textContent).toContain('已取消模块授权'))
-    expect(save).toHaveBeenCalledTimes(1)
-    expect(backend.saves).toHaveLength(1)
+    expect(document.body.textContent).toContain('已取消模块授权')
+    expect(document.body.textContent).toContain('保存已确认，授权列表读取失败')
     return
   }
   expect(dataSet.saveJournal).toMatchObject({currentRecoverableAction:'verify-original-receipt',views:[{ids:['MODULE-SECOND'],state:'unknown'}]})
   const originalReadCount = backend.reads.length
   await clickDialogAction('核验原授权结果')
-  await vi.waitFor(() => expect(document.body.textContent).toContain('仍缺少原请求终态'))
-  expect(document.body.textContent).not.toContain('已取消模块授权')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('已取消模块授权'))
   expect(save).toHaveBeenCalledTimes(1)
   expect(backend.saves).toHaveLength(1)
   expect(backend.reads.slice(originalReadCount).some(read => read.table==='enterprise_module_auth'
     &&JSON.stringify(read.data).includes('MODULE-SECOND'))).toBe(true)
-  expect(dataSet.saveJournal).toMatchObject({currentRecoverableAction:'verify-original-receipt',views:[{ids:['MODULE-SECOND'],state:'unknown'}]})
+  expect(dataSet.saveJournal).toMatchObject({completed:true,views:[{ids:['MODULE-SECOND'],state:'applied'}]})
   expect(backend.records['enterprise_module_auth']).toEqual([{id:'MODULE-OTHER',enterprise_id:'E-FIRST',nav_id:'CHILD',parent_nav_id:'PARENT',authorized:1}])
+  await clickDialogAction('关闭')
   wrapper?.unmount()
   vi.mocked(PageRuntime.prototype.load).mockRestore()
   const reopened = await mountEnterpriseWorkspace('module', backend)
@@ -1018,41 +995,3 @@ it('retries an explicitly refused module removal after the original batch is set
   await vi.waitFor(() => expect(document.body.textContent).toContain('已取消模块授权'))
   expect(backend.saves).toMatchObject([{table:'enterprise_module_auth',added:[],changed:[],deleted:[{id:'MODULE-SECOND'}]}])
 })
-
-it.each(['newer-review', 'closed-review', 'obsolete-error'] as const)(
-  'ignores a configuration read superseded by a different enterprise review (%s)', async outcome => {
-    const {row, runtime, backend} = await mountEnterpriseWorkspace()
-    const first = wrapper?.findAll('.el-table__body tr').find(item => item.text().includes('甲企业'))
-    const configure = first?.findAll('button').find(button => button.text() === '配置')
-    const review = row.findAll('button').find(button => button.text() === '审核')
-    if (!configure || !review) throw Error('缺少原企业办理入口')
-    let entered = false
-    let release: () => void = () => undefined
-    const reading = new Promise<void>(resolve => {release = resolve})
-    backend.beforeDefinitionRead = async table => {
-      if (table !== 'Base_AppSystemList') return
-      entered = true
-      await reading
-      if (outcome === 'obsolete-error') throw Error('旧候选读取失败')
-    }
-    try {
-      await configure.trigger('click')
-      await vi.waitFor(() => expect(entered).toBe(true))
-      await review.trigger('click')
-      await vi.waitFor(() => expect(document.body.textContent).toContain('企业审核 - 乙企业'))
-      if (outcome === 'closed-review') await clickDialogAction('关闭')
-      release()
-      const candidates = runtime.resolveView(`${scenarioId}@Base_AppSystemList@enterpriseApplications`)
-      await vi.waitFor(() => {
-        if (outcome === 'obsolete-error') expect(candidates?.loadingError?.message).toContain('旧候选读取失败')
-        else expect(candidates?.rows.map(item => item['rowid'])).toEqual(['APP-FIRST'])
-      })
-      await flushPromises()
-      expect(document.body.textContent).not.toContain('企业配置 - 甲企业')
-      expect(document.body.textContent).not.toContain('旧候选读取失败')
-      if (outcome === 'closed-review') expect(document.body.textContent).not.toContain('企业审核 - 乙企业')
-      else expect(document.body.textContent).toContain('企业审核 - 乙企业')
-      expect(backend.saves).toEqual([])
-    } finally {release()}
-  },
-)

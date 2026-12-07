@@ -69,8 +69,7 @@ export type VuePageOption = Readonly<Omit<VuePageConfigEntry, 'source' | 'identi
 
 const vuePageModules = import.meta.glob<{ default: Component }>('../views/**/*.vue')
 const vuePagesConfig = parseVuePagesConfig(vuePagesDocument)
-const legacyPagesByPath = new Map(vuePagesConfig.pages.filter(page => page.legacyProjectId !== undefined)
-  .map(page => [page.path.toLowerCase(), page]))
+const registeredPagesByRoute = new Map(vuePagesConfig.pages.map(page => [page.path.toLowerCase(), page]))
 
 /**
  * 路径 -> Vue 组件页面注册表。
@@ -89,14 +88,23 @@ export function hasVuePage(path: string): boolean {
   return getVuePageEntry(path) !== undefined
 }
 
+/** 本地导航目标按路由路径匹配，忽略查询和片段；外链和工具目标没有 Vue 登记。 */
+function findRegisteredVueTarget(target: string): VuePageConfigEntry | undefined {
+  const source = target.trim()
+  if (!source || (!source.startsWith('vue:') && /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(source))) return undefined
+  const path = normalizeNavRuntimePath(source.replace(/^vue:/, '').replace(/^\/+/, '/').split(/[?#]/, 1)[0] ?? '')
+  return registeredPagesByRoute.get(path.toLowerCase())
+}
+
+/** 已登记目标只在自身页面作用域内装配。登记范围不提供个人授权。 */
+export function readVuePageTargetScope(target: string): PageScope | undefined {
+  return findRegisteredVueTarget(target)?.scope
+}
+
 /** 识别路由可到达的旧地址变体，只有保留的原值与原应用身份精确一致才接纳。 */
 export function matchesLegacyVueTarget(input: Readonly<{target: unknown; projectId: unknown; nodeId: unknown; scenarioId: unknown}>): boolean | undefined {
-  if (typeof input.target !== 'string') return undefined
-  const target = input.target.trim()
-  if (target.startsWith('//')) return undefined
-  const path = normalizeNavRuntimePath(target.replace(/^vue:/, '').replace(/^\/+/, '/').split(/[?#]/, 1)[0] ?? '')
-  const page = legacyPagesByPath.get(path.toLowerCase())
-  if (!page) return undefined
+  const page = typeof input.target === 'string' ? findRegisteredVueTarget(input.target) : undefined
+  if (!page?.legacyProjectId) return undefined
   return input.target === `vue:${page.path}` && input.projectId === page.legacyProjectId
     && input.nodeId === page.navigationId && input.scenarioId === page.dataSpaceId
 }

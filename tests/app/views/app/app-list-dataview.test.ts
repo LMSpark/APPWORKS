@@ -37,7 +37,8 @@ vi.mock('@spark-appworks/spark-project-model', async importOriginal => ({
     dispose() { this.destroyed = true; state.disposed++ }
   },
 }))
-vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', () => ({
+vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', async importOriginal => ({
+  ...await importOriginal<typeof import('@/platform-adapters/application-access/lowcode-application-catalog')>(),
   loadLowcodeApplicationCatalog: state.applicationCatalogLoad,
 }))
 vi.mock('@/platform-adapters/data-space/catalog-dataview', () => ({

@@ -28,28 +28,8 @@
             "metadata": {
               "$ref": "../../metadata.ts.json#/$defs/LowcodeDataSpaceMetadata"
             },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "method.getGeneration.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.getGeneration.return": {
-          "type": "number"
-        },
-        "method.getDefinition.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.getDefinition.return": {
-          "anyOf": [
-            {
-              "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+            "viewMetadata": {
+              "$ref": "../view-metadata.ts.json#/$defs/LowcodeDataSpaceViewMetadata"
             },
             "relationMetadata": {
               "$ref": "../relation-metadata.ts.json#/$defs/LowcodeDataSpaceRelationMetadata"
@@ -81,7 +61,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-07T08:54:06.647Z",
   "models": {
     "DesignSessionCommandGateBindingInput": {
       "name": "DesignSessionCommandGateBindingInput",

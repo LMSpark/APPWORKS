@@ -93,7 +93,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-03T07:55:12.000Z",
+  "generatedAt": "2026-12-03T06:31:57.570Z",
   "models": {
     "TableAndViewRelationExpressionOptions": {
       "name": "TableAndViewRelationExpressionOptions",

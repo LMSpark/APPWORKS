@@ -21,7 +21,7 @@
       "title": "DesignSessionCommandGateSource",
       "properties": {
         "metadataDataSet": {
-          "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
         },
         "targetId": {
           "type": "string"
@@ -156,7 +156,7 @@
         "method.readFunctionDefinition.return": {
           "anyOf": [
             {
-              "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+              "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
             },
             {
               "$ref": "../../../../../packages/spark-project-model/src/scenario/scenario-view-config.ts.json#/$defs/ScenarioViewConfig"
@@ -471,7 +471,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-07T08:42:45.969Z",
   "models": {
     "DesignSessionCommandGateSource": {
       "name": "DesignSessionCommandGateSource",

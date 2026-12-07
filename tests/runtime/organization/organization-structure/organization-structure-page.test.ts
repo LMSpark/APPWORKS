@@ -30,6 +30,9 @@ vi.mock('@/platform-adapters/project/project-gateways', () => ({
     writeText: async () => {throw new Error('机构页不写场景文件')},
   }}),
 }))
+vi.mock('@/platform-adapters/resources/repository/scenarios/resource', () => ({
+  readRepositoryScenarioText: async () => (await import('../../../../config/pages/organization/organization-structure/pagedata.json?raw')).default,
+}))
 
 const {default: OrganizationPage} = await import('@/views/features/organization/organization-structure/ui/organization-structure-page.vue')
 const wrappers: VueWrapper[] = []

@@ -2,15 +2,15 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schemaVersion": 3,
   "module": {
-    "name": "app:services/application-entry/application-navigation-guard",
-    "sourcePath": "src/services/application-entry/application-navigation-guard.ts",
-    "sourceFile": "src/services/application-entry/application-navigation-guard.ts",
+    "name": "app:services/project/navigation/project-navigation-guard",
+    "sourcePath": "src/services/project/navigation/project-navigation-guard.ts",
+    "sourceFile": "src/services/project/navigation/project-navigation-guard.ts",
     "packageName": "app",
-    "modulePath": "services/application-entry/application-navigation-guard",
-    "jsdoc": "@module app:services/application-entry/application-navigation-guard\n职责：在应用入口核对会话、目标和历史提交，并安排原路由或应用目录的恢复。",
-    "jsdocSource": "leading-jsdoc",
+    "modulePath": "services/project/navigation/project-navigation-guard",
+    "jsdoc": "app 的 services/project/navigation/project-navigation-guard 模块。\n导出 DtsTypeDeclarationModel symbol: ProjectNavigationGuard（共 1 个 symbol）。",
+    "jsdocSource": "inferred",
     "symbols": [
-      "ApplicationNavigationGuard"
+      "ProjectNavigationGuard"
     ]
   },
   "$defs": {
@@ -79,10 +79,10 @@
       ],
       "additionalProperties": false
     },
-    "ApplicationNavigationGuardOptions": {
+    "ProjectNavigationGuardOptions": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
-      "title": "ApplicationNavigationGuardOptions",
+      "title": "ProjectNavigationGuardOptions",
       "properties": {
         "router": {
           "$ref": "#/$defs/NavigationRouter"
@@ -124,7 +124,7 @@
           "type": "object",
           "properties": {
             "navigation": {
-              "$ref": "../../../packages/spark-app/src/navigation/runtime-navigation.ts.json#/$defs/RuntimeNavigation"
+              "$ref": "../../../../packages/spark-app/src/navigation/runtime-navigation.ts.json#/$defs/RuntimeNavigation"
             }
           },
           "additionalProperties": false
@@ -143,16 +143,64 @@
         "method.reportRecovery.return": true
       }
     },
-    "ApplicationNavigationGuard": {
+    "BusinessHomeOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "BusinessHomeOptions",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string"
+            },
+            "mode": {
+              "const": "push"
+            },
+            "assertSourceCurrent": {
+              "type": "object",
+              "title": "() => void"
+            }
+          },
+          "required": [
+            "projectId",
+            "mode",
+            "assertSourceCurrent"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "projectId": {
+              "type": "string"
+            },
+            "mode": {
+              "const": "replace"
+            },
+            "verifyConfiguredDefault": {
+              "type": "object",
+              "title": "VerifyConfiguredDefault"
+            }
+          },
+          "required": [
+            "projectId",
+            "mode",
+            "verifyConfiguredDefault"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ProjectNavigationGuard": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
-      "title": "ApplicationNavigationGuard",
+      "title": "ProjectNavigationGuard",
       "$defs": {
         "constructor.params": {
           "type": "object",
           "properties": {
             "options": {
-              "$ref": "#/$defs/ApplicationNavigationGuardOptions"
+              "$ref": "#/$defs/ProjectNavigationGuardOptions"
             }
           },
           "additionalProperties": false
@@ -185,58 +233,7 @@
           "type": "object",
           "properties": {
             "options": {
-              "allOf": [
-                {
-                  "type": "object",
-                  "properties": {
-                    "projectId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "projectId"
-                  ],
-                  "additionalProperties": false
-                },
-                {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "mode": {
-                          "const": "push"
-                        },
-                        "assertSourceCurrent": {
-                          "type": "object",
-                          "title": "() => void"
-                        }
-                      },
-                      "required": [
-                        "mode",
-                        "assertSourceCurrent"
-                      ],
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "mode": {
-                          "const": "replace"
-                        },
-                        "verifyConfiguredDefault": {
-                          "type": "object",
-                          "title": "VerifyConfiguredDefault"
-                        }
-                      },
-                      "required": [
-                        "mode",
-                        "verifyConfiguredDefault"
-                      ],
-                      "additionalProperties": false
-                    }
-                  ]
-                }
-              ]
+              "$ref": "#/$defs/BusinessHomeOptions"
             }
           },
           "additionalProperties": false
@@ -280,7 +277,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T17:45:18.984Z",
+  "generatedAt": "2026-12-07T11:45:41.739Z",
   "models": {
     "NavigationRouter": {
       "name": "NavigationRouter",
@@ -365,8 +362,8 @@
         }
       }
     },
-    "ApplicationNavigationGuardOptions": {
-      "name": "ApplicationNavigationGuardOptions",
+    "ProjectNavigationGuardOptions": {
+      "name": "ProjectNavigationGuardOptions",
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
@@ -465,20 +462,49 @@
         "members": {}
       }
     },
-    "ApplicationNavigationGuard": {
-      "name": "ApplicationNavigationGuard",
+    "BusinessHomeOptions": {
+      "name": "BusinessHomeOptions",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    projectId: string;\n} & ({\n    mode: 'push';\n    assertSourceCurrent: () => void;\n} | {\n    mode: 'replace';\n    verifyConfiguredDefault: VerifyConfiguredDefault;\n})>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    projectId: string;\n} & ({\n    mode: 'push';\n    assertSourceCurrent: () => void;\n} | {\n    mode: 'replace';\n    verifyConfiguredDefault: VerifyConfiguredDefault;\n})>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "projectId",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "mode",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "ProjectNavigationGuard": {
+      "name": "ProjectNavigationGuard",
       "jsdoc": "",
       "declarationKind": "class",
       "classDecl": {
         "constructorMeta": {
-          "signatureText": "constructor(options: ApplicationNavigationGuardOptions)",
+          "signatureText": "constructor(options: ProjectNavigationGuardOptions)",
           "parameters": [
             {
               "name": "options",
               "type": {
                 "type": "reference",
-                "name": "ApplicationNavigationGuardOptions",
-                "sourcePath": "src/services/application-entry/application-navigation-guard.ts"
+                "name": "ProjectNavigationGuardOptions",
+                "sourcePath": "src/services/project/navigation/project-navigation-guard.ts"
               }
             }
           ]
@@ -552,31 +578,8 @@
                   "name": "options",
                   "type": {
                     "type": "reference",
-                    "name": "Readonly",
-                    "typeArguments": [
-                      {
-                        "type": "intersection",
-                        "types": [
-                          {
-                            "type": "unknown",
-                            "name": "{\n        projectId: string;\n    }"
-                          },
-                          {
-                            "type": "union",
-                            "types": [
-                              {
-                                "type": "unknown",
-                                "name": "{\n        mode: 'push';\n        assertSourceCurrent: () => void;\n    }"
-                              },
-                              {
-                                "type": "unknown",
-                                "name": "{\n        mode: 'replace';\n        verifyConfiguredDefault: VerifyConfiguredDefault;\n    }"
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
+                    "name": "BusinessHomeOptions",
+                    "sourcePath": "src/services/project/navigation/project-navigation-guard.ts"
                   }
                 }
               ],

@@ -6,7 +6,7 @@
 -->
 <template>
   <RendererDialog :model-value="true" :title="record.created ? '新增应用系统' : '编辑应用系统'" width="min(980px, 94vw)"
-    :append-to-body="true" :close-disabled="busy || pendingSave || Boolean(choosing)" @update:model-value="cancel">
+    :append-to-body="true" :close-disabled="busy || pendingSave" @update:model-value="cancel">
     <p v-if="message" role="alert">{{ message }}</p>
     <RendererForm v-if="!portalSubmitted" :data-view-key="mainKey" :context-row-id="record.appId" :children="children" :auto-columns="false"
       :show-data-view-meta="false" :grid-gap="16" :form-props="{labelPosition: 'top'}" />
@@ -15,8 +15,7 @@
       <RendererButton v-if="!portalSubmitted || portalRecovery" :label="saveLabel" button-type="primary" :disabled="busy" @click="submit" />
     </template>
   </RendererDialog>
-  <ApplicationReferenceDialog v-if="choosing" :key="choosing" :kind="choosing" :pending="selecting" :issue="selectionIssue"
-    @close="choosing = null" @choose="chooseReference" />
+  <ApplicationDatabaseDialog v-if="choosing" @close="choosing = false" @choose="chooseDatabase" />
 </template>
 
 <script setup lang="ts">
@@ -32,9 +31,10 @@ const pageService = consumeRequiredPageService(sparkConsume, 'application-manage
 const props = defineProps<{record: ApplicationManagerRecord; portal: EnterpriseDefaultApplication | null}>()
 const emit = defineEmits<{close: []; saved: []}>()
 const mainKey = buildDataViewKey('Base_AppSystemList', 'form', APPLICATION_MANAGER_SCENARIO)
+const ownerKey = buildDataViewKey('Base_MainBody_RoleUser', 'default', APPLICATION_MANAGER_SCENARIO)
 const statusKey = buildDataViewKey('应用系统状态', 'default', APPLICATION_MANAGER_SCENARIO)
-const busy = ref(false), message = ref(''), revision = ref(0)
-const choosing = ref<'database' | 'owner' | null>(null), selecting = ref(false), selectionIssue = ref('')
+const userKey = buildDataViewKey('Base_UserInfo', 'default', PERSON_SCENARIO)
+const busy = ref(false), choosing = ref(false), message = ref(''), revision = ref(0)
 const pendingSave = computed(() => { void revision.value; return props.record.hasUnconfirmedSave })
 const addressReadback = computed(() => { void revision.value; return props.record.needsAddressReadback })
 const ownerReadback = computed(() => { void revision.value; return props.record.needsOwnerReadback })
@@ -68,10 +68,8 @@ const children = computed<SparkNode[]>(() => {
   const nodes: SparkNode[] = [
     text('AppName', '应用系统名称', {maxlength: 100}),
     text('AppDesc', '应用系统简称', {maxlength: 100}),
-    {type: 'r-text', props: {label: '负责人', modelValue: props.record.ownerSummary, readonly: true, colSpan: 8,
-      emptyText: '未读取到负责人姓名'}},
-    {type: 'r-button', props: {label: '选择负责人', disabled: busy.value || !props.record.canChooseOwner, colSpan: 4,
-      onClick: () => openReference('owner')}},
+    {type: 'r-user-picker', props: {field: 'UserIdField', label: '负责人', dataViewKey: ownerKey, placeholder: '请选择负责人',
+      optionDataViewKey: userKey, optionLabelField: 'UserName', optionValueField: 'rowid', multiple: false, colSpan: HALF}},
     text('WebUrl', '站点运行地址', {maxlength: 512, placeholder: '例如 /products/example/'}),
     {type: 'r-select', props: {field: 'AppType', label: '应用系统状态', placeholder: '请选择状态', optionDataViewKey: statusKey,
       optionValueField: 'val', optionLabelField: 'txt', colSpan: HALF}},
@@ -96,23 +94,12 @@ const children = computed<SparkNode[]>(() => {
 
 const failure = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
 
-function openReference(kind: 'database' | 'owner'): void {
-  selectionIssue.value = ''
-  choosing.value = kind
-}
-
-async function chooseReference(row: Readonly<DataRow>): Promise<void> {
-  const kind = choosing.value
-  if (!kind || selecting.value || busy.value) return
-  selecting.value = true
-  selectionIssue.value = ''
+async function chooseDatabase(row: Readonly<DataRow>): Promise<void> {
   try {
-    if (kind === 'owner') await props.record.chooseOwner(row)
-    else await props.record.chooseDatabase(row)
-    choosing.value = null
+    await props.record.chooseDatabase(row)
+    choosing.value = false
     revision.value++
-  } catch (cause) { selectionIssue.value = failure(cause) }
-  finally { selecting.value = false }
+  } catch (cause) { message.value = failure(cause) }
 }
 
 function cancel(): void {

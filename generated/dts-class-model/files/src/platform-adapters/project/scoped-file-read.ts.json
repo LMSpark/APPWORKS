@@ -38,7 +38,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-05T22:42:31.961Z",
+  "generatedAt": "2026-12-03T22:55:30.045Z",
   "models": {
     "ScopedRuntimeFileReadOptions": {
       "name": "ScopedRuntimeFileReadOptions",

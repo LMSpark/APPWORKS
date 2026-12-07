@@ -23,7 +23,10 @@
           "type": "string"
         },
         "metadataDataSet": {
-          "$ref": "../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+          "$ref": "../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+        },
+        "state": {
+          "$ref": "design-session-state.ts.json#/$defs/DesignSessionState"
         }
       },
       "additionalProperties": false,
@@ -104,7 +107,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-07T08:54:06.629Z",
   "models": {
     "DesignSessionApiInfoHost": {
       "name": "DesignSessionApiInfoHost",

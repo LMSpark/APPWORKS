@@ -46,6 +46,56 @@ function catalogFixture() {
   return {ds, http}
 }
 
+it.each(['删除', '编辑'] as const)('offers original receipt verification after a lost response (%s)', async action => {
+  const catalog = catalogFixture(), design = buildFlowDesignScenario()
+  const view = catalog.ds.getView('WFM_FLOW_MODLE')!
+  const load = vi.mocked(loadLowcodeRuntimeScenario)
+  load.mockImplementation(async args => args.scenarioId === catalogId ? catalog.ds : design.ds)
+  const router = createRouter({history: createMemoryHistory(), routes: [{path, component: FlowModelList,
+    meta: {nodeId: catalogId, blueprintScenarioId: catalogId, systemPageIdentityState: 'resolved'}}]})
+  await router.push(path)
+  const page = new SystemPageIdentityPool().get(router.currentRoute.value, {scope: 'application', projectId: 'APP',
+    nodeId: catalogId, pageId: catalogId, path, title: '流程模型', explicitQuery: {}, component: FlowModelList})
+  const wrapper = mount(withTestPageService(page.view, router), {attachTo: document.body,
+    global: {plugins: [router, ElementPlus, Spark.createPlugin()]}})
+  const body = new DOMWrapper(document.body)
+  const button = (label: string) => body.findAll('button').find(item => item.text().trim() === label)
+  try {
+    await vi.waitFor(() => expect(button(action)).toBeDefined())
+    catalog.http.failAfterWrite = true
+    await button(action)!.trigger('click')
+    if (action === '删除') {
+      const confirm = () => body.find('.el-message-box__btns .el-button--primary')
+      await vi.waitFor(() => expect(confirm().exists()).toBe(true))
+      await confirm().trigger('click')
+    } else {
+      await vi.waitFor(() => expect(button('保存')).toBeDefined())
+      view.updateEditingValue('FM-1', 'TITLE', '本次编辑内容')
+      await button('保存')!.trigger('click')
+    }
+    await vi.waitFor(() => expect(body.text()).toContain('回执中断'))
+    expect(view.hasUnconfirmedSave).toBe(true)
+    expect(button('核验原保存结果')).toBeDefined()
+    expect(button('刷新')?.attributes('disabled')).toBeDefined()
+
+    const batchId = catalog.ds.saveJournal.batchId
+    const readCount = catalog.http.reads.length
+    await button('核验原保存结果')!.trigger('click')
+    await vi.waitFor(() => expect(body.text()).toContain('仍缺少原请求终态'))
+    expect(catalog.ds.saveJournal).toMatchObject({batchId, completed: false})
+    expect(view.hasUnconfirmedSave).toBe(true)
+    expect(page.isDirty).toBe(true)
+    expect(catalog.http.saves).toHaveLength(1)
+    if (action === '删除') expect(catalog.http.records['WFM_FLOW_MODLE']).toEqual([])
+    else expect(catalog.http.records['WFM_FLOW_MODLE']).toMatchObject([{rowid: 'FM-1', TITLE: '本次编辑内容'}])
+    expect(catalog.http.reads.slice(readCount).filter(read => read.table === 'WFM_FLOW_MODLE')).toEqual([
+      expect.objectContaining({data: expect.objectContaining({Table: [expect.objectContaining({
+        Filter: {Type: 'cond', Field: 'rowid', Operator: 'in', Value: null, ValueFun: {Type: 'GetConstValue', Value: ['FM-1']}},
+      })]})}),
+    ])
+  } finally {wrapper.unmount(); load.mockReset()}
+})
+
 it('lets the original flow save complete while creator names are unavailable and refreshes names on recovery', async () => {
   const catalog = catalogFixture(), design = buildFlowDesignScenario()
   const record = catalog.http.records['WFM_FLOW_MODLE']?.[0]

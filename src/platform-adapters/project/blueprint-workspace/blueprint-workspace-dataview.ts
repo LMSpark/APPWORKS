@@ -11,35 +11,29 @@ import {buildDataViewKey, DataViewFilter, RequestState, type DataRow, type DataS
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
 import type {ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
 import type {PageRuntime, ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData, ProjectWorkspace} from '@spark-appworks/spark-project-model'
-import {BlueprintOwnerLeaseIssuer, type AcquireBlueprintOwnerLeaseInput, type BlueprintOwnerLease, type ResumeBlueprintOwnerLeaseInput} from '@/platform-adapters/project/blueprint-owner-lease'
-import type {BlueprintDataSpaceImpact} from '@/platform-adapters/project/blueprint-data-space-impact'
-import {diffBlueprintNodeForm, readBlueprintNodeForm, type BlueprintNodeDataBatchItem, type BlueprintNodeFormData} from '@/platform-adapters/project/blueprint-node-form'
-import type {BlueprintChildNodeCreate, BlueprintChildNodeCreateAtParent} from '@/platform-adapters/project/blueprint-child-node'
-import type {BlueprintModuleCreateCandidate} from '@/platform-adapters/project/blueprint-module-candidate'
-import type {BlueprintLeafMoveBatchOptions} from '@/platform-adapters/project/blueprint-leaf-move'
-import {newBlueprintBindingId, verifyBlueprintBindingCandidates} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
-import type {BlueprintWorkspaceHost} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-host'
-import {BlueprintUnconfirmedLedger} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger'
-import {BLUEPRINT_WORKSPACE_MAX_ROWS, BLUEPRINT_WORKSPACE_MODEL_NAME, BLUEPRINT_WORKSPACE_VIEW_NAME} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-shared'
-import {discardRejectedBlueprintSave} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-receipt'
-import {BlueprintWorkspaceTreeLoader} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-tree-loader'
-import {BlueprintWorkspaceLeafCommands, type BlueprintLeafDeleteCommand} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-leaf-commands'
-import {BlueprintWorkspaceModuleCreation} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-module-creation'
-import {BlueprintWorkspaceChildNodes} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-nodes'
-import {BlueprintWorkspaceChildBatch} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch'
-import {BlueprintWorkspaceSave, type SelectedNodeSaveProgress} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-save'
-export type {BlueprintDataSpaceImpact} from '@/platform-adapters/project/blueprint-data-space-impact'
-export type {BlueprintNodeDataBatchItem, BlueprintNodeFormData} from '@/platform-adapters/project/blueprint-node-form'
-export type {BlueprintChildNodeCreate, BlueprintChildNodeCreateAtParent} from '@/platform-adapters/project/blueprint-child-node'
-export type {BlueprintModuleCreateCandidate} from '@/platform-adapters/project/blueprint-module-candidate'
-export type {BlueprintLeafMoveBatchCommand, BlueprintLeafMoveBatchOptions} from '@/platform-adapters/project/blueprint-leaf-move'
-export const BLUEPRINT_WORKSPACE_FIELD_NAMES = Object.freeze([
-  'rowid', 'SysId', 'prowid', 'FunOrderValue', 'name', 'funCode', 'FunName', 'memo', 'htmlDesc', 'conid', 'conType', 'NavigationUrl', 'VersionId',
-  'DifficultyFactor', 'Manhour', 'Number', 'Sum', 'Total', 'personCharge', 'status', 'IsShowAtNav', 'NavigationType',
-  'NavigationImageWxz', 'MobileUrl', 'IsShowChildItem', 'BeginGroup', 'NavigationShowType', 'ChildItemLocation',
-  'HorizontalAlignment',
-] as const)
-
+import {BlueprintOwnerLeaseIssuer, type AcquireBlueprintOwnerLeaseInput, type BlueprintOwnerLease, type ResumeBlueprintOwnerLeaseInput} from './blueprint-owner-lease'
+import type {BlueprintDataSpaceImpact} from './blueprint-data-space-impact'
+import {BLUEPRINT_NODE_FIELDS, projectBlueprintNodeRows} from '../blueprint-node-read'
+import {diffBlueprintNodeForm, readBlueprintNodeForm, type BlueprintNodeDataBatchItem, type BlueprintNodeFormData} from './blueprint-node-form'
+import type {BlueprintChildNodeCreate, BlueprintChildNodeCreateAtParent} from './blueprint-child-node'
+import type {BlueprintModuleCreateCandidate} from './blueprint-module-candidate'
+import type {BlueprintLeafMoveBatchOptions} from './blueprint-leaf-move'
+import {newBlueprintBindingId, verifyBlueprintBindingCandidates} from './blueprint-binding-catalog'
+import type {BlueprintWorkspaceHost} from './blueprint-workspace-host'
+import {BlueprintUnconfirmedLedger} from './blueprint-workspace-ledger'
+import {BLUEPRINT_WORKSPACE_MAX_ROWS, BLUEPRINT_WORKSPACE_MODEL_NAME, BLUEPRINT_WORKSPACE_VIEW_NAME} from './blueprint-workspace-shared'
+import {discardRejectedBlueprintSave} from './blueprint-workspace-receipt'
+import {BlueprintWorkspaceTreeLoader} from './blueprint-workspace-tree-loader'
+import {BlueprintWorkspaceLeafCommands, type BlueprintLeafDeleteCommand} from './blueprint-workspace-leaf-commands'
+import {BlueprintWorkspaceModuleCreation} from './blueprint-workspace-module-creation'
+import {BlueprintWorkspaceChildNodes} from './blueprint-workspace-child-nodes'
+import {BlueprintWorkspaceChildBatch} from './blueprint-workspace-child-batch'
+import {BlueprintWorkspaceSave, type SelectedNodeSaveProgress} from './blueprint-workspace-save'
+export type {BlueprintDataSpaceImpact} from './blueprint-data-space-impact'
+export type {BlueprintNodeDataBatchItem, BlueprintNodeFormData} from './blueprint-node-form'
+export type {BlueprintChildNodeCreate, BlueprintChildNodeCreateAtParent} from './blueprint-child-node'
+export type {BlueprintModuleCreateCandidate} from './blueprint-module-candidate'
+export type {BlueprintLeafMoveBatchCommand, BlueprintLeafMoveBatchOptions} from './blueprint-leaf-move'
 const MODEL_NAME = BLUEPRINT_WORKSPACE_MODEL_NAME
 const VIEW_NAME = BLUEPRINT_WORKSPACE_VIEW_NAME
 
@@ -77,6 +71,10 @@ export class BlueprintWorkspaceDataView {
   /** 捕获一次文件操作的代次。代次变化后原操作失败。 */
   static captureOwnerLeaseOperation(lease: BlueprintOwnerLease): () => void {
     return BlueprintWorkspaceDataView.#ownerLeases.captureOperation(lease)
+  }
+  /** 页面文件绑定使用的当前性核验，跟随租约持有者而不是绑定时的工作区实例。 */
+  static ownerLeasePageFileScope(lease: BlueprintOwnerLease) {
+    return BlueprintWorkspaceDataView.#ownerLeases.pageFileScope(lease)
   }
   readonly view: DataView
   #projectId: string

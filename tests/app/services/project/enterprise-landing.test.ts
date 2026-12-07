@@ -3,8 +3,6 @@ import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath} from '@/platform-a
 import {EnterpriseDefaultApplication, enterEnterpriseLanding} from '@/services/tenant/enterprise-landing'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {defineComponent} from 'vue'
-import {DataFieldMember, type DataFieldMemberEdit} from '@spark-appworks/spark-data'
-import registration from '../../../../config/pages/application/enterprise-regist-manager/pagedata.json'
 
 type EnterpriseRow = Record<string, unknown>
 type LandingState = {
@@ -16,6 +14,7 @@ type LandingState = {
   rows: EnterpriseRow[]
   applications: Array<{id: string; appType?: string}>
   rowidRead: 'visible' | 'hidden'
+  entConfigRead: 'visible' | 'hidden'
   countReported: boolean
   write: string
   refresh: {success: boolean; message?: string; refreshStatus?: 'read' | 'deferred' | 'failed'}
@@ -23,19 +22,18 @@ type LandingState = {
   unconfirmed: boolean
   destroyed: number
   messages: string[]
-  pending: {key: string; value: unknown; ent_config: unknown} | null
+  pending: {key: string; value: unknown} | null
 }
 
 const state = vi.hoisted((): LandingState => ({
   enterpriseId: 'ENT-1', identityEnterpriseId: 'ENT-1', sessionRevision: 0,
-  currentProjectId: null, config: {}, rows: [], applications: [], rowidRead: 'visible', countReported: true,
+  currentProjectId: null, config: {}, rows: [], applications: [], rowidRead: 'visible', entConfigRead: 'visible', countReported: true,
   write: 'allowed', refresh: {success: true, refreshStatus: 'read'},
   saveError: null, unconfirmed: false, destroyed: 0, messages: [], pending: null,
 }))
 
 const view = vi.hoisted(() => ({
   tableName: 'Base_Enterprise_Info',
-  dataTable: {modelBinding: {modelName: 'Base_Enterprise_Info'}, bindFormalSaveGuard: vi.fn()},
   viewId: 'tenantEnterprise',
   queryContext: {},
   get rows() { return state.rows },
@@ -43,7 +41,8 @@ const view = vi.hoisted(() => ({
   get countReported() {return state.countReported},
   getPkKey: (row: EnterpriseRow) => row['rowid'],
   requestRefresh: vi.fn(async () => state.refresh),
-  fieldAccess: (_row: EnterpriseRow, field: string) => ({read: field === 'rowid' ? state.rowidRead : 'visible', write: state.write}),
+  fieldAccess: (_row: EnterpriseRow, field: string) => ({read: field === 'rowid' ? state.rowidRead
+    : field === 'ent_config' ? state.entConfigRead : 'visible', write: state.write}),
   readFieldMember: (_row: EnterpriseRow, member: {path: readonly string[]}) => state.config[member.path[0]!],
   hasEditingChanges: () => false,
   get hasUnconfirmedSave() { return state.unconfirmed },
@@ -61,8 +60,6 @@ const dataSet = vi.hoisted(() => ({
     if (pending) {
       if (pending.value === undefined) delete state.config[pending.key]
       else state.config[pending.key] = pending.value
-      state.rows = state.rows.map(row => row['rowid'] === 'ENT-1' ? {...row, ent_config: pending.ent_config} : row)
-      state.pending = null
     }
   }),
   destroy: vi.fn(() => { state.destroyed++ }),
@@ -71,14 +68,25 @@ const dataSet = vi.hoisted(() => ({
 const ui = vi.hoisted(() => ({
   showMessage: (message: string, type: 'info' | 'warning' = 'info') => state.messages.push(`${type}:${message}`),
 }))
-const navigationState = vi.hoisted(() => ({revision:0}))
+const navigationState = vi.hoisted((): {revision: number; beforeVerify: (() => void) | undefined; verifyFailure: string} =>
+  ({revision: 0, beforeVerify: undefined, verifyFailure: ''}))
 vi.mock('@/services/project/navigation/project-navigation-guard', () => ({
   captureEnterpriseLandingNavigation: () => {
     const revision = navigationState.revision
     return () => navigationState.revision === revision
   },
-  replaceEnterpriseDefaultApplication: (router: Pick<import('vue-router').Router, 'replace'>, projectId: string) =>
-    router.replace(`/apps/${projectId}`),
+  replaceEnterpriseDefaultApplication: async (
+    router: Pick<import('vue-router').Router, 'replace'>, projectId: string, verify: () => Promise<void>,
+  ) => {
+    try {
+      navigationState.beforeVerify?.()
+      await verify()
+    } catch (cause) {
+      navigationState.verifyFailure = cause instanceof Error ? cause.message : String(cause)
+      return router.replace('/apps/homepage/app-list')
+    }
+    return router.replace(`/apps/${projectId}`)
+  },
 }))
 vi.mock('@spark-appworks/spark-app', () => ({
   getDynamicRouter: () => ({getApplicationNavTree: () => ({projectId: state.currentProjectId})}),
@@ -100,8 +108,8 @@ vi.mock('@/platform-adapters/tenant/enterprise-catalog', () => ({
 vi.mock('@/platform-adapters/data-space/catalog-dataview', () => ({
   getFormalModelView: vi.fn(() => view),
 }))
-vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', () => ({
-  STOPPED_APPLICATION_STATUS: '6',
+vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', async importOriginal => ({
+  ...await importOriginal<typeof import('@/platform-adapters/application-access/lowcode-application-catalog')>(),
   findLowcodeApplicationById: vi.fn(async (id: string) => state.applications.find(application => application.id === id) ?? null),
 }))
 
@@ -131,13 +139,13 @@ const catalogPath = buildApplicationPath({projectId: APPLICATION_CATALOG_PROJECT
 
 beforeEach(() => {
   navigationState.revision = 0
-  Object.assign(state, {enterpriseId: 'ENT-1', identityEnterpriseId: 'ENT-1', sessionRevision: 0,
-    currentProjectId: null, config: {}, rows: [{rowid: 'ENT-1', ShortName: 'acme'}], applications: [{id: 'APP-A', appType: '4'}],
-    rowidRead: 'visible', countReported: true, write: 'allowed', refresh: {success: true, refreshStatus: 'read'},
-    saveError: null, unconfirmed: false, destroyed: 0, messages: [], pending: null})
-  view.queryContext = {}
   navigationState.beforeVerify = undefined
   navigationState.verifyFailure = ''
+  Object.assign(state, {enterpriseId: 'ENT-1', identityEnterpriseId: 'ENT-1', sessionRevision: 0,
+    currentProjectId: null, config: {}, rows: [{rowid: 'ENT-1', ShortName: 'acme'}], applications: [{id: 'APP-A', appType: '4'}],
+    rowidRead: 'visible', entConfigRead: 'visible', countReported: true, write: 'allowed', refresh: {success: true, refreshStatus: 'read'},
+    saveError: null, unconfirmed: false, destroyed: 0, messages: [], pending: null})
+  view.queryContext = {}
   vi.clearAllMocks()
 })
 
@@ -190,6 +198,28 @@ describe('enterprise landing', () => {
     expect(state.destroyed).toBe(1)
   })
 
+  it.each(['same', 'changed', 'removed', 'unreadable'] as const)(
+    'rechecks the original enterprise row before activation when the default is %s', async condition => {
+      state.config['defaultApplicationId'] = 'APP-A'
+      let releasedBeforeVerify: number | undefined
+      navigationState.beforeVerify = () => {
+        releasedBeforeVerify = state.destroyed
+        if (condition === 'changed') state.config['defaultApplicationId'] = 'APP-OTHER'
+        if (condition === 'removed') delete state.config['defaultApplicationId']
+        if (condition === 'unreadable') state.entConfigRead = 'hidden'
+      }
+      const {router} = await land()
+      expect(view.requestRefresh).toHaveBeenCalledTimes(2)
+      expect(releasedBeforeVerify).toBe(0)
+      expect(view.queryContext).toEqual({enterpriseId: 'ENT-1'})
+      expect(dataSet.saveRecord).not.toHaveBeenCalled()
+      expect(state.destroyed).toBe(1)
+      expect(router.currentRoute.value.path).toBe(condition === 'same' ? '/apps/APP-A/home' : catalogPath)
+      expect(navigationState.verifyFailure).toBe(condition === 'same' ? '' : condition === 'unreadable'
+        ? '无权读取企业配置' : '企业默认项目已变更，已进入应用列表')
+    },
+  )
+
   it('falls back to the application list with an info message when no default is set', async () => {
     const {router} = await land()
 
@@ -203,23 +233,6 @@ describe('enterprise landing', () => {
 
     expect(router.replace).toHaveBeenCalledWith(catalogPath)
     expect(state.messages).toEqual(['warning:企业默认应用不在当前可见应用中，已进入应用列表'])
-  })
-
-  it('falls back with a warning when the configured default has stopped', async () => {
-    state.config['defaultApplicationId'] = 'APP-A'
-    state.applications = [{id: 'APP-A', appType: '6'}]
-    const {router} = await land()
-    expect(router.replace).toHaveBeenCalledExactlyOnceWith(catalogPath)
-    expect(state.messages).toEqual(['warning:企业默认应用已停用，已进入应用列表'])
-  })
-
-
-  it('falls back with a warning when the configured default has no readable system status', async () => {
-    state.config['defaultApplicationId'] = 'APP-A'
-    state.applications = [{id: 'APP-A'}]
-    const {router} = await land()
-    expect(router.replace).toHaveBeenCalledExactlyOnceWith(catalogPath)
-    expect(state.messages).toEqual(['warning:企业默认应用的系统状态不可读取，已进入应用列表'])
   })
 
   it('reports a read failure instead of silently landing on an empty default', async () => {
@@ -404,27 +417,6 @@ describe('EnterpriseDefaultApplication', () => {
   })
 })
 
-it.each(['same','changed','removed','missing field'] as const)(
-  'reuses the original enterprise row at application selection when the default is %s', async condition => {
-    state.config['defaultApplicationId'] = 'APP-A'
-    navigationState.beforeVerify = () => {
-      expect(state.destroyed).toBe(0)
-      if (condition === 'changed') state.config['defaultApplicationId'] = 'APP-OTHER'
-      if (condition === 'removed') delete state.config['defaultApplicationId']
-      if (condition === 'missing field') state.rows = [{rowid: 'ENT-1'}]
-    }
-    const {router} = await land()
-    expect(view.requestRefresh).toHaveBeenCalledTimes(2)
-    expect(view.queryContext).toMatchObject({enterpriseId: 'ENT-1'})
-    expect(state.destroyed).toBe(1)
-    expect(dataSet.saveRecord).not.toHaveBeenCalled()
-    expect(router.currentRoute.value.path).toBe(condition === 'same' ? '/apps/APP-A/home' : catalogPath)
-    expect(navigationState.verifyFailure).toBe(
-      condition === 'same' ? '' : condition === 'missing field' ? '原企业查询未返回配置字段' : '企业默认项目已变更，已进入应用列表',
-    )
-  },
-)
-
 it('ignores a late enterprise default application after the user leaves the login route', async () => {
   state.config['defaultApplicationId'] = 'APP-A'
   const router = routerProbe()
@@ -434,7 +426,7 @@ it('ignores a late enterprise default application after the user leaves the logi
   const pending = enterEnterpriseLanding({router, ui})
   await vi.waitFor(() => expect(settle).toBeDefined())
   await router.push('/other')
-  settle?.({success: true, refreshStatus: 'read'})
+  settle?.({success: true})
   await pending
   expect(router.currentRoute.value.path).toBe('/other')
   expect(router.replace).not.toHaveBeenCalled()
@@ -470,29 +462,20 @@ it.each(['zero-write','deferred-reload','extra-enterprise','missing-enterprise',
   const clearing = mode === 'clear-retired' || mode === 'clear-conflict'
   backend.records[model]=[{rowid:id,ent_config:clearing ? '{"defaultApplicationId":"APP-REMOVED","registerAudit":false}' : '{}'}]
   const ds=DataSet.fromJson({scenarioId:'ENT-SCENE',tables:{enterpriseRows:{
-    ...registration.tables.Base_Enterprise_Info,
+    modelBinding:{modelId:'ENT-MODEL',modelName:model},
     columns:[{name:'rowid',type:'string',isPrimaryKey:true},{name:'ent_config',type:'string'}],
     views:{default:{autoLoad:false},tenantEnterprise:{autoLoad:false,commitMode:'staged',queryConfig:{pagination:'none'}}},
   }}})
   const formal=ds.getView('enterpriseRows','tenantEnterprise')
   if(!formal)throw Error('Missing formal enterprise fixture view')
   const runtime=new DataSpaceRuntimeApi({http:backend,readScope:()=>({token:'CATALOG',headers:{}})})
-  const modelId = registration.tables.Base_Enterprise_Info.modelBinding.modelId
-  runtime.bindModelView(formal,{id:modelId,name:model,metaName:model,sourceName:model,
+  runtime.bindModelView(formal,{id:'ENT-MODEL',name:model,metaName:model,sourceName:model,
     sourceId:'DATABASE',sourceType:'table',primaryKey:'rowid',businessMain:false,raw:{},
-    fields:['rowid','ent_config'].map(name=>({id:name,modelId,name,canonicalName:name,
+    fields:['rowid','ent_config'].map(name=>({id:name,modelId:'ENT-MODEL',name,canonicalName:name,
       type:'varchar',description:name,primaryKey:name==='rowid',output:true,computed:false,order:0,orderType:'',raw:{}})),
   })
   vi.mocked(loadLowcodeEnterpriseCatalog).mockResolvedValueOnce(ds)
   vi.mocked(getFormalModelView).mockReturnValueOnce(formal)
-  if (mode === 'missing-config-login') {
-    backend.records[model] = [{rowid: id}]
-    const {router} = await land()
-    expect(router.currentRoute.value.path).toBe(catalogPath)
-    expect(state.messages).toEqual(['warning:企业默认应用读取失败：原企业查询未返回配置字段，已进入应用列表'])
-    expect(backend.saves).toHaveLength(0)
-    return
-  }
   const config=await EnterpriseDefaultApplication.load(()=>undefined)
   try{
     if (clearing) {

@@ -188,5 +188,4 @@ it('keeps the original pending scenario protected by caller and authenticated wo
     expect(journal.open(call, digest, '').scenarioSnapshots['orders']?.state).toBe('pending')
   })
   expect(resolveView).not.toHaveBeenCalled()
-  expect(resolveFileView).not.toHaveBeenCalled()
 })

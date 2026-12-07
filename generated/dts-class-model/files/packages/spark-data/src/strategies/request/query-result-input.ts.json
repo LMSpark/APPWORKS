@@ -36,7 +36,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-05T14:54:42.394Z",
+  "generatedAt": "2026-12-07T09:00:16.315Z",
   "models": {
     "QueryInputProof": {
       "name": "QueryInputProof",

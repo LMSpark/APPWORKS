@@ -9,6 +9,7 @@
     <template v-if="ready" #header-actions>
       <RendererButton label="新建" button-type="primary" icon="Plus" :disabled="directoryLocked || !manager?.canAdd()" @click="beginAdd" />
       <RendererButton label="刷新" :disabled="directoryLocked" @click="refreshList" />
+      <RendererButton v-if="!editing && hasUnconfirmedSave()" label="核验原保存结果" :disabled="busy" @click="verifyOriginalSave" />
     </template>
     <DisplayAlert v-if="createUserWarning" alert-type="warning" :closable="false" :show-icon="true" :title="createUserWarning" />
     <RendererTable v-if="ready" :data-view-key="viewKey" :children="columns" :filter="filter" :actions="actions"
@@ -18,9 +19,9 @@
       :width="680" :close-disabled="busy || hasUnconfirmedSave()" @update:model-value="cancelEdit">
       <RendererForm :data-view-key="viewKey" context-data-member="currentRow" label-width="88px" :grid-columns="1" :show-data-view-meta="false">
         <FieldSelect v-if="editing === 'add'" field="sysid" label="应用系统" :option-data-view-key="appKey"
-          option-value-field="rowid" option-label-field="AppDesc" :filterable="true" :readonly="busy || hasUnconfirmedSave()" clearable />
-        <FieldText field="TITLE" label="流程名称" :readonly="busy || hasUnconfirmedSave()" />
-        <FieldTextarea field="MEMO" label="备注" :autosize="{minRows: 4}" :readonly="busy || hasUnconfirmedSave()" />
+          option-value-field="rowid" option-label-field="AppDesc" :filterable="true" clearable />
+        <FieldText field="TITLE" label="流程名称" />
+        <FieldTextarea field="MEMO" label="备注" :autosize="{minRows: 4}" />
       </RendererForm>
       <template #footer>
         <RendererButton label="取消" :disabled="busy || hasUnconfirmedSave()" @click="cancelEdit" />
@@ -37,10 +38,8 @@
 
 <script setup lang="ts">
 import {computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, toRaw, watch} from 'vue'
-import {onBeforeRouteLeave, onBeforeRouteUpdate} from 'vue-router'
 import {buildDataViewKey, type DataRow, type SparkNode} from '@spark-appworks/spark-data'
 import {PageTool} from '@spark-appworks/spark-project-model'
-import {useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import type {RFilterProps, RToolbarProps} from '@spark-appworks/spark-component'
 
@@ -64,8 +63,6 @@ type DesignOpening = Readonly<{
   refreshDirectory: () => Promise<void>
 }>
 const design = shallowRef<DesignOpening>(), designDirty = ref(false), designReadback = ref(false)
-const busy = ref(false), listError = ref(''), createUserWarning = ref('')
-const editing = ref<'add' | 'edit' | null>(null)
 const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId, modelName, componentType: 'flow-model-list-page', title: '流程模型列表',
   tool: pageId => {
@@ -76,20 +73,16 @@ const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePa
     tool.markLoaded()
     return tool
   },
-  preserveRuntime: hasPendingWork,
+  preserveRuntime: () => designDirty.value || designReadback.value,
   optionViews: [buildDataViewKey('Base_AppSystemList', 'default', FLOW_DESIGN_SCENARIO_ID)],
   peerScenarioIds: [FLOW_DESIGN_SCENARIO_ID],
 })
 const appKey = buildDataViewKey('Base_AppSystemList', 'default', FLOW_DESIGN_SCENARIO_ID)
 const userKey = buildDataViewKey('Base_UserInfo', 'default', scenarioId)
 const manager = shallowRef<WorkflowFlowModelManager>()
+const busy = ref(false), listError = ref(''), createUserWarning = ref('')
+const editing = ref<'add' | 'edit' | null>(null)
 const directoryLocked = computed(() => busy.value || !!editing.value || !!design.value || hasUnconfirmedSave())
-function hasPendingWork(): boolean {
-  return busy.value || !!editing.value || designDirty.value || designReadback.value || hasUnconfirmedSave()
-}
-useSystemPageDirtySource({get isDirty() {return hasPendingWork()}})
-onBeforeRouteLeave(() => !hasPendingWork())
-onBeforeRouteUpdate(() => !hasPendingWork())
 let generation = 0
 let stopObservingCreators: (() => void) | undefined
 
@@ -182,14 +175,10 @@ async function refreshList(): Promise<void> {
 }
 
 async function beginAdd(): Promise<void> {
-  const owner = manager.value
-  if (!owner || directoryLocked.value) return
-  busy.value = true
   try {
-    await owner.beginAdd()
-    if (manager.value === owner) {editing.value = 'add'; listError.value = ''}
-  } catch (cause) { if (manager.value === owner) listError.value = String(cause) }
-  finally {busy.value = false}
+    if (!manager.value) throw new Error('流程模型目录尚未就绪')
+    await manager.value.beginAdd(); editing.value = 'add'; listError.value = ''
+  } catch (cause) { listError.value = String(cause) }
 }
 function beginEdit(row: DataRow): void {
   try {
@@ -201,16 +190,49 @@ function beginEdit(row: DataRow): void {
   } catch (cause) { listError.value = String(cause) }
 }
 function cancelEdit(): void {
-  if (busy.value || hasUnconfirmedSave()) return
-  try {
-    manager.value?.cancelCurrent()
-    editing.value = null
-  } catch (cause) { listError.value = String(cause) }
+  const view = listView()
+  if (busy.value || view.hasUnconfirmedSave) {listError.value = '保存结果尚待核实，请先核实原次保存结果'; return}
+  view.discardPendingChanges()
+  view.setCurrentRow(null)
+  editing.value = null
 }
 function hasUnconfirmedSave(): boolean {return session.runtime?.resolveView(viewKey.value)?.hasUnconfirmedSave === true}
+async function verifyOriginalSave(): Promise<void> {
+  const owner = manager.value, runtime = session.runtime
+  if (!owner || !runtime || busy.value) return
+  const view = runtime.resolveView(viewKey.value)
+  const dataSet = view?.dataSet
+  const batchId = dataSet?.saveJournal.batchId
+  if (!view?.hasUnconfirmedSave || !dataSet || !batchId) {
+    listError.value = '缺少当前目录的原保存批次'
+    return
+  }
+
+  const isCurrent = () => session.isCurrent(runtime) && manager.value === owner
+    && runtime.resolveView(viewKey.value) === view
+  busy.value = true
+  try {
+    const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: [view],
+      discardNotApplied: editing.value === null})
+    if (!isCurrent()) return
+    if (result.settlement !== 'confirmed') {
+      const detail = result.verificationError ?? result.cleanupError
+      const status = result.settlement === 'not-applied' ? '原保存结果已确认未生效' : '原保存结果仍待核验'
+      listError.value = detail ? `${status}：${detail.message}` : status
+      return
+    }
+    editing.value = null
+    const readback = result.readbacks[0]
+    listError.value = readback?.success ? '' : '原保存已确认，列表回读失败：' + (readback?.message ?? '缺少原目录回读结果')
+  } catch (cause) {
+    if (isCurrent()) listError.value = '核验原保存结果失败：' + String(cause)
+  } finally {busy.value = false}
+}
+
 async function saveEdit(): Promise<void> {
   const owner = manager.value
   if (!owner || busy.value) return
+  if (hasUnconfirmedSave()) return verifyOriginalSave()
   busy.value = true
   try {
     const result = await owner.saveCurrent()
@@ -222,9 +244,9 @@ async function saveEdit(): Promise<void> {
 }
 async function removeRow(row: DataRow): Promise<void> {
   const owner = manager.value
-  if (!owner || busy.value) return
+  if (!owner || directoryLocked.value) return
   const ok = await pageService.showConfirm('确认删除该流程模型？', '删除流程模型')
-  if (!ok || manager.value !== owner || busy.value) return
+  if (!ok || manager.value !== owner || directoryLocked.value) return
   busy.value = true
   try {
     const result = await owner.removeRow(row)

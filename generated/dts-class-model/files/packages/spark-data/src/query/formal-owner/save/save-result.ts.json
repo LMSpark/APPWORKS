@@ -127,7 +127,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T12:52:33.541Z",
+  "generatedAt": "2026-12-03T08:26:16.446Z",
   "models": {
     "DataSpaceSavePlan": {
       "name": "DataSpaceSavePlan",

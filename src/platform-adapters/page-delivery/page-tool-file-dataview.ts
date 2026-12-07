@@ -6,8 +6,8 @@
 import {bindFileDirectoryQueryAdapter, createFileResourceAdapterExecutor, getOrCreateFileResourceView, type DataSet, type DataView, type FileResourceTarget, type FileResourceTransport} from '@spark-appworks/spark-data'
 import {PageTool, ProjectToolResource, pageToolPublicationVersionKey, parsePageToolPublicationVersions,
   type PageToolFileName, type ProjectWorkspace} from '@spark-appworks/spark-project-model'
-import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
-import type { BlueprintOwnerLease } from '@/platform-adapters/project/blueprint-owner-lease'
+import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
+import type { BlueprintOwnerLease } from '@/platform-adapters/project/blueprint-workspace/blueprint-owner-lease'
 import {createPageToolFilesIo} from '@/platform-adapters/page-delivery/file-transport'
 import {FileMutationNotDispatchedError, hasFileMutationMayHaveApplied, isFileMutationUnconfirmed, markFileMutationMayHaveApplied} from '@/platform-adapters/api/design/file-mutation-state'
 import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-file-identity'
@@ -68,7 +68,6 @@ export function createPagePublicationManifestFileView(input:Readonly<{
   dataSet:DataSet
   appId:string
   pageId:string
-  versionId?:string
   workspace?:ProjectWorkspace
 }>&PageToolFileBindingScope):DataView{
   return createPageFileView({...input,fileName:'publication-manifest.json',io:createPageToolFilesIo(input.appId),
@@ -155,14 +154,6 @@ function requireBlueprintFileOwner(
   return { lease, blueprint }
 }
 
-/** 长期文件绑定按操作捕获当前租约代次，保留停放后由新持有者继续读取的能力。 */
-function pageFileBindingScope(lease: BlueprintOwnerLease): PageToolFileBindingScope {
-  return {
-    assertCurrent: () => BlueprintWorkspaceDataView.assertHeld(lease),
-    captureOperationScope: () => BlueprintWorkspaceDataView.captureOwnerLeaseOperation(lease),
-  }
-}
-
 /** 按当前蓝图 owner 打开一个工作文件 DataView。owner 与 DataView 不是同一条时失败。 */
 export function openBlueprintPageFileView(input: Readonly<{
   lease: BlueprintOwnerLease | undefined
@@ -177,7 +168,7 @@ export function openBlueprintPageFileView(input: Readonly<{
     pageId: input.pageId,
     fileName: input.fileName,
     workspace: owner.lease.workspace,
-    ...pageFileBindingScope(owner.lease),
+    ...BlueprintWorkspaceDataView.ownerLeasePageFileScope(owner.lease),
   })
 }
 
@@ -214,7 +205,7 @@ export function blueprintPageFileOperationScope(input: Readonly<{
     appId: owner.blueprint.projectId,
     pageId: input.pageId,
     assertCurrent: BlueprintWorkspaceDataView.captureOwnerLeaseOperation(owner.lease),
-    viewScope: pageFileBindingScope(owner.lease),
+    viewScope: BlueprintWorkspaceDataView.ownerLeasePageFileScope(owner.lease),
   }
 }
 
@@ -357,7 +348,7 @@ function createPageFileTransport(input:Readonly<{appId:string;io:PageFileIo;work
         const customPath = `${appId}/${filePage}`
         text = await io.readVersion({appId, customPath, fileName, version})
         assertCurrent()
-        if (text === null) throw new PublishedToolFileMissingError(`FILE_RESOURCE_VERSION_MISSING: 发布快照 ${customPath}/${formatFileSnapshotName(version,fileName)} 不存在`)
+        if (text === null) throw new Error(`FILE_RESOURCE_VERSION_MISSING: 发布快照 ${customPath}/${formatFileSnapshotName(version,fileName)} 不存在`)
       } else {
         text = await io.read(appId, filePage, fileName)
         assertCurrent()

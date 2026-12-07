@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect, vi } from 'vitest'
-import { DataView, RequestState, SparkData, type CrudResult, type DataRow } from '@spark-appworks/spark-data'
+import { DataView, RequestState, SparkData, type CrudResult } from '@spark-appworks/spark-data'
 import { setMember } from '../test-type-helpers'
 
 describe('query completion lifecycle', () => {

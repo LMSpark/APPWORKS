@@ -11,13 +11,13 @@ import { parseDataViewKey } from '@spark-appworks/spark-data'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { parseQuery } from 'vue-router'
 import { buildConfigPageNavigationPath, readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
-import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
+import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import { parsePageToolPublicationManifest } from '@/platform-adapters/page-delivery/page-tool-publication'
 import { getSystemScenarioResource } from '@/registries/system-scenario-registry'
 import { getVuePageEntry, matchesLegacyVueTarget } from '@/registries/vue-page-registry'
-import { loadLowcodeRuntimeScenario, readLowcodeExecutionProject } from '../data-space/runtime'
+import { loadLowcodeRuntimeScenario, readLowcodeExecutionProject, readLowcodeSavedBlueprintNode } from '../data-space/runtime'
 import { readLowcodeApplicationById, readLowcodeNavigationRootId } from './lowcode-application-catalog'
-import { lowcodeApi, lowcodeBlueprintRecords } from '../lowcode-http'
+import { lowcodeApi } from '../lowcode-http'
 import { createPageToolFilesIo, toolFilePath } from '../page-delivery/file-transport'
 import { isRootBlueprintParent, sortBlueprintRecords } from '../project/blueprint-record-tree'
 import { capturePublicationManifestFile, readLowcodePageFiles } from '../page-delivery/runtime-read'
@@ -120,7 +120,9 @@ export async function resolveLowcodePageNavigationReceipt(
       throw Error('PAGE_NAVIGATION_RECEIPT_SCOPE_STALE: 原导航根已失效')
     }
   }
-  const readRecord = () => lowcodeBlueprintRecords.readRecord(command.projectId, command.nodeId)
+  const readRecord = () => readLowcodeSavedBlueprintNode({
+    projectId: command.projectId, nodeId: command.nodeId, assertCurrent, includePublication: true,
+  })
   const readAuthorization = () => readNavigationAuthorizationDataView({applicationId: command.projectId, navigationRootId, assertCurrent})
   assertCurrent()
   const record = await readRecord()
@@ -331,39 +333,6 @@ function runtimeTargetProjection(
   }
   if (targetKind === 'external') return { targetKind, path: target, linkTarget: 'new-tab' }
   return { targetKind }
-}
-
-/** 工作 Plan 必须绑定当前应用正式蓝图与同一次授权菜单中的原生节点。 */
-export async function verifyLowcodeNativeApplicationPlan(command: Readonly<{
-  projectId: string
-  nodeId: string
-  routePath: string
-  scenarioId: string
-  assertCurrent: () => void
-}>): Promise<void> {
-  command.assertCurrent()
-  const active = lowcodeApi.application.get()
-  if (active?.application.id !== command.projectId || !active.navigationRootId) {
-    throw new Error('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED: 当前应用没有正式导航根')
-  }
-  const records = await lowcodeBlueprintRecords.readRecords(command.projectId)
-  command.assertCurrent()
-  const leaves = records.filter(record => record.nodeId === command.nodeId)
-  const leaf = leaves.length === 1 ? leaves[0] : undefined
-  const target = `vue:${command.routePath}`
-  if (leaf?.projectId !== command.projectId || leaf.dataSpace?.scenarioId !== command.scenarioId
-    || leaf.navigation?.publishInMenu !== true || leaf.navigation.target !== target) {
-    throw new Error('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED: 原生入口与正式应用蓝图不一致')
-  }
-  const authorization = await readNavigationAuthorizationDataView({
-    applicationId: command.projectId, navigationRootId: active.navigationRootId, assertCurrent: command.assertCurrent,
-  })
-  command.assertCurrent()
-  const granted = findAuthorization(authorization.items, command.nodeId)
-  if (lowcodeApi.application.get()?.navigationRootId !== active.navigationRootId || granted?.targetKind !== 'vue'
-    || granted.target !== target || granted.formKey !== command.scenarioId) {
-    throw new Error('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED: 当前人缺少本入口和主场景的正式授权')
-  }
 }
 
 function buildRuntimeNavigationItem(

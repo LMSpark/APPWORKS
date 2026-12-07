@@ -262,7 +262,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-03T10:42:59.818Z",
+  "generatedAt": "2026-12-07T08:51:00.591Z",
   "models": {
     "DisplayRow": {
       "name": "DisplayRow",

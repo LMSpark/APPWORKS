@@ -23,7 +23,6 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeApi: {
     readRequestScope: (...args: unknown[]) => api.service.readRequestScope(...args),
     dataSpace: {get design() {return api.service}, get runtime() {return api.state.runtime}},
-    platform: {captureAuthenticationScope: () => () => true},
   },
   lowcodeDesignFileUpload: {
     uploadWorkingText: async () => {throw new Error('人员页不写场景文件')},
@@ -59,7 +58,7 @@ beforeEach(() => {
   http = resetUserFixture()
   registerAllRenderers()
   const stubs = {...originalStubs}
-  for (const key of ['el-button', 'el-table', 'el-table-column', 'el-tabs', 'el-tab-pane', 'el-switch', 'el-tree', 'SparkComponentRenderer', 'spark-component-renderer']) delete stubs[key]
+  for (const key of ['el-button', 'el-table', 'el-table-column', 'SparkComponentRenderer', 'spark-component-renderer']) delete stubs[key]
   config.global.stubs = stubs
   vi.stubGlobal('ResizeObserver', class {observe() {} unobserve() {} disconnect() {}})
 })
@@ -125,47 +124,6 @@ function getButton(wrapper: VueWrapper, label: string) {
   const button = wrapper.findAll('button').find(item => item.text() === label)
   if (!button) throw new Error(`按钮不存在: ${label}`)
   return button
-}
-
-async function selectDirectory(wrapper: VueWrapper, name: string) {
-  const tab = wrapper.findAll('[role="tab"]').find(item => item.text() === name)
-  if (!tab) throw new Error(`目录标签不存在: ${name}`)
-  await tab.trigger('click')
-  await flushPromises()
-}
-
-function seedHierarchy(): void {
-  http.records['Base_DepartInfo']?.push(
-    {rowid: 'dep-child-a', DepID: 'D1-A', DepName: '机构甲一', Prowid: 'D1'},
-    {rowid: 'dep-child-b', DepID: 'D1-B', DepName: '机构甲二', Prowid: 'D1'},
-    {rowid: 'dep-grandchild', DepID: 'D1-A-LEAF', DepName: '机构甲孙', Prowid: 'D1-A'},
-    {rowid: 'dep-neighbor', DepID: 'D10', DepName: '相邻机构', Prowid: 'D2'},
-  )
-  http.records['View_UserDJAndDepCSR']?.push(
-    {rowid: 'scope-a', DepID: 'D1-A', DepName: '机构甲一', UserID: 'CHILD-A', UserName: '分支甲', JobName: '子机构岗位'},
-    {rowid: 'scope-b', DepID: 'D1-B', DepName: '机构甲二', UserID: 'CHILD-B', UserName: '分支乙', JobName: '子机构岗位'},
-    {rowid: 'scope-leaf', DepID: 'D1-A-LEAF', DepName: '机构甲孙', UserID: 'CHILD-LEAF', UserName: '末级人员', JobName: '末级岗位'},
-    {rowid: 'scope-more', DepID: 'D1-B', DepName: '机构甲二', UserID: 'CHILD-MORE', UserName: '次页人员', JobName: '子机构岗位'},
-    {rowid: 'scope-neighbor', DepID: 'D10', DepName: '相邻机构', UserID: 'NEIGHBOR', UserName: '相邻人员', JobName: '相邻岗位'},
-  )
-}
-
-async function chooseScopeDepartment(dialog: Pick<DOMWrapper<Element>, 'get'>, name: string): Promise<void> {
-  const input = dialog.get('.el-select input')
-  const controls = input.attributes('aria-controls')
-  if (!controls) throw Error('机构选择器缺少选项面板身份')
-  await dialog.get('.el-select__wrapper').trigger('click')
-  await flushPromises()
-  const option = new DOMWrapper(document.body).get(`#${controls}`).findAll('[role="option"]').find(item => item.text() === name)
-  if (!option) throw Error(`机构选项不存在: ${name}`)
-  await option.trigger('click')
-  await flushPromises()
-}
-
-async function openDepartmentScope(wrapper: VueWrapper) {
-  await getButton(wrapper, '按机构查任职').trigger('click')
-  await flushPromises()
-  return new DOMWrapper(document.body).get('[role="dialog"]')
 }
 
 function currentViews(observed: Set<PageRuntime>) {
@@ -326,185 +284,6 @@ describe('reference user page through the organization data space', () => {
     expect(departments.total).toBe(0)
     expect(wrapper.find('[data-view-error], .renderer-section-error').exists()).toBe(false)
     expect(wrapper.findAll('button').some(button => button.text() === '重试机构选项')).toBe(false)
-  })
-
-  it('opens unassigned people on demand with the enterprise query and no application header', async () => {
-    const {wrapper, observed} = await open({directory: true})
-    expect(http.reads.map(read => read.table)).toEqual(['View_UserDJAndDepCSR', 'Base_DepartInfo'])
-    await selectDirectory(wrapper, '未分配人员')
-    const pane = await vi.waitFor(() => {
-      const target = wrapper.get('#pane-unassigned')
-      expect(target.text()).toContain('FREE-01')
-      return target
-    })
-    expect(pane.text()).not.toContain('岗位1')
-    expect(http.reads.at(-1)?.data).toMatchObject({Table: [{
-      Name: UNASSIGNED_MODEL, Fields: [expect.objectContaining({Name: 'UserID'}), expect.objectContaining({Name: 'UserName'})],
-    }], PageParam: {index: 1, size: 10}})
-    expect(http.unassignedScopes).toHaveLength(1)
-    expect(new Headers(http.unassignedScopes[0]).has('X-AppId')).toBe(false)
-    const unassigned = [...observed].at(-1)?.getDataSet(ORGANIZATION_SCENARIO)?.getView(UNASSIGNED_MODEL)
-    expect(unassigned?.primaryKey).toBe('')
-    await pane.get('.el-pagination .btn-next').trigger('click')
-    await vi.waitFor(() => expect(pane.text()).toContain('FREE-13'))
-    expect(http.reads.at(-1)?.data).toMatchObject({PageParam: {index: 2, size: 10}})
-    await pane.get('input[placeholder="请输入人员姓名"]').setValue('  伊宁  ')
-    await getButton(pane, '查询').trigger('click')
-    await vi.waitFor(() => expect(pane.text()).not.toContain('FREE-11'))
-    expect(pane.text()).toContain('FREE-13')
-    expect(http.reads.at(-1)?.data).toMatchObject({Table: [{Name: UNASSIGNED_MODEL, Filter: {
-      Field: 'UserName', Operator: 'contains', ValueFun: {Value: '伊宁'},
-    }}], PageParam: {index: 1, size: 10}})
-    expect(http.saves).toHaveLength(0)
-  })
-
-  it('distinguishes an unassigned query failure from an empty result and preserves the appointment directory', async () => {
-    http.failNextTable = UNASSIGNED_MODEL
-    http.records[UNASSIGNED_MODEL] = []
-    const {wrapper, observed} = await open({directory: true})
-    const assigned = currentViews(observed).users
-    await selectDirectory(wrapper, '未分配人员')
-    const pane = wrapper.get('#pane-unassigned')
-    await vi.waitFor(() => expect(pane.get('.renderer-section-error').text()).toContain('目录查询失败'))
-    expect(pane.find('table').exists()).toBe(false)
-    await getButton(pane, '重试').trigger('click')
-    await vi.waitFor(() => expect(pane.find('table').exists()).toBe(true))
-    expect(pane.find('.renderer-section-error').exists()).toBe(false)
-    expect([...observed].at(-1)?.getDataSet(ORGANIZATION_SCENARIO)?.getView(UNASSIGNED_MODEL)?.total).toBe(0)
-    await selectDirectory(wrapper, '任职人员')
-    expect(wrapper.get('#pane-assigned').text()).toContain('岗位1')
-    expect(currentViews(observed).users).toBe(assigned)
-    expect(http.reads.filter(read => read.table === 'View_UserDJAndDepCSR')).toHaveLength(1)
-    expect(http.saves).toHaveLength(0)
-  })
-
-  it('disposes a pending unassigned read on leaving the pane and opens a new authorized view', async () => {
-    let release = () => {}
-    const pending = new Promise<void>(resolve => {release = resolve})
-    http.beforeDefinitionRead = table => table === UNASSIGNED_MODEL ? pending : Promise.resolve()
-    const {wrapper, observed} = await open({directory: true})
-    try {
-      await selectDirectory(wrapper, '未分配人员')
-      await vi.waitFor(() => expect(http.reads.filter(read => read.table === UNASSIGNED_MODEL)).toHaveLength(1))
-      const prior = [...observed].at(-1)
-      await selectDirectory(wrapper, '任职人员')
-      expect(prior?.destroyed).toBe(true)
-      http.hiddenFields[UNASSIGNED_MODEL] = ['UserName']
-      release()
-      await selectDirectory(wrapper, '未分配人员')
-      const pane = wrapper.get('#pane-unassigned')
-      await vi.waitFor(() => expect(pane.text()).toContain('FREE-01'))
-      expect(pane.text()).not.toContain('未分配人员1')
-      expect([...observed].at(-1)).not.toBe(prior)
-      expect(http.reads.filter(read => read.table === UNASSIGNED_MODEL)).toHaveLength(2)
-      expect(http.saves).toHaveLength(0)
-    } finally {release()}
-  })
-
-  it('queries the selected department and its authorized descendants through the scoped directory', async () => {
-    seedHierarchy()
-    const {wrapper} = await open({directory: true})
-    const dialog = await openDepartmentScope(wrapper)
-    await chooseScopeDepartment(dialog, '机构甲')
-    await getButton(dialog, '查看人员').trigger('click')
-    await vi.waitFor(() => expect(dialog.text()).toContain('人员1'))
-    expect(dialog.text()).not.toContain('分支甲')
-    expect(http.reads.at(-1)?.data).toMatchObject({Table: [{Filter: {
-      Field: 'DepID', Operator: 'in', ValueFun: {Value: ['D1']},
-    }}]})
-
-    await dialog.get('[role="switch"]').trigger('click')
-    await getButton(dialog, '查看人员').trigger('click')
-    await vi.waitFor(() => expect(dialog.text()).toContain('末级人员'))
-    expect(dialog.text()).toContain('分支甲')
-    expect(dialog.text()).toContain('分支乙')
-    expect(dialog.text()).not.toContain('相邻人员')
-    expect(http.reads.at(-1)?.data).toMatchObject({Table: [{Filter: {
-      Field: 'DepID', Operator: 'in', ValueFun: {Value: ['D1', 'D1-A', 'D1-B', 'D1-A-LEAF']},
-    }}], PageParam: {index: 1, size: 10}})
-    await dialog.get('.el-pagination .btn-next').trigger('click')
-    await vi.waitFor(() => expect(dialog.text()).toContain('次页人员'))
-    expect(dialog.text()).not.toContain('相邻人员')
-    expect(http.reads.at(-1)?.data).toMatchObject({Table: [{Filter: {
-      Field: 'DepID', Operator: 'in', ValueFun: {Value: ['D1', 'D1-A', 'D1-B', 'D1-A-LEAF']},
-    }}], PageParam: {index: 2, size: 10}})
-    await dialog.get('input[placeholder="请输入人员姓名"]').setValue('末级')
-    await getButton(dialog, '查询').trigger('click')
-    await vi.waitFor(() => expect(dialog.text()).toContain('末级人员'))
-    expect(http.reads.at(-1)?.data).toMatchObject({Table: [{Filter: {Type: 'and', Filters: expect.arrayContaining([
-      expect.objectContaining({Field: 'DepID', Operator: 'in', ValueFun: {Type: 'GetConstValue', Value: ['D1', 'D1-A', 'D1-B', 'D1-A-LEAF']}}),
-      expect.objectContaining({Field: 'UserName', Operator: 'contains', ValueFun: {Type: 'GetConstValue', Value: '末级'}}),
-    ])}}], PageParam: {index: 1, size: 10}})
-    expect(http.saves).toHaveLength(0)
-  })
-
-  it('uses the selected original institution from the tree as the appointment query root', async () => {
-    seedHierarchy()
-    const root = http.records['Base_DepartInfo']?.find(row => row['DepID'] === 'D1')
-    if (!root) throw Error('缺少测试机构')
-    root['Prowid'] = '000000'
-    const {wrapper} = await open({directory: true})
-    const dialog = await openDepartmentScope(wrapper)
-    await getButton(dialog, '从机构树选择').trigger('click')
-    await vi.waitFor(() => expect(dialog.get('[data-tree-department-label]').text()).toBe('机构甲'))
-    await getButton(dialog, '展开下级').trigger('click')
-    await vi.waitFor(() => expect(dialog.text()).toContain('机构甲一'))
-    const branch = dialog.findAll('[data-tree-department-label]').find(item => item.text() === '机构甲一')
-    if (!branch) throw Error('缺少展开的子机构')
-    await branch.trigger('click')
-    await vi.waitFor(() => expect(dialog.find('[data-tree-department-label]').exists()).toBe(false))
-    await getButton(dialog, '查看人员').trigger('click')
-    await vi.waitFor(() => expect(dialog.text()).toContain('分支甲'))
-    expect(dialog.text()).not.toContain('分支乙')
-    expect(http.reads.at(-1)?.data).toMatchObject({Table: [{Filter: {
-      Field: 'DepID', Operator: 'in', ValueFun: {Value: ['D1-A']},
-    }}]})
-    expect(http.saves).toHaveLength(0)
-  })
-
-  it.each(['unreadable', 'repeated'])('does not dispatch a scoped appointment read for department branch failure %s', async fault => {
-    seedHierarchy()
-    if (fault === 'unreadable') http.hiddenFieldsById['Base_DepartInfo'] = {'dep-child-a': ['Prowid']}
-    const {wrapper} = await open({directory: true})
-    if (fault === 'repeated') {
-      http.records['Base_DepartInfo']?.push({rowid: 'dep-duplicate', DepID: 'D1', DepName: '重复机构', Prowid: 'D1-A'})
-    }
-    const dialog = await openDepartmentScope(wrapper)
-    await chooseScopeDepartment(dialog, '机构甲')
-    await dialog.get('[role="switch"]').trigger('click')
-    await getButton(dialog, '查看人员').trigger('click')
-    await vi.waitFor(() => expect(dialog.text()).toContain('无法确认机构查询范围'))
-    expect(dialog.find('table').exists()).toBe(false)
-    expect(http.reads.filter(read => read.table === 'View_UserDJAndDepCSR')).toHaveLength(1)
-    expect(wrapper.get('#pane-assigned').text()).toContain('岗位1')
-    expect(http.saves).toHaveLength(0)
-  })
-
-  it('ignores a pending descendant lookup after switching back to a single department', async () => {
-    seedHierarchy()
-    let release = () => {}
-    const pending = new Promise<void>(resolve => {release = resolve})
-    http.beforeDefinitionRead = table => table === 'Base_DepartInfo' && JSON.stringify(http.reads.at(-1)?.data).includes('Prowid')
-      ? pending : Promise.resolve()
-    const {wrapper} = await open({directory: true})
-    try {
-      const dialog = await openDepartmentScope(wrapper)
-      await chooseScopeDepartment(dialog, '机构甲')
-      await dialog.get('[role="switch"]').trigger('click')
-      await getButton(dialog, '查看人员').trigger('click')
-      await vi.waitFor(() => expect(http.reads.filter(read => read.table === 'Base_DepartInfo')).toHaveLength(2))
-      await dialog.get('[role="switch"]').trigger('click')
-      await chooseScopeDepartment(dialog, '机构乙')
-      await getButton(dialog, '查看人员').trigger('click')
-      await vi.waitFor(() => expect(dialog.text()).toContain('人员2'))
-      release()
-      await flushPromises()
-      expect(dialog.text()).not.toContain('分支甲')
-      expect(dialog.text()).not.toContain('末级人员')
-      expect(http.reads.filter(read => read.table === 'View_UserDJAndDepCSR')).toHaveLength(2)
-      expect(http.reads.at(-1)?.data).toMatchObject({Table: [{Filter: {Field: 'DepID', Operator: 'in', ValueFun: {Value: ['D2']}}}]})
-      expect(http.saves).toHaveLength(0)
-    } finally {release()}
   })
 
   it('ignores late institution results after the application identity changes', async () => {

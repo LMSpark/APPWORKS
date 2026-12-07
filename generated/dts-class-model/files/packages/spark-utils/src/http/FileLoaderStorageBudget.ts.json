@@ -237,7 +237,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T10:41:49.307Z",
+  "generatedAt": "2026-12-07T08:51:00.600Z",
   "models": {
     "FileLoaderStorageBudgetConfig": {
       "name": "FileLoaderStorageBudgetConfig",

@@ -5,18 +5,27 @@
 AI用途：恢复组织机构目录时，核对正式导航身份及只读数据绑定。
 -->
 <template>
-  <RendererSection :title="ready ? '' : '机构管理'" :bordered="false" :grid-columns="1" :grid-gap="12"
-    :status="loading ? '正在读取机构…' : ''" :error="error" :retryable="!loading && !ready" @retry="loadCurrentRoute">
-    <SparkPageRenderer v-if="runtime" :page-runtime="runtime" :route-snapshot="routeSnapshot" :auto-load="false" />
-  </RendererSection>
+  <RendererTabs v-model="activeTab">
+    <RendererTabPane name="list" label="机构列表" :index="0">
+      <RendererSection :title="ready ? '' : '机构管理'" :bordered="false" :grid-columns="1" :grid-gap="12"
+        :status="loading ? '正在读取机构…' : ''" :error="error" :retryable="!loading && !ready" @retry="loadCurrentRoute">
+        <SparkPageRenderer v-if="runtime" :page-runtime="runtime" :route-snapshot="routeSnapshot" :auto-load="false" />
+      </RendererSection>
+    </RendererTabPane>
+    <RendererTabPane v-if="inEnterpriseDirectory" name="tree" label="机构树" :index="1" lazy>
+      <EnterpriseDepartmentTree v-if="runtime && activeTab === 'tree'" :scenario-id="scenarioId" />
+    </RendererTabPane>
+  </RendererTabs>
 </template>
 
 <script setup lang="ts">
-import {computed} from 'vue'
+import {computed, ref, watch} from 'vue'
 import {useRoute} from 'vue-router'
-import {RendererSection, SparkPageRenderer} from '@spark-appworks/spark-component'
+import {RendererSection, RendererTabPane, RendererTabs, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {PageTool} from '@spark-appworks/spark-project-model'
+import {APPLICATION_CATALOG_PROJECT_ID, resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
+import EnterpriseDepartmentTree from './enterprise-department-tree.vue'
 import rule from './tool/rule.json?raw'
 import script from './tool/script.js?raw'
 import style from './tool/style.css?raw'
@@ -33,6 +42,9 @@ const {session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime
 })
 const runtime = computed(() => ready.value ? session.runtime : undefined)
 const route = useRoute()
+const inEnterpriseDirectory = computed(() => resolveExecutionProjectId(route.path) === APPLICATION_CATALOG_PROJECT_ID)
+const activeTab = ref<string | number>('list')
+watch(inEnterpriseDirectory, allowed => {if (!allowed) activeTab.value = 'list'})
 const routeSnapshot = computed(() => {
   const {path, fullPath, name, params, query, hash} = route
   return {path, fullPath, name: name ?? null, params, query, hash}

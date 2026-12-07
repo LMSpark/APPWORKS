@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
-import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
+import {config, DOMWrapper, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h} from 'vue'
 import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import ElementPlus from 'element-plus'
@@ -10,14 +10,21 @@ import {api, ORGANIZATION_PATH, ORGANIZATION_SCENARIO, resetOrganizationFixture}
 
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return api.state.http},
+  get lowcodeCatalogRuntimeDataSpace() {return {design: api.service, runtime: api.state.runtime}},
+  readLowcodeCatalogRuntimeRequestScope: () => ({token: 'scope', headers: {}}),
   lowcodeApi: {
     readRequestScope: (...args: unknown[]) => api.service.readRequestScope(...args),
     dataSpace: {get design() {return api.service}, get runtime() {return api.state.runtime}},
+    platform: {captureAuthenticationScope: () => () => true},
   },
   lowcodeDesignFileUpload: {
     uploadWorkingText: async () => {throw new Error('机构页不写场景文件')},
     uploadTextVersion: async () => {throw new Error('机构页不写场景版本')},
   },
+}))
+vi.mock('@/platform-adapters/resources/repository/scenarios/resource', async importOriginal => ({
+  ...await importOriginal<typeof import('@/platform-adapters/resources/repository/scenarios/resource')>(),
+  readRepositoryScenarioText: async () => (await import('../../../../config/pages/organization/organization-structure/pagedata.json?raw')).default,
 }))
 vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {
@@ -36,7 +43,7 @@ beforeEach(() => {
   http = resetOrganizationFixture()
   registerAllRenderers()
   const stubs = {...originalStubs}
-  for (const key of ['el-button', 'el-table', 'el-table-column', 'SparkComponentRenderer', 'spark-component-renderer']) delete stubs[key]
+  for (const key of ['el-button', 'el-table', 'el-table-column', 'el-tabs', 'el-tab-pane', 'el-tree', 'SparkComponentRenderer', 'spark-component-renderer']) delete stubs[key]
   config.global.stubs = stubs
   vi.stubGlobal('ResizeObserver', class {observe() {} unobserve() {} disconnect() {}})
 })
@@ -46,18 +53,20 @@ afterEach(() => {
   config.global.stubs = originalStubs
 })
 
-async function open(wait = true) {
+async function open(wait = true, directory = false) {
+  if (directory) api.service.readRequestScope.mockReturnValue({token: 'scope', headers: {}})
   const observed = new Set<PageRuntime>()
   const load = PageRuntime.prototype.load
   vi.spyOn(PageRuntime.prototype, 'load').mockImplementation(function(this: PageRuntime) {
     observed.add(this)
     return load.call(this)
   })
-  const router = createRouter({history: createMemoryHistory(), routes: [{
-    path: `/apps/:projectId${ORGANIZATION_PATH}`, component: OrganizationPage,
-    meta: {blueprintScenarioId: ORGANIZATION_SCENARIO, nodeId: ORGANIZATION_SCENARIO, systemPageIdentityState: 'resolved'},
-  }]})
-  await router.push(`/apps/APP${ORGANIZATION_PATH}`)
+  const meta = {blueprintScenarioId: ORGANIZATION_SCENARIO, nodeId: ORGANIZATION_SCENARIO, systemPageIdentityState: 'resolved'}
+  const router = createRouter({history: createMemoryHistory(), routes: [
+    {path: `/apps/:projectId${ORGANIZATION_PATH}`, component: OrganizationPage, meta},
+    {path: `/platform${ORGANIZATION_PATH}`, component: OrganizationPage, meta},
+  ]})
+  await router.push(`${directory ? '/platform' : '/apps/APP'}${ORGANIZATION_PATH}`)
   await router.isReady()
   const wrapper = mount(defineComponent({setup: () => () => h(RouterView)}), {
     attachTo: document.body, global: {plugins: [router, ElementPlus, Spark.createPlugin()]},
@@ -68,10 +77,33 @@ async function open(wait = true) {
   return {wrapper, router, observed}
 }
 
-function getButton(wrapper: VueWrapper, label: string) {
+function getButton(wrapper: Pick<DOMWrapper<Element>, 'findAll'>, label: string) {
   const button = wrapper.findAll('button').find(item => item.text() === label)
   if (!button) throw new Error(`按钮不存在: ${label}`)
   return button
+}
+
+function seedDepartmentTree(): void {
+  http.records['Base_DepartInfo'] = [
+    {rowid: 'TREE-ROOT', DepID: 'D1', DepName: '树根机构', Prowid: '000000'},
+    {rowid: 'TREE-CHILD', DepID: 'D2', DepName: '树子机构', Prowid: 'D1'},
+    {rowid: 'TREE-LEAF', DepID: 'D3', DepName: '树孙机构', Prowid: 'D2'},
+    {rowid: 'TREE-DISCONNECTED', DepID: 'D4', DepName: '缺少可读父级', Prowid: 'NOT-READABLE'},
+  ]
+}
+
+async function openTreeTab(wrapper: VueWrapper): Promise<void> {
+  const tab = wrapper.findAll('[role="tab"]').find(item => item.text() === '机构树')
+  if (!tab) throw Error('机构目录缺少机构树入口')
+  await tab.trigger('click')
+  await flushPromises()
+}
+
+function treeBranch(wrapper: VueWrapper, label: string) {
+  const span = wrapper.findAll('[data-tree-department-label]').find(item => item.text() === label)
+  const branch = span?.element.closest('.el-tree-node__content')
+  if (!branch) throw Error(`找不到树分支: ${label}`)
+  return new DOMWrapper(branch)
 }
 
 function currentView(observed: Set<PageRuntime>) {
@@ -82,6 +114,72 @@ function currentView(observed: Set<PageRuntime>) {
 }
 
 describe('reference organization page through SPARK data', () => {
+  it('loads the enterprise tree roots and expands only explicitly selected branches', async () => {
+    seedDepartmentTree()
+    const {wrapper} = await open(true, true)
+    expect(http.reads).toHaveLength(1)
+    await openTreeTab(wrapper)
+    await vi.waitFor(() => expect(treeBranch(wrapper, '树根机构').text()).toContain('树根机构'))
+    const pane = wrapper.get('#pane-tree')
+    expect(pane.text()).not.toMatch(/树子机构|缺少可读父级/u)
+    expect(http.reads.at(-1)?.data).toMatchObject({Table: [{Filter: {Field: 'Prowid', Operator: 'in',
+      ValueFun: {Value: ['000000']}}}]})
+    await getButton(treeBranch(wrapper, '树根机构'), '展开下级').trigger('click')
+    await vi.waitFor(() => expect(treeBranch(wrapper, '树子机构').text()).toContain('树子机构'))
+    expect(pane.text()).not.toContain('树孙机构')
+    await getButton(treeBranch(wrapper, '树子机构'), '展开下级').trigger('click')
+    await vi.waitFor(() => expect(treeBranch(wrapper, '树孙机构').text()).toContain('树孙机构'))
+    const treeItems = pane.findAll('[role="treeitem"]')
+    expect(treeItems).toHaveLength(3)
+    expect(treeItems[0]?.findAll('[role="group"] [role="treeitem"]')).toHaveLength(2)
+    expect(treeItems[1]?.get('[role="group"] [role="treeitem"]').text()).toContain('树孙机构')
+    expect(http.reads.at(-1)?.data).toMatchObject({Table: [{Filter: {Field: 'Prowid', Operator: 'in',
+      ValueFun: {Value: ['000000', 'D1', 'D2']}}}]})
+    await getButton(treeBranch(wrapper, '树孙机构'), '展开下级').trigger('click')
+    await vi.waitFor(() => expect(treeBranch(wrapper, '树孙机构').text()).not.toContain('展开下级'))
+    expect(pane.text()).not.toContain('缺少可读父级')
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('does not display a branch whose parent field is unreadable and retries its original range', async () => {
+    seedDepartmentTree()
+    http.hiddenFieldsById['Base_DepartInfo'] = {'TREE-CHILD': ['Prowid']}
+    const {wrapper} = await open(true, true)
+    await openTreeTab(wrapper)
+    await vi.waitFor(() => expect(treeBranch(wrapper, '树根机构').text()).toContain('树根机构'))
+    await getButton(treeBranch(wrapper, '树根机构'), '展开下级').trigger('click')
+    const pane = wrapper.get('#pane-tree')
+    await vi.waitFor(() => expect(pane.text()).toContain('机构树读取失败'))
+    expect(pane.text()).not.toContain('树子机构')
+    const requested = http.reads.at(-1)?.data
+    delete http.hiddenFieldsById['Base_DepartInfo']
+    await getButton(pane, '重试').trigger('click')
+    await vi.waitFor(() => expect(treeBranch(wrapper, '树子机构').text()).toContain('树子机构'))
+    expect(http.reads.at(-1)?.data).toEqual(requested)
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('discards an expanded branch response after leaving the tree and reopens at the roots', async () => {
+    seedDepartmentTree()
+    const {wrapper} = await open(true, true)
+    await openTreeTab(wrapper)
+    await vi.waitFor(() => expect(treeBranch(wrapper, '树根机构').text()).toContain('树根机构'))
+    let release = () => {}
+    const pending = new Promise<void>(resolve => {release = resolve})
+    http.beforeDefinitionRead = () => pending
+    await getButton(treeBranch(wrapper, '树根机构'), '展开下级').trigger('click')
+    await vi.waitFor(() => expect(http.reads).toHaveLength(3))
+    await wrapper.get('#tab-list').trigger('click')
+    delete http.beforeDefinitionRead
+    release()
+    await flushPromises()
+    await openTreeTab(wrapper)
+    await vi.waitFor(() => expect(treeBranch(wrapper, '树根机构').text()).toContain('树根机构'))
+    expect(wrapper.get('#pane-tree').text()).not.toContain('树子机构')
+    expect(http.reads.at(-1)?.data).toMatchObject({Table: [{Filter: {Field: 'Prowid', Operator: 'in',
+      ValueFun: {Value: ['000000']}}}]})
+  })
+
   it('registers the official scenario and displays the first ten rows without hiding missing IDs', async () => {
     const resource = getSystemScenarioResource('organizationStructure')
     expect(resolveSystemScenarioResource(ORGANIZATION_SCENARIO)).toEqual(resource)

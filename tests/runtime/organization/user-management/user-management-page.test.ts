@@ -42,7 +42,7 @@ beforeEach(() => {
   http = resetUserFixture()
   registerAllRenderers()
   const stubs = {...originalStubs}
-  for (const key of ['el-button', 'el-table', 'el-table-column', 'el-tabs', 'el-tab-pane', 'el-switch', 'SparkComponentRenderer', 'spark-component-renderer']) delete stubs[key]
+  for (const key of ['el-button', 'el-table', 'el-table-column', 'el-tabs', 'el-tab-pane', 'el-switch', 'el-tree', 'SparkComponentRenderer', 'spark-component-renderer']) delete stubs[key]
   config.global.stubs = stubs
   vi.stubGlobal('ResizeObserver', class {observe() {} unobserve() {} disconnect() {}})
 })
@@ -320,6 +320,30 @@ describe('reference user page through the organization data space', () => {
       expect.objectContaining({Field: 'DepID', Operator: 'in', ValueFun: {Type: 'GetConstValue', Value: ['D1', 'D1-A', 'D1-B', 'D1-A-LEAF']}}),
       expect.objectContaining({Field: 'UserName', Operator: 'contains', ValueFun: {Type: 'GetConstValue', Value: '末级'}}),
     ])}}], PageParam: {index: 1, size: 10}})
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('uses the selected original institution from the tree as the appointment query root', async () => {
+    seedHierarchy()
+    const root = http.records['Base_DepartInfo']?.find(row => row['DepID'] === 'D1')
+    if (!root) throw Error('缺少测试机构')
+    root['Prowid'] = '000000'
+    const {wrapper} = await open({directory: true})
+    const dialog = await openDepartmentScope(wrapper)
+    await getButton(dialog, '从机构树选择').trigger('click')
+    await vi.waitFor(() => expect(dialog.get('[data-tree-department-label]').text()).toBe('机构甲'))
+    await getButton(dialog, '展开下级').trigger('click')
+    await vi.waitFor(() => expect(dialog.text()).toContain('机构甲一'))
+    const branch = dialog.findAll('[data-tree-department-label]').find(item => item.text() === '机构甲一')
+    if (!branch) throw Error('缺少展开的子机构')
+    await branch.trigger('click')
+    await vi.waitFor(() => expect(dialog.find('[data-tree-department-label]').exists()).toBe(false))
+    await getButton(dialog, '查看人员').trigger('click')
+    await vi.waitFor(() => expect(dialog.text()).toContain('分支甲'))
+    expect(dialog.text()).not.toContain('分支乙')
+    expect(http.reads.at(-1)?.data).toMatchObject({Table: [{Filter: {
+      Field: 'DepID', Operator: 'in', ValueFun: {Value: ['D1-A']},
+    }}]})
     expect(http.saves).toHaveLength(0)
   })
 

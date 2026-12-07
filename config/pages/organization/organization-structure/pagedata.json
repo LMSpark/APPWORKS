@@ -29,6 +29,15 @@
             "fields": ["rowid", "DepID", "DepName"]
           }
         },
+        "directoryTree": {
+          "autoLoad": false,
+          "autoCurrentFirst": false,
+          "autoSelectFirst": false,
+          "pageSize": 100,
+          "scopeFilter": {"field": "Prowid", "operator": "in", "value": {"Type": "GetInputParam", "ParamName": "directoryParentCodes"}},
+          "queryConfig": {"allPages": true, "cacheType": "none", "fields": ["rowid", "DepID", "Prowid", "DepName"]},
+          "treeConfig": {"idField": "DepID", "parentIdField": "Prowid", "textField": "DepName", "treeMode": "flat", "rootParentValues": ["000000"]}
+        },
         "childrenForAppointments": {
           "autoLoad": false,
           "autoCurrentFirst": false,

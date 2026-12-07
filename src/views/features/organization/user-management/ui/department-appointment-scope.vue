@@ -13,6 +13,8 @@
           :option-label-fields="['DepName', 'DepID']" filterable clearable @update:model-value="chooseDepartment" />
         <FieldSwitch :model-value="includeChildren" label="含下级机构" @update:model-value="includeChildren = $event === true" />
       </RendererForm>
+      <RendererButton :label="treeOpen ? '关闭机构树' : '从机构树选择'" @click="treeOpen = !treeOpen" />
+      <EnterpriseDepartmentTree v-if="treeOpen" :scenario-id="scenarioId" @select="chooseTreeDepartment" />
       <RendererButton label="查看人员" :disabled="!departmentCode" :loading="loading" @click="readScope" />
       <RendererTable v-if="ready" :data-view-key="appointmentKey" :children="columns" :filter="filter"
         :auto-columns="false" :show-data-view-meta="false" :stripe="true"
@@ -27,6 +29,7 @@ import {buildDataViewKey, RequestState, type DataView, type SparkNode} from '@sp
 import * as SparkComponent from '@spark-appworks/spark-component'
 import type {RFilterProps} from '@spark-appworks/spark-component'
 import {assertMasterDataRelationPage} from '@/views/features/shared/runtime/master-data-relationship-page'
+import EnterpriseDepartmentTree from '../../organization-structure/ui/enterprise-department-tree.vue'
 import {captureSelectedDepartment, readDepartmentScope} from './read-department-scope'
 
 const {FieldSelect, FieldSwitch, PAGE_RUNTIME, RendererButton, RendererDialog, RendererForm, RendererSection, RendererTable,
@@ -42,6 +45,7 @@ const options = runtime?.resolveView(optionKey), children = runtime?.resolveView
 const originalContext = appointments?.queryContext
 const previousValidation = appointments?.validateQueryResult
 const departmentCode = ref(''), includeChildren = ref(false)
+const treeOpen = ref(false)
 const ready = ref(false), loading = ref(false), error = ref(''), requestError = ref('')
 let generation = 0, active = true
 let assertSelection: (() => void) | undefined
@@ -64,6 +68,18 @@ function cancelScope(): void {
 
 function chooseDepartment(value: unknown): void {
   departmentCode.value = typeof value === 'string' ? value : ''
+}
+
+function chooseTreeDepartment(department: Readonly<{recordId: string; code: string}>): void {
+  try {
+    if (!options || captureSelectedDepartment(options, department.code).key !== department.recordId) {
+      throw Error('选择的机构无法在原机构候选中确认')
+    }
+    departmentCode.value = department.code
+    treeOpen.value = false
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : String(cause)
+  }
 }
 
 function checkSelection(): void {

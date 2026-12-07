@@ -1,21 +1,24 @@
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import {isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import organizationConfig from '../../../../config/pages/organization/organization-structure/pagedata.json?raw'
-import {ApiBackend, createApiService, pagedata} from '../../page/api-provider/api-provider.fixture'
+import {ApiBackend, createApiService, models, pagedata} from '../../page/api-provider/api-provider.fixture'
 
 export const USER_NAVIGATION = '1B7FD70E326717B8E4B611D0431FFCBA'
 export const ORGANIZATION_SCENARIO = '4138A7C47ECB96EA85CA61A8A8B7191F'
 export const USER_PATH = '/features/organization/user-management/ui/user-management-page'
+export const UNASSIGNED_MODEL = 'View_NoJobUsers'
 export const api = createApiService()
 pagedata[ORGANIZATION_SCENARIO] = organizationConfig
 
 class UserBackend extends ApiBackend {
   failNextTable = ''
+  readonly unassignedScopes: RequestConfig['headers'][] = []
 
   protected override async executeRequest(request: RequestConfig): Promise<HttpResponse<unknown>> {
     const response = await super.executeRequest(request)
     if (request.url !== '/api/DataOperation/GetData') return response
     const own = this.reads.find(read => read.data === request.data)
+    if (own?.table === UNASSIGNED_MODEL) this.unassignedScopes.push(request.headers)
     if (own?.table === this.failNextTable) {
       this.failNextTable = ''
       return {...response, data: {Code: 500, Message: '目录查询失败', Result: null}}
@@ -35,7 +38,18 @@ class UserBackend extends ApiBackend {
 
 export function resetUserFixture(): UserBackend {
   api.reset({})
+  api.service.readModelBatch.mockImplementation(async ({dataSpaceId, metaNames}: {dataSpaceId: string; metaNames: string[]}) =>
+    models(dataSpaceId).filter(model => metaNames.includes(model.metaName)).map(model => model.metaName !== UNASSIGNED_MODEL ? model : {
+      ...model, sourceType: '数据库视图', primaryKey: '',
+      fields: model.fields.filter(field => field.name !== 'rowid').map(field => ({...field, primaryKey: false})),
+    }))
   const http = new UserBackend()
+  http.primaryKeys[UNASSIGNED_MODEL] = ''
+  http.denyAdd.add(UNASSIGNED_MODEL)
+  http.denyDelete.add(UNASSIGNED_MODEL)
+  http.records[UNASSIGNED_MODEL] = Array.from({length: 13}, (_, index) => ({
+    UserID: `FREE-${String(index + 1).padStart(2, '0')}`, UserName: index === 12 ? '伊宁' : `未分配人员${index + 1}`,
+  }))
   http.records['View_UserDJAndDepCSR'] = Array.from({length: 14}, (_, index) => ({
     rowid: `dj-${index + 1}`,
     UserName: `人员${index + 1}`,

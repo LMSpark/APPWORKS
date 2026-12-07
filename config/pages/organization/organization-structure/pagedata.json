@@ -49,6 +49,23 @@
           }
         }
       }
+    },
+    "View_NoJobUsers": {
+      "modelBinding": {
+        "modelId": "cb639aec-c7ae-4826-b05b-933f61a137d0",
+        "modelName": "View_NoJobUsers"
+      },
+      "views": {
+        "default": {
+          "autoLoad": false,
+          "autoCurrentFirst": false,
+          "autoSelectFirst": false,
+          "page": 1,
+          "pageSize": 10,
+          "sortExpression": [{"field": "UserName", "direction": "asc"}, {"field": "UserID", "direction": "asc"}],
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["UserID", "UserName"]}
+        }
+      }
     }
   },
   "viewCascades": []

@@ -5,13 +5,16 @@ import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import ElementPlus, {ElSelect} from 'element-plus'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {RendererFilter, RendererTable, Spark, registerAllRenderers} from '@spark-appworks/spark-component'
-import {api, ORGANIZATION_SCENARIO, resetUserFixture, USER_NAVIGATION, USER_PATH} from './user-management.fixture'
+import {api, ORGANIZATION_SCENARIO, resetUserFixture, UNASSIGNED_MODEL, USER_NAVIGATION, USER_PATH} from './user-management.fixture'
 
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return api.state.http},
+  get lowcodeCatalogRuntimeDataSpace() {return {design: api.service, runtime: api.state.runtime}},
+  readLowcodeCatalogRuntimeRequestScope: () => ({token: 'scope', headers: {}}),
   lowcodeApi: {
     readRequestScope: (...args: unknown[]) => api.service.readRequestScope(...args),
     dataSpace: {get design() {return api.service}, get runtime() {return api.state.runtime}},
+    platform: {captureAuthenticationScope: () => () => true},
   },
   lowcodeDesignFileUpload: {
     uploadWorkingText: async () => {throw new Error('人员页不写场景文件')},
@@ -26,6 +29,10 @@ vi.mock('@/platform-adapters/project/project-gateways', () => ({
     writeText: async () => {throw new Error('人员页不写场景文件')},
   }}),
 }))
+vi.mock('@/platform-adapters/resources/repository/scenarios/resource', async importOriginal => ({
+  ...await importOriginal<typeof import('@/platform-adapters/resources/repository/scenarios/resource')>(),
+  readRepositoryScenarioText: async () => (await import('../../../../config/pages/organization/organization-structure/pagedata.json?raw')).default,
+}))
 
 const {default: UserPage} = await import('@/views/features/organization/user-management/ui/user-management-page.vue')
 const wrappers: VueWrapper[] = []
@@ -35,7 +42,7 @@ beforeEach(() => {
   http = resetUserFixture()
   registerAllRenderers()
   const stubs = {...originalStubs}
-  for (const key of ['el-button', 'el-table', 'el-table-column', 'SparkComponentRenderer', 'spark-component-renderer']) delete stubs[key]
+  for (const key of ['el-button', 'el-table', 'el-table-column', 'el-tabs', 'el-tab-pane', 'SparkComponentRenderer', 'spark-component-renderer']) delete stubs[key]
   config.global.stubs = stubs
   vi.stubGlobal('ResizeObserver', class {observe() {} unobserve() {} disconnect() {}})
 })
@@ -45,19 +52,21 @@ afterEach(() => {
   config.global.stubs = originalStubs
 })
 
-async function open(options: {wait?: boolean; nodeId?: string} = {}) {
-  const {wait = true, nodeId = USER_NAVIGATION} = options
+async function open(options: {wait?: boolean; nodeId?: string; directory?: boolean} = {}) {
+  const {wait = true, nodeId = USER_NAVIGATION, directory = false} = options
+  if (directory) api.service.readRequestScope.mockReturnValue({token: 'scope', headers: {}})
   const observed = new Set<PageRuntime>()
   const load = PageRuntime.prototype.load
   vi.spyOn(PageRuntime.prototype, 'load').mockImplementation(function(this: PageRuntime) {
     observed.add(this)
     return load.call(this)
   })
-  const router = createRouter({history: createMemoryHistory(), routes: [{
-    path: `/apps/:projectId${USER_PATH}`, component: UserPage,
-    meta: {blueprintScenarioId: ORGANIZATION_SCENARIO, nodeId, systemPageIdentityState: 'resolved'},
-  }]})
-  await router.push(`/apps/APP${USER_PATH}`)
+  const meta = {blueprintScenarioId: ORGANIZATION_SCENARIO, nodeId, systemPageIdentityState: 'resolved'}
+  const router = createRouter({history: createMemoryHistory(), routes: [
+    {path: `/apps/:projectId${USER_PATH}`, component: UserPage, meta},
+    {path: `/platform${USER_PATH}`, component: UserPage, meta},
+  ]})
+  await router.push(`${directory ? '/platform' : '/apps/APP'}${USER_PATH}`)
   await router.isReady()
   const wrapper = mount(defineComponent({setup: () => () => h(RouterView)}), {
     attachTo: document.body, global: {stubs: {transition: false}, plugins: [router, ElementPlus, Spark.createPlugin()]},
@@ -72,10 +81,17 @@ async function open(options: {wait?: boolean; nodeId?: string} = {}) {
   return {wrapper, router, observed}
 }
 
-function getButton(wrapper: VueWrapper, label: string) {
+function getButton(wrapper: Pick<DOMWrapper<Element>, 'findAll'>, label: string) {
   const button = wrapper.findAll('button').find(item => item.text() === label)
   if (!button) throw new Error(`按钮不存在: ${label}`)
   return button
+}
+
+async function selectDirectory(wrapper: VueWrapper, name: string) {
+  const tab = wrapper.findAll('[role="tab"]').find(item => item.text() === name)
+  if (!tab) throw new Error(`目录标签不存在: ${name}`)
+  await tab.trigger('click')
+  await flushPromises()
 }
 
 function currentViews(observed: Set<PageRuntime>) {
@@ -161,6 +177,79 @@ describe('reference user page through the organization data space', () => {
     expect(wrapper.findComponent(RendererTable).exists()).toBe(false)
     await getButton(wrapper, '重试').trigger('click'); await flushPromises()
     await vi.waitFor(() => expect(wrapper.findComponent(RendererTable).exists()).toBe(true))
+  })
+
+  it('opens unassigned people on demand with the enterprise query and no application header', async () => {
+    const {wrapper, observed} = await open({directory: true})
+    expect(http.reads.map(read => read.table)).toEqual(['View_UserDJAndDepCSR', 'Base_DepartInfo'])
+    await selectDirectory(wrapper, '未分配人员')
+    const pane = await vi.waitFor(() => {
+      const target = wrapper.get('#pane-unassigned')
+      expect(target.text()).toContain('FREE-01')
+      return target
+    })
+    expect(pane.text()).not.toContain('岗位1')
+    expect(http.reads.at(-1)?.data).toMatchObject({Table: [{
+      Name: UNASSIGNED_MODEL, Fields: [expect.objectContaining({Name: 'UserID'}), expect.objectContaining({Name: 'UserName'})],
+    }], PageParam: {index: 1, size: 10}})
+    expect(http.unassignedScopes).toHaveLength(1)
+    expect(new Headers(http.unassignedScopes[0]).has('X-AppId')).toBe(false)
+    const unassigned = [...observed].at(-1)?.getDataSet(ORGANIZATION_SCENARIO)?.getView(UNASSIGNED_MODEL)
+    expect(unassigned?.primaryKey).toBe('')
+    await pane.get('.el-pagination .btn-next').trigger('click')
+    await vi.waitFor(() => expect(pane.text()).toContain('FREE-13'))
+    expect(http.reads.at(-1)?.data).toMatchObject({PageParam: {index: 2, size: 10}})
+    await pane.get('input[placeholder="请输入人员姓名"]').setValue('  伊宁  ')
+    await getButton(pane, '查询').trigger('click')
+    await vi.waitFor(() => expect(pane.text()).not.toContain('FREE-11'))
+    expect(pane.text()).toContain('FREE-13')
+    expect(http.reads.at(-1)?.data).toMatchObject({Table: [{Name: UNASSIGNED_MODEL, Filter: {
+      Field: 'UserName', Operator: 'contains', ValueFun: {Value: '伊宁'},
+    }}], PageParam: {index: 1, size: 10}})
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('distinguishes an unassigned query failure from an empty result and preserves the appointment directory', async () => {
+    http.failNextTable = UNASSIGNED_MODEL
+    http.records[UNASSIGNED_MODEL] = []
+    const {wrapper, observed} = await open({directory: true})
+    const assigned = currentViews(observed).users
+    await selectDirectory(wrapper, '未分配人员')
+    const pane = wrapper.get('#pane-unassigned')
+    await vi.waitFor(() => expect(pane.get('.renderer-section-error').text()).toContain('目录查询失败'))
+    expect(pane.find('table').exists()).toBe(false)
+    await getButton(pane, '重试').trigger('click')
+    await vi.waitFor(() => expect(pane.find('table').exists()).toBe(true))
+    expect(pane.find('.renderer-section-error').exists()).toBe(false)
+    expect([...observed].at(-1)?.getDataSet(ORGANIZATION_SCENARIO)?.getView(UNASSIGNED_MODEL)?.total).toBe(0)
+    await selectDirectory(wrapper, '任职人员')
+    expect(wrapper.get('#pane-assigned').text()).toContain('岗位1')
+    expect(currentViews(observed).users).toBe(assigned)
+    expect(http.reads.filter(read => read.table === 'View_UserDJAndDepCSR')).toHaveLength(1)
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('disposes a pending unassigned read on leaving the pane and opens a new authorized view', async () => {
+    let release = () => {}
+    const pending = new Promise<void>(resolve => {release = resolve})
+    http.beforeDefinitionRead = table => table === UNASSIGNED_MODEL ? pending : Promise.resolve()
+    const {wrapper, observed} = await open({directory: true})
+    try {
+      await selectDirectory(wrapper, '未分配人员')
+      await vi.waitFor(() => expect(http.reads.filter(read => read.table === UNASSIGNED_MODEL)).toHaveLength(1))
+      const prior = [...observed].at(-1)
+      await selectDirectory(wrapper, '任职人员')
+      expect(prior?.destroyed).toBe(true)
+      http.hiddenFields[UNASSIGNED_MODEL] = ['UserName']
+      release()
+      await selectDirectory(wrapper, '未分配人员')
+      const pane = wrapper.get('#pane-unassigned')
+      await vi.waitFor(() => expect(pane.text()).toContain('FREE-01'))
+      expect(pane.text()).not.toContain('未分配人员1')
+      expect([...observed].at(-1)).not.toBe(prior)
+      expect(http.reads.filter(read => read.table === UNASSIGNED_MODEL)).toHaveLength(2)
+      expect(http.saves).toHaveLength(0)
+    } finally {release()}
   })
 
   it('ignores late institution results after the application identity changes', async () => {

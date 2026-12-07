@@ -1,5 +1,5 @@
 {
-  "gapCount": 11734,
+  "gapCount": 11743,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -83332,7 +83332,7 @@
       "chainBreak": "DimensionSourceEventEditor.hasDraft 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/structured-config/dimension-source/event-editor.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/event-editor.ts",
-      "declarationLine": 39,
+      "declarationLine": 41,
       "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/event-editor.ts",
       "declarationKind": "class"
     },
@@ -83490,6 +83490,111 @@
       "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/source-contracts.ts",
       "declarationLine": 28,
       "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/source-contracts.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "module",
+      "className": "app:platform-adapters/resources/structured-config/dimension-source/source-readback",
+      "moduleName": "app:platform-adapters/resources/structured-config/dimension-source/source-readback",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:platform-adapters/resources/structured-config/dimension-source/source-readback 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts"
+    },
+    {
+      "kind": "model",
+      "className": "ExpectedSourceRow",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ExpectedSourceRow 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+      "declarationLine": 4,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "ExpectedSourceRow",
+      "memberName": "id",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ExpectedSourceRow.id 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+      "declarationLine": 5,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "ExpectedSourceRow",
+      "memberName": "fields",
+      "reason": "missing-jsdoc",
+      "chainBreak": "ExpectedSourceRow.fields 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+      "declarationLine": 6,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "model",
+      "className": "SourceRowInspection",
+      "reason": "missing-jsdoc",
+      "chainBreak": "SourceRowInspection 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+      "declarationLine": 14,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "SourceRowInspection",
+      "memberName": "view",
+      "reason": "missing-jsdoc",
+      "chainBreak": "SourceRowInspection.view 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+      "declarationLine": 15,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "SourceRowInspection",
+      "memberName": "row",
+      "reason": "missing-jsdoc",
+      "chainBreak": "SourceRowInspection.row 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+      "declarationLine": 16,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "SourceRowInspection",
+      "memberName": "expected",
+      "reason": "missing-jsdoc",
+      "chainBreak": "SourceRowInspection.expected 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+      "declarationLine": 17,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "SourceRowInspection",
+      "memberName": "kinds",
+      "reason": "missing-jsdoc",
+      "chainBreak": "SourceRowInspection.kinds 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+      "declarationLine": 18,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
       "declarationKind": "interface"
     },
     {

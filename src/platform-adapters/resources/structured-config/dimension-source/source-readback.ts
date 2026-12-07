@@ -1,0 +1,68 @@
+/** 维度来源配置按提交前的正式查询范围、行键和字段核对回读。 */
+import type {DataRow, DataView} from '@spark-appworks/spark-data'
+import {changed, formalBit, refreshView, type FieldKind, type Id} from './view-support'
+
+export type ExpectedSourceRow = Readonly<{id: Id; fields: ReadonlyArray<readonly [string, unknown]>}>
+
+function integer(value: unknown): number {
+  return typeof value === 'number' || (typeof value === 'string' && /^-?\d+$/u.test(value)) ? Number(value) : Number.NaN
+}
+
+function matches(kind: FieldKind | undefined, expected: unknown, actual: unknown): boolean {
+  if (kind === 'bit') {
+    const value = formalBit(expected)
+    return value !== undefined && formalBit(actual) === value
+  }
+  if (Object.is(expected, actual)) return true
+  const parsed = integer(expected)
+  return kind === 'integer' && Number.isSafeInteger(parsed) && integer(actual) === parsed
+}
+
+/** 保存前捕获本行实际变更及业务方声明的身份字段，不捕获保存凭据。 */
+export function captureSourceRow(view: DataView, id: Id, scopeFields: readonly string[] = []): ExpectedSourceRow {
+  const row = view.getEditingRow(id)
+  if (!row) throw Error('来源配置缺少原待提交记录')
+  const draft = !changed(view, id) ? {} : view.dirtyTracking.isPendingCreate(id) ? row
+    : {...view.getDirtyChanges(id), ...view.getEditingPatch(id)}
+  const fields = [...new Set([...scopeFields, ...Object.keys(draft)])].flatMap(field =>
+    field === view.primaryKey || field === '_pk' || field.startsWith('lingma_sys_') || !view.getColumn(field)
+      ? [] : [[field, structuredClone(row[field])] as const])
+  return {id, fields}
+}
+
+/** 本次回读只允许使用提交前的视图及查询输入。 */
+export function captureSourceReadScope(view: DataView): () => void {
+  const table = view.dataTable, dataSet = view.dataSet
+  const inputs = () => JSON.stringify([view.queryContext, view.scopeFilter, view.filterExpression, view.queryConfig,
+    view.sortExpression, view.fieldProjection])
+  const original = inputs()
+  return () => {
+    if (view.destroyed || view.dataTable !== table || view.dataSet !== dataSet || inputs() !== original) {
+      throw Error('来源配置的原回读范围已变化')
+    }
+  }
+}
+
+/** 按原查询刷新，并返回可在读取相关视图后再次校验的证明。 */
+export async function readCompleteSourceView(view: DataView, assertRead: () => void): Promise<() => void> {
+  assertRead()
+  await refreshView(view, assertRead)
+  const assertResult = view.captureReadResult()
+  if (view.countReported !== true || view.nextPageAvailable === true || view.rows.length !== view.total) {
+    throw Error('来源配置原查询未返回完整结果')
+  }
+  return () => {assertRead(); assertResult()}
+}
+
+type SourceRowInspection = Readonly<{
+  view: DataView; row: DataRow; expected: ExpectedSourceRow; kinds: Readonly<Partial<Record<string, FieldKind>>>
+}>
+
+/** 只比较本次正式读取允许确认的字段，并要求原行键。 */
+export function assertSourceRow({view, row, expected, kinds}: SourceRowInspection): void {
+  const key = view.primaryKey
+  view.captureReadRow(row, [...new Set([key, ...expected.fields.map(([name]) => name)])])()
+  if (row[key] !== expected.id) throw Error('回读记录的正式键与本次提交不一致')
+  const field = expected.fields.find(([name, value]) => !matches(kinds[name], value, row[name]))
+  if (field) throw Error(`回读字段与本次提交不一致：${field[0]}`)
+}

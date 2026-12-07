@@ -67,6 +67,57 @@ describe('维度来源数据模型事件编辑 owner', () => {
     expect(f.http.saves).toEqual([])
   })
 
+
+  it.each(['stale', 'wrong key', 'masked', 'read error'] as const)(
+    'keeps the original read pending after an accepted save with %s',
+    async problem => {
+      const table = 'Bil_Dimension_Rule_Template'
+      const f = await open({events: [{...eventRow}]})
+      await f.editor.load()
+      edit(f, {description: '本次说明'})
+      let captured: Array<Record<string, unknown>> | undefined
+      f.http.beforeDefinitionRead = async name => {
+        if (name !== table || f.http.saves.length === 0 || captured) return
+        captured = structuredClone(f.http.records[table]!)
+        if (problem === 'stale') f.http.records[table] = [{...eventRow}]
+        if (problem === 'wrong key') f.http.records[table] = [{...captured[0], rowid: 'E2'}]
+        if (problem === 'masked') f.http.maskedFields[table] = ['description']
+        if (problem === 'read error') throw new Error('回读暂不可用')
+      }
+
+      await expect(f.editor.save()).rejects.toThrow('原事件回读待确认')
+      expect(f.editor.needsReadback).toBe(true)
+      expect(f.editor.unknown).toBe(false)
+      expect(() => f.editor.discard()).toThrow('原事件回读待确认')
+      expect(f.http.saves).toHaveLength(1)
+      expect(captured).toBeDefined()
+      f.http.records[table] = captured!
+      delete f.http.maskedFields[table]
+      delete f.http.beforeDefinitionRead
+      await expect(f.editor.save()).resolves.toBe(true)
+      expect(f.editor.needsReadback).toBe(false)
+      expect(f.http.saves).toHaveLength(1)
+
+      const reopened = await open({events: structuredClone(f.http.records[table])})
+      await reopened.editor.load()
+      expect(reopened.editor.eventId).toBe('E1')
+      expect(reopened.editor.template.currentRow?.['description']).toBe('本次说明')
+    },
+  )
+
+  it('keeps a lost receipt unresolved even when the new value is already visible in storage', async () => {
+    const f = await open({events: [{...eventRow}]})
+    await f.editor.load()
+    edit(f, {description: '中断前的本次说明'})
+    f.http.failAfterWrite = true
+    await expect(f.editor.save()).rejects.toThrow('保存结果未知')
+    expect(f.editor.unknown).toBe(true)
+    await expect(f.editor.save()).rejects.toThrow()
+    expect(f.editor.unknown).toBe(true)
+    expect(f.editor.needsReadback).toBe(false)
+    expect(f.http.saves).toHaveLength(1)
+  })
+
   it('rejects a template code already used by another event', async () => {
     const f = await open({events: [{...eventRow, rowid: 'E9', event_code: 'other', template_code: 'taken'}]})
     await f.editor.load()

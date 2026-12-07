@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**F／第 07 包 · 蓝图数据模型事件按原回执和原行核对。** 从人力资源项目蓝图的已确认数据模型来源进入原 88A4 事件视图。按原事件编码与正式 rowid 核对完整查询、字段读取权限和本次提交值。回执未知只核原请求，已确认但回读不符只重读原事件。来源绑定和数据模型事件共用正式阶段保存与核对，分别保留绑定子集合、来源模型和事件条件。来源提交协议的确切版本及事实字段另需闭环。 [阶段日志](../artifacts/.responsibility-layout-implementation/f-dimension-event-exact-readback-release/stage-log.md)
+
 **F／第 07 包 · 维度来源保存后核对原提交内容。** 蓝图应用、节点、绑定、映射和子集合沿原 88A4 视图。确认保存后仍按同一查询范围对照已提交字段、可见原键及完整子项集合。已确认保存且回读不符时锁定编辑，只提供原批次的回读。原回执未确认时要求服务给出原请求终态。 [本批记录](../artifacts/.responsibility-layout-implementation/f-dimension-binding-exact-readback-release/stage-log.md)
 
 **C／第 17 包 · 从机构、人员或岗位维护已有任职。** 三处使用同一份任职详情、字段许可、原回执和回读。机构按原编号和名称缩小范围，人员通过原档案编号和当前人获准的部门入口装配原任职资源，岗位继续限制原机构与岗位引用。有效记录和软删除条件沿各入口的原名单。分别按 Base_User_DJ 原键打开、保存职责和备注，再从另一入口独立重开验证。 [本批记录](../artifacts/.responsibility-layout-implementation/c-hr-roster-appointment-detail-release/stage-log.md)

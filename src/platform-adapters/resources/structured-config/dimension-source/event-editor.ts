@@ -6,11 +6,16 @@
  *   列规则承担，启用事件的业务日期字段由场景模型规则承担；正式模型与主键经同一 PageRuntime 中 7AB 的候选视图读取。不维护规则本身。
  * AI用途：调整数据模型事件合同约束时在此修改，页面只负责打开、表单绑定与提示。
  */
-import type {DataSet, DataView} from '@spark-appworks/spark-data'
+import type {DataRow, DataSet, DataView} from '@spark-appworks/spark-data'
 import type {DimensionSourceSavedBinding} from './binding-editor'
 import {isPlatformEventCode} from './source-contracts'
-import {assertReadable, bit, catalogView, changed, columnValue, normalized, refreshView, requireView, saveDimensionSourceViews, text,
+import {assertSourceRow, captureSourceReadScope, captureSourceRow, readCompleteSourceView} from './source-readback'
+import {assertReadable, bit, catalogView, changed, columnValue, normalized, refreshView, requireView, saveDimensionSourcePhase, text,
   type DimensionSourceTarget, type FieldKind, type Id} from './view-support'
+
+const EVENT_IDENTITY_FIELDS = ['event_code', 'source_table', 'source_pk_field', 'builtin_flag'] as const
+const READBACK_KINDS: Readonly<Partial<Record<string, FieldKind>>> = {priority: 'integer', status: 'bit', builtin_flag: 'bit',
+  voucher_required: 'bit', auto_voucher_write: 'bit', stop_after_match: 'bit'}
 
 const TEMPLATE_TABLE = 'Bil_Dimension_Rule_Template'
 const BINDING_TABLE = 'Bil_Dimension_Source_Binding'
@@ -47,6 +52,8 @@ export class DimensionSourceEventEditor {
   readonly #models: DataView
   readonly #primaryFields: DataView
   #eventId: Id | undefined
+  #readbackPending = false
+  #verifyReadback: (() => Promise<DataRow>) | undefined
   #persisted: Readonly<Record<string, string | number>> | undefined
 
   constructor(input: DimensionSourceEventEditorInput) {
@@ -72,6 +79,9 @@ export class DimensionSourceEventEditor {
   /** 存在保存结果未知的提交。 */
   get unknown(): boolean { return this.template.hasUnconfirmedSave }
 
+  /** 正式回执已确认，仍需核对读取结果。 */
+  get needsReadback(): boolean { return this.#readbackPending }
+
   /** 事件合同表单字段。 */
   formFields(): readonly string[] {
     return ['template_code', 'template_name', 'biz_category', 'priority', 'status', 'biz_no_field', 'biz_date_field', 'description']
@@ -86,14 +96,13 @@ export class DimensionSourceEventEditor {
   async load(): Promise<void> {
     const source = await this.#verifyBinding()
     this.template.queryContext = {eventCode: source.eventCode}
-    await this.#refresh(this.template)
-    const exact = this.template.rows.filter(row => {
-      assertReadable(this.template, row, ['rowid', 'event_code', 'source_table', 'builtin_flag', ...Object.keys(CONTRACT_KINDS)])
-      return text(row['event_code']) === source.eventCode
-    })
-    if (exact.length > 1) throw new Error(`维度事件合同必须唯一：${source.eventCode}`)
-    const existing = exact[0]
+    const prove = await readCompleteSourceView(this.template, this.#input.target.assertCurrent)
+    prove()
+    const [existing, duplicate] = this.template.rows
+    if (duplicate) throw new Error(`维度事件合同必须唯一：${source.eventCode}`)
     if (existing) {
+      assertReadable(this.template, existing, ['rowid', ...EVENT_IDENTITY_FIELDS, ...Object.keys(CONTRACT_KINDS)])
+      if (text(existing['event_code']) !== source.eventCode) throw Error('查询结果与当前数据模型事件编码不一致')
       if (text(existing['source_table']) && text(existing['source_table']) !== source.metaName) throw new Error(`现有事件来源资源与当前正式模型不一致：${source.metaName}`)
       if (bit(existing['builtin_flag']) === 1) throw new Error(`内置事件合同不能由数据模型事件编辑器修改：${source.eventCode}`)
       this.#eventId = this.template.getPkKey(existing)
@@ -115,21 +124,52 @@ export class DimensionSourceEventEditor {
     await this.#refresh(this.outputFields)
   }
 
-  /** 业务核验后以一次 DataSet 保存提交事件合同并回读；无修改返回 false。保存结果未知时重试只核验原提交。 */
+  /** 提交事件后核对原批次及按原事件编码读取的原行；重试只验证原回执或原回读。 */
   async save(): Promise<boolean> {
     const {dataSet, target} = this.#input
     const id = this.#requireEvent()
-    if (!this.unknown) await this.#validate(id)
-    if (!await saveDimensionSourceViews({dataSet, targets: [{view: this.template, ids: [id]}], label: '数据模型事件', assertCurrent: target.assertCurrent})) return false
-    const row = this.template.rows.find(item => this.template.getPkKey(item) === id)
-    if (!row) throw new Error(`数据模型事件已提交，但回读核验失败：记录 ${String(id)} 未回读`)
-    this.#persisted = this.#snapshot(row)
+    if (!this.#readbackPending) {
+      if (!this.unknown) {
+        await this.#validate(id)
+        if (!changed(this.template, id)) return false
+        this.#verifyReadback = this.#captureReadback(id)
+      }
+      if (!this.#verifyReadback) throw Error('缺少原数据模型事件的提交证明')
+      if (!await saveDimensionSourcePhase({dataSet, targets: [{view: this.template, ids: [id]}],
+        label: '数据模型事件', assertCurrent: target.assertCurrent})) return false
+      this.#readbackPending = true
+    }
+
+    try {
+      if (!this.#verifyReadback) throw Error('缺少原数据模型事件的提交证明')
+      this.#persisted = this.#snapshot(await this.#verifyReadback())
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause)
+      throw new Error(`数据模型事件已保存，原事件回读待确认：${message}`, {cause})
+    }
+    this.#readbackPending = false
+    this.#verifyReadback = undefined
     return true
   }
 
-  /** 丢弃事件合同草稿；保存结果未知时拒绝。 */
+  #captureReadback(id: Id): () => Promise<DataRow> {
+    const view = this.template
+    const expected = captureSourceRow(view, id, EVENT_IDENTITY_FIELDS)
+    const assertScope = captureSourceReadScope(view)
+    return async () => {
+      const prove = await readCompleteSourceView(view, () => {this.#input.target.assertCurrent(); assertScope()})
+      prove()
+      const [row] = view.rows
+      if (!row || view.rows.length !== 1) throw Error('未能唯一读回原数据模型事件')
+      assertSourceRow({view, row, expected, kinds: READBACK_KINDS})
+      return row
+    }
+  }
+
+  /** 丢弃未提交的草稿，原保存或回读待确认时保留本次证明。 */
   discard(): void {
-    if (this.unknown) throw new Error('存在保存结果未知的数据模型事件提交，请先重试保存核验')
+    if (this.unknown) throw new Error('存在保存结果未知的数据模型事件提交，请先核验原提交')
+    if (this.#readbackPending) throw new Error('原事件回读待确认')
     if (this.#eventId !== undefined) this.template.discardPendingChanges([this.#eventId])
   }
 

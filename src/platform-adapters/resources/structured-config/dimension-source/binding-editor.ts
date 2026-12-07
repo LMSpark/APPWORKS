@@ -13,7 +13,7 @@ import {captureDimensionBindingReadback} from './binding-readback'
 import {normalizeCollection, validateCollectionModels, validateCollectionTree, type DimensionSourceCollection} from './collection-rules'
 import {dimensionSourceContract, DIMENSION_SOURCE_CONTRACTS, type DimensionSourceContract} from './source-contracts'
 import {assertReadable, bit, catalogView, changed, columnValue, formalBit, liveIds, normalized, positiveInteger, readFormalModels, refreshView,
-  requireView, saveDimensionBindingPhase, text, type DimensionSourceTarget, type FieldKind, type Id} from './view-support'
+  requireView, saveDimensionSourcePhase, text, type DimensionSourceTarget, type FieldKind, type Id} from './view-support'
 
 /** 维度来源类别：节点数据空间模型或平台注册事件。 */
 export type DimensionSourceKind = 'data-model' | 'platform-event'
@@ -332,7 +332,7 @@ export class DimensionSourceBindingEditor {
           mapping: this.mapping, collection: this.collection, collectionParents: this.collectionParents})
       }
       if (!this.#verifyReadback) throw Error('缺少原来源绑定的提交证明')
-      if (!await saveDimensionBindingPhase({dataSet, targets, label: '来源绑定', assertCurrent: target.assertCurrent})) return false
+      if (!await saveDimensionSourcePhase({dataSet, targets, label: '来源绑定', assertCurrent: target.assertCurrent})) return false
       this.#readbackPending = true
     }
     try {

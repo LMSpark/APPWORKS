@@ -41,8 +41,8 @@ function assertCompleteSave(journal: DataSetSaveJournal, batchId: string, label:
   }
 }
 
-/** 提交本次绑定整组，或只核原待确认提交。回读由持有原绑定的编辑器继续执行。 */
-export async function saveDimensionBindingPhase({dataSet, targets, label, assertCurrent}: DimensionSourceSave): Promise<boolean> {
+/** 提交同一维度来源配置的完整阶段，或只核原待确认提交。回读由本次编辑器继续执行。 */
+export async function saveDimensionSourcePhase({dataSet, targets, label, assertCurrent}: DimensionSourceSave): Promise<boolean> {
   if (targets.some(({view}) => view.hasUnconfirmedSave)) {
     const batchId = dataSet.saveJournal.batchId
     if (!batchId) throw new Error(`${label}缺少原保存批次`)

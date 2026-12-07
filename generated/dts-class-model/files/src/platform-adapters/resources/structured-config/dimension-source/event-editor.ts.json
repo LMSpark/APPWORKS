@@ -59,6 +59,9 @@
         },
         "unknown": {
           "type": "boolean"
+        },
+        "needsReadback": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false,
@@ -118,7 +121,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-07T07:04:14.565Z",
   "models": {
     "DimensionSourceEventEditorInput": {
       "name": "DimensionSourceEventEditorInput",
@@ -212,6 +215,12 @@
               "jsdoc": "存在保存结果未知的提交。",
               "readable": true,
               "writable": false
+            },
+            {
+              "name": "needsReadback",
+              "jsdoc": "正式回执已确认，仍需核对读取结果。",
+              "readable": true,
+              "writable": false
             }
           ],
           "methods": [
@@ -249,7 +258,7 @@
             },
             {
               "name": "save",
-              "jsdoc": "业务核验后以一次 DataSet 保存提交事件合同并回读；无修改返回 false。保存结果未知时重试只核验原提交。",
+              "jsdoc": "提交事件后核对原批次及按原事件编码读取的原行；重试只验证原回执或原回读。",
               "parameters": [],
               "type": {
                 "type": "reference",
@@ -264,7 +273,7 @@
             },
             {
               "name": "discard",
-              "jsdoc": "丢弃事件合同草稿；保存结果未知时拒绝。",
+              "jsdoc": "丢弃未提交的草稿，原保存或回读待确认时保留本次证明。",
               "parameters": [],
               "type": {
                 "type": "intrinsic",

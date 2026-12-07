@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1774,
+  "scannedFileCount": 1775,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -18186,6 +18186,21 @@
         ]
       }
     },
+    "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts": {
+      "file": "files/src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/structured-config/dimension-source/source-readback",
+        "sourcePath": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+        "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/structured-config/dimension-source/source-readback",
+        "jsdoc": "维度来源配置按提交前的正式查询范围、行键和字段核对回读。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "ExpectedSourceRow"
+        ]
+      }
+    },
     "src/platform-adapters/resources/structured-config/dimension-source/view-support.ts": {
       "file": "files/src/platform-adapters/resources/structured-config/dimension-source/view-support.ts.json",
       "module": {
@@ -32529,6 +32544,10 @@
     "ExecuteAiApiActionCommand": {
       "sourcePath": "packages/spark-ai/src/agent/native-runtime/native-script-context.ts",
       "file": "files/packages/spark-ai/src/agent/native-runtime/native-script-context.ts.json"
+    },
+    "ExpectedSourceRow": {
+      "sourcePath": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+      "file": "files/src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts.json"
     },
     "ExternalDataViewSession": {
       "sourcePath": "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-shared.ts",

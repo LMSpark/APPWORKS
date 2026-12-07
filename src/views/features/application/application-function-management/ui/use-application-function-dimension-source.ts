@@ -253,6 +253,8 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
   const eventViewKey = computed(() => keyOf(activeEvent(), current => current.template))
   const eventId = computed(() => activeEvent()?.eventId)
   const eventUnknown = computed(() => activeEvent()?.unknown ?? false)
+  const eventNeedsReadback = computed(() => activeEvent()?.needsReadback ?? false)
+  const eventLocked = computed(() => eventUnknown.value || eventNeedsReadback.value)
   const eventSpecs = computed<readonly FeatureFieldSpec[]>(() => {
     const current = activeEvent()
     if (!current) return []
@@ -462,7 +464,7 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
 
   /** 关闭：丢弃本次草稿，不写入任何数据。 */
   function close(value = false): void {
-    if (value || busy.value) return
+    if (value || busy.value || eventLocked.value) return
     const failure = release()
     if (failure) input.error.value = failure
   }
@@ -494,7 +496,7 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
   }
 
   function closeEvent(value = false): void {
-    if (value || busy.value) return
+    if (value || busy.value || eventLocked.value) return
     const failure = releaseEvent()
     if (failure) dialogError.value = failure
   }
@@ -552,7 +554,7 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
     modelActions, contractActions, mappingActions, collectionActions,
     eventEntryReason, commitEntryReason,
     openEditor, chooseCandidateKind, selectModel, selectContract, addMapping, removeMapping, addCollection, selectCollection, removeCollection, save, close,
-    eventOpen, eventError, eventViewKey, eventId, eventUnknown, eventSpecs, openEventEditor, saveEvent, closeEvent,
+    eventOpen, eventError, eventViewKey, eventId, eventUnknown, eventNeedsReadback, eventLocked, eventSpecs, openEventEditor, saveEvent, closeEvent,
     commitOpen, commitError, commitNotice, commitUnknown, commitLocked, selectedPolicyId,
     commitPolicyViewKey, commitFieldViewKey, commitDraftViewKey, commitFactViewKey, commitModelViewKey, commitSourceSelectable,
     commitDraftId, commitFactCount, commitDraftSpecs,

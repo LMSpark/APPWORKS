@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**C／第 17 包 · 企业人员目录按本级与下级机构查询任职。** 原任职目录从当前企业的正式机构候选选择查询根，按需核对可读父子键。人员分页和姓名筛选由原任职模型的独立命名视图执行，始终受本次 `DepID in` 约束。分支不可读、编号重复、结果越界和切换后的旧读取均有独立处理。 [本批记录](../artifacts/.responsibility-layout-implementation/c-enterprise-department-scope-release/stage-log.md)
+
 **C／第 17 包 · 企业人员目录读取未分配任职人员。** 原企业人员入口保留任职和机构筛选，另按显式标签选择装配 4138 中的正式 `View_NoJobUsers`。未分配目录按姓名正式筛选和分页，人员编号用于展示。查询失败保留重试，退出标签释放本次调用。机构及人员主档继续由独立人力资源项目维护。 [本批记录](../artifacts/.responsibility-layout-implementation/c-enterprise-unassigned-directory-release/stage-log.md)
 
 **C／第 17 包 · 人力资源主档按部门代字和工号检索。** 企业从独立人力资源工作台进入原部门、人员目录。机构代字和工号由原正式模型输出，列表和详情复用标准字段展示，搜索由原场景 DataView 执行。机构和人员的详情分别按原 `rowid` 和 `ID` 精确读取，人员任职继续用登记人员编号。源模型、真实入口及业务行隔离烟测见本批记录。 [本批记录](../artifacts/.responsibility-layout-implementation/c-hr-master-reference-fields-release/stage-log.md)

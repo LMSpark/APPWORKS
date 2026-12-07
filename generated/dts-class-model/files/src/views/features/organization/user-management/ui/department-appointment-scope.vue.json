@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/organization/user-management/ui/department-appointment-scope",
+    "sourcePath": "src/views/features/organization/user-management/ui/department-appointment-scope.vue",
+    "sourceFile": "src/views/features/organization/user-management/ui/department-appointment-scope.vue",
+    "packageName": "app",
+    "modulePath": "views/features/organization/user-management/ui/department-appointment-scope",
+    "jsdoc": "@module app:views/features/organization/user-management/ui/department-appointment-scope\n职责：从当前企业组织场景读取本级及可见下级任职。\n边界：分页和姓名筛选沿本次机构范围内的正式任职视图。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-07T02:36:01.026Z",
+  "models": {}
+}

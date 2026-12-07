@@ -1,5 +1,5 @@
 {
-  "gapCount": 11680,
+  "gapCount": 11686,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -137951,6 +137951,87 @@
     },
     {
       "kind": "module",
+      "className": "app:views/features/organization/user-management/ui/department-appointment-scope",
+      "moduleName": "app:views/features/organization/user-management/ui/department-appointment-scope",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/organization/user-management/ui/department-appointment-scope 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/organization/user-management/ui/department-appointment-scope.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/organization/user-management/ui/department-appointment-scope.vue",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/organization/user-management/ui/department-appointment-scope.vue"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/organization/user-management/ui/read-department-scope",
+      "moduleName": "app:views/features/organization/user-management/ui/read-department-scope",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/organization/user-management/ui/read-department-scope 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/organization/user-management/ui/read-department-scope.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/organization/user-management/ui/read-department-scope.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/organization/user-management/ui/read-department-scope.ts"
+    },
+    {
+      "kind": "model",
+      "className": "DepartmentScopeRead",
+      "reason": "missing-jsdoc",
+      "chainBreak": "DepartmentScopeRead 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/organization/user-management/ui/read-department-scope.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/organization/user-management/ui/read-department-scope.ts",
+      "declarationLine": 12,
+      "sourceFile": "src/views/features/organization/user-management/ui/read-department-scope.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "DepartmentScopeRead",
+      "memberName": "selected",
+      "reason": "missing-jsdoc",
+      "chainBreak": "DepartmentScopeRead.selected 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/organization/user-management/ui/read-department-scope.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/organization/user-management/ui/read-department-scope.ts",
+      "declarationLine": 13,
+      "sourceFile": "src/views/features/organization/user-management/ui/read-department-scope.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "DepartmentScopeRead",
+      "memberName": "children",
+      "reason": "missing-jsdoc",
+      "chainBreak": "DepartmentScopeRead.children 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/organization/user-management/ui/read-department-scope.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/organization/user-management/ui/read-department-scope.ts",
+      "declarationLine": 14,
+      "sourceFile": "src/views/features/organization/user-management/ui/read-department-scope.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "DepartmentScopeRead",
+      "memberName": "includeChildren",
+      "reason": "missing-jsdoc",
+      "chainBreak": "DepartmentScopeRead.includeChildren 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/organization/user-management/ui/read-department-scope.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/organization/user-management/ui/read-department-scope.ts",
+      "declarationLine": 15,
+      "sourceFile": "src/views/features/organization/user-management/ui/read-department-scope.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "method",
+      "className": "DepartmentScopeRead",
+      "memberName": "assertCurrent",
+      "reason": "missing-jsdoc",
+      "chainBreak": "DepartmentScopeRead.assertCurrent 的成员语义链断开：method 声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/organization/user-management/ui/read-department-scope.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/organization/user-management/ui/read-department-scope.ts",
+      "declarationLine": 16,
+      "sourceFile": "src/views/features/organization/user-management/ui/read-department-scope.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
       "className": "app:views/features/organization/user-management/ui/unassigned-people-directory",
       "moduleName": "app:views/features/organization/user-management/ui/unassigned-people-directory",
       "reason": "weak-module-jsdoc",
@@ -138543,24 +138624,12 @@
     {
       "kind": "attribute",
       "className": "RelationPageCheck",
-      "memberName": "primaryKey",
-      "reason": "missing-jsdoc",
-      "chainBreak": "RelationPageCheck.primaryKey 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/views/features/shared/runtime/master-data-relationship-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/shared/runtime/master-data-relationship-page.ts",
-      "declarationLine": 10,
-      "sourceFile": "src/views/features/shared/runtime/master-data-relationship-page.ts",
-      "declarationKind": "interface"
-    },
-    {
-      "kind": "attribute",
-      "className": "RelationPageCheck",
       "memberName": "result",
       "reason": "missing-jsdoc",
       "chainBreak": "RelationPageCheck.result 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/shared/runtime/master-data-relationship-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/shared/runtime/master-data-relationship-page.ts",
-      "declarationLine": 11,
+      "declarationLine": 12,
       "sourceFile": "src/views/features/shared/runtime/master-data-relationship-page.ts",
       "declarationKind": "interface"
     },
@@ -138572,7 +138641,7 @@
       "chainBreak": "RelationPageCheck.title 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/shared/runtime/master-data-relationship-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/shared/runtime/master-data-relationship-page.ts",
-      "declarationLine": 12,
+      "declarationLine": 13,
       "sourceFile": "src/views/features/shared/runtime/master-data-relationship-page.ts",
       "declarationKind": "interface"
     },
@@ -138584,7 +138653,7 @@
       "chainBreak": "RelationPageCheck.scopeFields 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/shared/runtime/master-data-relationship-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/shared/runtime/master-data-relationship-page.ts",
-      "declarationLine": 13,
+      "declarationLine": 14,
       "sourceFile": "src/views/features/shared/runtime/master-data-relationship-page.ts",
       "declarationKind": "interface"
     },
@@ -138596,7 +138665,7 @@
       "chainBreak": "RelationPageCheck.matchesScope 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/shared/runtime/master-data-relationship-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/shared/runtime/master-data-relationship-page.ts",
-      "declarationLine": 14,
+      "declarationLine": 15,
       "sourceFile": "src/views/features/shared/runtime/master-data-relationship-page.ts",
       "declarationKind": "typeAlias"
     },
@@ -138608,7 +138677,7 @@
       "chainBreak": "RelationPageCheck.invalidRowMessage 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/shared/runtime/master-data-relationship-page.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/shared/runtime/master-data-relationship-page.ts",
-      "declarationLine": 15,
+      "declarationLine": 16,
       "sourceFile": "src/views/features/shared/runtime/master-data-relationship-page.ts",
       "declarationKind": "interface"
     },

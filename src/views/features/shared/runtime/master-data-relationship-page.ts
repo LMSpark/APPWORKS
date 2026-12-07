@@ -9,7 +9,8 @@ type RelationQueryRow = RelationQueryResult['rows'][number]
 
 type RelationPageCheck = Readonly<{
   view: Pick<DataView, 'page' | 'pageSize'>
-  primaryKey: string
+  /** 正式投影未声明主键时传 null，仅核对本次结果范围。 */
+  primaryKey: string | null
   result: RelationQueryResult
   title: string
   scopeFields: readonly string[]
@@ -31,12 +32,15 @@ export function assertMasterDataRelationPage(input: RelationPageCheck): void {
   }
 
   const keys = new Set<string>()
-  const fields = [primaryKey, ...scopeFields]
   for (const row of rows) {
-    const id = result.rowKey(row)
-    if (typeof id !== 'string' || !id.trim() || keys.has(id)
-      || fields.some(field => result.readFieldAccess(row, field) !== 'visible')
-      || row[primaryKey] !== id || !matchesScope(row)) throw Error(invalidRowMessage)
-    keys.add(id)
+    if (primaryKey !== null) {
+      const id = result.rowKey(row)
+      if (typeof id !== 'string' || !id.trim() || keys.has(id) || result.readFieldAccess(row, primaryKey) !== 'visible'
+        || row[primaryKey] !== id) throw Error(invalidRowMessage)
+      keys.add(id)
+    }
+    if (scopeFields.some(field => result.readFieldAccess(row, field) !== 'visible') || !matchesScope(row)) {
+      throw Error(invalidRowMessage)
+    }
   }
 }

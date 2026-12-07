@@ -173,7 +173,10 @@
           "additionalProperties": false
         },
         "primaryKey": {
-          "type": "string"
+          "type": [
+            "null",
+            "string"
+          ]
         },
         "result": {
           "$ref": "#/$defs/RelationQueryResult"
@@ -208,7 +211,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T22:13:06.916Z",
+  "generatedAt": "2026-12-07T02:05:57.203Z",
   "models": {
     "RelationQueryResult": {
       "name": "RelationQueryResult",
@@ -361,11 +364,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    view: Pick<DataView, 'page' | 'pageSize'>;\n    primaryKey: string;\n    result: RelationQueryResult;\n    title: string;\n    scopeFields: readonly string[];\n    matchesScope: (row: RelationQueryRow) => boolean;\n    invalidRowMessage: string;\n}>",
+        "declarationTypeText": "Readonly<{\n    view: Pick<DataView, 'page' | 'pageSize'>;\n    /** 正式投影未声明主键时传 null，仅核对本次结果范围。 */\n    primaryKey: string | null;\n    result: RelationQueryResult;\n    title: string;\n    scopeFields: readonly string[];\n    matchesScope: (row: RelationQueryRow) => boolean;\n    invalidRowMessage: string;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    view: Pick<DataView, 'page' | 'pageSize'>;\n    primaryKey: string;\n    result: RelationQueryResult;\n    title: string;\n    scopeFields: readonly string[];\n    matchesScope: (row: RelationQueryRow) => boolean;\n    invalidRowMessage: string;\n}>",
+            "typeText": "Readonly<{\n    view: Pick<DataView, 'page' | 'pageSize'>;\n    /** 正式投影未声明主键时传 null，仅核对本次结果范围。 */\n    primaryKey: string | null;\n    result: RelationQueryResult;\n    title: string;\n    scopeFields: readonly string[];\n    matchesScope: (row: RelationQueryRow) => boolean;\n    invalidRowMessage: string;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -378,6 +381,7 @@
             },
             {
               "name": "primaryKey",
+              "jsdoc": "正式投影未声明主键时传 null，仅核对本次结果范围。",
               "readable": true,
               "writable": false
             },

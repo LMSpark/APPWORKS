@@ -28,6 +28,14 @@
             "allPages": true,
             "fields": ["rowid", "DepID", "DepName"]
           }
+        },
+        "childrenForAppointments": {
+          "autoLoad": false,
+          "autoCurrentFirst": false,
+          "autoSelectFirst": false,
+          "pageSize": 100,
+          "sortExpression": [{"field": "DepID", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
+          "queryConfig": {"allPages": true, "cacheType": "none", "fields": ["rowid", "DepID", "Prowid"]}
         }
       }
     },
@@ -47,6 +55,15 @@
           "queryConfig": {
             "fields": ["rowid", "UserName", "UserID", "DepName", "DepID", "JobName"]
           }
+        },
+        "byDepartmentScope": {
+          "autoLoad": false,
+          "autoCurrentFirst": false,
+          "autoSelectFirst": false,
+          "page": 1,
+          "pageSize": 10,
+          "scopeFilter": {"field": "DepID", "operator": "in", "value": {"Type": "GetInputParam", "ParamName": "departmentScopeIds"}},
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["UserID", "UserName", "DepID", "DepName", "JobName"]}
         }
       }
     },

@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**C／第 03、17 包及 CRM · 主档详情在正式派发前保留原列表和查询范围。** 机构、人员、岗位、客户权限、外勤签到和我的申请共用现有详情编排。参数通知后及结果接纳时核原列表行、命名视图、主键、范围、分页和字段投影。原筛选、级别或企业身份变化时停止旧请求。六条改前反例均产生一笔额外详情请求。 [本批记录](../artifacts/.responsibility-layout-implementation/c-scoped-record-detail-read-release/stage-log.md)
+
 **F／第 02、20 包 · 共用已保存蓝图查询在派发前复核原范围。** 运行导航、跨项目引用、蓝图工作区、配置页发布及原生工作 Plan 沿各自正式视图，在配置通知后和结果接纳时复核原模型、查询条件、原键与字段投影。跨项目引用保留实际运行应用和被查项目两个身份。四条改前反例覆盖项目或条件变化，定向 133 项通过。 [本批记录](../artifacts/.responsibility-layout-implementation/f-blueprint-original-query-scope-release/stage-log.md)
 
 **F／SmartBid · 原请求回查按正式查询范围取结果。** 委托、资源、原问题登记、复验及配置记录的共用读取器校验完整业务键集合，拒绝额外的常驻过滤、临时过滤、级联或父结果来源。查询参数通知前后、回包与原结果消费共用同一检查。Page15 的两个结果入口和 Page19 的指针回查打通同一读取校验，合法空结果保持各原业务语义。 [实施与验收](../artifacts/.responsibility-layout-implementation/f-smart-bid-exact-original-reads-release/stage-log.md)

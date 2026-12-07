@@ -32,6 +32,11 @@ type RecordDetailOptions = Readonly<{
 
 type DetailOpening = Readonly<{view: DataView; release: () => void}>
 
+function detailQueryShape(view: DataView): string {
+  return JSON.stringify([view.scopeFilter, view.filterExpression, view.sortExpression,
+    view.page, view.pageSize, view.queryConfig, view.fieldProjection])
+}
+
 /** 列表和详情共用同一正式模型和主键；详情只接纳有完整计数的原行。 */
 export function useScopedRecordDetail(options: RecordDetailOptions) {
   const {ready, session, viewKey} = options.host
@@ -83,6 +88,27 @@ export function useScopedRecordDetail(options: RecordDetailOptions) {
     const previousValidation = detail.validateQueryResult
     const conditions = Object.entries(scope?.rowConditions ?? {})
     const requiredFields = [primaryKey, ...conditions.map(([field]) => field)]
+    const originalTable = detail.dataTable
+    const originalScope = JSON.stringify(scope)
+    const queryShape = detailQueryShape(detail)
+    const context = {...scope?.queryContext, [keyParameter]: id}
+    const parameters = Object.entries(context)
+    const assertCurrent = (): void => {
+      if (opening.value !== attempt || !ready.value || !session.isCurrent(runtime)
+        || runtime.resolveView(viewKey.value) !== list || runtime.resolveView(detailKey) !== detail) {
+        throw Error(`原${recordName}详情入口已失效`)
+      }
+      assertOriginal()
+      if (detail.destroyed || detail.dataTable !== originalTable || list.dataTable !== originalTable
+        || detail.primaryKey !== primaryKey || detail.validateQueryResult !== validate
+        || detail.filterExpression !== undefined || detailQueryShape(detail) !== queryShape
+        || JSON.stringify(options.readScope?.(list)) !== originalScope
+        || Object.keys(detail.queryContext).length !== parameters.length
+        || parameters.some(([key, value]) => detail.queryContext[key] !== value)) {
+        throw Error(`原${recordName}详情查询范围已变化`)
+      }
+    }
+
     const requireOriginalRow = <Row extends Readonly<Record<string, unknown>>>(read: DetailRead<Row>): Row => {
       const [saved] = read.rows
       if (!saved || read.countReported !== true || read.nextPageAvailable === true || read.total !== 1
@@ -90,10 +116,10 @@ export function useScopedRecordDetail(options: RecordDetailOptions) {
       return saved
     }
     const validate: DetailResultValidator = async result => {
+      assertCurrent()
       if (previousValidation) await previousValidation(result)
       if (options.validateDetail) await options.validateDetail(result)
-      if (opening.value !== attempt || !session.isCurrent(runtime)) throw Error(`原${recordName}详情入口已失效`)
-      assertOriginal()
+      assertCurrent()
       const resultRow = requireOriginalRow(result)
       if (result.rowKey(resultRow) !== id) throw Error(`未能按原${recordName}键确认唯一详情`)
       const unreadable = requiredFields.find(field => result.readFieldAccess(resultRow, field) !== 'visible')
@@ -111,17 +137,17 @@ export function useScopedRecordDetail(options: RecordDetailOptions) {
     list.events.on('configChanged', onListChanged)
     detailLoading.value = true
     try {
-      detail.queryContext = {...scope?.queryContext, [keyParameter]: id}
+      // 写入参数会同步通知订阅者。用捕获的原输入核对派发范围和后续结果。
+      detail.queryContext = context
+      assertCurrent()
       const result = await detail.requestRefresh({defer: false})
-      if (opening.value !== attempt || !session.isCurrent(runtime)) return
-      assertOriginal()
+      assertCurrent()
       if (!result.success || result.refreshStatus !== 'read') throw detail.loadingError ?? Error(`${recordName}详情未读取完成`)
       const saved = requireOriginalRow(detail)
       if (detail.getPkKey(saved) !== id) throw Error(`未能按原${recordName}键确认唯一详情`)
       const assertDetail = captureScopedRow(detail, saved, scope)
       detail.setCurrentRow(saved)
-      if (opening.value !== attempt || !session.isCurrent(runtime)) return
-      assertOriginal()
+      assertCurrent()
       assertDetail()
       detailReady.value = true
     } catch (cause) {

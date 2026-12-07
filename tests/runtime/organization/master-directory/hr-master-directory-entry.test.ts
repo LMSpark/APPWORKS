@@ -349,6 +349,43 @@ async function selectJobLevel(wrapper: Awaited<ReturnType<typeof open>>['wrapper
   await tab.trigger('click')
 }
 
+it.each([
+  {entry: departments, rowName: '经营中心', key: 'masterRecordId', changedValue: 'D-KEY-2', recordId: 'D-KEY-1', detailText: 'D-KEY-1'},
+  {entry: people, rowName: '无任职人员甲', key: 'masterRecordId', changedValue: 'P-KEY-D', recordId: 'P-KEY-A', detailText: 'P-KEY-A'},
+  {entry: jobs, rowName: '总部统筹', key: 'departmentLevelCode', changedValue: '20', recordId: 'JOB-A', detailText: '总部业务统筹'},
+])('keeps the original $entry.title detail scope after configuration notification', async ({entry, rowName, key, changedValue, recordId, detailText}) => {
+  const f = await open()
+  try {
+    await f.navigate(entry)
+    if (entry === jobs) {
+      await vi.waitFor(() => expect(f.wrapper.text()).toContain('总部级'), {timeout: 7000})
+      await selectJobLevel(f.wrapper, '总部级')
+    }
+    await vi.waitFor(() => expect(f.wrapper.text()).toContain(rowName))
+    const detail = f.dataSets[0]?.getView(entry.model, 'byId')
+    if (!detail) throw Error('Missing formal HR detail')
+    const change = () => {
+      detail.events.off('configChanged', change)
+      detail.queryContext = {...detail.queryContext, [key]: changedValue}
+    }
+    detail.events.on('configChanged', change)
+    const originalReadCount = f.http.reads.length
+    await openRowDetail(f.wrapper, rowName)
+    await flushPromises()
+    expect(f.http.reads).toHaveLength(originalReadCount)
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain('详情查询范围已变化'))
+    const close = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(button => button.textContent?.trim() === '关闭')
+    if (!close) throw Error('Missing detail close')
+    close.click()
+    await flushPromises()
+    await openRowDetail(f.wrapper, rowName)
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain(detailText))
+    expect(f.http.reads).toHaveLength(originalReadCount + 1)
+    expect(JSON.stringify(f.http.reads.at(-1)?.data)).toContain(recordId)
+    expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
 it('opens the original job entry with its own dictionaries and reads only the selected level', async () => {
   const f = await open()
   try {

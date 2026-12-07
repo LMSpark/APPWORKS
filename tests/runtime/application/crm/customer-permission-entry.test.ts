@@ -318,6 +318,25 @@ it('reports ambiguous department identity without adopting a name or hiding the 
   } finally {f.wrapper.unmount()}
 })
 
+it('does not dispatch customer permission detail with an added filter from its preparation notification', async () => {
+  const f = await open()
+  try {
+    await vi.waitFor(() => expect(f.wrapper.text()).toContain('客户范围甲'))
+    const detail = f.dataSets[0]?.getView(modelName, 'byId')
+    if (!detail) throw Error('Missing formal permission detail')
+    const addFilter = () => {
+      detail.events.off('configChanged', addFilter)
+      detail.filterExpression = {field: 'customer_scope', operator: 'eq', value: '客户范围甲'}
+    }
+    detail.events.on('configChanged', addFilter)
+    await f.action()
+    expect(f.reads(modelName)).toHaveLength(1)
+    await vi.waitFor(() => expect(f.body.text()).toContain('详情查询范围已变化'))
+    expect(f.reads('Base_User_DJ')).toHaveLength(0)
+    expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
 it.each([true, false])('never claims exact detail when its key is hidden or the original record is gone (%s)', async hideKey => {
   const f = await open(hideKey)
   try {

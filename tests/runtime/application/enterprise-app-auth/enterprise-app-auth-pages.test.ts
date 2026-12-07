@@ -337,6 +337,22 @@ describe('我的申请', () => {
     expect(http.saves).toHaveLength(0)
   })
 
+  it('原申请详情的企业查询参数被同步通知替换时零派发', async () => {
+    const {runtime} = await open(MyPage, MY)
+    const detail = runtime().resolveView(`${MY}@enterprise_app_auth@byId`)
+    if (!detail) throw Error('缺少正式申请详情')
+    const replaceTenant = () => {
+      detail.events.off('configChanged', replaceTenant)
+      detail.queryContext = {...detail.queryContext, entShortName: 'OTHER'}
+    }
+    detail.events.on('configChanged', replaceTenant)
+    const before = authReads()
+    await click('查看当前结果')
+    expect(authReads()).toEqual(before)
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('详情查询范围已变化')
+    expect(http.saves).toHaveLength(0)
+  })
+
   it('当前结果采用原关系的新状态，不继承列表的待审筛选', async () => {
     const {runtime} = await open(MyPage, MY)
     const list = runtime().resolveView(`${MY}@enterprise_app_auth@default`)

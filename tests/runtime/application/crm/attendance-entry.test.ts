@@ -118,6 +118,24 @@ it('reads the current month and exact signed attendance, preserving snapshots an
   } finally {f.wrapper.unmount()}
 })
 
+it('does not dispatch attendance detail if preparing its query invalidates the source list', async () => {
+  const f = await open()
+  try {
+    await vi.waitFor(() => expect(f.wrapper.text()).toContain('签到客户历史快照'))
+    const detail = f.dataSets[0]?.getView(modelName, 'byId'), list = f.dataSets[0]?.getView(modelName)
+    if (!list || !detail) throw Error('Missing formal attendance views')
+    const expire = () => {
+      detail.events.off('configChanged', expire)
+      list.filterExpression = {field: 'attendance_date', operator: 'eq', value: '2026-12-04'}
+    }
+    detail.events.on('configChanged', expire)
+    await f.click('查看详情')
+    expect(f.http.reads.map(read => read.table)).toEqual([modelName])
+    await vi.waitFor(() => expect(f.body.text()).not.toContain('签到详情'))
+    expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
 it('keeps hidden personnel references out of requests and releases the original attendance instance on withdrawal', async () => {
   const f = await open()
   try {

@@ -2,16 +2,18 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 import {defineComponent, h} from 'vue'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createMemoryHistory, createRouter} from 'vue-router'
+import ElementPlus from 'element-plus'
 import {PAGE_SERVICE, useSparkComponent, type PageServiceCapability} from '@spark-appworks/spark-component'
 import AppList from '@/views/app/AppList.vue'
 
 const state = vi.hoisted(() => ({
   rows: [{rowid: 'APP-1', AppName: 'alpha', AppDesc: 'Alpha', IsSys: 0}] as Array<{rowid: string; AppName: string; AppDesc: string; IsSys?: number}>,
-  dataViewLoad: vi.fn(async () => ({success: true})),
+  dataViewLoad: vi.fn(async () => ({success: true, refreshStatus: 'read' as const})),
   applicationCatalogLoad: vi.fn(async () => ({scenarioId: '7AB874097A1E8711A42FD845939A6E05'})),
   disposed: 0,
   allPages: true,
   distinct: true as boolean | undefined,
+  catalogTotal: undefined as number | undefined,
   projectId: 'APP',
   loadedScenarioIds: [] as string[],
 }))
@@ -25,18 +27,23 @@ vi.mock('@spark-appworks/spark-project-model', async importOriginal => ({
     getDataSet() {
       return {
         getView: () => ({primaryKey: 'rowid', queryConfig: {allPages: state.allPages, distinct: state.distinct}, dataTable: {modelBinding: {modelName: 'Base_AppSystemList'}},
-          get rows() { return state.rows }, fieldAccess: () => ({read: 'visible'}), requestRefresh: state.dataViewLoad}),
+          countReported: true, get total() { return state.catalogTotal ?? state.rows.length },
+          get rows() { return state.rows }, fieldAccess: () => ({read: 'visible'}), requestRefresh: state.dataViewLoad,
+          getPkKey: (row: {rowid: string}) => row.rowid, captureReadResult: () => () => {},
+          events: {on: () => {}, off: () => {}}}),
         onAnyViewChange: () => () => undefined,
       }
     }
     dispose() { this.destroyed = true; state.disposed++ }
   },
 }))
-vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', () => ({
+vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', async importOriginal => ({
+  ...await importOriginal<typeof import('@/platform-adapters/application-access/lowcode-application-catalog')>(),
   loadLowcodeApplicationCatalog: state.applicationCatalogLoad,
 }))
 vi.mock('@/platform-adapters/data-space/catalog-dataview', () => ({
   getFormalModelView: (dataSet: {getView: () => unknown}) => dataSet.getView(),
+  captureAuthenticatedScope: (assertCurrent: () => void) => assertCurrent,
 }))
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeApi: {application: {get: () => ({application: {id: 'APP'}})}},
@@ -96,7 +103,7 @@ const RendererPageHeaderStub = defineComponent({
   setup(props) { return () => h('header', {'data-testid': 'standard-page-header', 'data-view-key': props.dataViewKey}, props.title) },
 })
 const mounted: Array<{unmount: () => void}> = []
-afterEach(() => { mounted.splice(0).forEach(item => item.unmount()); state.allPages = true; state.distinct = true; state.projectId = 'APP'; state.loadedScenarioIds = []; state.rows = [{rowid: 'APP-1', AppName: 'alpha', AppDesc: 'Alpha', IsSys: 0}]; vi.clearAllMocks() })
+afterEach(() => { mounted.splice(0).forEach(item => item.unmount()); state.allPages = true; state.distinct = true; state.catalogTotal = undefined; state.projectId = 'APP'; state.loadedScenarioIds = []; state.rows = [{rowid: 'APP-1', AppName: 'alpha', AppDesc: 'Alpha', IsSys: 0}]; vi.clearAllMocks() })
 
 async function mountAt(path: string) {
   const router = createRouter({history: createMemoryHistory(), routes: [
@@ -113,7 +120,7 @@ async function mountAt(path: string) {
     useSparkComponent({type: 'app-list-test-host'}).sparkProvide(PAGE_SERVICE, pageService)
     return () => h(AppList)
   }})
-  const wrapper = mount(Host, {global: {plugins: [router], stubs: {RendererList: RendererListStub, RendererPageHeader: RendererPageHeaderStub}}})
+  const wrapper = mount(Host, {global: {plugins: [router, ElementPlus], stubs: {RendererList: RendererListStub, RendererPageHeader: RendererPageHeaderStub}}})
   mounted.push(wrapper)
   await flushPromises()
   return {wrapper, router}
@@ -164,5 +171,35 @@ describe('AppList DataView routing', () => {
     const {wrapper} = await mountAt('/app-list')
     expect(wrapper.find('[data-testid="scenario-list"]').exists()).toBe(false)
     expect(wrapper.get('[role="alert"]').text()).toContain('catalog query failed')
+  })
+
+  it('reassembles the authenticated catalog when the operator explicitly retries a failed read', async () => {
+    state.dataViewLoad.mockImplementationOnce(async () => {throw new Error('catalog query failed')})
+    const {wrapper} = await mountAt('/app-list')
+    const retry = wrapper.findAll('button').find(button => button.text() === '重试读取应用目录')
+    expect(retry?.exists()).toBe(true)
+    expect(wrapper.get('[role="alert"]').text()).toContain('catalog query failed')
+    await retry?.trigger('click')
+    await flushPromises()
+    expect(state.applicationCatalogLoad).toHaveBeenCalledTimes(2)
+    expect(state.dataViewLoad).toHaveBeenCalledTimes(2)
+    expect(wrapper.get('[data-testid="scenario-list"]').text()).toContain('Alpha')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
+
+  it('shows the complete empty directory separately from a query failure', async () => {
+    state.rows = []
+    const {wrapper} = await mountAt('/app-list')
+    expect(wrapper.get('[role="status"]').text()).toContain('当前没有可见应用')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="scenario-list"]').exists()).toBe(false)
+  })
+
+  it.each(['duplicate', 'incomplete'] as const)('rejects %s catalog results before enabling project cards', async kind => {
+    if (kind === 'duplicate') state.rows.push({rowid: 'APP-1', AppName: 'duplicate', AppDesc: 'Duplicate project'})
+    else state.catalogTotal = 2
+    const {wrapper} = await mountAt('/app-list')
+    expect(wrapper.find('[data-testid="scenario-list"]').exists()).toBe(false)
+    expect(wrapper.get('[role="alert"]').text()).toMatch(/重复|不完整/)
   })
 })

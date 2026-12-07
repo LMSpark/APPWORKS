@@ -6,32 +6,32 @@ AI用途：需要理解应用入口、平台视图或业务服务接线时，用
 -->
 <template>
   <div class="app-list-page">
-    <p v-if="runtimeError" role="alert">{{ runtimeError }}</p>
-    <RendererPageHeader
-      v-if="scenarioView && !runtimeError"
-      :data-view-key="scenarioDataViewKey"
-      title="返回"
-      content="应用列表"
-      @back="router.go(-1)"
-    />
-
-    <div class="app-list-content">
-      <RendererList
-        v-if="scenarioView && !runtimeError"
-        class="app-scenario-list"
+    <RendererSection :bordered="false" :grid-columns="1" :status="catalogStatus" :error="runtimeError"
+      :retryable="!loading" retry-text="重试读取应用目录" @retry="loadProjects">
+      <RendererPageHeader
+        v-if="scenarioView"
         :data-view-key="scenarioDataViewKey"
-        :children="scenarioRowChildren"
-        :columns="4"
-        :grid-columns="24"
-        :grid-gap="20"
-        :item-grid-gap="0"
-        :show-pagination="false"
-        :use-card="true"
-        card-shadow="hover"
-        row-key="rowid"
+        title="返回"
+        content="应用列表"
+        @back="router.go(-1)"
       />
-    </div>
 
+      <div v-if="scenarioView?.rows.length" class="app-list-content">
+        <RendererList
+          class="app-scenario-list"
+          :data-view-key="scenarioDataViewKey"
+          :children="scenarioRowChildren"
+          :columns="4"
+          :grid-columns="24"
+          :grid-gap="20"
+          :item-grid-gap="0"
+          :show-pagination="false"
+          :use-card="true"
+          card-shadow="hover"
+          row-key="rowid"
+        />
+      </div>
+    </RendererSection>
   </div>
 </template>
 
@@ -39,29 +39,26 @@ AI用途：需要理解应用入口、平台视图或业务服务接线时，用
 /**
  * @description 应用列表页面，以卡片网格展示已创建的项目/应用及入口；不作为 SparkNode 组件配置生成。
  */
-import { ref, shallowRef, onMounted, computed, onBeforeUnmount } from 'vue'
+import { ref, shallowRef, onMounted, computed, onBeforeUnmount, toRaw } from 'vue'
 import { isNavigationFailure, NavigationFailureType, useRouter } from 'vue-router'
 import { lowcodeApi, readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
 import { buildApplicationRootPath, APPLICATION_CATALOG_PROJECT_ID } from '@/platform-adapters/application-access/application-scope'
 import { isCommittedApplicationPage } from '@/platform-adapters/project/project-shell'
 import { NativePageRuntimeSession } from '@spark-appworks/spark-app'
-import {PAGE_RUNTIME, RendererList, RendererPageHeader, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
+import {PAGE_RUNTIME, RendererList, RendererPageHeader, RendererSection, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import type { DataRow, DataView, SparkNode } from '@spark-appworks/spark-data'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
-import { getFormalModelView } from '@/platform-adapters/data-space/catalog-dataview'
-import { loadLowcodeApplicationCatalog } from '@/platform-adapters/application-access/lowcode-application-catalog'
-
-type ProjectItem = {
-  projectId: string
-  name: string
-  description: string
-}
+import {loadLowcodeApplicationCatalog, projectLowcodeApplication, readLowcodeApplicationCatalogView} from '@/platform-adapters/application-access/lowcode-application-catalog'
 
 const router = useRouter()
 const { sparkProvide, sparkRemove, sparkConsume } = useSparkComponent({ type: 'app-list' })
 const pageService = consumeRequiredPageService(sparkConsume, 'app-list')
 const runtimeError = ref('')
-const scenarioView = shallowRef<DataView | null>(null)
+const loading = ref(false)
+const catalog = shallowRef<Awaited<ReturnType<typeof readLowcodeApplicationCatalogView>>>()
+const scenarioView = computed(() => catalog.value?.view)
+const catalogStatus = computed(() => loading.value ? '正在读取应用目录…'
+  : scenarioView.value?.rows.length === 0 ? '当前没有可见应用' : '')
 const session = new NativePageRuntimeSession({
   provide: current => sparkProvide(PAGE_RUNTIME, current),
   remove: () => sparkRemove(PAGE_RUNTIME),
@@ -73,16 +70,6 @@ let unsubscribe: (() => void) | undefined
 const scenarioId = getSystemScenarioResource('projectBlueprint').scenarioId
 const scenarioViewId = 'catalogApps'
 const scenarioDataViewKey = computed(() => `${scenarioId}@Base_AppSystemList@${scenarioViewId}`)
-
-function projectFromRow(row: DataRow): ProjectItem {
-  const view = scenarioView.value
-  if (!view || view.fieldAccess(row, 'rowid').read !== 'visible') throw new Error('应用目录 DataView 缺少可读的应用身份')
-  const id = row['rowid']
-  if (typeof id !== 'string' || !id.trim()) throw new Error('应用目录 DataView 返回了无效主键')
-  const description = view.fieldAccess(row, 'AppDesc').read === 'visible' ? String(row['AppDesc'] ?? '') : ''
-  const code = view.fieldAccess(row, 'AppName').read === 'visible' ? String(row['AppName'] ?? '') : ''
-  return {projectId: id, name: description || code || id, description}
-}
 
 function rowButton(type: string, id: string, props: Record<string, unknown>): SparkNode {
   return {type, id, props}
@@ -111,7 +98,7 @@ const scenarioRowChildren = computed<SparkNode[]>(() => {
       children: [
       button('app-home-tag', '应用工场', { disabled: true, buttonType: 'warning', onBeforeRender: condition('IsSys', row => Number(row['IsSys'] ?? 0) === 1) }),
       button('app-standard-tag', '应用', { disabled: true, buttonType: 'info', onBeforeRender: condition('IsSys', row => Number(row['IsSys'] ?? 0) !== 1) }),
-      button('app-switch', '进入应用', { buttonType: 'primary', onBeforeRender: condition('rowid', row => String(row['rowid'] ?? '') !== currentProjectId.value), onClick: (row: DataRow) => handleSwitch(projectFromRow(row)) }),
+      button('app-switch', '进入应用', { buttonType: 'primary', onBeforeRender: condition('rowid', row => String(row['rowid'] ?? '') !== currentProjectId.value), onClick: handleSwitch }),
       button('app-current-tag', '当前应用', { disabled: true, buttonType: 'success', onBeforeRender: condition('rowid', row => String(row['rowid'] ?? '') === currentProjectId.value) }),
       ],
     },
@@ -121,77 +108,80 @@ const scenarioRowChildren = computed<SparkNode[]>(() => {
 const currentProjectId = computed(() => lowcodeApi.application.get()?.application.id ?? APPLICATION_CATALOG_PROJECT_ID)
 
 async function loadProjects(): Promise<void> {
+  if (loading.value) return
   const own = ++generation
+  loading.value = true
   runtimeError.value = ''
-  scenarioView.value = null
+  catalog.value = undefined
   unsubscribe?.(); unsubscribe = undefined
   session.dispose()
   try {
+    const assertAttempt = () => {
+      if (!active || own !== generation) throw new Error('应用目录读取已失效')
+    }
     const current = session.acquire({pageId: 'app-list', scenarioIds: [scenarioId], targetId: scenarioId,
-      loadScenario: () => loadLowcodeApplicationCatalog()})
+      loadScenario: () => loadLowcodeApplicationCatalog(assertAttempt)})
     await current.load()
     if (!active || own !== generation || !session.isCurrent(current)) return
     const loaded = current.getDataSet(scenarioId)
-    const view = loaded ? getFormalModelView(loaded, 'Base_AppSystemList', scenarioViewId) : undefined
-    if (!loaded || !view) throw new Error(`应用目录场景缺少 Base_AppSystemList@${scenarioViewId}`)
-    if (view.queryConfig.allPages !== true) throw new Error('应用目录 DataView 必须配置 queryConfig.allPages=true，避免静默只显示第一页')
-    const update = () => {
-      if (!active || own !== generation) return
-      try {
-        validateScenarioView(view)
-        runtimeError.value = ''
-      } catch (cause) {
+    if (!loaded) throw new Error('缺少正式应用目录场景')
+    const read = await readLowcodeApplicationCatalogView(loaded, () => {
+      assertAttempt()
+      if (!session.isCurrent(current)) throw new Error('应用目录运行实例已失效')
+    })
+    read.assertCurrent()
+    const invalidate = () => {
+      if (catalog.value !== read) return
+      try {read.assertCurrent()} catch (cause) {
+        catalog.value = undefined
         runtimeError.value = cause instanceof Error ? cause.message : String(cause)
       }
     }
-    unsubscribe = loaded.onAnyViewChange({rowsChanged: update, requestStateChanged: update})
-    const result = await view.requestRefresh()
-    if (!active || own !== generation || !session.isCurrent(current)) return
-    if (!result.success) throw new Error(result.message ?? '应用目录 DataView 查询未成功')
-    validateScenarioView(view)
-    scenarioView.value = view
+    const {view} = read
+    view.events.on('configChanged', invalidate)
+    view.events.on('requestStateChanged', invalidate)
+    view.events.on('rowsChanged', invalidate)
+    unsubscribe = () => {
+      view.events.off('configChanged', invalidate)
+      view.events.off('requestStateChanged', invalidate)
+      view.events.off('rowsChanged', invalidate)
+    }
+    catalog.value = read
   } catch (cause) {
     if (active && own === generation) {
       runtimeError.value = cause instanceof Error ? cause.message : String(cause)
       unsubscribe?.(); unsubscribe = undefined
-      session.dispose(); scenarioView.value = null
+      session.dispose()
+      catalog.value = undefined
     }
+  } finally {
+    if (active && own === generation) loading.value = false
   }
 }
 
-function validateScenarioView(view: DataView): void {
-  if (view.primaryKey !== 'rowid' || view.dataTable?.modelBinding?.modelName !== 'Base_AppSystemList') {
-    throw new Error('应用目录 DataView 模型或主键身份不匹配')
-  }
-  for (const row of view.rows) {
-    if (view.fieldAccess(row, 'rowid').read !== 'visible') {
-      throw new Error('应用目录 DataView 缺少可读的应用身份')
-    }
-    if (typeof row['rowid'] !== 'string' || !String(row['rowid']).trim()) {
-      throw new Error('应用目录 DataView 返回了无效主键')
-    }
-  }
-}
-
-async function handleSwitch(project: ProjectItem) {
+async function handleSwitch(row: DataRow) {
   try {
     const principal = readLowcodePrincipal()
     if (!principal) throw new Error('未登录，无法切换应用')
-    const failure = await router.push(buildApplicationRootPath({ projectId: project.projectId }))
+    const read = catalog.value
+    if (!read) throw new Error('应用目录已失效，请重试读取')
+    read.assertCurrent()
+    const original = toRaw(row)
+    read.view.captureReadRow(original, ['rowid'])()
+    const project = projectLowcodeApplication(read.view, original)
+    const failure = await router.push(buildApplicationRootPath({ projectId: project.id }))
     if (failure) {
       if (isNavigationFailure(failure, NavigationFailureType.cancelled)) return
       throw new Error('应用页面导航未完成')
     }
-    if (!isCommittedApplicationPage(router.currentRoute.value, project.projectId)) return
+    if (!isCommittedApplicationPage(router.currentRoute.value, project.id)) return
     pageService.showMessage(`已切换到「${project.name}」`, 'success')
   } catch (error: unknown) {
     pageService.showMessage(error instanceof Error ? error.message : '切换应用失败', 'error')
   }
 }
 
-onMounted(async () => {
-  await loadProjects()
-})
+onMounted(loadProjects)
 onBeforeUnmount(() => { active = false; generation++; unsubscribe?.(); session.dispose() })
 </script>
 

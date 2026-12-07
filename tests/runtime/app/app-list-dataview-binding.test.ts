@@ -58,27 +58,16 @@ describe('AppList formal scenario data binding', () => {
     expect(source).toContain('暂无描述')
   })
 
-  it('fails closed on structural identity but does not reject all rows for unreadable display fields', () => {
-    const validatorStart = source.indexOf('function validateScenarioView(')
-    const validatorEnd = source.indexOf('\nfunction getProjectSwitch()', validatorStart)
-    const validator = source.slice(validatorStart, validatorEnd)
-    expect(validator).toContain("view.primaryKey !== 'rowid'")
-    expect(validator).not.toContain('AppName')
-    expect(validator).not.toContain('AppDesc')
-    expect(validator).not.toContain('IsSys')
-    expect(validator).toContain("view.fieldAccess(row, 'rowid').read !== 'visible'")
-
-    const projectStart = source.indexOf('function projectFromRow(')
-    const projectEnd = source.indexOf('\nfunction rowButton(', projectStart)
-    const projectFromRow = source.slice(projectStart, projectEnd)
-    expect(projectFromRow).toContain("view.fieldAccess(row, 'AppDesc').read === 'visible'")
-    expect(projectFromRow).toContain("view.fieldAccess(row, 'AppName').read === 'visible'")
-    expect(projectFromRow).not.toContain('IsSys')
+  it('uses the formal catalog snapshot and its original row before navigating', () => {
+    expect(source).toContain('readLowcodeApplicationCatalogView(loaded')
+    expect(source).toContain('read.assertCurrent()')
+    expect(source).toContain("read.view.captureReadRow(original, ['rowid'])()")
+    expect(source).toContain('projectLowcodeApplication(read.view, original)')
     expect(source).toContain("Object.hasOwn(row, fieldName) && dataSource.fieldAccess(row, fieldName).read === 'visible'")
   })
 
   it('uses the authenticated formal catalog on the registered scenario and preserves cancellation/disposal guards', () => {
-    expect(source).toContain('loadLowcodeApplicationCatalog()')
+    expect(source).toContain('loadLowcodeApplicationCatalog(assertAttempt)')
     expect(source).toContain("const scenarioId = getSystemScenarioResource('projectBlueprint').scenarioId")
     expect(source).not.toContain('listApplications')
     expect(source).not.toContain('projects.value')

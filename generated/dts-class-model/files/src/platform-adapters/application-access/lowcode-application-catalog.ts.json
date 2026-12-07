@@ -11,7 +11,64 @@
     "jsdocSource": "leading-jsdoc",
     "symbols": []
   },
-  "$defs": {},
-  "generatedAt": "2026-12-05T22:44:11.324Z",
-  "models": {}
+  "$defs": {
+    "ApplicationCatalogRead": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "ApplicationCatalogRead",
+      "properties": {
+        "view": {
+          "$ref": "../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.assertCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertCurrent.return": true
+      }
+    }
+  },
+  "generatedAt": "2026-12-07T00:23:17.108Z",
+  "models": {
+    "ApplicationCatalogRead": {
+      "name": "ApplicationCatalogRead",
+      "jsdoc": "可展示的原目录视图及结果当前性证明。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    /** 当前人的原目录视图。 */\n    view: DataView;\n    /** 读取的执行范围或原结果失效时抛错。 */\n    assertCurrent: () => void;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    /** 当前人的原目录视图。 */\n    view: DataView;\n    /** 读取的执行范围或原结果失效时抛错。 */\n    assertCurrent: () => void;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "view",
+              "jsdoc": "当前人的原目录视图。",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "assertCurrent",
+              "jsdoc": "读取的执行范围或原结果失效时抛错。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
 }

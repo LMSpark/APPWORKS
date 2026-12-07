@@ -16,7 +16,8 @@ type LowcodeState = { applicationId: string | null; ownerIntent: number }
 const lowcodeState = vi.hoisted((): LowcodeState => ({ applicationId: 'old', ownerIntent: 0 }))
 const shellState = vi.hoisted(() => ({ reload: vi.fn(async (_receipt?: { assertCurrent(): void }) => null), resetWorkspace: vi.fn() }))
 const mixedNavigation: { rejectB?: (cause: unknown) => void; finishB?: (nav: RuntimeNavigation) => void; revokeOld?: boolean } = {}
-const appListData = vi.hoisted(() => ({rows: [{rowid: 'APP-A', AppName: 'app-a', AppDesc: 'App A'}], refresh: vi.fn(async () => ({success: true}))}))
+const appListData = vi.hoisted(() => ({rows: [{rowid: 'APP-A', AppName: 'app-a', AppDesc: 'App A'}],
+  refresh: vi.fn(async () => ({success: true, refreshStatus: 'read' as const}))}))
 
 vi.mock('@/platform-adapters/application-access/lowcode-application-entry', () => {
   const receipt = (intent: number) => ({
@@ -67,13 +68,20 @@ vi.mock('@spark-appworks/spark-project-model', async importOriginal => {
     dispose() {this.destroyed = true}
   }}
 })
-vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', () => ({
+vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', async importOriginal => ({
+  ...await importOriginal<typeof import('@/platform-adapters/application-access/lowcode-application-catalog')>(),
   loadLowcodeApplicationCatalog: vi.fn(async () => ({scenarioId: '7AB874097A1E8711A42FD845939A6E05'})),
 }))
 vi.mock('@/platform-adapters/data-space/catalog-dataview', () => ({
-  getFormalModelView: () => ({primaryKey: 'rowid', queryConfig: {allPages: true},
+  captureAuthenticatedScope: (assertCurrent: () => void) => assertCurrent,
+  getFormalModelView: () => ({primaryKey: 'rowid', queryConfig: {allPages: true, distinct: true},
     dataTable: {modelBinding: {modelName: 'Base_AppSystemList'}}, rows: appListData.rows,
-    fieldAccess: () => ({read: 'visible'}), requestRefresh: appListData.refresh}),
+    countReported: true, total: appListData.rows.length, fieldAccess: () => ({read: 'visible'}), requestRefresh: appListData.refresh,
+    getPkKey: (row: {rowid: string}) => row.rowid, captureReadResult: () => () => {},
+    captureReadRow: (row: typeof appListData.rows[number]) => () => {
+      if (!appListData.rows.includes(row)) throw new Error('应用卡片的原目录行已失效')
+    },
+    events: {on: () => {}, off: () => {}}}),
 }))
 
 vi.mock('@/platform-adapters/project/project-shell', async importOriginal => ({
@@ -380,6 +388,21 @@ it('isolated navigation recovery reports AppList failure without a success toast
   expect(messagesOf(showMessage, 'success')).toEqual([])
   expect(messagesOf(showMessage, 'error')).toEqual(['dirty page'])
   expect(reportRecovery).not.toHaveBeenCalled()
+})
+
+it('keeps the app directory open when a card is no longer its original row', async () => {
+  const {enter, router, showMessage} = await mountRealCatalog()
+  const original = appListData.rows[0]
+  if (!original) throw new Error('Missing application card')
+  appListData.rows.splice(0, 1, {...original, AppDesc: 'Same key, successor result'})
+  try {
+    await enter.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/apps/homepage/app-list')
+    expect(activateLowcodeApplication).not.toHaveBeenCalled()
+    expect(messagesOf(showMessage, 'error')).toEqual(['应用卡片的原目录行已失效'])
+    expect(messagesOf(showMessage, 'success')).toEqual([])
+  } finally {appListData.rows.splice(0, 1, original)}
 })
 
 it('isolated navigation recovery sends real platform and home toolbar actions through the same selection', async () => {

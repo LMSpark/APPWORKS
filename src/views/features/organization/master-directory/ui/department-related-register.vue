@@ -14,17 +14,8 @@
       @close="positionDetail.closeDetail(false)">
       <slot name="position-detail" :position-key="positionDetailKey" />
     </PositionDetailDialog>
-    <template v-if="appointmentDetail?.opening.value">
-      <OrganizationRecordEditor v-if="appointmentDetail.detailReady.value" :spec="positionAppointmentEditor"
-        :data-view-key="appointmentDetailKey" :record-id="appointmentDetail.opening.value.id"
-        :assert-entry="appointmentDetail.opening.value.assertCurrent" @finish="appointmentDetail.closeDetail(false)" />
-      <RendererDialog v-else :model-value="true" title="任职详情" :append-to-body="true"
-        @update:model-value="appointmentDetail.closeDetail">
-        <p v-if="appointmentDetail.detailLoading.value" role="status">正在读取任职详情…</p>
-        <p v-else-if="appointmentDetail.detailError.value" role="alert">{{ appointmentDetail.detailError.value }}</p>
-        <template #footer><RendererButton label="关闭" @click="appointmentDetail.closeDetail(false)" /></template>
-      </RendererDialog>
-    </template>
+    <AppointmentRecordDetail v-if="appointmentDetail" :details="appointmentDetail"
+      :data-view-key="appointmentDetailKey" :view-id="appointmentViewId" />
   </RendererSection>
 </template>
 
@@ -32,12 +23,11 @@
 import {computed, onBeforeUnmount, ref} from 'vue'
 import {buildDataViewKey, RequestState, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import type {NativePageRuntimeSession} from '@spark-appworks/spark-app'
-import {PAGE_RUNTIME, RendererButton, RendererDialog, RendererSection, RendererTable, useSparkComponent, type RToolbarProps} from '@spark-appworks/spark-component'
+import {PAGE_RUNTIME, RendererButton, RendererSection, RendererTable, useSparkComponent, type RToolbarProps} from '@spark-appworks/spark-component'
 import {assertMasterDataRelationPage} from '@/views/features/shared/runtime/master-data-relationship-page'
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
 import PositionDetailDialog from '../../job-management/ui/position-detail-dialog.vue'
-import {positionAppointmentEditor} from './hr-record-maintenance'
-import OrganizationRecordEditor from './organization-record-editor.vue'
+import AppointmentRecordDetail from './appointment-record-detail.vue'
 
 const generalPosition = (value: unknown): boolean => value === null || value === ''
 const rootParentCodes = new Set(['0', '000000', 'null', 'undefined'])
@@ -226,21 +216,23 @@ const positionDetail = props.runtimeSession && positionDetailKey ? useScopedReco
       || !relation.matchesScope(row, department))) throw Error(relation.invalidRowMessage)
   },
 }) : undefined
-const appointmentDetailKey = dataSet && byPosition ? buildDataViewKey(relation.model, 'byAppointmentId', dataSet.scenarioId) : ''
+const appointmentViewId = byPosition ? 'byAppointmentId' : 'byDepartmentAppointmentId'
+const appointmentDetailKey = dataSet && (byPosition || props.kind === 'appointments')
+  ? buildDataViewKey(relation.model, appointmentViewId, dataSet.scenarioId) : ''
 const appointmentDetail = props.runtimeSession && appointmentDetailKey ? useScopedRecordDetail({
   host: {ready, session: props.runtimeSession, viewKey: computed(() => registerKey)},
   detailKey: appointmentDetailKey, keyParameter: 'appointmentRecordId', primaryKey, recordName: '任职',
   readScope(list) {
     assertDepartment()
     const code = department?.code, name = department?.qualifierValue, job = department?.position?.jobReference
-    if (!code || !name || !job || !assertCodeCheck || list !== register || list.queryContext['departmentCode'] !== code
+    if (!code || !name || (byPosition && !job) || !assertCodeCheck || list !== register || list.queryContext['departmentCode'] !== code
       || list.queryContext['departmentName'] !== name || list.queryContext['assignmentJobId'] !== job) {
-      throw Error('原岗位任职查询范围已失效')
+      throw Error('原任职查询范围已失效')
     }
     assertCodeCheck()
     return {
-      queryContext: {departmentCode: code, departmentName: name, assignmentJobId: job},
-      rowConditions: {DepID: code, DepName: name, JobID: job},
+      queryContext: {departmentCode: code, departmentName: name, ...(job ? {assignmentJobId: job} : {})},
+      rowConditions: {DepID: code, DepName: name, ...(job ? {JobID: job} : {})},
     }
   },
 }) : undefined

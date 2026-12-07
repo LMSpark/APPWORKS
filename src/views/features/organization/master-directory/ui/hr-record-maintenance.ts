@@ -15,16 +15,16 @@ export const departmentOrderEditor: OrganizationRecordEditorSpec = {
   saveLabel: '保存部门排序', readbackLabel: '核对部门排序', readbackFailure: '排序已保存，原部门回读未完成', cancelLabel: '取消',
 }
 
-export const positionAppointmentEditor: OrganizationRecordEditorSpec = {
-  title: '任职详情', recordName: '原任职', modelName: 'Base_User_DJ', viewId: 'byAppointmentId', primaryKey: 'rowid',
-  identifiers: [{name: 'UserName', label: '登记人员'}, {name: 'JobName', label: '登记岗位'}],
+export const appointmentRecordEditor = (viewId: string): OrganizationRecordEditorSpec => ({
+  title: '任职详情', recordName: '原任职', modelName: 'Base_User_DJ', viewId, primaryKey: 'rowid',
+  identifiers: [{name: 'UserName', label: '登记人员'}, {name: 'DepName', label: '登记机构'}, {name: 'JobName', label: '登记岗位'}],
   fields: [
     {name: 'JobRespon', label: '任职职责', placeholder: '填写任职职责', control: 'textarea', maxLength: 200, invalidValueMessage: '任职职责最多填写 200 个字符'},
     {name: 'Memo', label: '备注', placeholder: '填写任职备注', control: 'textarea', maxLength: 255, invalidValueMessage: '备注最多填写 255 个字符'},
   ],
   saveLabel: '保存任职', readbackLabel: '核对原任职', readbackFailure: '任职已保存，原记录回读未完成',
   verifiedStatus: '已保存并核对原任职',
-}
+})
 
 /** 4119 的原档案 ID 用于资料维护，业务人员编号仍由任职读取消费。 */
 export const personnelProfileEditor: OrganizationRecordEditorSpec = {

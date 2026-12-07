@@ -15,7 +15,7 @@
             :runtime-session="runtimeSession" />
         </template>
       </DepartmentRelatedRegister>
-      <DepartmentRelatedRegister :detail-key="detailKey" kind="appointments" />
+      <DepartmentRelatedRegister :detail-key="detailKey" kind="appointments" :runtime-session="runtimeSession" />
     </template>
   </HrMasterDirectory>
 </template>

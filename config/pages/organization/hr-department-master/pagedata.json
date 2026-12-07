@@ -148,6 +148,20 @@
           "queryConfig": {"pagination": "paged", "cacheType": "none",
             "fields": ["rowid", "DepID", "DepName", "JobID", "UserName", "JobName", "JobRespon", "Memo"]}
         },
+        "byDepartmentAppointmentId": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "page": 1, "pageSize": 2,
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "appointmentRecordId"}},
+            {"field": "DepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentCode"}},
+            {"field": "DepName", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentName"}},
+            {"logic": "or", "filters": [
+              {"field": "lingma_sys_is_delete", "operator": "eq", "value": 0},
+              {"field": "lingma_sys_is_delete", "operator": "is-null"}
+            ]}
+          ]},
+          "queryConfig": {"pagination": "paged", "cacheType": "none",
+            "fields": ["rowid", "DepID", "DepName", "UserName", "JobName", "JobRespon", "Memo"]}
+        },
         "byPersonnelNumber": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 20,
           "scopeFilter": {"logic": "and", "filters": [
@@ -156,6 +170,16 @@
           ]},
           "sortExpression": [{"field": "DepName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
           "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "UserID", "DepName", "JobName"]}
+        },
+        "byPersonnelAppointmentId": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "page": 1, "pageSize": 2,
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "appointmentRecordId"}},
+            {"field": "UserID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "personnelNumber"}},
+            {"field": "lingma_sys_is_delete", "operator": "eq", "value": 0}
+          ]},
+          "queryConfig": {"pagination": "paged", "cacheType": "none",
+            "fields": ["rowid", "UserID", "DepName", "UserName", "JobName", "JobRespon", "Memo"]}
         }
       }
     }

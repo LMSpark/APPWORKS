@@ -24,7 +24,7 @@ const departments = {path: '/depmangement', scenarioId: 'DE97A27F48FE1F590179B50
   model: 'Base_DepartInfo', modelId: '06b8ecc4-7840-4577-90b4-3e9ebeeb42a7', key: 'rowid',
   fields: ['rowid', 'DepID', 'DepName', 'DepCode', 'DepShortName', 'Prowid', 'DepLevelCode', 'lingma_sys_is_delete']}
 const people = {path: '/usermangement', scenarioId: '4119F3A7046AA680AF67BBF02094EDE8', title: '人员管理',
-  model: 'Base_UserInfo', modelId: 'c20bb77f-7166-4c20-b3f1-3608700a4874', key: 'ID', fields: ['ID', 'rowid', 'UserName', 'WorkNo', 'lingma_sys_is_delete']}
+  model: 'Base_UserInfo', modelId: 'c20bb77f-7166-4c20-b3f1-3608700a4874', key: 'ID', fields: ['ID', 'rowid', 'UserName', 'WorkNo', 'Address', 'memo', 'lingma_sys_is_delete']}
 const assignmentModel = 'view_hr_user_dj', assignmentModelId = '6884b915-90be-45df-aed1-d12c1f9b85a0'
 const assignmentModels = buildFormalModels({[assignmentModel]: ['ID', 'user_jobs']}).map(model => ({
   ...model, id: assignmentModelId, sourceType: '数据库视图', primaryKey: '',
@@ -81,10 +81,10 @@ async function open(http = new ApiBackend()) {
   http.records[departments.model] = [{rowid: 'D-KEY-1', DepID: 'D-101', DepName: '经营中心', DepCode: 10, Prowid: 'D-PARENT', DepShortName: 'ALIAS-OPS',
     DepLevelCode: 'D-LVL-A', lingma_sys_is_delete: 0}, {rowid: 'D-KEY-2', DepID: 'D-102', DepName: '研发中心',
     DepCode: 20, Prowid: 'D-HIDDEN-PARENT', DepShortName: 'ALIAS-RD', DepLevelCode: 'D-LVL-B', lingma_sys_is_delete: 0}]
-  http.records[people.model] = [{ID: 'P-KEY-A', rowid: 'U-111', UserName: '无任职人员甲', lingma_sys_is_delete: 0},
+  http.records[people.model] = [{ID: 'P-KEY-A', rowid: 'U-111', UserName: '无任职人员甲', Address: '隔离地址甲', memo: '隔离备注甲', lingma_sys_is_delete: 0},
     {ID: 'P-KEY-B', rowid: 'U-222', UserName: '人员乙', WorkNo: 'WORK-B', lingma_sys_is_delete: 0},
     {ID: 'P-KEY-C', rowid: 'U-333', UserName: '隐藏姓名', lingma_sys_is_delete: 0},
-    {ID: 'P-KEY-D', rowid: 'U-111', UserName: '同编号另一档案', WorkNo: 'WORK-B', lingma_sys_is_delete: 0}]
+    {ID: 'P-KEY-D', rowid: 'U-111', UserName: '同编号另一档案', WorkNo: 'WORK-B', Address: '同编号的另一地址', lingma_sys_is_delete: 0}]
   http.hiddenFieldsById[people.model] = {'P-KEY-C': ['UserName']}
   http.records[assignmentModel] = [{ID: 'P-KEY-A', user_jobs: null},
     {ID: 'P-KEY-D', user_jobs: '主职：交付经理<br />兼职：评审员 <em>记录标记</em>'}]
@@ -366,7 +366,100 @@ async function changeDepartmentOrder(input: HTMLInputElement | HTMLTextAreaEleme
   await flushPromises()
 }
 
-it.each(['confirmed', 'precise', 'lost', 'readback-mismatch', 'invalid'] as const)(
+function personnelEditor(): HTMLElement | undefined {
+  return Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]'))
+    .find(item => item.getAttribute('aria-label') === '编辑人员资料' || item.querySelector('.el-dialog__title')?.textContent === '编辑人员资料')
+}
+
+it.each(['confirmed', 'read-only', 'hidden-memo', 'unknown', 'readback-mismatch'] as const)(
+  'maintains personal profile fields on the selected formal dossier (%s)', async outcome => {
+    const f = await open()
+    try {
+      if (outcome === 'read-only') f.http.readonlyFields[people.model] = ['Address', 'memo']
+      if (outcome === 'hidden-memo') f.http.hiddenFieldsById[people.model] = {'P-KEY-A': ['memo']}
+      await f.navigate(people)
+      await vi.waitFor(() => expect(f.wrapper.text()).toContain('无任职人员甲'))
+      const listQuery = JSON.stringify(f.http.reads.at(-1)?.data)
+      expect(listQuery).not.toMatch(/"Name":"(Address|memo)"/u)
+      expect(f.wrapper.text()).not.toContain('隔离地址甲')
+      await openRowDetail(f.wrapper, '无任职人员甲')
+      await vi.waitFor(() => expect(document.body.textContent).toContain('隔离地址甲'))
+
+      const assertDetailRead = () => expect(f.http.reads.at(-1)?.data).toMatchObject({
+        Table: [{Name: people.model, Filter: {Field: 'ID', Operator: 'equal',
+          ValueFun: {Type: 'GetConstValue', Value: 'P-KEY-A'}},
+        Fields: expect.arrayContaining([
+          expect.objectContaining({Name: 'Address', IsOutput: true}), expect.objectContaining({Name: 'memo', IsOutput: true}),
+        ])}],
+      })
+      assertDetailRead()
+      if (outcome === 'read-only') {
+        expect(document.body.textContent).not.toContain('编辑人员资料')
+        expect(f.http.saves).toEqual([])
+        return
+      }
+
+      const edit = await departmentOrderButton('编辑人员资料')
+      edit.click()
+      const address = await vi.waitFor(() => {
+        const input = personnelEditor()?.querySelector<HTMLTextAreaElement>('textarea[placeholder="填写通讯地址"]')
+        if (!input) throw Error('缺少原档案的通讯地址输入')
+        return input
+      })
+      expect(address.value).toBe('隔离地址甲')
+      await changeDepartmentOrder(address, '本次样本地址')
+      const memo = personnelEditor()?.querySelector<HTMLTextAreaElement>('textarea[placeholder="填写档案备注"]')
+      if (outcome === 'hidden-memo') {
+        expect(personnelEditor()?.textContent).not.toContain('隔离备注甲')
+        expect(memo?.value).not.toBe('隔离备注甲')
+        if (memo) expect(memo.disabled).toBe(true)
+      } else if (outcome === 'confirmed') {
+        expect(memo?.value).toBe('隔离备注甲')
+        if (!memo) throw Error('缺少原档案的备注输入')
+        await changeDepartmentOrder(memo, '本次样本备注')
+      }
+      if (outcome === 'unknown') f.http.failAfterWrite = true
+      const recorded = f.http.records[people.model]?.find(row => row['ID'] === 'P-KEY-A')
+      if (!recorded) throw Error('缺少隔离档案')
+      if (outcome === 'readback-mismatch') f.http.beforeDefinitionRead = async table => {
+        if (table === people.model && f.http.saves.length === 1) recorded['Address'] = '其它回读地址'
+      }
+      const save = await departmentOrderButton('保存人员资料')
+      save.click()
+      await vi.waitFor(() => expect(f.http.saves).toEqual([{
+        table: people.model, added: [], changed: [{
+          ID: 'P-KEY-A', Address: '本次样本地址', ...(outcome === 'confirmed' ? {memo: '本次样本备注'} : {}),
+        }], deleted: [],
+      }]))
+      if (outcome === 'unknown') {
+        const check = await departmentOrderButton('核验原保存结果')
+        check.click()
+        await vi.waitFor(() => expect(personnelEditor()?.textContent).toContain('仍缺少原请求终态'))
+        expect(f.http.reads.at(-1)?.data).toMatchObject({Table: [{Name: people.model,
+          Filter: {Field: 'ID', Operator: 'in', ValueFun: {Type: 'GetConstValue', Value: ['P-KEY-A']}}}]})
+        expect(f.http.saves).toHaveLength(1)
+        return
+      }
+      if (outcome === 'readback-mismatch') {
+        await vi.waitFor(() => expect(personnelEditor()?.textContent).toContain('人员资料已保存，原档案回读未完成'))
+        delete f.http.beforeDefinitionRead
+        recorded['Address'] = '本次样本地址'
+        const check = await departmentOrderButton('核对人员资料')
+        check.click()
+      }
+      await vi.waitFor(() => expect(personnelEditor()).toBeUndefined())
+      await vi.waitFor(() => expect(f.http.reads.at(-1)?.data).toMatchObject({PageParam: {index: 1, size: 20}}))
+      await flushPromises()
+      await openRowDetail(f.wrapper, '无任职人员甲')
+      await vi.waitFor(() => expect(document.body.textContent).toContain('本次样本地址'))
+      assertDetailRead()
+      expect(document.body.textContent).not.toContain('同编号的另一地址')
+      expect(f.http.saves).toHaveLength(1)
+    } finally {f.wrapper.unmount()}
+  },
+)
+
+it.each(['confirmed', 'precise', 'lost', 'readback-mismatch', 'invalid', 'rejected'] as const)(
   'maintains department ordering through its original formal details (%s)', async outcome => {
     const f = await open()
     try {
@@ -375,6 +468,7 @@ it.each(['confirmed', 'precise', 'lost', 'readback-mismatch', 'invalid'] as cons
       const order = outcome === 'precise' ? '9999999999999999' : '30'
       await changeDepartmentOrder(input, outcome === 'invalid' ? '123xyz' : order)
       if (outcome === 'lost') f.http.failAfterWrite = true
+      if (outcome === 'rejected') f.http.rejectNextSave = true
       if (outcome === 'readback-mismatch') {
         f.http.beforeDefinitionRead = async table => {
           if (table !== departments.model || f.http.saves.length !== 1) return
@@ -386,6 +480,16 @@ it.each(['confirmed', 'precise', 'lost', 'readback-mismatch', 'invalid'] as cons
       save.click()
       if (outcome === 'invalid') {
         await vi.waitFor(() => expect(document.body.textContent).toContain('请输入有效的整数排序'))
+        expect(f.http.saves).toEqual([])
+        return
+      }
+      if (outcome === 'rejected') {
+        await vi.waitFor(() => expect(document.body.textContent).toContain('Rejected before write'))
+        expect(f.http.saves).toEqual([])
+        const discard = await departmentOrderButton('放弃未生效的修改')
+        discard.click()
+        await vi.waitFor(() => expect(document.querySelector('input[placeholder="输入整数排序"]')).toBeNull())
+        expect(f.dataSets[0]?.getView(departments.model, 'byId')?.dirtyTracking.hasPendingChanges()).toBe(false)
         expect(f.http.saves).toEqual([])
         return
       }

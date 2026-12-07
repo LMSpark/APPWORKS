@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/organization/master-directory/ui/hr-record-maintenance",
+    "sourcePath": "src/views/features/organization/master-directory/ui/hr-record-maintenance.ts",
+    "sourceFile": "src/views/features/organization/master-directory/ui/hr-record-maintenance.ts",
+    "packageName": "app",
+    "modulePath": "views/features/organization/master-directory/ui/hr-record-maintenance",
+    "jsdoc": "人力资源原档案入口的模型、字段及保存回读文案。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-07T05:07:57.935Z",
+  "models": {}
+}

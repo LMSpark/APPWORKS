@@ -29,31 +29,9 @@
         "label"
       ],
       "additionalProperties": false
-    },
-    "EditableDirectoryField": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "EditableDirectoryField",
-      "properties": {
-        "name": {
-          "type": "string"
-        },
-        "label": {
-          "type": "string"
-        },
-        "actionLabel": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "name",
-        "label",
-        "actionLabel"
-      ],
-      "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-07T00:51:03.209Z",
+  "generatedAt": "2026-12-07T05:07:58.159Z",
   "models": {
     "DirectoryField": {
       "name": "DirectoryField",
@@ -77,35 +55,6 @@
             },
             {
               "name": "label",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "EditableDirectoryField": {
-      "name": "EditableDirectoryField",
-      "jsdoc": "",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "DirectoryField & Readonly<{\n    actionLabel: string;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "intersection",
-            "typeText": "DirectoryField",
-            "targetName": "DirectoryField"
-          },
-          {
-            "kind": "intersection",
-            "typeText": "Readonly<{\n    actionLabel: string;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "actionLabel",
               "readable": true,
               "writable": false
             }

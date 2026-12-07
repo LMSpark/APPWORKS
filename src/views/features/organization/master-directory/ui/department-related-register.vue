@@ -15,9 +15,9 @@
       <slot name="position-detail" :position-key="positionDetailKey" />
     </PositionDetailDialog>
     <template v-if="appointmentDetail?.opening.value">
-      <PositionAppointmentDetail v-if="appointmentDetail.detailReady.value"
+      <OrganizationRecordEditor v-if="appointmentDetail.detailReady.value" :spec="positionAppointmentEditor"
         :data-view-key="appointmentDetailKey" :record-id="appointmentDetail.opening.value.id"
-        :assert-entry="appointmentDetail.opening.value.assertCurrent" @close="appointmentDetail.closeDetail(false)" />
+        :assert-entry="appointmentDetail.opening.value.assertCurrent" @finish="appointmentDetail.closeDetail(false)" />
       <RendererDialog v-else :model-value="true" title="任职详情" :append-to-body="true"
         @update:model-value="appointmentDetail.closeDetail">
         <p v-if="appointmentDetail.detailLoading.value" role="status">正在读取任职详情…</p>
@@ -36,7 +36,8 @@ import {PAGE_RUNTIME, RendererButton, RendererDialog, RendererSection, RendererT
 import {assertMasterDataRelationPage} from '@/views/features/shared/runtime/master-data-relationship-page'
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
 import PositionDetailDialog from '../../job-management/ui/position-detail-dialog.vue'
-import PositionAppointmentDetail from './position-appointment-detail.vue'
+import {positionAppointmentEditor} from './hr-record-maintenance'
+import OrganizationRecordEditor from './organization-record-editor.vue'
 
 const generalPosition = (value: unknown): boolean => value === null || value === ''
 const rootParentCodes = new Set(['0', '000000', 'null', 'undefined'])

@@ -19,13 +19,14 @@
         :children="detailFields" :auto-columns="false" :show-data-view-meta="false" />
       <slot v-if="detailReady" name="detail" :detail-key="detailKey" :runtime-session="host.session" />
       <template #footer>
-        <RendererButton v-if="editableRecordId !== undefined" :label="editableField?.actionLabel ?? ''"
+        <RendererButton v-if="editableRecordId !== undefined" :label="recordEditor?.title ?? ''"
           :disabled="editorRecordId !== undefined" @click="editorRecordId = editableRecordId" />
         <RendererButton label="关闭" :disabled="editorRecordId !== undefined" @click="closeDisplay(false)" />
       </template>
     </RendererDialog>
-    <slot v-if="editorRecordId !== undefined && opening" name="edit" :detail-key="detailKey"
-      :record-id="editorRecordId" :finish="finishEdit" />
+    <OrganizationRecordEditor v-if="editorRecordId !== undefined && opening && recordEditor"
+      :data-view-key="detailKey" :record-id="editorRecordId" :spec="recordEditor"
+      :assert-entry="opening.assertCurrent" @finish="finishEdit" />
   </RendererSection>
 </template>
 
@@ -39,9 +40,10 @@ import {getVuePageEntry, matchesLegacyVueTarget} from '@/registries/vue-page-reg
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
 import EnterpriseDepartmentTree from '../../organization-structure/ui/enterprise-department-tree.vue'
+import OrganizationRecordEditor from './organization-record-editor.vue'
+import type {OrganizationRecordEditField, OrganizationRecordEditorSpec} from './organization-record-editor.props'
 
 type DirectoryField = Readonly<{name: string; label: string}>
-type EditableDirectoryField = DirectoryField & Readonly<{actionLabel: string}>
 const props = defineProps<{
   entryPath: string
   title: string
@@ -53,7 +55,7 @@ const props = defineProps<{
   additionalCode: DirectoryField
   parentField?: string
   searchLabel: string
-  editableField?: EditableDirectoryField
+  recordEditor?: OrganizationRecordEditorSpec
   /** 仅部门主档登记树视图。 */
   departmentTree?: boolean
 }>()
@@ -83,10 +85,12 @@ const {opening, selectionError, detailError, detailLoading, detailReady, openDet
 })
 const editorRecordId = ref<string | number>()
 const editableRecordId = computed(() => {
-  const view = opening.value?.view, row = view?.currentRow, field = props.editableField?.name
-  if (!detailReady.value || !view || !row || !field) return undefined
-  const access = view.fieldAccess(row, field)
-  if (access.read !== 'visible' || access.write !== 'allowed' || view.hasUnconfirmedSave) return undefined
+  const view = opening.value?.view, row = view?.currentRow
+  if (!detailReady.value || !view || !row || !props.recordEditor || view.hasUnconfirmedSave) return undefined
+  if (!props.recordEditor.fields.some(field => {
+    const access = view.fieldAccess(row, field.name)
+    return access.read === 'visible' && access.write === 'allowed'
+  })) return undefined
   return view.getPkKey(row)
 })
 watch(opening, value => {if (!value) editorRecordId.value = undefined})
@@ -124,13 +128,18 @@ async function finishEdit(saved: boolean): Promise<void> {
   }
 }
 
-const fields: SparkNode[] = [
+const baseFields: SparkNode[] = [
   {type: 'r-text', props: {field: props.nameField, label: '名称', readonly: true}},
   {type: 'r-text', props: {field: props.codeField, label: '编号', readonly: true}},
   {type: 'r-text', props: {field: props.additionalCode.name, label: props.additionalCode.label, readonly: true}},
 ]
-if (props.editableField) fields.push({type: 'r-text', props: {field: props.editableField.name, label: props.editableField.label, readonly: true}})
-const detailFields: SparkNode[] = [...fields, {type: 'r-text', props: {field: props.primaryKey, label: '档案键', readonly: true}}]
+function readonlyField(field: OrganizationRecordEditField): SparkNode {
+  return {type: field.control === 'textarea' ? 'r-textarea' : 'r-text', props: {field: field.name, label: field.label, readonly: true}}
+}
+const ownedFields = props.recordEditor?.fields ?? []
+const fields = [...baseFields, ...ownedFields.filter(field => field.showInList).map(readonlyField)]
+const detailFields: SparkNode[] = [...baseFields, ...ownedFields.map(readonlyField),
+  {type: 'r-text', props: {field: props.primaryKey, label: '档案键', readonly: true}}]
 if (props.parentField) detailFields.push({type: 'r-text', props: {field: props.parentField, label: '登记的上级机构编号', readonly: true}})
 const actions = computed<RToolbarProps>(() => ({children: [
   {type: 'r-button', props: {dataViewKey: viewKey.value, label: '查看详情', link: true, onClick: openDisplay}},

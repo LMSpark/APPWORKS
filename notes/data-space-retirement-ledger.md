@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**C／第 17 包 · 独立人力资源项目的机构适用岗位详情。** 从 DE97 的原机构详情进入适用岗位，可按当前可读岗位 ID 查看职责和任职要求。详情继承原机构级别、本机构和同级通用范围及未删除条件。返回权限不足时保持原机构详情，切换机构后释放旧岗位读取。独立岗位入口复用标准详情显示，继续按 8F8C 的原级别及本次权限查询。 [本批记录](../artifacts/.responsibility-layout-implementation/c-hr-applicable-position-detail-release/stage-log.md)
+
 **C／第 17 包 · 独立人力资源项目的机构树。** 原部门管理入口以 DE97 中的命名机构视图读取可读根和显式展开的下级，选中节点后按该视图原行键打开已有机构详情。列表与树各自保留查询范围及相应详情入口，企业目录和人员任职仍沿 4138。 [本批记录](../artifacts/.responsibility-layout-implementation/c-hr-department-tree-release/stage-log.md)
 
 **C／第 17 包 · 企业机构树与人员任职入口。** 企业机构目录从原 4138 场景显示当前可读根，按用户显式展开加载下级。任职入口复用同一树，按正式档案键核对选中机构后交给原任职范围视图。不可读父关系和读不全均保留重试，重开从根层读取。 [本批记录](../artifacts/.responsibility-layout-implementation/c-enterprise-organization-tree-release/stage-log.md)

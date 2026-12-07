@@ -1,0 +1,28 @@
+<!--
+@module app:views/features/organization/job-management/ui/position-detail-dialog
+职责：展示一次正式岗位详情的原视图，复用职责、任职要求及状态呈现。
+边界：调用方持有自己的岗位范围与详情读取，组件只消费当前视图。
+-->
+<template>
+  <RendererDialog :model-value="true" :data-view-key="dataViewKey" title="岗位详情"
+    :append-to-body="true" @update:model-value="emit('close')">
+    <p v-if="loading" role="status">正在读取岗位详情…</p>
+    <p v-if="error" role="alert">{{ error }}</p>
+    <RendererDetail v-if="ready" :data-view-key="dataViewKey" context-data-member="currentRow"
+      :children="detailFields" :auto-columns="false" :show-data-view-meta="false" />
+    <template #footer><RendererButton label="关闭" @click="emit('close')" /></template>
+  </RendererDialog>
+</template>
+
+<script setup lang="ts">
+import {computed} from 'vue'
+import {RendererButton, RendererDetail, RendererDialog} from '@spark-appworks/spark-component'
+import type {SparkNode} from '@spark-appworks/spark-data'
+
+const props = defineProps<{dataViewKey: string; fields: readonly SparkNode[]; loading: boolean; ready: boolean; error: string}>()
+const emit = defineEmits<{close: []}>()
+const detailFields = computed<SparkNode[]>(() => [...props.fields,
+  {type: 'r-text', props: {field: 'JobDuty', label: '岗位职责', readonly: true}},
+  {type: 'r-text', props: {field: 'JobQualifications', label: '任职要求', readonly: true}},
+])
+</script>

@@ -20,7 +20,7 @@ type DetailRead<Row> = Readonly<{
   nextPageAvailable?: boolean | undefined
 }>
 type RecordDetailOptions = Readonly<{
-  host: ReturnType<typeof useFeaturePageRuntime>
+  host: Pick<ReturnType<typeof useFeaturePageRuntime>, 'ready' | 'session' | 'viewKey'>
   detailKey: string
   keyParameter: string
   primaryKey: string

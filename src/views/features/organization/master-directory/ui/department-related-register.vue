@@ -4,19 +4,25 @@
 边界：各命名视图持有独立的原机构编号核验、权限、分页与释放。直接下级只描述当次可见的登记关系。
 -->
 <template>
-  <RendererSection :title="title" :bordered="false" :grid-columns="1" :error="error"
+  <RendererSection :title="title" :bordered="false" :grid-columns="1" :error="error || positionDetail?.selectionError.value || ''"
     :status="loading ? `正在核对机构并读取${title}…` : status">
     <RendererButton v-if="canRead && !ready" :label="`查看${title}`" :disabled="loading" @click="read" />
-    <RendererTable v-if="ready" :data-view-key="registerKey" :children="fields" :auto-columns="false"
+    <RendererTable v-if="ready" :data-view-key="registerKey" :children="fields" v-bind="positionTableOptions" :auto-columns="false"
       :show-data-view-meta="false" :pagination="{pageSizes: [20, 50, 100]}" />
+    <PositionDetailDialog v-if="positionDetail?.opening.value" :data-view-key="positionDetailKey" :fields="fields"
+      :loading="positionDetail.detailLoading.value" :error="positionDetail.detailError.value" :ready="positionDetail.detailReady.value"
+      @close="positionDetail.closeDetail(false)" />
   </RendererSection>
 </template>
 
 <script setup lang="ts">
-import {onBeforeUnmount, ref} from 'vue'
+import {computed, onBeforeUnmount, ref} from 'vue'
 import {buildDataViewKey, RequestState, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
-import {PAGE_RUNTIME, RendererButton, RendererSection, RendererTable, useSparkComponent} from '@spark-appworks/spark-component'
+import type {NativePageRuntimeSession} from '@spark-appworks/spark-app'
+import {PAGE_RUNTIME, RendererButton, RendererSection, RendererTable, useSparkComponent, type RToolbarProps} from '@spark-appworks/spark-component'
 import {assertMasterDataRelationPage} from '@/views/features/shared/runtime/master-data-relationship-page'
+import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
+import PositionDetailDialog from '../../job-management/ui/position-detail-dialog.vue'
 
 const generalPosition = (value: unknown): boolean => value === null || value === ''
 const rootParentCodes = new Set(['0', '000000', 'null', 'undefined'])
@@ -74,7 +80,7 @@ const registers: Record<RegisterKind, DepartmentRegister> = {
   },
 }
 
-const props = defineProps<{detailKey: string; kind: RegisterKind}>()
+const props = defineProps<{detailKey: string; kind: RegisterKind; runtimeSession?: NativePageRuntimeSession}>()
 const relation = registers[props.kind]
 const {title, qualifier, primaryKey, fields} = relation
 const {sparkConsume} = useSparkComponent({type: `department-${props.kind}`})
@@ -125,6 +131,28 @@ function assertDepartment(): void {
   if (!active || !canRead.value || !department) throw Error('原机构档案已失效')
   department.assertCurrent()
 }
+
+const positionDetailKey = dataSet && props.kind === 'positions'
+  ? buildDataViewKey(relation.model, 'byDepartmentAndId', dataSet.scenarioId) : ''
+const positionDetail = props.runtimeSession && positionDetailKey ? useScopedRecordDetail({
+  host: {ready, session: props.runtimeSession, viewKey: computed(() => registerKey)},
+  detailKey: positionDetailKey, keyParameter: 'jobRecordId', primaryKey, recordName: '适用岗位',
+  readScope(list) {
+    assertDepartment()
+    const level = department?.qualifierValue, code = department?.code
+    if (!level || !code || !assertCodeCheck || list !== register || list.queryContext['departmentLevelCode'] !== level
+      || list.queryContext['departmentCode'] !== code) throw Error('原适用岗位查询范围已失效')
+    assertCodeCheck()
+    return {queryContext: {departmentCode: code, departmentLevelCode: level}, rowConditions: {DepLevelCode: level}}
+  },
+  validateDetail(result) {
+    if (!department || result.rows.some(row => relation.resultScopeFields.some(field => result.readFieldAccess(row, field) !== 'visible')
+      || !relation.matchesScope(row, department))) throw Error(relation.invalidRowMessage)
+  },
+}) : undefined
+const positionTableOptions: {actions?: RToolbarProps} = positionDetail ? {actions: {children: [
+  {type: 'r-button', props: {dataViewKey: registerKey, label: '查看岗位详情', link: true, onClick: positionDetail.openDetail}},
+]}} : {}
 
 const validateRegister: NonNullable<DataView['validateQueryResult']> = async result => {
   await previousValidation?.(result)

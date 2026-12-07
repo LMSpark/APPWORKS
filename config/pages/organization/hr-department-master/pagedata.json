@@ -78,6 +78,22 @@
           ]},
           "sortExpression": [{"field": "JobName", "direction": "asc"}, {"field": "ID", "direction": "asc"}],
           "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["ID", "JobCode", "JobName", "DepLevelCode", "Depid"]}
+        },
+        "byDepartmentAndId": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 2,
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "ID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "jobRecordId"}},
+            {"field": "DepLevelCode", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentLevelCode"}},
+            {"logic": "or", "filters": [
+              {"field": "Depid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentCode"}},
+              {"field": "Depid", "operator": "is-null"},
+              {"field": "Depid", "operator": "eq", "value": ""}
+            ]},
+            {"field": "lingma_sys_is_delete", "operator": "is-not-null"},
+            {"field": "lingma_sys_is_delete", "operator": "ne", "value": 1}
+          ]},
+          "queryConfig": {"pagination": "paged", "cacheType": "none",
+            "fields": ["ID", "JobCode", "JobName", "DepLevelCode", "Depid", "JobDuty", "JobQualifications"]}
         }
       }
     },

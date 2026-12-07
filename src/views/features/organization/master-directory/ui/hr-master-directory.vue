@@ -17,7 +17,7 @@
       <p v-if="detailError" role="alert">{{ detailError }}</p>
       <RendererDetail v-if="detailReady" :data-view-key="detailKey" context-data-member="currentRow"
         :children="detailFields" :auto-columns="false" :show-data-view-meta="false" />
-      <slot v-if="detailReady" name="detail" :detail-key="detailKey" />
+      <slot v-if="detailReady" name="detail" :detail-key="detailKey" :runtime-session="host.session" />
       <template #footer>
         <RendererButton v-if="editableRecordId !== undefined" :label="editableField?.actionLabel ?? ''"
           :disabled="editorRecordId !== undefined" @click="editorRecordId = editableRecordId" />

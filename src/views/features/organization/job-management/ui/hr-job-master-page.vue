@@ -16,14 +16,8 @@
     <RendererButton v-if="typeError" label="重试岗位类型" @click="retryTypes" />
     <RendererTable v-if="ready && levelCode && !levelError" :key="levelCode" :data-view-key="jobKey" :children="columns" :filter="filter" :actions="actions"
       :auto-columns="false" :show-data-view-meta="false" :stripe="true" :pagination="{pageSizes: [20, 50, 100]}" />
-    <RendererDialog v-if="opening" :model-value="true" :data-view-key="detailKey" title="岗位详情"
-      :append-to-body="true" @update:model-value="closeDetail">
-      <p v-if="detailLoading" role="status">正在读取岗位详情…</p>
-      <p v-if="detailError" role="alert">{{ detailError }}</p>
-      <RendererDetail v-if="detailReady" :data-view-key="detailKey" context-data-member="currentRow"
-        :children="detailFields" :auto-columns="false" :show-data-view-meta="false" />
-      <template #footer><RendererButton label="关闭" @click="closeDetail(false)" /></template>
-    </RendererDialog>
+    <PositionDetailDialog v-if="opening" :data-view-key="detailKey" :fields="columns"
+      :loading="detailLoading" :error="detailError" :ready="detailReady" @close="closeDetail(false)" />
   </RendererSection>
 </template>
 
@@ -37,9 +31,9 @@ import {resolveExecutionProjectId} from '@/platform-adapters/application-access/
 import {getVuePageEntry, matchesLegacyVueTarget} from '@/registries/vue-page-registry'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
+import PositionDetailDialog from './position-detail-dialog.vue'
 
-const {FieldSelect, RendererButton, RendererDetail, RendererDialog, RendererForm, RendererSection, RendererTable,
-  useDataViewState} = SparkComponent
+const {FieldSelect, RendererButton, RendererForm, RendererSection, RendererTable, useDataViewState} = SparkComponent
 
 const path = '/jobmangement', modelName = 'Base_JobInfo', levelModel = 'pt_depRank', typeModel = 'ISExclusiveJob'
 const route = useRoute(), entry = getVuePageEntry(path)
@@ -103,10 +97,6 @@ const columns: SparkNode[] = [
   {type: 'r-text', props: {field: 'JobCode', label: '岗位编号', readonly: true}},
   {type: 'r-select', props: {...jobType, readonly: true}},
   {type: 'r-text', props: {field: 'DepName', label: '登记的所属机构', readonly: true}},
-]
-const detailFields: SparkNode[] = [...columns,
-  {type: 'r-text', props: {field: 'JobDuty', label: '岗位职责', readonly: true}},
-  {type: 'r-text', props: {field: 'JobQualifications', label: '任职要求', readonly: true}},
 ]
 const filter: RFilterProps = {autoQuery: false, firstPageOnSearch: true, queryOnReset: true, showExpressionEditor: false,
   showDataViewMeta: false, children: [

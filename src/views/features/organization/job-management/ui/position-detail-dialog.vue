@@ -10,6 +10,7 @@
     <p v-if="error" role="alert">{{ error }}</p>
     <RendererDetail v-if="ready" :data-view-key="dataViewKey" context-data-member="currentRow"
       :children="detailFields" :auto-columns="false" :show-data-view-meta="false" />
+    <slot v-if="ready" />
     <template #footer><RendererButton label="关闭" @click="emit('close')" /></template>
   </RendererDialog>
 </template>

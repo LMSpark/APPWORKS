@@ -9,7 +9,11 @@
     <template #detail="{detailKey, runtimeSession}">
       <DepartmentParentCheck :detail-key="detailKey" />
       <DepartmentRelatedRegister :detail-key="detailKey" kind="directReports" />
-      <DepartmentRelatedRegister :detail-key="detailKey" kind="positions" :runtime-session="runtimeSession" />
+      <DepartmentRelatedRegister :detail-key="detailKey" kind="positions" :runtime-session="runtimeSession">
+        <template #position-detail="{positionKey}">
+          <DepartmentRelatedRegister :detail-key="detailKey" :position-key="positionKey" kind="positionAppointments" />
+        </template>
+      </DepartmentRelatedRegister>
       <DepartmentRelatedRegister :detail-key="detailKey" kind="appointments" />
     </template>
     <template #edit="{detailKey, recordId, finish}">

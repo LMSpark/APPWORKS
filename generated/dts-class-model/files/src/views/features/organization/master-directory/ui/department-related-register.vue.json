@@ -7,7 +7,7 @@
     "sourceFile": "src/views/features/organization/master-directory/ui/department-related-register.vue",
     "packageName": "app",
     "modulePath": "views/features/organization/master-directory/ui/department-related-register",
-    "jsdoc": "@module app:views/features/organization/master-directory/ui/department-related-register\n职责：按当前机构档案查询直接下级、适用岗位或任职登记。\n边界：各命名视图持有独立的原机构编号核验、权限、分页与释放。直接下级只描述当次可见的登记关系。",
+    "jsdoc": "@module app:views/features/organization/master-directory/ui/department-related-register\n职责：按当前机构档案或其原岗位查询下级、适用岗位及任职登记。\n边界：各命名视图持有独立的原机构编号核验、权限、分页与释放。直接下级只描述当次可见的登记关系。",
     "jsdocSource": "source-file-jsdoc",
     "symbols": []
   },
@@ -18,18 +18,19 @@
       "enum": [
         "directReports",
         "positions",
-        "appointments"
+        "appointments",
+        "positionAppointments"
       ]
     }
   },
-  "generatedAt": "2026-12-06T21:34:16.620Z",
+  "generatedAt": "2026-12-07T04:02:30.468Z",
   "models": {
     "RegisterKind": {
       "name": "RegisterKind",
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "'directReports' | 'positions' | 'appointments'",
+        "declarationTypeText": "'directReports' | 'positions' | 'appointments' | 'positionAppointments'",
         "declarationRelations": [
           {
             "kind": "union",
@@ -42,6 +43,10 @@
           {
             "kind": "union",
             "typeText": "'appointments'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'positionAppointments'"
           }
         ],
         "members": {}

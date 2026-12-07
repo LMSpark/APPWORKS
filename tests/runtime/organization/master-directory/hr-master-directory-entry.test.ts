@@ -31,13 +31,15 @@ const assignmentModels = buildFormalModels({[assignmentModel]: ['ID', 'user_jobs
   fields: model.fields.map(field => ({...field, modelId: assignmentModelId, primaryKey: false})),
 }))
 const departmentRosterModel = 'Base_User_DJ', departmentRosterModelId = '15a3f159-10be-4afa-baeb-10b1a0e2c100'
-const departmentRosterModels = buildFormalModels({[departmentRosterModel]: ['rowid', 'DepID', 'DepName', 'UserID', 'UserName', 'JobName', 'lingma_sys_is_delete']})
+const departmentRosterModels = buildFormalModels({[departmentRosterModel]: [
+  'rowid', 'DepID', 'DepName', 'UserID', 'UserName', 'JobID', 'JobName', 'lingma_sys_is_delete',
+]})
   .map(model => ({...model, id: departmentRosterModelId,
     fields: model.fields.map(field => ({...field, modelId: departmentRosterModelId, type: field.name === 'lingma_sys_is_delete' ? 'bigint' : 'varchar'})),
   }))
 const departmentPositionsModel = 'Base_JobInfo', departmentPositionsModelId = 'c66caaea-3d9a-487c-bb79-4ae12acff66c'
 const departmentPositionModels = buildFormalModels({[departmentPositionsModel]: [
-  'ID', 'JobCode', 'JobName', 'DepLevelCode', 'Depid', 'JobDuty', 'JobQualifications', 'lingma_sys_is_delete',
+  'ID', 'rowid', 'JobCode', 'JobName', 'DepLevelCode', 'Depid', 'JobDuty', 'JobQualifications', 'lingma_sys_is_delete',
 ]})
   .map(model => ({...model, id: departmentPositionsModelId, primaryKey: 'ID', fields: model.fields.map(field => ({...field,
     modelId: departmentPositionsModelId, primaryKey: field.name === 'ID', type: field.name === 'lingma_sys_is_delete' ? 'bigint' : 'varchar',
@@ -100,9 +102,9 @@ async function open(http = new ApiBackend()) {
   http.records[jobs.model] = [
     {ID: 'JOB-A', JobName: '总部统筹', JobCode: '01', JobType: '1', DepLevelCode: '10', DepName: '总部', JobDuty: '总部业务统筹'},
     {ID: 'JOB-B', JobName: '部门运营', JobCode: '01', JobType: '1', DepLevelCode: '20', DepName: '运营部', JobDuty: '组织部门运营'},
-    {ID: 'D-JOB-1', JobName: '机构专属岗', JobCode: 'D-CODE', DepLevelCode: 'D-LVL-A', Depid: 'D-101',
+    {ID: 'D-JOB-1', rowid: 'P-REF-A', JobName: '机构专属岗', JobCode: 'D-CODE', DepLevelCode: 'D-LVL-A', Depid: 'D-101',
       JobDuty: '专属岗位职责样本', JobQualifications: '专属岗位要求样本', lingma_sys_is_delete: 0},
-    {ID: 'D-JOB-2', JobName: '空值级别岗', JobCode: 'D-CODE', DepLevelCode: 'D-LVL-A', Depid: null,
+    {ID: 'D-JOB-2', rowid: 'P-REF-B', JobName: '空值级别岗', JobCode: 'D-CODE', DepLevelCode: 'D-LVL-A', Depid: null,
       JobDuty: '通用岗位职责样本', JobQualifications: '通用岗位要求样本', lingma_sys_is_delete: 0},
     {ID: 'D-JOB-3', JobName: '空串级别岗', JobCode: 'D-CODE', DepLevelCode: 'D-LVL-A', Depid: '', lingma_sys_is_delete: 0},
     {ID: 'D-JOB-4', JobName: '同级其他机构岗', DepLevelCode: 'D-LVL-A', Depid: 'D-102', lingma_sys_is_delete: 0},
@@ -833,6 +835,119 @@ it('drops a pending applicable position detail when the original department chan
     await flushPromises()
     expect(positionDialog()).toBeUndefined()
     expect(departmentDialog()?.textContent).not.toContain('专属岗位职责样本')
+  } finally {release(); f.wrapper.unmount()}
+})
+
+function seedPositionAppointments(http: ApiBackend): void {
+  http.records[departmentRosterModel] = [
+    {rowid: 'RA-1', DepID: 'D-101', DepName: '经营中心', JobID: 'P-REF-A', JobName: '登记专属岗', UserName: '岗位甲人员',
+      lingma_sys_is_delete: 0},
+    {rowid: 'RA-2', DepID: 'D-101', DepName: '经营中心', JobID: 'P-REF-A', JobName: '登记专属岗', UserName: '同人另一笔任职',
+      lingma_sys_is_delete: null},
+    {rowid: 'RA-3', DepID: 'D-101', DepName: '经营中心', JobID: 'P-REF-B', JobName: '登记通用岗', UserName: '岗位乙人员',
+      lingma_sys_is_delete: 0},
+    {rowid: 'RA-4', DepID: 'D-101', DepName: '经营中心', JobID: 'D-JOB-1', JobName: '详情主键冲突', UserName: '同名错误任职',
+      lingma_sys_is_delete: 0},
+    {rowid: 'RA-5', DepID: 'D-102', DepName: '研发中心', JobID: 'P-REF-A', JobName: '其他部门岗位', UserName: '其他部门任职',
+      lingma_sys_is_delete: 0},
+    {rowid: 'RA-6', DepID: 'D-101', DepName: '经营中心', JobID: 'P-REF-A', JobName: '登记专属岗', UserName: '已删除岗位任职',
+      lingma_sys_is_delete: 1},
+  ]
+}
+
+function positionButton(label: string): HTMLButtonElement {
+  const button = Array.from(positionDialog()?.querySelectorAll('button') ?? []).find(item => item.textContent?.trim() === label)
+  if (!button) throw Error(`缺少岗位详情操作：${label}`)
+  return button
+}
+
+async function openPositionForAppointments(f: Awaited<ReturnType<typeof open>>, name: string, duty: string): Promise<void> {
+  await f.navigate(departments)
+  await openRowDetail(f.wrapper, '经营中心')
+  await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-KEY-1'))
+  openDepartmentPositions()
+  await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(name))
+  openApplicablePosition(name)
+  await vi.waitFor(() => expect(positionDialog()?.textContent).toContain(duty))
+}
+
+it('reads position appointments by the physical job reference and leaves the department register independent', async () => {
+  const f = await open()
+  try {
+    seedPositionAppointments(f.http)
+    await openPositionForAppointments(f, '机构专属岗', '专属岗位职责样本')
+    expect(f.http.reads.filter(read => read.table === departmentRosterModel)).toHaveLength(0)
+    positionButton('查看岗位任职').click()
+    await vi.waitFor(() => expect(positionDialog()?.textContent).toContain('岗位甲人员'))
+    expect(positionDialog()?.textContent).toContain('同人另一笔任职')
+    expect(positionDialog()?.textContent).not.toMatch(/岗位乙人员|同名错误任职|其他部门任职|已删除岗位任职/u)
+    expect(f.http.reads.at(-1)?.data).toMatchObject({Table: [{Name: departmentRosterModel, Filter: {Type: 'and',
+      Filters: expect.arrayContaining([
+        expect.objectContaining({Field: 'JobID', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'P-REF-A'}}),
+        expect.objectContaining({Field: 'DepID', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'D-101'}}),
+        expect.objectContaining({Field: 'DepName', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: '经营中心'}}),
+      ])}}], PageParam: {index: 1, size: 20}})
+    positionButton('关闭').click()
+    await vi.waitFor(() => expect(positionDialog()).toBeUndefined())
+    openDepartmentRoster()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('岗位乙人员'))
+    expect(JSON.stringify(f.http.reads.at(-1)?.data)).not.toContain('JobID')
+    expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
+it('does not request position appointments when the original physical job reference is unreadable', async () => {
+  const f = await open()
+  try {
+    seedPositionAppointments(f.http)
+    f.http.hiddenFieldsById[departmentPositionsModel] = {'D-JOB-1': ['rowid']}
+    await openPositionForAppointments(f, '机构专属岗', '专属岗位职责样本')
+    expect(positionDialog()?.textContent).toContain('岗位引用键不可读取')
+    expect(positionDialog()?.textContent).not.toContain('查看岗位任职')
+    expect(f.http.reads.filter(read => read.table === departmentRosterModel)).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
+it('rejects and retries a position appointment page with an unreadable job condition', async () => {
+  const f = await open()
+  try {
+    seedPositionAppointments(f.http)
+    await openPositionForAppointments(f, '机构专属岗', '专属岗位职责样本')
+    f.http.hiddenFieldsById[departmentRosterModel] = {'RA-1': ['JobID']}
+    positionButton('查看岗位任职').click()
+    await vi.waitFor(() => expect(positionDialog()?.textContent).toContain('任职结果含有无法核对的岗位或机构登记'))
+    expect(positionDialog()?.textContent).not.toContain('岗位甲人员')
+    expect(positionDialog()?.textContent).toContain('专属岗位职责样本')
+    const attempted = f.http.reads.at(-1)?.data
+    delete f.http.hiddenFieldsById[departmentRosterModel]
+    positionButton('查看岗位任职').click()
+    await vi.waitFor(() => expect(positionDialog()?.textContent).toContain('岗位甲人员'))
+    expect(f.http.reads.at(-1)?.data).toEqual(attempted)
+  } finally {f.wrapper.unmount()}
+})
+
+it('drops a late position appointment page after opening a different applicable position', async () => {
+  const f = await open()
+  let release = () => {}
+  try {
+    seedPositionAppointments(f.http)
+    await openPositionForAppointments(f, '机构专属岗', '专属岗位职责样本')
+    const pending = new Promise<void>(resolve => {release = resolve})
+    f.http.beforeDefinitionRead = async model => {if (model === departmentRosterModel) await pending}
+    positionButton('查看岗位任职').click()
+    await vi.waitFor(() => expect(f.http.reads.filter(read => read.table === departmentRosterModel)).toHaveLength(1))
+    positionButton('关闭').click()
+    await vi.waitFor(() => expect(positionDialog()).toBeUndefined())
+    delete f.http.beforeDefinitionRead
+    openApplicablePosition('空值级别岗')
+    await vi.waitFor(() => expect(positionDialog()?.textContent).toContain('通用岗位职责样本'))
+    positionButton('查看岗位任职').click()
+    await vi.waitFor(() => expect(positionDialog()?.textContent).toContain('岗位乙人员'))
+    release()
+    await flushPromises()
+    expect(positionDialog()?.textContent).not.toContain('岗位甲人员')
+    expect(f.http.reads.filter(read => read.table === departmentRosterModel)).toHaveLength(2)
+    expect(f.http.saves).toHaveLength(0)
   } finally {release(); f.wrapper.unmount()}
 })
 

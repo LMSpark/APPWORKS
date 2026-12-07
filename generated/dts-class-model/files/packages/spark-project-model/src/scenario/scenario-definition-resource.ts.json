@@ -360,6 +360,10 @@
         "assertDispatchCurrent": {
           "type": "object",
           "title": "() => void"
+        },
+        "assertNewWriteCurrent": {
+          "type": "object",
+          "title": "() => void"
         }
       },
       "required": [
@@ -1031,6 +1035,11 @@
             },
             {
               "name": "assertDispatchCurrent",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "assertNewWriteCurrent",
               "readable": true,
               "writable": false
             }

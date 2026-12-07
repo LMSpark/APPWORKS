@@ -6604,7 +6604,7 @@
     "src/views/features/application/crm/ui/attendance-appointments.vue": {
       "sourceFile": "src/views/features/application/crm/ui/attendance-appointments.vue",
       "shardFile": "files/src/views/features/application/crm/ui/attendance-appointments.vue.json",
-      "sourceModifiedAt": "2026-12-07T09:02:36.645Z"
+      "sourceModifiedAt": "2026-12-07T16:41:34.935Z"
     },
     "src/views/features/application/crm/ui/attendance-page.vue": {
       "sourceFile": "src/views/features/application/crm/ui/attendance-page.vue",
@@ -6619,12 +6619,12 @@
     "src/views/features/application/crm/ui/customer-setting-list.vue": {
       "sourceFile": "src/views/features/application/crm/ui/customer-setting-list.vue",
       "shardFile": "files/src/views/features/application/crm/ui/customer-setting-list.vue.json",
-      "sourceModifiedAt": "2026-12-07T09:27:26.472Z"
+      "sourceModifiedAt": "2026-12-07T16:41:34.936Z"
     },
     "src/views/features/application/crm/ui/customer-setting-references.vue": {
       "sourceFile": "src/views/features/application/crm/ui/customer-setting-references.vue",
       "shardFile": "files/src/views/features/application/crm/ui/customer-setting-references.vue.json",
-      "sourceModifiedAt": "2026-12-07T09:02:36.648Z"
+      "sourceModifiedAt": "2026-12-07T16:41:34.937Z"
     },
     "src/views/features/application/crm/ui/customer-transfer-page.vue": {
       "sourceFile": "src/views/features/application/crm/ui/customer-transfer-page.vue",

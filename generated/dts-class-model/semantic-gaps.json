@@ -1,5 +1,5 @@
 {
-  "gapCount": 11852,
+  "gapCount": 11856,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -47050,6 +47050,18 @@
     {
       "kind": "attribute",
       "className": "SaveCommand",
+      "memberName": "assertNewWriteCurrent",
+      "reason": "missing-jsdoc",
+      "chainBreak": "SaveCommand.assertNewWriteCurrent 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-project-model/src/scenario/scenario-definition-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-project-model/src/scenario/scenario-definition-resource.ts",
+      "declarationLine": 18,
+      "sourceFile": "packages/spark-project-model/src/scenario/scenario-definition-resource.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "SaveCommand",
       "memberName": "changes",
       "reason": "missing-jsdoc",
       "chainBreak": "SaveCommand.changes 的成员语义链断开：attribute 声明没有 JSDoc。",
@@ -77688,6 +77700,18 @@
     {
       "kind": "attribute",
       "className": "SaveCommand",
+      "memberName": "assertNewWriteCurrent",
+      "reason": "missing-jsdoc",
+      "chainBreak": "SaveCommand.assertNewWriteCurrent 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/repository/agent-workflow/agent-workflow-design-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/repository/agent-workflow/agent-workflow-design-resource.ts",
+      "declarationLine": 43,
+      "sourceFile": "src/platform-adapters/resources/repository/agent-workflow/agent-workflow-design-resource.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "SaveCommand",
       "memberName": "changes",
       "reason": "missing-jsdoc",
       "chainBreak": "SaveCommand.changes 的成员语义链断开：attribute 声明没有 JSDoc。",
@@ -78445,6 +78469,18 @@
       "memberName": "assertDispatchCurrent",
       "reason": "missing-jsdoc",
       "chainBreak": "FileSaveCommand.assertDispatchCurrent 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource.ts",
+      "declarationLine": 94,
+      "sourceFile": "src/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "FileSaveCommand",
+      "memberName": "assertNewWriteCurrent",
+      "reason": "missing-jsdoc",
+      "chainBreak": "FileSaveCommand.assertNewWriteCurrent 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource.ts",
       "declarationLine": 94,
@@ -81158,6 +81194,18 @@
       "memberName": "assertDispatchCurrent",
       "reason": "missing-jsdoc",
       "chainBreak": "SaveCommand.assertDispatchCurrent 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts",
+      "declarationLine": 39,
+      "sourceFile": "src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "SaveCommand",
+      "memberName": "assertNewWriteCurrent",
+      "reason": "missing-jsdoc",
+      "chainBreak": "SaveCommand.assertNewWriteCurrent 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts",
       "declarationLine": 39,

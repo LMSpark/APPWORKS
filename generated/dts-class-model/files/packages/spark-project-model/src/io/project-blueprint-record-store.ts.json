@@ -614,7 +614,7 @@
         },
         "save": {
           "type": "object",
-          "title": "(command: Readonly<{ changes: readonly DataSpaceRuntimeSaveChange[]; signal?: AbortSignal; assertDispatchCurrent?: () => void; }>) => Promise<DataSpaceRequestSaveResult>"
+          "title": "(command: Readonly<{ changes: readonly DataSpaceRuntimeSaveChange[]; signal?: AbortSignal; assertDispatchCurrent?: () => void; assertNewWriteCurrent?: () => void; }>) => Promise<DataSpaceRequestSaveResult>"
         }
       },
       "required": [

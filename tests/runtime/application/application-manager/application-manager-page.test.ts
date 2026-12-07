@@ -6,7 +6,6 @@ import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import ElementPlus, {ElMessage} from 'element-plus'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {SystemPageIdentityPool} from '../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
 import {PAGE_SERVICE, RendererButton, RendererTable, Spark, registerAllRenderers, useSparkComponent, type PageServiceCapability} from '@spark-appworks/spark-component'
 import {createDynamicRouter, getNavHomePath, type DynamicRouter, type RuntimeNavigation} from '@spark-appworks/spark-app'
 import {ApplicationNavigationGuard} from '@/services/application-entry/application-navigation-guard'
@@ -53,7 +52,7 @@ vi.mock('@/services/tenant/enterprise-landing', () => ({EnterpriseDefaultApplica
   get writable() {return defaultApp.writable},
   get recoveryAction() {return defaultApp.recovery},
   get blocksDeparture() {return defaultApp.recovery === 'receipt'},
-  save: (id: string | null, expected?: string) => defaultApp.save(id, expected),
+  save: (...args: Parameters<typeof defaultApp.save>) => defaultApp.save(...args),
   verifyOriginalSave: () => defaultApp.verify(),
   assertNotReferenced: (id: string) => defaultApp.checkExit(id),
   destroy: () => { defaultApp.destroyed++ },
@@ -396,6 +395,81 @@ describe('application manager restored with standard components and formal DataV
     expect(bodyText()).not.toContain('编辑应用系统')
   })
 
+  it.each(['changed-person', 'duplicate-relation', 'wrong-role'] as const)(
+    'stops all edit writes when the original owner relation changed before submission (%s)', async mode => {
+      const {wrapper, view} = await open()
+      rowButtonFor(wrapper, 'needle description', '编辑').click()
+      await settle()
+      const main = view('Base_AppSystemList', 'form'), owner = view('Base_MainBody_RoleUser')
+      main.updateEditingValue('APP-1', 'AppName', 'draft app name')
+      owner.updateEditingValue('OWNER-1', 'UserIdField', 'USER-2')
+      const original = http.records['Base_MainBody_RoleUser']?.[0]
+      if (!original) throw Error('Missing fixture owner')
+      if (mode === 'changed-person') original['UserIdField'] = 'USER-OTHER'
+      if (mode === 'duplicate-relation') http.records['Base_MainBody_RoleUser']?.push({...original, rowid: 'OWNER-OTHER'})
+      if (mode === 'wrong-role') http.amendReadResult = (name, result) => {
+        if (name === 'Base_MainBody_RoleUser' && Array.isArray(result['Items'])) {
+          Object.assign(result['Items'][0], {RoleIdField: 'ANOTHER-ROLE'})
+        }
+      }
+      await click('保存')
+      expect(http.saves).toHaveLength(0)
+      expect(bodyText()).toMatch(/原负责人关系已变化|多条负责人关系|角色或分类/u)
+      expect(main.getEditingRow('APP-1')?.['AppName']).toBe('draft app name')
+      expect(owner.getEditingRow('OWNER-1')?.['UserIdField']).toBe('USER-2')
+      expect(bodyText()).toContain('编辑应用系统')
+    },
+  )
+
+  it('resolves an accepted owner write through the same original relation with a read-only retry', async () => {
+    const {wrapper, view} = await open()
+    rowButtonFor(wrapper, 'needle description', '编辑').click()
+    await settle()
+    view('Base_MainBody_RoleUser').updateEditingValue('OWNER-1', 'UserIdField', 'USER-2')
+    http.amendReadResult = (name, result) => {
+      if (name === 'Base_MainBody_RoleUser' && http.saves.length > 0 && Array.isArray(result['Items'])) {
+        Object.assign(result['Items'][0], {rowid: 'REPLACED-OWNER', UserIdField: 'USER-2'})
+      }
+    }
+    await click('保存')
+    expect(http.saves).toHaveLength(1)
+    expect(bodyText()).toContain('原关系回读未确认')
+    expect(pageUi.showMessage).not.toHaveBeenCalledWith('保存成功', 'success')
+    delete http.amendReadResult
+    await click('核验负责人')
+    expect(http.saves).toHaveLength(1)
+    expect(pageUi.showMessage).toHaveBeenCalledWith('保存成功', 'success')
+    expect(bodyText()).not.toContain('编辑应用系统')
+  })
+
+  it('uses the original batch before reading back an owner write whose receipt was lost', async () => {
+    const {wrapper, view, dataSet} = await open()
+    rowButtonFor(wrapper, 'needle description', '编辑').click()
+    await settle()
+    const owner = view('Base_MainBody_RoleUser')
+    owner.updateEditingValue('OWNER-1', 'UserIdField', 'USER-2')
+    http.failAfterWrite = true
+    await click('保存')
+    expect(http.saves).toHaveLength(1)
+    expect(owner.hasUnconfirmedSave).toBe(true)
+    const ds = dataSet(), verify = ds.verifySaveJournalAndRead.bind(ds), batchId = ds.saveJournal.batchId
+    const read = vi.spyOn(ds, 'verifySaveJournalAndRead').mockImplementationOnce(async options => {
+      expect(options.batchId).toBe(batchId)
+      const result = await verify(options)
+      expect(result.journal.views).toContainEqual(expect.objectContaining({ids: ['OWNER-1'], state: 'applied'}))
+      http.hiddenFields['Base_MainBody_RoleUser'] = ['UserIdField']
+      return result
+    })
+    await click('核验原提交')
+    expect(read).toHaveBeenCalledOnce()
+    expect(owner.hasUnconfirmedSave).toBe(false)
+    expect(bodyText()).toContain('原关系回读未确认')
+    delete http.hiddenFields['Base_MainBody_RoleUser']
+    await click('核验负责人')
+    expect(http.saves).toHaveLength(1)
+    expect(bodyText()).not.toContain('编辑应用系统')
+  })
+
 
   it.each(['changed-person', 'duplicate-relation', 'wrong-role'] as const)(
     'stops all edit writes when the original owner relation changed before submission (%s)', async mode => {
@@ -659,6 +733,22 @@ describe('application manager restored with standard components and formal DataV
     expect(defaultApp.save).toHaveBeenCalledWith('APP-1', '')
   })
 
+  it('keeps the old default seen when the portal dialog opened if another setting arrived later', async () => {
+    defaultApp.id = 'APP-1'
+    const {wrapper} = await open()
+    rowButtonFor(wrapper, 'needle description', '编辑').click()
+    await settle()
+    const portal = [...document.body.querySelectorAll('.el-form-item')].find(item => item.textContent?.includes('租户门户'))
+    portal?.querySelector<HTMLElement>('.el-switch')?.click()
+    await settle()
+    defaultApp.id = 'APP-REPLACED'
+    defaultApp.save.mockRejectedValueOnce(Error('默认项目已变化，请按当前配置重新办理'))
+    await click('保存')
+    expect(defaultApp.save).toHaveBeenCalledExactlyOnceWith(null, 'APP-1')
+    expect(bodyText()).toContain('应用已保存，租户门户未确认')
+    expect(bodyText()).toContain('APP-REPLACED')
+  })
+
   it('keeps an unknown default submission on its original page until verified', async () => {
     const {wrapper, router} = await open()
     defaultApp.save.mockImplementationOnce(async () => {defaultApp.recovery = 'receipt'; throw Error('回执中断')})
@@ -840,39 +930,6 @@ describe('application manager restored with standard components and formal DataV
     expect(pageUi.showMessage).toHaveBeenCalledWith('新增成功', 'success')
   })
 
-  it.each(['replace', 'withdraw'] as const)('rechecks an owner draft that changes during navigation root staging: %s', async change => {
-    const {view} = await open()
-    await fillCreate(view)
-    const main = view('Base_AppSystemList', 'form'), owner = view('Base_MainBody_RoleUser'), root = view('Base_NavigationInfo')
-    const appId = main.getPkKey(main.rows[0]!)!, ownerId = owner.getPkKey(owner.currentRow!)!
-    const addRoot = root.addRowWithIdentity.bind(root)
-    vi.spyOn(root, 'addRowWithIdentity').mockImplementationOnce(async (identity, values) => {
-      const row = await addRoot(identity, values)
-      if (change === 'replace') owner.updateEditingValue(ownerId, 'UserIdField', 'USER-2')
-      else owner.discardEditingRows([ownerId])
-      return row
-    })
-
-    await click('保存')
-    expect(http.saves.map(write => write.table)).toEqual(['Base_AppSystemList'])
-    expect(bodyText()).toContain('本次负责人选择已变化')
-    expect(pageUi.showMessage).not.toHaveBeenCalledWith('新增成功', 'success')
-    if (change === 'withdraw') owner.updateEditingValue(ownerId, 'UserIdField', 'USER-2')
-    expect(owner.getEditingRow(ownerId)?.['UserIdField']).toBe('USER-2')
-
-    await click('保存')
-    expect(http.saves.map(write => write.table).sort()).toEqual([
-      'Base_AppAndSource_Relation', 'Base_AppSystemList', 'Base_MainBody_RoleUser', 'Base_NavigationInfo',
-    ])
-    expect(http.saves.find(write => write.table === 'Base_MainBody_RoleUser')?.added)
-      .toEqual([expect.objectContaining({EntityPKValue: appId, UserIdField: 'USER-2'})])
-    expect(http.saves.find(write => write.table === 'Base_AppAndSource_Relation')?.added)
-      .toEqual([expect.objectContaining({sysid: appId, conid: 'DATABASE-1'})])
-    expect(http.saves.find(write => write.table === 'Base_NavigationInfo')?.added)
-      .toEqual([expect.objectContaining({rowid: appId, SysId: appId})])
-    expect(pageUi.showMessage).toHaveBeenCalledWith('新增成功', 'success')
-  })
-
   it('does not create any companion when the original main draft was withdrawn before its dispatch', async () => {
     const {view, dataSet} = await open()
     await fillCreate(view)
@@ -965,63 +1022,6 @@ describe('application manager restored with standard components and formal DataV
     expect(bodyText()).toContain('请先清除或改设企业默认项目')
     expect(form.getEditingRow('APP-1')?.['AppType']).toBe('6')
     expect(http.saves).toHaveLength(0)
-  })
-
-  it('checks whether the application became the enterprise default while confirming its replacement owner', async () => {
-    const {wrapper, view, dataSet} = await open()
-    rowButtonFor(wrapper, 'needle description', '编辑').click()
-    await settle()
-    const form = view('Base_AppSystemList', 'form'), owner = view('Base_MainBody_RoleUser')
-    form.updateEditingValue('APP-1', 'AppType', '6')
-    owner.updateEditingValue('OWNER-1', 'UserIdField', 'USER-2')
-    http.amendReadResult = table => {
-      if (table === 'Base_MainBody_RoleUser') defaultApp.id = 'APP-1'
-    }
-
-    await click('保存')
-
-    expect(bodyText()).toContain('请先清除或改设企业默认项目')
-    expect(defaultApp.checkExit).toHaveBeenCalledExactlyOnceWith('APP-1')
-    expect(http.saves).toHaveLength(0)
-    expect(dataSet().saveJournal.batchId).toBeNull()
-    expect(form.getEditingRow('APP-1')?.['AppType']).toBe('6')
-    expect(owner.getEditingRow('OWNER-1')?.['UserIdField']).toBe('USER-2')
-  })
-
-  it.each([true, false])('holds the stopped status and a newer owner edit made while reading the default (had owner edit: %s)', async hadOwnerEdit => {
-    const {wrapper, view, dataSet} = await open()
-    rowButtonFor(wrapper, 'needle description', '编辑').click()
-    await settle()
-    const form = view('Base_AppSystemList', 'form'), owner = view('Base_MainBody_RoleUser')
-    form.updateEditingValue('APP-1', 'AppType', '6')
-    if (hadOwnerEdit) owner.updateEditingValue('OWNER-1', 'UserIdField', 'USER-2')
-    defaultApp.checkExit.mockImplementationOnce(async () => {
-      owner.updateEditingValue('OWNER-1', 'UserIdField', 'USER-3')
-    })
-
-    await click('保存')
-
-    expect(bodyText()).toContain('本次负责人选择已变化，请核对后再保存')
-    expect(http.saves).toHaveLength(0)
-    expect(dataSet().saveJournal.batchId).toBeNull()
-    expect(form.getEditingRow('APP-1')?.['AppType']).toBe('6')
-    expect(owner.getEditingRow('OWNER-1')?.['UserIdField']).toBe('USER-3')
-  })
-
-  it('confirms both the stopped status and replacement owner after both current reads pass', async () => {
-    const {wrapper, view} = await open()
-    rowButtonFor(wrapper, 'needle description', '编辑').click()
-    await settle()
-    view('Base_AppSystemList', 'form').updateEditingValue('APP-1', 'AppType', '6')
-    view('Base_MainBody_RoleUser').updateEditingValue('OWNER-1', 'UserIdField', 'USER-2')
-
-    await click('保存')
-
-    expect(defaultApp.checkExit).toHaveBeenCalledExactlyOnceWith('APP-1')
-    expect(http.saves).toHaveLength(2)
-    expect(http.saves.find(save => save.table === 'Base_AppSystemList')?.changed).toEqual([{rowid: 'APP-1', AppType: '6'}])
-    expect(http.saves.find(save => save.table === 'Base_MainBody_RoleUser')?.changed).toEqual([{rowid: 'OWNER-1', UserIdField: 'USER-2'}])
-    expect(pageUi.showMessage).toHaveBeenCalledWith('保存成功', 'success')
   })
 
   it('still saves other fields of an already stopped application with a legacy default reference', async () => {
@@ -1422,6 +1422,20 @@ describe('application manager restored with standard components and formal DataV
     expect(http.records['Base_MainBody_RoleUser']).toHaveLength(1)
   })
 
+  it('submits the application root so the target can choose its own homepage', async () => {
+    const {wrapper,router} = await open()
+    const targetPath = '/apps/APP-1/formal-landing'
+    const target = defineComponent({render:() => null})
+    router.addRoute({path:'/apps/APP-1',redirect:targetPath})
+    router.addRoute({path:targetPath,component:target,meta:{nodeId:'formal-home'}})
+    const push = vi.spyOn(router,'push')
+    rowButtonFor(wrapper,'needle description','进入应用').click()
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(targetPath))
+    expect(push).toHaveBeenCalledExactlyOnceWith('/apps/APP-1')
+    expect(router.currentRoute.value.meta['nodeId']).toBe('formal-home')
+    expect(http.saves).toEqual([])
+  })
+
   it('enters project management through the guarded application route', async () => {
     const {wrapper, router} = await open()
     rowButtonFor(wrapper, 'needle description', '项目管理').click(); await settle()
@@ -1478,6 +1492,29 @@ describe('application manager restored with standard components and formal DataV
     expect(http.saves).toHaveLength(0)
     wrapper.unmount()
     expect(defaultApp.destroyed).toBe(1)
+  })
+
+  it('clears an enterprise default by its original configured key when its application row is absent', async () => {
+    defaultApp.id = 'APP-RETIRED'
+    const {wrapper} = await open()
+    expect(bodyText()).toContain('APP-RETIRED')
+    expect(wrapper.findAll('button').map(button => button.text().trim())).not.toContain('取消默认')
+    const clear = wrapper.findAll('button').find(button => button.text().trim() === '清除默认项目')
+    if (!clear) throw Error('缺少企业默认项目清除入口')
+    await clear.trigger('click')
+    await settle()
+    expect(defaultApp.save).toHaveBeenCalledExactlyOnceWith(null, 'APP-RETIRED')
+    expect(bodyText()).not.toContain('APP-RETIRED')
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('shows the saved default without a clear action when the enterprise config is read-only', async () => {
+    defaultApp.id = 'APP-RETIRED'
+    defaultApp.writable = false
+    const {wrapper} = await open()
+    expect(bodyText()).toContain('APP-RETIRED')
+    expect(wrapper.findAll('button').map(button => button.text().trim())).not.toContain('清除默认项目')
+    expect(defaultApp.save).not.toHaveBeenCalled()
   })
 
   it.each([

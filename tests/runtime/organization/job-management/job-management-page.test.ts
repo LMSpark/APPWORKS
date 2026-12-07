@@ -248,26 +248,39 @@ describe('reference job page through SPARK data', () => {
     expect((relation.child === 'Base_JobInfo' ? jobs : departments).total).toBe(0)
   })
 
-  it('fails the entry on an option query failure and retries jobs with options in the same batch', async () => {
+  it('preserves the current job results when retrying only the failed institution options', async () => {
     http.failNextTable = 'Base_DepartInfo'
-    const {wrapper} = await open()
-    expect(wrapper.get('.renderer-section-error').text()).toContain('目录查询失败')
-    expect(wrapper.findComponent(RendererTable).exists()).toBe(false)
-    await getButton(wrapper, '重试').trigger('click'); await flushPromises()
-    await vi.waitFor(() => expect(wrapper.findComponent(RendererTable).exists()).toBe(true))
+    const {wrapper, observed} = await open()
+    expect(wrapper.findComponent(RendererTable).exists()).toBe(true)
+    const {jobs, departments} = currentViews(observed)
+    const filter = wrapper.getComponent(RendererFilter)
+    expect(filter.getComponent(ElSelect).props('disabled')).toBe(true)
+    expect(wrapper.text()).toContain('目录查询失败')
+    await wrapper.get('.el-pagination .btn-next').trigger('click'); await flushPromises()
+    await getButton(wrapper, '刷新').trigger('click'); await flushPromises()
+    expect(jobs.page).toBe(2)
+    expect(jobs.rows).toHaveLength(10)
+    expect(http.reads.map(read => read.table)).toEqual(['Base_JobInfo', 'Base_DepartInfo', 'Base_JobInfo', 'Base_JobInfo'])
+
+    await getButton(wrapper, '重试机构选项').trigger('click'); await flushPromises()
+    expect(http.reads.slice(4).map(read => read.table)).toEqual(['Base_DepartInfo'])
+    expect(currentViews(observed)).toEqual({jobs, departments})
+    expect(jobs.page).toBe(2)
     expect(wrapper.find('.renderer-section-error').exists()).toBe(false)
     expect((await openDepartmentOptions(wrapper)).map(option => option.text())).toEqual(['机构甲', 'D2'])
-    expect(http.reads.map(read => read.table)).toEqual(['Base_JobInfo', 'Base_DepartInfo', 'Base_JobInfo', 'Base_DepartInfo'])
+    expect(http.saves).toEqual([])
   })
 
   it('offers retry after an initial job query failure', async () => {
     http.failNextTable = 'Base_JobInfo'
-    const {wrapper} = await open()
-    expect(wrapper.get('.renderer-section-error').text()).toContain('目录查询失败')
-    expect(wrapper.findComponent(RendererTable).exists()).toBe(false)
-    await getButton(wrapper, '重试').trigger('click'); await flushPromises()
-    await vi.waitFor(() => expect(wrapper.findComponent(RendererTable).exists()).toBe(true))
-    expect(wrapper.find('.renderer-section-error').exists()).toBe(false)
+    const {wrapper, observed} = await open()
+    const table = wrapper.getComponent(RendererTable)
+    expect(table.get('[data-view-error]').text()).toContain('目录查询失败')
+    expect((await openDepartmentOptions(wrapper)).map(option => option.text())).toEqual(['机构甲', 'D2'])
+    await getButton(wrapper, '重试读取').trigger('click'); await flushPromises()
+    expect(table.find('[data-view-error]').exists()).toBe(false)
+    expect(currentViews(observed).jobs.total).toBe(23)
+    expect(http.reads.map(read => read.table)).toEqual(['Base_JobInfo', 'Base_DepartInfo', 'Base_JobInfo'])
   })
 
   it('reports and retries a failed job refresh without dropping the current page', async () => {
@@ -296,6 +309,30 @@ describe('reference job page through SPARK data', () => {
     expect(wrapper.text()).toContain('SPARK_EXECUTION_SCOPE_STALE')
     expect(wrapper.findComponent(RendererTable).exists()).toBe(false)
     expect(http.saves).toHaveLength(0)
+  })
+
+  it('keeps the live job list usable while its independent institution options are pending', async () => {
+    let release = () => {}
+    const pending = new Promise<void>(resolve => {release = resolve})
+    http.beforeDefinitionRead = table => table === 'Base_DepartInfo' ? pending : Promise.resolve()
+    try {
+      const {wrapper, observed} = await open(false)
+      await vi.waitFor(() => expect(http.reads.map(read => read.table)).toEqual(['Base_JobInfo', 'Base_DepartInfo']))
+      await vi.waitFor(() => expect(wrapper.text()).toContain('岗位1'))
+      const {jobs} = currentViews(observed)
+      const row = http.records['Base_JobInfo']?.[0]
+      if (!row) throw Error('缺少正式岗位夹具')
+      row['JobName'] = '同岗位键的新查询'
+      await jobs.refresh()
+      await vi.waitFor(() => expect(wrapper.text()).toContain('同岗位键的新查询'))
+      expect(wrapper.text()).toContain('正在读取机构选项')
+      release()
+      await vi.waitFor(() => expect(wrapper.text()).not.toContain('正在读取机构选项'))
+      expect(wrapper.text()).toContain('同岗位键的新查询')
+      expect(http.reads.map(read => read.table)).toEqual(['Base_JobInfo', 'Base_DepartInfo', 'Base_JobInfo'])
+      expect(http.saves).toHaveLength(0)
+      expect([...observed][0]?.destroyed).toBe(false)
+    } finally {release()}
   })
 
   it('preserves a busy feature runtime until the current route is explicitly reopened', async () => {

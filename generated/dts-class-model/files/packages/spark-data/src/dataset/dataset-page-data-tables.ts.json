@@ -38,26 +38,6 @@
           "crudConfig": {
             "$ref": "../types/column-and-table.ts.json#/$defs/CrudOperationConfig"
           },
-          "columns": {
-            "type": "array",
-            "items": {
-              "$ref": "../types/column-and-table.ts.json#/$defs/DataColumn"
-            }
-          },
-          "views": {
-            "type": "object",
-            "properties": {
-              "default": {
-                "$ref": "../types/view-and-query.ts.json#/$defs/ViewMetadata"
-              }
-            },
-            "required": [
-              "default"
-            ],
-            "additionalProperties": {
-              "$ref": "../types/view-and-query.ts.json#/$defs/ViewMetadata"
-            }
-          },
           "resourceType": {
             "anyOf": [
               {
@@ -602,6 +582,26 @@
                 "const": "reference"
               }
             ]
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "../types/column-and-table.ts.json#/$defs/DataColumn"
+            }
+          },
+          "views": {
+            "type": "object",
+            "properties": {
+              "default": {
+                "$ref": "../types/view-and-query.ts.json#/$defs/ViewMetadata"
+              }
+            },
+            "required": [
+              "default"
+            ],
+            "additionalProperties": {
+              "$ref": "../types/view-and-query.ts.json#/$defs/ViewMetadata"
+            }
           },
           "tableName": {
             "type": "string"

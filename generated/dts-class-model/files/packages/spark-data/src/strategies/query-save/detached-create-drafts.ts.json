@@ -1,0 +1,292 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/query-save/detached-create-drafts",
+    "sourcePath": "packages/spark-data/src/strategies/query-save/detached-create-drafts.ts",
+    "sourceFile": "packages/spark-data/src/strategies/query-save/detached-create-drafts.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/query-save/detached-create-drafts",
+    "jsdoc": "@spark-appworks/spark-data 的 strategies/query-save/detached-create-drafts 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+    "jsdocSource": "inferred",
+    "symbols": []
+  },
+  "$defs": {
+    "DetachedCreateDraft": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DetachedCreateDraft",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "refreshIdentity": {
+          "type": "string"
+        },
+        "readback": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "$ref": "../../types/view-and-query.ts.json#/$defs/QueryParams"
+            },
+            "matchesCascade": {
+              "type": "object",
+              "title": "() => boolean"
+            }
+          },
+          "required": [
+            "input"
+          ],
+          "additionalProperties": false
+        },
+        "change": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "edit"
+                },
+                "patch": {
+                  "type": "object",
+                  "properties": {
+                    "lingma_sys_params": {
+                      "$ref": "../../types/foundation.ts.json#/$defs/DataPermissionSets"
+                    },
+                    "lingma_sys_key": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              },
+              "required": [
+                "action",
+                "patch"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "const": "remove"
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.assertOrigin.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertOrigin.return": true
+      }
+    },
+    "DraftRestoreInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DraftRestoreInput",
+      "properties": {
+        "view": {
+          "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
+        },
+        "context": {
+          "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
+        },
+        "refreshIdentity": {
+          "type": "string"
+        },
+        "queryInput": {
+          "$ref": "../../types/view-and-query.ts.json#/$defs/QueryParams"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.editingRows.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.editingRows.return": {
+          "$ref": "../editing/editing-rows-delegate.ts.json#/$defs/EditingRowsDelegate"
+        },
+        "method.removeRow.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.removeRow.return": true,
+        "method.isCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.isCurrent.return": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-05T14:49:10.695Z",
+  "models": {
+    "DetachedCreateDraft": {
+      "name": "DetachedCreateDraft",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    id: string | number;\n    refreshIdentity: string;\n    readback?: DataViewQuerySaveCapture['originalDraft']['readback'];\n    assertOrigin: () => void;\n    change: Readonly<{\n        action: 'edit';\n        patch: Partial<DataRow>;\n    }> | Readonly<{\n        action: 'remove';\n    }>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    id: string | number;\n    refreshIdentity: string;\n    readback?: DataViewQuerySaveCapture['originalDraft']['readback'];\n    assertOrigin: () => void;\n    change: Readonly<{\n        action: 'edit';\n        patch: Partial<DataRow>;\n    }> | Readonly<{\n        action: 'remove';\n    }>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "id",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "refreshIdentity",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "readback",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "change",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "assertOrigin",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "DraftRestoreInput": {
+      "name": "DraftRestoreInput",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    view: DataView;\n    context: DataViewQueryResult;\n    refreshIdentity: string;\n    queryInput: QueryParams | undefined;\n    editingRows: () => EditingRowsDelegate;\n    removeRow: (id: string | number) => void;\n    isCurrent: () => boolean;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    view: DataView;\n    context: DataViewQueryResult;\n    refreshIdentity: string;\n    queryInput: QueryParams | undefined;\n    editingRows: () => EditingRowsDelegate;\n    removeRow: (id: string | number) => void;\n    isCurrent: () => boolean;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "view",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "context",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "refreshIdentity",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "queryInput",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "editingRows",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "EditingRowsDelegate",
+                "sourcePath": "packages/spark-data/src/strategies/editing/editing-rows-delegate.ts"
+              }
+            },
+            {
+              "name": "removeRow",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "isCurrent",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

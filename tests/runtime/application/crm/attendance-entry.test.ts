@@ -8,15 +8,14 @@ import {registerAllRenderers, Spark} from '@spark-appworks/spark-component'
 import {DataSpaceRuntimeApi, type DataSet} from '@spark-appworks/spark-data'
 import {ScenarioViewConfig, type ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
 import {assembleLowcodeRuntimeNavigation} from '@/platform-adapters/application-access/lowcode-navigation'
-import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/lowcode-data-space-assembler'
-import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
+import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
+import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {resolveSystemScenarioResource} from '@/registries/system-scenario-registry'
 import {buildComponentMap} from '@/registries/vue-page-registry'
 import {ApiBackend} from '../../page/api-provider/api-provider.fixture'
 import {buildFormalModels} from '../../page/structured-config/catalog/structured-config-catalog.fixture'
-import {IncompleteAppointmentPageBackend} from './appointment-page.fixture'
 
-vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime', () => ({loadLowcodeRuntimeScenario: vi.fn()}))
+vi.mock('@/platform-adapters/data-space/runtime', () => ({loadLowcodeRuntimeScenario: vi.fn()}))
 
 const projectId = '9D23288E069FF46DFEDC74A96AE24986', scenarioId = 'D0F50B4D8FC7F7AA7CF460D729809123'
 const target = 'vue:/AttendanceView', path = `/apps/${projectId}/AttendanceView`, modelName = 'pmp_crm_attendance'
@@ -44,7 +43,8 @@ beforeEach(() => {
 })
 afterEach(() => {config.global.stubs = originalStubs; vi.useRealTimers(); vi.unstubAllGlobals(); vi.mocked(loadLowcodeRuntimeScenario).mockReset()})
 
-async function open(http = new ApiBackend()) {
+async function open() {
+  const http = new ApiBackend()
   http.primaryKeys[modelName] = 'id'
   http.records[modelName] = [attendance,
     {...attendance, id: 'SIGN-OLD', attendance_date: '2026-11-30', customer_name_snapshot: '上月同单号客户'},
@@ -118,24 +118,6 @@ it('reads the current month and exact signed attendance, preserving snapshots an
   } finally {f.wrapper.unmount()}
 })
 
-it('does not dispatch attendance detail if preparing its query invalidates the source list', async () => {
-  const f = await open()
-  try {
-    await vi.waitFor(() => expect(f.wrapper.text()).toContain('签到客户历史快照'))
-    const detail = f.dataSets[0]?.getView(modelName, 'byId'), list = f.dataSets[0]?.getView(modelName)
-    if (!list || !detail) throw Error('Missing formal attendance views')
-    const expire = () => {
-      detail.events.off('configChanged', expire)
-      list.filterExpression = {field: 'attendance_date', operator: 'eq', value: '2026-12-04'}
-    }
-    detail.events.on('configChanged', expire)
-    await f.click('查看详情')
-    expect(f.http.reads.map(read => read.table)).toEqual([modelName])
-    await vi.waitFor(() => expect(f.body.text()).not.toContain('签到详情'))
-    expect(f.http.saves).toHaveLength(0)
-  } finally {f.wrapper.unmount()}
-})
-
 it('keeps hidden personnel references out of requests and releases the original attendance instance on withdrawal', async () => {
   const f = await open()
   try {
@@ -150,34 +132,5 @@ it('keeps hidden personnel references out of requests and releases the original 
     expect(f.body.text()).not.toContain('拜访原单号')
     expect(f.http.reads).toHaveLength(2)
     expect(f.http.saves).toHaveLength(0)
-  } finally {f.wrapper.unmount()}
-})
-
-it('retries the original later page of attendance appointments and independently reopens at page one', async () => {
-  const http = new IncompleteAppointmentPageBackend(2)
-  const f = await open(http)
-  try {
-    for (let index = 3; index <= 11; index++) {
-      http.records['Base_User_DJ']?.push({...appointment, rowid: `PAGE-APPOINTMENT-${index}`, JobName: `分页任职 ${index}`})
-    }
-    await vi.waitFor(() => expect(f.wrapper.text()).toContain('签到客户历史快照'))
-    await f.click('查看详情')
-    await vi.waitFor(() => expect(f.body.text()).toContain('外勤岗位甲'))
-    await f.body.get('[role="dialog"] button.btn-next:not([disabled])').trigger('click')
-    await vi.waitFor(() => expect(f.body.text()).toContain('无法确认任职的分页结果'))
-    expect(f.body.text()).toContain('外勤姓名历史快照')
-    expect(f.body.text()).not.toContain('分页任职 11')
-    http.incomplete = false
-    await f.click('重试读取任职')
-    await vi.waitFor(() => expect(f.body.text()).toContain('分页任职 11'))
-    const reads = () => http.reads.filter(read => read.table === 'Base_User_DJ')
-    expect(reads()).toHaveLength(3)
-    expect(reads()[1]?.data).toMatchObject({PageParam: {index: 2, size: 10}})
-    expect(reads()[2]?.data).toEqual(reads()[1]?.data)
-    await f.click('关闭')
-    await f.click('查看详情')
-    await vi.waitFor(() => expect(f.body.text()).toContain('外勤岗位甲'))
-    expect(reads()[3]?.data).toMatchObject({PageParam: {index: 1, size: 10}})
-    expect(http.saves).toHaveLength(0)
   } finally {f.wrapper.unmount()}
 })

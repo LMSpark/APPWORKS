@@ -354,6 +354,12 @@
           },
           "additionalProperties": false
         },
+        "method.onCurrentRowChanged.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.onCurrentRowChanged.return": true,
         "method.queryIdentity.params": {
           "type": "object",
           "properties": {
@@ -886,7 +892,7 @@
     },
     "QueryReadResultDelegate": {
       "name": "QueryReadResultDelegate",
-      "jsdoc": "当前查询结果身份、元信息与读取证明委托；不含状态。",
+      "jsdoc": "当前查询的读取证明；只记录影响子结果的当前行代次。",
       "declarationKind": "class",
       "classDecl": {
         "constructorMeta": {
@@ -904,6 +910,15 @@
         },
         "members": {
           "methods": [
+            {
+              "name": "onCurrentRowChanged",
+              "jsdoc": "当前行同步切换时失效既有子结果证明，切回同一行也须重新读取。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
             {
               "name": "queryIdentity",
               "parameters": [

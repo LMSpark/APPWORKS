@@ -10,7 +10,7 @@ import { SystemPageIdentityResolver } from '../../../../packages/spark-app/src/r
 import { setDynamicRouter } from '../../../../packages/spark-app/src/navigation/nav-access'
 import { NAVIGATION_ACTION_REGISTRY_KEY, type NavigationActionRegistry } from '../../../../packages/spark-app/src/navigation/action-registry'
 import { activateLowcodeApplication } from '@/platform-adapters/application-access/lowcode-application-entry'
-import { ApplicationNavigationGuard } from '@/services/application-entry/application-navigation-guard'
+import { ProjectNavigationGuard } from '@/services/project/navigation/project-navigation-guard'
 import App from '../../../../src/App.vue'
 
 const ThemeConfiguratorModeProbe = defineComponent({
@@ -94,6 +94,14 @@ const AppHeaderProbe = defineComponent({
   setup(_, { slots }) {
     mountedNavigationActions = inject(NAVIGATION_ACTION_REGISTRY_KEY, null)
     return () => h('header', slots['nav']?.())
+  },
+})
+
+const NavigationProjectionProbe = defineComponent({
+  props: {items: Array},
+  setup(props) {
+    return () => h('nav', {'data-navigation-projection': true}, props.items?.map(item =>
+      typeof item === 'object' && item !== null && 'id' in item ? String(item.id) : '').join(' '))
   },
 })
 
@@ -641,6 +649,119 @@ describe('system page identity pool', () => {
     await router.push('/apps/other/dashboard?__sparkNavigationId=system-node')
     expect(dynamic.getSystemPageInstance(router.currentRoute.value)).toBeDefined()
     wrapper.unmount()
+  })
+
+  it.each(['read failure', 'old credential', 'explicit denial', 'lost session', 'other project response', 'same project new session',
+    'new session during read', 'registration failure', 'owner removed'] as const)(
+    'settles the original native draft after a scoped navigation refresh with %s', async mode => {
+      const editor = defineComponent({setup() {
+        const draft = ref('')
+        useSystemPageDirtySource({get isDirty() {return draft.value !== ''}})
+        return () => h('input', {'data-native-draft': true, value: draft.value, onInput: (event: Event) => {
+          if (event.target instanceof HTMLInputElement) draft.value = event.target.value
+        }})
+      }})
+      const router = createRouter({history: createMemoryHistory(), routes: []})
+      const node = {id: 'draft-node', title: '原项目配置', itemKind: 'system-page' as const, path: '/draft', blueprintScenarioId: 'S'}
+      const originalTree = {id: 'root', title: '原项目', childPlacement: 'header' as const, projectId: 'project', items: [node]}
+      const publicTree = {id: 'public', title: '公开入口', childPlacement: 'header' as const, items: []}
+      let active = true
+      let scopeKey = 'initial-session'
+      let fallbackExposedOldView = false
+      let read: () => Promise<RuntimeNavigation> = async () => originalTree
+      const dynamic = createDynamicRouter({router, pageComponent: editor, componentMap: {'/draft': editor},
+        applicationPathPrefix: '/apps/:projectId', preAuthNavTree: publicTree, isAuthenticated: () => active,
+        readNavigationScope: () => active ? {projectId: 'project', scopeKey} : undefined, loadNavigation: () => read()})
+      await dynamic.registerRoutes()
+      await router.push('/apps/project/draft?__sparkNavigationId=draft-node')
+      setDynamicRouter(dynamic)
+      const wrapper = mountApp({global: {plugins: [router], stubs: {AppLayout: AppLayoutProbe, AppHeader: AppHeaderProbe,
+        AppBreadcrumb: true, AppFooter: true, AppSidebar: true, AppTabBar: true, NavHeaderBar: NavigationProjectionProbe,
+        NavContextSelector: true, ThemeConfigurator: true, AppPageUiHost: true}}})
+      await flushPromises()
+      expect(wrapper.get('[data-navigation-projection]').text()).toContain('draft-node')
+      await wrapper.get('input[data-native-draft]').setValue('原草稿')
+      const original = dynamic.getSystemPageInstance(router.currentRoute.value)
+      if (!original?.isDirty) throw Error('缺少原项目待办实例')
+
+      if (mode === 'same project new session') {
+        scopeKey = 'new-session'
+        await dynamic.refreshRoutes()
+      } else if (mode === 'owner removed') {
+        read = async () => ({...originalTree, items: []})
+        await dynamic.refreshRoutes()
+      } else {
+        const failure = new Error('导航读取失败')
+        if (mode === 'old credential') Object.assign(failure, {status: 401})
+        if (mode === 'explicit denial') Object.assign(failure, {deniedNavigationProjectId: 'project'})
+        if (mode === 'other project response') read = async () => ({...originalTree, projectId: 'other'})
+        else if (mode === 'registration failure') read = async () => ({...originalTree, items: [node,
+          {id: 'invalid', title: '格式错误', path: '/invalid/:id(', itemKind: 'page', tool: {projectId: 'project', pageId: 'invalid'}}]})
+        else read = async () => {
+          if (mode === 'lost session') active = false
+          if (mode === 'new session during read') {
+            scopeKey = 'new-session'
+            fallbackExposedOldView = SystemPageIdentityResolver.forRouter(router).resolveComponent(router.currentRoute.value) !== undefined
+            return originalTree
+          }
+          throw failure
+        }
+        await expect(dynamic.refreshRoutes()).rejects.toThrow()
+      }
+      await flushPromises()
+      expect(fallbackExposedOldView).toBe(false)
+
+      if (['read failure', 'old credential', 'other project response', 'registration failure'].includes(mode)) {
+        expect(dynamic.getApplicationNavTree()).toBe(originalTree)
+        expect(dynamic.getSystemPageInstanceById(original.instanceId)?.isDirty).toBe(true)
+        expect(wrapper.get<HTMLInputElement>('input[data-native-draft]').element.value).toBe('原草稿')
+        read = async () => ({...originalTree, items: [{...node, title: '已重新读取'}]})
+        await dynamic.refreshRoutes()
+        expect(dynamic.getSystemPageInstance(router.currentRoute.value)?.instanceId).toBe(original.instanceId)
+      } else {
+        expect(dynamic.getSystemPageInstanceById(original.instanceId)).toBeUndefined()
+        expect(wrapper.find('input[data-native-draft]').exists()).toBe(false)
+        expect(dynamic.getApplicationNavTree()?.id ?? 'public')
+          .toBe(['owner removed', 'same project new session'].includes(mode) ? 'root' : 'public')
+        if (mode !== 'same project new session') expect(wrapper.find('[data-navigation-projection]').exists()).toBe(false)
+      }
+    })
+
+  it('retains a configured runtime on a transient failure and removes its tab and renderer on formal denial', async () => {
+    const configuredPage = defineComponent({setup: () => () => h('div', {'data-scoped-config': true}, '配置页内容')})
+    const router = createRouter({history: createMemoryHistory(), routes: []})
+    const projectId = 'project'
+    const navigation: RuntimeNavigation = {id: 'root', title: '原项目', childPlacement: 'header', projectId, items: [
+      {id: 'configured', title: '配置页', path: '/configured', itemKind: 'page', tool: {projectId, pageId: 'tool'}},
+    ]}
+    let failure: Error | undefined
+    const dynamic = createDynamicRouter({router, pageComponent: configuredPage, applicationPathPrefix: '/apps/:projectId',
+      preAuthNavTree: {title: '公开入口', childPlacement: 'header', items: []}, readNavigationScope: () => ({projectId, scopeKey: 'initial'}),
+      loadNavigation: async () => {if (failure) throw failure; return navigation}})
+    await dynamic.registerRoutes()
+    await router.push('/apps/project/configured')
+    setDynamicRouter(dynamic)
+    const wrapper = mountApp({global: {plugins: [router], stubs: {AppLayout: AppLayoutProbe, AppHeader: AppHeaderProbe,
+      AppBreadcrumb: true, AppFooter: true, AppSidebar: true, NavHeaderBar: true, NavContextSelector: true,
+      ThemeConfigurator: true, AppPageUiHost: true}}})
+    await flushPromises()
+    const original = dynamic.getPageRuntime(router.currentRoute.value)
+    if (!original) throw Error('缺少原配置页实例')
+    vi.spyOn(original, 'isDirty', 'get').mockReturnValue(true)
+    expect(wrapper.find('[data-scoped-config]').exists()).toBe(true)
+    failure = new Error('暂时打不开导航')
+    await expect(dynamic.refreshRoutes()).rejects.toBe(failure)
+    await flushPromises()
+    expect(dynamic.getPageRuntime(router.currentRoute.value)).toBe(original)
+    expect(wrapper.find('[data-scoped-config]').exists()).toBe(true)
+    failure = Object.assign(new Error('当前应用正式入口不可用'), {deniedNavigationProjectId: projectId})
+    await expect(dynamic.refreshRoutes()).rejects.toBe(failure)
+    await flushPromises()
+    expect(original.destroyed).toBe(true)
+    expect(dynamic.getPageRuntime(router.currentRoute.value)).toBeUndefined()
+    expect(wrapper.find('[data-scoped-config]').exists()).toBe(false)
+    expect(wrapper.find('.app-tab-bar__tab').exists()).toBe(false)
+    expect(wrapper.get('[role="alert"]').text()).toContain('当前页面已不可用')
   })
 
   it('unmounts inactive native instances in single mode and preserves them on failed owner refresh', async () => {

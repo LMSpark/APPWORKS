@@ -7,7 +7,7 @@ import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
 import {lowcodeApi, lowcodeCatalogDataSpace, lowcodeHttp} from '../lowcode-http'
 import {readRepositoryScenarioText} from '../resources/repository/scenarios/resource'
-import {LowcodeDataSpaceAssembler} from './lowcode-data-space-assembler'
+import {LowcodeDataSpaceAssembler} from './assembler'
 import {LowcodeModelRelationAdapter} from './lowcode-model-relation-adapter'
 
 /** 锁定目录读取所用的认证会话，复核调用方发起的当前导航意图。 */

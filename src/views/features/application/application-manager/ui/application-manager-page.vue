@@ -31,15 +31,15 @@ AI用途：恢复应用管理入口时复用本地正式场景、标准组件与
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
-import {isNavigationFailure, NavigationFailureType, onBeforeRouteLeave, onBeforeRouteUpdate, useRouter, type RouteLocationRaw} from 'vue-router'
-import {useSystemPageDirtySource} from '@spark-appworks/spark-app'
+import {isNavigationFailure, NavigationFailureType, onBeforeRouteLeave, onBeforeRouteUpdate, useRouter} from 'vue-router'
+import {SYSTEM_PAGE_NAVIGATION_ID_QUERY, useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {buildDataViewKey, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {RendererButton, RendererSection, RendererTable, useSparkComponent, type RFilterProps, type RToolbarProps, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {lowcodeApi, readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 import {submitBlueprintDocument} from '@/platform-adapters/resources/application/project-blueprint-document'
-import {buildApplicationRootPath} from '@/platform-adapters/application-access/application-scope'
+import {buildApplicationPath, buildApplicationRootPath} from '@/platform-adapters/application-access/application-scope'
 import {isCommittedApplicationPage} from '@/platform-adapters/project/project-shell'
-import {buildApplicationBlueprintTarget} from '@/services/application-entry/application-blueprint-target'
+import {PROJECT_MANAGEMENT_PATH, PROJECT_MANAGEMENT_NODE_ID} from '@/services/project/navigation/project-management-target'
 import {EnterpriseDefaultApplication} from '@/services/tenant/enterprise-landing'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import type {ApplicationDeletion} from '../model/application-delete-settlement'
@@ -59,14 +59,14 @@ const ownsPendingDelete = () => deleteSession !== undefined && lowcodeApi.sessio
   && (deleting.value || deletion.value !== null)
 const defaultApplication = shallowRef<EnterpriseDefaultApplication | null>(null)
 const ownsPendingDefault = () => defaultApplication.value?.blocksDeparture === true
-useSystemPageDirtySource({get isDirty() {return ownsPendingDefault() || ownsPendingDelete()}})
+useSystemPageDirtySource({get isDirty() {return ownsPendingDefault()}}, false)
 const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId,
   modelName,
   componentType: 'application-manager-page',
   title: '应用系统列表',
   optionModels: ['应用系统状态'],
-  peerScenarioIds: [Model.DATABASE_RELATIONS_SCENARIO, PERSON_SCENARIO],
+  peerScenarioIds: [Model.DATABASE_RELATIONS_SCENARIO, Model.PERSON_SCENARIO],
   preserveRuntime: () => ownsPendingDelete() || ownsPendingDefault(),
 })
 const statusViewKey = buildDataViewKey('应用系统状态', 'default', scenarioId)
@@ -89,13 +89,14 @@ const pageView = () => {
 }
 const failure = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
 const notDelivered = (label: string) => () => pageService.showMessage(`${label}尚未交付`, 'info')
+const mutationBlocked = computed(() => busy.value || deletion.value !== null)
 
 const mutationBlocked = computed(() => busy.value || deletion.value !== null)
 
 const header = computed(() => ({children: [
   {type: 'r-button', props: {label: '新增', buttonType: 'primary', disabled: !ready.value || mutationBlocked.value, onClick: openCreate}},
   {type: 'r-button', props: {label: '导出', onClick: notDelivered('导出')}},
-  ...(ready.value ? [{type: 'r-button', props: {dataViewKey: viewKey.value, label: '刷新', action: 'refresh'}}] : []),
+  ...(ready.value ? [{type: 'r-button', props: {dataViewKey: viewKey.value, label: '刷新', action: 'refresh', disabled: mutationBlocked.value}}] : []),
 ]}))
 const column = (field: string, label: string, props: Record<string, unknown>): SparkNode =>
   ({type: 'r-text', props: {field, label, readonly: true, showOverflowTooltip: true, ...props}})
@@ -182,7 +183,7 @@ function openEdit(row: Readonly<DataRow>): Promise<void> {
   return openRecord(() => {
     const id = readApplicationId(row, pageView())
     if (!id) throw new Error('应用目录缺少可读的应用身份')
-    return ApplicationManagerRecord.openEdit(recordSource(), id, checkDefaultReference)
+    return ApplicationManagerRecord.openEdit(dataSet(), id, checkDefaultReference)
   })
 }
 async function afterSaved(): Promise<void> {
@@ -351,13 +352,15 @@ async function recoverDefaultApplication(): Promise<void> {
 }
 
 /** 由正式路由守卫核未保存状态并切换应用，取消导航不会预先更换应用会话。 */
-async function enterApplication(row: DataRow, resolveTarget?: (projectId: string) => RouteLocationRaw): Promise<boolean> {
+async function enterApplication(row: DataRow, target?: ApplicationTarget): Promise<boolean> {
   const source = pageView(), assertCurrent = source.captureReadRow(row, ['rowid'])
   const projectId = readApplicationId(row, source)
   if (!projectId) throw new Error('应用目录缺少可读的应用身份')
   if (!readLowcodePrincipal()) throw new Error('未登录，无法切换应用')
   assertCurrent()
-  const destination = resolveTarget?.(projectId) ?? buildApplicationRootPath({projectId})
+  const destination = target
+    ? {path:buildApplicationPath({projectId},target.path), ...(target.query ? {query:target.query} : {})}
+    : buildApplicationRootPath({projectId})
   const failed = await router.push(destination)
   if (isNavigationFailure(failed, NavigationFailureType.cancelled)) return false
   if (failed) throw new Error('应用页面导航未完成')

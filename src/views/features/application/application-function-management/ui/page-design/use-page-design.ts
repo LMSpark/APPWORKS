@@ -20,14 +20,16 @@ import {
   hasPendingPageToolPublicationSnapshots,
   withPageToolPublication,
   type PageToolPublication,
+  type PageToolPublicationCall,
   type PageToolPublicationFileSource,
   type PageToolPublicationScenarioSource,
 } from '@/platform-adapters/page-delivery/page-tool-publication'
 import { lowcodeApi } from '@/platform-adapters/lowcode-http'
-import { assembleLowcodeRuntimeDataSetPlan, assembleLowcodeRuntimeScenario } from '@/platform-adapters/data-space/runtime'
+import { assembleLowcodeRuntimeDataSetPlan, assembleLowcodeRuntimeScenario, RuntimeDataSetPlanModelBindingChangedError } from '@/platform-adapters/data-space/runtime'
 import {readRuntimeDataSetPlan,runtimePlanResourceTableNames} from '@/platform-adapters/data-space/runtime-data-set-plan-file'
 import type { DevState } from '../blueprint-state/useDevState'
 import { formatFileSnapshotName } from '@/platform-adapters/resources/repository/file-snapshot-name'
+import { useWorkingFileNotices } from './use-working-file-notices'
 const PAGE_DESIGN_PROMPT_ROW = 'page-design-prompt'
 const DELIVERY_FILES = ProjectModel.PAGE_TOOL_FILE_NAMES
 
@@ -305,7 +307,11 @@ export function usePageDesign(state: DevState) {
       return
     }
     if (recoverPublication) void recoverPublication()
-    else void state.verifyUnconfirmedBlueprintWrites()
+    else {
+      const target = actionScope.value
+      if (target && verifyOriginalSnapshots.value) void saveDelivery(target, true)
+      else void state.verifyUnconfirmedBlueprintWrites()
+    }
   }
 
   const canSaveDelivery = computed(() => {
@@ -510,6 +516,14 @@ export function usePageDesign(state: DevState) {
       assertTarget()
       if (await verifySnapshots({digest, baseline: originalVersionId})) return
       const intent = journal.open(call, digest, originalVersionId)
+      const originalModelBindings = intent.datasetModelBindings
+      if (originalModelBindings && (!useDatasetPublication || Object.keys(originalModelBindings).length !== callDefinition.scenarioIds.length
+        || callDefinition.scenarioIds.some(scenarioId => !Object.hasOwn(originalModelBindings, scenarioId)))) {
+        throw new Error('原发布的正式模型绑定与本次场景清单不一致')
+      }
+      // 保留已经写入快照的旧意图字节，新意图从正式装配捕获模型绑定。
+      const captureModelBindings = useDatasetPublication && callDefinition.scenarioIds.length > 0
+        && !originalModelBindings && Object.keys(intent.snapshots).length === 0
       const assertPlanDraftsSettled = () => {
         if (!useDatasetPublication) return
         for (const scenarioId of callDefinition.scenarioIds) {
@@ -585,6 +599,7 @@ export function usePageDesign(state: DevState) {
         } catch (cause: unknown) {
           throw new Error(`工具 ${pageId} 的 script.js 无法编译：${toErrorMessage(cause)}`, {cause})
         }
+        const modelBindings = new Map<string, string>()
         const validationRuntime = new ProjectModel.PageRuntime({
           tool,
           scenarioIds: callDefinition.scenarioIds,
@@ -595,7 +610,8 @@ export function usePageDesign(state: DevState) {
             if (useDatasetPublication) {
               const source = datasetSources.find(candidate => candidate?.scenarioId === scenarioId)
               if (!source) throw new Error(`缺少场景 ${scenarioId} 的发布 Dataset Plan`)
-              return assembleLowcodeRuntimeDataSetPlan({...command, text: source.text})
+              return assembleLowcodeRuntimeDataSetPlan({...command, text: source.text,
+                ...(captureModelBindings ? {modelBinding: {version: 2, capture: (sha256: string) => {modelBindings.set(scenarioId, sha256)}}} : {})})
             }
             const source = scenarioSources.find(candidate => candidate.scenarioId === scenarioId)
             if (!source) throw new Error(`缺少场景 ${scenarioId} 的发布 pagedata`)
@@ -614,7 +630,34 @@ export function usePageDesign(state: DevState) {
         await verifyWorkingSources()
         assertCapturedFiles()
         assertPlanViewDefaults()
+        if (captureModelBindings) {
+          if (modelBindings.size !== callDefinition.scenarioIds.length) throw new Error('发布预检未收到完整的正式模型绑定')
+          intent.datasetModelBindings = Object.fromEntries(modelBindings)
+          intent.datasetModelBindingVersion = 2
+          if (intent.callProof) intent.datasetPlanSnapshot = true
+        }
         validated = true
+      }
+      async function verifyDatasetModelBindings(): Promise<void> {
+        const expected = intent.datasetModelBindings
+        if (!expected) return
+        const version = intent.datasetModelBindingVersion
+        try {
+          await Promise.all(datasetSources.map(async source => {
+            const expectedSha256 = source && Object.hasOwn(expected, source.scenarioId) ? expected[source.scenarioId] : undefined
+            if (!source || expectedSha256 === undefined) throw new Error('原发布模型绑定未覆盖当前 Dataset Plan')
+            const verified = await assembleLowcodeRuntimeDataSetPlan({projectId, scenarioId: source.scenarioId, text: source.text,
+              assertCurrent: () => assertTarget(), modelBinding: {expectedSha256, ...(version === undefined ? {} : {version})}})
+            verified.destroy()
+          }))
+        } catch (cause) {
+          // 到这里原快照均已确认，发布指针尚未提交。保留已写版本并允许新的发布捕获。
+          if (cause instanceof RuntimeDataSetPlanModelBindingChangedError) {
+            assertTarget()
+            journal.finish()
+          }
+          throw cause
+        }
       }
       let versions = ProjectModel.parsePageToolPublicationVersions(expectedVersionId.trim())
       const fileSources: PageToolPublicationFileSource[] = []
@@ -626,7 +669,10 @@ export function usePageDesign(state: DevState) {
         assertTarget()
         if(readFileText(fileName)!==text)throw new Error(`${fileName} 交付期间 DataView 已修改`)
         if (!intent.snapshots[fileName]) await validateNewPublication()
-        const version = await journal.snapshot({intent, fileView, fileName, text, assertTarget,
+        const version = await journal.snapshot({intent, fileView, fileName, text, assertTarget: () => {
+          assertTarget()
+          if (readFileText(fileName) !== text) throw new Error(`${fileName} 交付期间 DataView 已修改`)
+        },
           onAttempt: name => attemptedSnapshots.push(name)})
         assertTarget()
         written.push(formatFileSnapshotName(version,fileName))
@@ -648,13 +694,25 @@ export function usePageDesign(state: DevState) {
           written.push(`${source.scenarioId}/${formatFileSnapshotName(snapshot.version,'pagedata.json')}`)
         }
       }
+      const callProof: PageToolPublicationCall | undefined = intent.callProof ? {
+        version: 1, projectId, nodeId, mainScenarioId: mainScenarioId || null,
+        navigationSha256: await digestOf(originalNavigationUrl),
+      } : undefined
+      const manifestSource = {pageId, files: fileSources, ...(callProof === undefined ? {} : {call: callProof})}
       assertCapturedFiles()
       const manifest = useDatasetPublication
         ? await createPageToolDatasetPublicationManifest({
-          pageId, files: fileSources,
-          dataset: datasetSources.flatMap(source => source === null ? [] : [{...source}]),
+          ...manifestSource,
+          ...(intent.datasetPlanSnapshot ? {snapshotPlan: true} : {}),
+          dataset: datasetSources.flatMap(source => {
+            if (source === null) return []
+            const modelBindingSha256 = intent.datasetModelBindings?.[source.scenarioId]
+            const modelBindingVersion = intent.datasetModelBindingVersion
+            return [{...source, ...(modelBindingSha256 === undefined ? {} : {modelBindingSha256}),
+              ...(modelBindingVersion === undefined ? {} : {modelBindingVersion})}]
+          }),
         })
-        : await createPageToolPublicationManifest({pageId, files: fileSources, pagedata: pagedataSources})
+        : await createPageToolPublicationManifest({...manifestSource, pagedata: pagedataSources})
       const manifestText = `${JSON.stringify(manifest, null, 2)}\n`
       assertTarget()
       const manifestView = state.getPagePublicationManifestDataView(pageId)
@@ -690,6 +748,7 @@ export function usePageDesign(state: DevState) {
           assertTarget()
           if (receipt.followUpError) throw receipt.followUpError
         }
+        await validateNewPublication()
       }
       const manifestVersion = await journal.snapshot({
         intent, fileView: manifestView, fileName: 'publication-manifest.json', text: manifestText, assertTarget,
@@ -706,6 +765,7 @@ export function usePageDesign(state: DevState) {
       }
       await validateNewPublication()
       await verifyDatasetSources()
+      await verifyDatasetModelBindings()
       assertCapturedFiles()
       assertPlanViewDefaults()
       expectedVersionId = nextVersionId

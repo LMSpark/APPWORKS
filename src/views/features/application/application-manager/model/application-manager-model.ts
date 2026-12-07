@@ -13,7 +13,6 @@ import {ApplicationDeletion, isOriginalStagedDelete, type StagedApplicationDelet
 import {readApplicationOwnerRelation, refreshApplicationOwnerRelation, type ApplicationOwnerRelation} from './application-owner-relation'
 import {applicationCreateMain, confirmsApplicationCreate, readCreatedApplicationMain, type ApplicationCreateMain} from './application-create-main'
 import {ApplicationCreateCompanion} from './application-create-companion'
-import {withApplicationOwnerAssignment, type ApplicationOwnerCandidates} from './application-owner-candidates'
 
 export const APPLICATION_MANAGER_SCENARIO = '0C70F74793F9E858B71E0DBDEC784D57'
 export const DATABASE_RELATIONS_SCENARIO = '93DF05182084B1F0E8DA7283E83BBE0C'
@@ -125,15 +124,12 @@ export function readApplicationId(row: Readonly<DataRow> | null | undefined, vie
   return readText(row, 'rowid')
 }
 
-type ApplicationManagerSource = Readonly<{dataSet: DataSet; ownerCandidates: ApplicationOwnerCandidates}>
-type ApplicationManagerRecordState = ApplicationManagerSource & Readonly<{
-  appId: string; created: boolean; ownerId?: string | number; originalOwner?: ApplicationOwnerRelation
+type ApplicationManagerRecordState = Readonly<{
+  dataSet: DataSet; appId: string; created: boolean; ownerId?: string | number; originalOwner?: ApplicationOwnerRelation
   checkDefaultReference?: ApplicationDefaultReferenceCheck
 }>
 type ApplicationDefaultReferenceCheck = (appId: string) => Promise<void>
 type OwnerChange = Readonly<{relation: ApplicationOwnerRelation; added: boolean}>
-type OwnerSaveIntent = Readonly<{change?: OwnerChange; assertCurrent: () => void; assertCandidate?: () => void}>
-type PlannedApplicationStop = Readonly<{checkDefaultReference: () => Promise<void>; assertCurrent: () => void}>
 type OwnerWrite = Readonly<OwnerChange & {batchId: string}>
 type ConfirmedOwnerWrite = Readonly<{id: string | number | undefined; person: unknown}>
 type CreateMainWrite = Readonly<{batchId: string; expected: ApplicationCreateMain}>
@@ -164,8 +160,6 @@ export class ApplicationManagerRecord {
   private originalOwner: ApplicationOwnerRelation | undefined
   private pendingOwner: OwnerWrite | undefined
   private confirmedOwner: ConfirmedOwnerWrite | undefined
-  private readonly ownerCandidates: ApplicationOwnerCandidates
-  private ownerDisplay: Awaited<ReturnType<ApplicationOwnerCandidates['read']>> | undefined
   private readonly checkDefaultReference: ApplicationDefaultReferenceCheck | undefined
 
   private constructor(state: ApplicationManagerRecordState) {
@@ -226,8 +220,7 @@ export class ApplicationManagerRecord {
     }
   }
 
-  static async openEdit(source: ApplicationManagerSource, appId: string, checkDefaultReference: ApplicationDefaultReferenceCheck): Promise<ApplicationManagerRecord> {
-    const {dataSet} = source
+  static async openEdit(dataSet: DataSet, appId: string, checkDefaultReference: ApplicationDefaultReferenceCheck): Promise<ApplicationManagerRecord> {
     const main = requireView(dataSet, MAIN, 'form'), relation = requireView(dataSet, RELATION), owner = requireView(dataSet, OWNER)
     assertIdle([main, relation, owner])
     await Promise.all([loadFor(main, appId), loadFor(relation, appId), loadFor(owner, appId)])
@@ -238,63 +231,8 @@ export class ApplicationManagerRecord {
     let ownerId = originalOwner?.id
     if (ownerId === undefined && owner.addActionState() === 'enabled') ownerId = rowId(owner, await owner.addRow({sysId: appId}))
     if (ownerId !== undefined) owner.setCurrentRowById(ownerId)
-    const record = new ApplicationManagerRecord({...source, appId, created: false, checkDefaultReference, ...(ownerId === undefined ? {} : {ownerId}),
+    return new ApplicationManagerRecord({dataSet, appId, created: false, checkDefaultReference, ...(ownerId === undefined ? {} : {ownerId}),
       ...(originalOwner === undefined ? {} : {originalOwner})})
-    await record.readOwnerDisplay()
-    return record
-  }
-
-  private get ownerPerson(): unknown {
-    const row = this.ownerId === undefined ? undefined : this.owner.getEditingRow(this.ownerId)
-    return row && this.owner.fieldAccess(row, 'UserIdField').read === 'visible' ? row['UserIdField'] : undefined
-  }
-
-  get ownerSummary(): string {
-    const display = this.ownerDisplay
-    try {
-      if (!display || !Object.is(this.ownerPerson, display.id)) return ''
-      display.assertCurrent()
-      return display.label
-    } catch { return '' }
-  }
-
-  get canChooseOwner(): boolean {
-    const id = this.ownerId, owner = this.owner
-    if (id === undefined || this.hasUnconfirmedSave || this.needsOwnerReadback) return false
-    const row = owner.getEditingRow(id)
-    if (!row) return false
-    try {
-      const {read, write} = owner.fieldAccess(row, 'UserIdField')
-      return read === 'visible' && write === 'allowed'
-    } catch { return false }
-  }
-
-  private async readOwnerDisplay(): Promise<void> {
-    const id = this.ownerPerson
-    if (id === undefined || id === null || id === '') return
-    try {
-      this.ownerDisplay = await this.ownerCandidates.read(id)
-    } catch {
-      this.ownerDisplay = undefined
-    }
-  }
-
-  private requireEditableOwnerId(): string | number {
-    const id = this.ownerId
-    if (id === undefined || !this.canChooseOwner) throw Error('当前无权选择负责人')
-    return id
-  }
-
-  async chooseOwner(row: Readonly<DataRow>): Promise<void> {
-    const id = this.requireEditableOwnerId(), owner = this.owner
-    const assertOriginal = owner.captureReadResult(), originalPerson = this.ownerPerson
-    const candidate = await this.ownerCandidates.choose(row)
-    assertOriginal()
-    if (this.requireEditableOwnerId() !== id || !Object.is(this.ownerPerson, originalPerson)) {
-      throw Error('本次负责人选择已变化，请核对后再保存')
-    }
-    owner.updateEditingValue(id, 'UserIdField', candidate.id)
-    this.ownerDisplay = candidate
   }
 
   /** 默认数据库关联的当前（编辑覆盖）行；编辑时只读展示原关联。 */
@@ -386,33 +324,21 @@ export class ApplicationManagerRecord {
     }
   }
 
-  private async captureOwnerSaveIntent(): Promise<OwnerSaveIntent> {
+  private async captureOwnerChange(): Promise<OwnerChange | undefined> {
     const owner = this.owner, id = this.ownerId
-    const hasChange = () => id !== undefined && (owner.hasEditingChanges(id) || owner.dirtyTracking.hasPendingChanges(id))
-    const changed = hasChange()
-    const person = id === undefined ? undefined : owner.getEditingRow(id)?.['UserIdField']
-    const added = id !== undefined && owner.dirtyTracking.isPendingCreate(id)
-    const assertOriginal = changed ? owner.captureReadResult() : undefined
-    const assertCurrent = () => {
-      assertOriginal?.()
-      if (this.ownerId !== id || hasChange() !== changed || (changed && id !== undefined
-        && (!Object.is(person, owner.getEditingRow(id)?.['UserIdField']) || owner.dirtyTracking.isPendingCreate(id) !== added))) {
-        throw Error('本次负责人选择已变化，请核对后再保存')
-      }
-    }
-    if (!changed || id === undefined) return {assertCurrent}
+    if (id === undefined || (!owner.hasEditingChanges(id) && !owner.dirtyTracking.hasPendingChanges(id))) return undefined
+    const person = owner.getEditingRow(id)?.['UserIdField']
+    const added = owner.dirtyTracking.isPendingCreate(id)
+    const assertOriginal = owner.captureReadResult()
     const current = await refreshApplicationOwnerRelation({owner, appId: this.appId, requireWrite: true})
-    assertCurrent()
+    assertOriginal()
     if (current?.id !== this.originalOwner?.id || !Object.is(current?.person, this.originalOwner?.person)) {
       throw Error('原负责人关系已变化，请重新打开后核对')
     }
-    if ((!added && current?.id !== id) || (added && current)) {
+    if ((!added && current?.id !== id) || (added && current) || !Object.is(person, owner.getEditingRow(id)?.['UserIdField'])) {
       throw Error('本次负责人选择已变化，请核对后再保存')
     }
-    const candidate = await this.ownerCandidates.read(person)
-    assertCurrent()
-    this.ownerDisplay = candidate
-    return {change: {relation: {id, person}, added}, assertCurrent, assertCandidate: candidate.assertCurrent}
+    return {relation: {id, person}, added}
   }
 
   private acceptOwnerReceipt(write: OwnerWrite, receipts: ReadonlyArray<Readonly<DataSetSaveChangesViewResult>>): void {
@@ -432,8 +358,7 @@ export class ApplicationManagerRecord {
     this.confirmedOwner = {id: savedId, person: write.relation.person}
   }
 
-  private async dispatchSave(phases: readonly DataSetSaveChangesOptions[], intent: OwnerSaveIntent, creatingCompanions = false) {
-    const {change, assertCandidate} = intent
+  private async dispatchSave(phases: readonly DataSetSaveChangesOptions[], change?: OwnerChange, creatingCompanions = false) {
     if (!change && !creatingCompanions) return this.dataSet.saveChangesInPhases(phases)
     const {batchId} = this.dataSet.prepareSaveJournalPhases(phases)
     if (!batchId) throw Error('未能取得原保存批次')
@@ -441,8 +366,7 @@ export class ApplicationManagerRecord {
     let completed = false
     const release = creatingCompanions ? this.dataSet.setSaveCompletionHandler(()=>{}, result => {receipts = result.viewResults}) : undefined
     try {
-      const save = () => this.dataSet.saveChangesInPhases(phases)
-      const result = await (assertCandidate ? withApplicationOwnerAssignment(this.owner, assertCandidate, save) : save())
+      const result = await this.dataSet.saveChangesInPhases(phases)
       receipts = result.results.flatMap(item => item.data?.viewResults ?? [])
       completed = result.success
       return result
@@ -542,21 +466,20 @@ export class ApplicationManagerRecord {
     return readText(baseline, 'AppType') !== STOPPED_APPLICATION_STATUS
   }
 
-  private capturePlannedStop(): PlannedApplicationStop | undefined {
+  private async verifyPlannedStop(): Promise<(() => void) | undefined> {
     if (!this.needsDefaultExitCheck()) return undefined
     const main = this.main, row = main.rows.find(item => main.getPkKey(item) === this.appId)
-    const checkDefaultReference = this.checkDefaultReference
-    if (!row || !checkDefaultReference || main.fieldAccess(row, 'AppType').read !== 'visible') {
+    if (!row || !this.checkDefaultReference || main.fieldAccess(row, 'AppType').read !== 'visible') {
       throw Error('无法确认原应用状态或本企业默认项目')
     }
     const assertOriginal = main.captureReadRow(row, ['rowid'])
-    const assertCurrent = () => {
+    await this.checkDefaultReference(this.appId)
+    return () => {
       assertOriginal()
       if (!this.needsDefaultExitCheck() || main.fieldAccess(row, 'AppType').read !== 'visible') {
         throw Error('待提交的停用状态已变化，请重新保存')
       }
     }
-    return {checkDefaultReference: () => checkDefaultReference(this.appId), assertCurrent}
   }
 
   async save(): Promise<ApplicationManagerSaveOutcome> {
@@ -623,16 +546,12 @@ export class ApplicationManagerRecord {
     const mainTarget = {tableName: main.tableName, viewId: main.viewId, ids: [this.appId]}
     try {
       if (!this.created || this.creationCompanionsAccepted) {
-        const stop = this.capturePlannedStop()
-        const ownerIntent = await this.captureOwnerSaveIntent()
-        if (stop) {
-          stop.assertCurrent()
-          await stop.checkDefaultReference()
-          stop.assertCurrent()
-        } else if (this.needsDefaultExitCheck()) throw Error('待提交的停用状态已变化，请重新保存')
-        ownerIntent.assertCurrent()
+        const assertStop = await this.verifyPlannedStop()
+        const ownerChange = await this.captureOwnerChange()
+        if (assertStop) assertStop()
+        else if (this.needsDefaultExitCheck()) throw Error('待提交的停用状态已变化，请重新保存')
         const expectedAddress = main.getEditingPatch(this.appId)?.['WebUrl']
-        const save = this.dispatchSave([{views: [mainTarget, ...ownerTarget]}], ownerIntent)
+        const save = this.dispatchSave([{views: [mainTarget, ...ownerTarget]}], ownerChange)
         const batchId = this.dataSet.saveJournal.batchId
         const result = await save.finally(() => {
           if (main.hasUnconfirmedSave && batchId && typeof expectedAddress === 'string') {
@@ -653,25 +572,19 @@ export class ApplicationManagerRecord {
         const message = mainSaved ? '应用已保存，负责人修改未确认' : '保存未确认'
         return {success: false, mainSaved, message: `${message}：${failureDetail}`}
       }
-      if (!this.mainConfirmed) {
-        const initialOwner = await this.captureOwnerSaveIntent()
-        initialOwner.assertCurrent()
-        initialOwner.assertCandidate?.()
-        await this.createApplicationMain()
-      }
+      if (!this.mainConfirmed) await this.createApplicationMain()
       try { await this.confirmCreatedMain() } catch (cause) {
         return {success: false, mainSaved: true, message: `应用主记录回读未确认：${failure(cause)}`}
       }
-      const ownerIntent = await this.captureOwnerSaveIntent()
+      const ownerChange = await this.captureOwnerChange()
       await this.stageNavigationRoot()
-      ownerIntent.assertCurrent()
       const relation = this.relation, root = this.root, relationId = this.relationId
       if (relationId === undefined) throw Error('缺少原默认数据库关联')
       if (!this.databaseCreate?.accepted) this.databaseCreate = new ApplicationCreateCompanion(relation, relationId, 'database')
       if (!this.rootCreate?.accepted) this.rootCreate = new ApplicationCreateCompanion(root, this.appId, 'navigation')
       this.creationCompanionTargets = [{tableName: relation.tableName, viewId: relation.viewId, ids: [relationId]},
         ...ownerTarget, {tableName: root.tableName, viewId: root.viewId, ids: [this.appId]}]
-      const result = await this.dispatchSave([{views: this.creationCompanionTargets}], ownerIntent, true)
+      const result = await this.dispatchSave([{views: this.creationCompanionTargets}], ownerChange, true)
       if (result.success) return this.verifyConfirmedSave('新增成功')
       const reason = result.results.at(-1)?.error?.message ?? '结果未确认，请刷新核验'
       return this.mainConfirmed

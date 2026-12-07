@@ -7,7 +7,7 @@ const requireModule = createRequire(import.meta.url)
 const { assertClassModelBundleComplete } = requireModule('../scripts/lib/class-model-bundle-assert.mjs')
 const { buildDebugBreak } = requireModule('../scripts/lib/build-debug.mjs')
 
-/** HTTP 前缀；与 src/class-model-artifacts/artifact-urls.ts 中 DTS_CLASS_MODEL_MANIFEST_PATH 对齐。 */
+/** ClassModel 静态文件在部署站点的 HTTP 前缀，与宿主资源 URL 对齐。 */
 export const CLASS_MODEL_HTTP_PREFIX = '/dts-class-model'
 
 /** 编译 SSOT（入库，开发可直接评审）；运行时由本插件映射到 CLASS_MODEL_HTTP_PREFIX。 */

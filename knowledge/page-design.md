@@ -45,7 +45,7 @@
 ### 场景、稳定表名与正式模型分别定位
 
 - **场景**：编辑多视图配置、关系或组件绑定。
-- **规则**：后端正式模型提供字段和查询身份；动态单场景 SysForm/<scenarioId>/pagedata.json以及AppWorks四个仓内登记场景都通过modelBinding引用正式模型并配置稳定tableName、多DataView和viewCascades。页面完整绑定为scenarioId@modelName@viewId：正式模型名称取modelBinding.modelName，本地模型取自身tableName，重名拒绝；局部modelName@viewId只由明确mainScenarioId补全，不自动选第一个场景。仓内系统程序配置来源由`config/applications/appworks.json`声明；业务模型、应用/租户身份仍来自正式数据和请求scope，不进入业务JSON。
+- **规则**：后端正式模型提供字段和查询身份。动态场景 `SysForm/<scenarioId>/pagedata.json` 与仓内登记场景通过 `modelBinding` 引用正式模型，配置稳定 `tableName`、多个 DataView 和 `viewCascades`。页面完整绑定写成 `scenarioId@modelName@viewId`。正式模型名取 `modelBinding.modelName`，本地模型名取自身 `tableName`，名称重复时拒绝装配。局部 `modelName@viewId` 只由明确的 `mainScenarioId` 补全。仓内系统场景配置来源由[系统场景登记](../config/pages/system-scenarios.json)声明。业务模型及应用、租户身份来自正式数据与请求作用域。
 - **违反后果**：强制表名等于模型ID、推断场景或在配置重定义字段，会导致双真源及跨场景串用。
 - **发现来源**：DataSet 整合 SPARK 数据空间语义审核及当前运行装配合同。
 
@@ -69,7 +69,7 @@
 - **场景**：用户预览并暂存节点删除，另一客户端随后新增共享模型消费者、连线、字段引用，或改变删除权限、布局。
 - **规则**：结构删除命令在实际派发前，通过原 SPARK data 查询链重读本命令已捕获的依赖和当前权限，并与暂存前正式快照比对；变化时拒绝旧范围，保留可取消的原暂存。私有查询必须释放，不刷新覆盖页面草稿，不把此检查扩大成普通保存的全量依赖扫描。跨请求重读不能替代服务端条件写或事务。
 - **违反后果**：仅检查本地暂存或在删除后回读，可能已删除新消费者仍使用的模型；事后报错不能恢复完整性。
-- **发现来源**：2026-11-04用户确认沉淀；`src/platform-adapters/resources/structured-config/workflow-definition/node-removal.ts`、`tests/runtime/page/structured-config/workflow/workflow-node-removal.test.ts`及同日 concurrency-runtime 实服证据。
+- **发现来源**：2026-11-04 用户确认沉淀。源码为 `src/platform-adapters/resources/structured-config/workflow-definition/node-removal.ts`，回归入口为 `tests/runtime/page/structured-config/workflow/graph-layout/workflow-node-removal.test.ts`，实服证据见同日 concurrency-runtime。
 
 ### 执行校验保持首轮合同，不能随页面刷新重置
 

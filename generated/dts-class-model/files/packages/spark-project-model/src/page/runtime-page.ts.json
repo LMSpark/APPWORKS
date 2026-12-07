@@ -148,6 +148,15 @@
         "method.loadTool.return": {
           "type": "object",
           "title": "Promise<PageTool>"
+        },
+        "method.verifyLoad.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.verifyLoad.return": {
+          "type": "object",
+          "title": "Promise<void>"
         }
       }
     },
@@ -614,6 +623,21 @@
                     "type": "reference",
                     "name": "PageTool",
                     "sourcePath": "packages/spark-project-model/src/page/page-tool.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "verifyLoad",
+              "jsdoc": "整组场景装配成功后、向页面交付之前，复核本次调用的正式来源。",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
                   }
                 ]
               }

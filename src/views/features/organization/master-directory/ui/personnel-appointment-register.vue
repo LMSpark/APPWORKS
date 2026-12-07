@@ -5,12 +5,11 @@
 AI用途：编排人员详情的按编号任职查询或复核来源入口撤权时，从此处定位原档案与独立任职查询的生命周期。
 -->
 <template>
-  <RendererSection title="任职登记" :bordered="false" :grid-columns="1" :error="error || appointmentDetail.selectionError.value"
+  <RendererSection title="任职登记" :bordered="false" :grid-columns="1" :error="error"
     :status="loading ? '正在核对人员编号并读取任职登记…' : status">
     <RendererButton v-if="canRead && !ready" :disabled="loading" label="查看任职登记" @click="read" />
-    <RendererTable v-if="ready" :data-view-key="appointmentKey" :children="fields" :actions="actions" :auto-columns="false"
+    <RendererTable v-if="ready" :data-view-key="appointmentKey" :children="fields" :auto-columns="false"
       :show-data-view-meta="false" :pagination="{pageSizes: [20, 50, 100]}" />
-    <AppointmentRecordDetail :details="appointmentDetail" :data-view-key="appointmentDetailKey" :view-id="appointmentViewId" />
   </RendererSection>
 </template>
 
@@ -19,13 +18,10 @@ import {computed, onBeforeUnmount, ref, watch} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 import {getDynamicRouter, NativePageRuntimeSession, type RuntimeNavigationItem} from '@spark-appworks/spark-app'
 import {buildDataViewKey, RequestState, type SparkNode} from '@spark-appworks/spark-data'
-import {PAGE_RUNTIME, RendererButton, RendererSection, RendererTable, useSparkComponent, type RToolbarProps} from '@spark-appworks/spark-component'
+import {PAGE_RUNTIME, RendererButton, RendererSection, RendererTable, useSparkComponent} from '@spark-appworks/spark-component'
 import {resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
-import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/lowcode-data-space-runtime'
+import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {getVuePageEntry, matchesLegacyVueTarget} from '@/registries/vue-page-registry'
-import {assertMasterDataRelationPage} from '@/views/features/shared/runtime/master-data-relationship-page'
-import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
-import AppointmentRecordDetail from './appointment-record-detail.vue'
 
 const props = defineProps<{detailKey: string}>()
 const {sparkConsume, sparkProvide, sparkRemove} = useSparkComponent({type: 'personnel-appointment-register'})
@@ -35,8 +31,6 @@ const personnelSpace = detail?.getDataSet()
 const numberView = personnelSpace ? parent?.resolveView(buildDataViewKey('Base_UserInfo', 'byAssignmentNumber', personnelSpace.scenarioId)) : undefined
 const departmentPath = '/depmangement', department = getVuePageEntry(departmentPath)
 const appointmentKey = department?.dataSpaceId ? buildDataViewKey('Base_User_DJ', 'byPersonnelNumber', department.dataSpaceId) : ''
-const appointmentViewId = 'byPersonnelAppointmentId'
-const appointmentDetailKey = department?.dataSpaceId ? buildDataViewKey('Base_User_DJ', appointmentViewId, department.dataSpaceId) : ''
 const runtimeSession = new NativePageRuntimeSession({provide: () => undefined, remove: () => sparkRemove(PAGE_RUNTIME)})
 const ready = ref(false), loading = ref(false), error = ref(''), message = ref(''), invalidated = ref(false)
 const fields: SparkNode[] = [
@@ -68,19 +62,6 @@ const grantedProject = computed(() => {
 const personnelNumber = original && detail?.fieldAccess(original, 'rowid').read === 'visible' ? original['rowid'] : undefined
 const canRead = computed(() => !invalidated.value && Boolean(grantedProject.value)
   && typeof personnelNumber === 'string' && Boolean(personnelNumber.trim()))
-const appointmentDetail = useScopedRecordDetail({
-  host: {ready, session: runtimeSession, viewKey: computed(() => appointmentKey)},
-  detailKey: appointmentDetailKey, keyParameter: 'appointmentRecordId', primaryKey: 'rowid', recordName: '任职',
-  readScope(list) {
-    if (!assertCurrentRead || typeof personnelNumber !== 'string' || list.queryContext['personnelNumber'] !== personnelNumber) {
-      throw Error('原人员任职查询范围已失效')
-    }
-    assertCurrentRead()
-    return {queryContext: {personnelNumber}, rowConditions: {UserID: personnelNumber}}
-  },
-})
-const actions: RToolbarProps = {children: [{type: 'r-button', props: {dataViewKey: appointmentKey,
-  label: '查看任职详情', link: true, onClick: appointmentDetail.openDetail}}]}
 const status = computed(() => {
   if (!grantedProject.value) return '当前没有获准的部门任职读取入口'
   if (typeof personnelNumber !== 'string' || !personnelNumber.trim()) return '原人员编号不可读取或未登记'
@@ -91,7 +72,6 @@ function clearRead(): void {
   generation++
   assertCurrentRead = undefined
   ready.value = false
-  appointmentDetail.closeDetail(false)
   loading.value = false
   message.value = ''
   runtimeSession.dispose()
@@ -141,11 +121,17 @@ async function loadAppointments(input: Readonly<{projectId: string; number: stri
   view.validateQueryResult = async result => {
     await previousValidation?.(result)
     input.assertCurrent()
-    assertMasterDataRelationPage({
-      view, result, title: '任职登记', primaryKey: 'rowid', scopeFields: ['UserID'],
-      matchesScope: row => row['UserID'] === input.number,
-      invalidRowMessage: '任职结果含有无法核对的人员编号或任职键',
-    })
+    if (result.countReported === true && result.total < result.rows.length
+      || result.countReported !== true && result.rows.length === 0 && result.nextPageAvailable !== false) throw Error('无法确认任职登记的分页结果')
+    const keys = new Set<string>()
+    for (const row of result.rows) {
+      const id = result.rowKey(row)
+      if (typeof id !== 'string' || !id.trim() || keys.has(id) || result.readFieldAccess(row, 'rowid') !== 'visible'
+        || result.readFieldAccess(row, 'UserID') !== 'visible' || row['rowid'] !== id || row['UserID'] !== input.number) {
+        throw Error('任职结果含有无法核对的人员编号或任职键')
+      }
+      keys.add(id)
+    }
   }
   view.events.on('requestStateChanged', state => {
     if (state === RequestState.Failed && runtimeSession.isCurrent(runtime)) {

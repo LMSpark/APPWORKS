@@ -6,11 +6,8 @@
   },
   "testLimit": 1500,
   "testFiles": {
-    "packages/spark-data/src/tests/crud/validation/query-save-validation.test.ts": 1689,
     "packages/spark-project-model/src/tests/scenario/scenario-view-file.test.ts": 1827,
-    "tests/app/dev/dev-state-page-file-closed-loop.test.ts": 3440,
-    "tests/runtime/auth-nav/data-space/formal-owner/runtime-api.test.ts": 2524,
-    "tests/runtime/auth-nav/data-space/metadata/design-session.test.ts": 1538,
-    "tests/runtime/page/spark-page-renderer-binding.test.ts": 1554
+    "tests/runtime/data-space/formal-owner/runtime-api.test.ts": 2411,
+    "tests/runtime/data-space/metadata/design-session.test.ts": 1538
   }
 }

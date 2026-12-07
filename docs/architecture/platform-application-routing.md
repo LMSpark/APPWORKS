@@ -51,8 +51,7 @@ AppWorks 前端从认证会话取得租户，在 URL 中按应用身份寻址。
 /apps/{projectId}/{pagePath}
 ```
 
-`src/platform-adapters/application-access/application-scope.ts` 负责解析和构造应用路径。应用身份与 lowcode 会话对账。
-`/apps/homepage` 和 `/platform` 分别承载企业与平台目录，两者在无应用执行域内使用各自的页面登记。原生应用蓝图、交付核验和工作 Plan 共同使用 `vue-pages.json` 的 `scope`，所以公共、平台及企业目录组件只由本来所属的入口装配。正式页面登记约束组件装配，个人导航及 DataView 查询各自决定本次操作权限。
+`src/platform-adapters/application-access/application-scope.ts` 只负责解析和构造应用路径。应用身份与 lowcode 会话对账；前端不从 URL 解析或维护租户路由身份。
 
 ## 项目切换
 

@@ -12,6 +12,11 @@
 ## 目录约定
 
 - `helpers/`：测试挂载与上下文注入辅助函数。
+- `runtime/auth-nav/`：认证、导航和应用执行域。
+- `runtime/data-space/`：正式模型、DataView 和数据空间装配。
+- `runtime/page-delivery/`：页面发布和仓内场景。
+- `runtime/agent-workflow/`：Agent Workflow 资源和生命周期。
+- `runtime/page/semi-structured/pdf-inspect/`：PDF 识别的资源、命令、编辑和恢复。
 - `*.test.ts`：按能力域命名，优先体现行为或回归目标，而不是实现细节。
 
 ## 编写原则

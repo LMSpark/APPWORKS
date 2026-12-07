@@ -1,5 +1,5 @@
 /**
- * @module app:services/tenant/enterprise-landing
+ * @module app:services/project/enterprise-landing
  * 职责：按本企业 ent_config.defaultApplicationId 解析登录落点，并为应用目录提供设为/取消默认应用。
  * 边界：企业配置经入驻场景 tenantEnterprise 视图的 JSON 成员读写，只提交本企业行的 ent_config；
  *   默认应用须在当前可见应用目录中才进入；未设置、不可见或读取失败均提示后进入应用列表，不静默。
@@ -10,17 +10,24 @@ import type {DataRow, DataSet, DataSetSaveJournal, DataView} from '@spark-appwor
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import { getFormalModelView } from '@/platform-adapters/data-space/catalog-dataview'
 import { loadLowcodeEnterpriseCatalog } from '@/platform-adapters/tenant/enterprise-catalog'
-import {assertEnterpriseConfigValues, captureEnterpriseConfigSubmission, ENTERPRISE_DEFAULT_APPLICATION,
-  readEnterpriseConfigRow, type EnterpriseConfigSubmission} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback'
-import {saveEnterpriseConfiguration} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-dispatch'
-import { findLowcodeApplicationById, getDefaultApplicationStatusIssue } from '@/platform-adapters/application-access/lowcode-application-catalog'
+import { findLowcodeApplicationById, STOPPED_APPLICATION_STATUS } from '@/platform-adapters/application-access/lowcode-application-catalog'
 import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath} from '@/platform-adapters/application-access/application-scope'
 import {isCommittedApplicationPage} from '../../platform-adapters/project/project-shell'
-import {captureEnterpriseLandingNavigation, replaceEnterpriseDefaultApplication} from '../application-entry/application-navigation-guard'
+import {captureEnterpriseLandingNavigation, replaceEnterpriseDefaultApplication} from '../project/navigation/project-navigation-guard'
 
+const DEFAULT_APPLICATION = {field: 'ent_config', path: ['defaultApplicationId']} as const
 type DefaultApplicationRecovery =
-  | Readonly<{kind: 'receipt'; batchId: string; submission: EnterpriseConfigSubmission}>
-  | Readonly<{kind: 'readback'; submission: EnterpriseConfigSubmission}>
+  | Readonly<{kind: 'receipt'; batchId: string; desired: string}>
+  | Readonly<{kind: 'readback'; desired: string}>
+
+function readSingleEnterpriseRow(view: DataView, enterpriseId: string): DataRow | undefined {
+  const row = view.rows[0]
+  if (!row || view.countReported !== true || view.total !== 1 || view.rows.length !== 1 || view.nextPageAvailable === true
+    || view.fieldAccess(row, 'rowid').read !== 'visible' || row['rowid'] !== enterpriseId || view.getPkKey(row) !== enterpriseId) {
+    return undefined
+  }
+  return row
+}
 
 /** 本企业默认应用配置；持有目录作用域 DataSet，使用后须 destroy。 */
 export class EnterpriseDefaultApplication {
@@ -54,7 +61,7 @@ export class EnterpriseDefaultApplication {
       const result = await view.requestRefresh({defer: false})
       assertActive()
       if (!result.success || result.refreshStatus !== 'read') throw new Error(result.message ?? '企业配置查询未完成')
-      if (!readEnterpriseConfigRow(view, enterpriseId)) throw new Error('未读取到唯一的本企业配置记录')
+      if (!readSingleEnterpriseRow(view, enterpriseId)) throw new Error('未读取到唯一的本企业配置记录')
       return new EnterpriseDefaultApplication(dataSet, view, enterpriseId, assertActive)
     } catch (error) {
       dataSet.destroy()
@@ -64,7 +71,7 @@ export class EnterpriseDefaultApplication {
 
   private get row(): DataRow {
     this.assertCurrent()
-    const row = readEnterpriseConfigRow(this.view, this.recordId)
+    const row = readSingleEnterpriseRow(this.view, this.recordId)
     if (!row) throw new Error('未读取到唯一的原企业配置记录')
     return row
   }
@@ -72,17 +79,15 @@ export class EnterpriseDefaultApplication {
   /** 已保存的默认应用 ID；未设置时为空串。 */
   get applicationId(): string {
     const row = this.row
-    const {field} = ENTERPRISE_DEFAULT_APPLICATION
-    if (this.view.fieldAccess(row, field).read !== 'visible') throw new Error('无权读取企业配置')
-    if (!Object.hasOwn(row, field) || row[field] === undefined) throw new Error('原企业查询未返回配置字段')
-    const value = this.view.readFieldMember(row, ENTERPRISE_DEFAULT_APPLICATION)
+    if (this.view.fieldAccess(row, 'ent_config').read !== 'visible') throw new Error('无权读取企业配置')
+    const value = this.view.readFieldMember(row, DEFAULT_APPLICATION)
     if (value === undefined || value === null || value === '') return ''
     if (typeof value !== 'string') throw new Error('企业默认应用配置格式无效')
     return value.trim()
   }
 
   get writable(): boolean {
-    return this.view.fieldAccess(this.row, ENTERPRISE_DEFAULT_APPLICATION.field).write === 'allowed'
+    return this.view.fieldAccess(this.row, 'ent_config').write === 'allowed'
   }
 
   /** 原回执未知和已收到回执后的读取失败使用不同的续办动作。 */
@@ -105,25 +110,16 @@ export class EnterpriseDefaultApplication {
     return this.applicationId
   }
 
-  /** 项目会话提交前用原企业视图确认自动落点仍是正式默认项目。 */
-  async confirmLandingTarget(applicationId: string): Promise<void> {
-    if (await this.refreshApplicationId() !== applicationId) {
-      throw Error('企业默认项目已变更，已进入应用列表')
-    }
-  }
-
   private assertWritableConfig(): void {
     if (!this.writable) throw Error('无权修改企业配置')
-    if (this.view.hasEditingChanges() || this.view.dirtyTracking.hasPendingChanges(this.recordId) || this.recoveryAction) {
-      throw Error('上一次企业配置尚未保存或确认')
-    }
+    if (this.view.hasEditingChanges() || this.recoveryAction) throw Error('上一次企业配置尚未保存或确认')
   }
 
   /** 停用或删除前按本企业原键重新读取，保留原配置和未结算操作。 */
   async assertNotReferenced(applicationId: string): Promise<void> {
     const assertAvailable = () => {
       this.assertCurrent()
-      if (this.saving || this.recoveryAction || this.view.hasEditingChanges() || this.view.dirtyTracking.hasPendingChanges(this.recordId)) throw Error('上一次企业默认项目配置尚未确认')
+      if (this.saving || this.recoveryAction || this.view.hasEditingChanges()) throw Error('上一次企业默认项目配置尚未确认')
     }
     assertAvailable()
     const current = await this.refreshApplicationId()
@@ -141,33 +137,27 @@ export class EnterpriseDefaultApplication {
         const candidate = await findLowcodeApplicationById(applicationId, this.assertCurrent)
         this.assertCurrent()
         if (candidate?.id !== applicationId) throw Error('目标项目不再位于当前可见应用目录')
-        const issue = getDefaultApplicationStatusIssue(candidate)
-        if (issue) throw Error(issue.setting)
+        if (candidate.appType === undefined) throw Error('无法确认目标应用的系统状态')
+        if (candidate.appType === STOPPED_APPLICATION_STATUS) throw Error('停用的应用不能设为企业默认项目')
       }
       const currentApplicationId = await this.refreshApplicationId()
       if (currentApplicationId !== expectedApplicationId) throw Error('默认项目已变化，请按当前配置重新办理')
       this.assertWritableConfig()
       const desired = applicationId ?? ''
       if (currentApplicationId === desired) return
-      const opening = this.row
-      const edited = this.view.updateEditingMember(this.recordId, {...ENTERPRISE_DEFAULT_APPLICATION, value: applicationId ?? undefined})
-      const submission = captureEnterpriseConfigSubmission(this.view, this.recordId, {opening, edited})
-      if (!submission) throw Error('本次默认项目修改未进入原企业编辑态')
-      try {
-        await saveEnterpriseConfiguration(this.view, this.assertCurrent,
-          () => this.dataSet.saveRecord(this.view, this.recordId, {discardNotApplied: true}))
-      } catch (cause) {
-        if (this.view.hasUnconfirmedSaveFor([this.recordId])) {
+      this.view.updateEditingMember(this.recordId, {...DEFAULT_APPLICATION, value: applicationId ?? undefined})
+      try {await this.dataSet.saveRecord(this.view, this.recordId, {discardNotApplied: true})} catch (cause) {
+        if (this.view.hasUnconfirmedSave) {
           const journal = this.dataSet.saveJournal
           if (journal.batchId && this.originalJournalRow(journal)?.state === 'unknown') {
-            this.recovery = {kind: 'receipt', batchId: journal.batchId, submission}
+            this.recovery = {kind: 'receipt', batchId: journal.batchId, desired}
           }
         }
         throw cause
       }
       this.assertCurrent()
-      this.recovery = {kind: 'readback', submission}
-      await this.readBackOriginalApplication(submission)
+      this.recovery = {kind: 'readback', desired}
+      await this.readBackOriginalApplication(desired)
     } finally {this.saving = false}
   }
 
@@ -191,7 +181,7 @@ export class EnterpriseDefaultApplication {
           receiptViews: [this.view], readbackViews: [], discardNotApplied: true})
         this.assertCurrent()
         const original = this.originalJournalRow(result.journal)
-        if (result.settlement === 'not-applied' && original?.state === 'not-applied') {
+        if (result.settlement === 'not-applied') {
           this.recovery = null
           throw new Error(result.cleanupError ? '原默认项目提交未应用，原草稿已保留' : '原默认项目提交未应用',
             {cause: result.cleanupError ?? result.releaseError})
@@ -199,20 +189,19 @@ export class EnterpriseDefaultApplication {
         if (result.settlement !== 'confirmed' || original?.state !== 'applied' || original.confirmedCount !== 1) {
           throw new Error('原默认项目提交仍未确认，请继续只读核验', {cause: result.verificationError})
         }
-        this.recovery = {kind: 'readback', submission: recovery.submission}
+        this.recovery = {kind: 'readback', desired: recovery.desired}
       }
-      await this.readBackOriginalApplication(recovery.submission)
+      await this.readBackOriginalApplication(recovery.desired)
     } finally {this.saving = false}
   }
 
-  private async readBackOriginalApplication(submission: EnterpriseConfigSubmission): Promise<void> {
-    try {await this.refreshApplicationId()} catch (cause) {
+  private async readBackOriginalApplication(desired: string): Promise<void> {
+    let savedApplicationId: string
+    try {savedApplicationId = await this.refreshApplicationId()} catch (cause) {
       throw new Error('默认应用已提交，但回读失败，请刷新核对', {cause})
     }
-    try {assertEnterpriseConfigValues(this.view, submission, 'submitted')} catch (cause) {
-      throw Error('默认应用已提交，但回读结果与提交不一致，请核对原提交', {cause})
-    }
     this.recovery = null
+    if (savedApplicationId !== desired) throw Error('默认应用已提交，但回读结果与提交不一致，请按当前配置核对')
   }
 
   destroy(): void {
@@ -220,15 +209,31 @@ export class EnterpriseDefaultApplication {
   }
 }
 
-type EnterpriseLanding = Readonly<{applicationId: string; config: EnterpriseDefaultApplication} | {level: 'info' | 'warning'; message: string}>
+type EnterpriseLanding = Readonly<{applicationId: string} | {level: 'info' | 'warning'; message: string}>
 
-async function resolveEnterpriseLanding(config: EnterpriseDefaultApplication, assertCurrent: () => void): Promise<EnterpriseLanding> {
-  const applicationId = config.applicationId
-  if (!applicationId) return {level: 'info', message: '企业未设置默认应用，已进入应用列表'}
-  const application = await findLowcodeApplicationById(applicationId, assertCurrent)
-  if (!application) return {level: 'warning', message: '企业默认应用不在当前可见应用中，已进入应用列表'}
-  const issue = getDefaultApplicationStatusIssue(application)
-  return issue ? {level: 'warning', message: `${issue.landing}，已进入应用列表`} : {applicationId, config}
+async function resolveEnterpriseLanding(assertCurrent: () => void): Promise<EnterpriseLanding> {
+  let config: EnterpriseDefaultApplication
+  try {
+    config = await EnterpriseDefaultApplication.load(assertCurrent)
+  } catch (error) {
+    return {level: 'warning', message: `企业默认应用读取失败：${error instanceof Error ? error.message : String(error)}，已进入应用列表`}
+  }
+  try {
+    const applicationId = config.applicationId
+    if (!applicationId) return {level: 'info', message: '企业未设置默认应用，已进入应用列表'}
+    const application = await findLowcodeApplicationById(applicationId, assertCurrent)
+    if (application === null) {
+      return {level: 'warning', message: '企业默认应用不在当前可见应用中，已进入应用列表'}
+    }
+    if (application.appType === STOPPED_APPLICATION_STATUS) {
+      return {level: 'warning', message: '企业默认应用已停用，已进入应用列表'}
+    }
+    return {applicationId}
+  } catch (error) {
+    return {level: 'warning', message: `企业默认应用读取失败：${error instanceof Error ? error.message : String(error)}，已进入应用列表`}
+  } finally {
+    config.destroy()
+  }
 }
 
 /** 登录后的统一落点：进入企业默认应用首页，否则提示原因并进入应用列表。 */
@@ -241,35 +246,22 @@ export async function enterEnterpriseLanding(input: Readonly<{
   const authenticationIsCurrent = lowcodeApi.platform.captureAuthenticationScope()
   const navigationIsCurrent = captureEnterpriseLandingNavigation(router)
   const isCurrent = (): boolean => router.currentRoute.value === source && authenticationIsCurrent() && navigationIsCurrent()
-  const assertCurrent = () => {
+  const landing = await resolveEnterpriseLanding(() => {
     if (!isCurrent()) throw new Error('企业默认应用读取已失效')
-  }
-  let config: EnterpriseDefaultApplication | undefined
-  try {
-    let landing: EnterpriseLanding
+  })
+  if (!isCurrent()) return
+  if ('applicationId' in landing) {
     try {
-      config = await EnterpriseDefaultApplication.load(assertCurrent)
-      landing = await resolveEnterpriseLanding(config, assertCurrent)
+      const failure = await replaceEnterpriseDefaultApplication(router, landing.applicationId)
+      if (!failure && isCommittedApplicationPage(router.currentRoute.value, landing.applicationId)) return
+      if (!isCurrent()) return
+      ui.showMessage('企业默认应用导航未完成', 'warning')
     } catch (error) {
-      landing = {level: 'warning', message: `企业默认应用读取失败：${error instanceof Error ? error.message : String(error)}，已进入应用列表`}
+      if (!isCurrent()) return
+      ui.showMessage(`企业默认应用进入失败：${error instanceof Error ? error.message : String(error)}`, 'warning')
     }
-    if (!isCurrent()) return
-    if ('applicationId' in landing) {
-      const {applicationId, config: original} = landing
-      try {
-        const failure = await replaceEnterpriseDefaultApplication(router, applicationId, () => original.confirmLandingTarget(applicationId))
-        if (!failure && isCommittedApplicationPage(router.currentRoute.value, applicationId)) return
-        if (!isCurrent()) return
-        ui.showMessage('企业默认应用导航未完成', 'warning')
-      } catch (error) {
-        if (!isCurrent()) return
-        ui.showMessage(`企业默认应用进入失败：${error instanceof Error ? error.message : String(error)}`, 'warning')
-      }
-      return
-    }
-    ui.showMessage(landing.message, landing.level)
-    await router.replace(buildApplicationPath({projectId: APPLICATION_CATALOG_PROJECT_ID}, '/app-list'))
-  } finally {
-    config?.destroy()
+    return
   }
+  ui.showMessage(landing.message, landing.level)
+  await router.replace(buildApplicationPath({projectId: APPLICATION_CATALOG_PROJECT_ID}, '/app-list'))
 }

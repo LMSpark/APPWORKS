@@ -28,6 +28,43 @@ function readableInput(view: DataView): void {
 afterEach(() => vi.restoreAllMocks())
 
 describe('DataView.requestData orchestration', () => {
+  it.each([['local', false], ['local', true], ['empty selection', false], ['empty selection', true]] as const)(
+    'does not complete the superseded %s cascade scope (restored: %s)', async (mode, restored) => {
+      const local = mode === 'local'
+      const ds = SparkData.createDataSet({dataSetName: 'Scope', tables: {
+        Parents: {tableName: 'Parents', resourceType: 'static-data', columns: [{name: 'id', type: 'number', isPrimaryKey: true}],
+          views: {default: {rows: [{id: 11}]}}},
+        Children: {tableName: 'Children', ...(local ? {resourceType: 'static-data'} : {api: {list: {url: '/test/children'}}}),
+          columns: [{name: 'id', type: 'number', isPrimaryKey: true}, {name: 'parentId', type: 'number'}],
+          views: {default: {rows: local ? [{id: 1, parentId: 11}] : []}}},
+      }, resourceRelations: [{parentTable: 'Parents', childTable: 'Children',
+        filterExpression: {field: 'parentId', operator: 'eq', value: {Type: 'GetTableField', Field: 'id'}}}],
+      viewCascades: [{...viewCascade('Parents', 'Children', {targetField: 'parentId'}), autoLoad: false}]})
+      const parent = ds.getView('Parents')!, child = ds.getView('Children')!, completed = vi.fn()
+      const remote = vi.spyOn(child, 'loadFromServer')
+      const switchFilter = (state: RequestState) => {
+        if (state !== RequestState.Loaded) return
+        child.events.off('requestStateChanged', switchFilter)
+        const before = child.filterExpression
+        child.filterExpression = {field: 'id', operator: 'eq', value: 1}
+        if (restored) child.filterExpression = before
+      }
+      try {
+        await parent.requestData()
+        if (local) parent.setSelectedRows(parent.rows)
+        else parent.setSelectedRows([])
+        child.events.on('requestCompleted', completed)
+        child.events.on('requestStateChanged', switchFilter)
+        await expect(child.requestRefresh({defer:false})).resolves.toMatchObject({refreshStatus:'invalidated'})
+        expect(completed).not.toHaveBeenCalled()
+        await expect(child.requestRefresh({defer:false})).resolves.toMatchObject({refreshStatus:'read'})
+        expect(completed).toHaveBeenCalledOnce()
+        expect(remote).not.toHaveBeenCalled()
+        expect(child.rows.map(row => row['id'])).toEqual(local ? [1] : [])
+      } finally {ds.destroy()}
+    },
+  )
+
   it.each(['editing', 'dirty'])('rejects nested tree queries before transport with %s changes', async change => {
     const ds = SparkData.createDataSet({ dataSetName: 'NestedUnsaved', tables: {
       T: { tableName: 'T', columns: [{ name: 'id', type: 'number', isPrimaryKey: true }, { name: 'name', type: 'string' }],

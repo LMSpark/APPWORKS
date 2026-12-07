@@ -21,7 +21,7 @@ import type { DataSet } from '@spark-appworks/spark-data'
 import { createLogger } from '../logger'
 import { readProperty } from '@spark-appworks/spark-utils/internal'
 import { CrossProjectRefPage, createCrossProjectRefRouteProps } from './cross-project-ref-page'
-import { CROSS_PROJECT_REF_HOST_ROUTE_NAME } from './cross-project-ref-route'
+import { CROSS_PROJECT_REF_HOST_ROUTE_NAME, resolveCrossProjectRefUrl } from './cross-project-ref-route'
 import { ExternalLinkFramePage } from './external-link-frame-page'
 import { InvalidSystemPage } from './invalid-system-page'
 import SystemPageRouteHost from './system-page-identity/system-page-route-host.vue'
@@ -31,7 +31,7 @@ import {
   type SystemPageIdentityScope,
 } from './system-page-identity/system-page-identity-resolver'
 import type { SystemPageInstance } from './system-page-identity/system-page-identity-pool'
-import { resolveNavNodeRuntimeTarget } from '../navigation/runtime-target'
+import { normalizeNavRuntimePath, resolveNavNodeRuntimeTarget } from '../navigation/runtime-target'
 import type { RuntimeNavigation, RuntimeNavigationItem } from '../navigation/runtime-navigation'
 import { PageRuntimePool, type PageRuntimePoolOptions, type RuntimeScenarioLoadCommand } from './page-runtime-pool'
 
@@ -109,6 +109,7 @@ export type DynamicRouterOptions = {
    *
    * 已认证时 `registerRoutes()` 使用此函数加载远程导航树并派生路由。
    * 返回的 ProjectBlueprintTreeData 对象同时用于 UI 渲染（侧栏/顶栏菜单）。
+   * 正式菜单入口明确拒绝时，错误的 deniedNavigationProjectId 指明被拒的原应用。
    */
   loadNavigation?: (() => Promise<RuntimeNavigation>) | undefined
 
@@ -144,9 +145,9 @@ export type DynamicRouterOptions = {
    */
   isAuthenticated?: (() => boolean) | undefined
 
-  /** 当前已认证的应用与执行范围，供导航提交和失败恢复核对。 */
+  /** 证明当前执行域。只有与已提交作用域一致时，刷新失败才保留原页面。 */
   readNavigationScope?: (() => NavigationExecutionScope | undefined) | undefined
-  /** 捕获原导航意图，仅在当前应用收到正式菜单拒绝后调用。 */
+  /** 刷新前捕获宿主导航意图。仅当原应用的正式菜单明确拒绝并已释放实例时调用。 */
   captureDeniedNavigationRecovery?: () => ((projectId: string) => Promise<void>) | undefined
 
   /**
@@ -207,6 +208,9 @@ export class DynamicRouter {
   private _platformNavTree: RuntimeNavigation | null = null
   /** 认证状态检查回调 */
   private _isAuthenticated: () => boolean
+  private readonly readNavigationScope: DynamicRouterOptions['readNavigationScope']
+  private readonly captureDeniedNavigationRecovery: DynamicRouterOptions['captureDeniedNavigationRecovery']
+  private committedNavigationScope: NavigationExecutionScope | undefined
   /** 已加载的导航树（UI 侧栏/顶栏共享此数据） */
   private _navTree: RuntimeNavigation | null = null
   /** ProjectBlueprintTreeNodeData → 注册路由路径追踪（弱引用，导航树刷新后自动 GC） */
@@ -240,15 +244,17 @@ export class DynamicRouter {
     this.captureDeniedNavigationRecovery = options.captureDeniedNavigationRecovery
     this._loadNavigation = options.loadNavigation
     this._loadPlatformNavigation = options.loadPlatformNavigation
-    this.platformPathPrefix = this.normalizePath(options.platformPathPrefix ?? '/platform')
+    this.platformPathPrefix = normalizeNavRuntimePath(options.platformPathPrefix ?? '/platform')
     this._isPlatformNavigationEnabled = options.isPlatformNavigationEnabled ?? (() => false)
     this._preAuthNavTree = options.preAuthNavTree ?? null
     this._isAuthenticated = options.isAuthenticated ?? (() => true)
+    this.readNavigationScope = options.readNavigationScope
+    this.captureDeniedNavigationRecovery = options.captureDeniedNavigationRecovery
 
     // 构建 path → Component 映射
     if (options.componentMap) {
       for (const [path, comp] of Object.entries(options.componentMap)) {
-        this.staticComponentMap.set(this.normalizePath(path), comp)
+        this.staticComponentMap.set(normalizeNavRuntimePath(path), comp)
       }
     }
     this.identityCompanions = this.readIdentityCompanions(options.systemPageIdentityCompanions)
@@ -324,17 +330,7 @@ export class DynamicRouter {
 
   /** 只核对当前正式调用，返回当次发布提示的可证结果。 */
   checkPublishedPageConfiguration(route: RouteLocationNormalizedLoaded, pageId: string) {
-    return this.isNavigationScopeCurrent(this.committedNavigationScope)
-      ? this.runtimePool.checkPublishedPageConfiguration(route, pageId) : Promise.resolve(undefined)
-  }
-
-
-  private normalizePath(path: string): string {
-    const trimmed = path.trim()
-    if (trimmed === '') return '/'
-    const withLeadingSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
-    if (withLeadingSlash.length === 1) return withLeadingSlash
-    return withLeadingSlash.replace(/\/+$/, '')
+    return this.runtimePool.checkPublishedPageConfiguration(route, pageId)
   }
 
   private createApplicationPathRegex(prefix: string): RegExp {
@@ -347,28 +343,28 @@ export class DynamicRouter {
   }
 
   private addApplicationPrefix(path: string): string {
-    const normalizedPath = this.normalizePath(path)
+    const normalizedPath = normalizeNavRuntimePath(path)
     if (!this.applicationPathPrefix) return normalizedPath
     if (normalizedPath.startsWith(this.applicationPathPrefix)) return normalizedPath
     if (this.applicationPathRegex?.test(normalizedPath)) return normalizedPath
     const prefixParams = new Set([...this.applicationPathPrefix.matchAll(/:([A-Za-z0-9_]+)/g)].map(match => match[1]))
     const scopedPath = normalizedPath.replace(/:([A-Za-z0-9_]+)/g, (segment, name: string) =>
       prefixParams.has(name) ? `:business${name[0]?.toUpperCase() ?? ''}${name.slice(1)}` : segment)
-    return this.normalizePath(`${this.applicationPathPrefix}${scopedPath}`)
+    return normalizeNavRuntimePath(`${this.applicationPathPrefix}${scopedPath}`)
   }
 
   private addRoutePathPrefix(prefix: string, path: string): string {
-    const normalizedPrefix = this.normalizePath(prefix)
-    const normalizedPath = this.normalizePath(path)
+    const normalizedPrefix = normalizeNavRuntimePath(prefix)
+    const normalizedPath = normalizeNavRuntimePath(path)
     if (normalizedPath === '/') return normalizedPrefix
     if (normalizedPath.startsWith(`${normalizedPrefix}/`) || normalizedPath === normalizedPrefix) {
       return normalizedPath
     }
-    return this.normalizePath(`${normalizedPrefix}${normalizedPath}`)
+    return normalizeNavRuntimePath(`${normalizedPrefix}${normalizedPath}`)
   }
 
   private isCurrentPlatformRoute(): boolean {
-    const currentPath = this.normalizePath(this.router.currentRoute.value.path || (typeof window !== 'undefined' ? window.location.pathname : '/'))
+    const currentPath = normalizeNavRuntimePath(this.router.currentRoute.value.path || (typeof window !== 'undefined' ? window.location.pathname : '/'))
     return currentPath === this.platformPathPrefix || currentPath.startsWith(`${this.platformPathPrefix}/`)
   }
 
@@ -377,19 +373,6 @@ export class DynamicRouter {
       return this._platformNavTree
     }
     return this._appNavTree ?? this._preAuthNavTree
-  }
-
-  private buildScopedRefPath(path: string, targetProjectId: string): string {
-    const normalizedPath = this.normalizePath(path)
-    if (!this.applicationPathPrefix) return normalizedPath
-
-    const segments = this.applicationPathPrefix.split('/').filter(Boolean)
-    const resolvedSegments = segments.map((segment) => {
-      if (segment === ':projectId') return targetProjectId
-      return segment
-    })
-
-    return this.normalizePath(`/${resolvedSegments.join('/')}${normalizedPath}`)
   }
 
   private registerCrossProjectRefHostRoute(skipApplicationPrefix = false): void {
@@ -424,24 +407,6 @@ export class DynamicRouter {
       },
     })
     this.registeredRoutes.add(routePath)
-  }
-
-  private resolveCrossProjectRefUrl(node: RuntimeNavigationItem): string | null {
-    const refPath = typeof node.refPath === 'string' ? node.refPath.trim() : ''
-    if (refPath === '') return null
-
-    const match = /^@app:([^/]+)(\/.*)?$/.exec(refPath)
-    if (match !== null) {
-      const targetProjectId = typeof node.refProjectId === 'string' && node.refProjectId.trim() !== ''
-        ? node.refProjectId.trim()
-        : match[1]
-      const targetPath = match[2]
-      if (targetProjectId === undefined || targetPath === undefined || targetPath.trim() === '') return null
-
-      return this.buildScopedRefPath(targetPath, targetProjectId)
-    }
-
-    return this.normalizePath(refPath)
   }
 
   /** 注册所有路由（从导航树派生） */
@@ -577,7 +542,7 @@ export class DynamicRouter {
   }
 
   private requireCompanionPath(path: string, label: string): string {
-    const normalized = this.normalizePath(path.split(/[?#]/, 1)[0] ?? '')
+    const normalized = normalizeNavRuntimePath(path.split(/[?#]/, 1)[0] ?? '')
     if (normalized === '/' || path.includes('?') || path.includes('#')) throw new Error(`${label}路径无效：${path}`)
     return normalized
   }
@@ -586,7 +551,7 @@ export class DynamicRouter {
     for (const item of items) {
       const target = resolveNavNodeRuntimeTarget(item)
       if (target.kind === 'route' && target.routeKind === 'page') {
-        const relativePath = this.normalizePath(target.path.split(/[?#]/, 1)[0] ?? '')
+        const relativePath = normalizeNavRuntimePath(target.path.split(/[?#]/, 1)[0] ?? '')
         if (relativePath === hostPath && this.staticComponentMap.has(relativePath)) matches.push(item)
       }
       if (item.children?.length) this.findIdentityHostNodes(item.children, hostPath, matches)
@@ -750,9 +715,9 @@ export class DynamicRouter {
       const rawNodePath = target.path
       const isIframeNode = target.routeKind === 'external-link'
       const isCrossProjectRefNode = target.routeKind === 'cross-project-ref'
-      const crossProjectRefUrl = isCrossProjectRefNode ? this.resolveCrossProjectRefUrl(node) : null
+      const crossProjectRefUrl = isCrossProjectRefNode ? resolveCrossProjectRefUrl(node, this.applicationPathPrefix) : null
       const nodePath = typeof node.path === 'string' ? node.path.trim() : ''
-      const relativePath = this.normalizePath(rawNodePath.split(/[?#]/, 1)[0] ?? '')
+      const relativePath = normalizeNavRuntimePath(rawNodePath.split(/[?#]/, 1)[0] ?? '')
       // 缺少工具目标的配置节点只让该节点显示错误页，不推断路径，也不拖垮整棵应用导航。
       const untargetedConfigPage = node.itemKind === 'page' && node.tool === undefined
       const component = untargetedConfigPage ? undefined : this.staticComponentMap.get(relativePath)

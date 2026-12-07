@@ -374,6 +374,10 @@
         "reason": {
           "type": "string"
         },
+        "cause": true,
+        "unavailableForLanding": {
+          "const": true
+        },
         "publication": {
           "$ref": "#/$defs/RuntimePagePublicationResolution"
         },
@@ -1150,6 +1154,18 @@
             },
             {
               "name": "reason",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "cause",
+              "jsdoc": "读取或解析失败的原始原因，界面提示仍读取 reason。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "unavailableForLanding",
+              "jsdoc": "正式入口已撤下或没有可选的发布版本，自动落点可继续判断下一候选。",
               "readable": true,
               "writable": false
             },

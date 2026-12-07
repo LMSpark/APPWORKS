@@ -103,7 +103,7 @@ export type DataViewQueryExecutor = Readonly<{
   /** 正式查询可在实际传输前复核本次视图调用，准备期间失效时停止派发。 */
   executeQuery(view: DataView, params: QueryParams, isInvocationCurrent?: () => boolean): Promise<DataViewQueryResult>
   save?(command: DataViewQuerySaveCommand): Promise<DataViewQuerySaveReceipt[]>
-  /** 只核验原提交。只有来源证明该请求的终态时才返回正式回执。 */
+  /** 只核验原批次。原捕获消失、执行域失效或缺少权威回执时失败，绝不发起写入。 */
   verifyPendingSave?(command: DataViewQuerySaveCommand): Promise<DataViewQuerySaveReceipt[]>
   /** 原来源明确保留了待核验提交；只读判断，不把一般请求失败推断为未知。save再次接收原捕获时须先核验，不能重放写入。 */
   hasUnconfirmedSave?(context: DataViewQueryResult): boolean
@@ -166,6 +166,8 @@ export type DataViewQuerySaveCommand = Readonly<{
   /** Verify the captured business selection only before a new transport write. */
   assertNewWriteCurrent?: () => void
   changes: readonly DataViewQuerySaveChange[]
+  /** 核当前正式页面调用，并在新的写入或核验读取派发前复核。 */
+  assertDispatchCurrent?: () => void
 }>
 /** 模型保存回执；真实接受行、逐行更新字段和新上下文用于接纳结果并保留在途新编辑。 */
 export type DataViewQuerySaveReceipt = Readonly<{
@@ -214,6 +216,14 @@ export type DataViewQuerySaveCapture = Readonly<{
   added: readonly DataViewQuerySaveRow[]
   changed: readonly DataViewQuerySaveRow[]
   deleted: readonly DataViewQuerySaveRow[]
+  /** 本地暂存对象的原引用，仅供确认后区分同键后来意图。 */
+  originalDraft: Readonly<{
+    refreshIdentity: string | undefined
+    /** 树查询和独立级联绑定实际输入，级联还须复核原来源与正式父键。 */
+    readback?: Readonly<{input: QueryParams | undefined; matchesCascade?: () => boolean}>
+    created: ReadonlyMap<string | number, Readonly<{row: DataRow; explicitId: boolean}>>
+    deleted: ReadonlyMap<string | number, DataRow>
+  }>
 }>
 export type DataViewQuerySavePreview = Pick<DataViewQuerySaveCapture, 'context' | 'added' | 'changed' | 'deleted'>
 

@@ -115,6 +115,12 @@
           "additionalProperties": false
         },
         "method.trackMutating.return": true,
+        "method.startPendingSaveVerification.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.startPendingSaveVerification.return": true,
         "method.getQueryExecutor.params": {
           "type": "object",
           "properties": {},
@@ -130,6 +136,30 @@
         },
         "method.getQueryResult.return": {
           "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
+        },
+        "method.getQueryResultRefreshIdentity.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getQueryResultRefreshIdentity.return": {
+          "type": "string"
+        },
+        "method.getRefreshIdentity.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.getRefreshIdentity.return": {
+          "type": "string"
+        },
+        "method.isResultStale.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.isResultStale.return": {
+          "type": "boolean"
         },
         "method.currentQueryResult.params": {
           "type": "object",
@@ -409,18 +439,6 @@
             "$ref": "../../types/column-and-table.ts.json#/$defs/DataColumn"
           }
         },
-        "method.getColumn.params": {
-          "type": "object",
-          "properties": {
-            "name": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.getColumn.return": {
-          "$ref": "../../types/column-and-table.ts.json#/$defs/DataColumn"
-        },
         "method.getRows.params": {
           "type": "object",
           "properties": {},
@@ -605,40 +623,6 @@
         "method.editingRows.return": {
           "$ref": "../editing/editing-rows-delegate.ts.json#/$defs/EditingRowsDelegate"
         },
-        "method.hasEditingChanges.params": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "method.hasEditingChanges.return": {
-          "type": "boolean"
-        },
-        "method.getEditingRow.params": {
-          "type": "object",
-          "properties": {
-            "id": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "number"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
-        },
-        "method.getEditingRow.return": {
-          "anyOf": [
-            {
-              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "method.updateEditingValue.params": {
           "type": "object",
           "properties": {
@@ -758,11 +742,11 @@
       "jsdoc": "查询保存宿主：由 DataView 的懒 getter 以闭包对象构造，每个视图一份。\n读取共享私有状态（查询 owner、结果、新增身份登记）只经具名 getter；\n写入共享私有状态各只有一个窄方法：acceptReceiptContext、forgetExplicitNewRowId、forgetChildCreateParent、\nsetCurrentRowId、setSelectedRowIds、setTotal。其余写入沿 DataView 既有公开/私有入口（行变更、编辑态、脏追踪）。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 视图自身；仅作跨视图保存批次中的身份与回调实参，委托不读取其私有状态。 */\n    readonly getView: () => DataView;\n    readonly getTableName: () => string;\n    readonly getViewId: () => string;\n    /** 对应 DataView.destroyed（含正在释放）。 */\n    readonly isDestroyed: () => boolean;\n    readonly logError: (message: string) => void;\n    readonly assertResultWritable: () => void;\n    readonly getMutating: () => boolean;\n    readonly getMutatingCount: () => number;\n    readonly getMutatingError: () => Error | null;\n    readonly trackMutating: (delta: 1 | -1, error?: Error | null) => void;\n    /** 读取 `#queryExecutor`。 */\n    readonly getQueryExecutor: () => DataViewQueryExecutor | undefined;\n    /** 读取 `#queryResult` 原值，不做身份复核。 */\n    readonly getQueryResult: () => DataViewQueryResult | undefined;\n    /** 复核身份后的当前结果；已销毁或身份不一致时抛错。 */\n    readonly currentQueryResult: () => DataViewQueryResult | undefined;\n    readonly queryIdentity: () => DataViewQueryIdentity;\n    /** 读取 `#refreshingSavedRowPermissions`。 */\n    readonly isRefreshingSavedRowPermissions: () => boolean;\n    /** 读取 `#explicitNewRowIds`。 */\n    readonly hasExplicitNewRowId: (id: string | number) => boolean;\n    /** 读取 `#childCreateParents`。 */\n    readonly getChildCreateParent: (id: string | number) => DataViewChildCreateProof | undefined;\n    /** 写入 `#queryResult`：仅用于接纳保存回执携带的新结果。 */\n    readonly acceptReceiptContext: (context: DataViewQueryResult) => void;\n    /** 写入 `#explicitNewRowIds`：回执接纳后释放该新增行的显式身份登记。 */\n    readonly forgetExplicitNewRowId: (id: string | number) => void;\n    /** 写入 `#childCreateParents`：回执接纳后释放该新增行的父身份证明。 */\n    readonly forgetChildCreateParent: (id: string | number) => void;\n    /** 写入当前行标识：新增行被正式身份替换后重指向。 */\n    readonly setCurrentRowId: (id: string | number | null) => void;\n    /** 写入选中行标识：新增行被正式身份替换后重指向。 */\n    readonly setSelectedRowIds: (ids: Array<string | number>) => void;\n    /** 写入总数：接纳回执携带的新总数。 */\n    readonly setTotal: (total: number) => void;\n    readonly getDataTable: () => DataTable | null;\n    /** 对应 DataView.dataSet：已销毁或未关联 DataTable 时抛错。 */\n    readonly getDataSet: () => DataSet | undefined;\n    /** 对应 DataView.validator：已销毁或未关联 DataTable 时抛错。 */\n    readonly getValidator: () => DataValidator | undefined;\n    readonly getQueryContext: () => DataViewQueryContext;\n    readonly getQueryConfig: () => NonNullable<ViewMetadata['queryConfig']>;\n    readonly getNewRowFields: () => readonly string[] | undefined;\n    readonly getAllowDelete: () => boolean;\n    readonly getScopeFilter: () => DataViewFilterTree | undefined;\n    readonly getFilterExpression: () => DataViewFilterTree | undefined;\n    readonly getPrimaryKey: () => string;\n    readonly getEffectivePkFields: () => string[];\n    readonly getComputedColumnNames: () => ReadonlySet<string>;\n    readonly getColumns: () => readonly DataColumn[];\n    readonly getColumn: (name: string) => DataColumn | undefined;\n    readonly getRows: () => DataRow[];\n    readonly getRowById: (id: string | number) => DataRow | null;\n    readonly getPkKey: (row: DataRow) => string | number | undefined;\n    readonly getCurrentRowId: () => string | number | null;\n    readonly getSelectedRowIds: () => Array<string | number>;\n    readonly fieldAccess: (row: DataRow | null, field: string) => DataViewFieldAccess;\n    readonly stripComputedColumns: (data: Partial<DataRow>) => Partial<DataRow>;\n    readonly applyComputedColumns: (rows: DataRow[]) => void;\n    readonly queryNewRowColumn: (context: DataViewQueryResult, field: string) => DataColumn | undefined;\n    readonly preflightNewRowFields: (context: DataViewQueryResult, data: Partial<DataRow>, parentKey?: unknown) => void;\n    readonly dirtyTracking: () => DirtyTrackingDelegate;\n    readonly editingRows: () => EditingRowsDelegate;\n    readonly hasEditingChanges: () => boolean;\n    readonly getEditingRow: (id: string | number) => DataRow | null;\n    readonly updateEditingValue: (id: string | number, field: string, value: unknown) => DataRow;\n    readonly editRowById: (id: string | number, data: Partial<DataRow>) => Promise<boolean | CrudResult<DataRow>>;\n    readonly updateRowById: (id: string | number, data: Partial<DataRow>) => boolean;\n    readonly deleteRowById: (id: string | number) => boolean;\n    readonly appendRow: (row: DataRow) => void;\n    readonly rebuildColumnMap: () => void;\n    readonly emitRowsChanged: () => void;\n}>",
+        "declarationTypeText": "Readonly<{\n    /** 视图自身；仅作跨视图保存批次中的身份与回调实参，委托不读取其私有状态。 */\n    readonly getView: () => DataView;\n    readonly getTableName: () => string;\n    readonly getViewId: () => string;\n    /** 对应 DataView.destroyed（含正在释放）。 */\n    readonly isDestroyed: () => boolean;\n    readonly logError: (message: string) => void;\n    readonly assertResultWritable: () => void;\n    readonly getMutating: () => boolean;\n    readonly getMutatingCount: () => number;\n    readonly getMutatingError: () => Error | null;\n    readonly trackMutating: (delta: 1 | -1, error?: Error | null) => void;\n    /** 已核原待确认捕获后登记忙碌。只读核验无须原结果可写。 */\n    readonly startPendingSaveVerification: () => void;\n    /** 读取 `#queryExecutor`。 */\n    readonly getQueryExecutor: () => DataViewQueryExecutor | undefined;\n    /** 读取 `#queryResult` 原值，不做身份复核。 */\n    readonly getQueryResult: () => DataViewQueryResult | undefined;\n    readonly getQueryResultRefreshIdentity: () => string | undefined;\n    readonly getRefreshIdentity: () => string;\n    readonly isResultStale: () => boolean;\n    /** 复核身份后的当前结果；已销毁或身份不一致时抛错。 */\n    readonly currentQueryResult: () => DataViewQueryResult | undefined;\n    readonly queryIdentity: () => DataViewQueryIdentity;\n    /** 读取 `#refreshingSavedRowPermissions`。 */\n    readonly isRefreshingSavedRowPermissions: () => boolean;\n    /** 读取 `#explicitNewRowIds`。 */\n    readonly hasExplicitNewRowId: (id: string | number) => boolean;\n    /** 读取 `#childCreateParents`。 */\n    readonly getChildCreateParent: (id: string | number) => DataViewChildCreateProof | undefined;\n    /** 写入 `#queryResult`：仅用于接纳保存回执携带的新结果。 */\n    readonly acceptReceiptContext: (context: DataViewQueryResult) => void;\n    /** 写入 `#explicitNewRowIds`：回执接纳后释放该新增行的显式身份登记。 */\n    readonly forgetExplicitNewRowId: (id: string | number) => void;\n    /** 写入 `#childCreateParents`：回执接纳后释放该新增行的父身份证明。 */\n    readonly forgetChildCreateParent: (id: string | number) => void;\n    /** 写入当前行标识：新增行被正式身份替换后重指向。 */\n    readonly setCurrentRowId: (id: string | number | null) => void;\n    /** 写入选中行标识：新增行被正式身份替换后重指向。 */\n    readonly setSelectedRowIds: (ids: Array<string | number>) => void;\n    /** 写入总数：接纳回执携带的新总数。 */\n    readonly setTotal: (total: number) => void;\n    readonly getDataTable: () => DataTable | null;\n    /** 对应 DataView.dataSet：已销毁或未关联 DataTable 时抛错。 */\n    readonly getDataSet: () => DataSet | undefined;\n    /** 对应 DataView.validator：已销毁或未关联 DataTable 时抛错。 */\n    readonly getValidator: () => DataValidator | undefined;\n    readonly getQueryContext: () => DataViewQueryContext;\n    readonly getQueryConfig: () => NonNullable<ViewMetadata['queryConfig']>;\n    readonly getNewRowFields: () => readonly string[] | undefined;\n    readonly getAllowDelete: () => boolean;\n    readonly getScopeFilter: () => DataViewFilterTree | undefined;\n    readonly getFilterExpression: () => DataViewFilterTree | undefined;\n    readonly getPrimaryKey: () => string;\n    readonly getEffectivePkFields: () => string[];\n    readonly getComputedColumnNames: () => ReadonlySet<string>;\n    readonly getColumns: () => readonly DataColumn[];\n    readonly getRows: () => DataRow[];\n    readonly getRowById: (id: string | number) => DataRow | null;\n    readonly getPkKey: (row: DataRow) => string | number | undefined;\n    readonly getCurrentRowId: () => string | number | null;\n    readonly getSelectedRowIds: () => Array<string | number>;\n    readonly fieldAccess: (row: DataRow | null, field: string) => DataViewFieldAccess;\n    readonly stripComputedColumns: (data: Partial<DataRow>) => Partial<DataRow>;\n    readonly applyComputedColumns: (rows: DataRow[]) => void;\n    readonly queryNewRowColumn: (context: DataViewQueryResult, field: string) => DataColumn | undefined;\n    readonly preflightNewRowFields: (context: DataViewQueryResult, data: Partial<DataRow>, parentKey?: unknown) => void;\n    readonly dirtyTracking: () => DirtyTrackingDelegate;\n    readonly editingRows: () => EditingRowsDelegate;\n    readonly updateEditingValue: (id: string | number, field: string, value: unknown) => DataRow;\n    readonly editRowById: (id: string | number, data: Partial<DataRow>) => Promise<boolean | CrudResult<DataRow>>;\n    readonly updateRowById: (id: string | number, data: Partial<DataRow>) => boolean;\n    readonly deleteRowById: (id: string | number) => boolean;\n    readonly appendRow: (row: DataRow) => void;\n    readonly rebuildColumnMap: () => void;\n    readonly emitRowsChanged: () => void;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    /** 视图自身；仅作跨视图保存批次中的身份与回调实参，委托不读取其私有状态。 */\n    readonly getView: () => DataView;\n    readonly getTableName: () => string;\n    readonly getViewId: () => string;\n    /** 对应 DataView.destroyed（含正在释放）。 */\n    readonly isDestroyed: () => boolean;\n    readonly logError: (message: string) => void;\n    readonly assertResultWritable: () => void;\n    readonly getMutating: () => boolean;\n    readonly getMutatingCount: () => number;\n    readonly getMutatingError: () => Error | null;\n    readonly trackMutating: (delta: 1 | -1, error?: Error | null) => void;\n    /** 读取 `#queryExecutor`。 */\n    readonly getQueryExecutor: () => DataViewQueryExecutor | undefined;\n    /** 读取 `#queryResult` 原值，不做身份复核。 */\n    readonly getQueryResult: () => DataViewQueryResult | undefined;\n    /** 复核身份后的当前结果；已销毁或身份不一致时抛错。 */\n    readonly currentQueryResult: () => DataViewQueryResult | undefined;\n    readonly queryIdentity: () => DataViewQueryIdentity;\n    /** 读取 `#refreshingSavedRowPermissions`。 */\n    readonly isRefreshingSavedRowPermissions: () => boolean;\n    /** 读取 `#explicitNewRowIds`。 */\n    readonly hasExplicitNewRowId: (id: string | number) => boolean;\n    /** 读取 `#childCreateParents`。 */\n    readonly getChildCreateParent: (id: string | number) => DataViewChildCreateProof | undefined;\n    /** 写入 `#queryResult`：仅用于接纳保存回执携带的新结果。 */\n    readonly acceptReceiptContext: (context: DataViewQueryResult) => void;\n    /** 写入 `#explicitNewRowIds`：回执接纳后释放该新增行的显式身份登记。 */\n    readonly forgetExplicitNewRowId: (id: string | number) => void;\n    /** 写入 `#childCreateParents`：回执接纳后释放该新增行的父身份证明。 */\n    readonly forgetChildCreateParent: (id: string | number) => void;\n    /** 写入当前行标识：新增行被正式身份替换后重指向。 */\n    readonly setCurrentRowId: (id: string | number | null) => void;\n    /** 写入选中行标识：新增行被正式身份替换后重指向。 */\n    readonly setSelectedRowIds: (ids: Array<string | number>) => void;\n    /** 写入总数：接纳回执携带的新总数。 */\n    readonly setTotal: (total: number) => void;\n    readonly getDataTable: () => DataTable | null;\n    /** 对应 DataView.dataSet：已销毁或未关联 DataTable 时抛错。 */\n    readonly getDataSet: () => DataSet | undefined;\n    /** 对应 DataView.validator：已销毁或未关联 DataTable 时抛错。 */\n    readonly getValidator: () => DataValidator | undefined;\n    readonly getQueryContext: () => DataViewQueryContext;\n    readonly getQueryConfig: () => NonNullable<ViewMetadata['queryConfig']>;\n    readonly getNewRowFields: () => readonly string[] | undefined;\n    readonly getAllowDelete: () => boolean;\n    readonly getScopeFilter: () => DataViewFilterTree | undefined;\n    readonly getFilterExpression: () => DataViewFilterTree | undefined;\n    readonly getPrimaryKey: () => string;\n    readonly getEffectivePkFields: () => string[];\n    readonly getComputedColumnNames: () => ReadonlySet<string>;\n    readonly getColumns: () => readonly DataColumn[];\n    readonly getColumn: (name: string) => DataColumn | undefined;\n    readonly getRows: () => DataRow[];\n    readonly getRowById: (id: string | number) => DataRow | null;\n    readonly getPkKey: (row: DataRow) => string | number | undefined;\n    readonly getCurrentRowId: () => string | number | null;\n    readonly getSelectedRowIds: () => Array<string | number>;\n    readonly fieldAccess: (row: DataRow | null, field: string) => DataViewFieldAccess;\n    readonly stripComputedColumns: (data: Partial<DataRow>) => Partial<DataRow>;\n    readonly applyComputedColumns: (rows: DataRow[]) => void;\n    readonly queryNewRowColumn: (context: DataViewQueryResult, field: string) => DataColumn | undefined;\n    readonly preflightNewRowFields: (context: DataViewQueryResult, data: Partial<DataRow>, parentKey?: unknown) => void;\n    readonly dirtyTracking: () => DirtyTrackingDelegate;\n    readonly editingRows: () => EditingRowsDelegate;\n    readonly hasEditingChanges: () => boolean;\n    readonly getEditingRow: (id: string | number) => DataRow | null;\n    readonly updateEditingValue: (id: string | number, field: string, value: unknown) => DataRow;\n    readonly editRowById: (id: string | number, data: Partial<DataRow>) => Promise<boolean | CrudResult<DataRow>>;\n    readonly updateRowById: (id: string | number, data: Partial<DataRow>) => boolean;\n    readonly deleteRowById: (id: string | number) => boolean;\n    readonly appendRow: (row: DataRow) => void;\n    readonly rebuildColumnMap: () => void;\n    readonly emitRowsChanged: () => void;\n}>",
+            "typeText": "Readonly<{\n    /** 视图自身；仅作跨视图保存批次中的身份与回调实参，委托不读取其私有状态。 */\n    readonly getView: () => DataView;\n    readonly getTableName: () => string;\n    readonly getViewId: () => string;\n    /** 对应 DataView.destroyed（含正在释放）。 */\n    readonly isDestroyed: () => boolean;\n    readonly logError: (message: string) => void;\n    readonly assertResultWritable: () => void;\n    readonly getMutating: () => boolean;\n    readonly getMutatingCount: () => number;\n    readonly getMutatingError: () => Error | null;\n    readonly trackMutating: (delta: 1 | -1, error?: Error | null) => void;\n    /** 已核原待确认捕获后登记忙碌。只读核验无须原结果可写。 */\n    readonly startPendingSaveVerification: () => void;\n    /** 读取 `#queryExecutor`。 */\n    readonly getQueryExecutor: () => DataViewQueryExecutor | undefined;\n    /** 读取 `#queryResult` 原值，不做身份复核。 */\n    readonly getQueryResult: () => DataViewQueryResult | undefined;\n    readonly getQueryResultRefreshIdentity: () => string | undefined;\n    readonly getRefreshIdentity: () => string;\n    readonly isResultStale: () => boolean;\n    /** 复核身份后的当前结果；已销毁或身份不一致时抛错。 */\n    readonly currentQueryResult: () => DataViewQueryResult | undefined;\n    readonly queryIdentity: () => DataViewQueryIdentity;\n    /** 读取 `#refreshingSavedRowPermissions`。 */\n    readonly isRefreshingSavedRowPermissions: () => boolean;\n    /** 读取 `#explicitNewRowIds`。 */\n    readonly hasExplicitNewRowId: (id: string | number) => boolean;\n    /** 读取 `#childCreateParents`。 */\n    readonly getChildCreateParent: (id: string | number) => DataViewChildCreateProof | undefined;\n    /** 写入 `#queryResult`：仅用于接纳保存回执携带的新结果。 */\n    readonly acceptReceiptContext: (context: DataViewQueryResult) => void;\n    /** 写入 `#explicitNewRowIds`：回执接纳后释放该新增行的显式身份登记。 */\n    readonly forgetExplicitNewRowId: (id: string | number) => void;\n    /** 写入 `#childCreateParents`：回执接纳后释放该新增行的父身份证明。 */\n    readonly forgetChildCreateParent: (id: string | number) => void;\n    /** 写入当前行标识：新增行被正式身份替换后重指向。 */\n    readonly setCurrentRowId: (id: string | number | null) => void;\n    /** 写入选中行标识：新增行被正式身份替换后重指向。 */\n    readonly setSelectedRowIds: (ids: Array<string | number>) => void;\n    /** 写入总数：接纳回执携带的新总数。 */\n    readonly setTotal: (total: number) => void;\n    readonly getDataTable: () => DataTable | null;\n    /** 对应 DataView.dataSet：已销毁或未关联 DataTable 时抛错。 */\n    readonly getDataSet: () => DataSet | undefined;\n    /** 对应 DataView.validator：已销毁或未关联 DataTable 时抛错。 */\n    readonly getValidator: () => DataValidator | undefined;\n    readonly getQueryContext: () => DataViewQueryContext;\n    readonly getQueryConfig: () => NonNullable<ViewMetadata['queryConfig']>;\n    readonly getNewRowFields: () => readonly string[] | undefined;\n    readonly getAllowDelete: () => boolean;\n    readonly getScopeFilter: () => DataViewFilterTree | undefined;\n    readonly getFilterExpression: () => DataViewFilterTree | undefined;\n    readonly getPrimaryKey: () => string;\n    readonly getEffectivePkFields: () => string[];\n    readonly getComputedColumnNames: () => ReadonlySet<string>;\n    readonly getColumns: () => readonly DataColumn[];\n    readonly getRows: () => DataRow[];\n    readonly getRowById: (id: string | number) => DataRow | null;\n    readonly getPkKey: (row: DataRow) => string | number | undefined;\n    readonly getCurrentRowId: () => string | number | null;\n    readonly getSelectedRowIds: () => Array<string | number>;\n    readonly fieldAccess: (row: DataRow | null, field: string) => DataViewFieldAccess;\n    readonly stripComputedColumns: (data: Partial<DataRow>) => Partial<DataRow>;\n    readonly applyComputedColumns: (rows: DataRow[]) => void;\n    readonly queryNewRowColumn: (context: DataViewQueryResult, field: string) => DataColumn | undefined;\n    readonly preflightNewRowFields: (context: DataViewQueryResult, data: Partial<DataRow>, parentKey?: unknown) => void;\n    readonly dirtyTracking: () => DirtyTrackingDelegate;\n    readonly editingRows: () => EditingRowsDelegate;\n    readonly updateEditingValue: (id: string | number, field: string, value: unknown) => DataRow;\n    readonly editRowById: (id: string | number, data: Partial<DataRow>) => Promise<boolean | CrudResult<DataRow>>;\n    readonly updateRowById: (id: string | number, data: Partial<DataRow>) => boolean;\n    readonly deleteRowById: (id: string | number) => boolean;\n    readonly appendRow: (row: DataRow) => void;\n    readonly rebuildColumnMap: () => void;\n    readonly emitRowsChanged: () => void;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -905,6 +889,15 @@
               }
             },
             {
+              "name": "startPendingSaveVerification",
+              "jsdoc": "已核原待确认捕获后登记忙碌。只读核验无须原结果可写。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
               "name": "getQueryExecutor",
               "jsdoc": "读取 `#queryExecutor`。",
               "parameters": [],
@@ -928,6 +921,33 @@
                   "name": "DataViewQueryResult",
                   "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
                 }
+              }
+            },
+            {
+              "name": "getQueryResultRefreshIdentity",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "intrinsic",
+                  "name": "string"
+                }
+              }
+            },
+            {
+              "name": "getRefreshIdentity",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "string"
+              }
+            },
+            {
+              "name": "isResultStale",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
               }
             },
             {
@@ -1315,26 +1335,6 @@
               }
             },
             {
-              "name": "getColumn",
-              "parameters": [
-                {
-                  "name": "name",
-                  "type": {
-                    "type": "intrinsic",
-                    "name": "string"
-                  }
-                }
-              ],
-              "type": {
-                "type": "optional",
-                "elementType": {
-                  "type": "reference",
-                  "name": "DataColumn",
-                  "sourcePath": "packages/spark-data/src/types.ts"
-                }
-              }
-            },
-            {
               "name": "getRows",
               "parameters": [],
               "type": {
@@ -1621,49 +1621,6 @@
                 "type": "reference",
                 "name": "EditingRowsDelegate",
                 "sourcePath": "packages/spark-data/src/strategies/editing/editing-rows-delegate.ts"
-              }
-            },
-            {
-              "name": "hasEditingChanges",
-              "parameters": [],
-              "type": {
-                "type": "intrinsic",
-                "name": "boolean"
-              }
-            },
-            {
-              "name": "getEditingRow",
-              "parameters": [
-                {
-                  "name": "id",
-                  "type": {
-                    "type": "union",
-                    "types": [
-                      {
-                        "type": "intrinsic",
-                        "name": "string"
-                      },
-                      {
-                        "type": "intrinsic",
-                        "name": "number"
-                      }
-                    ]
-                  }
-                }
-              ],
-              "type": {
-                "type": "union",
-                "types": [
-                  {
-                    "type": "reference",
-                    "name": "DataRow",
-                    "sourcePath": "packages/spark-data/src/types.ts"
-                  },
-                  {
-                    "type": "literal",
-                    "value": null
-                  }
-                ]
               }
             },
             {

@@ -103,3 +103,15 @@ ClassModel 全量门禁 (verify:class-model:full)
 | `search:*` | 值噪声检索 | 排查辅助 |
 
 新增脚本先按此分组命名；新增顶层目录或文件须同步 [tools/verify-root-layout.mjs](../tools/verify-root-layout.mjs) 的登记。
+
+### 公共包重构的跨层验收
+
+`pnpm run verify:cross-layer` 分别用包和消费者各自的 Vitest 配置执行原保存批次回归。包内验证 DataSet 返回的公开日志投影，根应用验证报表保存失败后保留后续编辑。此配对已接入 `verify:rules`。
+
+对其他合同运行 `pnpm run verify:cross-layer <包内测试文件> <实际消费者测试文件>`，传入仓根相对路径。两端可位于不同包，消费者也可位于根应用。选择与变更相关、可完整执行的测试文件。日志逐层报告通过数和收集数，两层均有实际通过用例且无跳过、失败或未处理异常才通过。默认报表用例只证明其覆盖的合同。
+
+例如，修改页面调用的场景输入时，同时验证 PageRuntime 实例和路由传入的参数能否到达正式查询 owner。
+
+```sh
+pnpm run verify:cross-layer packages/spark-project-model/src/tests/page-runtime.test.ts tests/runtime/page/runtime/page-scenario-inputs.test.ts
+```

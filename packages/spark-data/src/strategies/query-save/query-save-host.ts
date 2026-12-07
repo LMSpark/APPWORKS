@@ -37,11 +37,16 @@ export type QuerySaveHost = Readonly<{
   readonly getMutatingCount: () => number
   readonly getMutatingError: () => Error | null
   readonly trackMutating: (delta: 1 | -1, error?: Error | null) => void
+  /** 已核原待确认捕获后登记忙碌。只读核验无须原结果可写。 */
+  readonly startPendingSaveVerification: () => void
 
   /** 读取 `#queryExecutor`。 */
   readonly getQueryExecutor: () => DataViewQueryExecutor | undefined
   /** 读取 `#queryResult` 原值，不做身份复核。 */
   readonly getQueryResult: () => DataViewQueryResult | undefined
+  readonly getQueryResultRefreshIdentity: () => string | undefined
+  readonly getRefreshIdentity: () => string
+  readonly isResultStale: () => boolean
   /** 复核身份后的当前结果；已销毁或身份不一致时抛错。 */
   readonly currentQueryResult: () => DataViewQueryResult | undefined
   readonly queryIdentity: () => DataViewQueryIdentity
@@ -80,7 +85,6 @@ export type QuerySaveHost = Readonly<{
   readonly getEffectivePkFields: () => string[]
   readonly getComputedColumnNames: () => ReadonlySet<string>
   readonly getColumns: () => readonly DataColumn[]
-  readonly getColumn: (name: string) => DataColumn | undefined
   readonly getRows: () => DataRow[]
   readonly getRowById: (id: string | number) => DataRow | null
   readonly getPkKey: (row: DataRow) => string | number | undefined
@@ -94,8 +98,6 @@ export type QuerySaveHost = Readonly<{
 
   readonly dirtyTracking: () => DirtyTrackingDelegate
   readonly editingRows: () => EditingRowsDelegate
-  readonly hasEditingChanges: () => boolean
-  readonly getEditingRow: (id: string | number) => DataRow | null
   readonly updateEditingValue: (id: string | number, field: string, value: unknown) => DataRow
   readonly editRowById: (id: string | number, data: Partial<DataRow>) => Promise<boolean | CrudResult<DataRow>>
   readonly updateRowById: (id: string | number, data: Partial<DataRow>) => boolean

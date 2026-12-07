@@ -53,7 +53,6 @@ describe('verifyBlueprintNodeTree', () => {
   it.each([
     ['vue:/CustomerPermissionView', 'DE0B8B98FFDB7BDBA03356A7D79115C1'],
     ['vue:/CustomerTransferView', 'B0F3B7A9FC819CB8ACAEFE2F7D3D54AC'],
-    ['vue:/AttendanceView', 'D0F50B4D8FC7F7AA7CF460D729809123'],
   ])('accepts the saved CRM legacy target %s for the exact delivered scope', (target, scene) => {
     const project = '9D23288E069FF46DFEDC74A96AE24986'
     const saved = {rowid: scene, SysId: project, conid: scene, conType: 'Navitem', IsShowAtNav: 1, NavigationUrl: target}
@@ -66,15 +65,6 @@ describe('verifyBlueprintNodeTree', () => {
     expect(verifySaved(node({...saved, conid: 'other'})).issues[0]?.code).toBe('TARGET_INVALID')
     expect(verifySaved(node(saved, ['SysId'])).issues[0]?.code).toBe('TARGET_INVALID')
     expect(targetPattern.test(target)).toBe(false)
-  })
-
-  it.each([
-    'vue:/login',
-    'vue:/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page',
-    'vue:/features/organization/organization-structure/ui/organization-structure-page',
-  ])('rejects an existing delivery resource outside the application scope (%s)', target => {
-    const result = verify('page', [page('page', '', target)], [target])
-    expect(result).toMatchObject({ok: false, issues: [{code: 'TARGET_INVALID', message: expect.stringContaining('不属于应用作用域')}]})
   })
 
   it('passes a module directory without data space or vue address', () => {

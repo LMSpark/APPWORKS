@@ -127,7 +127,7 @@ export class DataSetSaveJournalDelegate {
   /** 返回仍可以首次派发的同一单阶段批次选项。调用者在同一同步段进入执行器。 */
   preparedSaveOptions(batchId: string): DataSetSaveChangesOptions {
     const current = this.state.journal, phase = current?.phases[0]
-    if (!current?.prepared || current.batchId !== batchId || current.phases.length !== 1 || current.completed || !phase || phase.dispatched === true
+    if (!current?.prepared || current.batchId !== batchId || current.phases.length !== 1 || current.completed || !phase
       || phase.views.some(view => view.state !== 'pending' || view.draftDiscarded)
       || this.state.inFlight > 0 || this.state.dispatchOwner || this.host.isDestroyed()) {
       throw new Error('DATA_SET_SAVE_JOURNAL_BATCH: 原准备批次已变化、派发或结算')

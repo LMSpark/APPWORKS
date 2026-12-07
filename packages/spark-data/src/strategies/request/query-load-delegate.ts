@@ -16,6 +16,10 @@ import type { FetchNestedInput } from '../../node-tree/tree-manager'
 import type { DataViewFilterTree } from '../../query/filter/data-view-filter-contract'
 import { DataViewUnsavedChangesError } from '../../data-view/data-view-unsaved-changes-error'
 import type { DataViewQueryResult } from '../../data-view/data-view-query-save-types'
+import { restoreDetachedCreateDrafts } from '../query-save/detached-create-drafts'
+import type { MixedQueryDraftRecovery } from './mixed-query-draft-recovery'
+import { QueryCascadeProof } from './query-cascade-proof'
+import { rememberQueryInput } from './query-result-input'
 import { RequestState } from '../../types'
 import type { CrudResult, DataRow, NestedTreeNode, QueryParams } from '../../types'
 import type { QueryIngestDelegate } from './query-ingest-delegate'
@@ -48,9 +52,10 @@ export class QueryLoadDelegate {
    *
    * @param params 查询参数；未提供的分页、排序、过滤及查询配置由当前视图生成，显式值只覆盖本次请求。
    */
-  async loadFromServer(params?: QueryParams): Promise<CrudResult> {
+  async loadFromServer(params?: QueryParams, recovery?: MixedQueryDraftRecovery): Promise<CrudResult> {
     const view = this.view
-    view.assertResultReplacementAllowed()
+    if (recovery) recovery.assertCurrent()
+    else view.assertResultReplacementAllowed()
     if (view.requestState === RequestState.Loading) return { success: false, message: 'Already loading' }
     const assertOriginalResult=this.captureQueryReplacementGuard()
 
@@ -60,7 +65,8 @@ export class QueryLoadDelegate {
 
     try {
       const resultRefreshIdentity = this.scope.refreshIdentity()
-      isScopeCurrent = this.scope.captureQueryScope(resultRefreshIdentity)
+      const matchesQuery = this.scope.captureQueryScope(resultRefreshIdentity)
+      isScopeCurrent = recovery ? () => matchesQuery() && recovery.matchesReadbackScope() : matchesQuery
       this.host.setRequestState(RequestState.Loading)
       if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) return this.host.createRequestSupersededResult()
       const loadParams = this.buildTreeModeParams({...DataViewQuery.capture(view.queryConfig), ...params})
@@ -92,19 +98,24 @@ export class QueryLoadDelegate {
         if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) return this.host.createRequestSupersededResult()
       }
       const executor = this.host.getQueryExecutor()
+      let restoreDrafts: (() => void) | undefined
+      let suppliedInput: QueryParams | undefined
+      let cascade: QueryCascadeProof | undefined
       if (executor !== undefined) {
         view.dataSet?.formalQueryGuard?.()
         // 查询 owner 一次运行只绑定一次，释放只在 destroy；此处核对后若已释放则 ownsLoadRequest 返回 false，不会读取到释放后的 owner。
         if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) return this.host.createRequestSupersededResult()
-        const isInvocationCurrent = () => requestId === this.host.getLoadRequestId() && isScopeCurrent()
-        queryResult = await executor.executeQuery(view, loadParams, isInvocationCurrent)
+        const dispatchParams = recovery?.confirmDispatch(loadParams) ?? loadParams
+        // An input that cannot be snapshotted remains readable, but cannot prove a later mixed-draft transfer.
+        try {suppliedInput = structuredClone(dispatchParams)} catch { /* Ordinary reads have no mixed-draft proof requirement. */ }
+        try {cascade = QueryCascadeProof.capture(view)} catch { /* Only original-source recovery requires this proof. */ }
+        const parentRead = loadParams.parentResult ? this.observeParentRead(loadParams.parentResult.childModelName) : undefined
+        try {queryResult = await executor.executeQuery(view, dispatchParams)}
+        finally {parentRead?.release()}
         if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) return this.host.createRequestSupersededResult()
-        if (loadParams.parentResult) {
-          const parent = DataViewParentResult.resolve(view)
-          if (!parent) throw new Error('DATA_VIEW_PARENT_SOURCE: 父来源不存在')
-          parentCapture = parent.captureChildResult(loadParams.parentResult.childModelName)
-          if (parentCapture.result !== queryResult) throw new Error('DATA_VIEW_PARENT_SOURCE: owner返回了不同父结果')
-        }
+        parentCapture = parentRead?.capture()
+        parentCapture?.assertCurrent()
+        if (parentCapture && parentCapture.result !== queryResult) throw new Error('DATA_VIEW_PARENT_SOURCE: owner返回了不同父结果')
         result = { success: true, data: { rows: queryResult.rows, total: queryResult.total } }
       } else {
         result = await this.host.crudList(loadParams)
@@ -130,13 +141,24 @@ export class QueryLoadDelegate {
           const captured = parentCapture
           assertPublishedParent = captured ? () => {assertParentInputs?.(); captured.assertCurrent()} : undefined
           this.host.replaceParentResultGuard(assertPublishedParent)
-          try {this.ingest.ingestQueryResult(queryResult, resultRefreshIdentity)} catch (error) {this.host.replaceParentResultGuard(previousGuard); throw error}
+          try {this.ingest.ingestQueryResult(queryResult, resultRefreshIdentity, recovery)} catch (error) {this.host.replaceParentResultGuard(previousGuard); throw error}
+          if (suppliedInput && this.scope.ownsLoadRequest(requestId, isScopeCurrent)) {
+            rememberQueryInput(view, {result: queryResult, input: suppliedInput, ...(cascade?.isCurrent() ? {cascade: cascade.identity} : {})})
+          }
+          const context = queryResult
+          restoreDrafts = () => restoreDetachedCreateDrafts({view, context, refreshIdentity: resultRefreshIdentity,
+            queryInput: suppliedInput, editingRows: this.host.editingRows,
+            removeRow: id => {if (view.mutation.deleteRowById(id) && !view.destroyed) this.host.syncTreeManagerFromRows()},
+            isCurrent: () => this.scope.ownsLoadRequest(requestId, isScopeCurrent)
+              && (!recovery || (!view.mutating && !view.hasUnconfirmedSave && this.host.captureQueryResultBaseline().context === context))})
+          if (!recovery) restoreDrafts()
         } else {
           assertOriginalResult()
           const response = normalizeServerRowsData(result.data, `DataView.loadFromServer ${view.tableName}@${view.viewId}`)
-          // 只接纳服务响应明确给出的分页，后续通知不能改变本次完成证明。
-          if (!Array.isArray(response)) isScopeCurrent = this.scope.captureQueryScope(this.scope.refreshIdentity(response))
+          // 在写入行之前固定响应明确给出的分页，后续通知不能改变本次完成证明。
+          const completionScope = Array.isArray(response) ? isScopeCurrent : this.scope.captureQueryScope(this.scope.refreshIdentity(response))
           view.updateFromServer(response)
+          isScopeCurrent = completionScope
         }
         // 确保树形数据的所有子节点计算列已求值，再触发 autoFirst（会级联到子视图）
         this.host.applyComputedColumns(view.rows)
@@ -144,7 +166,7 @@ export class QueryLoadDelegate {
           if (!isScopeCurrent()) return false
           try {assertPublishedParent?.(); return true} catch {return false}
         }
-        if (!this.scope.completeLoadRequest(requestId, canComplete)) return this.host.createRequestSupersededResult()
+        if (!this.scope.completeLoadRequest(requestId, canComplete, recovery ? restoreDrafts : undefined)) return this.host.createRequestSupersededResult()
       } else {
         this.host.setRequestState(RequestState.Failed)
       }
@@ -161,8 +183,35 @@ export class QueryLoadDelegate {
     }
   }
 
-  /** 独立树接口沿本视图的加载代次和原展示行接纳结果。 */
-  async loadTreeNested(input: FetchNestedInput): Promise<CrudResult<NestedTreeNode[]>> {
+  /** 记录父结果就绪时的来源。由 owner 先核正式子配置并发起必要的父读取。 */
+  private observeParentRead(childModelName: string): Readonly<{
+    capture: () => ReturnType<DataView['captureChildResult']>; release: () => void
+  }> {
+    const view = this.view, parent = DataViewParentResult.resolve(view)
+    if (!parent) throw new Error('DATA_VIEW_PARENT_SOURCE: 父来源不存在')
+    let capture: ReturnType<DataView['captureChildResult']> | undefined, error: Error | undefined
+    const onReady = () => {
+      if (capture || error || parent.requestState !== RequestState.Loaded) return
+      try {capture = parent.captureChildResult(childModelName)} catch (cause) {error = toError(cause)}
+    }
+    const release = () => {
+      parent.events.off('requestStateChanged', onReady)
+      view.events.off('disposing', release)
+    }
+    parent.events.on('requestStateChanged', onReady)
+    view.events.on('disposing', release)
+    onReady()
+    return {
+      capture: () => {
+        if (!capture) throw error ?? new Error('DATA_VIEW_PARENT_SOURCE: 本次读取缺少已就绪的父结果')
+        return capture
+      },
+      release,
+    }
+  }
+
+  /** Request-local proof only; does not create an editable row store or change dirty tracking. */
+  captureQueryReplacementGuard():()=>void{
     const view = this.view
     view.assertResultReplacementAllowed()
     if (view.queryConfig.cacheType && view.queryConfig.cacheType !== 'none') {

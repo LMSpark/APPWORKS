@@ -49,12 +49,13 @@ export class CascadeDelegate {
     let previous: ReturnType<typeof read> | undefined
     const fail = (error: unknown) => {
       previous = undefined
-      this.host.rejectCascade(error)
+      this.host.rejectCascade(error, true)
       logger.error(`级联输入 ${this.host.tableName}:${this.host.viewId} 失败`, error)
     }
     try { previous = read() } catch (error) { fail(error) }
     const generation = this.generation
     const handler = () => {
+      if (dataSet.destroyed || this.host.destroyed || generation !== this.generation) return
       try {
         const next = read()
         if (DataViewCascadeValueBinding.equal(previous, next)) return
@@ -87,7 +88,7 @@ export class CascadeDelegate {
       const view = dataSet.getView(cascade.parentTable, cascade.parentViewId)
       if (!view) throw new Error(`CASCADE_VALUE_VIEW: 输入视图不存在 ${source}`)
       for (const event of ['rowsChanged', 'cleared', 'currentRowChanged', 'selectedRowsChanged',
-        'editingFieldChanged', 'editingChanged', 'editingDiscarded', 'requestStateChanged'] as const) {
+        'editingFieldChanged', 'editingChanged', 'editingDiscarded', 'requestStateChanged', 'configChanged', 'disposing'] as const) {
         view.events.on(event, handler)
         this.cascadeUnsubscribers.push(() => view.events.off(event, handler))
       }
@@ -101,7 +102,7 @@ export class CascadeDelegate {
     const read = () => ({state: parent.requestState, disposed: parent.destroyed,
       capture: !parent.destroyed && parent.requestState === RequestState.Loaded ? parent.captureChildResult(source.childModelName) : undefined})
     const generation = this.generation
-    const fail = (error: unknown) => {if (!this.host.destroyed) this.host.rejectCascade(error)}
+    const fail = (error: unknown) => {if (!this.host.destroyed) this.host.rejectCascade(error, true)}
     let previous: ReturnType<typeof read> | undefined
     try {previous = read()} catch (error) {fail(error)}
     let observedResult = previous?.capture !== undefined

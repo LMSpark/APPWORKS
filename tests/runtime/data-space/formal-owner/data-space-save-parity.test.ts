@@ -49,7 +49,6 @@ describe('original save recovery after post-dispatch invalidation', () => {
     expect(http.calls.map(config => config.url)).toEqual(['/api/DataOperation/GetData', '/api/DataOperation/BatchTableOperateRequestByCRUD'])
   })
 
-
   it.each(['scope', 'abort', 'ordinary-read-error'] as const)('preserves both original models when the second added-row permission read encounters %s', async mode => {
     const controller = new AbortController()
     let scope = 'original', queries = 0, writes = 0

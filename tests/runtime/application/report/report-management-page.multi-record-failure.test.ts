@@ -26,6 +26,30 @@ await import('@/views/features/integration/report/ui/report-management-page.vue'
 installReportPageLifecycle()
 
 describe('报表多记录修改的失败收敛', () => {
+  it('keeps delete drafts out of receipt recovery when transport preparation rejects both models', async () => {
+    const f = await open()
+    await seed(f)
+    const remove = f.http.interceptors.request.use({onRequest: config => {
+      if (config.url.endsWith('/BatchTableOperateRequestByCRUD')) throw new Error('formal report request preparation rejected')
+      return config
+    }})
+    try {
+      await rowAction(f, '删除', infoRow(f))
+      await confirmBox(true)
+      await vi.waitFor(() => expect(f.wrapper.text()).toContain('formal report request preparation rejected'))
+
+      expect(f.http.saves).toHaveLength(0)
+      expect(f.dataSet.saveJournal.views.map(item => [item.tableName, item.state])).toEqual([
+        ['Base_ReportInfo', 'not-applied'], ['Base_Report', 'not-applied'],
+      ])
+      expect(f.wrapper.findAllComponents(RendererButton).some(button => button.props('label') === '核验原保存结果')).toBe(false)
+      const reopened = await readPersistedReport(scenario, f.http)
+      expect(reopened.info.rows.map(row => row['rowid'])).toEqual(['R1'])
+      expect(reopened.versions.rows.map(row => row['rowid'])).toEqual(['V1', 'V2'])
+      expect(f.http.saves).toHaveLength(0)
+    } finally {remove()}
+  })
+
   it('行操作绑定报表目录的正式完整视图键', async () => {
     const f = await open()
     await seed(f)

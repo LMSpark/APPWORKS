@@ -203,6 +203,22 @@
         "method.createRequestSupersededResult.return": {
           "$ref": "../../types/view-and-query.ts.json#/$defs/CrudResult"
         },
+        "method.editingRows.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.editingRows.return": {
+          "$ref": "../editing/editing-rows-delegate.ts.json#/$defs/EditingRowsDelegate"
+        },
+        "method.newRows.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.newRows.return": {
+          "$ref": "../query/new-row-delegate.ts.json#/$defs/NewRowDelegate"
+        },
         "method.logDebug.params": {
           "type": "object",
           "properties": {
@@ -323,6 +339,12 @@
           "additionalProperties": false
         },
         "method.applyComputedColumns.return": true,
+        "method.syncTreeManagerFromRows.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.syncTreeManagerFromRows.return": true,
         "method.rebuildColumnMap.params": {
           "type": "object",
           "properties": {},
@@ -393,6 +415,16 @@
           "additionalProperties": false
         },
         "method.finishQueryResultIngest.return": true,
+        "method.publishRebasedServerRows.params": {
+          "type": "object",
+          "properties": {
+            "data": {
+              "$ref": "../../data-view/data-view-public-types.ts.json#/$defs/DataViewServerRowsPayload"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.publishRebasedServerRows.return": true,
         "method.withViewQueryDefaults.params": {
           "type": "object",
           "properties": {
@@ -821,6 +853,24 @@
               }
             },
             {
+              "name": "editingRows",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "EditingRowsDelegate",
+                "sourcePath": "packages/spark-data/src/strategies/editing/editing-rows-delegate.ts"
+              }
+            },
+            {
+              "name": "newRows",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "NewRowDelegate",
+                "sourcePath": "packages/spark-data/src/strategies/query/new-row-delegate.ts"
+              }
+            },
+            {
               "name": "logDebug",
               "parameters": [
                 {
@@ -1013,6 +1063,14 @@
               }
             },
             {
+              "name": "syncTreeManagerFromRows",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
               "name": "rebuildColumnMap",
               "parameters": [],
               "type": {
@@ -1092,6 +1150,24 @@
               "name": "finishQueryResultIngest",
               "jsdoc": "`#ingestingQueryResult = false`。",
               "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "publishRebasedServerRows",
+              "jsdoc": "仅在正式原查询已校验并装入全部保留草稿时发布行。",
+              "parameters": [
+                {
+                  "name": "data",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewServerRowsPayload",
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-public-types.ts"
+                  }
+                }
+              ],
               "type": {
                 "type": "intrinsic",
                 "name": "void"

@@ -37,3 +37,11 @@
 补充原节点读取证明。在实际父目录，选中节点等待授权候选时，节点视图重读并删除原行或替换为同键新行，旧选择也应失效。设计宿主从原节点 DataView 捕获正式原行及键的读取证明，与现有选择代次一起传给授权适配器，候选返回后、正式授权派发及面板接纳前复核。回归两条已复现的旧节点零读取、零写入，随后实际选择可读新节点应正常显示自己的授权。保留待保存草稿及新增节点的原边界。 [现行隔离反例](archive/ledger/ledger-history-part-02.md#aw08-workflow-node-read-proof-20261128)
 
 同一草稿切换守卫须同步回复真实画布事件。候选保持原 DataView 授权草稿和原选择，拒绝时经既有 GraphSelection `control.cancel` 阻止标准图移动节点表的当前行。沿现有目录挂载用真实节点点击核图、表、草稿和读写计数。宿主和原回归文件范围与原节点读取批次相同。 [统一台账](archive/ledger/ledger-history-part-02.md#aw08-workflow-node-read-proof-20261128)
+
+## 2026-12-06 节点授权面板和保存持续核对原节点
+
+- 从流程模型目录打开设计，节点授权沿当前 PageRuntime 的原节点 DataView 捕获可读主键和流程号。节点重读、切换或原视图释放会撤下旧面板。授权表格复用标准 DataView 状态，在草稿变化后更新保存按钮。
+- 面板保存和整页保存都经 FunctionNodeAuth 对应 DataTable 的首次保存约束。正式 owner 在请求交给传输前复核同一节点证明。失效时零派发、保留草稿，仍可显式取消。已经派发的原回执和查询继续按原批次核验，无需重选节点，也不会重复提交。
+- 目录挂载的四个对照在改前有三项失败，分别是同键刷新仍显示旧授权、面板按钮滞留禁用、整页保存准备期间移除节点仍派发。原回执丢失后的核验对照改前通过。定版 16 项定向通过，合并 13 套 234 项在 34.92 秒内通过。SPARK Data 67 套 1662 项、工程门禁、ClassModel 生成、前端构建以及归档文档和布局检查通过。 [改前](../artifacts/.responsibility-layout-implementation/aw08-node-authorization-submit-release/baseline-node-auth-red.log) · [定向](../artifacts/.responsibility-layout-implementation/aw08-node-authorization-submit-release/candidate-node-auth-smoke.log) · [合并](../artifacts/.responsibility-layout-implementation/aw08-node-authorization-submit-release/candidate-integrated-smoke.log) · [SPARK Data](../artifacts/.responsibility-layout-implementation/aw08-node-authorization-submit-release/candidate-data-package.log) · [工程](../artifacts/.responsibility-layout-implementation/aw08-node-authorization-submit-release/candidate-verify.log)
+- 领码科技以 wangtao 从元数据管理的实际授权导航冷开流程模型。候选前端打开真实设计工具，使用本地模型行、图文件和节点授权样本，在画布选中节点后显示对应授权。实服查询限会话、菜单和结构元数据。正式节点授权写入、原回执和办理消费待获准样本。 [浏览器证据](../artifacts/.responsibility-layout-implementation/aw08-node-authorization-submit-release/node-auth-design-browser-20261206054204221.json)
+- 远端 main 提交 268aca964724e7a90b1ea8cd1078e0021946dad8 已独立回读，14 个源码和测试路径及 13 个生成路径与定版一致。 [远端记录](../artifacts/.responsibility-layout-implementation/aw08-node-authorization-submit-release/remote-delivery.json)

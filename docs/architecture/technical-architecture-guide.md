@@ -189,7 +189,7 @@ Page05 的验收需要同时覆盖场景、宿主和原件。补齐资料历史�
 
 **当前证据边界**。宿主以 `hasLowcodeSession` 启用平台菜单，系统菜单来自本地登记。个人平台管理授权和部署委派需要正式服务证明。
 
-入口：[main.ts](../../src/main.ts)、[应用 scope](../../src/platform-adapters/application-access/application-scope.ts)、[路由守卫](../../src/services/application-entry/application-navigation-guard.ts)、[系统菜单登记](../../config/navigation/vue-pages.json)、[Lowcode 应用入口](../../src/platform-adapters/application-access/lowcode-application-entry.ts)、[Lowcode 导航](../../src/platform-adapters/application-access/lowcode-navigation.ts)、[路由合同](platform-application-routing.md)。
+入口：[main.ts](../../src/main.ts)、[应用 scope](../../src/platform-adapters/application-access/application-scope.ts)、[路由守卫](../../src/services/project/navigation/project-navigation-guard.ts)、[系统菜单登记](../../config/navigation/vue-pages.json)、[Lowcode 应用入口](../../src/platform-adapters/application-access/lowcode-application-entry.ts)、[Lowcode 导航](../../src/platform-adapters/application-access/lowcode-navigation.ts)、[路由合同](platform-application-routing.md)。
 
 ### 4.3 应用、页面与数据身份
 
@@ -361,7 +361,7 @@ sequenceDiagram
 
 每批验收记录使用同一条路径描述“谁在何域 → 进入哪个节点 → 装载何版本与视图 → 原查询及目标 → 分项回执 → 重开结果”。评估是否降低出错时，记录同一组反例中**首个失败点是否正确、失败是否被显示为正常结果、核验是否引发重复派发、已确认项是否能独立回读**。上线前后有可比较样本时，再比较定位到责任层所需时间。
 
-源码与现有用例入口：[报表模型弹窗](../../src/views/features/integration/report/ui/report-model-dialog.vue)、[报表保存](../../src/views/features/integration/report/ui/report-save.ts)、[报表管理用例](../../tests/runtime/application/report/report-management-page.test.ts)、[导航守卫用例](../../tests/runtime/auth-nav/navigation/application-navigation-guard.test.ts)、[发布用例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts)、[场景装配用例](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts)、[保存模式用例](../../packages/spark-data/src/tests/crud/commit-mode.test.ts)。
+源码与现有用例入口：[报表模型弹窗](../../src/views/features/integration/report/ui/report-model-dialog.vue)、[报表保存](../../src/views/features/integration/report/ui/report-save.ts)、[报表创建与恢复用例](../../tests/runtime/application/report/report-management-page.create-and-recovery.test.ts)、[报表多记录失败用例](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts)、[导航守卫用例](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts)、[发布用例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts)、[场景装配用例](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts)、[保存模式用例](../../packages/spark-data/src/tests/crud/commit-mode.test.ts)。
 
 ### 5.4 当前证据边界与待核事项
 

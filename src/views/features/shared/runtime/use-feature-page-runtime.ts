@@ -7,8 +7,8 @@
 import {computed, onBeforeUnmount, ref, toValue, watch, type MaybeRefOrGetter, type Ref} from 'vue'
 import {useRoute} from 'vue-router'
 import type {PageTool} from '@spark-appworks/spark-project-model'
-import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
-import {buildDataViewKey, DataViewParentResult, RequestState, type DataView} from '@spark-appworks/spark-data'
+import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'
+import {buildDataViewKey, RequestState, type DataView} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {buildApplicationPath, resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
@@ -19,7 +19,7 @@ type FeaturePageRuntimeOptions = Readonly<{
   scenarioId: string
   /** 正式工具定义；与主场景共用同一运行实例。 */
   tool?: PageTool | ((navigationId: string) => PageTool)
-  /** 页面导航节点及其蓝图场景身份；省略时页面与数据空间同一身份。 */
+  /** 需要指定旧入口时校验此节点键；省略时使用本次已解析的正式导航节点。 */
   navigationId?: string
   /** 主视图所属的正式模型名称，而非物理来源别名。 */
   modelName: MaybeRefOrGetter<string>
@@ -47,25 +47,6 @@ type FeaturePageRuntimeOptions = Readonly<{
   preserveRuntime?: () => boolean
 }>
 
-/** 已声明的必需父视图先启动，数据层继续等待父结果及应用级联输入。 */
-function orderRequiredInitialReads(views: readonly DataView[]): DataView[] {
-  const pending = new Set(views)
-  const ordered: DataView[] = []
-  const add = (view: DataView): void => {
-    if (!pending.delete(view)) return
-    const parentResult = DataViewParentResult.resolve(view)
-    if (parentResult) add(parentResult)
-    const dataSet = view.getDataSet()
-    if (dataSet) for (const cascade of dataSet.getParentCascades(view.tableName, view.viewId)) {
-      const parent = dataSet.getView(cascade.parentTable, cascade.parentViewId)
-      if (parent) add(parent)
-    }
-    ordered.push(view)
-  }
-  for (const view of views) add(view)
-  return ordered
-}
-
 /** 复合入口等候伙伴视图时保留每次首读的归属，包括同值重读和查询输入往返。 */
 function observeRequiredInitialRead(view: DataView, title: string) {
   const key = buildDataViewKey(view.dataTable?.modelBinding?.modelName ?? view.tableName, view.viewId, view.getDataSet()?.scenarioId)
@@ -90,10 +71,10 @@ function observeRequiredInitialRead(view: DataView, title: string) {
     if (!assertOriginalResult) {replaced = true; return}
     try {assertCurrent()} catch {replaced = true}
   }
+  view.events.on('requestStateChanged', onState)
+  view.events.on('configChanged', onConfig)
   return {
     async read() {
-      view.events.on('requestStateChanged', onState)
-      view.events.on('configChanged', onConfig)
       const result = await view.requestRefresh({defer: false})
       if (replaced || result.refreshStatus === 'invalidated') throw invalidated()
       if (!result.success || result.refreshStatus !== 'read') {
@@ -125,6 +106,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
     provide: () => undefined,
     remove: () => sparkRemove(PAGE_RUNTIME),
   })
+  useSystemPageDirtySource({get isDirty() {return session.runtime?.isDirty === true}}, false)
   const ready = ref(false), loading = ref(false), error = ref('')
   const reloadBlocked = ref(false)
   const readTarget = () => ({
@@ -152,7 +134,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
   async function loadCurrentRoute(): Promise<void> {
     const binding = target.value
     const {projectId, nodeId: nodeIdRaw, state, scenario, companionScenario} = binding
-    if (session.runtime && options.preserveRuntime?.()) {
+    if (session.runtime && (session.runtime.isDirty || options.preserveRuntime?.() === true)) {
       const sameBinding = currentBinding !== undefined && sameNavigation(currentBinding, binding)
       if (!sameBinding) {
         generation++
@@ -224,7 +206,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         await reads
         return
       }
-      const originalReads = orderRequiredInitialReads(views).map(item => observeRequiredInitialRead(item, title))
+      const originalReads = views.map(item => observeRequiredInitialRead(item, title))
       try {
         await Promise.all(originalReads.map(item => item.read()))
         if (!isCurrent(current, own) || target.value !== binding) return

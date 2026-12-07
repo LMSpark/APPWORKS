@@ -145,6 +145,7 @@ export async function reloadAndSyncNavigation(
     navTree = await refreshRoutes()
   } catch (error: unknown) {
     receipt?.assertCurrent()
+    syncCommittedNavigationFromRouter()
     throw error
   }
   receipt?.assertCurrent()

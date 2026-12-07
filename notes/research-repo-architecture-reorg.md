@@ -1,8 +1,8 @@
-状态：research（研读记录；不是已批准计划，是否现行以当前源码为准；计划见 [plan-repo-architecture-reorg.md](plan-repo-architecture-reorg.md)）
+状态：完成（研读结论已迁入现行架构文档、代码门禁与度量；对应已完成计划已按 notes 生命周期清理）
 
 # 全仓架构梳理（第二轮）研读
 
-2026-12-03 只读核对。上一轮 [plan-repo-architecture-consolidation.md](plan-repo-architecture-consolidation.md) 已建立文档真源、宿主层向门禁、行数棘轮；本轮针对“文件该放哪里没有统一答案、也没有机器检查”。
+2026-12-03 只读核对。上一轮已建立文档真源、宿主层向门禁、行数棘轮；本轮针对“文件该放哪里没有统一答案、也没有机器检查”。
 
 ## 已证事实
 

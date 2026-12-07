@@ -17,7 +17,12 @@ import appConfig from '../../../config/pages/application/project-blueprint/paged
 vi.mock('@/services/sse-events', async importOriginal => (await import('./use-dev-state-page-data-history.fixtures')).createSseEventsMock(importOriginal))
 vi.mock('@/platform-adapters/data-space/runtime', async importOriginal => (await import('./use-dev-state-page-data-history.fixtures')).createRuntimeMock(importOriginal))
 vi.mock('@/platform-adapters/lowcode-http', async () => (await import('./use-dev-state-page-data-history.fixtures')).createLowcodeHttpMock())
-vi.mock('@/platform-adapters/lowcode-page-files', async () => (await import('./use-dev-state-page-data-history.fixtures')).createLowcodePageFilesMock())
+vi.mock('@/platform-adapters/project/project-gateways', async () => ({
+  createLowcodeProjectGateways: (await import('./use-dev-state-page-data-history.fixtures')).createLowcodePageFilesMock().createLowcodeProjectGateways,
+}))
+vi.mock('@/platform-adapters/page-delivery/file-transport', async () => ({
+  createPageToolFilesIo: (await import('./use-dev-state-page-data-history.fixtures')).createLowcodePageFilesMock().createPageToolFilesIo,
+}))
 
 import {createDevStateWithConfigPages, ensureDevStateActivePageLoaded, isolateAppProjectWorkspaceForTest} from './dev-state-test-fixture'
 import {httpGet, httpPut, readModels, previewLoad, previewCalls, savedVersions, scenarioVersions, scenarioCreateCalls, loseScenarioReceipt, designVersions, designWorking, fixtureText, sceneNode, selectPreviewNode} from './use-dev-state-page-data-history.fixtures'
@@ -437,14 +442,16 @@ describe('tool and shared scenario editing owners',()=>{
   expect(wrapper.findComponent(DevDataSetDesigner).exists()).toBe(false)
   wrapper.unmount()
  })
- it.each(['history', 'history with warning', 'toolbar with warning'])('reports the actual workbench history save (%s)',async(stage)=>{
+ it.each(['history', 'history with warning', 'toolbar with warning', 'partial receipt lost'])('reports the actual workbench history save (%s)',async(stage)=>{
   let remote = fixtureText(20)
   httpGet.mockImplementation(async(url:string)=>({content:url.startsWith('scenario:')?remote:''}))
   httpPut.mockImplementation(async(_url:string,payload:{content:string})=>{remote=payload.content})
   const state=createDevStateWithConfigPages([], '')
   state.project.replaceBlueprintChildren([sceneNode()]);await state.selectNode(sceneNode());await state.loadSelectedScenarioViews()
   const list=vi.spyOn(state.editor,'listScenarioVersions').mockResolvedValue([{version:0,fileName:'0__pagedata.json',lastModified:null}])
-  const preview=vi.spyOn(state.editor,'previewScenarioVersion').mockResolvedValue(fixtureText(50))
+  const historical=stage==='partial receipt lost'
+   ? fixtureText(50).replace('"detail":{}', '"detail":{"pageSize":44}') : fixtureText(50)
+  const preview=vi.spyOn(state.editor,'previewScenarioVersion').mockResolvedValue(historical)
   const Button=defineComponent({props:['disabled'],emits:['click'],template:'<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>'})
   const wrapper=mountDesigner({state,shallow:true,stubs:{RendererButton:Button,ScenarioHistoryPanel:false,ElAlert:true,ElInput:true,ElEmpty:true}})
   await wrapper.get('[data-test="scene-history"]').trigger('click');await vi.waitFor(()=>expect(wrapper.find('[data-test="scene-preview"]').exists()).toBe(true))
@@ -456,6 +463,27 @@ describe('tool and shared scenario editing owners',()=>{
   expect(state.pageDataDirty.value).toBe(true);expect(httpPut).not.toHaveBeenCalled()
   const dataSet=state.scenarioDefinitionDocument.value!.dataSet
   const originalSave=dataSet.saveChanges.bind(dataSet)
+  if(stage==='partial receipt lost'){
+   const source=dataSet.getView('DataViewDefinition')!
+   const detail=source.rows.find(row=>row['tableName']==='Orders'&&row['viewId']==='detail')!
+   const key=source.getPkKey(detail)!
+   expect(source.getEditingRow(key)?.['pageSize']).toBe(44)
+   httpPut.mockImplementationOnce(async(_url:string,payload:{content:string})=>{remote=payload.content;throw Error('original receipt lost')})
+   const dispatch=vi.spyOn(dataSet,'saveChanges').mockImplementationOnce(options=>{
+    source.discardPendingChanges([key]);return originalSave(options)
+   })
+   try{
+    const panel=wrapper.get('[aria-label="场景历史"]')
+    await panel.get('[data-test="scene-save"]').trigger('click');await flushPromises()
+    expect(source.hasUnconfirmedSave).toBe(true)
+    await panel.get('[data-test="scene-save"]').trigger('click');await flushPromises()
+    expect(httpPut).toHaveBeenCalledOnce()
+    expect(JSON.parse(remote).tables.Orders.views.detail.pageSize).toBeUndefined()
+    expect(panel.get('[role="alert"]').text()).toContain('场景定义保存仅部分确认')
+    expect(panel.text()).not.toContain('定义已显式保存')
+   }finally{dispatch.mockRestore();wrapper.unmount()}
+   return
+  }
   const receipt=stage!=='history'?vi.spyOn(dataSet,'saveChanges').mockImplementationOnce(async options=>{
    const result=await originalSave(options)
    if(!result.success||!result.data)throw Error('Expected the original confirmed definition receipt')

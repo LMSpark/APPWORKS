@@ -36,6 +36,9 @@
             },
             "refreshIdentity": {
               "type": "string"
+            },
+            "recovery": {
+              "$ref": "mixed-query-draft-recovery.ts.json#/$defs/MixedQueryDraftRecovery"
             }
           },
           "additionalProperties": false
@@ -82,6 +85,17 @@
                   "type": {
                     "type": "intrinsic",
                     "name": "string"
+                  }
+                },
+                {
+                  "name": "recovery",
+                  "type": {
+                    "type": "reference",
+                    "name": "MixedQueryDraftRecovery",
+                    "sourcePath": "packages/spark-data/src/strategies/request/mixed-query-draft-recovery.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
                   }
                 }
               ],

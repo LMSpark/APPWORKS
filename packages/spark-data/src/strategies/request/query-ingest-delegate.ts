@@ -7,6 +7,7 @@
 import type { DataView } from '../../data-view/data-view'
 import type { DataViewQueryResult, DataViewQueryRow } from '../../data-view/data-view-query-save-types'
 import type { DataRow } from '../../types'
+import type { MixedQueryDraftRecovery } from './mixed-query-draft-recovery'
 import type { QueryRequestHost } from './query-request-host'
 
 /** 查询结果摄取委托；不含状态。 */
@@ -15,10 +16,10 @@ export class QueryIngestDelegate {
 
   private get view(): DataView { return this.host.getView() }
 
-  ingestQueryResult(context: DataViewQueryResult, refreshIdentity: string): void {
+  ingestQueryResult(context: DataViewQueryResult, refreshIdentity: string, recovery?: MixedQueryDraftRecovery): void {
     const view = this.view
     context.assertIdentity(this.host.queryIdentity())
-    view.assertResultReplacementAllowed()
+    if (!recovery) view.assertResultReplacementAllowed()
     if (context.nextPageAvailable !== undefined && typeof context.nextPageAvailable !== 'boolean') throw new Error('DATA_VIEW_NEXT_PAGE: 下一页状态必须是布尔值或未确认')
     if (context.resultKind === 'join' && context.resultPrimaryKey !== '') throw new Error('DATA_VIEW_JOIN_IDENTITY: 连接投影不能声明可写实体键')
     if (context.columns !== undefined) {
@@ -34,17 +35,25 @@ export class QueryIngestDelegate {
       originalRows.set(clone, row)
       return clone
     })
+    const publication = recovery?.preparePublication(context, rows)
     const total = context.total
     const baseline = this.host.captureQueryResultBaseline()
     const previousRows = view.rows
     const previousTotal = view.total
+    const previousIndex = view.rowIndexMap
     try {
       this.host.installQueryResult({context, refreshIdentity, originalRows})
-      view.updateFromServer({ rows, total })
+      if (publication) {
+        publication.apply()
+        this.host.publishRebasedServerRows({rows: publication.rows, total})
+      } else view.updateFromServer({rows, total})
     } catch (error) {
+      if (view.destroyed) throw error
       this.host.restoreQueryResult(baseline)
       view.rows = previousRows
       view.total = previousTotal
+      view.rowIndexMap = previousIndex
+      publication?.restore()
       throw error
     } finally {
       this.host.finishQueryResultIngest()

@@ -47,6 +47,42 @@ describe('standard field valuePath members', () => {
     expect(view.hasEditingChanges()).toBe(false)
   })
 
+  it('preserves a legacy numeric value until a user types a replacement and deletes only that member on clear', async () => {
+    const {wrapper, view} = await fixture('{"limit":100,"keep":true}', () => [
+      h(FieldNumber, {field: 'cfg', valuePath: ['limit'], min: 4, max: 32, placeholder: '沿用默认'}),
+    ])
+    const input = wrapper.getComponent(ElInputNumber).get('input')
+    expect(input.attributes('placeholder')).toContain('100')
+    expect(view.hasEditingChanges()).toBe(false)
+
+    await input.setValue('32'); await flushPromises()
+    expect(editedConfig(view)).toEqual({limit: 32, keep: true})
+    await input.setValue(''); await flushPromises()
+    expect(editedConfig(view)).toEqual({keep: true})
+    expect(input.element.value).toBe('')
+    expect(input.attributes('placeholder')).toBe('沿用默认')
+  })
+
+  it('keeps inherited, explicit false and explicit null distinct for a Boolean member', async () => {
+    const {wrapper, view} = await fixture('{"on":null,"keep":true}', () => [
+      h(FieldSwitch, {field: 'cfg', valuePath: ['on']}),
+    ])
+    expect(wrapper.text()).toContain('已保存空值')
+    expect(view.hasEditingChanges()).toBe(false)
+    const clickChoice = async (label: string) => {
+      const choice = wrapper.findAll('button').find(button => button.text() === label)
+      if (!choice) throw Error(`缺少策略选项 ${label}`)
+      await choice.trigger('click'); await flushPromises()
+    }
+
+    await clickChoice('恢复默认')
+    expect(editedConfig(view)).toEqual({keep: true})
+    expect(wrapper.text()).toContain('沿用默认')
+    await clickChoice('否')
+    expect(editedConfig(view)).toEqual({keep: true, on: false})
+    expect(wrapper.getComponent(ElSwitch).props('modelValue')).toBe(false)
+  })
+
   it('starts an empty source from an object and blocks editing of malformed sources', async () => {
     const empty = await fixture(null, () => [h(FieldText, {field: 'cfg', valuePath: ['title']})])
     empty.wrapper.getComponent(ElInput).vm.$emit('update:modelValue', 'n'); await flushPromises()

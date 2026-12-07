@@ -1,6 +1,6 @@
 import {listDetachedFileResourceDeletionTargets, listPendingFileResourceHistoryTargets, verifyDetachedFileResourceDeletion, type DataSet, type DataSetSaveChangesResult, type DataView} from '@spark-appworks/spark-data'
 import {PageTool, PAGE_TOOL_FILE_NAMES, ProjectToolResource, type PageToolFileName} from '@spark-appworks/spark-project-model'
-import {createPageFileDirectoryEntryView, createPageFileDirectoryView, createPageFileResourceTarget, createPageFileResourceView, createPagePublicationManifestFileView, isSafePageToolFileBasename,
+import {createPageFileDirectoryEntryView, createPageFileDirectoryView, createPageFileResourceTarget, createPageFileResourceView, isSafePageToolFileBasename,
   isValidPageToolFilePageId,pageFileResourceViewId,type PageToolFileBindingScope} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 
 const TABLE='ProjectToolFile'

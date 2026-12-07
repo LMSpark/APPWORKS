@@ -18,6 +18,7 @@ import type { DataSetSaveHost } from './dataset-save-host'
 import type { DataSetSaveJournalDelegate } from './dataset-save-journal-delegate'
 import type { DataSetSaveScopeDelegate } from './dataset-save-scope-delegate'
 import type { DataSetSaveState } from './dataset-save-state'
+import { hasDetachedCreateDrafts } from '../query-save/detached-create-drafts'
 
 /** 构造核验委托所需的协作者。 */
 export type DataSetSaveVerificationDelegateOptions = Readonly<{
@@ -82,8 +83,7 @@ export class DataSetSaveVerificationDelegate {
     this.state.beginInFlight()
     try {
       const receipts = new Map<DataView, SaveChangesData>()
-      const resolution = await this.scope.withCascadeSuspended(() => DataView.resolveQuerySaves(
-        originals.map(record => record.view), receipts, requireOriginalReceipt))
+      const resolution = await this.scope.withCascadeSuspended(() => DataView.resolveQuerySaves(originals.map(record => record.view), receipts))
       this.settleJournalRecovery(journal, resolution, {originals, receipts})
       const confirmedViewResults = this.confirmedViewResults(originals, receipts)
       if (this.state.completion === completion) this.notifyRecoveredSave(journal, confirmedViewResults)
@@ -277,7 +277,7 @@ export class DataSetSaveVerificationDelegate {
     for (const view of views) {
       if (!view.abandonUnconfirmedSave()) throw new Error('DATA_VIEW_DISCARD_UNCONFIRMED: 未确认提交须经原保存入口核验')
     }
-    for (const view of views) if (view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) view.discardPendingChanges()
+    for (const view of views) if (view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges() || hasDetachedCreateDrafts(view)) view.discardPendingChanges()
     for (const view of views) await view.refresh()
   }
 }

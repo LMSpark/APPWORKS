@@ -1,4 +1,4 @@
-状态：research（迭代 0 基线记录；只读核对，未改产品代码；不是已批准计划，计划见 [plan-repo-architecture-consolidation.md](plan-repo-architecture-consolidation.md)）
+状态：完成（迭代 0 基线与后续实施已由现行架构门禁和度量记录；对应计划已按 notes 生命周期清理）
 
 记录日期：2026-12-02。分支 `main...origin/main`，HEAD `fa1c47682`。Node v24.18.0，pnpm 11.8.0。
 

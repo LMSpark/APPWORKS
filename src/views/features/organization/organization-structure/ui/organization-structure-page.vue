@@ -23,22 +23,24 @@ import {computed, ref, watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {RendererSection, RendererTabPane, RendererTabs, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {PageTool} from '@spark-appworks/spark-project-model'
-import {APPLICATION_CATALOG_PROJECT_ID, resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
+import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import EnterpriseDepartmentTree from './enterprise-department-tree.vue'
 import rule from './tool/rule.json?raw'
 import script from './tool/script.js?raw'
 import style from './tool/style.css?raw'
 
-const scenarioId = '4138A7C47ECB96EA85CA61A8A8B7191F'
-const tool = new PageTool({pageId: scenarioId})
-tool.hydrateFileText('rule.json', rule)
-tool.hydrateFileText('script.js', script)
-tool.hydrateFileText('style.css', style)
-tool.markLoaded()
+const {scenarioId} = getSystemScenarioResource('organizationStructure')
 const {session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId, modelName: 'Base_DepartInfo', componentType: 'organization-structure-page', title: '机构管理',
-  tool,
+  tool: pageId => {
+    const tool = new PageTool({pageId})
+    tool.hydrateFileText('rule.json', rule)
+    tool.hydrateFileText('script.js', script)
+    tool.hydrateFileText('style.css', style)
+    tool.markLoaded()
+    return tool
+  },
 })
 const runtime = computed(() => ready.value ? session.runtime : undefined)
 const route = useRoute()

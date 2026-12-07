@@ -7,7 +7,8 @@
 - `components/`：应用层组件和 UI 宿主组件。
 - `views/`：页面级视图与平台页面入口。
 - `services/`：跨域应用服务（项目切换、页面缓存、SSE、AI 轮次桥接、工作流设计、策划绑定）。
-- `platform-adapters/`：平台会话、wire 客户端（`api/`）与资源、数据空间、项目适配（`resources/`、`data-space/`、`project/`）。
+- `platform-adapters/`：平台会话和 wire 客户端，以及应用接入、企业目录、项目网关、页面交付、数据空间和资源适配。
+- `services/tenant/`：本企业默认项目和登录落点。
 - `layout/`：布局、导航和应用骨架。
 - `registries/`：由 `config/` 投影出的页面与场景登记。
 - `composables/`：应用层组合式逻辑。

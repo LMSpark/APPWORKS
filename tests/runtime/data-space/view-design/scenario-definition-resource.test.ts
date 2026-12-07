@@ -1,6 +1,7 @@
 import {describe, expect, it, vi} from 'vitest'
 import {readFileSync} from 'node:fs'
 import {DataSet, DataViewLocalQuery, RequestState, type DataView} from '@spark-appworks/spark-data'
+import {prepareScenarioDefinitionSave} from '../../../../src/services/project/scenario-definition-save-receipt'
 import {ProjectWorkspace, ScenarioDefinitionResource, ScenarioDefinitionDocument, ScenarioViewConfig,
   ScenarioViewWriteNotAppliedError, createScenarioSubmissionJournal, type ScenarioSubmissionJournal, type ScenarioViewVersionCreateCommand} from '@spark-appworks/spark-project-model'
 
@@ -24,7 +25,7 @@ function fixture(text: string | null = JSON.stringify(initial), submissionJourna
     return {version, fileName: `${version}__pagedata.json`, lastModified: null}
   })
   const validate = vi.fn(async () => undefined)
-  const open = () => {
+  const open = (routed = false) => {
     const workspace = new ProjectWorkspace({projectId: 'APP', blueprint: {}, scenarioDefinitions: async () => dataSet,
       scenarioViews: {...(submissionJournal?{submissionJournal}:{}), readScope: () => scope, readText: async id => {expect(id).toBe('TARGET'); return stored},
         writeText: async (_id, next) => {
@@ -36,12 +37,14 @@ function fixture(text: string | null = JSON.stringify(initial), submissionJourna
         listVersions: async () => [...versions.keys()].map(version => ({version, fileName: `${version}__pagedata.json`, lastModified: null})),
         readVersion: async (_id, version) => {const value = versions.get(version); if (!value) throw new Error('version missing'); return value},
         createVersion: snapshots}})
-    const resource = new ScenarioDefinitionResource({workspace, metadataScenarioId: 'META', targetScenarioId: 'TARGET', validate,
-      assertCurrent: () => {if (scope !== 'scope') throw new Error('scope changed')}})
+    const options = {workspace, metadataScenarioId: 'META', validate,
+      assertCurrent: () => {if (scope !== 'scope') throw new Error('scope changed')}}
+    const resource = new ScenarioDefinitionResource({...options, targetScenarioId: 'TARGET'})
+    const executor = routed ? ScenarioDefinitionResource.forQueries(options) : resource
     const dataSet = DataSet.fromJson({scenarioId: 'META', dataSetName: 'Designer', tables: definitions})
     for (const table of Object.values(dataSet.tables)) for (const view of table.viewList) {
       view.queryContext = {...view.queryContext, dataSpaceId: 'TARGET'}
-      view.bindQueryExecutor(resource, {resource: {resourceType: 'file', resourceId: table.resourceId!}})
+      view.bindQueryExecutor(executor, {resource: {resourceType: 'file', resourceId: table.resourceId!}})
     }
     const view = dataSet.getView('DataViewDefinition')!
     return {dataSet, view, workspace, resource}
@@ -54,6 +57,30 @@ function fixture(text: string | null = JSON.stringify(initial), submissionJourna
 const target = (view: DataView) => view.rows.find(row => row['tableName'] === 'Parents' && row['viewId'] === 'one')!
 
 describe('formal definition resources through SPARK data', () => {
+  it.each([false, true])('recovers a stale scenario batch through its actual save action (routed=%s)', async routed => {
+    const storage = fixture(), {dataSet, view} = storage.open(routed)
+    try {
+      await view.refresh()
+      const input = view.queryContext, key = view.getPkKey(target(view))!
+      const save = () => prepareScenarioDefinitionSave({dataSet, scenarioId: 'TARGET', views: [{tableName: view.tableName, viewId: view.viewId}]})()
+      view.updateEditingValue(key, 'pageSize', 43)
+      storage.loseResponse()
+      await expect(save()).rejects.toThrow('response lost')
+      view.queryContext = {...input, dataSpaceId: 'OTHER'}
+      view.queryContext = input
+      await expect(save()).resolves.toMatchObject({state: 'confirmed'})
+      expect(view.hasUnconfirmedSave).toBe(false)
+      expect(() => view.captureReadResult()).toThrow()
+      expect(storage.writes).toHaveLength(1)
+      const reopened = storage.open(routed)
+      try {
+        await reopened.view.refresh()
+        expect(target(reopened.view)['pageSize']).toBe(43)
+        expect(storage.writes).toHaveLength(1)
+      } finally {reopened.dataSet.destroy()}
+    } finally {dataSet.destroy()}
+  })
+
   it('keeps a same-session unknown capture when the original request may still apply after a baseline read',async()=>{
     const values=new Map<string,string>(),journal=createScenarioSubmissionJournal({get length(){return values.size},key:index=>[...values.keys()][index]??null,getItem:key=>values.get(key)??null,setItem:(key,value)=>{values.set(key,value)},removeItem:key=>{values.delete(key)}},'tenant/user/app')
     const storage=fixture(JSON.stringify(initial),journal),{dataSet,view,workspace}=storage.open()

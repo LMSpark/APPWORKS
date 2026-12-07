@@ -6,7 +6,7 @@ import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import {defineComponent, h} from 'vue'
 import ElementPlus, {ElSelect, ElInputNumber} from 'element-plus'
 import {Spark, registerAllRenderers, RendererForm, FieldText, RendererTable, RendererButton} from '@spark-appworks/spark-component'
-import {RequestState, type DataRow} from '@spark-appworks/spark-data'
+import {hasDetachedCreateDrafts, RequestState, type DataRow, type DataSet} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {LowcodeDataCode} from '@/platform-adapters/resources/structured-config/data-code/resource'
 import {CodeExampleWorkspace} from '@/platform-adapters/resources/structured-config/data-code/example-workspace'
@@ -48,6 +48,121 @@ async function open(query: Record<string, string> = {codeDesignId: 'C1', applica
 }
 
 describe('code editor formal main and node views', () => {
+  it('reads the same formal design again while retaining both layers of segment edits', async () => {
+    const loaded = vi.spyOn(LowcodeDataCode, 'loadEditor')
+    await open()
+    const ds: DataSet = await loaded.mock.results[0]!.value
+    const nodes = ds.getView('Base_CodeNodeDesign')!
+    await vi.waitFor(() => expect(nodes.rows.map(row => row['rowid'])).toEqual(['N1']))
+    await nodes.editRowById('N1', {ParameterName: 'staged'})
+    nodes.updateEditingValue('N1', 'ParameterName', 'in editor')
+    const http = state.current.http, readsBefore = http.reads.length
+    expect(await nodes.requestRefresh({defer: false})).toMatchObject({success: true, refreshStatus: 'read'})
+    expect(http.reads.slice(readsBefore).map(read => read.table)).toEqual(['Base_CodeNodeDesign'])
+    expect(nodes.rows.map(row => [row['rowid'], row['ParameterName']])).toEqual([['N1', 'staged']])
+    expect(nodes.getEditingPatch('N1')).toEqual({ParameterName: 'in editor'})
+    expect(http.saves).toEqual([])
+    expect(await ds.saveChanges({views: [nodes]})).toMatchObject({success: true})
+    expect(http.saves.map(save => [save.table, save.changed[0]?.['rowid'], save.changed[0]?.['ParameterName']]))
+      .toEqual([['Base_CodeNodeDesign', 'N1', 'in editor']])
+  })
+
+  it('protects the previous segment draft when the formal design switches and resumes only on its original parent', async () => {
+    const loaded = vi.spyOn(LowcodeDataCode, 'loadEditor')
+    await open()
+    const ds: DataSet = await loaded.mock.results[0]!.value
+    const main = ds.getView('Base_CodeDesign')!, nodes = ds.getView('Base_CodeNodeDesign')!
+    await vi.waitFor(() => expect(nodes.rows.map(row => row['rowid'])).toEqual(['N1']))
+    const originalInputs = main.queryContext, http = state.current.http
+    await nodes.editRowById('N1', {ParameterName: 'staged'})
+    main.queryContext = {...originalInputs, applicationId: 'B', codeDesignId: 'C2'}
+    await main.refresh()
+    expect(main.currentRow?.['rowid']).toBe('C2')
+    const readsBefore = http.reads.length
+    expect(await nodes.requestRefresh({defer: false})).toMatchObject({success: false})
+    expect(http.reads).toHaveLength(readsBefore)
+    expect(nodes.rows[0]).toMatchObject({rowid: 'N1', ParameterName: 'staged'})
+    expect(() => nodes.captureReadResult()).toThrow()
+    const attempted = await Promise.allSettled([ds.saveChanges({views: [nodes]})])
+    expect(attempted[0]).not.toMatchObject({status: 'fulfilled', value: {success: true}})
+    expect(http.saves).toEqual([])
+    main.queryContext = originalInputs
+    await main.refresh()
+    expect(main.currentRow?.['rowid']).toBe('C1')
+    expect(await nodes.requestRefresh({defer: false})).toMatchObject({success: true, refreshStatus: 'read'})
+    expect(nodes.rows[0]).toMatchObject({rowid: 'N1', ParameterName: 'staged'})
+    expect(http.saves).toEqual([])
+  })
+
+  it('invalidates in-flight segment readback when the selection leaves and returns to the same formal design', async () => {
+    const loaded = vi.spyOn(LowcodeDataCode, 'loadEditor')
+    await open()
+    const ds: DataSet = await loaded.mock.results[0]!.value
+    const main = ds.getView('Base_CodeDesign')!, nodes = ds.getView('Base_CodeNodeDesign')!
+    await vi.waitFor(() => expect(nodes.rows.map(row => row['rowid'])).toEqual(['N1']))
+    await nodes.editRowById('N1', {ParameterName: 'staged'})
+    const http = state.current.http, readsBefore = http.reads.length, originalRows = nodes.rows
+    const completed = vi.fn()
+    nodes.events.on('requestCompleted', completed)
+    let release = (): void => {}
+    const pending = new Promise<void>(resolveRead => {release = resolveRead})
+    http.beforeDefinitionRead = async table => {if (table === 'Base_CodeNodeDesign') await pending}
+    const reread = nodes.requestRefresh({defer: false})
+    try {
+      await vi.waitFor(() => expect(http.reads).toHaveLength(readsBefore + 1))
+      main.setSelectedRows([])
+      main.setSelectedRows(main.rows)
+    } finally {delete http.beforeDefinitionRead; release()}
+    expect(await reread).toMatchObject({success: false, refreshStatus: 'invalidated'})
+    expect(completed).not.toHaveBeenCalled()
+    expect(nodes.rows).toBe(originalRows)
+    expect(nodes.rows[0]).toMatchObject({rowid: 'N1', ParameterName: 'staged'})
+    expect(await nodes.requestRefresh({defer: false})).toMatchObject({success: true, refreshStatus: 'read'})
+    expect(completed).toHaveBeenCalledTimes(1)
+    expect(http.saves).toEqual([])
+  })
+
+  it('waits for the exact original parent selection before restoring an edit made during a confirmed segment add', async () => {
+    const loaded = vi.spyOn(LowcodeDataCode, 'loadEditor')
+    await open()
+    const ds: DataSet = await loaded.mock.results[0]!.value
+    const main = ds.getView('Base_CodeDesign')!, nodes = ds.getView('Base_CodeNodeDesign')!
+    const http = state.current.http
+    await vi.waitFor(() => expect(nodes.rows.map(row => row['rowid'])).toEqual(['N1']))
+    http.records['Base_CodeDesign']!.push({rowid: 'C3', AppID: 'A', Name: '同应用的另一编码方案'})
+    main.filterExpression = {field: 'AppID', operator: 'eq', value: 'A'}
+    await main.refresh()
+    const originalParent = main.rows.find(row => row['rowid'] === 'C1')!
+    main.setSelectedRows([originalParent])
+    await vi.waitFor(() => expect(nodes.rows.map(row => row['rowid'])).toEqual(['N1']))
+    const added = await nodes.addRow({CodeDesignID: 'C1', NodeNo: 2, NodeType: 2, ParameterName: 'original', CodeNodeDesignJson: '{"ConstString":"original"}'})
+    if ('success' in added) throw new Error('Expected a staged segment')
+    const id = nodes.getPkKey(added)!
+    let start = (): void => {}, release = (): void => {}
+    const started = new Promise<void>(resolveWrite => {start = resolveWrite})
+    const pending = new Promise<void>(resolveWrite => {release = resolveWrite})
+    http.beforeSave = async () => {start(); await pending}
+    const writing = ds.saveChanges({views: [{tableName: nodes.tableName, viewId: nodes.viewId, ids: [id]}]})
+    const settled = Promise.allSettled([writing])
+    try {
+      await Promise.race([started, writing.then(() => {throw new Error('Expected the write to reach the formal fixture')})])
+      await nodes.editRowById(id, {ParameterName: 'after submit'})
+      const input = nodes.queryContext
+      nodes.queryContext = {...input, temporarySelection: 'different'}
+      nodes.queryContext = input
+    } finally {delete http.beforeSave; release()}
+    expect((await settled)[0]).toMatchObject({status: 'rejected', reason: expect.objectContaining({message: expect.stringContaining('原保存已确认')})})
+    expect(hasDetachedCreateDrafts(nodes)).toBe(true)
+    main.setSelectedRows(main.rows)
+    await vi.waitFor(() => expect(nodes.rows.some(row => nodes.getPkKey(row) === id)).toBe(true))
+    expect(nodes.getEditingPatch(id)).toBeUndefined()
+    expect(hasDetachedCreateDrafts(nodes)).toBe(true)
+    main.setSelectedRows([originalParent])
+    await vi.waitFor(() => expect(nodes.getEditingPatch(id)).toEqual({ParameterName: 'after submit'}))
+    expect(hasDetachedCreateDrafts(nodes)).toBe(false)
+    expect(http.saves).toHaveLength(1)
+  })
+
   it('hosts the code design runtime through the shared native session', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/views/features/data-platform/structured-config/data-code/ui/data-code-editor-page.vue'), 'utf8')
     expect(source).toContain('new NativePageRuntimeSession')

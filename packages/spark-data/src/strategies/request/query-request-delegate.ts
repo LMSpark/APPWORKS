@@ -25,10 +25,10 @@ export class QueryRequestDelegate {
   /** @param host 本视图的窄宿主；委托经它读取查询 owner、结果与请求代次，各写入入口均为单一窄方法。 */
   constructor(host: QueryRequestHost) {
     this.scope = new QueryScopeDelegate(host)
-    this.run = new QueryRunDelegate(host, this.scope)
     this.ingest = new QueryIngestDelegate(host)
     this.load = new QueryLoadDelegate(host, this.scope, this.ingest)
+    this.run = new QueryRunDelegate(host, this.scope, this.load)
     this.record = new QueryRecordDelegate(host)
-    this.refresh = new QueryRefreshDelegate(host, this.scope)
+    this.refresh = new QueryRefreshDelegate(host, this.scope, this.run)
   }
 }

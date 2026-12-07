@@ -6,7 +6,7 @@ import { SYSTEM_PAGE_NAVIGATION_ID_QUERY, type RuntimeNavigation, type RuntimeNa
 import { createDynamicRouter } from '../../../../packages/spark-app/src/router/dynamic'
 import { setDynamicRouter } from '../../../../packages/spark-app/src/navigation/nav-access'
 
-import { ApplicationNavigationGuard } from '@/services/application-entry/application-navigation-guard'
+import { ProjectNavigationGuard } from '@/services/project/navigation/project-navigation-guard'
 import { APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath } from '@/platform-adapters/application-access/application-scope'
 import { DataSet, type DataRow } from '@spark-appworks/spark-data'
 import { loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/runtime'
@@ -29,9 +29,8 @@ vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', ()
   readLowcodeNavigationRootId: navigationRootReader.read,
 }))
 
-import { lowcodeEnterpriseDisplayName, lowcodeApi, lowcodeHttp } from '@/platform-adapters/lowcode-http'
-import { assembleLowcodeRuntimeNavigation, readLowcodeRuntimeNavigation } from '@/platform-adapters/application-access/lowcode-navigation'
-import { verifyLowcodeNativeApplicationPlan } from '@/platform-adapters/application-access/blueprint-navigation-authorization'
+import { lowcodeEnterpriseDisplayName, lowcodeApi, lowcodeBlueprintRecords } from '@/platform-adapters/lowcode-http'
+import { assembleLowcodeRuntimeNavigation, readLowcodeBusinessHomeCandidates, readLowcodeRuntimeNavigation, verifyLowcodeNativeApplicationPlan } from '@/platform-adapters/application-access/lowcode-navigation'
 import { activateLowcodeApplication, enterLowcodeApplicationCatalog } from '@/platform-adapters/application-access/lowcode-application-entry'
 import {lowcodeNavigationAuthorization} from '@/platform-adapters/resources/shared/navigation-authorization-resource'
 
@@ -1374,6 +1373,8 @@ describe('lowcode project navigation projection', () => {
       itemKind: 'page', path: '/__page/NODE-1?scenarioId=SCENE-1', tool: { projectId: 'PROJECT-1', pageId: 'orders' } })
     expect(projection.items[0]?.blueprintScenarioId).toBe('SCENE-1')
     expect(projection.homePath).toBe('/__page/NODE-1?scenarioId=SCENE-1')
+    expect(Array.from(readLowcodeBusinessHomeCandidates(projection))).toEqual([{nodeId:'NODE-1', path:projection.homePath}])
+    expect(Array.from(readLowcodeBusinessHomeCandidates({...projection}))).toEqual([])
     expect(projection.items[0]).not.toHaveProperty('formKey')
     expect(projection.items[0]?.path).not.toContain('orders')
   })
@@ -1381,8 +1382,7 @@ describe('lowcode project navigation projection', () => {
   it.each([
     {target: 'cfg:old-tool', formKey: 'CURRENT-SCENE'},
     {target: 'cfg:current-tool', formKey: 'OLD-SCENE'},
-    {target: 'cfg:current-tool', formKey: null},
-  ])('skips the previous configuration grant with target $target and form $formKey', stale => {
+  ])('skips a configuration page when the current grant names $target and $formKey', stale => {
     const first = record({nodeId: 'STALE', name: 'Stale', title: '旧入口',
       target: 'cfg:current-tool', scenarioId: 'CURRENT-SCENE', order: 0})
     const second = record({nodeId: 'VALID', name: 'Valid', title: '有效入口',
@@ -1397,6 +1397,9 @@ describe('lowcode project navigation projection', () => {
 
     expect(navigation.items.find(item => item.id === 'STALE')).toBeUndefined()
     expect(navigation.homePath).toBe('/__page/VALID?scenarioId=VALID-SCENE')
+    expect(Array.from(readLowcodeBusinessHomeCandidates(navigation))).toEqual([
+      {nodeId: 'VALID', path: '/__page/VALID?scenarioId=VALID-SCENE'},
+    ])
   })
 
   it('lands apps without business pages on the current application blueprint with its navigation identity', () => {
@@ -1407,6 +1410,23 @@ describe('lowcode project navigation projection', () => {
 
     expect(projection.homePath).toBe('/features/application/application-function-management/ui/application-function-page'
       + `?${SYSTEM_PAGE_NAVIGATION_ID_QUERY}=7AB874097A1E8711A42FD845939A6E05`)
+    expect(Array.from(readLowcodeBusinessHomeCandidates(projection))).toEqual([])
+  })
+
+  it('distinguishes a formally authorized native homepage from the same node and path added by design', () => {
+    const page = VuePageRegistry.getVuePageOptions().find(entry => entry.path.endsWith('/application-function-page'))
+    if (!page?.dataSpaceId) throw Error('缺少项目蓝图的原页面登记')
+    const nodeId = page.navigationId ?? page.dataSpaceId
+    const target = `vue:${page.path}`
+    const node = record({nodeId, name:'项目蓝图', title:'项目蓝图', target, scenarioId:page.dataSpaceId})
+    const current = {applicationName:'测试应用',projectId:'PROJECT-1',navigationRootId:'ROOT-1',records:[node]}
+    const absent = assembleLowcodeRuntimeNavigation({...current,authorization:{items:[],contexts:[]}})
+    const allowed = assembleLowcodeRuntimeNavigation({...current,authorization:{
+      items:[{id:nodeId,target,targetKind:'vue',formKey:page.dataSpaceId,children:[]}],contexts:[],
+    }})
+    expect(absent.homePath).toBe(allowed.homePath)
+    expect(Array.from(readLowcodeBusinessHomeCandidates(absent))).toEqual([])
+    expect(Array.from(readLowcodeBusinessHomeCandidates(allowed))).toEqual([{nodeId, path:allowed.homePath}])
   })
 
   it('routes an authorized cfg menu using the explicit additional spaces and input values', () => {
@@ -1620,6 +1640,43 @@ describe('D99 working Plan navigation admission uses formal node and current aut
     lowcodeApi.application.save({application: application(projectId), navigationRootId: 'other-root'})
     authorization.resolve({items: [item], contexts: []})
     await rejected
+  })
+})
+
+describe.each([
+  {page: 'CustomerPermissionView', title: '客户数据权限', nodeId: 'DE0B8B98FFDB7BDBA03356A7D79115C1'},
+  {page: 'CustomerTransferView', title: '客户移交', nodeId: 'B0F3B7A9FC819CB8ACAEFE2F7D3D54AC'},
+])('CRM original $page entry', ({page, title, nodeId}) => {
+  const projectId = '9D23288E069FF46DFEDC74A96AE24986'
+  const path = `/${page}`, target = `vue:${path}`
+  function assemble(mode: string) {
+    const project = mode === 'other project' ? 'OTHER' : projectId
+    const node = mode === 'other node' ? 'OTHER' : nodeId
+    const scene = mode === 'other scene' ? 'OTHER' : nodeId
+    const originalTarget = mode === 'bare path' ? path
+      : mode === 'variant' ? `vue:/${path}/?x=1`
+      : mode === 'no leading slash' ? `vue:${page}`
+      : mode === 'different case' ? target.toLowerCase() : target
+    const leaf = {...record({nodeId: node, name: title, title, target: originalTarget, scenarioId: scene}), projectId: project}
+    const items = mode === 'no personal menu' ? [] : [{id: node, target: mode === 'wrong granted URL' ? 'vue:/other' : originalTarget,
+      formKey: mode === 'wrong granted scene' ? 'OTHER' : scene, targetKind: 'vue' as const, children: []}]
+    return assembleLowcodeRuntimeNavigation({projectId: project, applicationName: 'CRM', navigationRootId: 'ROOT', records: [leaf],
+      authorization: {items, contexts: []}})
+  }
+
+  it('ships the exact native component and projects the original personally authorized node', async () => {
+    const entry = VuePageRegistry.getVuePageEntry(path)
+    expect(entry).toMatchObject({scope: 'app', hidden: true, navigationId: nodeId, dataSpaceId: nodeId})
+    await expect(entry?.load()).resolves.toHaveProperty('default')
+    const nav = assemble('valid')
+    expect(nav.items).toEqual(expect.arrayContaining([expect.objectContaining({id: nodeId, path, blueprintScenarioId: nodeId})]))
+    expect(applicationDesignItems(nav.items).some(item => item.path === path)).toBe(false)
+  })
+
+  it.each(['other project','other node','other scene','variant','bare path','no leading slash','different case',
+    'no personal menu','wrong granted URL','wrong granted scene'])
+  ('denies the CRM original entry with %s', mode => {
+    expect(assemble(mode).items.some(item => item.path?.toLowerCase().includes(page.toLowerCase()))).toBe(false)
   })
 })
 

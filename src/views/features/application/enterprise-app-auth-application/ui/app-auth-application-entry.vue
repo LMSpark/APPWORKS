@@ -14,22 +14,15 @@ import {isNavigationFailure, NavigationFailureType, useRouter} from 'vue-router'
 import type {DataView} from '@spark-appworks/spark-data'
 import {RendererButton} from '@spark-appworks/spark-component'
 import {isCommittedApplicationPage} from '@/platform-adapters/project/project-shell'
-import {pushApplicationBusinessHome} from '@/services/application-entry/application-navigation-guard'
+import {pushApplicationBusinessHome} from '@/services/project/navigation/project-navigation-guard'
 import {APP_AUTH_SCENARIOS, readAppAuthSession} from '../model/enterprise-app-auth-application-model'
 
-const props = defineProps<{view: DataView; authenticationIsCurrent?: () => boolean}>()
+const props = defineProps<{view: DataView}>()
 const router = useRouter()
 const opening = ref(false), error = ref('')
 let active = true
 
 function captureEntry(view: DataView) {
-  const authenticationIsCurrent = props.authenticationIsCurrent
-  const assertSubmissionAuthentication = () => {
-    if (props.authenticationIsCurrent !== authenticationIsCurrent || authenticationIsCurrent?.() === false) {
-      throw Error('原申请的会话范围已失效')
-    }
-  }
-  assertSubmissionAuthentication()
   const row = view.currentRow
   if (!row || view.primaryKey !== 'id' || view.dataTable?.modelBinding?.modelName !== 'enterprise_app_auth'
     || view.getDataSet()?.scenarioId !== APP_AUTH_SCENARIOS.myRequests
@@ -39,7 +32,6 @@ function captureEntry(view: DataView) {
   if (row['ent_shortname'] !== current.entShortName || row['request_type'] !== 'REQUEST' || row['auth_status'] !== 'ACTIVE'
     || typeof appId !== 'string' || !appId.trim()) throw Error('当前申请关系无法定位可进入的应用')
   return {appId, assertCurrent() {
-    assertSubmissionAuthentication()
     if (!active || props.view !== view || view.currentRow !== row) throw Error('原申请读取已失效')
     const session = readAppAuthSession()
     if (session.entShortName !== current.entShortName || session.userId !== current.userId) throw Error('原申请会话已失效')

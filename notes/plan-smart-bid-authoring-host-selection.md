@@ -55,6 +55,16 @@
 
 正式工作规则仍通过标准按钮和当前宿主。原表身份三项全部缺省时按无指定原表预演，三项齐全才沿已登记原表 DataView 回读，部分缺失在查询前拒绝。单个已声明新增节点按一个条目传给同一候选比较与准备入口，数组继续走原身份约束。生产范围限正文宿主，实际工作工具回归使用原候选夹具。验证普通预演、单项新增、齐全与部分原表、失效会话和零保存。原保存回执及业务独立重开仍随 Page11 交付验收。
 
+## Page11 与 Page09 按本次查询读取项目和依据
+
+主仓当前的正文装配、当前头与分册策划、首候选准备、候选与已采用修订读取、固定基线递交事项分别转用 DataView 本次立即刷新结果。并行装配在各视图完成时取得结果证明，交给下游前复核整组。递交事项改变基线输入前使用既有的在途查询守卫。保留正式场景、模型、视图名、项目范围与读权限。用实际 Page11 按钮和 Page09 命令复现同键后继查询，验证失效后零下游查询、显式重试成功、全程零业务保存。正式发布与样本验收仍沿原合同。[现行链路和既有隔离证据](archive/ledger/ledger-history-part-02.md#aw08-smartbid-project-obligation-read-20261130)
+
+### 2026-12-05 原项目、修订和递交依据读取
+
+- **实现依据与入口** Page11 的 `ContentProject@selectedProject`、`WorkingDraft@personalDraft` 和修订索引各自保留当次正式读取的身份与字段证明。首候选派发后续读取前先核本次项目头，分册策划先核本次生效基线。Page09 与 Page11 共用 `SubmissionObligation@originalBaselineObligations`，沿原项目和基线查询。参考仓 `f22cf9e83` 的 `BidProjectWorkbenchPage.vue` 保留项目与可选文档身份，同名 DataView 合同仍以 AppWorks 场景与源读取器为准。部署时沿原工具和授权节点验证。[原交付证据](archive/ledger/ledger-history-part-02.md#d849-publication-scenario-proof-20261125)
+- **回归结果** 改前 5 套中 7 个用例按预期失败。定版增验一条并行草稿未完成时项目首读被替换的情形。Page11 实际标准按钮在失效时不弹出结果、零递交事项读取，重新点击正常。Page09 正式命令在基线读取途中拒绝改变查询输入，原同键响应失效后不返回后继结果，明确重试可读。定版 28 套 408 项合并烟测，36.50 秒。根类型前后退出 0，定向 ESLint、架构、文件归位、文件规模、页面职责、AI 业务边界和 ClassModel 52 项通过。[改前复现](../artifacts/.responsibility-layout-implementation/smartbid-original-read-red.log) · [合并烟测](../artifacts/.responsibility-layout-implementation/smartbid-original-read-smoke.log) · [规则门禁](../artifacts/.responsibility-layout-implementation/smartbid-original-read-rules.log) · [定版文件指纹](../artifacts/.responsibility-layout-implementation/smartbid-original-read-fingerprints.txt)
+- **仍待发布验收** 本批未操作实服。目标部署用当前个人授权节点独立重开 Page09 与 Page11，分别核个人草稿、当前头、所选基线和授权事项。读源缺失、撤权或同键后继查询时复查无下游读取；随后由同一用户显式重试，核该次结果。Page08 正式移交及候选采用条件提交仍依各自合同。
+
 ## 共享正式工具宿主分派
 
 Page12–19 按正式发布工具 ID 进入已存在的标准动作、截止、知识、模型、作业或配置宿主。导航标题可变，同一工具在多个正式节点仍保持独立 PageRuntime。消除标题抢占后按原服务边界验 Page13 原请求、Page14 原截止和 Page15 两个普通菜单。普通菜单无项目时可开原入口，标准业务派发继续要求明确的业务项目及查询场景。场景、权限与已有业务命令来源由原责任层提供。 [验证记录](archive/ledger/ledger-history-part-01.md#aw05-smartbid-formal-tool-identity)

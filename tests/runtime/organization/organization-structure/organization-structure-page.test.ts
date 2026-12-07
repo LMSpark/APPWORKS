@@ -22,10 +22,6 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
     uploadTextVersion: async () => {throw new Error('机构页不写场景版本')},
   },
 }))
-vi.mock('@/platform-adapters/resources/repository/scenarios/resource', async importOriginal => ({
-  ...await importOriginal<typeof import('@/platform-adapters/resources/repository/scenarios/resource')>(),
-  readRepositoryScenarioText: async () => (await import('../../../../config/pages/organization/organization-structure/pagedata.json?raw')).default,
-}))
 vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {
     readScope: () => 'scope',

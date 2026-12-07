@@ -39,6 +39,9 @@
           "properties": {
             "params": {
               "$ref": "../../types/view-and-query.ts.json#/$defs/QueryParams"
+            },
+            "recovery": {
+              "$ref": "mixed-query-draft-recovery.ts.json#/$defs/MixedQueryDraftRecovery"
             }
           },
           "additionalProperties": false
@@ -139,6 +142,17 @@
                     "type": "reference",
                     "name": "QueryParams",
                     "sourcePath": "packages/spark-data/src/types.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                },
+                {
+                  "name": "recovery",
+                  "type": {
+                    "type": "reference",
+                    "name": "MixedQueryDraftRecovery",
+                    "sourcePath": "packages/spark-data/src/strategies/request/mixed-query-draft-recovery.ts"
                   },
                   "flags": {
                     "isOptional": true

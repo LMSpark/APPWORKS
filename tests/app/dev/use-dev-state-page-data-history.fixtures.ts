@@ -15,6 +15,7 @@ export const readModels = vi.fn()
 export const previewLoad = vi.fn()
 export const readPlan = vi.fn()
 export const assemblePlan = vi.fn()
+export const planModelBindings = new Map<string, string>()
 export const previewCalls = new Map<string, {target: string; main: string; publish?: boolean; failReadback?: boolean; loseReceipt?: boolean; rejectPointer?: boolean}>()
 export const savedVersions = new Map<string,string>()
 export const scenarioVersions = new Map<string,Map<number,string>>()
@@ -46,7 +47,16 @@ export const createRuntimeMock = async (importOriginal: ImportOriginal) => ({
     const result = await previewLoad(input) as {dataSet: DataSet}
     return result.dataSet
   },
-  assembleLowcodeRuntimeDataSetPlan: assemblePlan,
+  assembleLowcodeRuntimeDataSetPlan: async (input: Parameters<typeof import('@/platform-adapters/data-space/runtime').assembleLowcodeRuntimeDataSetPlan>[0]) => {
+    const sha256 = planModelBindings.get(input.scenarioId) ?? 'a'.repeat(64)
+    if (input.modelBinding?.expectedSha256 !== undefined && input.modelBinding.expectedSha256 !== sha256) {
+      const {RuntimeDataSetPlanModelBindingChangedError} = await importOriginal<typeof import('@/platform-adapters/data-space/runtime')>()
+      throw new RuntimeDataSetPlanModelBindingChangedError(input.scenarioId)
+    }
+    const dataSet: DataSet = await assemblePlan(input)
+    input.modelBinding?.capture?.(sha256)
+    return dataSet
+  },
   loadLowcodeRuntimeScenario: async ({ projectId, scenarioId }: { projectId: string; scenarioId: string }) => {
     const {LOWCODE_APPLICATION_CATALOG_FORM_KEY} = await import('@/platform-adapters/api')
     const {LowcodeDictionary} = await import('@/platform-adapters/resources/structured-config/dictionary/resource')
@@ -158,9 +168,10 @@ export const createLowcodeHttpMock = () => ({
   lowcodeApi: {
     session:{get:()=>({enterprise:{id:'ent',shortName:'tenant'},identity:{userId:'user'}})},
     readRequestScope:()=>({token:'scope',headers:{'X-AppId':'homepage'}}),
+    readAuthenticatedRequestScope:()=>({token:'fixture-authentication',headers:{}}),
     dataSpace:{design:{readModels}},
     design:{readTextFile: ({fileName}: {fileName: string}) => readPlan(fileName)},
-    platform: {},
+    platform: {captureAuthenticationScope: () => () => true},
   },
 })
 

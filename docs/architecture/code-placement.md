@@ -56,8 +56,11 @@ views  ->  services  ->  platform-adapters/resources  ->  platform-adapters/api 
 | `views/` | 页面入口、业务域页面、页面专属 composable 与领域模型；`features/<域>/<子域>` 保持参考仓相对目录与入口文件名 | 直接导入 `platform-adapters/api`；新增 PascalCase 顶层目录 |
 | `services/` | 跨域应用服务：项目切换、页面缓存、SSE、AI 轮次桥接、工作流设计、策划绑定 | 导入 `views`；承载单一业务域的逻辑（放进该域目录，如 `smart-bid/domain`） |
 | `platform-adapters/resources/`、`data-space/`、`project/` | 资源、DataTable、owner 与设计会话适配，把正式服务合同装配进 SPARK Data | 导入 `views`、`services` |
+| `platform-adapters/application-access/` | 应用路由范围、正式目录、应用选择和运行导航；系统菜单从页面登记投影 | 持有业务行或从页面登记授予权限 |
+| `platform-adapters/tenant/`、`services/tenant/` | 企业目录模型装配，以及本企业默认项目和登录落点协调 | 以已选应用身份代替本企业目录范围 |
+| `platform-adapters/page-delivery/` | 工具文件传输、文件 DataView、操作、发布和运行读取 | 从基础文件传输反向依赖页面运行装配 |
 | `platform-adapters/api/` | wire 客户端：请求构造、响应解码、端点调用 | 导入 `resources` |
-| `platform-adapters/` 根文件 | 应用作用域、导航投影、页面文件与发布这类跨资源的平台门面 | 业务页逻辑 |
+| `platform-adapters/` 根文件 | 供多个适配领域共享的认证、会话和请求客户端 | 业务页逻辑 |
 | `layout/`、`components/`、`composables/` | 应用骨架、壳层组件、壳层组合式逻辑 | 业务页组件 |
 | `registries/` | 由 `config/navigation`、`config/pages` 投影出的页面与场景登记 | 授权判断 |
 
@@ -105,4 +108,4 @@ views  ->  services  ->  platform-adapters/resources  ->  platform-adapters/api 
 
 测试文件另有一条行数棘轮：单个 `*.test.*` 不超过 1500 行（基线 `tools/file-size-baseline.json` 的 `testFiles`，只减不增，扫描 `tests/` 与各 `src`）。拆测试按主题放在同目录，文件名 `<原名>.<主题>.test.ts`，共享夹具放 `<原名>.fixtures.ts`；`vi.mock` 与 `vi.hoisted` 在每个测试文件里各写一份。基线内尚有的存量见该文件。
 
-整治进度见 [计划](../../notes/plan-repo-architecture-reorg.md)。
+当前批次及验收证据见 [全仓架构与目录重规划](../../notes/plan-responsibility-based-directory-layout.md)。

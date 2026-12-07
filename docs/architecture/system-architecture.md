@@ -132,7 +132,7 @@ flowchart BT
 
 ## 组件注册与能力系统
 
-- 内置 renderer 通过 `registerAllRenderers()` 同步注册；业务扩展组件由 Vite 插件扫描生成虚拟模块 `virtual:spark-components` 后注册；页面脚本也可注册 `Render*` 组件。扫描规则（匹配模式、排除项、同步/异步清单、体积阈值）定义在 `packages/vite-plugin-spark-catalog/src/scan-config.ts`，由 `vite.config.ts` 传给 `tools/vite-plugin-spark-components.ts`。
+- 内置 renderer 通过 `registerAllRenderers()` 同步注册；业务扩展组件由 Vite 插件扫描生成虚拟模块 `virtual:spark-components` 后注册；页面脚本也可注册 `Render*` 组件。扫描规则由 `@spark-appworks/vite-plugin-spark-catalog` 提供，`vite.config.ts` 配置宿主页面目录的按需加载，并将选项传给 `tools/vite-plugin-spark-components.ts`。
 - 能力系统是父子链式的上下文树：`defineCapability` 定义键，`sparkProvide` 提供，`sparkConsume` 向上查找。找不到返回 `null` 是延迟绑定的常态；找到键但校验失败则抛错。
 - 能力提供与消费必须在组件 `setup` 的同步阶段完成。
 

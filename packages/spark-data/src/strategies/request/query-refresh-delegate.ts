@@ -8,10 +8,12 @@ import { toError } from '@spark-appworks/spark-utils'
 import type { DataView } from '../../data-view/data-view'
 import type { DataViewRefreshRequest } from '../../data-view/data-view-query-save-types'
 import { DataViewUnsavedChangesError } from '../../data-view/data-view-unsaved-changes-error'
+import { hasDetachedCreateDrafts } from '../query-save/detached-create-drafts'
 import { RequestState } from '../../types'
-import type { DataViewFilterTree } from '../../query/filter/data-view-filter-contract'
-import type { DataViewRefreshResult, SortExpression } from '../../types'
+import type { DataViewRefreshResult } from '../../types'
+import { MixedQueryDraftRecovery } from './mixed-query-draft-recovery'
 import type { QueryRequestHost } from './query-request-host'
+import type { QueryRunDelegate } from './query-run-delegate'
 import type { QueryScopeDelegate } from './query-scope-delegate'
 
 /** 延期刷新登记后需要监听的视图事件；任一事件触发即重新核对能否执行。 */
@@ -22,7 +24,11 @@ export class QueryRefreshDelegate {
   #refreshRequest: DataViewRefreshRequest | undefined
   #refreshScheduled = false
 
-  constructor(private readonly host: QueryRequestHost, private readonly scope: QueryScopeDelegate) {}
+  constructor(
+    private readonly host: QueryRequestHost,
+    private readonly scope: QueryScopeDelegate,
+    private readonly run: QueryRunDelegate,
+  ) {}
 
   private get view(): DataView { return this.host.getView() }
 
@@ -40,63 +46,10 @@ export class QueryRefreshDelegate {
     return this.host.requestData()
   }
 
-  async setPage(page: number): Promise<void> {
+  prepareQueryReload(invalidateCache = false, recovery?: MixedQueryDraftRecovery): number {
     const view = this.view
-    view.assertResultReplacementAllowed()
-    view.page = page
-    this.host.emitConfigChanged()
-    if (!this.host.shouldApplySynchronousLocalFilter()) await this.reloadQuery()
-  }
-
-  async setPageSize(pageSize: number): Promise<void> {
-    const view = this.view
-    view.assertResultReplacementAllowed()
-    view.pageSize = pageSize
-    view.page = 1
-    this.host.emitConfigChanged()
-    if (!this.host.shouldApplySynchronousLocalFilter()) await this.reloadQuery()
-  }
-
-  async setSort(sort: SortExpression | undefined): Promise<void> {
-    const view = this.view
-    if (!view.supportsQuerySorting) throw new Error('DATA_VIEW_PARENT_QUERY: 子结果排序须修改父查询计划')
-    view.assertResultReplacementAllowed()
-    if (sort === undefined) delete view.sortExpression
-    else view.sortExpression = sort
-    this.host.emitConfigChanged()
-    if (!this.host.shouldApplySynchronousLocalFilter()) await this.reloadQuery()
-  }
-
-  async setFilter(filter: DataViewFilterTree | undefined): Promise<void> {
-    const view = this.view
-    if (!view.supportsQueryFiltering) throw new Error('DATA_VIEW_PARENT_QUERY: 子结果过滤须修改父查询计划')
-    if (this.host.isSameFilterExpression(view.filterExpression, filter)) return
-    view.filterExpression = filter
-    if (!this.host.shouldApplySynchronousLocalFilter()) await this.reloadQuery()
-  }
-
-  async executeFilter(filter: DataViewFilterTree | undefined, firstPage: boolean): Promise<void> {
-    const view = this.view
-    if (!view.supportsQueryFiltering) throw new Error('DATA_VIEW_PARENT_QUERY: 子结果过滤须修改父查询计划')
-    if (!this.host.isSameFilterExpression(view.filterExpression, filter)) {
-      await view.setFilter(filter)
-      return
-    }
-    if (firstPage && view.page !== 1) {
-      view.assertResultReplacementAllowed()
-      view.page = 1
-      this.host.emitConfigChanged()
-    }
-    if (this.host.shouldApplySynchronousLocalFilter()) {
-      this.host.syncStaticLocalFilterRows()
-      return
-    }
-    await view.refresh()
-  }
-
-  prepareQueryReload(invalidateCache = false): number {
-    const view = this.view
-    view.assertResultReplacementAllowed()
+    if (recovery) recovery.assertCurrent()
+    else view.assertResultReplacementAllowed()
     const previousId = this.host.getLoadRequestId()
     if (invalidateCache && !view.queryConfig.parentResult) this.host.getQueryExecutor()?.invalidateQueryCache?.()
     if (view.isDestroyed() || previousId !== this.host.getLoadRequestId()) return previousId
@@ -111,7 +64,7 @@ export class QueryRefreshDelegate {
   /**
    * 请求沿当前视图的原查询链刷新；有未保存修改、未确认提交或在途操作时合并延期，处理结束后自动执行一次。
    * 延期请求在配置、输入、模型身份变化或销毁后取消；不取消用户编辑、不重放写入，查询失败不自动重试。
-   * 显式证据读取可传 defer=false。受阻时立即失败，保留已有延期请求，不登记本次请求。
+   * defer=false 可核验原查询下等待后来意图的普通行草稿；其余受阻情形立即失败，保留已有延期请求。
    * @returns 本次刷新已读、延期、失败或失效。延期登记返回 success=true，后续异步失败由 requestState 和 loadingError 报告。
    */
   async requestRefresh({defer = true}: Readonly<{defer?: boolean}> = {}): Promise<DataViewRefreshResult> {
@@ -119,29 +72,50 @@ export class QueryRefreshDelegate {
     this.host.checkDestroyed()
     const identity = this.scope.refreshIdentity(), table = this.host.getDataTable()
     const blocked = this.scope.refreshBlocked()
-    if (!defer && (blocked || view.refreshPending)) {
+    let recovery: MixedQueryDraftRecovery | undefined
+    if (!defer && !view.refreshPending && !this.scope.refreshOperationBlocked() && (blocked || hasDetachedCreateDrafts(view))) {
+      try {recovery = MixedQueryDraftRecovery.capture(this.host, identity)}
+      catch (error) {return {success: false, refreshStatus: 'failed', message: toError(error).message}}
+    }
+    if (!defer && !recovery && (blocked || view.refreshPending)) {
       return {success: false, refreshStatus: 'failed', message: '当前视图尚不能读取'}
     }
-    if (blocked) {
+    if (blocked && !recovery) {
       this.#refreshRequest = {identity, table}
       for (const event of refreshEvents) view.events.on(event, this.scheduleRefresh)
       view.events.on('configChanged', this.clearRefreshRequest)
       return {success: true, refreshStatus: 'deferred', message: '刷新已登记，等待当前修改或操作结束'}
     }
+    const unwatchCascade = recovery?.watchCascade()
+    try {return await this.performRefresh({defer, identity, table, recovery})}
+    finally {unwatchCascade?.()}
+  }
+
+  private async performRefresh({defer, identity, table, recovery}: Readonly<{
+    defer: boolean; identity: string; table: ReturnType<QueryRequestHost['getDataTable']>; recovery: MixedQueryDraftRecovery | undefined
+  }>): Promise<DataViewRefreshResult> {
+    const view = this.view
     this.clearRefreshRequest()
     const filterRevision = this.host.getFilterRevision()
     const isScopeCurrent = this.scope.captureQueryScope(identity)
-    const preparedId = this.prepareQueryReload(true)
+    const preparedId = this.prepareQueryReload(true, recovery)
     const preparedState = view.requestState
-    if (!this.scope.ownsLoadRequest(preparedId, isScopeCurrent) || preparedState !== RequestState.Idle) {
+    if (!this.scope.ownsLoadRequest(preparedId, () => isScopeCurrent() && (!recovery || recovery.matchesReadbackScope()))
+      || preparedState !== RequestState.Idle) {
       return {...this.host.createRequestSupersededResult(), refreshStatus: 'invalidated'}
     }
-    const requestId = await this.host.runRequestData()
+    let requestId: number
+    try {requestId = await (recovery ? this.run.runRequestData(recovery) : this.host.runRequestData())}
+    catch (error) {
+      if (!recovery) throw error
+      return {success: false, refreshStatus: 'failed', message: toError(error).message}
+    }
     if (view.isDestroyed() || table !== this.host.getDataTable()) {
       return {success: false, refreshStatus: 'invalidated', message: '刷新视图已失效'}
     }
     // 加载完成的通知也可以修改筛选。级联已在加载中核对自己的输入。
-    if (!this.scope.ownsLoadRequest(requestId, () => filterRevision === this.host.getFilterRevision())) {
+    if (!this.scope.ownsLoadRequest(requestId, () => filterRevision === this.host.getFilterRevision()
+      && (!recovery || recovery.matchesReadbackScope()))) {
       return {...this.host.createRequestSupersededResult(), refreshStatus: 'invalidated'}
     }
     // 请求发出后也可能产生编辑；接纳守卫会保留草稿，此时继续等待而不是丢掉刷新意图。

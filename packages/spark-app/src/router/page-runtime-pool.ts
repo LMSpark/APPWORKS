@@ -5,6 +5,7 @@
  * AI用途：排查页面调用实例生命周期或多标签实例隔离时，用本模块定位。
  */
 import type { RouteLocationNormalizedLoaded, LocationQuery, RouteParams } from 'vue-router'
+import { parseQuery } from 'vue-router'
 import { defineComponent, h, markRaw, ref, type Component, type ComponentPublicInstance } from 'vue'
 import {
   PageRuntime,
@@ -40,10 +41,10 @@ export type RuntimePagePublicationDataset = Readonly<{
   fileName: string
   sha256: string
   sourceRevision: string
-  /** Available when the release also fixes the formal model binding. */
+  /** 正式模型绑定证明。显式版本 2 同时覆盖正式执行规则。 */
   modelBindingSha256?: string
   modelBindingVersion?: 2
-  /** Version 3 reads the original Plan from the published manifest. */
+  /** 第三版发布清单交付的原 Plan 文本，由场景装配器核验并使用。 */
   text?: string
 }>
 
@@ -80,7 +81,13 @@ export type RuntimePageNavigationReceiptState =
 export type RuntimePageNavigationReceipt = Readonly<{
   state: RuntimePageNavigationReceiptState
   reason?: string
+  /** 读取或解析失败的原始原因，界面提示仍读取 reason。 */
+  cause?: unknown
+  /** 正式入口已撤下或没有可选的发布版本，自动落点可继续判断下一候选。 */
+  unavailableForLanding?: true
   publication?: RuntimePagePublicationResolution
+  /** 仅重读同一发布的原节点与个人入口，仍可交付时返回 undefined。 */
+  recheck?: () => Promise<RuntimePageNavigationReceipt | undefined>
   files?: ReadonlyArray<Readonly<{
     fileName: 'rule.json' | 'script.js' | 'style.css'
     version: number
@@ -94,8 +101,9 @@ export type RuntimePageNavigationReceipt = Readonly<{
 }>
 
 type RuntimeRouteEntry = { runtime: PageRuntime; view: Component; route: RouteLocationNormalizedLoaded; nodeId: string; key: string;
-  assertCurrent?: () => void; isPublicationUnavailable?: () => boolean;
-  onApplicationNavigation?: (tree: RuntimeNavigation) => void; checkPublication?: () => Promise<PublicationCheck> }
+  assertCurrent?: () => void; isBindingAvailable?: () => boolean;
+  onApplicationNavigation?: (tree: RuntimeNavigation) => void;
+  checkPublication?: () => Promise<PublicationCheck> }
 
 type PublicationCheck = 'current' | 'updated' | 'unavailable' | 'conflict' | undefined
 type ManifestObservation = Readonly<{sourceRevision: string; conflict: boolean}>
@@ -111,7 +119,7 @@ type PageRuntimePreparation = PreparedPageRuntime | Readonly<{unavailable: Error
 
 class PageNavigationReceiptError extends Error {
   constructor(readonly receipt: RuntimePageNavigationReceipt) {
-    super(`PAGE_NAVIGATION_RECEIPT_${receipt.state}: ${receipt.reason ?? '页面发布导航收据未就绪'}`)
+    super(`PAGE_NAVIGATION_RECEIPT_${receipt.state}: ${receipt.reason ?? '页面发布导航收据未就绪'}`, {cause:receipt.cause})
   }
 }
 
@@ -252,11 +260,15 @@ export class PageRuntimePool {
     const {key} = binding
     const existing = this.pageInstances.get(key)
     if (existing && !existing.runtime.destroyed) {
-      if (existing.isPublicationUnavailable?.() === true) return undefined
+      if (existing.isBindingAvailable?.() === false) return undefined
       existing.assertCurrent?.()
       return existing.runtime
     }
     const entry = this.createEntry(route, binding)
+    if (entry.isBindingAvailable?.() === false) {
+      entry.runtime.dispose()
+      return undefined
+    }
     this.pageInstances.set(key, entry)
     return entry.runtime
   }
@@ -362,8 +374,15 @@ export class PageRuntimePool {
     const matchesRegisteredNode = (tree: RuntimeNavigation): boolean => {
       const node = findNode(tree.items)
       const registeredTool = node?.tool
-      return registeredTool?.pageId === page.pageId && registeredTool.projectId === projectId
-        && node?.blueprintScenarioId === route.meta['blueprintScenarioId']
+      if (!node || registeredTool?.pageId !== page.pageId || registeredTool.projectId !== projectId
+        || node.blueprintScenarioId !== route.meta['blueprintScenarioId']) return false
+      if (!published || !this.options.resolvePageNavigationReceipt) return true
+      try {
+        const query = parseQuery(node.path?.split('#', 1)[0]?.split('?', 2)[1] ?? '')
+        const registered = this.scenarioCall(query, node.blueprintScenarioId)
+        return registered.main === call.main && registered.ids.length === call.ids.length
+          && registered.ids.every((id, index) => id === call.ids[index]) && query['scenarioInputs'] === inputText
+      } catch { return false }
     }
     const assertCallCurrent = (): void => {
       assertBindingCurrent()
@@ -468,6 +487,19 @@ export class PageRuntimePool {
     const runtime: PageRuntime = markRaw(new PageRuntime({
       tool: page, scenarioIds: call.ids, ...(call.main === undefined ? {} : { mainScenarioId: call.main }),
       ...(scenarioInputs === undefined ? {} : { scenarioInputs }),
+      ...(published ? {verifyLoad: async () => {
+        const original = publication
+        const recheck = receipt?.recheck
+        const generation = runtime.generation
+        assertSourceCurrent()
+        if (recheck) {
+          const rejection = await recheck()
+          assertGenerationCurrent(generation)
+          assertSourceCurrent()
+          if (rejection) throw new PageNavigationReceiptError(rejection)
+        }
+        if (original) this.observeManifest(projectId, pageId, original)
+      }} : {}),
       ...(published ? {resolveSource: async (): Promise<PageRuntimeSource> => {
         const generation = runtime.generation
         const proof = await readPublishedProof()
@@ -512,11 +544,6 @@ export class PageRuntimePool {
             || currentPublication.publicationRef !== runtime.source.publicationRef) {
             throw new Error('PAGE_PUBLICATION_SCOPE_STALE: 运行来源与 manifest 不一致')
           }
-          if (manifest.pageId !== page.pageId) throw new Error('PAGE_PUBLICATION_MANIFEST_CONFLICT: manifest pageId 不一致')
-          if (manifest.scenarioIds.length !== call.ids.length
-            || manifest.scenarioIds.some(id => !call.ids.includes(id))) {
-            throw new Error('PAGE_PUBLICATION_MANIFEST_CONFLICT: manifest 场景集合不一致')
-          }
           for (const file of PAGE_TOOL_FILE_NAMES) {
             const matches = manifest.files.filter(item => item.fileName === file)
             if (matches.length !== 1) throw new Error(`PAGE_PUBLICATION_MANIFEST_MISSING: manifest 缺少 ${file}`)
@@ -537,7 +564,7 @@ export class PageRuntimePool {
               const snapshot = manifest.dataset.find(item => item.scenarioId === scenarioId)
               if (!snapshot) throw new Error(`PAGE_PUBLICATION_MANIFEST_MISSING: manifest 缺少 ${scenarioId} Dataset proof`)
               if ((manifest.schemaVersion === 3) !== (typeof snapshot.text === 'string')) {
-                throw new Error(`PAGE_PUBLICATION_MANIFEST_CONFLICT: ${scenarioId} Dataset 原文与清单版本不一致`)
+                throw new Error('PAGE_PUBLICATION_MANIFEST_CONFLICT: Dataset 原文与发布清单版本不一致')
               }
               nextDataset.set(scenarioId, snapshot)
             } else {
@@ -652,12 +679,9 @@ export class PageRuntimePool {
       } }))
     return { runtime, view, route: snapshot, nodeId: String(route.meta['nodeId']), key,
       ...(published && this.options.resolvePageNavigationReceipt ? {checkPublication} : {}),
-      ...(published ? {
-        isPublicationUnavailable: () => unavailableGeneration === runtime.generation,
-        onApplicationNavigation(tree: RuntimeNavigation) {
-          if (tree.projectId === projectId && !matchesRegisteredNode(tree)) publishedBindingInvalidated = true
-        },
-      } : {}),
+      ...(published ? {isBindingAvailable, onApplicationNavigation(tree: RuntimeNavigation) {
+        if (tree.projectId === projectId && !matchesRegisteredNode(tree)) publishedBindingInvalidated = true
+      }} : {}),
       ...(prepared || published ? {assertCurrent: assertSourceCurrent} : {}) }
   }
 
@@ -697,7 +721,7 @@ export class PageRuntimePool {
     this.invalidatePageRuntimes()
   }
 
-  /** 授权范围失效时释放旧实例及编辑态，后续请求不再持有原运行环境。 */
+  /** 正式执行域失效后释放原调用，旧草稿和回执不能进入新的身份。 */
   invalidatePageRuntimes(): void {
     for (const entry of this.pageInstances.values()) entry.runtime.dispose()
     this.pageInstances.clear()

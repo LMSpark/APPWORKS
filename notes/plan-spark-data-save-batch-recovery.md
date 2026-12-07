@@ -68,6 +68,16 @@
 
 公共链验证原批次和实际派发次数。报表以实际挂载入口回归原删除确认后目录读取失败，再以脱敏和维度实际消费者检查各自的业务范围、不同阶段和文案。消费者保留具体动作、目标与数据依赖，通用状态和读取判定在 SPARK Data 收敛。 [复现与进度](archive/ledger/ledger-history-part-02.md#report-receipt-directory-readback-20261127)
 
+#### 2026-12-05 正式数据库保存沿实际发送结算
+
+正式批量保存复用 `HttpClientBase.onTransportAttempt`。已观测到准备、未进入适配器即失败时，存活原视图的原草稿按明确未应用处理。发送前查原 SPARK 执行域、取消信号、逐模型原查询上下文和已有调用方守卫。通信失败时，已进入适配器或适配器未提供观测均核验原结果。已确认回执、明确服务拒绝及只读恢复继续按原合同办理。参考前端 `1147b00ee` 的 `packages/data/spark-api/src/protocol/executor.ts` 按同一场景调用一次批量地址，参考后端说明普通业务批量按逐表逐行办理。改动沿用同一场景批量地址和原分项回执，实服部分落盘与原请求终态以实际合同为准。[参考后端入口](E:/lowcode-jdk17/lowcode-mainbody/src/main/java/com/htong/controller/BasicFunController.java#L141)
+
+改前复现五项失败。双模型续期失败、无应用目录续期切域、报表删除准备拒绝均无数据库写入，却记为未知。独立 owner 执行域失效及发送前取消还会进入适配器。定版另验任一模型的原上下文失效时整批零发送，无观测的传输异常仍待核。实际报表重开读到原主记录与两条版本。丢回执只查询原正式键，累计保存一次。正式 owner 测试复用抽出的既有夹具，原长测试从 2,524 行缩到 2,411 行，收紧对应规模基线。[归档候选和反例](archive/ledger/ledger-history-part-01.md#aw03-formal-save-transport-owner-20261130) · [定版前反例](../artifacts/.responsibility-layout-implementation/formal-save-transport-red.log)
+
+定版 12 套 501 项合并烟测用时 62.34 秒，含实际报表、企业申请、授权、数据恢复、字典与脱敏消费者。SPARK Data 68 套 1,667 项用时 37.42 秒。根和包级类型、定向 ESLint、架构、规模、归位、查询与 AjaxResult 合同门禁通过。正式 ClassModel 已生成并核对请求文件 shard，52 项检查通过。实服部署后须复验实际原请求终态、分项确认与正式键重开。本批无实服操作。[合并烟测](../artifacts/.responsibility-layout-implementation/formal-save-transport-smoke.log) · [SPARK Data](../artifacts/.responsibility-layout-implementation/formal-save-transport-spark-data.log) · [工程门禁](../artifacts/.responsibility-layout-implementation/formal-save-transport-gates.log) · [ClassModel](../artifacts/.responsibility-layout-implementation/formal-save-transport-class.log)
+
+主仓基线 `9da1d58418636fb23ba35eac20dc6c9a37a1469a`，实际远端 `main` 为 `9cda6a945f53ce7c012ea62178705e9264a2f740`。本批 8 份源码、测试、规模基线与生成声明的路径和 SHA-256 汇总为 `88661dc7b0bcc2df9debad97880351e4161c74a6a46c1af4c83d4140c2c838d4`。暂存为空，并行改动保留，本批未提交或推送。
+
 报表普通保存也需保留确认与后置读取两项事实。`report-save.ts` 复用 `DataView.requestRefresh()` 聚合各声明视图的读取提示。`report-management-page.vue` 和 `report-version-dialog.vue` 在正常回执后分别声明目录、版本的读取目标，统一使用同一后置读取处理。已派发但提交报错时仍按原 DataSet 日志决定恢复，并保留原提交错误和后续草稿。`tests/runtime/application/report/report-management-page.test.ts` 用实际挂载覆盖普通报表删除、版本删除、版本启动各一次派发且后置查询失败，断言可见的确认及读失败以及新实例重开。回归原回执、明确拒绝、部分成功、后到草稿及报表创建与模型绑定。此步复用既有 DataSet 和 DataView 公开合同。 [改前反例](archive/ledger/ledger-history-part-01.md#appworks-root-issue-register)
 
 #### 报表模型绑定后置读取（现有报表批次，已推送待实服）
@@ -77,6 +87,24 @@
 验收覆盖正常读回、全部确认后读取失败、只确认版本后读取失败，用实际挂载、原正式键、原派发计数和独立新实例重开核对。接入前对照当前远端原始三文件及精确候选，通过报表消费者、类型、定向 ESLint、根门禁及固定版全量。实服写入依既定批准边界。 [隔离证据](archive/ledger/ledger-history-part-01.md#aw03-report-model-binding-readback)
 
 公共读取先落实到 `packages/spark-data/src/data-view.ts` 的加载编排与已有 `requestRefresh()`。将本次加载代次带回刷新调用，拒绝更新查询的结果；保持 `refresh()`、`requestData()` 的公开返回合同及既有延期行为。用 `packages/spark-data/src/tests/crud/query-source.test.ts` 验证输入切换和切回均使旧请求失败，新结果不受影响，再回归级联、草稿保护及报表原批次。延期的稳定结果与原批次结算的组合仍由后续公共阶段落实。
+
+#### 2026-12-05 查询完成归原查询
+
+现行责任文件已归位到 `packages/spark-data/src/data-view/data-view.ts` 和 `strategies/request/` 的 scope、load、run 委托。复用同一请求代次与查询输入证明，列表及文件查询、独立树、静态本地、内存级联和空级联均在指针接纳及 `Loaded` 通知后核对原请求再发完成事件。只有响应明确返回的页码、页长可随本次结果接纳。现有事件签名、后置刷新状态、标准组件订阅和服务合同沿用。
+
+改前 14 项归档对照和 3 项新增反例复现。实际 SparkPageRenderer 中，在 `Loaded` 观察者改变或往返切换筛选时，旧 `script.js` 完成函数零调用。普通列表、树、文件 owner、本地和空级联请求均验证失效后可独立重读。新增对照覆盖服务器页码归一后自动定位改变排序、后发列表单独完成，以及树请求尚未发出时原输入已变化。页面完成测试按职责拆到独立文件，原绑定测试为 1,447 行，删除对应的过期文件规模例外。[原问题与离线对照](archive/ledger/ledger-history-part-01.md#aw03-query-completion-owner-20261130) · [改前反例](../artifacts/.responsibility-layout-implementation/query-completion-red.log) · [补充改前对照](../artifacts/.responsibility-layout-implementation/query-completion-reentry-red.log)
+
+定版 11 套 407 项合并烟测用时 19.40 秒，含正式 DataView owner、数据库目录、报表和父结果两个消费者。SPARK Data 68 套 1,667 项用时 38.47 秒，两次统计有重叠。根与包级类型、定向 ESLint、架构、文件规模、页面配置及正式生成后的 ClassModel 52 项检查通过。按本批定向策略采用包级与实际消费者验证，目标发布版仍须用正式配置页证实旧完成函数不会运行及正常独立重读。本批无实服操作。[合并烟测](../artifacts/.responsibility-layout-implementation/query-completion-smoke.log) · [SPARK Data](../artifacts/.responsibility-layout-implementation/query-completion-spark-data.log) · [类型与 lint](../artifacts/.responsibility-layout-implementation/query-completion-gates.log) · [规则门禁](../artifacts/.responsibility-layout-implementation/query-completion-architecture.log) · [ClassModel](../artifacts/.responsibility-layout-implementation/query-completion-class.log)
+
+主仓基线 `9da1d58418636fb23ba35eac20dc6c9a37a1469a`，实际远端 `main` 为 `9cda6a945f53ce7c012ea62178705e9264a2f740`，暂存为空。参与本批验证的 12 份源码、测试、规模基线与生成声明的路径及 SHA-256 汇总为 `c6e86233acaa3a5ddd2cf4d1b11768e1c9b33bbd4257159e833fea3905fb563e`。本批保留主仓的并行改动，没有提交或推送。
+
+#### 2026-12-06 DataView 查询完成交付
+
+- 本批在远端 37ca41b31960c20e3e3ae995a6d7a0a5533f8bf3 复现。列表、文件、独立树、本地与级联均经同一查询完成判定。自动定位、状态通知之后复核原请求代次和输入，旧请求停止完成通知。普通列表可接纳响应声明的分页。正式 owner、父结果、已完成事件及草稿保护沿现行合同。
+- 改前 13 项定向反例失败，16 项控制通过。定版定向 105 项、两类级联的四项改前和改后对照、合并 11 套 443 项、SPARK Data 67 套 1662 项通过。合并耗时 50.73 秒。工程门禁、ClassModel 及构建通过。 [改前复现](../artifacts/.responsibility-layout-implementation/aw03-query-completion-release/baseline-completion-red.log) · [级联对照](../artifacts/.responsibility-layout-implementation/aw03-query-completion-release/candidate-cascade-smoke.log) · [合并回归](../artifacts/.responsibility-layout-implementation/aw03-query-completion-release/candidate-integrated-smoke.log) · [工程门禁](../artifacts/.responsibility-layout-implementation/aw03-query-completion-release/candidate-verify.log)
+- 根全量初跑 794 套 13900 项通过，1 项数字字段夹具失败。改前与定版均复现，数字字段的 JSON 成员由已确认的原生输入事件更新。只改旧测试发出输入的方式，标准字段和配置页合并复测 31 套 444 项、类型、定向 lint 和根规则门禁通过。根全量按原运行和定向复测记录。 [根全量初跑](../artifacts/.responsibility-layout-implementation/aw03-query-completion-release/candidate-root-test-run.log) · [原版本失败](../artifacts/.responsibility-layout-implementation/aw03-query-completion-release/root-field-failure-baseline-recheck.log) · [夹具复测](../artifacts/.responsibility-layout-implementation/aw03-query-completion-release/fixture-retest.log)
+- 领码科技以 wangtao 从 SmartBid 原正式入口核验个人菜单、发布清单、工具三文件和主场景。复用原 PageRuntime 的 WorkingDraft 默认视图，两次业务数据响应来自本地空样本。Loaded 通知中切换筛选并恢复时，改前版本错误发出一次完成事件，定版旧查询零完成事件且显式重读完成一次。正式样本没有配置完成函数，脚本层由实际 SparkPageRenderer 回归另证，带已发布完成函数的实服样本待验。实服业务数据读取和写入为零。 [改前浏览器对照](../artifacts/.responsibility-layout-implementation/aw03-query-completion-release/query-completion-baseline-browser-20261206042357985.json) · [正式入口证据](../artifacts/.responsibility-layout-implementation/aw03-query-completion-release/query-completion-browser-20261206041332758.json)
+- 公共查询修复 345cf93f0f71dd18cf900a75bbbb3aa53f0ec5ed 与测试夹具修订 37c137cdf5ec7df3ff8d3339b03851e3ec7279fb 分成两笔提交，远端 main 已独立回读。本地共享分支、暂存区和并行工作在发布时保全。 [远端记录](../artifacts/.responsibility-layout-implementation/aw03-query-completion-release/remote-delivery.json)
 
 后续公共阶段以 `dataset.ts`、`data-view.ts`、`types.ts` 及包入口为责任面。固定原批次和原视图范围，分项返回回执与后置读取。调用方明确要求清理时只沿已有草稿签名保护；清理失败保留部分确认与最新草稿，原批次全部分项结算后沿既有释放路径允许下一次明确保存，并单独呈现清理和释放错误。报表入口保留业务文案及运行实例守卫，移除重复原核验分支。定向验收覆盖公共核验、原草稿保护、正式消费者和独立重开，ClassModel 随公共声明正式再生成。
 
@@ -224,26 +252,27 @@
 - `action-data.ts` 在源头返回本动作的结果。单项操作按原返回值，批量按全部目标，保存按原批次实际分项、待核验、残留草稿和后续处理。合法的暂存追加视为追加完成，仍由后续保存结算持久化。刷新按本次读取状态。
 - `zero-code-events.test.ts`、`save-dataset-recovery.test.ts` 和事务配置现有回归覆盖取消、嵌套、失败、部分写入和合法续接。运行改前类型、定向红绿、相关动作消费者、ClassModel 和阶段根门禁。
 
-### 场景定义的原准备批次与结算（补充范围，待审）
+<a id="场景定义的原准备批次与结算补充范围待审"></a>
 
-本批待审范围覆盖原生设计历史和蓝图数据空间历史。两路在首次等待前捕获当前定义文档的视图、行键和编辑，经 SPARK Data 校验原批次，按实际分项结算，保留已确认部分与后置 Plan 错误。源码核对确认 `useDevState.saveAll` 目前只由测试调用。该聚合方法已留存后到草稿及零派发反例，等有正式入口时再单独确认聚合范围。 [已有反例和候选](archive/ledger/ledger-history-part-01.md#aw03-scenario-history-partial-capture-20261129)
+### 场景定义的原准备批次与结算
 
-- `packages/spark-data/src/dataset.ts` 的候选 `savePreparedChanges` 限定同一 DataSet、单个未开始阶段、原批次键与正式选择。原批次被替换或已结算时，在普通保存创建新批次前停止；在途或结果未知只核验原批次。普通 `saveChanges` 继续承接用户明确的新保存。
-- `ProjectWorkspace.prepareDirtyScenarioDefinitions` 及关联页面设计操作门禁属于聚合入口候选，保留隔离证据。等正式聚合消费者、派发顺序和取消合同明确后再核定这部分公开面。
-- `src/services/project/scenario-definition-save-receipt.ts` 核原选择与各分项实际行数。两路历史面板继续使用既有确认及后置失败展示，`data-set-design-page.vue` 和 `useDevState.ts` 消费同一结算。
-- 与下一段维度规则共享同一个 DataSet 捕获和派发检查。场景定义允许已撤回的独立项目按实际部分确认。维度主从编辑明确选择首派前原组完整性。两者都要求核同一原批次、后来草稿隔离及实际分项，保留两个业务合同。已有 `continueSaveJournal` 的未派发目标校验与阶段恢复保留，覆盖已有标准记录和应用伴随项回归。
-- 复用已留存的隔离对照，实施时按当前输入复验两路正式历史入口及实际受影响的公共消费者。覆盖正常保存、零派发、部分确认、原批次被抢先完成、结果未知、后置 Plan 失败、后到草稿和显式下一笔。公共类型、ClassModel、阶段门禁按实际改动执行。AW-05 待发布，实服写入另行批准。
+- **实际入口。** 原生数据空间设计历史、蓝图历史及工具栏、AI 内联交付共用 `scenario-definition-save-receipt.ts`。AI 先准备本次场景批次，再启动独立的页面文件保存。准备后按原视图和行校验，同键后来修改不派发，另一个键的后来草稿留待下一笔。已撤回的独立条目可随其他原项部分确认，实际结果按原范围呈现。
+- **批次和回执。** `DataSet.savePreparedChanges` 只首次执行当前实例、原批次键对应的未开始单阶段。替换、已派发、结算及在途均不另开新提交。未知走 `verifySaveJournalAndRead`，核验期间零写入。批次保留已接纳的实际条数，各视图与原行键数量分别对照。第一个视图早已确认时，恢复另一视图仍可辨认此前分项。原 Plan 错误沿原保存结果展示，核验继续只读。
+- **挂载证据。** 主仓三个测试文件在改前的八个回归条件中复现七条失败。改后首轮 3 套 113 项通过，公共 `spark-data` 68 套 1668 项通过。覆盖同视图撤回、替换、同键后到草稿、局部落盘和回执丢失、独立重开与随后显式保存。[改前反例](../artifacts/.responsibility-layout-implementation/scenario-definition-original-batch-red.log) · [首轮挂载](../artifacts/.responsibility-layout-implementation/scenario-definition-original-batch-focused.log) · [公共包](../artifacts/.responsibility-layout-implementation/scenario-definition-original-batch-package.log)
+- **定版验收。** 7 套 279 项合并烟测通过，用时 93.03 秒，含内联实际 runner、两路历史、场景文件资源、应用管理和报表结算。类型、定向 ESLint、架构、归位、薄层和文件规模均通过。生成并直接核对 `savePreparedChanges` 和 `confirmedCount`，ClassModel 52 项通过。远端 `main` 回读 `9cda6a945f53ce7c012ea62178705e9264a2f740`，此批保留在本地主仓。[定版烟测](../artifacts/.responsibility-layout-implementation/scenario-definition-original-batch-final-smoke.log) · [门禁](../artifacts/.responsibility-layout-implementation/scenario-definition-original-batch-gates.log) · [ClassModel](../artifacts/.responsibility-layout-implementation/scenario-definition-original-batch-verify-class-model.log)
+- **余项。** 部署端还需用正式设计者身份、原场景和独立重开确认内容及回执。`useDevState.saveAll` 仍只有测试调用，聚合候选留作独立阶段。维度主从整组提交采用下节合同。[原对照](archive/ledger/ledger-history-part-01.md#aw03-scenario-history-original-recovery-20261130) · [AI 内联隔离反例](archive/ledger/ledger-history-part-01.md#aw03-inline-scene-original-rows-20261130)
 
-### 维度规则整组保存首派前完整性（补充范围，待审）
+<a id="维度规则整组保存首派前完整性补充范围待审"></a>
 
-维度规则主记录、条件及结果在同一编辑器捕获。已验证在正式首派前撤回主记录或结果时，另一项仍可写入。首派前应校验原组完整性。首派后按实际分项结算，已确认结果、明确未应用和原回执未知分别保留。严格校验由批次显式选择。现有普通保存、标准记录续办和应用地址加伴随项保留原结算语义。首次隔离扩展曾让所有分阶段调用进入严格检查，在这后两组原消费者各新增一项失败。 [复现与候选](archive/ledger/ledger-history-part-01.md#aw03-dimension-rule-delete-original-receipt)
+### 维度规则整组保存首派前完整性
 
-- `packages/spark-data/src/dataset.ts` 沿现有分阶段提交和原批次续办，在取得派发权时检查原视图与原草稿，在应用编辑态后、交正式查询 owner 前检查实际变更集合。保留原批次和已确认阶段，未知仍走原核验。普通 `saveChanges` 的目标筛选继续按现行合同。
-- `packages/spark-data/src/data-view.ts` 复用现有内部变更捕获的正式行键、操作和值。要求完整原组的路径也核捕获项数，以识别项目消失。DataView 的严格对照只增加内部参数。`packages/spark-data/src/types.ts` 在原 DataSet 保存选项增加可选 `requireCompletePhase`，建立原批次时与视图选择一起捕获并参与身份校验。省略时沿现行行为。后端提交合同保持原样。
-- `src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue` 以同一组选择和 `requireCompletePhase: true` 准备原批次并进入现有单阶段提交，原日志各项均确认后才执行整组回读。按原键回读失败时仍提供读取重试。保留单次实际部分成功、原回执未知和后到草稿；不增加页面写入通道。
-- 在现有维度规则编辑及公共保存测试中保留进入提交前、异步预检和应用编辑态期间撤回的反例。覆盖无变化正常提交、服务已派发后的实际部分确认、原回执未知、正常后置回读和仅回读重试。对首派前目标撤回，核验用户能明确放弃无派发的旧捕获，保留剩余草稿并重新确认；同批临时预检失败保持原批次重试。回归应用管理、维度删除、编码设计、标准记录及实际报表消费者。主仓实施后按改前根类型、包和根专项、根门禁、全仓顺序验收，按正式生成比对受影响声明及 ClassModel 产物。实服写入另行批准。
+- **原组和首次派发。** 维度规则编辑以 `requireCompletePhase` 显式选择规则、条件和结果的实际变更。DataSet 捕获原视图、查询、行键、操作和值。取得派发权、编辑态应用后、异步引用预检和同步通知结束后均核原组。最后一次检查位于原 owner 首次派发前。普通保存和其他分阶段入口继续沿各自的分项合同。
+- **正式写回。** 只有列规则处理的去空白和选项回填可逐字段推进期望。编辑期的选项查询还核原视图、列声明、源值、查询参数和选项来源。同步通知中新增的人工编辑和撤回会停在保存前，组外回填仅留本地。原值未改的临时预检中断可沿原批次重试。
+- **结果和恢复。** 编辑器仅在各视图确认数覆盖全部原目标后回读。已派发的未知结果走原批次只读核验，实际部分确认保留分项。回读失败可重试读取。确认零派发时，可用「放弃原批次」保留剩余草稿，再明确触发新的保存。原阶段记录是否已交派发，避免将早先的预检错误解释为后来的零派发。
+- **改前证据。** 主仓五条反例分别在选择后撤回规则、条件或结果，及异步预检或应用编辑态期间撤回结果。[主仓改前日志](../artifacts/.responsibility-layout-implementation/dimension-original-phase-red.log) · [原整组候选](archive/ledger/ledger-history-part-01.md#aw03-dimension-rule-delete-original-receipt) · [正式回填对照](archive/ledger/ledger-history-part-01.md#aw03-required-phase-formal-writeback-20261130)
+- **定版烟测。** 维度编辑与删除、维度设计、应用管理、报表恢复、编码设计、AI 内联的 7 套 194 项通过，用时 147.82 秒。公共 SPARK Data 68 套 1675 项通过，覆盖原组在最后一次引用查询期间撤回、合法去空白和在途回填、同期编辑及组外草稿。文件规模检查要求复用既有 DataView 捕获入口，调整后架构、归位、薄层、规模门禁及定向 ESLint 通过。目标版的真实分项回执及独立重开待验。远端 `main` 核回 `9cda6a945f53ce7c012ea62178705e9264a2f740`，本批仍在本地主仓。[定版烟测](../artifacts/.responsibility-layout-implementation/dimension-original-phase-verified-smoke.log) · [SPARK Data](../artifacts/.responsibility-layout-implementation/dimension-original-phase-verified-package.log) · [定向门禁](../artifacts/.responsibility-layout-implementation/dimension-original-phase-verified-gates.log)
 
-### 失效视图的原回执与后来意图（补充范围，待审）
+### 失效视图的原回执与后来意图
 
 原批次单独接住已经验证的来源回执。旧视图保持失效。对一次已确认新增之后产生的编辑或删除，SPARK Data 只保留本地意图。恢复原查询并取得该正式键的本次权限后才暂存，后续写入由独立显式动作发起。无权或没有原查询时可明确放弃本地意图，原保存批次不变。 [原型与实际入口证据](archive/ledger/ledger-history-part-01.md#aw03-detached-intent-departure)
 
@@ -252,7 +281,71 @@
 - `packages/spark-component/src/page/actions/executor-helpers.ts` 的取消全部读取原状态，沿现有 `discard-changes` 和 DataView 丢弃入口，禁止取消当前行借空目标清掉待恢复意图。按钮和声明式动作一起验证。权威回执与原持久数据不因本地丢弃被改写。
 - 用现有正式数据库、配置页签、原生系统页与应用导航回归。合入前补混合草稿、行权限撤销后显式放弃、跨会话已取得原终态、正式键缺页、释放及独立重开。若新增公开状态，正式生成并核对 ClassModel 的声明、分片、导引和消费者，执行相关包、主仓门禁及全量。
 
+#### 2026-12-05 已返回回执和后到新增草稿
+
+- **原提交确认。** 原 owner 已返回分项，且能校验原视图、查询上下文、模型及正式键时，批次保留原确认数量和新增键。结果已过期只限制视图接纳。已确认的过期视图保持失效，原行和权限不被替换。同一来源批内仍有效的旁支视图可正常接纳。旧草稿整理失败独立报告，已经确认的分项仍归原批次。
+- **后到草稿。** 对匹配原新增对象的后到编辑和明确删除，保存确认后只保留本地待处理意图。恢复原查询时核原来源、当前可读的唯一正式键和本次字段／删除权限，随该次查询恢复普通草稿。换应用下的同键、不可读键、无权限或原结果缺行均不转成可执行变更。只有下一次明确保存才使用新查询凭据写入。显式取消整个所选视图或丢弃后重读可释放意图，当前行取消保留跨查询的意图。
+- **运行时边界。** 配置页和原生共享宿主用原 `PageRuntime.isDirty` 保护关闭、作用域切换及主动替换。等待正式查询和已恢复的普通草稿都参与。强制身份撤销释放原实例，独立重开只读到此前正式保存。初始两个反例均在原 owner 已返回时仍标未知。[改前反例](../artifacts/.responsibility-layout-implementation/detached-draft-red.log) · [定向回归](../artifacts/.responsibility-layout-implementation/detached-draft-final-targets.log)
+- **本地验收。** 正式数据库、接收回执的双视图、原生系统页、工具页签、应用切换及实际管理入口共 10 套 369 项通过，用时 115.43 秒。SPARK Data 68 套 1675 项通过。根和包类型、定向 ESLint、架构、归位、薄层和文件规模通过。远端 `main` 回读 `9cda6a945f53ce7c012ea62178705e9264a2f740`，本批保留在本地主仓。[合并烟测](../artifacts/.responsibility-layout-implementation/detached-draft-verified-smoke.log) · [公共包](../artifacts/.responsibility-layout-implementation/detached-draft-verified-package.log) · [适用门禁](../artifacts/.responsibility-layout-implementation/detached-draft-verified-gates.log)
+- **ClassModel。** 正式生成 1761 份声明分片，直接核对原回执确认和草稿整理的独立声明。ClassModel 52 项通过。[正式生成与校验](../artifacts/.responsibility-layout-implementation/detached-draft-verified-class-model.log)
+- **继续收口。** 已有普通草稿同时在场时，原刷新仍保护草稿，混合草稿的无损回读另需接入。真丢回执且原查询失效后的只读续核，仍须验证原来源是否能安全提供原终态。此轮实服无写入，目标部署的数据空间权限和跨会话原终态待验。
+
+#### 2026-12-05 混合草稿按原查询无损回读
+
+- **发起与校验。** 沿 DataView 的显式回读入口，以原结果及实际 owner 请求参数复核原视图、执行域、模型、正式行键和新字段许可。一次性覆盖参数无法重现时，回读零派发。收到新结果后核草稿全量、字段原值和查询代次。期间取消、切换后恢复原输入、重复行键、缺行、原值冲突或权限变化均不覆盖草稿。
+- **接纳与保存。** 已暂存字段和待应用的编辑层各自沿新基线保留，先装好再通知读取完成。通知后的查询仍有效，且原新增正式键可读、当前动作获准时，才恢复后到草稿。回读零业务写入，下一次显式保存使用新查询的逐行凭据。继续保护普通待新增、待删除及树、父结果、查找过滤和级联场景的原草稿。
+- **工程证据。** 主仓改前类型通过，六个反例复现。定版合并烟测 10 套 448 项，57.29 秒。SPARK Data 68 套 1675 项，44.66 秒。架构、归位、文件规模和页面薄层门禁通过。主仓 `main` 领先 11 个既有提交，共享工作树保留现场。远端 `main` 回读 `9cda6a945f53ce7c012ea62178705e9264a2f740`。[改前反例](../artifacts/.responsibility-layout-implementation/mixed-draft-red.log) · [合并烟测](../artifacts/.responsibility-layout-implementation/mixed-draft-final-smoke.log) · [公共包](../artifacts/.responsibility-layout-implementation/mixed-draft-final-package.log) · [规则门禁](../artifacts/.responsibility-layout-implementation/mixed-draft-final-architecture.log)
+- **类型与 ClassModel。** 根及 SPARK Data 包类型、定向 ESLint 通过。正式生成 1762 份声明分片，直接核对 `DataView.requestRefresh`、混合草稿委托及总目录。ClassModel 5 套 52 项均通过。[类型与 lint](../artifacts/.responsibility-layout-implementation/mixed-draft-final-types-lint.log) · [ClassModel](../artifacts/.responsibility-layout-implementation/mixed-draft-final-class.log)
+- **待验。** 目标部署需用原查询的授权样本核对读取和独立重开。原提交确实丢失回执且原视图已失效，当前派发器仍先调用可写检查，正式 owner 持有原捕获时也未进入其核验分支。下一阶段先证实仍有原待核验批次、可识别原查询范围、恢复入口只读且从不退到写入分支，再处理原分项结算。此批无实服操作。
+
+#### 2026-12-05 已失效原查询的未知回执只读核验
+
+- **原批次与来源。** 显式核验锁定原 DataSet、视图、查询上下文和 owner，恢复到原输入后才读取。在派发、排队完成和读取结束时核范围及待核验批次。期间换域、原捕获消失或来源缺少只读能力均维持待核验。正式数据库的既有保存入口也绑定进入队列时的待核验对象，避免原对象失效后落回保存。晚到编辑继续保留。
+- **工作文件与场景。** 原文件适配器按原目标、内容及动作核新增、修改、删除。场景定义的固定和按查询目标路由两种 owner 共用原版本文件核验，实际保存动作可以在切回原范围后确认原文件，并由独立实例重开。文件回读证据归原文件状态与原批次，原视图权限仍待重新查询。
+- **数据库证据。** 回到原查询后用原模型和正式键精确回读。目标值一致仍需要原请求终态。保留原未知批次、草稿和同键防重。既有有效查询的核验兼容路径沿原合同。参考前端按同空间将变更交给批量 CRUD，参考后端同步返回结果，普通批量逐表逐行处理。操作日志只记录总体结果，默认不记录响应，异步记录也不具备不可变的原请求分项回执合同。服务责任方需提供绑定原请求键、本人权限、原执行域和各分项的可查询结果，才能定案确认、未应用或部分成功。[参考前端批量保存](E:/r/sparkproject/packages/data/spark-api/src/protocol/executor.ts#L1478) · [参考后端批量入口](E:/lowcode-jdk17/lowcode-mainbody/src/main/java/com/htong/controller/BasicFunController.java#L141) · [参考操作日志](E:/lowcode-jdk17/lowcode-framework/lowcode-log/src/main/java/com/htong/log/operation/aspect/OperationLogAspect.java#L104)
+- **验收与边界。** 改前数据库及工作文件五项反例失败，接入公共分派后再复现两种场景 owner 缺只读入口。定版合并烟测 9 套 348 项，55.70 秒。SPARK Data 68 套 1679 项，项目模型 8 套 339 项。架构、归位、文件规模和查询线协议通过。全仓服务消费者清单校验未通过，内存对照的五组差异均归四个本批未改文件。本批无实服操作，部署及原请求终态待验。实际远端 `main` 为 `9cda6a945f53ce7c012ea62178705e9264a2f740`，改动保留本地主仓。[合并烟测](../artifacts/.responsibility-layout-implementation/stale-unknown-final-smoke.log) · [SPARK Data](../artifacts/.responsibility-layout-implementation/stale-unknown-final-data.log) · [项目模型](../artifacts/.responsibility-layout-implementation/stale-unknown-final-project.log) · [消费者清单对照](../artifacts/.responsibility-layout-implementation/stale-unknown-consumer-ledger-diff.log)
+- **类型与 ClassModel。** 根和两个受影响包的类型及定向 ESLint 通过。正式生成 1762 份声明分片，核对公共协议、正式数据库和场景定义的只读核验声明及消费者。ClassModel 5 套 52 项通过。[类型与 lint](../artifacts/.responsibility-layout-implementation/stale-unknown-final-types-lint.log) · [ClassModel](../artifacts/.responsibility-layout-implementation/stale-unknown-final-classmodel.log)
+
+#### 2026-12-05 混合草稿保留待新增与待删除
+
+- **根行与子行新增。** 原显式回读完成后，沿新 owner 重新准备既有待新增对象。系统生成键和显式键各自保持其原身份语义，已暂存字段和编辑覆盖原样接续。子行核唯一原父行、可读身份、原外键映射与本次子行新增许可。分次保存同视图的其他记录后，仍待提交的子行复核同一父关系，显式键保护和原查询参数证明随同一查询的后继结果延续。
+- **待删除与回读结算。** 按同一正式键核新旧原行的可读业务值及当前删除动作。删除草稿沿新行保存或撤销，视图展示先保留本地移除。正式基线保留原行供保存、权限及取消消费。出现撤权、缺行、值变化、键冲突或回读期间又修改草稿时不覆盖。同步摄取失败还原原行与原草稿引用。当前回读零写入，下一次明确保存使用新查询的表、父行或目标行凭据。
+- **工程证据。** 改前六个新增和删除反例失败，之后复现生成和显式子行分次保存被原父证明阻断，及同查询接纳部分回执后无法再次回读。定版覆盖生成键映射、显式键保持、撤销恢复、摄取异常回滚、查询期间取消编辑、权限撤销及回执改键保持待核。合并烟测 9 套 292 项，61.66 秒。SPARK Data 68 套 1679 项，52.19 秒。架构、文件归位、规模、查询线协议和页面薄层门禁通过。[改前结构反例](../artifacts/.responsibility-layout-implementation/mixed-structural-red.log) · [改前子行反例](../artifacts/.responsibility-layout-implementation/mixed-structural-red-child.log) · [查询后继结果反例](../artifacts/.responsibility-layout-implementation/mixed-structural-red-query-successor.log) · [合并烟测](../artifacts/.responsibility-layout-implementation/mixed-structural-verified-smoke.log) · [公共包](../artifacts/.responsibility-layout-implementation/mixed-structural-verified-data.log)
+- **类型与 ClassModel。** 根和 SPARK Data 包类型通过，定向 ESLint 复验通过，相关两套 36 项定向测试通过。正式生成 1764 份声明分片并核对新增委托、查询参数证明、总目录及下游消费。ClassModel 5 套 52 项通过。[类型](../artifacts/.responsibility-layout-implementation/mixed-structural-verified-types-lint.log) · [ESLint 复验](../artifacts/.responsibility-layout-implementation/mixed-structural-verified-eslint.log) · [ClassModel](../artifacts/.responsibility-layout-implementation/mixed-structural-verified-classmodel.log)
+- **待验。** 当前覆盖同一普通实体视图的根行和同视图父子关系。树形结果、父结果视图、查找及跨视图级联继续执行原保护。后续沿参考实现的 `SelfRefData` 节点与读取方向核原查询，父结果沿本仓父计划及原父行建立证明。正式部署样本待独立重开和逐行核验。本批无实服操作，远端 `main` 仍为 `9cda6a945f53ce7c012ea62178705e9264a2f740`。本地改动尚未推送。[参考树查询](E:/r/sparkproject/packages/data/spark-api/src/resource/tree-query.ts#L38) · [本仓父结果合同](../packages/spark-data/src/query/data-view-parent-result.ts#L47)
+
+#### 2026-12-05 树形草稿按原节点回读
+
+- **原查询。** 正式 `SelfRefData` 的子节点和父节点读取以原选择节点、原读取方向和原树字段为准。显式回读可重用当次树选项，仍核对其余实际输入、执行域、查询 owner 和视图树配置。参考前端的树请求和后端子、父方向全量结果与本仓已用协议一致。派生父结果、增量加载、查找过滤和跨视图级联保留各自原边界。[参考前端](E:/r/sparkproject/packages/data/spark-api/src/resource/tree-query.ts#L38) · [参考后端](E:/lowcode-jdk17/lowcode-mainbody/src/main/java/com/htong/service/impl/BasicFunServiceImpl.java#L2699) · [本仓树回读](../packages/spark-data/src/strategies/request/tree-draft-readback.ts)
+- **草稿及回读。** 普通编辑验证原行、树节点地址、父链接及当前字段许可。结构校验覆盖原行、待新增和待删除，冲突或无权保留原草稿。晚到编辑、删除按实际提交时的树输入和回执正式键归位，目标缺失时继续等待。新树投影失败保留原树缓存，已恢复删除从当前树缓存同步移除。读取阶段零写入，下一次显式保存使用新查询许可，已用同视图生成键和显式键子行验证。[回读装配](../packages/spark-data/src/strategies/request/mixed-query-draft-recovery.ts) · [晚到草稿](../packages/spark-data/src/strategies/query-save/detached-create-drafts.ts)
+- **验证。** 改前 7 项反例失败。定版合并烟测 8 套 282 项，43.83 秒。树形组件 4 项。SPARK Data 68 套 1679 项，43.49 秒。根和 SPARK Data 类型、定向 ESLint、架构、归位、文件规模、查询线协议和页面薄层门禁通过。正式生成 1765 份 ClassModel 声明，核对新树回读模块、原新增查询捕获声明及总目录。ClassModel 5 套 52 项通过。[改前反例](../artifacts/.responsibility-layout-implementation/mixed-tree-red.log) · [合并烟测](../artifacts/.responsibility-layout-implementation/mixed-tree-verified-smoke.log) · [SPARK Data](../artifacts/.responsibility-layout-implementation/mixed-tree-verified-package.log) · [ClassModel](../artifacts/.responsibility-layout-implementation/mixed-tree-verified-model.log)
+- **待验。** 增量与派生父结果需分别核实际追加或原父行的查询归属。目标部署需核当前人的原树权限、正式写入回执和独立重开。本批无实服操作。定版仍在主仓本地，实测远端 `main` 为 `9cda6a945f53ce7c012ea62178705e9264a2f740`。
+
+#### 2026-12-05 可写明细按原父查询恢复
+
+- **正式来源。** 编码设计分段使用 `Base_CodeNodeDesign` 的独立查询，由 `Base_CodeDesign` 的已选正式键生成 `CodeDesignID` 过滤。参考前端由数据空间解析父值并形成查询条件，参考后端也用原方案键限制编码段。`parentResult` 是父记录内嵌的只读结果，沿原父行和原数据权限读取。[正式场景](../config/pages/structured-config/data-code-editor/pagedata.json#L90) · [参考数据空间](E:/r/sparkproject/packages/data/metadata/src/api/data-set/design/runtime-cascade.ts#L1103) · [参考后端](E:/lowcode-jdk17/lowcode-mainbody/src/main/java/com/htong/service/impl/CodeServiceImpl.java#L994)
+- **按原查询恢复。** 保存草稿之前已记录实际发给 owner 的输入、父视图、当次可读正式行键和已解析的级联配置。显式回读只复用同一父范围，回读期间锁定当次父查询及选择。父方案变化时保留本地草稿，旧结果进入不可保存状态。父选中范围扩大时保留已确认新增的晚到编辑，即使新结果恰好包含同一原新增键。回到原范围后用当前查询授权继续，无自动重发。[父来源证明](../packages/spark-data/src/strategies/request/query-cascade-proof.ts) · [实际查询记录](../packages/spark-data/src/strategies/request/query-result-input.ts) · [晚到草稿](../packages/spark-data/src/strategies/query-save/detached-create-drafts.ts)
+- **验证。** 实际挂载编码编辑页的两项改前反例分别复现原查询拒绝保留草稿和更换父方案后旧读取仍显示有效。定版 8 套 239 项合并烟测，56.05 秒。SPARK Data 68 套 1679 项，47.44 秒。覆盖双层编辑、父行切走再返回、父选中范围扩大后等待，以及保存已确认后的晚到编辑只在原范围恢复。架构、归位、文件规模、查询线协议和页面薄层通过。[改前反例](../artifacts/.responsibility-layout-implementation/cascade-draft-red.log) · [合并烟测](../artifacts/.responsibility-layout-implementation/cascade-draft-final-smoke.log) · [公共包](../artifacts/.responsibility-layout-implementation/cascade-draft-final-package.log)
+- **类型与 ClassModel。** 根和 SPARK Data 类型通过，定向 ESLint 通过。正式生成 1766 份声明分片，更新后核对原父来源身份、原保存输入声明及总目录。ClassModel 5 套 52 项通过。另复验 SPARK Data 53 项和编码编辑页新增 4 项。 [定向复验](../artifacts/.responsibility-layout-implementation/cascade-draft-recheck-focused.log) · [ClassModel](../artifacts/.responsibility-layout-implementation/cascade-draft-latest-model.log) · [源文件版本](../artifacts/.responsibility-layout-implementation/cascade-draft-final-source-fingerprints.log)
+- **待验。** 未取得正式父来源证明的草稿沿原保护。使用本地候选、手动装配及查找过滤的可写来源还需各自验证。目标部署需核两次独立打开、当前登录人父与明细权限、同键正式回执。本批无实服操作，未提交推送，实际远端 `main` 为 `9cda6a945f53ce7c012ea62178705e9264a2f740`。
+
+#### 2026-12-05 只读子结果随本次父行生效
+
+- **原父来源。** `Navigation` 和 `HierarchyData` 的子集合由原父查询读取。子视图依据那次结果和从父视图实际定位的当前行消费。正式 owner 核对子计划和投影以后才发起必要的父读取。参考前端把这两种输出声明为正式查询配置，参考后端在同一父请求内递归读取关联子表。[参考前端配置](E:/r/sparkproject/packages/ui/domain/metadata/src/features/data-platform/data-set-management/design/ui/node-panel/use-data-set-design-node-panel.ts#L324) · [参考后端父子查询](E:/lowcode-jdk17/lowcode-mainbody/src/main/java/com/htong/service/impl/BasicFunServiceImpl.java#L2471)
+- **接纳与完成。** 子视图固定正在使用或刚就绪的父结果，当前行同步切换时旧捕获随即失效。父选中行往返切换后，延迟返回的 owner、异步校验完成或空结果的同步摄取均不能冒充当前读取。重新读取消费原父请求中的当前子集合，父查询只派发一次。子视图释放时解除本次父状态监听。[父行证明](../packages/spark-data/src/strategies/query/read-result-delegate.ts) · [读取和完成核验](../packages/spark-data/src/strategies/request/query-load-delegate.ts)
+- **验证。** 初始两项反例分别在 owner 延迟返回与异步校验中复现。第一版合并检查发现默认投影预检被越过，改回由正式 owner 先验后取，非法投影对照恢复零派发。专项三套 87 项。定版七套 216 项合并烟测，51.48 秒。SPARK Data 68 套 1679 项，41.66 秒。架构、规模、归位和查询线协议通过。[改前反例](../artifacts/.responsibility-layout-implementation/parent-result-red.log) · [合并烟测](../artifacts/.responsibility-layout-implementation/parent-result-final-smoke.log) · [公共包](../artifacts/.responsibility-layout-implementation/parent-result-final-package.log)
+- **类型与 ClassModel。** 根和 SPARK Data 类型、定向 ESLint 通过。正式生成 1766 份声明，核对父行选择声明、读取委托分片和总目录。ClassModel 五套 52 项通过。[ClassModel](../artifacts/.responsibility-layout-implementation/parent-result-final-model.log) · [源文件版本](../artifacts/.responsibility-layout-implementation/parent-result-final-source-fingerprints.log)
+- **待验。** 目标部署按当前登录人的正式页面复验可见字段、原父行往返切换和独立重开。本批无实服操作。改动留在本地主仓，实际远端 `main` 为 `9cda6a945f53ce7c012ea62178705e9264a2f740`。
+
 ## 第三阶段 元数据确认后的独立 Plan 恢复
+
+### 2026-12-06 工作 Plan 使用原查询的正式字段
+
+- 设计会话从当前空间的正式 DataView 捕获生成所用的空间、模型、字段和旧版关系。原查询包括已确认的空结果，同值后继查询也会使证明失效。新格式关系沿保存后的场景配置。原生成器与原 FileResource owner 保持各自职责，文件基线读回后与实际上传前都复核原查询和字段。已派发的未知结果仍沿原文件核验。
+- 改前 6 个反例均会继续发布，涉及空间描述隐藏、模型过滤脱敏、字段输出标识隐藏或脱敏，以及后继模型和空关系查询。定版 6 项全部通过。恢复权限后仅续写同一份 Plan，参数原回执保持已确认，数据库派发一次，单独打开新实例并消费已恢复的字段和参数。合并回归 19 套 907 项，在 363.26 秒内通过。根工程、ClassModel 生成、前端构建、归档文档及布局检查均通过。 [改前](../artifacts/.responsibility-layout-implementation/aw03-working-plan-source-release/baseline-plan-source-red.log) · [定向](../artifacts/.responsibility-layout-implementation/aw03-working-plan-source-release/candidate-final-focused.log) · [合并](../artifacts/.responsibility-layout-implementation/aw03-working-plan-source-release/candidate-integrated-smoke.log) · [工程门禁](../artifacts/.responsibility-layout-implementation/aw03-working-plan-source-release/candidate-verify-rerun.log)
+- 领码科技从元数据管理的正式数据空间目录进入，在当前应用与正式设计执行域按四个模型精确读取字段元数据 104 条。生成使用的 45 个字段身份全部可定位。实服字段目录证明正式模型结构，权限变化、数据库回执、工作文件发布与重开使用本地业务样本。实服写入为零，实际工作 Plan 保存与续办待获准样本。 [正式入口与字段目录](../artifacts/.responsibility-layout-implementation/aw03-working-plan-source-release/working-plan-formal-metadata-20261206052258536.json)
+- 定版补跑原生设计页、会话、回执恢复、查询 Plan 与 SPARK Data 原行证明。8 套 628 项在 274.73 秒内通过，与合并回归有重叠。 [责任链补充回归](../artifacts/.responsibility-layout-implementation/aw03-working-plan-source-release/candidate-owner-smoke.log)
+- 远端 main 提交 6b178eba21aceb8f5208fde1d7c1549fe275abde 已独立回读，3 个路径与定版一致。正式 ClassModel 重生成后对照语义和声明摘要，复用等价的已入库产物。 [远端记录](../artifacts/.responsibility-layout-implementation/aw03-working-plan-source-release/remote-delivery.json) · [生成清单对照](../artifacts/.responsibility-layout-implementation/aw03-working-plan-source-release/class-model-manifest-proof.log)
 
 数据空间设计器同时陈述参数元数据与 Plan 两项结算。元数据确认而 Plan 未确认时，只处理尚未完成的文件阶段。明确未写的同一目标可续办，未知时只用原 FileResource 回读。复用 `src/platform-adapters/data-space/input-parameters/lowcode-data-space-input-parameter-session.ts`、`src/platform-adapters/data-space/view-design/lowcode-data-space-view-design.ts` 和 `src/platform-adapters/data-space/runtime-data-set-plan-file.ts` 对应职责。用真实 `saveInputParameters()` 及原核验入口跑数据库回执丢失、Plan 明确拒绝、Plan 已落盘响应丢失，终点是同一正式参数及新的运行 Plan 独立装配。既有坏 Plan 修复、跨实例权威恢复及传输续期分类另有合同和验收。 [参数与 Plan 对照](archive/ledger/ledger-history-part-02.md#data-space-plan-follow-up-recovery-20261125)
 
@@ -265,3 +358,27 @@
 只看默认视图会漏掉 `Base_DataModel_Field@modelFields` 的草稿，隔离反例在字段编辑仍未提交时提前写了新 Plan。改为查看同一个正式元数据表的已装配命名视图，继续从完整默认读视图提供文件内容。修订后五项文件恢复和元数据延后对照通过，设计页专项通过。正式落地范围为 `runtime-data-set-plan-file.ts`、`lowcode-data-space-view-design.ts`、原生设计页面及设计链、设计页的原有测试套件。参数保存编排继续复用现有入口。 [证据与范围](archive/ledger/ledger-history-part-02.md#data-space-plan-follow-up-recovery-20261125)
 
 联合根门禁提高进程堆上限后完成 Lint，`verify:page-thin` 检出设计会话维护了额外文件提交状态。按原范围修订，会话记录后续要发布的元数据代次，通过原 FileResource 读取真实未决状态并使用公共 DataSet 日志核验。补原 owner 已直接核验时的对照，后续会话动作只按原文件精确读取并完成消费。 [门禁源码](../tools/verify-page-thin.mjs#L9)
+
+### 2026-12-06 AW-03 维度完整原组的远端整合
+
+状态 `delivered`。阶段以远端 `fd0565923fdd2ea830447903eac94ba77134499c` 和已挂载的维度来源反例为输入。主仓已包含未整合的责任目录及相邻回执工作，本轮只从当前代码选出整组首派、正式字段写回和必要的已确认分项计数，落在现行远端目录。主仓暂存和并行源码保留。
+
+- DataSet 选定原视图与实际变更，DataView 在准备、暂存、来源预检及原 transport 发出前使用同一完整性证明。只接纳正式列规则写回。保留现行每个来源的保存权限检查及原结果恢复。
+- 维度来源绑定和维度规则整组采用该能力。现有维度事件、提交协议、删除和其他普通保存继续沿原合同回归。确认实际未发出的捕获可释放且保留草稿。已确认和未知按原回执结算，按正式行键回读。
+- 沿原维度场景做正式列回填、异步改写、撤回、实际派发、原回执和 UI 对照。工程合并验收覆盖数据包、原维度及相邻入口、ClassModel 和根门禁。实服使用已获准领码科技会话只读核入口与正式模型，写入验收依正式样本和条件提交合同。
+
+- 公共定版复用原查询保存预检、原写回通知和原 owner 传输守卫。实际 HTTP 请求适配器前再次检查同一组变化。新测试在请求拦截器改写已捕获映射，后端夹具零写入且保留后来编辑，显式重试后一次应用。来源绑定原回执确认后的读取失败保留同一绑定，重试只有读取。相邻报表夹具同步真实已确认条数。
+- 维度规则改前 5 条首派反例失败。候选维度、蓝图入口和报表合并 9 套 281 项通过，SPARK Data 67 套 1669 项通过。领码科技从正式目录只读核出 7 个模型的主键和字段。维度定义、来源绑定、映射以 `id` 为主键，规则、条件、结果和台账以 `rowid` 为主键。未转发业务行或写入。 [规则改前](../artifacts/.responsibility-layout-implementation/f-dimension-binding-release/baseline-dimension-rule-red.log) · [合并烟测](../artifacts/.responsibility-layout-implementation/f-dimension-binding-release/candidate-complete-phase-focused.log) · [数据包](../artifacts/.responsibility-layout-implementation/f-dimension-binding-release/candidate-complete-phase-data.log) · [实服模型](../artifacts/.responsibility-layout-implementation/f-dimension-binding-release/live-readonly-dimension-complete-phase-models-confirmed-proof.json)
+
+- 补充声明式保存和配置页发布 2 套 39 项。正式 ClassModel 52 项、根工程门禁、全构建及候选的 208 份文档门禁均通过。领码科技在人力资源正式应用中各打开原「维度来源设计」「规则治理」一次，维度业务响应由本地样本提供。实服维度业务行读取及写入为零。 [附加回归](../artifacts/.responsibility-layout-implementation/f-dimension-binding-release/candidate-shared-save-consumers.log) · [根门禁](../artifacts/.responsibility-layout-implementation/f-dimension-binding-release/candidate-complete-phase-verify.log) · [构建](../artifacts/.responsibility-layout-implementation/f-dimension-binding-release/candidate-complete-phase-build.log) · [实际入口](../artifacts/.responsibility-layout-implementation/f-dimension-binding-release/dimension-complete-phase-entry-20261206071850786.json)
+- 阶段提交 `1ba83b8cfdd43b105a307f91c8eb052f690b2e15`，远端 main 已回读同一哈希。树 `3002871d3b3f7733a53955760b1842686d8dc963` 含 26 份指定源文件和测试、12 份差异生成文件。主仓 HEAD、暂存与工作区前后状态已核对。服务端条件提交、公共／私有定义的归属和正式台账历史回读仍待实服验收。 [交付回读](../artifacts/.responsibility-layout-implementation/f-dimension-binding-release/remote-delivery.json)
+
+### 2026-12-06 F 场景定义原准备批次远端定版
+
+状态 `delivered`，工程定版已推送，实服场景写入验收待样本。以远端 `899726577296737f26f36a8e694d5008aaeabeaf` 为基线，核数据空间设计历史、蓝图历史与工具栏、AI 内联交付四处实际调用。复用主仓已有候选并适配远端路径。
+
+- 公共 DataSet 只首次执行当前实例、原批次键对应的未开始单阶段。场景编辑按正式资源、目标场景、原视图、原键及分项确认计数判断成功。未知回执只核验同一原批次，已撤回或较晚的同键编辑不夹入原提交。
+- 场景与页面文件分别提交和读取，回读沿原正式应用、节点及场景。阶段先复现 AI 同键后改及两路历史不足项，再复测原回执、独立重开和相邻消费者，实服仅核正式设计入口及文件读取。
+- 基线复现 7 条反例，正常保存对照通过。修订后专项 8 项、相关入口 7 套 776 项、SPARK Data 67 套 1670 项、ClassModel 52 项全部通过。保存、部分成功、回执未知及独立重开使用夹具。根工程门禁、重新生成 ClassModel、包与前端构建、208 份受跟踪文档检查通过。 [改前](../artifacts/.responsibility-layout-implementation/f-scenario-prepared-save-release/baseline-scenario-prepared-red.log) · [合并烟测](../artifacts/.responsibility-layout-implementation/f-scenario-prepared-save-release/candidate-scenario-combined.log) · [数据层](../artifacts/.responsibility-layout-implementation/f-scenario-prepared-save-release/candidate-scenario-data.log) · [工程门禁](../artifacts/.responsibility-layout-implementation/f-scenario-prepared-save-release/candidate-scenario-verify.log)
+- 领码科技账号使用本批构建进入「软件项目管理」，正式登录和菜单成功，按原蓝图节点确认场景键并打开「内容设计」。当前人在该项目读取该场景的正式元数据返回 0 行，设计器报告 `DATA_SPACE_METADATA_TARGET`，目录也没有该场景的设计入口。场景正文、正式历史、写入回执及独立实服重开均待验证。恢复验收需要可从设计目录定位、具备场景正式定义读取权和写入权的可回收样本，以及同一原提交的服务端回执和回读。查询失效后原 owner 是否仍支持原结果核验另待合同和验证。 [只读烟测](../artifacts/.responsibility-layout-implementation/f-scenario-prepared-save-release/scenario-prepared-save-browser-20261206074539632.json) · [元数据诊断](../artifacts/.responsibility-layout-implementation/f-scenario-prepared-save-release/scenario-prepared-save-browser-20261206074722786.json)
+- 远端 `main` 已回读 `501ca907cb4b115df2894568f7145e17461d610c`。验收树 `8c3c49504fec63c1e400576b7fb227c3fef70f6e` 包含 10 份源码和测试、7 份差异生成文件。主仓分支、暂存和工作区前后核对一致。 [提交及远端回读](../artifacts/.responsibility-layout-implementation/f-scenario-prepared-save-release/remote-delivery.json)

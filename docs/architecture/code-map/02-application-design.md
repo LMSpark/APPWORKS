@@ -10,6 +10,8 @@
 |---|---|
 | `packages/spark-project-model/src/scenario/scenario-view-config.ts` | 校验并冻结 `pagedata.json` |
 | `packages/spark-project-model/src/project/project-workspace.ts` | `ProjectWorkspace` 加载并保存场景定义 DataSet 和场景文件；列出、预览、创建、核验场景版本。有未核验的场景快照时 `dispose` 拒绝释放 |
+| `src/platform-adapters/project/project-gateways.ts` | 注入蓝图、正式项目引用及场景历史网关 |
+| `src/platform-adapters/page-delivery/runtime-read.ts` | 按项目和页面版本读取工具文件及正式发布证明 |
 | `src/platform-adapters/page-delivery/page-tool-file-dataview.ts` | 把 `ProjectToolFile` 绑到文件资源适配器。不提供页面级保存入口 |
 | `src/platform-adapters/page-delivery/page-tool-file-operations.ts` | 读文本、列文件名、创建、补偿、删除和保留共享的工具文件 |
 | `src/platform-adapters/page-delivery/page-tool-publication.ts` | 生成并解析 v1 与 dataset 两套发布 manifest。`PageToolPublication` 把指针放在 `Storage`；指针仍是 `pending` 时不能当成已确认的发布 |

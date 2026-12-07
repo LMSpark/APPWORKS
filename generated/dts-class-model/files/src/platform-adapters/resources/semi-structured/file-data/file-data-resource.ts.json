@@ -243,6 +243,10 @@
           "items": {
             "$ref": "../../../../../packages/spark-data/src/data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveChange"
           }
+        },
+        "assertDispatchCurrent": {
+          "type": "object",
+          "title": "() => void"
         }
       },
       "required": [
@@ -706,6 +710,11 @@
               "name": "changes",
               "readable": true,
               "writable": true
+            },
+            {
+              "name": "assertDispatchCurrent",
+              "readable": true,
+              "writable": false
             }
           ]
         }

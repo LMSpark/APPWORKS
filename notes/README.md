@@ -8,7 +8,6 @@
 | 计划 | `plan-<主题>.md`，首行 `状态：draft / approved / implementing / blocked / superseded / 完成` | 完成并记入度量后按 [AGENTS.md](../AGENTS.md) 第 8 节清理 |
 | 研读 | `research-<主题>.md`，首行 `状态：research`（或 `完成` / `superseded`） | 结论迁入合同或知识库后归档 |
 | 度量 | `ai-code-metrics.md` | 长期。条目目前不按时间顺序排列，按季度滚动前须先整理顺序 |
-| 交接 | `cursor-appworks-handoff.md` | 交接快照，过期即清理 |
 | 归档 | `archive/**` | 不再更新的原文切片，仍可作历史证据引用，是否现行以当前源码与实服回读为准 |
 
 文件名不带日期；日期写入正文。新增研读和计划必须写状态行。

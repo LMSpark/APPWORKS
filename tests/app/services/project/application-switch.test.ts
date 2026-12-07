@@ -7,7 +7,7 @@ import { createDynamicRouter } from '../../../../packages/spark-app/src/router/d
 import { setDynamicRouter } from '../../../../packages/spark-app/src/navigation/nav-access'
 import { NAVIGATION_ACTION_REGISTRY_KEY, type NavigationActionRegistry } from '../../../../packages/spark-app/src/navigation/action-registry'
 import { activateLowcodeApplication } from '@/platform-adapters/application-access/lowcode-application-entry'
-import { ApplicationNavigationGuard } from '@/services/application-entry/application-navigation-guard'
+import { ProjectNavigationGuard } from '@/services/project/navigation/project-navigation-guard'
 import type { RuntimeNavigation } from '@spark-appworks/spark-app'
 import App from '@/App.vue'
 import AppList from '@/views/app/AppList.vue'
@@ -68,13 +68,11 @@ vi.mock('@spark-appworks/spark-project-model', async importOriginal => {
     dispose() {this.destroyed = true}
   }}
 })
-vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', async importOriginal => ({
-  ...await importOriginal<typeof import('@/platform-adapters/application-access/lowcode-application-catalog')>(),
+vi.mock('@/platform-adapters/application-access/lowcode-application-catalog', () => ({
   loadLowcodeApplicationCatalog: vi.fn(async () => ({scenarioId: '7AB874097A1E8711A42FD845939A6E05'})),
 }))
 vi.mock('@/platform-adapters/data-space/catalog-dataview', () => ({
-  captureAuthenticatedScope: (assertCurrent: () => void) => assertCurrent,
-  getFormalModelView: () => ({primaryKey: 'rowid', queryConfig: {allPages: true, distinct: true},
+  getFormalModelView: () => ({primaryKey: 'rowid', queryConfig: {allPages: true},
     dataTable: {modelBinding: {modelName: 'Base_AppSystemList'}}, rows: appListData.rows,
     countReported: true, total: appListData.rows.length, fieldAccess: () => ({read: 'visible'}), requestRefresh: appListData.refresh,
     getPkKey: (row: {rowid: string}) => row.rowid, captureReadResult: () => () => {},

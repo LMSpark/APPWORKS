@@ -6,8 +6,8 @@
 import {bindFileDirectoryQueryAdapter, createFileResourceAdapterExecutor, getOrCreateFileResourceView, type DataSet, type DataView, type FileResourceTarget, type FileResourceTransport} from '@spark-appworks/spark-data'
 import {PageTool, ProjectToolResource, pageToolPublicationVersionKey, parsePageToolPublicationVersions,
   type PageToolFileName, type ProjectWorkspace} from '@spark-appworks/spark-project-model'
-import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
-import type { BlueprintOwnerLease } from '@/platform-adapters/project/blueprint-workspace/blueprint-owner-lease'
+import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
+import type { BlueprintOwnerLease } from '@/platform-adapters/project/blueprint-owner-lease'
 import {createPageToolFilesIo} from '@/platform-adapters/page-delivery/file-transport'
 import {FileMutationNotDispatchedError, hasFileMutationMayHaveApplied, isFileMutationUnconfirmed, markFileMutationMayHaveApplied} from '@/platform-adapters/api/design/file-mutation-state'
 import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-file-identity'
@@ -15,9 +15,6 @@ import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-fil
 const TABLE='ProjectToolFile'
 type PageFileIo=ReturnType<typeof createPageToolFilesIo>
 class PageToolSnapshotNotAppliedError extends Error {}
-
-/** 存储已明确确认该发布快照不存在。 */
-export class PublishedToolFileMissingError extends Error {}
 /** A binding can outlive a workspace holder. Capture the holder separately for each file request. */
 export type PageToolFileBindingScope=Readonly<{
   assertCurrent:()=>void

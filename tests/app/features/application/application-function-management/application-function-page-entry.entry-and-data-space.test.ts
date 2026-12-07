@@ -2,6 +2,7 @@ import {flushPromises} from '@vue/test-utils'
 import {describe, expect, it, vi} from 'vitest'
 import type {DataSet} from '@spark-appworks/spark-data'
 import {FieldText} from '@spark-appworks/spark-component'
+import {BLUEPRINT_DATA_SPACE_CATALOG_KEY} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {installFunctionPageLifecycle, TARGET, setup} from './application-function-page-entry.fixtures'
 import {fixtureState, sceneChoice} from './application-function-page-entry.mock-state'
@@ -339,12 +340,21 @@ describe('application function page data space', () => {
     const {page, wrapper, rows, save, state} = await setup({nodeId: 'NODE-1', blueprintTab: 'dataSpace'})
     expect(page.error.value).toBe('')
     expect(wrapper.find('.node-basic-info-stub').exists()).toBe(true)
+    const catalog = state.blueprintPageRuntime.value.resolveView(BLUEPRINT_DATA_SPACE_CATALOG_KEY)
+    if (!catalog) throw Error('missing original scene catalog')
+    catalog.filterExpression = {field: 'rowid', operator: 'eq', value: 'SPACE-B'}
+    await catalog.refresh()
+    const originalRow = catalog.rows[0]
+    if (!originalRow || originalRow['rowid'] !== 'SPACE-B') throw Error('catalog fixture filter not applied')
+    catalog.setCurrentRow(originalRow)
     sceneChoice.next = 'SPACE-A'
     await wrapper.get('.node-basic-info-stub').trigger('click')
     await flushPromises()
     expect(page.error.value).toBe('')
     expect(save).toHaveBeenCalledTimes(1)
     expect(rows[0]?.['conid']).toBe('SPACE-A')
+    expect(catalog.currentRow).toBe(originalRow)
+    expect(catalog.filterExpression).toEqual({field: 'rowid', operator: 'eq', value: 'SPACE-B'})
     expect(state.persistedDataSpaceId.value).toBe('SPACE-A')
     expect(page.notice.value).toBe('数据空间绑定已保存')
     expect(page.dataSpace.canOpenDesign.value).toBe(true)
@@ -368,8 +378,116 @@ describe('application function page data space', () => {
     expect(page.error.value).toContain('尚未保存回读')
   })
 
+  it.each(['removed-after-selection', 'missing-name', 'duplicate-key'] as const)(
+    'preserves a combined edit when the chosen data space is no longer a complete directory candidate (%s)', async mode => {
+    const {page, wrapper, view, rows, spaceCatalogRows, save, state} = await setup({nodeId: 'NODE-1', blueprintTab: 'dataSpace'})
+    const candidate = spaceCatalogRows.find(row => row.rowid === 'SPACE-A')
+    if (!candidate) throw Error('missing initial catalog candidate')
+    view.updateEditingValue('NODE-1', 'memo', 'keep this draft')
+    sceneChoice.next = candidate.rowid
+    await wrapper.get('.node-basic-info-stub').trigger('click')
+    if (mode === 'removed-after-selection') spaceCatalogRows.splice(spaceCatalogRows.indexOf(candidate), 1)
+    if (mode === 'missing-name') candidate.Name = ''
+    if (mode === 'duplicate-key') spaceCatalogRows.push({...candidate})
+
+    await page.saveBlueprintChanges()
+
+    expect(save).not.toHaveBeenCalled()
+    expect(rows[0]?.['conid']).toBe('')
+    expect(view.getEditingPatch('NODE-1')).toMatchObject({conid: 'SPACE-A', memo: 'keep this draft'})
+    expect(state.sceneBindingPending.value).toBe(true)
+    expect(page.error.value).not.toBe('')
+  })
+
+  it.each(['selection', 'combined-save', 'already-staged'] as const)(
+    'preserves the local data space choice when another workspace has changed the formal node binding (%s)', async mode => {
+    fixtureState.patchRows = rows => {rows[0]!['conid'] = 'SPACE-OLD'}
+    const {page, wrapper, view, rows, save} = await setup({nodeId: 'NODE-1', blueprintTab: 'dataSpace'})
+    expect(page.error.value).toBe('')
+    if (mode === 'combined-save') view.updateEditingValue('NODE-1', 'memo', 'draft memo')
+    if (mode === 'already-staged') {
+      view.updateEditingValue('NODE-1', 'conid', 'SPACE-NEW')
+      expect((await view.applyEditingRows(['NODE-1'])).success).toBe(true)
+    }
+    rows[0]!['conid'] = 'SPACE-OTHER-WORKSPACE'
+
+    if (mode === 'already-staged') await page.saveBlueprintChanges()
+    else {
+      sceneChoice.next = 'SPACE-NEW'
+      await wrapper.get('.node-basic-info-stub').trigger('click')
+      if (mode === 'combined-save') await page.saveBlueprintChanges()
+    }
+    await flushPromises()
+
+    expect(save).not.toHaveBeenCalled()
+    expect(rows[0]?.['conid']).toBe('SPACE-OTHER-WORKSPACE')
+    expect(page.error.value).toContain('原数据空间绑定已变化')
+    expect(view.getEditingRow('NODE-1')?.['conid']).toBe('SPACE-NEW')
+    if (mode === 'combined-save') expect(view.getEditingRow('NODE-1')?.['memo']).toBe('draft memo')
+  })
+
+  it('does not submit a later data space choice using the pending check for an earlier draft', async () => {
+    const {page, wrapper, view, rows, save} = await setup({nodeId: 'NODE-1', blueprintTab: 'dataSpace'})
+    const createQueryView = view.createQueryView.bind(view)
+    let entered = false
+    let release = () => {}
+    const gate = new Promise<void>(resolve => {release = resolve})
+    vi.spyOn(view, 'createQueryView').mockImplementationOnce(name => {
+      const probe = createQueryView(name)
+      const refresh = probe.requestRefresh.bind(probe)
+      vi.spyOn(probe, 'requestRefresh').mockImplementationOnce(async options => {
+        entered = true
+        await gate
+        return refresh(options)
+      })
+      return probe
+    })
+    sceneChoice.next = 'SPACE-FIRST'
+    await wrapper.get('.node-basic-info-stub').trigger('click')
+    try {
+      await vi.waitFor(() => expect(entered).toBe(true))
+      view.updateEditingValue('NODE-1', 'conid', 'SPACE-LATER')
+    } finally {release()}
+    await flushPromises()
+
+    expect(save).not.toHaveBeenCalled()
+    expect(rows[0]?.['conid']).toBe('')
+    expect(view.getEditingRow('NODE-1')?.['conid']).toBe('SPACE-LATER')
+    expect(page.error.value).toContain('待保存的数据空间绑定已变化')
+  })
+
+  it('does not bind a data space when the formal node read returns duplicate identities', async () => {
+    const {page, wrapper, view, rows, save} = await setup({nodeId: 'NODE-1', blueprintTab: 'dataSpace'})
+    rows.push({...rows[0]})
+    sceneChoice.next = 'SPACE-NEW'
+    await wrapper.get('.node-basic-info-stub').trigger('click')
+    await flushPromises()
+
+    expect(save).not.toHaveBeenCalled()
+    expect(page.error.value).not.toBe('')
+    expect(view.getEditingRow('NODE-1')?.['conid']).toBe('SPACE-NEW')
+  })
+
+  it('requires each original binding before submitting a multi-node rewrite', async () => {
+    const {owner, view, rows, save} = await setup({nodeId: 'NODE-1', blueprintTab: 'dataSpace'})
+    view.updateEditingValue('NODE-1', 'conid', 'SPACE-A')
+    view.updateEditingValue('NODE-2', 'conid', 'SPACE-B')
+    rows[1]!['conid'] = 'SPACE-B'
+
+    await expect(owner.saveNodes(['NODE-1', 'NODE-2'])).rejects.toThrow('原数据空间绑定已变化')
+
+    expect(save).not.toHaveBeenCalled()
+    expect(rows[0]?.['conid']).toBe('')
+    expect(view.getEditingRow('NODE-1')?.['conid']).toBe('SPACE-A')
+    expect(view.getEditingRow('NODE-2')?.['conid']).toBe('SPACE-B')
+    rows[1]!['conid'] = ''
+    await owner.saveNodes(['NODE-1', 'NODE-2'])
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(rows.slice(0, 2).map(item => item['conid'])).toEqual(['SPACE-A', 'SPACE-B'])
+  })
+
   it('reports a readback mismatch instead of claiming the binding was saved', async () => {
-    const {page, wrapper, save, rows} = await setup({nodeId: 'NODE-1', blueprintTab: 'dataSpace'})
+    const {page, wrapper, save, rows, state} = await setup({nodeId: 'NODE-1', blueprintTab: 'dataSpace'})
     const actual = save.getMockImplementation()
     if (!actual) throw new Error('fixture save missing')
     // 服务端规范化为不同的数据空间：正式回读与所选值不一致，不得报告保存成功。
@@ -381,6 +499,9 @@ describe('application function page data space', () => {
     expect(rows[0]?.['conid']).toBe('SPACE-X')
     expect(page.notice.value).not.toBe('数据空间绑定已保存')
     expect(page.error.value).toContain('conid 保存后读回不一致')
+    expect(state.persistedDataSpaceId.value).toBe('')
+    expect(state.sceneBindingPending.value).toBe(true)
+    expect(page.dataSpace.canOpenDesign.value).toBe(false)
   })
 
   it('lists every node bound to the saved space with its full path through the lazy DataView', async () => {

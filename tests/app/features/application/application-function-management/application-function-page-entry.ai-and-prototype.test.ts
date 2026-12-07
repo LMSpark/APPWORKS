@@ -1,6 +1,6 @@
 import {flushPromises} from '@vue/test-utils'
 import {describe, expect, it, vi} from 'vitest'
-import type {DataRow} from '@spark-appworks/spark-data'
+import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import {LowcodeDesignFileUpload} from '@/platform-adapters/api'
 import {sanitizeRichTextHtml} from '@spark-appworks/spark-component'
 import {BLUEPRINT_AI_REJECTED} from '@/views/features/application/application-function-management/ui/application-function-page-contract'
@@ -87,6 +87,12 @@ function typeInput(setupResult: Awaited<ReturnType<typeof setup>>, field: string
   expect(input?.dataTable?.resourceType).toBe('static-data')
   input?.updateEditingValue(page.inputRowId, field, value)
   page.touchInput()
+}
+
+function originalVersion(view: DataView | undefined, id: string): DataRow {
+  const row = view?.rows.find(item => item['rowid'] === id)
+  if (!row) throw new Error(`Missing fixture version ${id}`)
+  return row
 }
 
 describe('application function page AI and prototype', () => {
@@ -373,12 +379,156 @@ describe('application function page AI and prototype', () => {
     expect(rows[0]?.['htmlDesc']).toContain(path)
   })
 
+  it('hides the previous history and keeps the receiving node unchanged when its query fails', async () => {
+    fixtureState.patchRows = rows => {rows[1]!['htmlDesc'] = '<p>Receiving node</p>'}
+    const {page, wrapper, rows, save, versionSave, state} = await setup({nodeId:'NODE-1', blueprintTab:'prototype'})
+    await flushPromises()
+    const previous = wrapper.get('.renderer-list-item-shell')
+    await previous.trigger('click')
+    expect(page.prototype.selectedVersion.value?.['prowid']).toBe('NODE-1')
+    const oldView = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
+    const oldRow = oldView?.rows[0]
+    fixtureState.failVersionRead = true
+    page.onNodeClick({rowid:'NODE-2'})
+    await vi.waitFor(() => expect(oldView?.loadingError?.message).toBe('隔离版本列表回读故障'))
+    expect(wrapper.findAll('.renderer-list-item-shell')).toHaveLength(0)
+    expect(wrapper.text()).not.toContain('暂无历史版本')
+    page.prototype.selectVersion(oldRow)
+    expect(page.prototype.selectedVersion.value).toBeUndefined()
+    await page.prototype.applySelectedVersion()
+    page.prototype.beginDeleteVersion()
+    await page.prototype.confirmDeleteVersion()
+    page.prototype.openPreview()
+    expect(page.prototype.previewHtml.value).toBe('<p>Receiving node</p>')
+    expect(rows[1]?.['htmlDesc']).toBe('<p>Receiving node</p>')
+    expect(save).not.toHaveBeenCalled()
+    expect(versionSave).not.toHaveBeenCalled()
+    fixtureState.failVersionRead = false
+    await wrapper.findAll('button').find(button => button.text() === '重读历史版本')?.trigger('click')
+    await vi.waitFor(() => expect(wrapper.get('.renderer-list-item-shell').text()).toBe('other'))
+    expect(page.error.value).toBe('')
+    await wrapper.get('.renderer-list-item-shell').trigger('click')
+    await page.prototype.applySelectedVersion()
+    expect(save).toHaveBeenCalledOnce()
+    expect(rows[1]?.['htmlDesc']).toBe('<p>other</p>')
+  })
+
+  it('keeps the new node history when an earlier read returns late', async () => {
+    const {page, wrapper} = await setup({nodeId:'NODE-1', blueprintTab:'prototype'})
+    await flushPromises()
+    let release = () => {}
+    const held = new Promise<void>(resolve => {release = resolve})
+    const started = vi.fn()
+    fixtureState.beforeReadVersions = async () => {
+      fixtureState.beforeReadVersions = undefined
+      started()
+      await held
+    }
+    page.onNodeClick({rowid:'NODE-2'})
+    try {
+      await vi.waitFor(() => expect(started).toHaveBeenCalledOnce())
+      expect(wrapper.text()).toContain('正在读取当前节点的历史版本')
+      expect(wrapper.findAll('.renderer-list-item-shell')).toHaveLength(0)
+      page.onNodeClick({rowid:'NODE-1'})
+      await vi.waitFor(() => expect(page.selectedNodeId.value).toBe('NODE-1'))
+      expect(wrapper.findAll('.renderer-list-item-shell')).toHaveLength(0)
+    } finally {release()}
+    await vi.waitFor(() => expect(wrapper.find('.renderer-list-item-shell').text()).toContain('first'))
+    expect(page.selectedNodeId.value).toBe('NODE-1')
+    expect(wrapper.get('.renderer-list-item-shell').text()).toContain('first')
+    expect(wrapper.text()).not.toContain('历史版本读取失败')
+  })
+
+  it('cannot replay a delete dialog after another query returns the same version key', async () => {
+    const {page, state, versionSave} = await setup({nodeId:'NODE-1', blueprintTab:'prototype'})
+    await flushPromises()
+    const view = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
+    const initial = originalVersion(view, 'VER-1')
+    page.prototype.selectVersion(initial)
+    page.prototype.beginDeleteVersion()
+    expect(page.prototype.deletingVersion.value).toBeDefined()
+    await view?.requestRefresh({defer:false})
+    expect(originalVersion(view, 'VER-1')).not.toBe(initial)
+    await page.prototype.confirmDeleteVersion()
+    expect(versionSave).not.toHaveBeenCalled()
+    await expect(page.prototype.loadVersions()).resolves.toBe(true)
+    page.prototype.selectVersion(initial)
+    expect(page.prototype.selectedVersion.value).toBeUndefined()
+  })
+
+  it('makes a selected version unusable after switching the execution scope', async () => {
+    const {page, wrapper, save, versionSave} = await setup({nodeId:'NODE-1', blueprintTab:'prototype'})
+    await flushPromises()
+    await wrapper.get('.renderer-list-item-shell').trigger('click')
+    page.prototype.beginDeleteVersion()
+    expect(page.prototype.deletingVersion.value).toBeDefined()
+    fixtureState.execution = 'OTHER'
+    page.prototype.openVersionPreview()
+    expect(page.prototype.previewHtml.value).toBeUndefined()
+    await page.prototype.applySelectedVersion()
+    await page.prototype.confirmDeleteVersion()
+    expect(save).not.toHaveBeenCalled()
+    expect(versionSave).not.toHaveBeenCalled()
+  })
+
+  it('keeps history unavailable when the version node field is hidden', async () => {
+    fixtureState.versionHidden = ['prowid']
+    const {page, wrapper, versionSave} = await setup({nodeId:'NODE-1', blueprintTab:'prototype'})
+    await flushPromises()
+    expect(page.prototype.historyStatus.value).toBe('failed')
+    expect(wrapper.findAll('.renderer-list-item-shell')).toHaveLength(0)
+    page.prototype.beginCreateVersion()
+    expect(page.prototype.versionDialogOpen.value).toBe(false)
+    expect(versionSave).not.toHaveBeenCalled()
+  })
+
+  it('does not present a partial read as available history', async () => {
+    const {page, wrapper, state} = await setup({nodeId:'NODE-1', blueprintTab:'prototype'})
+    await flushPromises()
+    const view = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
+    if (!view) throw new Error('missing version view')
+    vi.spyOn(view, 'countReported', 'get').mockReturnValue(false)
+    await expect(page.prototype.loadVersions()).resolves.toBe(false)
+    expect(wrapper.text()).toContain('需求原型版本读取不完整')
+    expect(wrapper.findAll('.renderer-list-item-shell')).toHaveLength(0)
+    expect(wrapper.text()).not.toContain('暂无历史版本')
+  })
+
+  it('does not disclose hidden history names or bodies in the preview or actions', async () => {
+    fixtureState.versionHidden = ['VersionName', 'desc']
+    const {page, wrapper, save, versionSave} = await setup({nodeId:'NODE-1', blueprintTab:'prototype'})
+    await flushPromises()
+    const item = wrapper.get('.renderer-list-item-shell')
+    expect(item.text()).toBe('版本名称不可读')
+    await item.trigger('click')
+    page.prototype.openVersionPreview()
+    expect(page.prototype.previewHtml.value).toBeUndefined()
+    expect(page.prototype.canApplyVersion.value).toBe(false)
+    await page.prototype.applySelectedVersion()
+    page.prototype.beginDeleteVersion()
+    expect(page.prototype.deletingVersion.value).toBeUndefined()
+    expect(save).not.toHaveBeenCalled()
+    expect(versionSave).not.toHaveBeenCalled()
+  })
+
+  it('opens the current node prototype after a complete empty history read', async () => {
+    fixtureState.patchRows = rows => {rows[3]!['htmlDesc'] = '<p>Current prototype</p>'}
+    const {page, wrapper, save, versionSave} = await setup({nodeId:'NODE-4', blueprintTab:'prototype'})
+    await flushPromises()
+    expect(page.prototype.historyStatus.value).toBe('ready')
+    expect(wrapper.text()).toContain('暂无历史版本')
+    page.prototype.openPreview()
+    expect(page.prototype.previewHtml.value).toBe('<p>Current prototype</p>')
+    expect(save).not.toHaveBeenCalled()
+    expect(versionSave).not.toHaveBeenCalled()
+  })
+
   it('retains version deletion confirmation separately when the subsequent read fails', async () => {
     const {page, state, versionRows, versionSave} = await setup({nodeId: 'NODE-1', blueprintTab: 'prototype'})
     await flushPromises()
     const view = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
     expect(view?.rows.map(row => row['rowid'])).toEqual(['VER-1'])
-    page.prototype.selectVersion({rowid: 'VER-1'})
+    page.prototype.selectVersion(originalVersion(view, 'VER-1'))
     page.prototype.beginDeleteVersion()
     fixtureState.failVersionRead = true
     await page.prototype.confirmDeleteVersion()
@@ -398,7 +548,7 @@ describe('application function page AI and prototype', () => {
     if (!view || !dataSet) throw new Error('missing version view or DataSet')
     const save = vi.spyOn(dataSet, 'saveChanges')
     const verify = vi.spyOn(dataSet, 'verifySaveJournalAndRead')
-    page.prototype.selectVersion({rowid: 'VER-1'})
+    page.prototype.selectVersion(originalVersion(view, 'VER-1'))
     page.prototype.beginDeleteVersion()
     await page.prototype.confirmDeleteVersion()
     expect(versionSave).toHaveBeenCalledOnce()
@@ -440,11 +590,56 @@ describe('application function page AI and prototype', () => {
     typeInput(ctx, 'versionDescription', 'remapped')
     await page.prototype.confirmCreateVersion()
     expect(versionSave).toHaveBeenCalledOnce()
-    expect(versionRows.find(row => row['rowid'] === 'FORMAL-VERSION')).toMatchObject({prowid: 'NODE-1', VersionName: expect.stringContaining('remapped')})
+    expect(versionRows.find(row => row['rowid'] === 'FORMAL-VERSION')).toMatchObject({
+      prowid: 'NODE-1', VersionName: expect.stringContaining('remapped'), desc: '',
+    })
     const view = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
     expect(view?.rows.map(row => row['rowid'])).toContain('FORMAL-VERSION')
     expect(page.notice.value).toBe('历史版本保存成功')
     expect(page.error.value).toBe('')
+  })
+
+  it.each([true, false])('verifies a lost create receipt without saving again (formal key readable: %s)', async readable => {
+    fixtureState.loseVersionReply = true
+    fixtureState.remapVersionKey = true
+    const ctx = await setup({nodeId: 'NODE-1', blueprintTab: 'prototype'})
+    const {page, state, versionRows} = ctx
+    await flushPromises()
+    const view = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
+    const dataSet = view?.dataSet
+    if (!view || !dataSet) throw new Error('missing version view or DataSet')
+    const save = vi.spyOn(dataSet, 'saveChanges')
+    page.prototype.beginCreateVersion()
+    typeInput(ctx, 'versionDescription', 'lost remapped version')
+    await page.prototype.confirmCreateVersion()
+    expect(page.prototype.canVerifyOriginalVersion.value).toBe(true)
+    const formal = versionRows.find(row => row['rowid'] === 'FORMAL-VERSION')
+    if (!formal) throw new Error('missing formal version')
+    if (!readable) versionRows.splice(versionRows.indexOf(formal), 1)
+    versionRows.push({...formal, rowid: 'DISTRACTOR-VERSION'})
+
+    await page.prototype.verifyOriginalVersion()
+    expect(save).toHaveBeenCalledOnce()
+    expect(page.prototype.canVerifyOriginalVersion.value).toBe(false)
+    expect(view.rows.map(row => row['rowid'])).toEqual(readable
+      ? ['VER-1', 'FORMAL-VERSION', 'DISTRACTOR-VERSION'] : ['VER-1', 'DISTRACTOR-VERSION'])
+    expect(page.notice.value).toBe('原需求原型版本提交已确认')
+    expect(page.error.value).toBe(readable ? '' : '需求原型版本新增后按正式键回读未确认')
+  })
+
+  it('does not create an empty version from current prototype text missing from the original query', async () => {
+    fixtureState.patchRows = rows => {delete rows[0]!['htmlDesc']}
+    const ctx = await setup({nodeId: 'NODE-1', blueprintTab: 'prototype'})
+    const {page, wrapper, save, versionSave} = ctx
+    await flushPromises()
+    const create = wrapper.findAll('button').find(button => button.text() === '保存为历史版本')
+    expect(create?.attributes('disabled')).toBeDefined()
+    page.prototype.beginCreateVersion()
+    expect(page.prototype.versionDialogOpen.value).toBe(false)
+    typeInput(ctx, 'versionDescription', 'unread prototype')
+    await page.prototype.confirmCreateVersion()
+    expect(save).not.toHaveBeenCalled()
+    expect(versionSave).not.toHaveBeenCalled()
   })
 
   it('lists, previews, applies, creates and deletes versions of the selected node only', async () => {
@@ -453,8 +648,8 @@ describe('application function page AI and prototype', () => {
     await flushPromises()
     const versions = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
     expect(versions?.rows.map(row => row['rowid'])).toEqual(['VER-1'])
-    page.prototype.selectVersion({rowid: 'VER-1'})
-    page.prototype.openPreview()
+    page.prototype.selectVersion(originalVersion(versions, 'VER-1'))
+    page.prototype.openVersionPreview()
     expect(page.prototype.previewHtml.value).toContain('v1')
     expect(page.prototype.previewHtml.value).not.toContain('script')
     await page.prototype.applySelectedVersion()
@@ -469,7 +664,7 @@ describe('application function page AI and prototype', () => {
     expect(page.prototype.versionDialogOpen.value).toBe(false)
     const created = versionRows.find(row => String(row['VersionName']).endsWith('] second'))
     expect(created).toMatchObject({prowid: 'NODE-1', desc: rows[0]?.['htmlDesc']})
-    page.prototype.selectVersion({rowid: 'VER-1'})
+    page.prototype.selectVersion(originalVersion(versions, 'VER-1'))
     page.prototype.beginDeleteVersion()
     expect(page.prototype.deletingVersion.value?.versionName).toContain('first')
     await page.prototype.confirmDeleteVersion()

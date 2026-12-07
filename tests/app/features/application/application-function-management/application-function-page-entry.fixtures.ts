@@ -9,6 +9,7 @@ import {DataSet, DataViewFilter, isDataRow, type DataRow, type DataView, type Da
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {LOWCODE_APPLICATION_CATALOG_FORM_KEY} from '@/platform-adapters/api'
 import {BlueprintWorkspaceDataView, type BlueprintModuleCreateCandidate} from '@/platform-adapters/project/blueprint-workspace-dataview'
+import {BLUEPRINT_DATA_SPACE_CATALOG_KEY} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config/dictionary/resource'
 import {useApplicationFunctionPage} from '@/views/features/application/application-function-management/ui/use-application-function-page'
@@ -16,6 +17,7 @@ import ApplicationFunctionPage from '@/views/features/application/application-fu
 import {aiRunner, fixtureState, pageCapture} from './application-function-page-entry.mock-state'
 
 export const CATALOG = LOWCODE_APPLICATION_CATALOG_FORM_KEY
+const SPACE_CATALOG = '90A82E287930A234FEC3E687C94A93EA'
 export const DIMENSION = '88A4D51B01702C3856F4632E234BF34B'
 export const LEDGER = '07D264520034366B1DA25CEE5358E502'
 export const TARGET = 'EXECUTION'
@@ -34,7 +36,7 @@ export function installFunctionPageLifecycle() {
     disposals.splice(0).forEach(dispose => dispose())
     datasets.splice(0).forEach(dataSet => {if (!dataSet.destroyed) dataSet.destroy()})
   })
-  beforeEach(() => {fixtureState.failVersionRead=false;fixtureState.loseVersionReply=false;fixtureState.remapVersionKey=false;fixtureState.desktopReceipt=undefined;fixtureState.execution = 'EXECUTION'; fixtureState.createChild = 'disabled'; fixtureState.patchRows = undefined; fixtureState.dimension = undefined; fixtureState.catalogModels = []; fixtureState.catalogFields = []; fixtureState.ledgerRows = []; fixtureState.applications = undefined; vi.mocked(loadLowcodeRuntimeScenario).mockReset(); aiRunner.run.mockReset()})
+  beforeEach(() => {fixtureState.failVersionRead=false;fixtureState.loseVersionReply=false;fixtureState.remapVersionKey=false;fixtureState.beforeReadVersions=undefined;fixtureState.versionHidden=[];fixtureState.desktopReceipt=undefined;fixtureState.execution = 'EXECUTION'; fixtureState.createChild = 'disabled'; fixtureState.patchRows = undefined; fixtureState.dimension = undefined; fixtureState.catalogModels = []; fixtureState.catalogFields = []; fixtureState.ledgerRows = []; fixtureState.applications = undefined; vi.mocked(loadLowcodeRuntimeScenario).mockReset(); aiRunner.run.mockReset()})
 }
 
 function readPageInstance(): ReturnType<typeof useApplicationFunctionPage> {
@@ -58,7 +60,7 @@ function matches(row: DataRow, filter: unknown, context: Readonly<Record<string,
 }
 
 type PagedataColumn = Readonly<{name: string; type?: string; pattern?: string; patternMessage?: string; computeExpression?: string}>
-type PagedataView = Readonly<{queryConfig?: {fields?: string[]}; filterExpression?: unknown; scopeFilter?: DataViewFilterTree}>
+type PagedataView = Readonly<{autoLoad?: boolean; queryConfig?: {fields?: string[]}; filterExpression?: unknown; scopeFilter?: DataViewFilterTree}>
 type PagedataTable = Readonly<{modelBinding: {modelId: string; modelName: string}; columns?: PagedataColumn[]; views: Record<string, PagedataView>}>
 const readPagedata = (path: string): {tables: Record<string, PagedataTable>} => JSON.parse(readFileSync(resolve(process.cwd(), path), 'utf8'))
 const blueprintPagedata = readPagedata('config/pages/application/project-blueprint/pagedata.json')
@@ -112,7 +114,7 @@ export function catalogDataSet(numericFlags = false) {
   return dataSet
 }
 
-export function bindRows(view: DataView, rows: DataRow[], options: Readonly<{hidden?: readonly string[]; crud?: boolean; omitOutput?: readonly string[]; readRows?:()=>DataRow[];remapAdded?:boolean|string;loseReply?:boolean}> = {}) {
+export function bindRows(view: DataView, rows: DataRow[], options: Readonly<{hidden?: readonly string[]; crud?: boolean; omitOutput?: readonly string[]; readRows?:()=>DataRow[] | Promise<DataRow[]>;remapAdded?:boolean|string;loseReply?:boolean}> = {}) {
   const hidden = options.hidden ?? []
   const crud = options.crud ? 'enabled' as const : 'disabled' as const
   const result = (selected: DataRow[]) => ({
@@ -168,7 +170,8 @@ export function bindRows(view: DataView, rows: DataRow[], options: Readonly<{hid
       const parsed = params.filter === undefined ? undefined : DataViewFilter.parse(params.filter)
       if (parsed && !parsed.ok) throw new Error('fixture query filter is invalid')
       const filter = parsed?.value.bindInputParams(params.context ?? {}).toJSON()
-      return result((options.readRows?.()??rows).filter(row => matches(row, filter, params.context ?? {})))
+      const source = options.readRows ? await options.readRows() : rows
+      return result(source.filter(row => matches(row, filter, params.context ?? {})))
     }, save,
     hasUnconfirmedSave:()=>lostReply!==undefined,
     acknowledgeSave:()=>{lostReply=undefined;return undefined},
@@ -218,18 +221,24 @@ export async function setup(query: Record<string, string | string[] | undefined>
     {rowid: 'VER-OTHER', prowid: 'NODE-2', VersionName: 'other', desc: '<p>other</p>'},
   ]
   const versionSave = bindRows(ownerDataSet.getView('Base_Navigation_Desc_Version')!, versionRows, {
-    crud: true, loseReply: fixtureState.loseVersionReply, remapAdded: fixtureState.remapVersionKey ? 'FORMAL-VERSION' : false, readRows: () => {
+    crud: true, hidden:fixtureState.versionHidden, loseReply: fixtureState.loseVersionReply,
+    remapAdded: fixtureState.remapVersionKey ? 'FORMAL-VERSION' : false, readRows: async () => {
+      if (fixtureState.beforeReadVersions) await fixtureState.beforeReadVersions()
       if (fixtureState.failVersionRead) throw new Error('隔离版本列表回读故障')
       return versionRows
     },
   })
-  const owner = new BlueprintWorkspaceDataView(ownerDataSet, TARGET, () => {
-    if (fixtureState.execution !== 'EXECUTION') throw new Error('owner执行应用已切换')
-  })
+  const spaceCatalogRows = ['SPACE-A', 'SPACE-B', 'SPACE-NEW', 'SPACE-FIRST', 'SPACE-LATER'].map(rowid => ({rowid, Name: '同名业务空间', sysid: 'ORIGINAL-APPLICATION'}))
   const statusScenario = 'FB291E325272007AEED8921C28B93CFD', memberScenario = '0C70F74793F9E858B71E0DBDEC784D57'
-  const runtime = new PageRuntime({pageId: NAVIGATION, scenarioIds: [CATALOG, LowcodeDictionary.editorScenarioId, statusScenario, memberScenario, DIMENSION, LEDGER],
+  const runtime = new PageRuntime({pageId: NAVIGATION, scenarioIds: [CATALOG, SPACE_CATALOG, LowcodeDictionary.editorScenarioId, statusScenario, memberScenario, DIMENSION, LEDGER],
     deferredScenarioIds: [statusScenario, memberScenario, DIMENSION, LEDGER],
     loadScenario: async scenarioId => {
+      if (scenarioId === SPACE_CATALOG) {
+        const catalog = optionDataSet(SPACE_CATALOG, [{model: 'Base_DataSet', fields: ['rowid', 'Name', 'sysid'], rows: spaceCatalogRows,
+          views: {default: {autoLoad: false}, catalog: {autoLoad: false}}}])
+        bindRows(catalog.getView('Base_DataSet', 'catalog')!, spaceCatalogRows)
+        return catalog
+      }
       if (scenarioId === LowcodeDictionary.editorScenarioId) {
         const dictionary = DataSet.fromJson({scenarioId, tables: {_Base_DictData: {modelBinding: {modelId: 'DICT-ID', modelName: '_Base_DictData'},
           columns: ['rowid', 'typeid', 'val', 'txt'].map(name => ({name, type: 'string', isPrimaryKey: name === 'rowid'})),
@@ -269,28 +278,26 @@ export async function setup(query: Record<string, string | string[] | undefined>
     }})
   await runtime.load()
   disposals.push(() => runtime.dispose())
+  const owner = BlueprintWorkspaceDataView.forEditing(ownerDataSet, TARGET, {
+    assertCurrent: () => {if (fixtureState.execution !== 'EXECUTION') throw new Error('owner执行应用已切换')},
+    dataSpaceCatalog: () => runtime.resolveView(BLUEPRINT_DATA_SPACE_CATALOG_KEY),
+  })
   const selectedNode = ref<{nodeId: string}>()
   const revision = ref(0), editingProject = ref('EXECUTION')
-  // 与 useDevState 同口径：正式值取 DataView 原始行，覆盖与原始值不同即为待保存绑定。
-  const conidOf = (read: (field: string) => unknown): string | undefined => {
+  const dataSpaceBinding = computed(() => {
     void revision.value
     const node = selectedNode.value
-    if (!node || owner.nodeId !== node.nodeId || !owner.row || !owner.canRead('conid')) return undefined
-    const value = read('conid')
-    return typeof value === 'string' ? value.trim() : ''
-  }
+    if (!node || owner.nodeId !== node.nodeId || owner.projectId !== editingProject.value) return undefined
+    return owner.dataSpaceBinding
+  })
   const state = {
     get projectId() {return editingProject.value},
     blueprintWorkspaceDataView: shallowRef(owner), blueprintPageRuntime: shallowRef(runtime),
     selectedNode, externalDataViewRevision: revision,
     activePageId: ref(''), projectRevision: ref(0), aiToolApprovalPending: ref([]),
     hasPendingBlueprintWrite: () => false, hasUnconfirmedBlueprintWrite: () => false, allSaving: ref(false), pageIoBusy: ref(false),
-    persistedDataSpaceId: computed(() => conidOf(field => owner.row?.[field]) ?? ''),
-    sceneBindingPending: computed(() => {
-      const raw = conidOf(field => owner.row?.[field])
-      const current = conidOf(field => owner.value(field) ?? owner.row?.[field])
-      return raw !== undefined && raw !== current
-    }),
+    persistedDataSpaceId: computed(() => dataSpaceBinding.value?.persistedId ?? ''),
+    sceneBindingPending: computed(() => dataSpaceBinding.value?.pending ?? false),
     blueprintNodeFieldAccess: (field: string) => ({read: owner.canRead(field), write: owner.canWrite(field)}),
     hasAnyDirty: computed(() => {void revision.value; return owner.dirty}),
     hasAnyFileDirty: ref(false), blueprintSaving: ref(false), editor: {dirtyScenarioIds: []}, project: {},
@@ -330,5 +337,5 @@ export async function setup(query: Record<string, string | string[] | undefined>
   }})
   disposals.push(() => wrapper.unmount())
   await flushPromises()
-  return {page: readPageInstance(), state, owner, view, rows, save, wrapper, router, path, versionRows, versionSave, receiptSaves}
+  return {page: readPageInstance(), state, owner, view, rows, spaceCatalogRows, save, wrapper, router, path, versionRows, versionSave, receiptSaves}
 }

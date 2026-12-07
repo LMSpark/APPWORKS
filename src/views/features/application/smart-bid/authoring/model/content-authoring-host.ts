@@ -157,9 +157,18 @@ export class ContentAuthoringHost {
    if(!existingFilter||!hasRequiredEquality(existingFilter,draft.primaryKey,value=>value===target.draftId)){
     draft.filterExpression=existingFilter?{logic:'and',filters:[existingFilter,originalKey]}:originalKey
    }
-   await Promise.all(views.map(view=>view.refresh()));assertScope()
-   const failed=views.find(view=>view.loadingError)
-   if(failed?.loadingError)throw failed.loadingError
+   const initialReads=await Promise.all(views.map(async view=>{
+    view.assertResultReplacementAllowed()
+    const read=await view.requestRefresh({defer:false})
+    assertScope()
+    if(read.refreshStatus!=='read'){
+     if(read.refreshStatus==='failed'&&view.loadingError)throw view.loadingError
+     throw Error('CONTENT_AUTHORING_STALE: 正文编制的首次查询已失效')
+    }
+    return view.captureReadResult()
+   }))
+   assertScope()
+   for(const assertRead of initialReads)assertRead()
    const draftRow=readOwnDraft(draft,target,actorUserId)
    if(!readableProject(project,target.projectId)||!draftRow)
     throw Error('CONTENT_AUTHORING_TARGET_UNAVAILABLE: 本项目或当前作者的指定草稿不可读取')

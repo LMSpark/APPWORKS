@@ -62,6 +62,10 @@
             "type": "string",
             "pattern": "^[A-F0-9]{32}$"
           },
+          "legacyProjectId": {
+            "type": "string",
+            "pattern": "^[A-F0-9]{32}$"
+          },
           "identityHost": {
             "type": "string",
             "pattern": "^/"

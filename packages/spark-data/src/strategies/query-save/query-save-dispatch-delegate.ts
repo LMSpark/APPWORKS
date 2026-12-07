@@ -55,10 +55,13 @@ export class QuerySaveDispatchDelegate {
       return capture ? [[view, capture] as const] : []
     }))
     const settled = new Map<DataView, DataViewSaveResolution>()
+    const previousErrors = new Map([...expected.keys()].map(view => [view, this.host.resolve(view).state.failure?.latest]))
     let failure: Error | undefined
+    let verifyingViews: ReadonlySet<DataView> = new Set()
     try {
       const batches=[...new Set([...expected.keys()].map(view=>this.host.resolve(view).state.batch))]
       for(const batch of batches){
+        verifyingViews = new Set([...expected.keys()].filter(view => this.host.resolve(view).state.batch === batch))
         if(!batch||batch.some(({view,capture})=>expected.get(view)!==capture))throw new Error('DATA_VIEW_SAVE_RECOVERY: 缺少原批次完整捕获')
         await this.savePreparedQueryViews(batch.map(({view})=>({view})),undefined,
           {expected,requireOriginalReceipt,settle:(view,outcome,receipt)=>{
@@ -68,7 +71,8 @@ export class QuerySaveDispatchDelegate {
       }
     } catch (error) {failure = toError(error)}
     const outcomes = [...expected.keys()].map(view => {
-      const error=this.host.resolve(view).state.failure?.latest??failure
+      const latest = this.host.resolve(view).state.failure?.latest
+      const error = verifyingViews.has(view) && latest === previousErrors.get(view) ? failure ?? latest : latest
       return settled.get(view)??{tableName:view.tableName,viewId:view.viewId,state:'unknown' as const,...(error?{error}:{})}
     })
     const states = new Set(outcomes.map(outcome => outcome.state))
@@ -223,6 +227,14 @@ export class QuerySaveDispatchDelegate {
         return item
       })
     }) : this.querySaveDispatchBatches(dispatchItems)
+    const readOnly = new Map<DataView, () => void>()
+    if (resolution) {
+      for (const batch of batches) {
+        if (!batch.some(({view}) => this.host.resolve(view).host.isResultStale())) continue
+        if (!batch[0]?.executor.verifyPendingSave) throw new Error('DATA_VIEW_SAVE_RECOVERY: 原来源缺少只读核验能力')
+        for (const {view, capture} of batch) readOnly.set(view, this.host.resolve(view).capturePendingVerification(capture))
+      }
+    }
     const dispatchObservers = new Map(targets.map(target => [target.view, target.recordDispatch]))
     const previousErrors=new Map(active.map(({view})=>[view,this.host.resolve(view).host.getMutatingError()]))
     const started = new Set<DataView>()
@@ -232,26 +244,30 @@ export class QuerySaveDispatchDelegate {
     const dispatchedChanges = new Map<DataView,DataViewQuerySaveChange>()
     const dispatchOutcomes = new Map<DataView, {state: DataViewSaveDispatchState; receipt?: SaveChangesData}>()
     let failure: Error | null = null
+    let detachedReceiptError: Error | undefined
     try {
       for (const {view} of active) {
         const viewHost = this.host.resolve(view).host
         const previousCount = viewHost.getMutatingCount()
-        try {viewHost.trackMutating(1)}
+        try {
+          if (readOnly.has(view)) viewHost.startPendingSaveVerification()
+          else viewHost.trackMutating(1)
+        }
         finally {if (viewHost.getMutatingCount() > previousCount) started.add(view)}
       }
       for (const [batchIndex, batch] of batches.entries()) {
         const executor=batch[0]?.executor
         if(!executor)throw new Error('DATA_VIEW_SAVE_OWNER: 实际派发批次缺少原owner')
-        const requireOriginalReceipt = recovering && (resolution?.requireOriginalReceipt === true
-          || batch.some(({capture}) => capture.tableConfig?.crudConfig?.requireOriginalReceipt === true))
-        const save = requireOriginalReceipt ? executor.verifyPendingSave : executor.save
-        if (requireOriginalReceipt && !save) throw new Error('DATA_VIEW_SAVE_RECOVERY: 原来源缺少只读回执核验能力')
+        const readOnlyBatch = batch.some(({view}) => readOnly.has(view))
+        const save = readOnlyBatch ? executor.verifyPendingSave : executor.save
         if (save === undefined) throw new Error('DATA_VIEW_SAVE_OWNER: 保存需要原查询 owner')
           if(!recovering)checkDomain?.(batch)
           for (const {view, capture} of batch) {
             const delegate = this.host.resolve(view)
             if(recovering&&(delegate.state.unconfirmed!==capture||delegate.querySavePendingState(capture)!==true))throw new Error('DATA_VIEW_SAVE_RECOVERY: 原未确认提交已结束，停止本次核验')
-            delegate.host.assertResultWritable()
+            const assertPending = readOnly.get(view)
+            if (assertPending) assertPending()
+            else delegate.host.assertResultWritable()
             if (delegate.host.currentQueryResult() !== capture.context || delegate.host.getQueryExecutor() !== capture.executor) {
               throw new Error('DATA_VIEW_SAVE_OWNER: 保存期间查询身份已变化')
             }
@@ -267,18 +283,13 @@ export class QuerySaveDispatchDelegate {
             changes: { added: capture.added.map(item => structuredClone(item.row)),
               changed: capture.changed.map(item => structuredClone(item.row)), deleted: capture.deleted.map(item => structuredClone(item.row)) } }
           })
-          const guards = new Set(batch.map(({view}) => view.dataSet?.formalQueryGuard).filter(guard => guard !== undefined))
-          const writeGuards = batch.flatMap(({assertSourceCurrent}) => assertSourceCurrent ? [assertSourceCurrent] : [])
-          const assertFirstDispatch = batchIndex === 0 && !recovering ? targets[0]?.assertFirstDispatch : undefined
-          const assertNewWriteCurrent = writeGuards.length || assertFirstDispatch ? () => {
-            writeGuards.forEach(assertSource => assertSource())
-            assertFirstDispatch?.()
-          } : undefined
-          const assertDispatchCurrent = guards.size === 0 ? undefined : () => {
-            for (const guard of guards) guard()
-          }
+          const formalGuard = batch[0]?.view.dataSet?.formalQueryGuard
+          const assertDispatchCurrent = readOnlyBatch ? () => {
+            formalGuard?.()
+            for (const {view} of batch) readOnly.get(view)?.()
+          } : formalGuard
           assertDispatchCurrent?.()
-          assertNewWriteCurrent?.()
+          if (batchIndex === 0 && !recovering) targets[0]?.assertFirstDispatch?.()
           batch.forEach(({view},index)=>{
             const change=changes[index]
             if(!change)throw new Error('DATA_VIEW_SAVE_CAPTURE: 缺少本次派发输入')
@@ -303,25 +314,22 @@ export class QuerySaveDispatchDelegate {
             }
           }
           const receipts = await save.call(executor, {changes,
-            ...(assertDispatchCurrent === undefined ? {} : {assertDispatchCurrent}),
-            ...(assertNewWriteCurrent === undefined ? {} : {assertNewWriteCurrent})})
+            ...(assertDispatchCurrent === undefined ? {} : {assertDispatchCurrent})})
           batch.forEach(({view})=>returned.add(view))
           if (receipts.length !== batch.length) throw new Error('DATA_VIEW_SAVE_RECEIPT: 模型回执不完整')
           const acceptances = batch.map(({ view, capture }, index) => {
             const delegate = this.host.resolve(view)
-            delegate.host.assertResultWritable()
-            if (delegate.host.getQueryResult() !== capture.context || delegate.host.getQueryExecutor() !== capture.executor) {
-              throw new Error('DATA_VIEW_SAVE_OWNER: 保存期间查询身份已变化')
-            }
+            const detached = delegate.receiptProjectionIsDetached(capture)
             const receipt = receipts[index]
             if (receipt?.metaName !== capture.identity.metaName) throw new Error('DATA_VIEW_SAVE_RECEIPT: 缺少唯一模型回执')
             const command = { ...capture, receipt, recovered: recovering }
-            delegate.receipt.validateQuerySaveReceipt(command)
+            delegate.receipt.validateQuerySaveReceipt(command, detached)
             return { view, command }
           })
           for (const {view, command} of acceptances) {
             const delegate = this.host.resolve(view)
-            const accepted = delegate.receipt.acceptQuerySaveReceipt(command)
+            const detached = delegate.receiptProjectionIsDetached(command)
+            const accepted = detached ? delegate.receipt.confirmDetachedQuerySaveReceipt(command) : delegate.receipt.acceptQuerySaveReceipt(command)
             results.set(view, accepted)
             const outcome = dispatchOutcomes.get(view)
             if (outcome) {
@@ -329,6 +337,11 @@ export class QuerySaveDispatchDelegate {
               if (accepted.data) outcome.receipt = accepted.data
             }
             resolution?.settle(view,{tableName:view.tableName,viewId:view.viewId,state:'confirmed'},accepted.data)
+            if (detached) {
+              try {delegate.receipt.retireDetachedSaveDrafts(command, accepted.data)}
+              catch (cause) {detachedReceiptError ??= Error(`原保存已确认，原草稿处理失败：${toErrorMessage(cause)}`, {cause})}
+              detachedReceiptError ??= Error('DATA_VIEW_RESULT_STALE: 原保存已确认，当前查询已失效')
+            }
             try {
               const notify: ((context: DataViewQueryResult) => unknown) | undefined = command.executor.acknowledgeSave
               const notification = notify?.call(command.executor, command.context)
@@ -342,6 +355,7 @@ export class QuerySaveDispatchDelegate {
             delegate.state.clearUnconfirmed()
           }
       }
+      if (detachedReceiptError) throw detachedReceiptError
       return targets.map(({ view }) => results.get(view) ?? { success: true, message: recovering ? '本轮仅核验原提交，此视图未派发' : '没有待提交的变更',
         data: { createdCount: 0, savedCount: 0, deletedCount: 0, failedCount: 0, failedIds: [], failedErrors: {} } })
     } catch (error) {

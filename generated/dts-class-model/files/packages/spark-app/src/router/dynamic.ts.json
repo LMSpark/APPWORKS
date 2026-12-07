@@ -592,7 +592,7 @@
             },
             {
               "name": "loadNavigation",
-              "jsdoc": "导航数据加载函数 — 导航树作为路由的唯一来源。\n已认证时 `registerRoutes()` 使用此函数加载远程导航树并派生路由。\n返回的 ProjectBlueprintTreeData 对象同时用于 UI 渲染（侧栏/顶栏菜单）。",
+              "jsdoc": "导航数据加载函数 — 导航树作为路由的唯一来源。\n已认证时 `registerRoutes()` 使用此函数加载远程导航树并派生路由。\n返回的 ProjectBlueprintTreeData 对象同时用于 UI 渲染（侧栏/顶栏菜单）。\n正式菜单入口明确拒绝时，错误的 deniedNavigationProjectId 指明被拒的原应用。",
               "readable": true,
               "writable": false
             },

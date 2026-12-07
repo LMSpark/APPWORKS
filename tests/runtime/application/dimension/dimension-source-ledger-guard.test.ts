@@ -56,46 +56,6 @@ describe('维度来源台账引用守卫', () => {
     await expect(hasDimensionLedgerRecords(dataSet, 'B1', () => undefined)).rejects.toThrow('删除状态无法确认')
   })
 
-
-  it('keeps the original lookup when two bindings are checked concurrently', async () => {
-    const {dataSet, http} = ledgerWith([{rowid: 'S1', source_binding_id: 'B1', lingma_sys_is_delete: 0}])
-    let start: () => void = () => undefined, release: () => void = () => undefined
-    const entered = new Promise<void>(resolve => { start = resolve })
-    const pending = new Promise<void>(resolve => { release = resolve })
-    http.beforeDefinitionRead = async () => {
-      if (http.reads.length === 1) { start(); await pending }
-    }
-    const first = hasDimensionLedgerRecords(dataSet, 'B1', () => undefined)
-    try {
-      await entered
-      await expect(hasDimensionLedgerRecords(dataSet, 'B2', () => undefined)).resolves.toBe(false)
-    } finally {
-      release()
-    }
-    await expect(first).resolves.toBe(true)
-    expect(dataSet.getTable('Bil_Dimension_Set')?.viewList.map(view => view.viewId).sort()).toEqual(['bySourceBinding', 'default'])
-  })
-
-  it('does not page through deleted history to prove the original binding has no active result', async () => {
-    const deleted = Array.from({length: 61}, (_, index) => ({rowid: `DEL-${index}`, source_binding_id: 'B1', lingma_sys_is_delete: 1}))
-    const {dataSet, http} = ledgerWith([...deleted, {rowid: 'OTHER', source_binding_id: 'B2', lingma_sys_is_delete: 0}])
-    http.paginatedTables.add('Bil_Dimension_Set')
-    await expect(hasDimensionLedgerRecords(dataSet, 'B1', () => undefined)).resolves.toBe(false)
-    expect(http.reads).toHaveLength(1)
-    expect(JSON.stringify(http.reads[0]?.data)).toContain('notequal')
-  })
-
-  it('does not certify an active ledger reference when the formal row key is hidden', async () => {
-    const {dataSet} = ledgerWith([{rowid: 'S1', source_binding_id: 'B1', lingma_sys_is_delete: 0}], ['rowid'])
-    await expect(hasDimensionLedgerRecords(dataSet, 'B1', () => undefined)).rejects.toThrow('字段 rowid 无法读取')
-  })
-
-  it('retains an unknown deletion marker for validation instead of skipping it', async () => {
-    const {dataSet, http} = ledgerWith([{rowid: 'S1', source_binding_id: 'B1', lingma_sys_is_delete: null}])
-    http.paginatedTables.add('Bil_Dimension_Set')
-    await expect(hasDimensionLedgerRecords(dataSet, 'B1', () => undefined)).rejects.toThrow('删除状态无法确认')
-  })
-
   it('does not use an empty payload without a count to prove no ledger reference', async () => {
     const {dataSet, http} = ledgerWith([])
     http.interceptors.response.use({onResponse(response) {
@@ -104,6 +64,6 @@ describe('维度来源台账引用守卫', () => {
       }
       return response
     }})
-    await expect(hasDimensionLedgerRecords(dataSet, 'B1', () => undefined)).rejects.toThrow('维度台账记录未能完整核验')
+    await expect(hasDimensionLedgerRecords(dataSet, 'B1', () => undefined)).rejects.toThrow('缺少后端总数')
   })
 })

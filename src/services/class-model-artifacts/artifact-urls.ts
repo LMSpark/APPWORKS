@@ -1,11 +1,11 @@
 /**
  * @module app:services/class-model-artifacts/artifact-urls
- * 职责：提供主应用 ClassModel 静态 bundle 的 HTTP manifest URL。
+ * 职责：提供主应用 ClassModel 运行所需的 Worker 与静态 manifest URL。
  * 边界：只解析发布路径；bundle 真源在 generated/dts-class-model/（入库，可人工评审）。
  * AI用途：Worker 按需 fetch shard 时，用本模块定位 manifest 入口 URL。
  */
 
-/** 构建产物中的 ClassModel 知识 Worker 地址。 */
+/** 由 Vite 编译的 Worker 脚本地址，交给 ClassModel 客户端创建模块 Worker。 */
 export { default as classModelKnowledgeWorkerUrl } from './class-model-knowledge.worker.ts?worker&url'
 
 /** HTTP 路径；Vite 插件将 generated/dts-class-model 映射到此前缀。 */

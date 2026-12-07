@@ -399,6 +399,7 @@ export function bindDataSetCommandSubmit(view: DataView, options: BindCommandSub
         accepted = await options.verify(structuredClone(original), proof)
         command.assertDispatchCurrent?.()
         options.guard()
+        command.assertDispatchCurrent?.()
         if (accepted === undefined) {
           pending.delete(change.context)
           throw new DataViewSaveNotAppliedError([change], `DATA_SET_COMMAND_NOT_APPLIED: ${view.tableName} 核验确认命令未生效，可修改后重新提交`)

@@ -4,7 +4,7 @@
 
 ## 1. 依据与优先级
 
-- **目标与授权**：以用户明确确认的业务要求和本次任务边界为准。已批准方案限定可改范围；研读结论、草案、历史验收和已有代码都不能代替批准。设计取舍依次考虑：业务理念 → 完整业务逻辑 → AI 代码质量规则 → 单一真源与职责边界 → 必要的删、合、拆 → 迁移便利。
+- **目标与授权**：以用户明确委托的业务要求和本次任务边界为准。在定案范围内直接实施，每批做定向烟测、合并验收并留日志。研读结论、草案、历史验收和已有代码不能扩大任务边界。设计取舍依次考虑：业务理念 → 完整业务逻辑 → AI 代码质量规则 → 单一真源与职责边界 → 必要的删、合、拆 → 迁移便利。
 - **实现事实**：前端以当前源码、正式模型 class、类型/JSDoc、登记配置及实际调用链为准；架构文档解释跨包合同，冲突时回到实现核对。服务能力以正式服务合同、当前执行域的真实请求、回执和精确回读为据；参考 Java 源码、测试夹具或编译通过不证明线上行为。分别记录**已证事实、目标要求、已知缺陷、待核合同**。
 - **工作规程**：修改代码前读 [通用编码规程](ai-coding-kit/AGENTS.md)；若与本文件冲突，本文件优先，尤其是主仓/无额外 worktree、按完整业务阶段实施、权限与数据合同。技能、知识文件和历史计划只补充本文件，不覆盖它。[知识库](knowledge/README.md) 是排查指引，`notes/` 是研读、计划、证据和度量，不是产品真源。命令和可执行门禁以 [根 package.json](package.json) 及其调用的 `tools/`、`scripts/` 为准。
 
@@ -31,7 +31,7 @@
 | 任务定位 | 唯一责任与真源 | 任务进入点 |
 |---|---|---|
 | 平台治理 | 平台应用管理委派、租户生命周期、跨企业应用使用授权；权限最终到当前登录人 | [治理实施事实](notes/data-space-retirement-ledger.md)、[架构审计](docs/architecture/project-architecture-audit.md) |
-| 企业管理 | 当前企业内部应用、配置、维度、共享；受托应用仍是独立执行域 | `config/navigation/vue-pages.json`、`src/platform-adapters/system-navigation.ts`、正式查询 DataView |
+| 企业管理 | 当前企业内部应用、配置、维度、共享；受托应用仍是独立执行域 | `config/navigation/vue-pages.json`、`src/platform-adapters/application-access/system-navigation.ts`、正式查询 DataView |
 | 应用设计 | `ProjectBlueprint`、节点、导航、数据空间与工具引用 | `packages/spark-project-model/`、`src/services/project/` |
 | 数据空间 | `scenarioId -> DataSet -> DataTable(columns/views/resource/model/api/crudConfig) -> DataView`；接口与模型级执行契约归 DataTable | [数据链路主合同](docs/architecture/DATAFLOW_ARCHITECTURE.md)、`packages/spark-data/src/data-table.ts`、`src/platform-adapters/data-space/` |
 | 页面交付 | `PageTool` 三文件、共享场景文件、一次调用生命周期 | [页面配置架构](docs/architecture/SPARK_PAGE_CONFIG_ARCHITECTURE.md)、`SparkPageRenderer` |
@@ -60,7 +60,7 @@ AppWorks 是**纯前端**。浏览器通过同源 `/api` 访问外部 SPARK；�
 
 - `spark-utils` 提供公共原语及共享字面量；`spark-json-document` 是 JSON 值与 Schema 的真源；`spark-data` 拥有数据空间、视图、owner adapter 及其编辑状态。`spark-project-model` 拥有蓝图、工具、场景配置与调用生命周期；`spark-ai` 拥有 Agent/Workflow；平台会话与特定服务归宿主 `src/platform-adapters/`，wire 合同归 `backend-api-contracts/`。
 - `spark-component` 拥有标准组件、能力树、渲染与绑定；`spark-app` 拥有应用壳、`RuntimeNavigation` 和动态路由；`spark-ai` 是通用 Agent/Workflow/ClassModel 内核，业务绑定留在宿主。`vite-plugin-spark-catalog` 是构建工具。依赖不得成环或向上；宿主不重写渲染器、模板编译器或沙箱。`spark-utils`、`spark-data`、`spark-project-model` 不导入 Vue、Router、Element Plus、VueUse 或 Pinia；组件运行时不依赖 `spark-ai`。
-- **蓝图不是菜单。** 动态业务导航是正式蓝图候选节点与当前用户后端授权节点按 ID 的交集；隐藏的设计节点仍属于蓝图。系统菜单由[页面登记](config/navigation/vue-pages.json)投影，不能授予权限。`/apps/{projectId}/{pagePath}` 由 `src/platform-adapters/application-scope.ts` 解析；租户来自认证会话，不写入 URL。`/platform` 的 `homepage` 表示无应用的目录执行域，不是同名业务应用；不为目录请求补造 `X-AppId`。
+- **蓝图不是菜单。** 动态业务导航是正式蓝图候选节点与当前用户后端授权节点按 ID 的交集；隐藏的设计节点仍属于蓝图。系统菜单由[页面登记](config/navigation/vue-pages.json)投影，不能授予权限。`/apps/{projectId}/{pagePath}` 由 `src/platform-adapters/application-access/application-scope.ts` 解析；租户来自认证会话，不写入 URL。`/platform` 的 `homepage` 表示无应用的目录执行域，不是同名业务应用；不为目录请求补造 `X-AppId`。
 - **身份不能互换。** 登录人、租户、应用 `projectId/applicationId`、蓝图节点 `nodeId`、工具 `pageId`、场景 `scenarioId`、正式模型 `modelId/modelName`、场景内部 table key、`viewId`、调用 `instanceId`、原查询正式行键各有归属。URL 只寻址；标题、来源名、同名模型、`_pk` 或猜出的 `id/rowid` 不能充当正式身份。
 - 新绑定一律写 **`scenarioId@modelName@viewId`**。正式模型取 `modelBinding.modelName`，本地模型取自身 `tableName`；仅显式声明 `mainScenarioId` 时可用 `modelName@viewId`。旧 `#` 前缀只兼容读取。组件、脚本和动作解析本次调用的同一视图；缺失、重名、跨域或未声明即报错，不退回首个场景、首个视图或手传数组。
 
@@ -100,9 +100,9 @@ AppWorks 是**纯前端**。浏览器通过同源 `/api` 访问外部 SPARK；�
 
 下列流程适用于生产代码、测试代码和结构性配置修改。纯查询、文档研读或仅运行获准的已有检查，不触发实施流程。
 
-1. **研读并复述**：完整读目标源码，反查调用者、配置、测试及下游包。向用户复述业务、数据流、约束、影响面；确认后记录 `notes/research-<task-slug>.md`。
-2. **提问并评估充分性**：按简单／中等／复杂分别提 3–5／5–8／8–10 个有依据的问题，每题至少五个选项，一问一答，不为凑数编造歧义。覆盖范围、合同、异常、兼容和验收；有影响实现的不确定项就继续核实。
-3. **计划与批准**：用具体英文 kebab-case 主题写 `notes/plan-<task-slug>.md`，首行 `状态：draft`。列阶段业务输入输出、前置与下游、逐文件改动、兼容、风险、定向及整体验证。用户明确批准后改为 `approved`，开工时改 `implementing`。范围或前提改变先停、修订再审；受阻标 `blocked`，被替代标 `superseded`。
+1. **研读**：完整读目标源码，反查调用者、配置、测试及下游包。记录实际业务、数据流、约束和影响面，跨轮研读落在 `notes/research-<task-slug>.md`。
+2. **核实前提**：先查代码、登记和正式服务合同，核范围、异常、兼容和验收。有依赖用户作出的范围或授权决定时，只询问该决定，继续推进独立事项。
+3. **记录方案**：用具体英文 kebab-case 主题写 `notes/plan-<task-slug>.md`，也可在在途方案补记。列阶段输入输出、前置与下游、改动范围、兼容、风险和验证。定案范围内直接进入 `implementing`，日志记录实际实施、烟测和合并验收。仅在方案范围有实质变化或需要额外授权时请用户决定。受阻标 `blocked`，被替代标 `superseded`。
 4. **实施与验收**：记录分支、工作树和改前类型基线，每次改文件前重读当前版本。按一个完整业务阶段成组修改，尽早做定向验证，阶段结束回归实际影响面；不逐控件立项，不混入无关修复。交付证据要串起**谁在何域 → 哪次正式查询 → 改了哪个对象 → 回执确认什么 → 谁独立重开消费 → 失败如何恢复**。分别报告源码、夹具、实服证据和未验证项。
 5. **收尾与交接**：验证通过后将复杂度、耗时、返工、审查轮次、人工干预、知识沉淀及待回填的 30 天存活字段记入 [AI 度量台账](notes/ai-code-metrics.md)；可复用规则逐条经用户确认后进入知识库，按规程删除已完成计划。数据空间退役／收敛工作在结束或压缩前更新[唯一实施台账](notes/data-space-retirement-ledger.md)，不沿撤回方案自动续做、不另起总计划。获准委派时只交接持久研读、方案、范围、约束与验证证据，不传完整聊天；预计上下文超过 40% 时按通用规程压缩。
 
@@ -122,7 +122,7 @@ pnpm run test:run
 
 - 定位页面／架构问题：`pnpm run verify:pages-config`、`pnpm run verify:page-design`、`pnpm run verify:page-thin`、`pnpm run verify:ai-codegen`、`pnpm run verify:arch`。完整门禁为 `pnpm run verify:rules`。
 - 定向测试用 `pnpm exec vitest run <实际测试路径>`；根配置未收集的用例在所属包运行。公共包变更补 `pnpm --filter @spark-appworks/<包名> run typecheck` 和 `run test:run`，覆盖受影响消费者；全仓含包测试用 `pnpm run test:all`。
-- 跨层变更以受改包和实际调用方各一份用例验收，运行 `pnpm run verify:cross-layer <包测试文件> <调用方测试文件>`。无参数时检查 SPARK Data 保存日志公开投影与报表原保存恢复。记录两端实际运行数和结果。
+- 公共行为重构按实际调用链执行 `pnpm run verify:cross-layer <包内测试文件> <消费者测试文件>`，记录两层验证的合同、实际执行数和退出码。无参数时运行 DataSet 保存日志与报表恢复的历史回归配对。[跨层验收示例](scripts/README.md#公共包重构的跨层验收)
 - ClassModel 变更：`pnpm run generate:class-model-surface` 后跑 `pnpm run verify:class-model`。构建验收用 `pnpm run build`，发布产物门禁用 `pnpm run verify:dist`。报告实际命令、退出结果和阻塞；未运行、未收集、前置门禁提前失败都不是通过。
 
 ## 10. 按任务阅读
@@ -141,13 +141,13 @@ pnpm run test:run
 | DataTable 配置、owner 装配、DataView 保存或 unknown | `appworks-debug-problem`，实施后 `appworks-verify-change` | DataTable 的 resource/model/api/crudConfig 与模型级 save 约束、assembler 的 owner 绑定、当前人字段权限、回执、按键回读和重复写入风险 |
 | 页面、组件或四文件 | `appworks-write-tests` + `appworks-review-change` | PageTool/场景真源、标准组件绑定、独立 PageRuntime、发布 proof 与数据权限分离 |
 | 项目蓝图、应用设计或跨应用引用 | `appworks-review-change` | `projectId/nodeId/pageId/scenarioId` 身份、消费者、旧 URL、迁移与跨应用作用域 |
-| 评审意见或需求变更 | `appworks-receive-review` | 先核实、范围是否超出已批准计划、相互依赖修改是否成组 |
-| 阶段出口、交付或“已完成”声明 | `appworks-verify-change` → `appworks-verify-before-claim` | 体系层影响面、批准验证计划、实际输出、未验证项和证据类型 |
+| 评审意见或需求变更 | `appworks-receive-review` | 先核实、范围是否超出用户委托、相互依赖修改是否成组 |
+| 阶段出口、交付或“已完成”声明 | `appworks-verify-change` → `appworks-verify-before-claim` | 体系层影响面、验证范围、实际输出、未验证项和证据类型 |
 
 技能只承担专项工作，不改变系统体系：诊断不授权修复，验证不授权修改，审查不授权实施，测试技能不决定是否新增测试。所有技能冲突时先服从根规约，再服从已批准计划和正式产品合同。
 
 ## 12. 何时必须停止
 
-方案未批准、工作树冲突、控制路径与方案不符、需要计划外文件／依赖／公共 API、或验证推翻方案前提时，停止写入并报告。**缺服务合同就停在合同边界**：列出缺失事实、受阻操作、已取得的脱敏证据、需哪一责任方提供什么、恢复实施要怎样验证。不猜 ID、端点、默认值、权限或事务，不用本地角色、全量拉取后过滤、重复业务写入或第二写入口绕过。
+任务超出委托范围、工作树冲突、控制路径或验证结果推翻必要前提时，停止相关写入并报告，同时推进独立事项。**缺服务合同就停在合同边界**：列出缺失事实、受阻操作、已取得的脱敏证据、需哪一责任方提供什么、恢复实施要怎样验证。不猜 ID、端点、默认值、权限或事务，不用本地角色、全量拉取后过滤、重复业务写入或第二写入口绕过。
 
 尤其不得在以下条件未满足时上线相应治理能力：部署初始委派未逐应用回读；无当前人的无应用目录入口合同；跨场景无正式请求键、精确回读或服务端并发决定合同；跨应用共享缺范围、运行强制或撤销合同；维度归属、版本或引用不可判定。此时可继续无写入研读，不能以 UI 已出现或测试已通过宣称业务完成。

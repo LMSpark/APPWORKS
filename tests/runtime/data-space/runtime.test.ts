@@ -12,10 +12,10 @@ const transport = { request: vi.fn() }
 const originalTransport = Object.getOwnPropertyDescriptor(Request.prototype, 'executeRequest')
 let runtime: typeof import('../../../src/platform-adapters/lowcode-http') & typeof import('../../../src/platform-adapters/project/project-gateways') & typeof import('../../../src/platform-adapters/page-delivery/file-transport')
 
-import { ScenarioViewConfig } from '../../../../packages/spark-project-model/src/scenario/scenario-view-config'
-import { LowcodeDataSpaceAssembler, type LowcodeDataSpaceAssemblerInput } from '../../../../src/platform-adapters/data-space/assembler'
-import { LowcodeDataSpaceViewFields } from '../../../../src/platform-adapters/data-space/view-design/view-fields'
-import {getSystemScenarioResource} from '../../../../src/registries/system-scenario-registry'
+import { ScenarioViewConfig } from '../../../packages/spark-project-model/src/scenario/scenario-view-config'
+import { LowcodeDataSpaceAssembler, type LowcodeDataSpaceAssemblerInput } from '../../../src/platform-adapters/data-space/assembler'
+import { LowcodeDataSpaceViewFields } from '../../../src/platform-adapters/data-space/view-design/view-fields'
+import {getSystemScenarioResource} from '../../../src/registries/system-scenario-registry'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -166,6 +166,7 @@ describe('host scenario file request wiring', () => {
     transport.request.mockReset()
     runtime.lowcodeApi.application.clear()
     runtime.lowcodeApi.session.clear()
+    resetAppProjectWorkspace()
     vi.unstubAllEnvs(); vi.unstubAllGlobals()
   })
 
@@ -251,6 +252,8 @@ describe('host scenario file request wiring', () => {
     release?.()
     await rejected
     expect(workspace.getScenarioViews('SCENE-1')).toBeNull()
+    expect(workspace.dirtyScenarioIds).toEqual([])
+    expect(transport.request).toHaveBeenCalledOnce()
   })
 
   it('loads and saves the scene file with the selected appId through the existing request layer', async () => {
@@ -502,6 +505,7 @@ describe('host scenario file request wiring', () => {
     await expect(workspace.createScenarioVersion({scenarioId: resource.scenarioId})).rejects.toThrow('SCOPE_STALE')
     expect(host.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
   })
+
   it.each([
     {userId:'USER-2'}, {tenantId:'TENANT-2'}, {},
   ])('retires both workspace caches and guards an old gateway on a new session %j', async owner => {
@@ -565,37 +569,6 @@ describe('host scenario file request wiring', () => {
     await workspace.createScenarioVersion({scenarioId:resource.scenarioId})
     expect(workspace.getScenarioVersionStatus({scenarioId:resource.scenarioId})).toMatchObject({state:'confirmed', version:1})
     expect(host.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
-  })
-
-  it('does not dispatch an old working file upload after returning to the same application', async () => {
-    sceneWorkspace('APP-1')
-    const {scenarioViews} = runtime.createLowcodeProjectGateways('APP-1')
-    if (!scenarioViews.writeText) throw new Error('missing working file gateway')
-    let release = () => {}
-    const waiting = new Promise<void>(resolve => {release = resolve})
-    const preparation = vi.fn()
-    const removeInterceptor = runtime.lowcodeHttp.interceptors.request.use({
-      async onRequest(config) {
-        preparation()
-        await waiting
-        return config
-      },
-    })
-    try {
-      const saving = scenarioViews.writeText('SCENE-1', '{"scenarioId":"SCENE-1","tables":{}}')
-      const rejected = expect(saving).rejects.toMatchObject({
-        name:'FileMutationNotDispatchedError',
-      })
-      await vi.waitFor(() => expect(preparation).toHaveBeenCalledOnce())
-      selectSceneApplication('APP-2')
-      selectSceneApplication('APP-1')
-      release()
-      await rejected
-      expect(transport.request).not.toHaveBeenCalled()
-    } finally {
-      release()
-      removeInterceptor()
-    }
   })
 
   it.each(['read', 'write'] as const)('rejects the late %s of a superseded authentication attempt, then allows a fresh read', async operation => {

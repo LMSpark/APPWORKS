@@ -22,6 +22,7 @@
  */
 
 import {
+  hasDetachedCreateDrafts,
   isDataRow,
   nodeInputProps,
   type DataView,
@@ -641,6 +642,7 @@ export function isActionDescriptorPermitted(
     case 'discard-changes':
       if (!view) return false
       return view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()
+        || (descriptor.target !== 'current' && hasDetachedCreateDrafts(view))
     case 'host-command':
       return true
     default:

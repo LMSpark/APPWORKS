@@ -11,8 +11,8 @@
     <RendererForm v-if="!portalSubmitted" :data-view-key="mainKey" :context-row-id="record.appId" :children="children" :auto-columns="false"
       :show-data-view-meta="false" :grid-gap="16" :form-props="{labelPosition: 'top'}" />
     <template #footer>
-      <RendererButton label="取消" :disabled="busy || pendingSave || Boolean(choosing)" @click="cancel" />
-      <RendererButton v-if="!portalSubmitted || portalRecovery" :label="saveLabel" button-type="primary" :disabled="busy || Boolean(choosing)" @click="submit" />
+      <RendererButton label="取消" :disabled="busy || pendingSave" @click="cancel" />
+      <RendererButton v-if="!portalSubmitted || portalRecovery" :label="saveLabel" button-type="primary" :disabled="busy" @click="submit" />
     </template>
   </RendererDialog>
   <ApplicationReferenceDialog v-if="choosing" :key="choosing" :kind="choosing" :pending="selecting" :issue="selectionIssue"
@@ -24,8 +24,8 @@ import {computed, ref} from 'vue'
 import {buildDataViewKey, type DataRow, type SparkNode} from '@spark-appworks/spark-data'
 import {RendererButton, RendererDialog, RendererForm, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import type {EnterpriseDefaultApplication} from '@/services/tenant/enterprise-landing'
-import {APPLICATION_MANAGER_SCENARIO, type ApplicationManagerRecord} from '../model/application-manager-model'
-import ApplicationReferenceDialog from './application-reference-dialog.vue'
+import {APPLICATION_MANAGER_SCENARIO, PERSON_SCENARIO, type ApplicationManagerRecord} from '../model/application-manager-model'
+import ApplicationDatabaseDialog from './application-database-dialog.vue'
 
 const {sparkConsume} = useSparkComponent({type: 'application-manager-form-dialog'})
 const pageService = consumeRequiredPageService(sparkConsume, 'application-manager-form-dialog')
@@ -89,7 +89,7 @@ const children = computed<SparkNode[]>(() => {
     {type: 'r-text', props: {label: '默认数据库', modelValue: props.record.databaseSummary, readonly: true, colSpan: 20,
       emptyText: props.record.created ? '请选择默认数据库' : '未配置默认数据库'}},
     {type: 'r-button', props: {label: '选择', disabled: busy.value || !props.record.canChooseCreationDatabase, colSpan: 4,
-      onClick: () => openReference('database')}},
+      onClick: () => { choosing.value = true }}},
   )
   return nodes
 })

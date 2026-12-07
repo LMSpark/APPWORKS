@@ -194,10 +194,10 @@ export function createContentAuthoringScriptHost(binding:Binding,commands:Conten
       !isUncachedContentRead(projectView)||projectView.queryContext['projectId']!==projectId||
       !hasContentScopeCondition(projectView,'projectId',{Type:'GetInputParam',ParamName:'projectId'})||!identity(firstBatchId))
       throw Error('CONTENT_DRAFT_CANDIDATE_BASIS')
-     await projectView.refresh()
+     const read=await projectView.requestRefresh({defer:false})
      assertDraft()
      const project=projectView.rows[0]
-     if(runtime.resolveView(projectKey)!==projectView||projectView.loadingError||!hasCompleteSingleContentResult(projectView)||
+     if(read.refreshStatus!=='read'||runtime.resolveView(projectKey)!==projectView||projectView.loadingError||!hasCompleteSingleContentResult(projectView)||
       project?.['projectId']!==projectId)
       throw Error('CONTENT_DRAFT_CANDIDATE_BASIS')
      const proof=projectView.captureReadRow(project,['projectId','headRevisionId','activeBaselineId'])
@@ -257,10 +257,11 @@ export function createContentAuthoringScriptHost(binding:Binding,commands:Conten
      if(view?.dataTable?.modelBinding?.modelName!=='ContentProject'||view.hasEditingChanges()||!isUncachedContentRead(view)||
       view.queryContext['projectId']!==projectId||
       !hasContentScopeCondition(view,'projectId',{Type:'GetInputParam',ParamName:'projectId'}))throw Error('CONTENT_AUTHORING_HEAD_SCOPE')
-     await view.refresh()
+     const read=await view.requestRefresh({defer:false})
      assertCurrent()
      const row=view.rows[0]
-     if(view.loadingError||!hasCompleteSingleContentResult(view)||row?.['projectId']!==projectId)throw Error('CONTENT_AUTHORING_HEAD_SCOPE')
+     if(read.refreshStatus!=='read'||view.loadingError||!hasCompleteSingleContentResult(view)||row?.['projectId']!==projectId)
+      throw Error('CONTENT_AUTHORING_HEAD_SCOPE')
      const {headRevisionId}=row
      if(headRevisionId!==null&&!identity(headRevisionId))throw Error('CONTENT_AUTHORING_HEAD_SCOPE')
      const proof=view.captureReadRow(row,['projectId','headRevisionId']),resultProof=view.captureReadResult()
@@ -281,10 +282,10 @@ export function createContentAuthoringScriptHost(binding:Binding,commands:Conten
      if(view?.dataTable?.modelBinding?.modelName!=='ContentProject'||view.hasEditingChanges()||!isUncachedContentRead(view)||
       view.queryContext['projectId']!==projectId||
       !hasContentScopeCondition(view,'projectId',{Type:'GetInputParam',ParamName:'projectId'}))throw Error('CONTENT_VOLUME_PLAN_SCOPE')
-     await view.refresh()
+     const read=await view.requestRefresh({defer:false})
      assertCurrent()
      const row=view.rows[0]
-     if(view.loadingError||!hasCompleteSingleContentResult(view)||row?.['projectId']!==projectId||
+     if(read.refreshStatus!=='read'||view.loadingError||!hasCompleteSingleContentResult(view)||row?.['projectId']!==projectId||
       !identity(row['activeBaselineId']))throw Error('CONTENT_VOLUME_PLAN_SCOPE')
      const baselineId=row['activeBaselineId'],proof=view.captureReadRow(row,['projectId','activeBaselineId'])
      const resultProof=view.captureReadResult()

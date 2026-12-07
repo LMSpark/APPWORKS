@@ -99,6 +99,14 @@
         },
         "method.refreshBlocked.return": {
           "type": "boolean"
+        },
+        "method.refreshOperationBlocked.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.refreshOperationBlocked.return": {
+          "type": "boolean"
         }
       }
     }
@@ -275,6 +283,15 @@
             {
               "name": "refreshBlocked",
               "jsdoc": "是否存在阻止立即刷新的操作：在途修改、查询、未确认提交或未保存修改。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "refreshOperationBlocked",
+              "jsdoc": "草稿之外的操作守卫，同源显式回读也不得越过。",
               "parameters": [],
               "type": {
                 "type": "intrinsic",

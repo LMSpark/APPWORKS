@@ -55,4 +55,4 @@
 - **场景**：`vitest run` 显示全部用例通过，但进程退出码为 1，输出末尾有 `Unhandled Errors`。
 - **规则**：unhandled rejection 会让 vitest 判定失败。常见来源是父组件挂载时真实渲染了会发起网络请求的子组件（如挂载 `DevSystem` 时连带挂载 `BlueprintWorkspace`），请求失败后在 `catch` 里调用 mock 状态上不存在的方法。对测试不关心的子面板在 `stubs` 里写 `XxxPane: true`，不要只在 mock 里补一个空实现。
 - **违反后果**：`pnpm run test:run` 退出码非 0，CI 红，但用例列表全绿，容易误判为"测试没问题"。
-- **发现来源**：2026-10-05 修复 `tests/dev/dev-system-header-save.test.ts`
+- **发现来源**：2026-10-05 的修复记录。原测试文件可按历史版本 `4200c7f17:tests/dev/dev-system-header-save.test.ts` 查阅。

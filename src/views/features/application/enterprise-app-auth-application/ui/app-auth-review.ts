@@ -6,9 +6,8 @@
  */
 import {ref, shallowRef, toRaw} from 'vue'
 import {isDataRow, type DataRow, type DataView} from '@spark-appworks/spark-data'
-import {canWriteAppAuthStatus, captureAppAuthAuthentication, capturePendingAppAuthReceipt, commitAppAuthRecord, formatRequestedAt, readAppAuthRelation,
-  readAppAuthSession, verifyAppAuthOriginalReceipt, type ConfirmedAppAuthDecision,
-  type PendingAppAuthReceipt} from '../model/enterprise-app-auth-application-model'
+import {commitAppAuthRecord, formatRequestedAt, readAppAuthRelation, readAppAuthSession,
+  type ConfirmedAppAuthDecision} from '../model/enterprise-app-auth-application-model'
 
 /** Single-call bindings supplied by the native review entry after it resolves both formal views. */
 type ReviewOptions = {
@@ -54,6 +53,8 @@ export function createAppAuthReview({list, audit, isCurrent, onConfirmed}: Revie
   const canAudit = (row: unknown) => !pendingReceipt.value && isDataRow(row) && listAccess(toRaw(row))
   const listAccess = (row: DataRow) => list.fieldAccess(row, 'auth_status').write === 'allowed'
     && isPendingRequest(list, row, list.queryContext['entShortName'])
+  const canWriteDecision = (view: DataView, row: DataRow) => view.fieldAccess(row, 'auth_status').write === 'allowed'
+    && view.fieldAccess(row, 'operator').write === 'allowed'
   const owns = (record: ReviewRecord) => isCurrent() && active.value === record
 
   function originalComment(): string {
@@ -99,7 +100,7 @@ export function createAppAuthReview({list, audit, isCurrent, onConfirmed}: Revie
         || audit.nextPageAvailable === true || audit.getPkKey(auditRow) !== id || !isPendingRequest(audit, auditRow, publisher)) {
         throw new Error('未读取到当前待审范围内唯一可读的原申请记录')
       }
-      if (!canWriteAppAuthStatus(audit, auditRow)) throw new Error('无权审核该申请')
+      if (!canWriteDecision(audit, auditRow)) throw new Error('无权审核该申请')
       const auditDetails = readableDetails(audit, auditRow)
       const assertAudit = audit.captureReadRow(auditRow, [audit.primaryKey, ...reviewFields, ...auditDetails])
       if (targetFields.some(field => original[field] !== auditRow[field])
@@ -157,19 +158,13 @@ export function createAppAuthReview({list, audit, isCurrent, onConfirmed}: Revie
       const assertLocalReview = () => {
         record.assertList()
         read.assertCurrent()
-        if (!listAccess(record.listRow) || !isPendingRequest(audit, read.row, record.publisher) || !canWriteAppAuthStatus(audit, read.row)) {
+        if (!listAccess(record.listRow) || !isPendingRequest(audit, read.row, record.publisher) || !canWriteDecision(audit, read.row)) {
           throw new Error('无权审核该申请')
         }
       }
       assertLocalReview()
       const {entShortName, userId} = readAppAuthSession()
       if (entShortName !== record.publisher) throw Error('原审核来源范围已失效')
-      const assertDecisionOwner = () => {
-        const actor = readAppAuthSession()
-        if (!owns(record) || !authenticationIsCurrent() || actor.userId !== userId || actor.entShortName !== entShortName) {
-          throw Error('原审核会话或办理范围已失效')
-        }
-      }
       const draft = read.editComment ? audit.getEditingRow(record.id)?.['review_comment'] : undefined
       const comment = status === 'REJECTED' && typeof draft === 'string' ? draft.trim() : ''
       const nextComment = comment || read.originalComment
@@ -179,15 +174,15 @@ export function createAppAuthReview({list, audit, isCurrent, onConfirmed}: Revie
         source_ent: record.publisher, request_type: 'REQUEST', enterprise_id: record.target.targetEnterpriseId,
         ent_shortname: record.target.targetEntShortName, app_id: record.target.appId,
       }}}, ({view, row, status: currentStatus}) => {
-        if (currentStatus !== 'PENDING' || !canWriteAppAuthStatus(view, row)) throw Error('原申请已退出待审或当前人不能办理')
+        if (currentStatus !== 'PENDING' || !canWriteDecision(view, row)) throw Error('原申请已退出待审或当前人不能办理')
         if (details.length > 0) view.captureReadRow(row, details)()
         if (details.some(field => !Object.is(read.row[field], row[field]))) throw Error('申请内容已变化，请关闭窗口后重新审核')
         if (writesComment && view.fieldAccess(row, 'review_comment').write !== 'allowed') throw Error('无权修改审核意见')
       }).catch(cause => {throw Error(`原待审关系复核失败：${cause instanceof Error ? cause.message : String(cause)}`)})
       if (!owns(record)) return
-      assertDecisionOwner()
       assertLocalReview()
-      const assertAuditQuery = audit.captureReadResult()
+      const actor = readAppAuthSession()
+      if (actor.userId !== userId || actor.entShortName !== entShortName) throw Error('原审核会话已失效')
       if (read.editComment) {
         if (audit.fieldAccess(read.row, 'review_comment').write !== 'allowed') throw new Error('无权修改审核意见')
         if (!Object.is(audit.getEditingRow(record.id)?.['review_comment'], draft)) throw Error('审核意见已变化，请确认后重新提交')
@@ -195,17 +190,13 @@ export function createAppAuthReview({list, audit, isCurrent, onConfirmed}: Revie
       }
       audit.updateEditingValue(record.id, 'auth_status', status)
       audit.updateEditingValue(record.id, 'operator', userId)
-      submitted = {...record.target, entShortName, userId, relationId: record.id, authenticationIsCurrent,
-        decision: status === 'INITIALIZING' ? 'approve' : 'reject'}
-      const result = await commitAppAuthRecord(audit, record.id, () => {
-        assertDecisionOwner()
-        record.assertList()
-        assertAuditQuery()
-        if (!audit.currentRow || audit.getPkKey(audit.currentRow) !== record.id) throw Error('原审核行已变化')
-      })
-      if (!owns(record) || !authenticationIsCurrent()) return
+      const result = await commitAppAuthRecord(audit, record.id)
+      if (!owns(record)) return
       if (result.viewResults[0]?.savedCount !== 1) throw Error('审核未返回原行更新的确认回执')
-      complete(submitted)
+      reset()
+      onConfirmed({...record.target, entShortName, userId, relationId: record.id,
+        decision: status === 'INITIALIZING' ? 'approve' : 'reject'})
+      void list.refresh()
     } catch (cause) {
       if (owns(record)) {
         const pending = submitted && capturePendingAppAuthReceipt(audit, submitted.relationId, authenticationIsCurrent)
@@ -266,9 +257,8 @@ export function createAppAuthReview({list, audit, isCurrent, onConfirmed}: Revie
     void list.refresh()
   }
 
-  return {formatRequestedAt, originalComment, canAudit, open, close, decide, verifyOriginalReceipt, state: () => ({
+  return {formatRequestedAt, originalComment, canAudit, open, close, decide, state: () => ({
     recordId: active.value?.id, ready: ready.value, loading: loading.value, busy: busy.value,
     commentEditable: active.value?.read?.editComment === true, error: error.value, unconfirmed: audit.hasUnconfirmedSave,
-    verifyReceipt: pendingReceipt.value !== undefined,
   })}
 }

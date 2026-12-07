@@ -6,6 +6,7 @@ import {defineComponent, h} from 'vue'
 import {readFileSync} from 'node:fs'
 import {DataSet, bindDataSetCommandSubmit, bindDataSetReadonlyCommandQuery} from '@spark-appworks/spark-data'
 import { LowcodeApiError, PlatformAuthResource } from '@/platform-adapters/api'
+import { LOGIN_STARTUP_NOTICE } from '@/services/tenant/enterprise-session-startup'
 import {FieldSelect, FieldText, PAGE_SERVICE, RendererButton, RendererDrawer, Spark, registerAllRenderers, useSparkComponent, type PageServiceCapability} from '@spark-appworks/spark-component'
 import LoginView from '@/views/platform/LoginView.vue'
 
@@ -51,7 +52,7 @@ afterEach(() => {
   vi.clearAllMocks(); vi.unstubAllGlobals()
 })
 
-async function open() {
+async function open(startupNotice?: string) {
   const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: defineComponent({setup: () => () => h('div')})}]})
   const pageService: PageServiceCapability = {
     copyText: async () => {},
@@ -73,7 +74,9 @@ async function open() {
       return () => h(LoginView)
     },
   })
-  const wrapper = mount(Host, {attachTo: document.body, global: {plugins: [ElementPlus, Spark.createPlugin(), router]}})
+  const wrapper = mount(Host, {attachTo: document.body, global: {plugins: [ElementPlus, Spark.createPlugin(), router],
+    ...(startupNotice ? {provide:{[LOGIN_STARTUP_NOTICE]:() => startupNotice}} : {}),
+  }})
   wrappers.push(wrapper)
   const input = (placeholder: string, scope: ParentNode = document.body) => {
     const found = scope.querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`)
@@ -99,6 +102,12 @@ async function open() {
 }
 
 describe('LoginView on the public login scenario', () => {
+  it('shows the startup recovery notice alongside an available login form', async () => {
+    const {wrapper, input} = await open('此标签页的登录记录已损坏，请重新登录。')
+    expect(wrapper.text()).toContain('此标签页的登录记录已损坏，请重新登录。')
+    expect(input('密码', wrapper.element).disabled).toBe(false)
+    expect(state.login).not.toHaveBeenCalled()
+  })
 
   it('withholds the sent message and cooldown when the code command was withdrawn', async () => {
     sessionStorage.setItem('spark_login_tab', 'register')
@@ -128,7 +137,7 @@ describe('LoginView on the public login scenario', () => {
   })
 
 
-  it('signs in through the login command, remembers the enterprise, and enters the landing', async () => {
+  it('hands a confirmed login directly to the enterprise landing before any navigation refresh can close the login page', async () => {
     localStorage.setItem('spark_login_enterprise', 'lingma')
     const f = await open()
     expect(f.wrapper.findComponent(FieldSelect).props('optionDataViewKey')).toContain('EnterpriseCatalog')

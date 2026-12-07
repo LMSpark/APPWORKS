@@ -12,25 +12,26 @@ import {
 const files = [{fileName: 'rule.json', version: 1, text: '[]'},
   {fileName: 'script.js', version: 1, text: ''}, {fileName: 'style.css', version: 1, text: ''}] as const
 
-async function proof(sourceRevision: string, assertCurrent: () => void): Promise<RuntimePagePublicationResolution> {
+async function proof(sourceRevision: string, assertCurrent: () => void, scenarioIds: readonly string[] = ['SCENE']): Promise<RuntimePagePublicationResolution> {
   const fileProofs = await Promise.all(files.map(async ({fileName, version, text}) => {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
     const sha256 = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
     return {fileName, version, sha256}
   }))
   return {publicationRef: sourceRevision, assertCurrent,
-    manifest: {schemaVersion: 2, pageId: 'TOOL', sourceRevision, scenarioIds: ['SCENE'], files: fileProofs,
-      dataset: [{scenarioId: 'SCENE', fileName: 'SCENE.dataset.json', sha256: 'formal-proof', sourceRevision: 'plan'}]}}
+    manifest: {schemaVersion: 2, pageId: 'TOOL', sourceRevision, scenarioIds, files: fileProofs,
+      dataset: scenarioIds.map(scenarioId => ({scenarioId, fileName: `${scenarioId}.dataset.json`, sha256: 'formal-proof', sourceRevision: 'plan'}))}}
 }
 
-async function openTool(options: Pick<PageRuntimePoolOptions, 'resolvePagePublication' | 'resolvePageNavigationReceipt' | 'loadScenario'>) {
+async function openTool(options: Pick<PageRuntimePoolOptions, 'resolvePagePublication' | 'resolvePageNavigationReceipt' | 'loadScenario'>
+  & Partial<Pick<PageRuntimePoolOptions, 'readNavTree'>>, query = '') {
   const page = defineComponent({render: () => h('div')})
   const routeTool = {projectId: 'APP', pageId: 'TOOL'}
   const path = '/tool'
   const router = createRouter({history: createMemoryHistory(), routes: [{
     path, component: page, meta: {type: 'config-page', nodeId: 'NODE', tool: routeTool, blueprintScenarioId: 'SCENE'},
   }]})
-  await router.push(path)
+  await router.push(path + query)
   const pool = new PageRuntimePool({pageComponent: page, readPageFile: undefined,
     readPageFiles: async commands => commands.map(command => command.fileName === 'rule.json' ? '[]' : ''),
     readCurrentRoute: () => router.currentRoute.value,
@@ -45,6 +46,52 @@ async function openTool(options: Pick<PageRuntimePoolOptions, 'resolvePagePublic
   if (!runtime) throw Error('缺少配置页调用')
   return {pool, route, runtime}
 }
+
+it.each(['companion', 'static input'] as const)('retires the mounted publication when the registered %s changes', async mode => {
+  const staticQuery = (id: string) => `?scenarioInputs=${encodeURIComponent(JSON.stringify({SCENE: {id}}))}`
+  const priorQuery = mode === 'companion' ? '?additionalScenarioIds=EXTRA' : staticQuery('old')
+  const nextQuery = mode === 'companion' ? '?additionalScenarioIds=OTHER' : staticQuery('new')
+  const tree = (query: string, title = 'Tool') => ({projectId: 'APP', title: 'App', childPlacement: 'header' as const, items: [
+    {id: 'NODE', title, path: `/tool${query}`, blueprintScenarioId: 'SCENE', tool: {projectId: 'APP', pageId: 'TOOL'}},
+  ]})
+  let navigation = tree(priorQuery)
+  const publication = await proof('release-1', () => {}, mode === 'companion' ? ['SCENE', 'EXTRA'] : ['SCENE'])
+  const readProof = vi.fn<NonNullable<PageRuntimePoolOptions['resolvePageNavigationReceipt']>>()
+    .mockResolvedValue({state: 'READY', publication, files, assertCurrent() {}})
+  const {pool, route, runtime} = await openTool({readNavTree: () => navigation, resolvePageNavigationReceipt: readProof,
+    loadScenario: async ({scenarioId}) => SparkData.createDataSet({dataSetName: scenarioId, scenarioId, tables: {}}),
+  }, priorQuery)
+  try {
+    await runtime.load()
+    const original = runtime.getDataSet('SCENE')
+    const draft = runtime.getContent('draft')
+    draft.acceptRead('{}')
+    draft.setDraft('{"retained":true}')
+    navigation = tree(priorQuery, 'Renamed tool')
+    pool.acceptApplicationNavigation(navigation)
+    expect(pool.getPageRuntime(route)).toBe(runtime)
+
+    navigation = tree(nextQuery)
+    pool.acceptApplicationNavigation(navigation)
+    expect(pool.getPageRuntimeView(route)).toBeUndefined()
+    expect(() => original?.formalQueryGuard?.()).toThrow('蓝图工具绑定已改变')
+    expect(runtime.isDirty).toBe(true)
+    expect(pool.getPageRuntimeById(runtime.instanceId)).toBe(runtime)
+    expect(original?.destroyed).toBe(false)
+    expect(() => pool.closePageRuntime(runtime.instanceId)).toThrow('未保存')
+
+    navigation = tree(priorQuery)
+    pool.acceptApplicationNavigation(navigation)
+    expect(pool.getPageRuntime(route)).toBeUndefined()
+    expect(readProof).toHaveBeenCalledOnce()
+    draft.discardDraft()
+    pool.closePageRuntime(runtime.instanceId)
+    const reopened = pool.getPageRuntime(route)
+    expect(reopened?.instanceId).not.toBe(runtime.instanceId)
+    await reopened?.load()
+    expect(readProof).toHaveBeenCalledTimes(2)
+  } finally {pool.invalidatePageRuntimes()}
+})
 
 it.each(['navigation receipt', 'publication resolver'] as const)(
   'rejects and releases a scenario returned after its %s proof becomes stale',

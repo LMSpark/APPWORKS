@@ -25,16 +25,6 @@
           "queryConfig": {"pagination": "paged", "cacheType": "none",
             "fields": ["id", "ent_shortname", "app_id", "source_ent", "request_type", "auth_status", "requested_at", "review_comment", "init_error"]}
         },
-        "byActionId": {
-          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 2,
-          "scopeFilter": {"logic": "and", "filters": [
-            {"field": "request_type", "operator": "eq", "value": "REQUEST"},
-            {"field": "ent_shortname", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "entShortName"}},
-            {"field": "id", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "recordId"}}
-          ]},
-          "queryConfig": {"pagination": "paged", "cacheType": "none",
-            "fields": ["id", "ent_shortname", "app_id", "request_type", "auth_status", "operator"]}
-        },
         "bySubmittedId": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 2,
           "scopeFilter": {"logic": "and", "filters": [

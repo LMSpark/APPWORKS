@@ -1312,7 +1312,10 @@
         "method.rejectCascade.params": {
           "type": "object",
           "properties": {
-            "error": true
+            "error": true,
+            "invalidateResult": {
+              "type": "boolean"
+            }
           },
           "additionalProperties": false
         },
@@ -3044,7 +3047,7 @@
             },
             {
               "name": "createSourceVersion",
-              "jsdoc": "为已保存且同源视图均干净的资源创建快照并返回适配器回执；异步编辑、来源切换或释放均拒绝旧操作。",
+              "jsdoc": "为干净来源创建快照。可选派发校验只检查新写入，原回执回读仍由原来源验证。",
               "parameters": [
                 {
                   "name": "onAttempt",
@@ -3470,7 +3473,7 @@
                 "typeArguments": [
                   {
                     "type": "unknown",
-                    "name": "{\n        /** 原owner提供的直接子结果。 */\n        result: DataViewQueryResult;\n        /** 本次公开父行引用，null表示未选父行。 */\n        parentRow: DataRow | null;\n        /** 原父查询请求代次，同键刷新也必须重新捕获。 */\n        version: number;\n        /** 复核当前父行、查询代次、结果与执行域仍然一致。 */\n        assertCurrent: () => void;\n    }"
+                    "name": "{\n        /** 原owner提供的直接子结果。 */\n        result: DataViewQueryResult;\n        /** 本次公开父行引用，null表示未选父行。 */\n        parentRow: DataRow | null;\n        /** 原父查询请求代次，同键刷新也必须重新捕获。 */\n        version: number;\n        /** 复核父行选择过程、查询代次、结果与执行域仍然一致。 */\n        assertCurrent: () => void;\n    }"
                   }
                 ]
               }
@@ -4221,7 +4224,7 @@
             },
             {
               "name": "refresh",
-              "jsdoc": "拒绝覆盖未保存变更或未确认提交的原查询；通过检查后置 Idle 并按当前视图输入重新查询。\n使用当前queryConfig，不在调用点维护另一份查询模式。",
+              "jsdoc": "沿当前视图配置重新查询，保护现有草稿和未确认提交。",
               "parameters": [],
               "type": {
                 "type": "reference",
@@ -4236,7 +4239,7 @@
             },
             {
               "name": "requestRefresh",
-              "jsdoc": "请求沿当前视图的原查询链刷新；有未保存修改、未确认提交或在途操作时合并延期，处理结束后自动执行一次。\n延期请求在配置、输入、模型身份变化或销毁后取消；不取消用户编辑、不重放写入，查询失败不自动重试。\n显式证据读取可传 defer=false。受阻时立即失败，保留已有延期请求，不登记本次请求。\n@returns 本次刷新已读、延期、失败或失效。延期登记返回 success=true，后续异步失败由 requestState 和 loadingError 报告。",
+              "jsdoc": "请求沿原链刷新；受阻时合并延期，输入或身份失效时清除。defer=false 只核验原查询，受阻时不登记或重试。\n@returns 本次刷新已读、延期、失败或失效。延期登记返回 success=true，后续异步失败由 requestState 和 loadingError 报告。",
               "parameterStyle": "named",
               "parameters": [
                 {
@@ -4270,7 +4273,7 @@
             },
             {
               "name": "assertResultReplacementAllowed",
-              "jsdoc": "核对本视图是否可替换查询结果；组合操作应在释放当前展示或读取其他来源前调用。\n编辑覆盖、待提交变更和未确认提交均以本DataView为准；本方法不查询、不取消、不保存。",
+              "jsdoc": "核对本视图的编辑覆盖、待提交变更和未确认提交，供替换结果前调用。",
               "parameters": [],
               "type": {
                 "type": "intrinsic",
@@ -4279,13 +4282,23 @@
             },
             {
               "name": "rejectCascade",
-              "jsdoc": "级联输入失败使在途结果失效；未保存编辑或未确认提交仍保留原查询上下文供显式处理。",
+              "jsdoc": "级联输入失败结束原派发。已知父来源失效时保留草稿和原回执，但停用原结果权限。",
               "parameters": [
                 {
                   "name": "error",
                   "type": {
                     "type": "intrinsic",
                     "name": "unknown"
+                  }
+                },
+                {
+                  "name": "invalidateResult",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  },
+                  "flags": {
+                    "isOptional": true
                   }
                 }
               ],
@@ -4317,7 +4330,7 @@
             },
             {
               "name": "updateFromServer",
-              "jsdoc": "将服务端响应同步到本地字段（rows / total / page / pageSize）——splice 保持数组引用稳定。\n@param data 服务端返回的行数组或行数据响应载荷。",
+              "jsdoc": "将服务端响应同步到本地字段（rows / total / page / pageSize）。",
               "parameters": [
                 {
                   "name": "data",
@@ -5848,7 +5861,7 @@
             },
             {
               "name": "applyViewConfig",
-              "jsdoc": "将 ViewMetadata 配置字段应用到当前视图实例（不创建新实例，不处理 rows）。\n未传入的分页成员保持当前值；新实例的初始分页由原生字段默认值提供。\n@param vc 要应用的视图配置片段。",
+              "jsdoc": "将 ViewMetadata 配置字段应用到当前视图实例（不创建新实例，不处理 rows）。\n@param vc 视图配置片段。未传入的分页成员保持当前值。",
               "parameters": [
                 {
                   "name": "vc",
@@ -5924,7 +5937,7 @@
             },
             {
               "name": "setTreeConfig",
-              "jsdoc": "set Tree Config 配置。",
+              "jsdoc": "设置树字段和本地显示配置。",
               "parameters": [
                 {
                   "name": "treeConfig",

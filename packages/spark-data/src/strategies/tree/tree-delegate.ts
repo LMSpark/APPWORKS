@@ -59,9 +59,10 @@ export class TreeDelegate {
       return
     }
 
+    const nodes = this.collectTreeSeedRowsFromRows()
     const treeManager = this.ensureTreeManager()
     treeManager.clear()
-    treeManager.addNodesToCache(this.collectTreeSeedRowsFromRows())
+    treeManager.addNodesToCache(nodes)
   }
 
   replaceTreeConfig(treeConfig: TreeConfig): void {

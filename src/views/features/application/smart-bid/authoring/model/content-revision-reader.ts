@@ -58,8 +58,11 @@ export async function readContentRevisions(host:ContentRevisionReadHost,input:Co
  const project=runtime.resolveView(projectDataViewKey)
  if(!project||project.dataTable?.modelBinding?.modelName!=='ContentProject'||project.queryContext['projectId']!==projectId
   ||!hasContentScopeCondition(project,'projectId',{Type:'GetInputParam',ParamName:'projectId'}))throw Error('CONTENT_REVISION_PROJECT_REQUIRED')
- await project.refresh();assertHost()
- if(runtime.resolveView(projectDataViewKey)!==project)throw Error('CONTENT_REVISION_STALE')
+ project.assertResultReplacementAllowed()
+ const projectRead=await project.requestRefresh({defer:false})
+ assertHost()
+ if(runtime.resolveView(projectDataViewKey)!==project||projectRead.refreshStatus==='invalidated')throw Error('CONTENT_REVISION_STALE')
+ if(projectRead.refreshStatus!=='read')throw Error('CONTENT_REVISION_HEAD_CHANGED')
  const matchesHead=()=>{
   const row=project.rows[0]
   return !project.loadingError&&!project.hasEditingChanges()&&project.queryContext['projectId']===projectId
@@ -93,17 +96,22 @@ export async function readContentRevisions(host:ContentRevisionReadHost,input:Co
    throw Error('CONTENT_REVISION_STALE')
  }
  assertScope()
- await Promise.all(entries.map(item=>item.view.refresh()));assertScope()
  const assertRows=()=>{if(entries.some(item=>!available(item.view,{projectId,id:item.id,status:item.status})))throw Error('CONTENT_REVISION_UNAVAILABLE')}
- assertRows()
- const proofs=entries.map(item=>{
+ const proofs=await Promise.all(entries.map(async item=>{
+  item.view.assertResultReplacementAllowed()
+  const read=await item.view.requestRefresh({defer:false})
+  assertScope()
+  if(read.refreshStatus==='invalidated')throw Error('CONTENT_REVISION_STALE')
   const row=item.view.rows[0]
-  if(!row)throw Error('CONTENT_REVISION_UNAVAILABLE')
+  if(read.refreshStatus!=='read'||!row||!available(item.view,{projectId,id:item.id,status:item.status}))
+   throw Error('CONTENT_REVISION_UNAVAILABLE')
   return {result:item.view.captureReadResult(),row:item.view.captureReadRow(row,['id','projectId','status','snapshotHash'])}
- })
- return Object.freeze({candidateDataViewKey,headDataViewKey,assertCurrent:()=>{
+ }))
+ const assertCurrent=()=>{
   assertScope();proofs.forEach(proof=>{proof.result();proof.row()});assertRows()
- }})
+ }
+ assertCurrent()
+ return Object.freeze({candidateDataViewKey,headDataViewKey,assertCurrent})
 }
 
 /** 基准由原候选固定，首候选只有当前项目仍空头时才可保留空基准。 */
@@ -144,9 +152,13 @@ export async function readAdoptedContentRevision(host:ContentRevisionReadHost,se
   if(runtime.resolveView(dataViewKey)!==view||!valid(view,parameter,'ADOPTED')||
    view.queryContext['projectId']!==projectId||view.queryContext[parameter]!==revisionId)throw Error('CONTENT_REVISION_STALE')
  }
- assertScope();await view.refresh();assertScope()
+ assertScope()
+ view.assertResultReplacementAllowed()
+ const read=await view.requestRefresh({defer:false})
+ assertScope()
+ if(read.refreshStatus==='invalidated')throw Error('CONTENT_REVISION_STALE')
  const target={projectId,id:revisionId,status:'ADOPTED'},row=view.rows[0]
- if(!row||!available(view,target))throw Error('CONTENT_REVISION_UNAVAILABLE')
+ if(read.refreshStatus!=='read'||!row||!available(view,target))throw Error('CONTENT_REVISION_UNAVAILABLE')
  const assertResult=view.captureReadResult(),assertRow=view.captureReadRow(row,['id','projectId','status','snapshotHash'])
  return Object.freeze({dataViewKey,assertCurrent:()=>{
   assertScope();assertResult();assertRow()

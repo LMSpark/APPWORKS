@@ -4,7 +4,7 @@
  * 边界：只读取当前会话的企业简称与用户ID作为查询参数和操作人，不判断身份放行；提交只经所属DataSet按记录ID保存。
  */
 import type {PageServiceCapability} from '@spark-appworks/spark-component'
-import type {DataRow, DataSetSaveChangesResult, DataSetSaveChangesViewResult, DataView} from '@spark-appworks/spark-data'
+import type {DataSetSaveChangesResult, DataView} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {saveAuthorizationRelation} from '@/platform-adapters/resources/system/application-authorization/authorization-relation-save'
 
@@ -19,8 +19,6 @@ export type ConfirmedAppAuthSubmission = Readonly<{
   appId: string
   entShortName: string
   userId: string
-  /** 原提交的登录归属证明，仅由当前前端实例用于结果回读及进入应用。 */
-  authenticationIsCurrent: () => boolean
   relationId?: string | number
 }>
 
@@ -160,15 +158,13 @@ export async function confirmAppAuth(
 }
 
 /**
- * 只提交原记录。正式模型在实际派发前复核本次目标，新检查不参与原未知回执核验。
+ * 只提交本条记录。明确未应用时由原批次核对草稿再清理；未知结果留待核验。
  */
-export async function commitAppAuthRecord(
-  view: DataView, id: string | number, assertCurrent: () => void,
-): Promise<DataSetSaveChangesResult> {
-  if (!view.dataSet || view.dataTable?.modelBinding?.modelName !== 'enterprise_app_auth') throw Error('授权视图未接入正式模型')
+export async function commitAppAuthRecord(view: DataView, id: string | number): Promise<DataSetSaveChangesResult> {
+  if (!view.dataSet) throw new Error('授权视图未接入数据空间')
   if (view.dirtyTracking.isPendingDelete(id)) throw new Error('授权记录保存不允许删除')
   try {
-    return await saveAuthorizationRelation(view, id, assertCurrent)
+    return await view.dataSet.saveRecord(view, id, {discardNotApplied: true})
   } catch (cause) {
     const unknown = view.hasUnconfirmedSaveFor([id])
     const reason = cause instanceof Error ? cause.message : String(cause)

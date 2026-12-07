@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, hasDetachedCreateDrafts} from '@spark-appworks/spark-data'
 import {HttpClientBase, isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import type {DataSpaceDesignApi} from '../../../../src/platform-adapters/api/platform/data-space/design/data-space-design-api'
@@ -24,6 +24,9 @@ class InputHttp extends HttpClientBase {
   childAdd = false
   lateRows: ReadonlyArray<Readonly<Record<string, unknown>>> | undefined
   saveError: Error | undefined
+  saveGate?: Promise<void>
+  saveStarted?: () => void
+  renameAddition = false
   protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
     if (config.url === '/api/DataOperation/GetData') {
       this.queries.push(config)
@@ -35,13 +38,17 @@ class InputHttp extends HttpClientBase {
     }
     if (config.url !== '/api/DataOperation/BatchTableOperateRequestByCRUD') throw new Error('Unexpected endpoint')
     this.saves.push(config)
+    this.saveStarted?.()
+    await this.saveGate
     if (this.saveError) throw this.saveError
     const command = Array.isArray(config.data) ? config.data[0] : undefined
     const crud = isRecord(command) ? command['CrudModel'] : undefined
     const rows = isRecord(crud) ? crud['Added'] : undefined
-    if (!Array.isArray(rows)) throw new Error('Missing native added batch')
+    const changed = isRecord(crud) ? crud['Changed'] : undefined
+    if (!Array.isArray(rows) || !Array.isArray(changed)) throw new Error('Missing native batch')
+    const accepted = this.renameAddition ? rows.map(row => ({...row, rowid: 'DIFFERENT'})) : rows
     return {status: 200, statusText: 'OK', headers: {}, data: {Code: 200,
-      Result: {maplistadd: [{PhysicalOrders: rows}]}}}
+      Result: {maplistadd: [{PhysicalOrders: accepted}], maplistedit: [{PhysicalOrders: changed}]}}}
   }
 }
 
@@ -64,6 +71,74 @@ function fixture(newRowFields?: readonly string[], child = false) {
 }
 
 describe('formal new-row inputs separate from query output', () => {
+  it.each([
+    {identity: 'generated', outcome: 'confirmed'}, {identity: 'explicit', outcome: 'confirmed'},
+    {identity: 'generated', outcome: 'confirmed', treeMode: 'child'},
+    {identity: 'explicit', outcome: 'confirmed', treeMode: 'parent'},
+    {identity: 'generated', outcome: 'parent permission lost'}, {identity: 'explicit', outcome: 'key changed by receipt'},
+  ] as const)('reviews a $identity child through readback and a sibling save ($outcome $treeMode)', async options => {
+    const {identity, outcome} = options
+    const treeMode = 'treeMode' in options ? options.treeMode : undefined
+    const {ds, view, http} = fixture(['caption'], true)
+    let deliver = (): void => {}
+    try {
+      if (treeMode) view.queryConfig = {...view.queryConfig, tree: {keyField: 'id', parentField: 'parentId', nodeId: 'ROOT', mode: treeMode}}
+      await view.refresh()
+      const input = view.queryContext, root = await view.addRow({caption: 'first'})
+      if ('success' in root) throw Error('Expected staged root')
+      const rootId = view.getPkKey(root)
+      if (rootId === undefined) throw Error('Expected root key')
+      http.saveGate = new Promise<void>(resolve => {deliver = resolve})
+      const started = new Promise<void>(resolve => {http.saveStarted = resolve})
+      const writing = Promise.allSettled([ds.saveChanges({views: [{tableName: view.tableName, viewId: view.viewId, ids: [rootId]}]})])
+      let childId: string | number | undefined
+      try {
+        await Promise.race([started, writing.then(() => {throw Error('Expected the root save to reach its owner')})])
+        await view.editRowById(rootId, {caption: 'after'})
+        const child = await view.addChildRow({parentRow: view.rows[0]!, parentField: 'id', childForeignKey: 'parentId', data: {caption: 'child'},
+          ...(identity === 'explicit' ? {identity: {field: 'id', value: 'CHILD'}} : {})})
+        if ('success' in child) throw Error('Expected staged child')
+        childId = view.getPkKey(child)
+        view.queryContext = {...input, laterSelection: true}
+        view.queryContext = input
+      } finally {deliver(); await writing}
+      if (childId === undefined) throw Error('Expected child key')
+      expect(hasDetachedCreateDrafts(view)).toBe(true)
+      http.allowAdd = false
+      http.lateRows = [
+        {id: 'A', caption: 'before', parentId: 'ROOT', lingma_sys_key: 'FRESH-PARENT',
+          lingma_sys_params: {e: ['caption', 'parentId'], c: outcome !== 'parent permission lost'}},
+        {id: rootId, caption: 'first', parentId: '', lingma_sys_key: 'FRESH-ROOT', lingma_sys_params: {e: ['caption']}},
+      ]
+      const result = await view.requestRefresh({defer: false})
+      if (outcome === 'parent permission lost') {
+        expect(result).toMatchObject({success: false, refreshStatus: 'failed'})
+        expect(view.dirtyTracking.isPendingCreate(childId)).toBe(true)
+        expect(hasDetachedCreateDrafts(view)).toBe(true)
+        expect(http.saves).toHaveLength(1)
+        return
+      }
+      expect(result).toMatchObject({success: true, refreshStatus: 'read'})
+      if (treeMode) expect(http.queries.at(-1)?.data).toMatchObject({nodeid: 'ROOT', type: treeMode, keyField: 'rowid', parentField: 'parent_id'})
+      expect(view.getEditingPatch(rootId)).toEqual({caption: 'after'})
+      expect(view.newRowFieldAccess('caption').write).toBe('denied')
+      expect(view.fieldAccess(view.rows.find(row => view.getPkKey(row) === childId)!, 'caption').write).toBe('allowed')
+      expect(http.saves).toHaveLength(1)
+      expect((await ds.saveChanges({views: [{tableName: view.tableName, viewId: view.viewId, ids: [rootId]}]})).success).toBe(true)
+      expect(view.dirtyTracking.isPendingCreate(childId)).toBe(true)
+      if (outcome === 'key changed by receipt') {
+        http.renameAddition = true
+        await expect(ds.saveChanges({views: [view]})).rejects.toThrow('SPARK_SAVE_RECEIPT_EXPLICIT_IDENTITY')
+        expect(view.hasUnconfirmedSaveFor([childId])).toBe(true)
+        expect(view.dirtyTracking.isPendingCreate(childId)).toBe(true)
+      } else expect((await ds.saveChanges({views: [view]})).success).toBe(true)
+      expect(http.saves).toHaveLength(3)
+      expect(http.saves[2]?.data).toEqual([{TableName: 'Orders', CrudModel: {
+        Added: [{rowid: childId, title: 'child', parent_id: 'A', lingma_sys_key: 'FRESH-PARENT'}], Changed: [], Deleted: [],
+      }}])
+    } finally {deliver(); ds.destroy()}
+  })
+
   it.each(['generated', 'explicit'] as const)('keeps the original parent child-add contract with %s identity when root creation is disabled and its input range omits the foreign key', async identity => {
     const {ds, view, http} = fixture(['caption'], true)
     try {

@@ -1,8 +1,8 @@
-状态：research（研读记录；不是已批准计划，是否现行以当前源码为准）
+状态：完成（研读结论已由后续拆分、现行文件大小门禁和度量验证；父计划已按 notes 生命周期清理）
 
 # spark-data 超长文件拆分研读
 
-父任务：`notes/plan-repo-architecture-consolidation.md` 迭代 6 延后项。基线：`tools/file-size-baseline.json`。
+父任务来源为已完成并清理的仓库架构收敛计划迭代 6 延后项。基线：`tools/file-size-baseline.json`。
 
 ## 已证事实（来自当前源码行号，2026-12-03）
 

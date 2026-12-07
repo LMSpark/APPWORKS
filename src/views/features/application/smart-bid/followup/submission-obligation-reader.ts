@@ -4,7 +4,7 @@
 import {buildDataViewKey,type ViewMetadata} from '@spark-appworks/spark-data'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../authoring/model/content-revision-reader'
-import {originalRegistrationView} from '../authority/original-registration-view'
+import {assertRegistrationViewRefreshable,originalRegistrationView} from '../authority/original-registration-view'
 
 const model='SubmissionObligation',viewName='originalBaselineObligations'
 const keys=['projectId','baselineId'] as const
@@ -28,13 +28,15 @@ export async function readBaselineSubmissionObligations(host:ContentRevisionRead
   (view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&
   keys.every(field=>hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName:field}))
  if(!view||!valid()||view.hasEditingChanges())throw Error(error)
+ assertRegistrationViewRefreshable(view,error)
  view.queryContext={...view.queryContext,...scope}
  const assertScope=()=>{
   host.assertCurrent()
   if(runtime.resolveView(key)!==view||!valid()||view.loadingError||view.hasEditingChanges()||
    keys.some(field=>view.queryContext[field]!==scope[field]))throw Error(error)
  }
- await view.refresh()
+ const read=await view.requestRefresh({defer:false})
+ if(read.refreshStatus!=='read')throw Error(error)
  assertScope()
  if(view.countReported!==true||view.nextPageAvailable===true||view.total!==view.rows.length)
   throw Error('BID_SUBMISSION_OBLIGATION_INCOMPLETE')

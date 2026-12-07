@@ -181,6 +181,14 @@ export class ScenarioDefinitionResource {
       if (!resource) {resource = new ScenarioDefinitionResource({...options, targetScenarioId: target}); resources.set(target, resource)}
       return resource
     }
+    const runSave = async (command: SaveCommand, verifyOnly = false): Promise<Receipt[]> => {
+      const owners = command.changes.map(change => contexts.get(change.context))
+      const resource = owners[0]
+      if (!resource || owners.some(owner => owner !== resource)) throw new Error('SCENARIO_DEFINITION_TARGET: 不同目标空间的定义须分别提交')
+      const receipts = verifyOnly ? await resource.verifyPendingSave(command) : await resource.save(command)
+      for (const receipt of receipts) contexts.set(receipt.context, resource)
+      return receipts
+    }
     return {
       hasUnconfirmedSave: context => contexts.get(context)?.hasUnconfirmedSave(context) === true,
       source: {
@@ -203,14 +211,8 @@ export class ScenarioDefinitionResource {
         contexts.set(result, resource)
         return result
       },
-      save: async command => {
-        const owners = command.changes.map(change => contexts.get(change.context))
-        const resource = owners[0]
-        if (!resource || owners.some(owner => owner !== resource)) throw new Error('SCENARIO_DEFINITION_TARGET: 不同目标空间的定义须分别提交')
-        const receipts = await resource.save(command)
-        for (const receipt of receipts) contexts.set(receipt.context, resource)
-        return receipts
-      },
+      save: runSave,
+      verifyPendingSave: command => runSave(command, true),
     }
   }
 
@@ -357,14 +359,23 @@ export class ScenarioDefinitionResource {
   }
 
   /** 仅接收DataView私有查询上下文和已捕获变更；文件IO不暴露为业务保存入口。 */
-  async save(command: SaveCommand): Promise<Receipt[]> {
+  save(command: SaveCommand): Promise<Receipt[]> {
+    return this.runSave(command)
+  }
+
+  /** 只读取原场景文件以核验原批次，缺少原捕获时拒绝。 */
+  verifyPendingSave(command: SaveCommand): Promise<Receipt[]> {
+    return this.runSave(command, true)
+  }
+
+  private async runSave(command: SaveCommand, verifyOnly = false): Promise<Receipt[]> {
     this.options.assertCurrent()
     if (this.#saving) throw new Error('SCENARIO_DEFINITION_PENDING: 定义正在提交')
     this.#saving = true
-    try {return await this.saveCaptured(command)} finally {this.#saving = false}
+    try {return await this.saveCaptured(command, verifyOnly)} finally {this.#saving = false}
   }
 
-  private async saveCaptured(command: SaveCommand): Promise<Receipt[]> {
+  private async saveCaptured(command: SaveCommand, verifyOnly: boolean): Promise<Receipt[]> {
     const assertCurrent = () => {
       this.options.assertCurrent()
       for (const change of command.changes) {
@@ -378,19 +389,24 @@ export class ScenarioDefinitionResource {
     const signature = JSON.stringify(command.changes.map(change => ({identity: change.identity, changes:
       Object.entries(change.changes).map(([operation, rows]) => [operation, rows.map(row => Object.entries(row)
         .map(([field, value]) => [field, value === undefined ? [] : [value]]))])})))
-    if (this.#pending) {
-      const contexts=[...this.#pending.contexts]
-      if (signature !== this.#pending.command || command.changes.length!==contexts.length
+    const pending = this.#pending
+    if (pending) {
+      const contexts=[...pending.contexts]
+      if (signature !== pending.command || command.changes.length!==contexts.length
         || command.changes.some((change,index)=>change.context!==contexts[index])) {
         throw new Error('SCENARIO_DEFINITION_PENDING: 先核验原提交，保持原查询上下文及顺序，不能夹带另一批修改')
       }
-      for (const change of command.changes) change.context.assertIdentity(change.identity)
-      const pending = this.#pending
-      await this.options.workspace.verifyScenarioViews({scenarioId: this.options.targetScenarioId, assertCurrent})
-      assertCurrent()
+      const assertPending = () => {
+        command.assertDispatchCurrent?.()
+        assertCurrent()
+        if (this.#pending !== pending) throw new Error('SCENARIO_DEFINITION_PENDING: 原场景文件提交已失效')
+      }
+      await this.options.workspace.verifyScenarioViews({scenarioId: this.options.targetScenarioId, assertCurrent: assertPending})
+      assertPending()
       this.#pending = undefined
       return pending.receipts
     }
+    if (verifyOnly) throw new Error('SCENARIO_DEFINITION_PENDING: 原场景文件提交已失效')
     let file = this.options.workspace.getScenarioViews(this.options.targetScenarioId)
     if (file && (file.saveStatus !== 'idle' || file.isDirty && !(this.ownsCreatedFile(file) && !file.isPersisted))) throw new Error('SCENARIO_DEFINITION_FILE_STATE: 文件仍有另一项未提交操作')
     const previous = file?.isPersisted ? file.value : new ScenarioViewConfig(this.options.targetScenarioId, JSON.stringify({scenarioId: this.options.targetScenarioId, schemaVersion: 2, tables: {}}))

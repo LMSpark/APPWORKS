@@ -4,12 +4,14 @@
  * 边界：不跨视图派发（见 QuerySaveDispatchDelegate）；不拥有 DataView 的查询 owner、结果与新增身份登记，只经 QuerySaveHost 读写。
  */
 
-import type { DataViewSaveIntent, DataViewQuerySaveCapture, DataViewQuerySaveValidationInput } from '../../data-view/data-view-query-save-types'
+import { captureDataViewReadbackScope } from '../../data-view/data-view'
+import type { DataViewQuerySaveCapture, DataViewQuerySaveValidationInput, DataViewSaveIntent } from '../../data-view/data-view-query-save-types'
 import { QuerySaveCaptureDelegate } from './query-save-capture-delegate'
 import type { QuerySaveHost } from './query-save-host'
 import { QuerySaveReceiptDelegate } from './query-save-receipt-delegate'
 import { QuerySaveState } from './query-save-state'
 import { QuerySaveValidationDelegate } from './query-save-validation-delegate'
+import { discardDetachedCreateDrafts } from './detached-create-drafts'
 
 /** 单视图查询保存协调委托。 */
 export class QuerySaveDelegate {
@@ -44,12 +46,15 @@ export class QuerySaveDelegate {
   /** 视图销毁：丢弃未确认状态；引用预检版本保持单调。 */
   clearUnconfirmedSave(): void {
     this.state.clearUnconfirmed()
+    discardDetachedCreateDrafts(this.host.getView())
   }
 
-  /** 原来源待核验，或已返回回执未接纳且无核验入口；保留原捕获，不代表来源必然支持恢复。 */
+  /** 原视图失效后保留原捕获。有效视图仍可沿来源正式接纳协议完成核验。 */
   hasUnconfirmedSave(): boolean {
     const capture = this.state.unconfirmed
-    return capture !== undefined && (this.state.unverifiable || this.querySavePendingState(capture) !== false)
+    return capture !== undefined && (this.state.unverifiable
+      || (this.host.isResultStale() && capture.executor.verifyPendingSave !== undefined)
+      || this.querySavePendingState(capture) !== false)
   }
 
   querySavePendingState(capture: DataViewQuerySaveCapture): boolean | undefined {
@@ -58,6 +63,35 @@ export class QuerySaveDelegate {
       this.host.logError('DATA_VIEW_SAVE_PENDING: 原来源待核验状态无法读取')
       return undefined
     }
+  }
+
+  /** 原视图允许显式只读续核时，捕获本次输入代次并持续核对原 owner、结果和批次。 */
+  capturePendingVerification(capture: DataViewQuerySaveCapture): () => void {
+    const {host} = this, originalInput = capture.originalDraft.refreshIdentity
+    const view = host.getView(), table = host.getDataTable(), dataSet = host.getDataSet()
+    const sameInput = view[captureDataViewReadbackScope]()
+    const assertCurrent = (): void => {
+      if (!originalInput || !sameInput() || host.getRefreshIdentity() !== originalInput
+        || host.isDestroyed() || host.isRefreshingSavedRowPermissions()
+        || !table || host.getDataTable() !== table || table.getView(view.viewId) !== view || host.getDataSet() !== dataSet
+        || host.getQueryExecutor() !== capture.executor || host.getQueryResult() !== capture.context
+        || this.state.unconfirmed !== capture || this.querySavePendingState(capture) !== true) {
+        throw new Error('DATA_VIEW_SAVE_RECOVERY: 原查询执行域或原待核验批次已失效')
+      }
+      if (host.currentQueryResult() !== capture.context) throw new Error('DATA_VIEW_SAVE_RECOVERY: 原查询结果已被替换')
+    }
+    assertCurrent()
+    return assertCurrent
+  }
+
+  /** 来源回执仍归原 owner 和原查询，结果过期只限制视图接纳。 */
+  receiptProjectionIsDetached(capture: DataViewQuerySaveCapture): boolean {
+    if (this.host.isDestroyed() || this.host.getQueryResult() !== capture.context || this.host.getQueryExecutor() !== capture.executor) {
+      throw Error('DATA_VIEW_SAVE_OWNER: 保存期间查询身份已变化')
+    }
+    if (this.host.isResultStale()) return true
+    this.host.assertResultWritable()
+    return false
   }
 
   /**

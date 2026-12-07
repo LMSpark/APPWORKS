@@ -83,6 +83,31 @@
         "method.querySavePendingState.return": {
           "type": "boolean"
         },
+        "method.capturePendingVerification.params": {
+          "type": "object",
+          "properties": {
+            "capture": {
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveCapture"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.capturePendingVerification.return": {
+          "type": "object",
+          "title": "() => void"
+        },
+        "method.receiptProjectionIsDetached.params": {
+          "type": "object",
+          "properties": {
+            "capture": {
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveCapture"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.receiptProjectionIsDetached.return": {
+          "type": "boolean"
+        },
         "method.hasUnconfirmedSaveFor.params": {
           "type": "object",
           "properties": {
@@ -283,7 +308,7 @@
             },
             {
               "name": "hasUnconfirmedSave",
-              "jsdoc": "原来源待核验，或已返回回执未接纳且无核验入口；保留原捕获，不代表来源必然支持恢复。",
+              "jsdoc": "原视图失效后保留原捕获。有效视图仍可沿来源正式接纳协议完成核验。",
               "parameters": [],
               "type": {
                 "type": "intrinsic",
@@ -308,6 +333,52 @@
                   "type": "intrinsic",
                   "name": "boolean"
                 }
+              }
+            },
+            {
+              "name": "capturePendingVerification",
+              "jsdoc": "原视图允许显式只读续核时，捕获本次输入代次并持续核对原 owner、结果和批次。",
+              "parameters": [
+                {
+                  "name": "capture",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQuerySaveCapture",
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reflection",
+                "declaration": {
+                  "signatures": [
+                    {
+                      "parameters": [],
+                      "type": {
+                        "type": "intrinsic",
+                        "name": "void"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "receiptProjectionIsDetached",
+              "jsdoc": "来源回执仍归原 owner 和原查询，结果过期只限制视图接纳。",
+              "parameters": [
+                {
+                  "name": "capture",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQuerySaveCapture",
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
               }
             },
             {

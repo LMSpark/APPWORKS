@@ -404,6 +404,22 @@
         "method.queryNewRowColumn.return": {
           "$ref": "../../types/column-and-table.ts.json#/$defs/DataColumn"
         },
+        "method.newRowFieldAccessAfterReadback.params": {
+          "type": "object",
+          "properties": {
+            "context": {
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
+            },
+            "field": {
+              "type": "string"
+            },
+            "parentKey": true
+          },
+          "additionalProperties": false
+        },
+        "method.newRowFieldAccessAfterReadback.return": {
+          "$ref": "../../data-view/data-view-field-access.ts.json#/$defs/DataViewFieldAccess"
+        },
         "method.computedInputIsVisible.params": {
           "type": "object",
           "properties": {
@@ -1055,6 +1071,42 @@
                   "name": "DataColumn",
                   "sourcePath": "packages/spark-data/src/types.ts"
                 }
+              }
+            },
+            {
+              "name": "newRowFieldAccessAfterReadback",
+              "jsdoc": "仅供已核对原身份的同步摄取，按尚未公布的正式结果校验新增草稿。",
+              "parameters": [
+                {
+                  "name": "context",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQueryResult",
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
+                  }
+                },
+                {
+                  "name": "field",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                },
+                {
+                  "name": "parentKey",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "unknown"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "DataViewFieldAccess",
+                "sourcePath": "packages/spark-data/src/data-view/data-view-field-access.ts"
               }
             },
             {

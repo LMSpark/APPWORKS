@@ -39,7 +39,7 @@ vi.mock('@/platform-adapters/page-delivery/file-transport', () => ({
 vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({ scenarioViews: { readText: mocks.readText } }),
 }))
-vi.mock('@/platform-adapters/application-access/blueprint-navigation-authorization', () => ({
+vi.mock('@/platform-adapters/application-access/lowcode-navigation', () => ({
   verifyLowcodeNativeApplicationPlan: mocks.verifyNativeApplicationPlan,
 }))
 vi.mock('@/platform-adapters/lowcode-http', async () => {
@@ -208,7 +208,7 @@ describe('loadLowcodeRuntimeScenario', () => {
       if (checkpoint === 'restored navigation') {
         pool.acceptApplicationNavigation({projectId:'APP', title:'App', childPlacement:'header', items:[]})
         allowed = true
-      } else expect(() => pool.getPageRuntime(route)).toThrow('PAGE_RUNTIME_STALE')
+      } else expect(pool.getPageRuntime(route)).toBeUndefined()
       releaseResponse()
       const result = await pending
       if (checkpoint === 'append validation') {
@@ -221,7 +221,7 @@ describe('loadLowcodeRuntimeScenario', () => {
       expect(view.loadingError?.message).toContain('PAGE_RUNTIME_STALE')
       expect(view.destroyed).toBe(false)
       allowed = true
-      expect(() => pool.getPageRuntime(route)).toThrow('PAGE_RUNTIME_STALE')
+      expect(pool.getPageRuntime(route)).toBeUndefined()
       await view.refresh()
       expect(mocks.request).toHaveBeenCalledTimes(dispatched)
     } finally {

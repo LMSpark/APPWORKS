@@ -63,6 +63,7 @@ import { EditingRowsDelegate } from '../strategies/editing/editing-rows-delegate
 import { QueryFieldAccessDelegate } from '../strategies/query/field-access-delegate'
 import { QueryReadResultDelegate } from '../strategies/query/read-result-delegate'
 import { QueryRequestDelegate } from '../strategies/request/query-request-delegate'
+import { carryQueryInput } from '../strategies/request/query-result-input'
 import { SavedRowsDelegate } from '../strategies/request/saved-rows-delegate'
 import { DiscardPendingDelegate } from '../strategies/request/discard-pending-delegate'
 import { ViewConfigDelegate } from '../strategies/request/view-config-delegate'
@@ -370,7 +371,7 @@ rows: DataRow[] = []
   /** 领域结果交付完成后消费已核验的正文保存适配器attempt。 */
   acknowledgeSourceWriteAttempt(): void { this.sourceLifecycleDelegate.acknowledgeWriteAttempt() }
 
-  /** 为已保存且同源视图均干净的资源创建快照并返回适配器回执；异步编辑、来源切换或释放均拒绝旧操作。 */
+  /** 为干净来源创建快照。可选派发校验只检查新写入，原回执回读仍由原来源验证。 */
   async createSourceVersion(onAttempt?: (attempt: DataViewSourceHistoryStatus) => void, assertDispatchCurrent?: () => void): Promise<DataViewSourceHistoryStatus> {
     return this.sourceLifecycleDelegate.createVersion(onAttempt, assertDispatchCurrent)
   }
@@ -405,7 +406,6 @@ rows: DataRow[] = []
     return this.queryFieldAccessDelegate.newRowFieldAccess(field)
   }
 
-
   /** 当前有效查询owner是否明确支持独立正式身份新增；本地配置/数组视图返回 false。 */
   get supportsExplicitIdentityCreate(): boolean {
     return this.queryFieldAccessDelegate.supportsExplicitIdentityCreate()
@@ -437,7 +437,6 @@ rows: DataRow[] = []
   addActionState(available = true): DataViewActionState {
     return this.queryFieldAccessDelegate.addActionState(available)
   }
-
   /** 本视图待新增草稿沿同次A，其余记录沿E；只控制呈现，不授予保存权限。 */
   editActionState(row: DataRow | null, available = true): DataViewActionState {
     return this.queryFieldAccessDelegate.editActionState(row, available)
@@ -479,7 +478,7 @@ rows: DataRow[] = []
     parentRow: DataRow | null
     /** 原父查询请求代次，同键刷新也必须重新捕获。 */
     version: number
-    /** 复核当前父行、查询代次、结果与执行域仍然一致。 */
+    /** 复核父行选择过程、查询代次、结果与执行域仍然一致。 */
     assertCurrent: () => void
   }> {
     return this.queryReadResultDelegate.captureChildResult(modelName)
@@ -1228,7 +1227,9 @@ treeManager?: TreeManager | undefined
       getParentResultGuard: () => this.#parentResultGuard,
       replaceParentResultGuard: (guard) => { this.#parentResultGuard = guard },
       queryIdentity: () => this.queryIdentity(),
-      createRequestSupersededResult: <T>() => this._createRequestSupersededResult<T>(),
+      createRequestSupersededResult: () => this._createRequestSupersededResult(),
+      editingRows: () => this.editingRowsDelegate,
+      newRows: () => this.newRowDelegate,
       logDebug: (message) => { this.logger.debug(message) },
       logError: (message) => { this.logger.error(message) },
       emitConfigChanged: () => this.emitConfigChanged(),
@@ -1242,6 +1243,7 @@ treeManager?: TreeManager | undefined
       applyAutoFirst: () => this.selectionDelegate.applyAutoFirst(),
       applyCascadeInputs: () => this.cascadeDelegate.applyInputs(),
       applyComputedColumns: (rows) => this._applyComputedColumns(rows),
+      syncTreeManagerFromRows: () => this.syncTreeManagerFromRows(),
       rebuildColumnMap: () => this._rebuildColumnMap(),
       ensurePrimaryKeyColumn: () => this._primaryKeyDelegate.ensurePkColumn(),
       clearQueryResult: () => { this.#queryResult = undefined },
@@ -1269,6 +1271,7 @@ treeManager?: TreeManager | undefined
         this.#queryOriginalRows = baseline.originalRows
       },
       finishQueryResultIngest: () => { this.#ingestingQueryResult = false },
+      publishRebasedServerRows: (data) => this.publishServerRows(data),
       withViewQueryDefaults: (params) => this.viewConfigDelegate.withViewQueryDefaults(params),
       withScopeFilter: (params) => this.viewConfigDelegate.withScopeFilter(params),
       crudList: (params) => this.crudDelegate.list(params),
@@ -1305,7 +1308,7 @@ treeManager?: TreeManager | undefined
       isRefreshingSavedRowPermissions: () => this.#refreshingSavedRowPermissions,
       beginSavedRowPermissionRefresh: () => { this.#refreshingSavedRowPermissions = true },
       endSavedRowPermissionRefresh: () => { this.#refreshingSavedRowPermissions = false },
-      acceptRefreshedQueryResult: (result) => { this.#queryResult = result },
+      acceptRefreshedQueryResult: (result) => this.acceptSameQueryContext(result),
       acceptAppendedQueryResult: (merged, originals) => {
         this.#queryResult = merged
         this.#queryOriginalRows = originals
@@ -1398,12 +1401,12 @@ treeManager?: TreeManager | undefined
       getColumns: () => this.columns,
       getRows: () => this.rows,
       getPkKey: (row) => this.getPkKey(row),
-      getNewRowFields: () => this.newRowFields,
       getAllowDelete: () => this.allowDelete,
       isComputedConfigured: (field) => this._computedDelegate.isConfigured(field),
       addActionState: () => this.addActionState(),
       createChildActionState: (row) => this.createChildActionState(row),
       newRowFieldAccess: (field) => this.newRowFieldAccess(field),
+      newRowFieldAccessAfterReadback: (context, field, parentKey) => this.queryFieldAccessDelegate.newRowFieldAccessAfterReadback(context, field, parentKey),
       queryNewRowColumn: (context, field) => this.queryNewRowColumn(context, field),
       appendRow: (row) => this.appendRow(row),
       deleteRowById: (id) => this.deleteRowById(id),
@@ -1492,14 +1495,18 @@ treeManager?: TreeManager | undefined
       getMutatingCount: () => this._mutatingCount,
       getMutatingError: () => this.mutatingError,
       trackMutating: (delta, error) => this._trackMutating(delta, error),
+      startPendingSaveVerification: () => this.updateMutatingState(1),
       getQueryExecutor: () => this.#queryExecutor,
       getQueryResult: () => this.#queryResult,
       currentQueryResult: () => this.currentQueryResult(),
       queryIdentity: () => this.queryIdentity(),
       isRefreshingSavedRowPermissions: () => this.#refreshingSavedRowPermissions,
+      getQueryResultRefreshIdentity: () => this.#queryResultRefreshIdentity,
+      getRefreshIdentity: () => this.refreshIdentity(),
+      isResultStale: () => this._resultStale,
       hasExplicitNewRowId: (id) => this.newRowDelegate.hasExplicitNewRowId(id),
       getChildCreateParent: (id) => this.newRowDelegate.getChildCreateParent(id),
-      acceptReceiptContext: (context) => { this.#queryResult = context },
+      acceptReceiptContext: (context) => this.acceptSameQueryContext(context),
       forgetExplicitNewRowId: (id) => { this.newRowDelegate.forgetExplicitNewRowId(id) },
       forgetChildCreateParent: (id) => { this.newRowDelegate.forgetChildCreateParent(id) },
       setCurrentRowId: (id) => { this._currentRowId = id },
@@ -1518,7 +1525,6 @@ treeManager?: TreeManager | undefined
       getEffectivePkFields: () => this.effectivePkFields,
       getComputedColumnNames: () => this.computedColumnNames,
       getColumns: () => this.columns,
-      getColumn: (name) => this.getColumn(name),
       getRows: () => this.rows,
       getRowById: (id) => this.getRowById(id),
       getPkKey: (row) => this.getPkKey(row),
@@ -1531,8 +1537,6 @@ treeManager?: TreeManager | undefined
       preflightNewRowFields: (context, data, parentKey) => this.preflightNewRowFields(context, data, parentKey),
       dirtyTracking: () => this.dirtyTrackingDelegate,
       editingRows: () => this.editingRowsDelegate,
-      hasEditingChanges: () => this.hasEditingChanges(),
-      getEditingRow: (id) => this.getEditingRow(id),
       updateEditingValue: (id, field, value) => this.updateEditingValue(id, field, value),
       editRowById: (id, data) => this.editRowById(id, data),
       updateRowById: (id, data) => this.updateRowById(id, data),
@@ -1902,15 +1906,49 @@ protected logger = Logger('DataView')
     return this.requestDelegate.record.retrieveRecordById(id, options)
   }
 
-  /** 无未保存修改时加载嵌套树；原展示变化时拒绝覆盖。 */
-  loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit?: number): Promise<CrudResult<NestedTreeNode[]>> {
-    return this.requestDelegate.load.loadTreeNested({rootId, limit, depthLimit})
+    /** 无未保存修改时加载嵌套树；拒绝发生在请求前，不改变原查询状态。 */
+async loadTreeNested(rootId?: string | number | null, limit?: number, depthLimit?: number): Promise<CrudResult<NestedTreeNode[]>> {
+    this.assertResultReplacementAllowed()
+    if (this.queryConfig.cacheType && this.queryConfig.cacheType !== 'none') {
+      throw new Error('DATA_VIEW_QUERY_CACHE_UNSUPPORTED: 独立树API未接入结果缓存，请使用已支持的视图查询链')
+    }
+    if (this.requestState === RequestState.Loading) return { success: false, message: 'Already loading' }
+
+    const scope = this.requestDelegate.scope
+    const isScopeCurrent = scope.captureQueryScope()
+    const requestId = ++this.currentLoadRequestId
+    this.loadingError = null
+
+    try {
+      this.setRequestState(RequestState.Loading)
+      if (!scope.ownsLoadRequest(requestId, isScopeCurrent)) return this._createRequestSupersededResult()
+      const treeManager: TreeManager = this._ensureTreeManager()
+      const rows = await treeManager.fetchNested({ rootId, limit, depthLimit, treeMode: 'nested' })
+
+      if (!scope.ownsLoadRequest(requestId, isScopeCurrent)) {
+        this.logger.debug(`loadTreeNested 请求 ${requestId} 被更新的请求 ${this.currentLoadRequestId} 替代，忽略响应`)
+        return this._createRequestSupersededResult()
+      }
+      this.assertTreeManagerCurrent(treeManager)
+
+      this.updateFromServer(rows.map(dataViewRowFromRecord))
+      // 确保树形数据的所有子节点计算列已求值，再触发 autoFirst（会级联到子视图）
+      this._applyComputedColumns(this.rows)
+      if (!scope.completeLoadRequest(requestId, isScopeCurrent)) return this._createRequestSupersededResult()
+      return { success: true, data: rows }
+    } catch (error) {
+      if (!scope.ownsLoadRequest(requestId, isScopeCurrent)) {
+        this.logger.debug(`loadTreeNested 请求 ${requestId} 异常被忽略（已被新请求替代）`)
+        return this._createRequestSupersededResult()
+      }
+
+      this.loadingError = toError(error)
+      this.setRequestState(RequestState.Failed)
+      throw error
+    }
   }
 
-  /**
-   * 拒绝覆盖未保存变更或未确认提交的原查询；通过检查后置 Idle 并按当前视图输入重新查询。
-   * 使用当前queryConfig，不在调用点维护另一份查询模式。
-   */
+  /** 沿当前视图配置重新查询，保护现有草稿和未确认提交。 */
   refresh(): Promise<void> {
     return this.requestDelegate.refresh.refresh()
   }
@@ -1918,10 +1956,7 @@ protected logger = Logger('DataView')
   /** 是否存在等待本视图编辑、提交或查询结束的刷新请求；仅为运行状态，不序列化。 */
   get refreshPending(): boolean {return this.requestDelegate.refresh.refreshPending}
 
-  /**
-   * 请求沿当前视图的原查询链刷新；有未保存修改、未确认提交或在途操作时合并延期，处理结束后自动执行一次。
-   * 延期请求在配置、输入、模型身份变化或销毁后取消；不取消用户编辑、不重放写入，查询失败不自动重试。
-   * 显式证据读取可传 defer=false。受阻时立即失败，保留已有延期请求，不登记本次请求。
+  /** 请求沿原链刷新；受阻时合并延期，输入或身份失效时清除。defer=false 只核验原查询，受阻时不登记或重试。
    * @returns 本次刷新已读、延期、失败或失效。延期登记返回 success=true，后续异步失败由 requestState 和 loadingError 报告。
    */
   requestRefresh({defer = true}: Readonly<{defer?: boolean}> = {}): Promise<DataViewRefreshResult> {
@@ -1946,12 +1981,16 @@ protected logger = Logger('DataView')
     return this.requestDelegate.scope.refreshIdentity()
   }
 
-  /**
-   * 核对本视图是否可替换查询结果；组合操作应在释放当前展示或读取其他来源前调用。
-   * 编辑覆盖、待提交变更和未确认提交均以本DataView为准；本方法不查询、不取消、不保存。
-   */
+  /** 核对本视图的编辑覆盖、待提交变更和未确认提交，供替换结果前调用。 */
   assertResultReplacementAllowed(): void {
     this.requestDelegate.scope.assertResultReplacementAllowed()
+  }
+
+  /** 原查询的回执或权限回读会带来同一 owner 的后继结果。 */
+  private acceptSameQueryContext(context: DataViewQueryResult): void {
+    carryQueryInput(this, this.#queryResult, context)
+    this._newRowDelegate?.rebaseRemainingChildCreates(this.#queryResult, context)
+    this.#queryResult = context
   }
 
   private assertResultWritable(): void {
@@ -1966,35 +2005,49 @@ protected logger = Logger('DataView')
     }
   }
 
-  /** 级联输入失败使在途结果失效；未保存编辑或未确认提交仍保留原查询上下文供显式处理。 */
-  rejectCascade(error: unknown): void {
+  /** 级联输入失败结束原派发。已知父来源失效时保留草稿和原回执，但停用原结果权限。 */
+  rejectCascade(error: unknown, invalidateResult = false): void {
     this.currentLoadRequestId++
+    if (invalidateResult) this._resultStale = true
     this.loadingError = toError(error)
-    if (!this.hasUnconfirmedSave && !this.hasEditingChanges() && !this._dirtyTrackingDelegate?.hasPendingChanges()) {
+    if ((invalidateResult && (this.requestState === RequestState.Preparing || this.requestState === RequestState.Loading))
+      || (!this.hasUnconfirmedSave && !this.hasEditingChanges() && !this._dirtyTrackingDelegate?.hasPendingChanges())) {
       this.setRequestState(RequestState.Failed)
     }
   }
-
   /**
    * 无 API 时的内存级联过滤（从 DataTable.rows 按依赖过滤条件写入视图）。
-   *
    * @param filter 已合并所有输入值与视图自身条件的过滤表达式。
    */
   applyInMemoryCascade(filter: DataViewFilterTree | undefined): void {
-    this.requestDelegate.load.applyInMemoryCascade(filter)
+    const scope = this.requestDelegate.scope
+    const requestId = this.currentLoadRequestId
+    const isScopeCurrent = scope.captureQueryScope()
+    // 从 DataTable.rows 读取全量静态源数据（可在多次父行切换中反复过滤）
+    const srcRows: DataRow[] = this._dataTable?.rows ?? []
+    let filteredRows = srcRows.slice()
+
+    if (filter !== undefined) {
+      const local = new DataViewFilterLocal(this._parseFilter(filter))
+      local.validateFields(this._getAvailableLocalFilterFields())
+      filteredRows = srcRows.filter(row => local.matches(row))
+    }
+
+    this.updateFromServer(filteredRows)
+    scope.completeLoadRequest(requestId, isScopeCurrent)
   }
 
   // ─────────────────────────────────────────────
   // 本地 CRUD（内存同步，不触发网络请求）
   // ─────────────────────────────────────────────
 
-  /**
-   * 将服务端响应同步到本地字段（rows / total / page / pageSize）——splice 保持数组引用稳定。
-   *
-   * @param data 服务端返回的行数组或行数据响应载荷。
-   */
+  /** 将服务端响应同步到本地字段（rows / total / page / pageSize）。 */
   updateFromServer(data: DataViewServerRowsPayload | DataRow[]): void {
     this.assertResultReplacementAllowed()
+    this.publishServerRows(data)
+  }
+
+  private publishServerRows(data: DataViewServerRowsPayload | DataRow[]): void {
     this.localMutationDelegate.updateFromServer(data)
     if (!this.#ingestingQueryResult) this.#queryOriginalRows = new WeakMap<DataRow, DataViewQueryRow>()
     this.syncTreeManagerFromRows()
@@ -2573,9 +2626,9 @@ protected logger = Logger('DataView')
 
   /** 发射 currentRowChanged 事件（立即） */
   private emitCurrentRowChanged(originatorId?: string): void {
+    this._queryReadResultDelegate?.onCurrentRowChanged()
     this.events.emit('currentRowChanged', this.currentRow, originatorId)
   }
-
   /** 发射 selectedRowsChanged 事件（立即） */
   private emitSelectedRowsChanged(originatorId?: string): void {
     this._selectionIdsVersion++
@@ -2785,12 +2838,10 @@ protected logger = Logger('DataView')
   // 序列化 / 反序列化
   // ─────────────────────────────────────────────
 
-  /** 将 ViewMetadata 配置字段应用到当前视图实例（不创建新实例，不处理 rows）。 */
   /**
    * 将 ViewMetadata 配置字段应用到当前视图实例（不创建新实例，不处理 rows）。
-   * 未传入的分页成员保持当前值；新实例的初始分页由原生字段默认值提供。
    *
-   * @param vc 要应用的视图配置片段。
+   * @param vc 视图配置片段。未传入的分页成员保持当前值。
    */
   applyViewConfig(vc: Partial<ViewMetadata>): void {
     this.viewConfigDelegate.applyViewConfig(vc)
@@ -2816,7 +2867,7 @@ setAggregates(aggregates: Record<string, AggregateColumnConfig>): void {
     this.applyViewConfig({ aggregates })
   }
 
-    /** set Tree Config 配置。 */
+  /** 设置树字段和本地显示配置。 */
 setTreeConfig(treeConfig: TreeConfig): void {
     const table = this.checkDataTableAttached()
     const columnNames = new Set(table.columns.map((column) => column.name))

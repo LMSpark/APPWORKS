@@ -44,6 +44,13 @@ type QueryFieldAccessHost = Readonly<{
   readonly refreshIdentity: () => string
 }>
 
+type QueryNewRowAccessInput = Readonly<{
+  context: DataViewQueryResult
+  column: DataColumn | undefined
+  available: boolean
+  parentKey: unknown
+}>
+
 /** 当前查询的字段访问与动作状态委托；不含状态。 */
 export class QueryFieldAccessDelegate {
   constructor(private readonly host: QueryFieldAccessHost) {}
@@ -121,12 +128,25 @@ export class QueryFieldAccessDelegate {
 
   private queryNewRowFieldAccess(context: DataViewQueryResult, field: string, parentKey?: unknown): DataViewFieldAccess {
     const column = parentKey === undefined ? this.queryNewRowColumn(context, field) : this.host.getColumn(field)
+    const available = this.host.getQueryResultRefreshIdentity() === this.host.refreshIdentity() && !this.host.isResultStale()
+    return this.resolveQueryNewRowFieldAccess(field, {context, column, available, parentKey})
+  }
+
+  /** 仅供已核对原身份的同步摄取，按尚未公布的正式结果校验新增草稿。 */
+  newRowFieldAccessAfterReadback(context: DataViewQueryResult, field: string, parentKey?: unknown): DataViewFieldAccess {
+    const declared = this.host.getNewRowFields()
+    const projected = (context.columns ?? this.host.getColumns()).find(column => column.name === field)
+    const extended = declared?.includes(field) === true && context.newRowFieldAccess !== undefined
+    const column = parentKey !== undefined || declared === undefined ? projected
+      : extended ? projected ?? this.host.getDataTable()?.columns.find(candidate => candidate.name === field) : undefined
+    return this.resolveQueryNewRowFieldAccess(field, {context, column, available: true, parentKey})
+  }
+
+  private resolveQueryNewRowFieldAccess(field: string, input: QueryNewRowAccessInput): DataViewFieldAccess {
+    const {context, column, available, parentKey} = input
     if (!column || this.host.isComputedConfigured(field) || column.isComputed) return DENIED_FIELD_ACCESS
-    // 新行只呈现正式查询新增输入；查询身份或输入变化时不得借用旧权限。
-    const sameQueryInputs = this.host.getQueryResultRefreshIdentity() === this.host.refreshIdentity()
-    const editable = sameQueryInputs && !this.host.isResultStale()
-      && (parentKey === undefined ? context.addActionState(!this.host.isResultStale())
-        : context.createChildActionState(parentKey, !this.host.isResultStale())) === 'enabled'
+    const editable = available && (parentKey === undefined ? context.addActionState(true)
+      : context.createChildActionState(parentKey, true)) === 'enabled'
       && !this.host.getEffectivePkFields().includes(field) && !column.autoIncrement && context.isFieldReadOnly?.(field) !== true
     const required = column.required ?? column.allowDBNull === false
     const owned = parentKey === undefined ? context.newRowFieldAccess?.(field)

@@ -322,21 +322,71 @@ describe('named parent-result lifecycle', () => {
     expect(child.readSnapshot().rows[0]?.['detailId']).toBe('FIRST')
     expect(http.calls).toHaveLength(1)
   })
-  it('rejects a parent switch during asynchronous child validation', async () => {
+  it.each([false, true])('invalidates child validation after a parent switch (returned to original=%s)', async returnsToOriginal => {
     const {view, child, http} = parentResultViews(false)
     await view.loadFromServer()
+    const original = view.currentRow, completed = vi.fn()
+    child.events.on('requestCompleted', completed)
     let release: (() => void) | undefined, entered: (() => void) | undefined
     const ready = new Promise<void>(resolve => {entered = resolve})
     child.validateQueryResult = () => {entered?.(); return new Promise<void>(resolve => {release = resolve})}
     const pending = child.loadFromServer()
     await ready
     view.setCurrentRow(view.rows[1]!)
+    if (returnsToOriginal) view.setCurrentRow(original)
     release?.()
     await expect(pending).rejects.toThrow('PARENT_STALE')
     expect(child.rows).toEqual([])
+    expect(completed).not.toHaveBeenCalled()
     child.validateQueryResult = undefined
     await child.refresh()
-    expect(child.readSnapshot().rows[0]?.['detailId']).toBe('SECOND')
+    expect(child.readSnapshot().rows[0]?.['detailId']).toBe(returnsToOriginal ? 'FIRST' : 'SECOND')
+    expect(completed).toHaveBeenCalledTimes(1)
+    expect(http.calls).toHaveLength(1)
+  })
+  it.each([false, true])('rejects a delayed owner result after a selection round trip (parent preloaded=%s)', async preloaded => {
+    const {view, child, http, runtime} = parentResultViews(false)
+    if (preloaded) await view.loadFromServer()
+    const execute = runtime.executeQuery.bind(runtime)
+    let release = (): void => {}, entered = (): void => {}
+    const ready = new Promise<void>(resolve => {entered = resolve})
+    const gate = new Promise<void>(resolve => {release = resolve})
+    const wrapped = vi.spyOn(runtime, 'executeQuery').mockImplementation(async (candidate, params) => {
+      const result = await execute(candidate, params)
+      if (candidate === child) {entered(); await gate}
+      return result
+    })
+    const pending = child.loadFromServer()
+    try {
+      await ready
+      const original = view.currentRow
+      view.setCurrentRow(view.rows[1]!)
+      view.setCurrentRow(original)
+    } finally {release()}
+    await expect(pending).rejects.toThrow('PARENT_STALE')
+    expect(child.rows).toEqual([])
+    wrapped.mockRestore()
+    await child.refresh()
+    expect(child.readSnapshot().rows[0]?.['detailId']).toBe('FIRST')
+    expect(http.calls).toHaveLength(1)
+  })
+  it('does not signal a completed empty child result if the parent changes during publication', async () => {
+    const {view, child, http} = parentResultViews(false)
+    http.nestedRowExtras = [{Details: []}, {Details: [{detailId: 'SECOND', detailName: 'Two'}]}]
+    await view.loadFromServer()
+    const original = view.currentRow, completed = vi.fn(), update = child.updateFromServer.bind(child)
+    child.events.on('requestCompleted', completed)
+    vi.spyOn(child, 'updateFromServer').mockImplementationOnce(payload => {
+      update(payload)
+      view.setCurrentRow(view.rows[1]!)
+      view.setCurrentRow(original)
+    })
+    expect(await child.loadFromServer()).toMatchObject({success: false})
+    expect(completed).not.toHaveBeenCalled()
+    expect(() => child.readSnapshot()).toThrow()
+    await child.requestData()
+    expect(child.readSnapshot().rows).toEqual([])
+    expect(completed).toHaveBeenCalledTimes(1)
     expect(http.calls).toHaveLength(1)
   })
   it('does not invalidate parent cache or another child consumer when one child is refreshed or destroyed', async () => {

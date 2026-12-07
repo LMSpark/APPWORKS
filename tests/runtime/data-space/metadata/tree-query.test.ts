@@ -5,7 +5,7 @@ import { ScenarioViewFile } from '@spark-appworks/spark-project-model'
 import { HttpClientBase, isRecord, type HttpResponse, type RequestConfig } from '@spark-appworks/spark-utils'
 import { RequestState, type TreeConfig } from '@spark-appworks/spark-data'
 import { LowcodeDataSpaceAssembler } from '@/platform-adapters/data-space/assembler'
-import { buildTreeTableRows } from '../../../../../packages/spark-component/src/components/containers/data-views/view-tree-state'
+import { buildTreeTableRows } from '../../../../packages/spark-component/src/components/containers/data-views/view-tree-state'
 
 type FormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
 const model: FormalModel = {
@@ -303,6 +303,59 @@ describe('formal tree view query projection', () => {
       expect(f.view.rows[1]?.['parentKey']).toBe(0)
     } finally { f.dataSet.destroy() }
   })
+
+  it.each(['same key', 'reversed rows', 'number and text'] as const)('rejects ambiguous tree nodes for %s without replacing the original result', async mode => {
+    const config = {idField: 'extra', parentIdField: 'parentKey', textField: 'caption'}
+    const f = fixture(config)
+    const baseline = [
+      {nodeKey: 'row-west', extra: 'WEST', parentKey: null, caption: 'West'},
+      {nodeKey: 'row-east', extra: 'EAST', parentKey: null, caption: 'East'},
+      {nodeKey: 'row-office', extra: 'OFFICE', parentKey: 'WEST', caption: 'Office'},
+    ]
+    f.http.data = baseline
+    try {
+      await f.view.loadFromServer()
+      const originalRows = [...f.view.rows], assertOriginal = f.view.captureReadResult()
+      expect(treeRows(f.view)).toMatchObject([{id: 'WEST', children: [{id: 'OFFICE'}]}, {id: 'EAST', children: []}])
+      const key = mode === 'number and text' ? 7 : 'SHARED'
+      const ambiguous = baseline.map((row, index) => index < 2
+        ? {...row, extra: index === 0 ? key : String(key)} : {...row, parentKey: key})
+      f.http.data = mode === 'reversed rows' ? ambiguous.reverse() : ambiguous
+      await expect(f.view.loadFromServer()).rejects.toThrow('SPARK_TREE_NODE_KEY_AMBIGUOUS')
+      expect(f.view.requestState).toBe(RequestState.Failed)
+      expect(f.view.rows[0]).toBe(originalRows[0])
+      expect(f.view.rows.map(row => f.view.getPkKey(row))).toEqual(['row-west', 'row-east', 'row-office'])
+      expect(assertOriginal).toThrow()
+      expect(treeRows(f.view)).toMatchObject([{id: 'WEST', children: [{id: 'OFFICE'}]}, {id: 'EAST', children: []}])
+
+      await f.other.loadFromServer()
+      expect(f.other.rows.map(row => f.other.getPkKey(row)).sort()).toEqual(['row-east', 'row-office', 'row-west'])
+      f.http.data = [...baseline].reverse()
+      const reopened = f.assemble(new ScenarioViewFile('SCENE', f.text))
+      try {
+        const next = reopened.getView('nodes', 'tree')!
+        await next.loadFromServer()
+        expect(treeRows(next)).toMatchObject([{id: 'EAST', children: []}, {id: 'WEST', children: [{id: 'OFFICE'}]}])
+        expect(next.getPkKey(next.rows[0]!)).toBe('row-office')
+      } finally {reopened.destroy()}
+    } finally {f.dataSet.destroy()}
+  })
+
+  it.each([{key: 'SHARED', code: 'SPARK_TREE_NODE_KEY_AMBIGUOUS'}, {key: '', code: 'SPARK_TREE_NODE_KEY_INVALID'}])(
+    'rejects an unusable node key from an explicit tree query without a renderer ($code)', async ({key, code}) => {
+      const f = fixture()
+      try {
+        delete f.view.treeConfig
+        f.view.queryConfig = {tree: {keyField: 'extra', parentField: 'parentKey', nodeId: 'ROOT', mode: 'child'}}
+        f.http.data = [
+          {nodeKey: 'row-one', extra: key, parentKey: 'ROOT', caption: 'One'},
+          {nodeKey: 'row-two', extra: key, parentKey: 'ROOT', caption: 'Two'},
+        ]
+        await expect(f.view.loadFromServer()).rejects.toThrow(code)
+        expect(f.view.rows).toEqual([])
+        expect(f.view.requestState).toBe(RequestState.Failed)
+      } finally {f.dataSet.destroy()}
+    })
 
   it('keeps a legitimate empty result distinct from unavailable tree fields', async () => {
     const f = fixture()

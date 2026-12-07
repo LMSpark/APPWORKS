@@ -16,7 +16,7 @@ import {DataSpaceApiError} from './request-error'
 export {DataSpaceApiError} from './request-error'
 
 /**
- * 保存请求已发出但结果无法确认：传输异常、响应后执行域失效或回执与提交不一致。
+ * 保存结果无法确认：已尝试发送、传输未提供观测、响应后执行域失效或回执与提交不一致。
  * 服务端明确拒绝不属于此类；调用方不得重放写入，只能按主键回读核验。
  */
 export class DataSpaceSaveUnconfirmedError extends Error {
@@ -55,6 +55,7 @@ type DataSpaceRequestSaveCommand = Readonly<{
   changes: readonly DataSpaceRequestSaveChange[]
   config?: DataSpaceRequestConfig
   signal?: AbortSignal
+  assertDispatchCurrent?: () => void
 }>
 /** 逐模型实际动作回执及新基线，不以 HTTP 成功代替保存确认。 */
 type DataSpaceRequestSaveResult = Array<ReturnType<DataSpaceQueryContext['acceptSaveReceipt']>>
@@ -178,9 +179,8 @@ export class DataSpaceRequest {
     const config = command.config ?? DataSpaceRequestConfig.resolveSave([])
     const headers = config.mergeHeaders(this.scenarioHeaders(scope, scenarioId))
     this.assertCurrent(captured)
-    const {assertDispatchCurrent, assertNewWriteCurrent} = command
+    const {assertDispatchCurrent} = command
     assertDispatchCurrent?.()
-    assertNewWriteCurrent?.()
     // 缺少传输观测时保守核验。只有观察到请求在进入适配器前停止，才确认本次未发送。
     const transport: {attempted?: boolean} = {}
     let response: unknown
@@ -193,7 +193,6 @@ export class DataSpaceRequest {
           transport.attempted ??= false
           if (!started) return
           assertDispatchCurrent?.()
-          assertNewWriteCurrent?.()
           this.assertCurrent(captured)
           for (const target of targets) target.context.assertIdentity(target.identity)
           transport.attempted = true

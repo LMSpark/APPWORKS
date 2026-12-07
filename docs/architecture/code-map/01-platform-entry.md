@@ -9,9 +9,11 @@
 | `src/main.ts` | 调用 `SparkApp.start`。注入场景装载、工具文件读取、导航回执、页面准备、导航加载和启动认证 |
 | `packages/spark-app/src/app/start.ts` | `createApp` 创建 Vue 应用。`main.ts` 里的 `createApp` 只用于启动失败时的错误页 |
 | `src/platform-adapters/application-access/application-scope.ts` | `resolveExecutionProjectId`：`/apps/{projectId}/` 取路径中的项目；`/platform` 取目录项目 `homepage`；其余路径没有执行项目 |
-| `src/services/application-entry/application-navigation-guard.ts` | `ApplicationNavigationGuard`。`beforeEach` 走 `resolve`，`beforeResolve` 走 `commit` |
-| `src/services/application-entry/application-blueprint-target.ts` | 应用管理与维度来源共用项目蓝图登记及原项目、节点的目标路由 |
-| `src/platform-adapters/lowcode-runtime.ts` | 传输、平台门面、导航读取、导航回执、工具文件读取、应用激活 |
+| `src/services/project/navigation/project-navigation-guard.ts` | `ProjectNavigationGuard`。`beforeEach` 走 `resolve`，`beforeResolve` 走 `commit` |
+| `src/platform-adapters/lowcode-http.ts` | SPARK 请求客户端、认证目录执行域和会话 |
+| `src/platform-adapters/application-access/lowcode-application-entry.ts` | 登记正式目录读取器，提交应用选择或回到企业目录 |
+| `src/platform-adapters/application-access/lowcode-navigation.ts` | 装配应用运行导航，解析正式入口回执 |
+| `src/services/tenant/enterprise-landing.ts` | 读取本企业默认应用，经过路由守卫进入应用首页 |
 | `packages/spark-app/src/router/dynamic.ts` | 登记路由，并把发布回执、文件读取交给 `PageRuntimePool` |
 | `packages/spark-app/src/navigation/useNavigation.ts` | 应用壳调用一次 `useNavigation`，经 provide 注入导航上下文。`useNav` 只消费。它做跳转、区域和动态路由刷新，不定义 DataSet |
 | `src/registries/vue-page-registry.ts` | 把 `config/navigation/vue-pages.json` 绑到 Vite 组件加载器。范围是 `public`、`platform`、`enterprise`、`app`。`buildPreAuthNavTree` 给出登录前树，`buildComponentMap` 给出系统页组件，`hidden` 页不进菜单 |

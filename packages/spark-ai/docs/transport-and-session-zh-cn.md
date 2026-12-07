@@ -14,7 +14,7 @@ spark-ai（框架无关）
 AppWorks 组合层
   src/services/ai/ai-turn-bridge.ts  本地 ToolLoop 与 lowcode Agent turn 的语义桥
   src/services/sse-events.ts         共享连接、事件分发
-  src/platform-adapters/lowcode-runtime.ts     注入认证 HTTP 客户端、fetch 与当前会话读取器
+  src/platform-adapters/lowcode-http.ts        注入认证 HTTP 客户端、fetch 与当前会话读取器
 ```
 
 ToolLoop 通过 `AiAgentTurnCallbacks` 与传输解耦。`LowcodeRealtimeApi` 发送 Agent turn 到 `POST /api/ai/turns`，从 `GET /api/sse/connect` 读取事件，向 `POST /api/ai/sessions/{id}/turn/append` 回传工具结果。Agent、持久会话和模型配置仍由 lowcode-jdk17 持有。

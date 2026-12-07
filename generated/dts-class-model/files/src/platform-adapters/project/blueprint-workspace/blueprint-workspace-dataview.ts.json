@@ -59,6 +59,22 @@
           ],
           "additionalProperties": false
         },
+        "dataSpaceBinding": {
+          "type": "object",
+          "properties": {
+            "persistedId": {
+              "type": "string"
+            },
+            "pending": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "persistedId",
+            "pending"
+          ],
+          "additionalProperties": false
+        },
         "hasTreeProjection": {
           "type": "boolean"
         },

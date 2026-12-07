@@ -37,6 +37,9 @@
             },
             "scope": {
               "$ref": "query-scope-delegate.ts.json#/$defs/QueryScopeDelegate"
+            },
+            "run": {
+              "$ref": "query-run-delegate.ts.json#/$defs/QueryRunDelegate"
             }
           },
           "additionalProperties": false
@@ -132,6 +135,9 @@
           "properties": {
             "invalidateCache": {
               "type": "boolean"
+            },
+            "recovery": {
+              "$ref": "mixed-query-draft-recovery.ts.json#/$defs/MixedQueryDraftRecovery"
             }
           },
           "additionalProperties": false
@@ -163,7 +169,7 @@
       "declarationKind": "class",
       "classDecl": {
         "constructorMeta": {
-          "signatureText": "constructor(host: QueryRequestHost, scope: QueryScopeDelegate)",
+          "signatureText": "constructor(host: QueryRequestHost, scope: QueryScopeDelegate, run: QueryRunDelegate)",
           "parameters": [
             {
               "name": "host",
@@ -179,6 +185,14 @@
                 "type": "reference",
                 "name": "QueryScopeDelegate",
                 "sourcePath": "packages/spark-data/src/strategies/request/query-scope-delegate.ts"
+              }
+            },
+            {
+              "name": "run",
+              "type": {
+                "type": "reference",
+                "name": "QueryRunDelegate",
+                "sourcePath": "packages/spark-data/src/strategies/request/query-run-delegate.ts"
               }
             }
           ]
@@ -369,6 +383,17 @@
                   "flags": {
                     "isOptional": true
                   }
+                },
+                {
+                  "name": "recovery",
+                  "type": {
+                    "type": "reference",
+                    "name": "MixedQueryDraftRecovery",
+                    "sourcePath": "packages/spark-data/src/strategies/request/mixed-query-draft-recovery.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
                 }
               ],
               "type": {
@@ -378,7 +403,7 @@
             },
             {
               "name": "requestRefresh",
-              "jsdoc": "请求沿当前视图的原查询链刷新；有未保存修改、未确认提交或在途操作时合并延期，处理结束后自动执行一次。\n延期请求在配置、输入、模型身份变化或销毁后取消；不取消用户编辑、不重放写入，查询失败不自动重试。\n显式证据读取可传 defer=false。受阻时立即失败，保留已有延期请求，不登记本次请求。\n@returns 本次刷新已读、延期、失败或失效。延期登记返回 success=true，后续异步失败由 requestState 和 loadingError 报告。",
+              "jsdoc": "请求沿当前视图的原查询链刷新；有未保存修改、未确认提交或在途操作时合并延期，处理结束后自动执行一次。\n延期请求在配置、输入、模型身份变化或销毁后取消；不取消用户编辑、不重放写入，查询失败不自动重试。\ndefer=false 可核验原查询下等待后来意图的普通行草稿；其余受阻情形立即失败，保留已有延期请求。\n@returns 本次刷新已读、延期、失败或失效。延期登记返回 success=true，后续异步失败由 requestState 和 loadingError 报告。",
               "parameterStyle": "named",
               "parameters": [
                 {

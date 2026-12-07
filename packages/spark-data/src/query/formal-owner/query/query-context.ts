@@ -270,6 +270,7 @@ export class DataSpaceQueryContext {
       ...(this.#missingAuthPolicy === undefined ? {} : {missingAuthPolicy: this.#missingAuthPolicy})})
     if (this.#model) next.bindFormalModel(this.#model)
     next.markSavedRowsPending([...this.#pendingSavedRowKeys].filter(key => !expected.has(key)))
+    this.retainExplicitCreateKeys(next)
     this.assertCurrent(); queried.assertCurrent()
     return next
   }
@@ -315,7 +316,7 @@ export class DataSpaceQueryContext {
       ...(this.#missingAuthPolicy === undefined ? {} : {missingAuthPolicy: this.#missingAuthPolicy})})
     if (this.#model) next.bindFormalModel(this.#model)
     next.markSavedRowsPending(this.#pendingSavedRowKeys)
-    for (const id of this.#explicitNewRowIds) next.#explicitNewRowIds.add(id)
+    this.retainExplicitCreateKeys(next)
     this.assertCurrent(); queried.assertCurrent()
     return next
   }
@@ -588,6 +589,7 @@ export class DataSpaceQueryContext {
       const id = this.rowKeyValue(row)
       if (typeof id === 'string' || typeof id === 'number') this.#explicitNewRowIds.delete(id)
     }
+    this.retainExplicitCreateKeys(context)
     this.assertCurrent()
     const changedFields = Object.freeze(command.receipt.changed.map(row =>
       Object.freeze(Object.keys(this.canonicalReceiptRow(row)))))
@@ -704,6 +706,7 @@ export class DataSpaceQueryContext {
       if (row === undefined) throw new Error('SPARK_SAVE_RECOVERY_UNKNOWN: 新增记录回读缺失')
       return this.consumerSaveRow(row)
     })
+    this.retainExplicitCreateKeys(context, added)
     const changed = changedEntries.map(entry => {
       const row = found.get(canonicalSaveRecoveryValue(entry.identity[this.keyField]))
       if (row === undefined) throw new Error('SPARK_SAVE_RECOVERY_UNKNOWN: 修改记录回读缺失')
@@ -848,6 +851,12 @@ export class DataSpaceQueryContext {
 
   private rowKeyValue(row: DataSpaceRow): unknown {
     return this.keyField ? row[this.keyField] : undefined
+  }
+
+  /** 后继同查询只继承未提交对象的显式身份，正式权限随各自原查询行。 */
+  private retainExplicitCreateKeys(next: DataSpaceQueryContext, accepted: readonly DataSpaceRow[] = []): void {
+    const completed = new Set(accepted.map(row => this.rowKeyValue(row)))
+    for (const id of this.#explicitNewRowIds) if (!completed.has(id)) next.#explicitNewRowIds.add(id)
   }
 
   /** 正式自引用父字段决定根/子新增；子行只回放唯一原父行的 c 凭据，不用表令牌兼容分支。 */

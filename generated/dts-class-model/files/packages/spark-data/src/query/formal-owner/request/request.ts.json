@@ -297,7 +297,7 @@
   "models": {
     "DataSpaceSaveUnconfirmedError": {
       "name": "DataSpaceSaveUnconfirmedError",
-      "jsdoc": "保存请求已发出但结果无法确认：传输异常、响应后执行域失效或回执与提交不一致。\n服务端明确拒绝不属于此类；调用方不得重放写入，只能按主键回读核验。",
+      "jsdoc": "保存结果无法确认：已尝试发送、传输未提供观测、响应后执行域失效或回执与提交不一致。\n服务端明确拒绝不属于此类；调用方不得重放写入，只能按主键回读核验。",
       "declarationKind": "class",
       "classDecl": {
         "constructorMeta": {

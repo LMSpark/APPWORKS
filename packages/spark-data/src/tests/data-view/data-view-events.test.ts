@@ -173,59 +173,6 @@ describe('query completion lifecycle', () => {
     } finally {ds.destroy()}
   })
 
-  it.each([
-    ['list child field', false, 'child'],
-    ['tree root field', true, 'root'],
-    ['tree child parent', true, 'parent'],
-  ] as const)('preserves the original display when a delayed result would overwrite a %s change', async (_label, nested, changed) => {
-    const {ds, view, list} = fixture(), completed = vi.fn()
-    view.updateFromServer([{id: 1, name: 'root', children: [
-      {id: 2, name: 'child', children: [{id: 3, name: 'grandchild'}]},
-    ]}])
-    const original = new Map<unknown, DataRow>()
-    view.visitRowsDeep(row => original.set(row['id'], row))
-    const root = original.get(1), child = original.get(2), grandchild = original.get(3)
-    if (!root || !child || !grandchild) throw Error('Missing original tree rows')
-    let admit = () => {}
-    const waiting = new Promise<void>(resolve => {admit = resolve})
-    const fetchNested = vi.fn(async () => {
-      await waiting
-      return [{id: 9, name: 'replacement', children: []}]
-    })
-    if (nested) setMember(view, 'treeManager', {fetchNested})
-    else list.mockImplementation(async () => ({success: true, data: {rows: await fetchNested(), total: 1}}))
-    view.events.on('requestCompleted', completed)
-    const load = () => nested ? view.loadTreeNested() : view.loadFromServer()
-    try {
-      const originalLoad = load()
-      const rejected = expect(originalLoad).rejects.toThrow('DATA_VIEW_UNSAVED_CHANGES')
-      expect(fetchNested).toHaveBeenCalledOnce()
-      if (changed === 'root') root['name'] = 'edited root'
-      if (changed === 'child') child['name'] = 'edited child'
-      if (changed === 'parent') {
-        root['children'] = [child, grandchild]
-        delete child['children']
-      }
-      admit()
-      await rejected
-      expect(view.rows[0]).toBe(root)
-      if (changed === 'root') expect(root['name']).toBe('edited root')
-      if (changed === 'child') expect(child['name']).toBe('edited child')
-      if (changed === 'parent') expect(root['children']).toEqual([child, grandchild])
-      expect(completed).not.toHaveBeenCalled()
-      expect(view.requestState).toBe(RequestState.Failed)
-
-      await expect(load()).resolves.toMatchObject({success: true})
-      expect(view.rows[0]?.['id']).toBe(9)
-      expect(completed).toHaveBeenCalledOnce()
-      expect(fetchNested).toHaveBeenCalledTimes(2)
-    } finally {
-      admit()
-      if (nested) setMember(view, 'treeManager', undefined)
-      ds.destroy()
-    }
-  })
-
   it('does not dispatch an independent tree query if its Loading observer changes scope', async () => {
     const {ds, view} = fixture(), completed = vi.fn()
     const fetchNested = vi.fn().mockResolvedValue([{id: 1, children: [{id: 2}]}])

@@ -13,7 +13,6 @@ export type FlowModelListResult = Readonly<{
 }>
 
 type FlowModelSaveResult = Readonly<{readbackError?: Error}>
-type FlowModelWrite = Readonly<{id: string | number; kind: 'create' | 'update' | 'delete'; expected: Readonly<DataRow>}>
 
 function normalizeText(value: unknown): string {
   return String(value ?? '').trim()
@@ -100,7 +99,7 @@ export class WorkflowFlowModelManager {
     this.#view.setCurrentRow(row)
   }
 
-  cancelCurrent(): void {
+  async saveCurrent(): Promise<FlowModelSaveResult> {
     this.#assertCurrent()
     this.#assertNoUnknown()
     if (this.#editingId !== undefined) this.#view.discardPendingChanges([this.#editingId])
@@ -125,17 +124,7 @@ export class WorkflowFlowModelManager {
       const value = normalizeText(row[field])
       if (row[field] !== value) this.#view.updateEditingValue(key, field, value)
     }
-    const patch = this.#view.getEditingPatch(key)
-    const draft = this.#view.getEditingRow(key)
-    if (!draft) throw new Error('原流程模型草稿已失效')
-    const fields = creating ? ['TITLE', 'MEMO', 'sysid']
-      : [...new Set([...Object.keys(patch ?? {}), ...Object.keys(this.#view.dirtyTracking.getDiff(key, draft))])]
-    const result = fields.length
-      ? await this.#save({id: key, kind: creating ? 'create' : 'update',
-        expected: Object.fromEntries(fields.map(field => [field, draft[field]]))})
-      : {}
-    this.#editingId = undefined
-    return result
+    return this.#saveAndRefresh()
   }
 
   async removeRow(row: DataRow): Promise<FlowModelSaveResult> {
@@ -146,15 +135,10 @@ export class WorkflowFlowModelManager {
     if (id === undefined) throw new Error('流程模型缺少 rowid')
     this.#view.captureReadRow(row, [this.#view.primaryKey])()
     await this.#view.removeRow(id)
-    return this.#save({id, kind: 'delete', expected: {}})
+    return this.#saveAndRefresh()
   }
 
-  #assertNoUnknown(): void {
-    if (this.#view.hasUnconfirmedSave) throw new Error('保存结果未知，请核验原保存结果')
-  }
-
-  async #save(write: FlowModelWrite): Promise<FlowModelSaveResult> {
-    this.#assertCurrent()
+  async #saveAndRefresh(): Promise<FlowModelSaveResult> {
     const dataSet = this.#view.dataSet
     if (!dataSet) throw new Error('流程模型 DataSet 已失效')
     let receipt: DataSetSaveChangesViewResult | undefined
@@ -177,70 +161,15 @@ export class WorkflowFlowModelManager {
   /** 原提交未知时只调用此次 DataSet 的正式核验入口。明确未生效可继续处理原编辑。 */
   async verifyOriginalSave(): Promise<FlowModelSaveResult | undefined> {
     this.#assertCurrent()
-    const dataSet = this.#view.dataSet, original = this.#pending
-    if (!dataSet || !original || !this.#view.hasUnconfirmedSave) throw new Error('原流程模型保存批次已失效')
-    const {batchId, write} = original
-    const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [this.#view], readbackViews: [],
-      discardNotApplied: write.kind === 'delete'})
-    this.#assertCurrent()
-    if (result.settlement === 'not-applied') {
-      if (!result.journal.completed) dataSet.releaseSettledSaveJournal(batchId)
-      this.#pending = undefined
-      return undefined
-    }
-    if (result.settlement !== 'confirmed') throw result.verificationError ?? new Error('原流程模型保存结果仍待核验')
-    this.#pending = undefined
-    this.#editingId = undefined
-    const receipt = result.confirmedViewResults?.find(item => item.tableName === this.#view.tableName && item.viewId === this.#view.viewId)
-    return this.#readBack(write, receipt)
-  }
-
-  async #readBack(write: FlowModelWrite, receipt: DataSetSaveChangesViewResult | undefined): Promise<FlowModelSaveResult> {
+    if (!result.success) throw result.error ?? new Error(result.message ?? '保存流程模型失败')
+    if (result.data?.followUpError) return {readbackError:result.data.followUpError}
     try {
-      this.#assertCurrent()
-      await this.#readSavedRow(write, receipt)
-      if (!this.#view.hasEditingChanges() && !this.#view.dirtyTracking.hasPendingChanges()) await this.refresh()
+      await this.refresh()
       return {}
     } catch (cause) {
       this.#assertCurrent()
       return {readbackError:cause instanceof Error ? cause : new Error(String(cause))}
     }
-  }
-
-  #savedRowKey(write: FlowModelWrite, receipt: DataSetSaveChangesViewResult | undefined): string | number {
-    if (write.kind === 'create') {
-      const identity = receipt?.createdIdentities?.[0]
-      if (receipt?.createdCount === 1 && receipt.createdIdentities?.length === 1
-        && identity?.submittedId === write.id && identity.savedId !== '') return identity.savedId
-    } else if (write.kind === 'update' ? receipt?.savedCount === 1 : receipt?.deletedCount === 1) return write.id
-    throw new Error('原流程模型保存回执缺少对应行键')
-  }
-
-  async #readSavedRow(write: FlowModelWrite, receipt: DataSetSaveChangesViewResult | undefined): Promise<void> {
-    const key = this.#view.primaryKey
-    const id = this.#savedRowKey(write, receipt)
-    const readback = this.#view.createQueryView(`flowModelReadback_${crypto.randomUUID()}`)
-    try {
-      const fields = [key, ...Object.keys(write.expected)]
-      readback.queryContext = {...this.#view.queryContext}
-      readback.queryConfig = {...readback.queryConfig, fields, cacheType: 'none', allPages: false}
-      readback.filterExpression = DataViewFilter.condition({field: key, operator: 'eq', value: id}).toJSON()
-      const result = await readback.requestRefresh({defer: false})
-      this.#assertCurrent()
-      if (result.refreshStatus !== 'read') throw result.error ?? new Error(result.message ?? '原流程模型未完成回读')
-      readback.captureReadResult()()
-      const count = write.kind === 'delete' ? 0 : 1
-      if (!readback.countReported || readback.nextPageAvailable === true || readback.total !== count || readback.rows.length !== count) {
-        throw new Error(count === 0 ? '原流程模型仍可读或未确认消失' : '回读未返回唯一原流程模型')
-      }
-      const [row] = readback.rows
-      if (!row) return
-      readback.captureReadRow(row, fields)()
-      if (row[key] !== id || readback.getPkKey(row) !== id
-        || Object.entries(write.expected).some(([field, value]) => !Object.is(row[field], value))) {
-        throw new Error('流程模型回读与原提交不一致')
-      }
-    } finally {readback.dataTable?.destroyView(readback.viewId)}
   }
 
   readModelKey(row: DataRow): string {

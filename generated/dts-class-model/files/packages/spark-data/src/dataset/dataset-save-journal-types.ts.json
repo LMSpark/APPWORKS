@@ -445,9 +445,9 @@
         },
         "owner": {
           "enum": [
-            "command",
-            "file",
             "database",
+            "file",
+            "command",
             "pagedata"
           ]
         },

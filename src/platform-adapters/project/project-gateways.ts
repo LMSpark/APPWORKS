@@ -213,7 +213,7 @@ export function createLowcodeProjectGateways(projectId: string): LowcodeProjectG
       },
       loadProjectBlueprint: async targetProjectId => {
         const {assertCurrent} = captureOperation('引用项目蓝图')
-        return readCurrent(assertCurrent, () => readLowcodeProjectBlueprintEditorTree(targetProjectId, assertCurrent))
+        return readCurrent(assertCurrent, () => readLowcodeProjectBlueprintEditorTree(targetProjectId))
       },
     },
   }

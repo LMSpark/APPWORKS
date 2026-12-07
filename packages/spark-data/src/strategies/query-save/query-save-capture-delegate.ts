@@ -13,6 +13,9 @@ import type {
   DataViewQuerySaveRecovery, DataViewQuerySaveRecoveryEntry, DataViewQuerySaveRecoveryIdentity,
   DataViewQuerySaveRow, DataViewQuerySaveValidationInput,
 } from '../../data-view/data-view-query-save-types'
+import { QueryCascadeProof } from '../request/query-cascade-proof'
+import { getQueryInputProof } from '../request/query-result-input'
+import { isTreeReadback } from '../request/tree-draft-readback'
 import type { QuerySaveHost } from './query-save-host'
 
 /** 提交行及其修改字段；新增行取非空输入字段，既有行与唯一原查询行比较。 */
@@ -45,7 +48,27 @@ export class QuerySaveCaptureDelegate {
     const deleted = capture(this.host.dirtyTracking().pendingDeleteIds, true)
     const table = this.host.getDataTable()
     const tableConfig = table?.captureExecutionConfig()
-    return { executor, identity: this.host.queryIdentity(), context, added, changed, deleted,
+    const tracking = this.host.dirtyTracking()
+    const view = this.host.getView(), proof = getQueryInputProof(view, context)
+    const cascade = view.dataSet?.getParentCascades(view.tableName, view.viewId).length
+    const matchesCascade = () => {
+      try {return QueryCascadeProof.capture(view)?.matches(proof?.cascade) ?? false}
+      catch {return false}
+    }
+    const originalDraft = {refreshIdentity: this.host.getQueryResultRefreshIdentity(),
+      ...(added.length && (cascade || isTreeReadback(view, proof?.input)) ? {
+        readback: {input: proof?.input, ...(cascade ? {matchesCascade} : {})},
+      } : {}),
+      created: new Map(added.flatMap(({id}) => {
+        const row = tracking.getPendingCreateSnapshot(id)
+        return row ? [[id, {row, explicitId: this.host.hasExplicitNewRowId(id)}] as const] : []
+      })),
+      deleted: new Map(deleted.flatMap(({id}) => {
+        const row = tracking.getPendingDeleteSnapshot(id)
+        return row ? [[id, row] as const] : []
+      })),
+    }
+    return { executor, identity: this.host.queryIdentity(), context, added, changed, deleted, originalDraft,
       ...(tableConfig === undefined ? {} : {tableConfig}),
     }
   }

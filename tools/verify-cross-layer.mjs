@@ -6,7 +6,7 @@ import { startVitest } from 'vitest/node'
 const root = resolve(fileURLToPath(new URL('../', import.meta.url)))
 const journalRegression = [
   'packages/spark-data/src/tests/dataset/dataset-save-journal-projection.test.ts',
-  'tests/runtime/application/report/report-management-page.test.ts',
+  'tests/runtime/application/report/report-management-page.create-and-recovery.test.ts',
 ]
 
 /** Resolve an exact test file and the config that owns it; a filename filter alone can match siblings. */

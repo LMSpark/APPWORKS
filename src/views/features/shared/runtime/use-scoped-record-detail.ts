@@ -12,32 +12,18 @@ type RecordDetailScope = Readonly<{
   rowConditions: Readonly<Record<string, string>>
 }>
 
-type DetailResultValidator = NonNullable<DataView['validateQueryResult']>
-type DetailRead<Row> = Readonly<{
-  rows: readonly Row[]
-  total: number
-  countReported?: boolean | undefined
-  nextPageAvailable?: boolean | undefined
-}>
 type RecordDetailOptions = Readonly<{
-  host: Pick<ReturnType<typeof useFeaturePageRuntime>, 'ready' | 'session' | 'viewKey'>
+  host: ReturnType<typeof useFeaturePageRuntime>
   detailKey: string
   keyParameter: string
   primaryKey: string
   recordName: string
-  /** 可显式纳入同表的另一命名视图，并沿该视图核对原行。 */
-  alternateSourceKey?: string
   /** 常驻范围参与详情请求及两次原行的核对，不传列表临时筛选。 */
   readScope?: (list: DataView) => RecordDetailScope
-  validateDetail?: DetailResultValidator
+  validateDetail?: (view: DataView) => () => void
 }>
 
-type DetailOpening = Readonly<{view: DataView; id: string; assertCurrent: () => void; release: () => void}>
-
-function detailQueryShape(view: DataView): string {
-  return JSON.stringify([view.scopeFilter, view.filterExpression, view.sortExpression,
-    view.page, view.pageSize, view.queryConfig, view.fieldProjection])
-}
+type DetailOpening = Readonly<{view: DataView; release: () => void}>
 
 /** 列表和详情共用同一正式模型和主键；详情只接纳有完整计数的原行。 */
 export function useScopedRecordDetail(options: RecordDetailOptions) {
@@ -58,27 +44,21 @@ export function useScopedRecordDetail(options: RecordDetailOptions) {
     const current = opening.value
     opening.value = undefined
     current?.release()
-    if (current && !current.view.destroyed && !current.view.hasUnconfirmedSave
-      && !current.view.hasEditingChanges() && !current.view.dirtyTracking.hasPendingChanges()) current.view.resetState()
+    if (current && !current.view.destroyed) current.view.resetState()
     detailReady.value = false
     detailLoading.value = false
     detailError.value = ''
   }
 
-  async function openFrom(row: DataRow, readSourceKey: () => string | undefined): Promise<void> {
+  async function openDetail(row: DataRow): Promise<void> {
     closeDetail(false)
     selectionError.value = ''
     const runtime = ready.value ? session.runtime : undefined
-    const sourceKey = readSourceKey()
-    const list = sourceKey ? runtime?.resolveView(sourceKey) : undefined, detail = runtime?.resolveView(detailKey)
+    const list = runtime?.resolveView(viewKey.value), detail = runtime?.resolveView(detailKey)
     const original = toRaw(row), id = original[primaryKey]
-    if (!runtime || !sourceKey || !list?.dataTable || detail?.dataTable !== list.dataTable
+    if (!runtime || !list?.dataTable || detail?.dataTable !== list.dataTable
       || list.primaryKey !== primaryKey || detail.primaryKey !== primaryKey || typeof id !== 'string' || !id.trim()) {
       selectionError.value = `无法按正式${recordName}键打开详情`
-      return
-    }
-    if (detail.hasUnconfirmedSave || detail.hasEditingChanges() || detail.dirtyTracking.hasPendingChanges()) {
-      selectionError.value = `原${recordName}详情仍有待处理的保存或编辑`
       return
     }
     let assertOriginal: () => void
@@ -93,69 +73,31 @@ export function useScopedRecordDetail(options: RecordDetailOptions) {
     const onListChanged = () => {
       try {assertOriginal()} catch {closeDetail(false)}
     }
-    const previousValidation = detail.validateQueryResult
-    const conditions = Object.entries(scope?.rowConditions ?? {})
-    const requiredFields = [primaryKey, ...conditions.map(([field]) => field)]
-    const originalTable = detail.dataTable
-    const originalScope = JSON.stringify(scope)
-    const queryShape = detailQueryShape(detail)
-    const context = {...scope?.queryContext, [keyParameter]: id}
-    const parameters = Object.entries(context)
-    const assertCurrent = (): void => {
-      if (opening.value !== attempt || !ready.value || !session.isCurrent(runtime)
-        || readSourceKey() !== sourceKey || runtime.resolveView(sourceKey) !== list || runtime.resolveView(detailKey) !== detail) {
-        throw Error(`原${recordName}详情入口已失效`)
-      }
-      assertOriginal()
-      if (detail.destroyed || detail.dataTable !== originalTable || list.dataTable !== originalTable
-        || detail.primaryKey !== primaryKey || detail.validateQueryResult !== validate
-        || detail.filterExpression !== undefined || detailQueryShape(detail) !== queryShape
-        || JSON.stringify(options.readScope?.(list)) !== originalScope
-        || Object.keys(detail.queryContext).length !== parameters.length
-        || parameters.some(([key, value]) => detail.queryContext[key] !== value)) {
-        throw Error(`原${recordName}详情查询范围已变化`)
-      }
-    }
-
-    const requireOriginalRow = <Row extends Readonly<Record<string, unknown>>>(read: DetailRead<Row>): Row => {
-      const [saved] = read.rows
-      if (!saved || read.countReported !== true || read.nextPageAvailable === true || read.total !== 1
-        || read.rows.length !== 1 || saved[primaryKey] !== id) throw Error(`未能按原${recordName}键确认唯一详情`)
-      return saved
-    }
-    const validate: DetailResultValidator = async result => {
-      assertCurrent()
-      if (previousValidation) await previousValidation(result)
-      if (options.validateDetail) await options.validateDetail(result)
-      assertCurrent()
-      const resultRow = requireOriginalRow(result)
-      if (result.rowKey(resultRow) !== id) throw Error(`未能按原${recordName}键确认唯一详情`)
-      const unreadable = requiredFields.find(field => result.readFieldAccess(resultRow, field) !== 'visible')
-      if (unreadable) throw Error(`原正式字段不可读：${unreadable}`)
-      if (conditions.some(([field, value]) => resultRow[field] !== value)) throw Error(`${recordName}与原查询范围不一致`)
-    }
-    const attempt = {view: detail, id, assertCurrent, release() {
-      if (!detail.destroyed && detail.validateQueryResult === validate) detail.validateQueryResult = previousValidation
+    const releaseValidation = options.validateDetail?.(detail)
+    const attempt = {view: detail, release() {
+      releaseValidation?.()
       list.events.off('requestStateChanged', onListChanged)
       list.events.off('configChanged', onListChanged)
     }}
     opening.value = attempt
-    detail.validateQueryResult = validate
     list.events.on('requestStateChanged', onListChanged)
     list.events.on('configChanged', onListChanged)
     detailLoading.value = true
     try {
-      // 写入参数会同步通知订阅者。用捕获的原输入核对派发范围和后续结果。
-      detail.queryContext = context
-      assertCurrent()
+      detail.queryContext = {...scope?.queryContext, [keyParameter]: id}
       const result = await detail.requestRefresh({defer: false})
-      assertCurrent()
+      if (opening.value !== attempt || !session.isCurrent(runtime)) return
+      assertOriginal()
       if (!result.success || result.refreshStatus !== 'read') throw detail.loadingError ?? Error(`${recordName}详情未读取完成`)
-      const saved = requireOriginalRow(detail)
-      if (detail.getPkKey(saved) !== id) throw Error(`未能按原${recordName}键确认唯一详情`)
+      const saved = detail.rows[0]
+      if (!saved || detail.countReported !== true || detail.nextPageAvailable === true || detail.total !== 1
+        || detail.rows.length !== 1 || saved[primaryKey] !== id || detail.getPkKey(saved) !== id) {
+        throw Error(`未能按原${recordName}键确认唯一详情`)
+      }
       const assertDetail = captureScopedRow(detail, saved, scope)
       detail.setCurrentRow(saved)
-      assertCurrent()
+      if (opening.value !== attempt || !session.isCurrent(runtime)) return
+      assertOriginal()
       assertDetail()
       detailReady.value = true
     } catch (cause) {
@@ -167,9 +109,5 @@ export function useScopedRecordDetail(options: RecordDetailOptions) {
 
   watch(ready, value => {if (!value) closeDetail(false)})
   onBeforeUnmount(() => closeDetail(false))
-  return {
-    opening, selectionError, detailError, detailLoading, detailReady, closeDetail,
-    openDetail(row: DataRow) {return openFrom(row, () => viewKey.value)},
-    openAlternateDetail(row: DataRow) {return openFrom(row, () => options.alternateSourceKey)},
-  }
+  return {opening, selectionError, detailError, detailLoading, detailReady, openDetail, closeDetail}
 }

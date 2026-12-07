@@ -120,6 +120,7 @@ constructor(
   // ── pending creates ───────────────────────
   /** 待新增行数据（pk → row），行从未在服务端存在，强引用保留 */
   private _createRows = new Map<string | number, DataRow>()
+  private readonly removedCreates = new WeakSet<DataRow>()
   /** 待新增行主键集合（与 _createRows 同步维护，避免每次 getter 创建新 Set） */
   private _createIds = new Set<string | number>()
 
@@ -172,6 +173,12 @@ constructor(
     this._createIds.delete(id)
     return true
   }
+
+  /** 本次待新增对象的原引用，供已派发回执区分同键后来创建。 */
+  getPendingCreateSnapshot(id: string | number): DataRow | undefined {return this._createRows.get(id)}
+
+  /** 仅记录经过隐式或显式删除动作的原新增对象，普通丢弃不记为删除意图。 */
+  wasPendingCreateRemoved(row: DataRow): boolean {return this.removedCreates.has(row)}
 
   // ─────────────────────────────────────────────
   // 写入 — 编辑
@@ -233,8 +240,10 @@ constructor(
    * @param snapshot 被删除行的完整快照（强引用，提交失败时用于还原 UI）
    */
   trackDelete(id: string | number, snapshot: DataRow): void {
-    if (this._createRows.has(id)) {
+    const create = this._createRows.get(id)
+    if (create) {
       // 本地新行被删除 → 取消新增即可，不产生 server delete
+      this.removedCreates.add(create)
       this.cancelCreate(id)
       return
     }
@@ -328,6 +337,12 @@ constructor(
     return this._deleteSnapshots.get(id)
   }
 
+  /** @internal 换用本次正式回读的删除快照，或在摄取失败时恢复原引用。 */
+  replacePendingDeleteSnapshot(id: string | number, row: DataRow): void {
+    if (!this._deleteIds.has(id)) throw new Error('DATA_VIEW_DELETE_REBASE: 待删除草稿已失效')
+    this._deleteSnapshots.set(id, row)
+  }
+
   /**
    * 获取指定行在首次手工编辑**前**的快照（dirty update 专用）。
    *
@@ -335,6 +350,12 @@ constructor(
    */
   getOriginal(id: string | number): DataRow | undefined {
     return this._dirtySnapshots.get(id)
+  }
+
+  /** @internal 查询摄取失败时还原未发布的原暂存快照及其引用。 */
+  restoreUpdateSnapshot(id: string | number, snapshot: DataRow): void {
+    this._dirtyIds.add(id)
+    this._dirtySnapshots.set(id, snapshot)
   }
 
   /**
@@ -353,6 +374,13 @@ constructor(
     const fields = this._getEditableFields()
     if (fields) {
       for (const key of fields) {
+        const fromVal = original[key]
+        const toVal = current[key]
+        if (!Object.is(fromVal, toVal)) diff[key] = { from: fromVal, to: toVal }
+      }
+    } else {
+      const allKeys = new Set([...Object.keys(original), ...Object.keys(current)])
+      for (const key of allKeys) {
         const fromVal = original[key]
         const toVal = current[key]
         if (!Object.is(fromVal, toVal)) diff[key] = { from: fromVal, to: toVal }

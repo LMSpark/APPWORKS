@@ -29,7 +29,7 @@
 - 查询 wire 字面量：`OrderType` / `WireFilterOperator` / `GroupFunType` 以合同台账为真源；前端 `DataViewFilterOperator`/`SortDirection`/`AggregateType` 仅 spark-data。过滤公开树、存储文本与 wire 转换统一由 spark-data 的 `DataViewFilterCodec` 承接，宿主不另建过滤 mapper。
 - 实现闸门：`ProjectBlueprintImplGate` 仅 `spark-project-model`；禁止宿主 `PageDesignImplGate` 与薄包再导出。
 - DataSpace 资源类型：CN wire 映射仅 `data-space-resource-type-wire.ts`；目录为 `Extract<table|view>`；→ TableResourceType 仅宿主 frontend-model-adapter。
-- 权限 → UI：唯一 mapper `src/platform-adapters/permission/lowcode-permission-to-data-permission.ts`。
+- 权限消费：SPARK Data 的[行权限](spark-data/src/query/formal-owner/model/row-permission.ts)解释正式查询结果。组件的[动作权限解析器](spark-component/src/permission/PermissionResolver.ts)调用绑定 DataView 的权限入口。
 - 平台数据定义 / 运行装配：SPARK Data 的 DataTable owner adapter + 宿主 `src/platform-adapters/data-space/*`；宿主不再提供并行数据 API。
 - 页面工具：`spark-project-model` 的 `PageTool` 仅有 rule.json / script.js / style.css；`ScenarioViewFile` 独立持有场景视图配置。`PageRuntime` 按每次调用装配数据，工具 ID、蓝图节点 ID 与场景 ID 分离。
 

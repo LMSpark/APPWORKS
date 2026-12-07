@@ -5,7 +5,7 @@
  * AI用途：装配明确场景、物化绑定及刷新干净实例。
  */
 import { deepClone, isRecord, Logger } from '@spark-appworks/spark-utils'
-import { buildDataViewKey, parseDataViewKey, resolveDataViewKey, visitSparkNodeDataViewBindings, type DataSet, type DataView, type DataViewQueryContext } from '@spark-appworks/spark-data'
+import { buildDataViewKey, hasDetachedCreateDrafts, parseDataViewKey, resolveDataViewKey, visitSparkNodeDataViewBindings, type DataSet, type DataView, type DataViewQueryContext } from '@spark-appworks/spark-data'
 import type { PageTool, PageToolDefinition } from './page-tool'
 import { PageContentRuntime } from './content/runtime-content'
 
@@ -42,6 +42,8 @@ export type PageRuntimeOptions = {
   verifyLoadedSource?: () => Promise<void>
   loadScenario: (scenarioId: string) => Promise<DataSet>
   loadTool?: () => Promise<PageTool>
+  /** 整组场景装配成功后、向页面交付之前，复核本次调用的正式来源。 */
+  verifyLoad?: () => Promise<void>
 }
 /** 不可变调用身份快照，重载保持 instanceId，场景身份不能取默认首空间。 */
 export type PageRuntimeCall = Readonly<{ instanceId: string; pageId: string; scenarioIds: readonly string[]; mainScenarioId?: string;
@@ -80,6 +82,7 @@ export class PageRuntime {
   readonly #verifyLoadedSource: PageRuntimeOptions['verifyLoadedSource']
   readonly #loadScenario: PageRuntimeOptions['loadScenario']
   readonly #loadTool: PageRuntimeOptions['loadTool']
+  readonly #verifyLoad: PageRuntimeOptions['verifyLoad']
   readonly #dataSets = new Map<string,DataSet>()
   readonly #scenarioLoading = new Map<string,Promise<DataSet>>()
   readonly #scenarioLoadedListeners = new Set<(dataSet:DataSet)=>void>()
@@ -108,8 +111,7 @@ export class PageRuntime {
     const source=options.source ?? {mode:'design' as const,sourceRevision:'working',publicationRef:null,scenarioIds:ids}
     if(!options.resolveSource) this.#source=PageRuntime.#snapshotSource(source,ids)
     this.#tool=options.tool;this.#loadScenario=options.loadScenario;this.#loadTool=options.loadTool
-    this.#resolveSource=options.resolveSource
-    this.#verifyLoadedSource=options.verifyLoadedSource
+    this.#resolveSource=options.resolveSource;this.#verifyLoad=options.verifyLoad
     this.call=Object.freeze({instanceId:options.instanceId ?? crypto.randomUUID(),pageId,scenarioIds:Object.freeze(ids),...(deferred===undefined ? {} : {deferredScenarioIds:Object.freeze([...deferred])}),...(options.mainScenarioId ? {mainScenarioId:options.mainScenarioId} : {}),...(scenarioInputs===undefined ? {} : {scenarioInputs})})
   }
   /** 解析 URL 的单个 scenarioInputs JSON；场景归属由构造本次调用时校验。 */
@@ -183,7 +185,7 @@ export class PageRuntime {
       for (const table of Object.values(dataSet.tables)) {
         for (const view of Object.values(table.views)) {
           if (view.mutating || view.hasUnconfirmedSave || view.hasPendingSavedRowPermissions
-            || view.dirtyTracking.hasPendingChanges() || view.editingRows.length > 0) return true
+            || view.dirtyTracking.hasPendingChanges() || view.editingRows.length > 0 || hasDetachedCreateDrafts(view)) return true
         }
       }
     }
@@ -223,10 +225,7 @@ export class PageRuntime {
       this.#assertGeneration(generation)
       const failure=results.find(result=>result.status==='rejected');if(failure?.status==='rejected')throw failure.reason
       if(new Set(dataSets).size!==dataSets.length)throw new Error('页面场景共享了同一个运行数据集')
-      if(this.#verifyLoadedSource){
-        await this.#verifyLoadedSource()
-        this.#assertGeneration(generation)
-      }
+      if(this.#verifyLoad){await this.#verifyLoad();this.#assertGeneration(generation)}
       for(let i=0;i<dataSets.length;i++){
         const ds=dataSets[i];const id=ids[i]
         if(!ds || !id || ds.scenarioId!==id || ds.destroyed)throw new Error('场景装配返回错误的数据空间身份')

@@ -52,6 +52,16 @@ describe('Vue page registry', () => {
     })).toThrow('dataSpaceId must be a non-empty string')
   })
 
+  it('requires a hidden app entry and complete original identity for a legacy project target', () => {
+    const page = {path: '/OldPage', title: '原入口', scope: 'app', source: 'src/views/app/Settings.vue', hidden: true,
+      legacyProjectId: '9D23288E069FF46DFEDC74A96AE24986', navigationId: 'NAV', dataSpaceId: 'SCENE'}
+    const parse = (entry: typeof page) => parseVuePagesConfig({protocol: 'spark-appworks.vue-pages', schemaVersion: 1, pages: [entry]})
+    expect(parse(page).pages[0]?.legacyProjectId).toBe(page.legacyProjectId)
+    expect(() => parse({...page, hidden: false})).toThrow('legacyProjectId requires a hidden app page')
+    expect(() => parse({...page, navigationId: ''})).toThrow('navigationId must be a non-empty string')
+    expect(() => parse({...page, scope: 'enterprise'})).toThrow('legacyProjectId requires a hidden app page')
+  })
+
   it('keeps duplicate path rejection when dataSpaceId is present', () => {
     expect(() => parseVuePagesConfig({
       protocol: 'spark-appworks.vue-pages',

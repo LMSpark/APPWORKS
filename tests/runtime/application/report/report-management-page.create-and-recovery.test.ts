@@ -185,7 +185,8 @@ function journal(
   const views = entries.map(entry => ({
     tableName: entry.view.tableName, viewId: entry.view.viewId, ids: ['original-id'],
     resourceType: undefined, owner: 'database' as const, completed: entry.state === 'applied',
-    state: entry.state, originalError: entry.state === 'unknown' ? new Error('receipt unavailable') : undefined,
+    state: entry.state, confirmedCount: entry.state === 'applied' ? 1 : 0,
+    originalError: entry.state === 'unknown' ? new Error('receipt unavailable') : undefined,
   }))
   const phaseState = completed ? 'completed' as const : views.some(item => item.state === 'unknown') ? 'unknown' as const
     : views.some(item => item.state === 'not-applied') ? 'not-applied' as const : 'pending' as const

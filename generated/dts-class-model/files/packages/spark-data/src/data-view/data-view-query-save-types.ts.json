@@ -1202,6 +1202,44 @@
           "items": {
             "$ref": "#/$defs/DataViewQuerySaveRow"
           }
+        },
+        "originalDraft": {
+          "type": "object",
+          "properties": {
+            "refreshIdentity": {
+              "type": "string"
+            },
+            "readback": {
+              "type": "object",
+              "properties": {
+                "input": {
+                  "$ref": "../types/view-and-query.ts.json#/$defs/QueryParams"
+                },
+                "matchesCascade": {
+                  "type": "object",
+                  "title": "() => boolean"
+                }
+              },
+              "required": [
+                "input"
+              ],
+              "additionalProperties": false
+            },
+            "created": {
+              "type": "object",
+              "title": "ReadonlyMap<string | number, Readonly<{ row: DataRow; explicitId: boolean; }>>"
+            },
+            "deleted": {
+              "type": "object",
+              "title": "ReadonlyMap<string | number, DataRow>"
+            }
+          },
+          "required": [
+            "refreshIdentity",
+            "created",
+            "deleted"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -1210,7 +1248,8 @@
         "context",
         "added",
         "changed",
-        "deleted"
+        "deleted",
+        "originalDraft"
       ],
       "additionalProperties": false
     },
@@ -1377,6 +1416,44 @@
             "$ref": "#/$defs/DataViewQuerySaveRow"
           }
         },
+        "originalDraft": {
+          "type": "object",
+          "properties": {
+            "refreshIdentity": {
+              "type": "string"
+            },
+            "readback": {
+              "type": "object",
+              "properties": {
+                "input": {
+                  "$ref": "../types/view-and-query.ts.json#/$defs/QueryParams"
+                },
+                "matchesCascade": {
+                  "type": "object",
+                  "title": "() => boolean"
+                }
+              },
+              "required": [
+                "input"
+              ],
+              "additionalProperties": false
+            },
+            "created": {
+              "type": "object",
+              "title": "ReadonlyMap<string | number, Readonly<{ row: DataRow; explicitId: boolean; }>>"
+            },
+            "deleted": {
+              "type": "object",
+              "title": "ReadonlyMap<string | number, DataRow>"
+            }
+          },
+          "required": [
+            "refreshIdentity",
+            "created",
+            "deleted"
+          ],
+          "additionalProperties": false
+        },
         "receipt": {
           "$ref": "#/$defs/DataViewQuerySaveReceipt"
         },
@@ -1394,6 +1471,7 @@
         "added",
         "changed",
         "deleted",
+        "originalDraft",
         "receipt",
         "recovered"
       ],
@@ -2955,11 +3033,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    executor: DataViewQueryExecutor;\n    identity: DataViewQueryIdentity;\n    tableConfig?: DataViewQuerySaveChange['tableConfig'];\n    context: DataViewQueryResult;\n    added: readonly DataViewQuerySaveRow[];\n    changed: readonly DataViewQuerySaveRow[];\n    deleted: readonly DataViewQuerySaveRow[];\n}>",
+        "declarationTypeText": "Readonly<{\n    executor: DataViewQueryExecutor;\n    identity: DataViewQueryIdentity;\n    tableConfig?: DataViewQuerySaveChange['tableConfig'];\n    context: DataViewQueryResult;\n    added: readonly DataViewQuerySaveRow[];\n    changed: readonly DataViewQuerySaveRow[];\n    deleted: readonly DataViewQuerySaveRow[];\n    /** 本地暂存对象的原引用，仅供确认后区分同键后来意图。 */\n    originalDraft: Readonly<{\n        refreshIdentity: string | undefined;\n        /** 树查询和独立级联绑定实际输入，级联还须复核原来源与正式父键。 */\n        readback?: Readonly<{\n            input: QueryParams | undefined;\n            matchesCascade?: () => boolean;\n        }>;\n        created: ReadonlyMap<string | number, Readonly<{\n            row: DataRow;\n            explicitId: boolean;\n        }>>;\n        deleted: ReadonlyMap<string | number, DataRow>;\n    }>;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    executor: DataViewQueryExecutor;\n    identity: DataViewQueryIdentity;\n    tableConfig?: DataViewQuerySaveChange['tableConfig'];\n    context: DataViewQueryResult;\n    added: readonly DataViewQuerySaveRow[];\n    changed: readonly DataViewQuerySaveRow[];\n    deleted: readonly DataViewQuerySaveRow[];\n}>",
+            "typeText": "Readonly<{\n    executor: DataViewQueryExecutor;\n    identity: DataViewQueryIdentity;\n    tableConfig?: DataViewQuerySaveChange['tableConfig'];\n    context: DataViewQueryResult;\n    added: readonly DataViewQuerySaveRow[];\n    changed: readonly DataViewQuerySaveRow[];\n    deleted: readonly DataViewQuerySaveRow[];\n    /** 本地暂存对象的原引用，仅供确认后区分同键后来意图。 */\n    originalDraft: Readonly<{\n        refreshIdentity: string | undefined;\n        /** 树查询和独立级联绑定实际输入，级联还须复核原来源与正式父键。 */\n        readback?: Readonly<{\n            input: QueryParams | undefined;\n            matchesCascade?: () => boolean;\n        }>;\n        created: ReadonlyMap<string | number, Readonly<{\n            row: DataRow;\n            explicitId: boolean;\n        }>>;\n        deleted: ReadonlyMap<string | number, DataRow>;\n    }>;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -2997,6 +3075,12 @@
             },
             {
               "name": "deleted",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "originalDraft",
+              "jsdoc": "本地暂存对象的原引用，仅供确认后区分同键后来意图。",
               "readable": true,
               "writable": false
             }

@@ -53,6 +53,7 @@ type DataSpaceRuntimeSaveCommand = Readonly<{
   assertNewWriteCurrent?: () => void
   changes: readonly DataSpaceRuntimeSaveChange[]
   signal?: AbortSignal
+  assertDispatchCurrent?: () => void
 }>
 /** 实际保存回执和推进后的独立上下文；失败不产生确认结果。 */
 type DataSpaceRuntimeSaveResult = Awaited<ReturnType<DataSpaceRequest['save']>>
@@ -90,6 +91,21 @@ type DataSpaceResourceQuery = Readonly<{
 }>
 /** 仅定位原生资源，不加载模型字段或查询业务数据。 */
 type DataSpaceRuntimeQuerySource = Pick<FormalModelDescriptor, 'sourceType' | 'sourceName'>
+
+/** 验证 owner 可见的本次结果。原生树按字符串索引节点，数字与同文字符串也会占用同一位置。 */
+function assertFormalTreeNodeKeys(result: DataSpaceQueryContext, fields: ReadonlySet<string>): void {
+  for (const field of fields) {
+    const keys = new Set<string>()
+    for (const row of result.rows) {
+      const value = row[field]
+      const valid = typeof value === 'string' ? value.trim().length > 0 : typeof value === 'number' && Number.isFinite(value)
+      if (!valid) throw new Error(`SPARK_TREE_NODE_KEY_INVALID: 树节点键缺少可用值 ${field}`)
+      const address = String(value)
+      if (keys.has(address)) throw new Error(`SPARK_TREE_NODE_KEY_AMBIGUOUS: 树节点键在本次结果中重复 ${field}`)
+      keys.add(address)
+    }
+  }
+}
 
 /** 拥有原查询缓存、保存基线归属和同模型读写串行化；DataView 与 DataSet 消费同一实际保存 owner。 */
 export class DataSpaceRuntimeApi {
@@ -444,6 +460,9 @@ export class DataSpaceRuntimeApi {
       return {...projection, name, group: DataSpaceQueryAggregation.group(field.group), ...(aggregate ? {valueFun: aggregate} : {})}
     })
     const treeFields = DataSpaceRuntimeApi.resolveTreeFields(view, new Set(outputFields.map(field => field.canonicalName)), options.tree)
+    const treeNodeKeys = new Set<string>()
+    if (options.tree) treeNodeKeys.add(options.tree.keyField)
+    if (view.treeConfig) treeNodeKeys.add(view.treeConfig.idField ?? 'id')
     // 显式视图分组整组覆盖；没有显式分组时保持既有模型分组依赖。
     const groups = new Map<string, number>()
     for (const field of model.fields) {
@@ -540,6 +559,7 @@ export class DataSpaceRuntimeApi {
             throw new Error(`SPARK_TREE_FIELD_UNAVAILABLE: 树字段未返回或不可读: ${field}`)
           }
         }
+        assertFormalTreeNodeKeys(result, treeNodeKeys)
       },
       definition: model,
     }
@@ -591,14 +611,14 @@ export class DataSpaceRuntimeApi {
     return this.runSave(command)
   }
 
-  /** 按原键核对已派发目标。通用数据接口只提供现态，缺原提交终态时保留原批次。 */
+  /** 精确回读原目标。通用数据接口没有原请求终态时保留原批次和行围栏。 */
   public verifyPendingSave(command: DataSpaceRuntimeSaveCommand): Promise<DataSpaceRuntimeSaveResult> {
     return this.runSave(command, true)
   }
 
   private async runSave(command: DataSpaceRuntimeSaveCommand, verifyOnly = false): Promise<DataSpaceRuntimeSaveResult> {
     const scope = this.currentScope()
-    const {signal, assertDispatchCurrent, assertNewWriteCurrent} = command
+    const {signal, assertDispatchCurrent} = command
     signal?.throwIfAborted()
     const targets = command.changes.map(change => ({...change,
       identity: new DataSpaceQueryTable(change.identity).identity, changes: structuredClone(change.changes)}))
@@ -619,8 +639,6 @@ export class DataSpaceRuntimeApi {
       return pending
     }
     const originalPending = pendingFor()
-    const requiresOriginalReceipt = (pending: DataSpaceRuntimeUnconfirmed | undefined) => verifyOnly
-      || pending?.captures.some(change => change.tableConfig?.crudConfig?.requireOriginalReceipt === true) === true
     if (verifyOnly && !originalPending) throw new Error('SPARK_SAVE_RECOVERY: 原待核验批次已失效')
     const keys = [...new Set(changes.map(change => this.resourceKey(scope, change.identity)))].sort()
     changes.forEach(change => this.assertContextOwner(scope, change))
@@ -637,8 +655,8 @@ export class DataSpaceRuntimeApi {
       changes.forEach(change => this.assertContextOwner(scope, change))
       assertDispatchCurrent?.()
       const pending = pendingFor()
-      if (requiresOriginalReceipt(originalPending) && originalPending !== pending) {
-        throw new Error('SPARK_SAVE_RECOVERY: 原待核验批次已变化')
+      if (originalPending !== undefined && pending !== originalPending) {
+        throw new Error('SPARK_SAVE_RECOVERY: 原待核验批次已失效')
       }
       if (!pending) this.assertNoOtherPendingSave(scope, changes)
       this.invalidateQueryCache()
@@ -646,22 +664,21 @@ export class DataSpaceRuntimeApi {
       let responseAccepted = false
       try {
         if (pending !== undefined) {
-          const assertOriginalPending = () => {
+          const assertPending = () => {
             assertDispatchCurrent?.()
             this.assertScope(scope)
             signal?.throwIfAborted()
-            if (pendingFor() !== pending) throw new Error('SPARK_SAVE_RECOVERY: 原待核验批次已变化')
+            if (pendingFor() !== pending) throw new Error('SPARK_SAVE_RECOVERY: 原待核验批次已失效')
           }
           try {
-            receipts = await this.verifyUnconfirmedSave({changes: pending.captures, scope, keys, assertDispatchCurrent: assertOriginalPending})
-            assertOriginalPending()
-          } catch (cause) {
+            receipts = await this.verifyUnconfirmedSave({changes: pending.captures, scope, keys, assertDispatchCurrent: assertPending})
+            assertPending()
+          }
+          catch (cause) {
             throw new Error(`SPARK_SAVE_UNVERIFIABLE: 原提交精确回读未能确认: ${
               cause instanceof Error ? cause.message : String(cause)}`, {cause})
           }
-          if (requiresOriginalReceipt(pending)) {
-            throw new Error('SPARK_SAVE_RECOVERY_OUTCOME_REQUIRED: 已按原键回读，仍缺少原请求终态')
-          }
+          if (verifyOnly) throw new Error('SPARK_SAVE_RECOVERY_OUTCOME_REQUIRED: 已按原键回读，仍缺少原请求终态')
           for (const [index, receipt] of receipts.entries()) {
             const change = changes[index]
             if (change === undefined) throw new Error('SPARK_SAVE_RECOVERY: 缺少原保存目标')
@@ -677,8 +694,7 @@ export class DataSpaceRuntimeApi {
           return receipts
         }
         receipts = await this.#saveRequest.save({ changes, config, ...(signal === undefined ? {} : { signal }),
-          ...(assertDispatchCurrent === undefined ? {} : {assertDispatchCurrent}),
-          ...(assertNewWriteCurrent === undefined ? {} : {assertNewWriteCurrent}) })
+          ...(assertDispatchCurrent === undefined ? {} : {assertDispatchCurrent}) })
         responseAccepted = true
         this.assertScope(scope)
         for (const [index, receipt] of receipts.entries()) {
@@ -690,7 +706,8 @@ export class DataSpaceRuntimeApi {
           if (receipt.added.length && receipt.context.hasPendingSavedRowPermissions) {
             try {
               assertDispatchCurrent?.()
-              const context = await this.refreshSavedPermissions({context:receipt.context,identity:change.identity,scope,heldMutationKeys:new Set(keys),targetIds:receipt.added.map(row => receipt.context.rowKey(row)),assertQueryCurrent:assertDispatchCurrent})
+              const context = await this.refreshSavedPermissions({context:receipt.context,identity:change.identity,scope,heldMutationKeys:new Set(keys),targetIds:receipt.added.map(row => receipt.context.rowKey(row)),
+                ...(assertDispatchCurrent === undefined ? {} : {assertQueryCurrent: assertDispatchCurrent})})
               receipts[index] = {...receipt, context, added: receipt.added.map(row => context.rows.find(queried =>
                 Object.is(context.rowKey(queried), receipt.context.rowKey(row))) ?? row)}
             }
@@ -744,7 +761,7 @@ export class DataSpaceRuntimeApi {
     changes: readonly DataSpaceRuntimePreparedSaveChange[]
     scope: string
     keys: readonly string[]
-    assertDispatchCurrent?: (() => void) | undefined
+    assertDispatchCurrent?: () => void
   }>): Promise<DataSpaceRuntimeSaveResult> {
     const receipts: DataSpaceRuntimeSaveResult = []
     const {changes, scope, keys, assertDispatchCurrent} = parameters
@@ -791,8 +808,15 @@ export class DataSpaceRuntimeApi {
     return receipts
   }
 
-    private async refreshSavedPermissions(parameters:Readonly<{context:DataSpaceQueryContext;identity:DataSpaceQueryIdentity;scope:string;heldMutationKeys?:ReadonlySet<string>|undefined;targetIds?:readonly unknown[]|undefined;assertQueryCurrent?: (() => void) | undefined}>): Promise<DataSpaceQueryContext> {
- const {context,identity,scope,heldMutationKeys,targetIds,assertQueryCurrent}=parameters
+  private async refreshSavedPermissions(parameters: Readonly<{
+    context: DataSpaceQueryContext
+    identity: DataSpaceQueryIdentity
+    scope: string
+    heldMutationKeys?: ReadonlySet<string>
+    targetIds?: readonly unknown[]
+    assertQueryCurrent?: () => void
+  }>): Promise<DataSpaceQueryContext> {
+    const {context, identity, scope, heldMutationKeys, targetIds, assertQueryCurrent} = parameters
 
     this.assertContextOwner(scope, {identity, context, changes: {}})
     if (!context.hasPendingSavedRowPermissions) return context

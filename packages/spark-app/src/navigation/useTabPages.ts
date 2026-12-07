@@ -38,6 +38,7 @@ function toTab(route: RouteLocationNormalizedLoaded): TabPage | null {
   const systemPage = owner?.getSystemPageInstance(route)
   if (route.meta['systemPageIdentityHost'] === true && systemPage === undefined) return null
   const runtime = owner?.getPageRuntime(route)
+  if (route.meta['type'] === 'config-page' && runtime === undefined) return null
   const view = runtime ? owner?.getPageRuntimeView(route) : undefined
   const pageId = route.meta['pageId']
   const homePath = owner?.getNavTree()?.homePath

@@ -32,6 +32,62 @@ function fixture(rejectHistoryBeforeWrite=false,exposeRevision=true,resourceId='
 }
 
 describe('file readback cannot prove an unknown attempt was not applied',()=>{
+  it.each(['create','update','delete'] as const)('verifies the original %s after the old working query becomes stale',async operation=>{
+    const f=fixture(), input=f.view.queryContext, key=JSON.stringify(['PAGE','rule.json'])
+    if(operation==='create'){f.current.text=null;f.current.revision=null}
+    try{
+      await f.view.refresh()
+      if(operation==='create')await f.view.addRow({pageId:'PAGE',fileName:'rule.json',text:'submitted'})
+      else if(operation==='update')f.view.updateEditingValue(key,'text','submitted')
+      else await f.view.removeRow(key)
+      const mutation=operation==='delete'?f.remove:f.write
+      mutation.mockRejectedValueOnce(new Error('timeout'))
+      await expect(f.dataSet.saveChanges()).rejects.toThrow('timeout')
+      const batchId=f.dataSet.saveJournal.batchId
+      if(!batchId)throw Error('Original file batch missing')
+      const verify=()=>f.dataSet.verifySaveJournalAndRead({batchId,receiptViews:[f.view],readbackViews:[]})
+      f.view.queryContext={...input,fileName:'script.js'}
+      const reads=f.read.mock.calls.length
+      expect((await verify()).settlement).toBe('unknown')
+      expect(f.read).toHaveBeenCalledTimes(reads)
+      f.view.queryContext=input
+      f.current.text=operation==='delete'?null:'submitted'
+      f.current.revision=operation==='delete'?null:'v2'
+      expect(await verify()).toMatchObject({settlement:'confirmed',journal:{views:[{state:'applied',confirmedCount:1}]}})
+      expect(f.read).toHaveBeenCalledTimes(reads+1)
+      expect(mutation).toHaveBeenCalledOnce()
+      expect(f.view.hasUnconfirmedSave).toBe(false)
+      expect(()=>f.view.captureReadResult()).toThrow()
+      const reopened=f.view.dataTable!.getOrCreateView('reopened')
+      reopened.queryContext=input
+      f.bind(reopened)
+      await reopened.loadFromServer()
+      expect(reopened.rows.map(row=>row['text'])).toEqual(operation==='delete'?[]:['submitted'])
+    }finally{f.dataSet.destroy()}
+  })
+
+  it('keeps edit input arriving after the original file update was sent',async()=>{
+    const f=fixture(), input=f.view.queryContext, key=JSON.stringify(['PAGE','rule.json'])
+    let deliver=():void=>{}
+    const lost=new Promise<void>(resolve=>{deliver=resolve})
+    try{
+      await f.view.refresh()
+      f.view.updateEditingValue(key,'text','submitted')
+      f.write.mockImplementationOnce(async()=>{await lost;throw new Error('timeout')})
+      const saving=expect(f.dataSet.saveChanges()).rejects.toThrow('timeout')
+      try{
+        await vi.waitFor(()=>expect(f.write).toHaveBeenCalledOnce())
+        f.view.updateEditingValue(key,'text','later input')
+        f.view.queryContext={...input,fileName:'script.js'}
+        f.view.queryContext=input
+      }finally{deliver();await saving}
+      f.current.text='submitted';f.current.revision='v2'
+      expect((await f.dataSet.verifySaveJournal()).views).toMatchObject([{state:'applied',confirmedCount:1}])
+      expect(f.view.getEditingPatch(key)).toEqual({text:'later input'})
+      expect(f.write).toHaveBeenCalledOnce()
+    }finally{deliver();f.dataSet.destroy()}
+  })
+
   it('requires the frozen original deletion target and never reuses an earlier receipt for the same file',async()=>{
     const f=fixture()
     const queryContext={pageId:'PAGE',fileName:'rule.json'}

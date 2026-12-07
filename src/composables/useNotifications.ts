@@ -7,8 +7,7 @@
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import type { LowcodeNotificationMessage } from '@spark-appworks/spark-ai/agent'
 import { lowcodeRealtime } from '@/platform-adapters/lowcode-http'
-import { onNotificationEvent, onPageConfigChange } from '@/services/sse-events'
-import type { FileChangeEvent } from '@/services/sse-events'
+import { onNotificationEvent } from '@/services/sse-events'
 
 /** Notification Item 的语义模型。 */
 export type NotificationItem = {
@@ -67,18 +66,6 @@ function createServerNotificationItem(message: LowcodeNotificationMessage, sourc
   if (message.messageId !== undefined) item.remoteId = message.messageId
   if (message.messageLogId !== undefined) item.messageLogId = message.messageLogId
   return item
-}
-
-function createPageConfigNotificationItem(event: FileChangeEvent): NotificationItem {
-  return {
-    id: nextId++,
-    title: '页面配置变更',
-    message: `${event.pageId} / ${event.file}`,
-    time: event.timestamp,
-    read: false,
-    category: 'page-config',
-    source: 'sse',
-  }
 }
 
 function hasRemote(remoteId: string | undefined): boolean {
@@ -168,9 +155,6 @@ function connect(): void {
     onNotificationEvent((message) => {
       if (hasRemote(message.messageId)) return
       showDesktopNotification(pushNotification(createServerNotificationItem(message, 'sse')))
-    }),
-    onPageConfigChange((event) => {
-      pushNotification(createPageConfigNotificationItem(event))
     }),
   ]
   void loadOfflineMessages()

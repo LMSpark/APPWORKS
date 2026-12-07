@@ -10,10 +10,15 @@ import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config
 vi.mock('@/services/sse-events', async importOriginal => (await import('./use-dev-state-page-data-history.fixtures')).createSseEventsMock(importOriginal))
 vi.mock('@/platform-adapters/data-space/runtime', async importOriginal => (await import('./use-dev-state-page-data-history.fixtures')).createRuntimeMock(importOriginal))
 vi.mock('@/platform-adapters/lowcode-http', async () => (await import('./use-dev-state-page-data-history.fixtures')).createLowcodeHttpMock())
-vi.mock('@/platform-adapters/lowcode-page-files', async () => (await import('./use-dev-state-page-data-history.fixtures')).createLowcodePageFilesMock())
+vi.mock('@/platform-adapters/project/project-gateways', async () => ({
+  createLowcodeProjectGateways: (await import('./use-dev-state-page-data-history.fixtures')).createLowcodePageFilesMock().createLowcodeProjectGateways,
+}))
+vi.mock('@/platform-adapters/page-delivery/file-transport', async () => ({
+  createPageToolFilesIo: (await import('./use-dev-state-page-data-history.fixtures')).createLowcodePageFilesMock().createPageToolFilesIo,
+}))
 
 import {createDevStateWithConfigPages, ensureDevStateActivePageLoaded, isolateAppProjectWorkspaceForTest} from './dev-state-test-fixture'
-import {httpGet, httpPut, readModels, previewLoad, previewCalls, savedVersions, scenarioVersions, scenarioCreateCalls, loseScenarioReceipt, designVersions, designWorking, readPlan, assemblePlan, beforePublicationSnapshot, beforePublicationVersionRead, fixtureText, sceneNode, selectPreviewNode} from './use-dev-state-page-data-history.fixtures'
+import {httpGet, httpPut, readModels, previewLoad, previewCalls, savedVersions, scenarioVersions, scenarioCreateCalls, loseScenarioReceipt, designVersions, designWorking, readPlan, assemblePlan, planModelBindings, beforePublicationSnapshot, beforePublicationVersionRead, fixtureText, sceneNode, selectPreviewNode} from './use-dev-state-page-data-history.fixtures'
 describe('tool and shared scenario editing owners',()=>{
  beforeEach(()=>{isolateAppProjectWorkspaceForTest();localStorage.clear();sessionStorage.clear();httpGet.mockReset();httpPut.mockReset();httpGet.mockResolvedValue({content:''});readModels.mockReset();previewLoad.mockReset();vi.spyOn(LowcodeDictionary,'loadEditor').mockImplementation(async()=>({dataSet:DataSet.fromJson({scenarioId:LowcodeDictionary.editorScenarioId,tables:{_Base_DictType:{modelBinding:{modelId:`${LowcodeDictionary.editorScenarioId}dictionary`,modelName:'_Base_DictType'},columns:[{name:'rowid',type:'string',isPrimaryKey:true},{name:'Name',type:'string'}],views:{default:{}}}}})}))})
  afterEach(()=>{vi.useRealTimers();previewCalls.clear();savedVersions.clear();scenarioVersions.clear();scenarioCreateCalls.length=0;loseScenarioReceipt.clear();designVersions.clear();designWorking.clear()})
@@ -24,6 +29,7 @@ describe('tool and shared scenario editing owners',()=>{
   beforeEach(() => {
    readPlan.mockReset().mockRejectedValue(new LowcodeApiError(404, 'fixture Plan absent'))
    assemblePlan.mockReset()
+   planModelBindings.clear()
   })
 
   function scenario(scenarioId: string) {
@@ -102,13 +108,16 @@ describe('tool and shared scenario editing owners',()=>{
     expect(save).toHaveBeenCalledOnce()
     const finalText = designWorking.get(path)
     expect(finalText).toContain('orders-page')
+    expect(JSON.parse(finalText ?? 'null')).toMatchObject({call: {
+     version: 1, projectId: 'homepage', nodeId: 'orders-page-node', mainScenarioId: 'scene', navigationSha256: expect.stringMatching(/^[a-f0-9]{64}$/),
+    }})
     expect([...designVersions.entries()].filter(([key])=>key.includes('/versions/publication-manifest.json/'))
       .map(([,text])=>text)).toEqual([finalText])
    } finally {write.mockRestore();wrapper.unmount()}
   })
 
-  it('recovers the original working manifest write before completing publication', async () => {
-   configurePagedataAssembly()
+  it.each(['pagedata', 'Dataset Plan'])('recovers the original working manifest write before completing publication with %s', async kind => {
+   const {sources} = configurePublicationSources(kind)
    const key = 'homepage/orders-page/publication-manifest.json'
    const set = designWorking.set.bind(designWorking)
    const write = vi.spyOn(designWorking, 'set').mockImplementationOnce((path, text) => {
@@ -124,6 +133,10 @@ describe('tool and shared scenario editing owners',()=>{
     page.actions.value.saveDelivery()
     await vi.waitFor(()=>expect(status()).toContain('交付保存失败'))
     expect(designWorking.has(key)).toBe(true)
+    const original = designWorking.get(key)!
+    if (kind === 'Dataset Plan') expect(JSON.parse(original)).toMatchObject({schemaVersion: 3, dataset: expect.arrayContaining([
+      expect.objectContaining({scenarioId: 'scene', text: sources.get('scene')}),
+    ])})
     expect(write).toHaveBeenCalledOnce()
     expect(save).not.toHaveBeenCalled()
     page.verifyPendingWrites()
@@ -134,6 +147,7 @@ describe('tool and shared scenario editing owners',()=>{
     await vi.waitFor(()=>expect(status()).toContain('发布指针已一次切换并读回'))
     expect(write).toHaveBeenCalledOnce()
     expect(save).toHaveBeenCalledOnce()
+    expect(designWorking.get(key)).toBe(original)
     expect([...designVersions.entries()].filter(([path]) => path.includes('/versions/publication-manifest.json/'))
       .map(([,text])=>text)).toEqual([designWorking.get(key)])
    } finally {write.mockRestore();wrapper.unmount()}
@@ -204,6 +218,122 @@ describe('tool and shared scenario editing owners',()=>{
    })
    return {assembled, sources}
   }
+
+  it('keeps the original versions when formal model binding changes before switching the pointer', async () => {
+   const {sources} = configurePublicationSources('Dataset Plan')
+   const {page, state, save, wrapper} = await openPublication('[]')
+   const replacement = 'b'.repeat(64)
+   const status = () => state.statusMessages.value.map(message => message.text).join(' ')
+   beforePublicationVersionRead.mockImplementation(async name => {
+    if (name === 'publication-manifest.json') planModelBindings.set('extra', replacement)
+   })
+   try {
+    page.actions.value.saveDelivery()
+    await vi.waitFor(() => expect(status()).toContain('PAGE_PUBLICATION_MODEL_BINDING_CHANGED'))
+    expect(save).not.toHaveBeenCalled()
+    expect(savedVersions.has('orders-page-node')).toBe(false)
+    expect(sessionStorage.length).toBe(0)
+    const originalVersions = [...designVersions]
+    const originalManifest = originalVersions.find(([path]) => path.includes('/versions/publication-manifest.json/'))?.[1]
+    expect(JSON.parse(originalManifest!)).toMatchObject({schemaVersion: 3, dataset: expect.arrayContaining([
+     {scenarioId: 'extra', fileName: 'extra.dataset.json', sha256: expect.any(String), sourceRevision: expect.any(String),
+      text: sources.get('extra'), modelBindingSha256: 'a'.repeat(64), modelBindingVersion: 2},
+    ])})
+
+    page.actions.value.saveDelivery()
+    await vi.waitFor(() => expect(status()).toContain('发布指针已一次切换并读回'))
+    expect(save).toHaveBeenCalledOnce()
+    for (const [key, value] of originalVersions) expect(designVersions.get(key)).toBe(value)
+    const updated = [...designVersions].find(([path]) => path.endsWith('/versions/publication-manifest.json/2'))?.[1]
+    expect(JSON.parse(updated!)).toMatchObject({dataset: expect.arrayContaining([
+     expect.objectContaining({scenarioId: 'extra', modelBindingSha256: replacement, modelBindingVersion: 2}),
+    ])})
+   } finally {beforePublicationVersionRead.mockReset(); wrapper.unmount()}
+  })
+
+  it.each(['unbound', 'identity-only', 'execution'] as const)('recovers a pending legacy Dataset snapshot in the %s manifest format', async mode => {
+   configurePublicationSources('Dataset Plan')
+   const {page, state, save, wrapper} = await openPublication('[]')
+   const status = () => state.statusMessages.value.map(message => message.text).join(' ')
+   beforePublicationVersionRead.mockRejectedValueOnce(new Error('fixture lost original Dataset rule readback'))
+   try {
+    page.actions.value.saveDelivery()
+    await vi.waitFor(() => expect(status()).toContain('fixture lost original Dataset rule readback'))
+    const key = sessionStorage.key(0)
+    if (!key) throw new Error('Missing original Dataset journal')
+    const original = JSON.parse(sessionStorage.getItem(key)!)
+    const {datasetModelBindings, datasetModelBindingVersion, datasetPlanSnapshot, ...legacy} = original
+    expect(datasetModelBindings).toEqual({scene: 'a'.repeat(64), extra: 'a'.repeat(64)})
+    expect(datasetModelBindingVersion).toBe(2)
+    expect(datasetPlanSnapshot).toBe(true)
+    sessionStorage.setItem(key, JSON.stringify({...legacy,
+      ...(mode === 'unbound' ? {} : {datasetModelBindings}),
+      ...(mode === 'execution' ? {datasetModelBindingVersion} : {}),
+    }))
+    if (mode === 'unbound') planModelBindings.set('extra', 'b'.repeat(64))
+
+    page.actions.value.saveDelivery()
+    await vi.waitFor(() => expect(status()).toContain('发布指针已一次切换并读回'))
+    expect(save).toHaveBeenCalledOnce()
+    expect([...designVersions.keys()].filter(path => path.includes('/versions/rule.json/'))).toHaveLength(1)
+    const legacyManifest = [...designVersions].find(([path]) => path.endsWith('/versions/publication-manifest.json/1'))?.[1]
+    expect(JSON.parse(legacyManifest!).schemaVersion).toBe(2)
+    expect(JSON.parse(legacyManifest!).dataset).toHaveLength(2)
+    expect(legacyManifest).not.toContain('"text"')
+    if (mode === 'execution') expect(legacyManifest).toContain('"modelBindingVersion": 2')
+    else expect(legacyManifest).not.toContain('modelBindingVersion')
+    if (mode === 'unbound') expect(legacyManifest).not.toContain('modelBindingSha256')
+    else expect(JSON.parse(legacyManifest!).dataset).toContainEqual(expect.objectContaining({modelBindingSha256: 'a'.repeat(64)}))
+   } finally {beforePublicationVersionRead.mockReset(); wrapper.unmount()}
+  })
+
+  it('checks a stale working style before creating any publication snapshot', async () => {
+    configurePagedataAssembly()
+    const {page,state,save,wrapper} = await openPublication('[]')
+    try {
+      const style = await state.loadPageToolFileDataView({pageId:'orders-page',fileName:'style.css'})
+      const originalRead = httpGet.getMockImplementation()
+      if (!originalRead) throw Error('缺少原工作文件读取')
+      httpGet.mockImplementation(async (url: string) => url === 'designfile:homepage/orders-page/style.css'
+        ? {content:'.updated {color: red}'} : originalRead(url))
+      expect(style.currentRow?.['text']).toBe('')
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(state.statusMessages.value.map(message => message.text).join(' ')).toContain('交付保存失败'))
+      expect(designVersions.size).toBe(0)
+      expect(scenarioCreateCalls).toEqual([])
+      expect(save).not.toHaveBeenCalled()
+    } finally {wrapper.unmount()}
+  })
+
+  it.each(['before-snapshot','before-pointer'] as const)('checks the independent Plan generation %s', async stage => {
+    const {sources} = configurePublicationSources('Dataset Plan')
+    const newText = buildRuntimeDataSetPlanText({
+      scenarioId:'extra', space:{rowid:'extra', Name:'更新空间', Type:'数据源'},
+      models:[{rowid:'orders-model', Name:'Orders', Type:'数据库表', OutputType:'Table', IsBusiness:1, IsBusinessMain:1}],
+      fields:[{rowid:'orders-id', dataModelId:'orders-model', type:'dataModel', Name:'id', FieldType:'varchar', IsOutput:1, IsPKey:1}],
+      relations:[], scenarioConfig:{scenarioId:'extra',tables:{Orders:{
+        modelBinding:{modelId:'orders-model',modelName:'Orders'},views:{default:{pageSize:61}},
+      }}},
+    })
+    const {page,state,save,wrapper} = await openPublication('[]')
+    if (stage === 'before-snapshot') {
+      assemblePlan.mockImplementation(async ({scenarioId}: {scenarioId: string}) => {
+        sources.set('extra',newText)
+        return scenario(scenarioId)
+      })
+    } else beforePublicationVersionRead.mockImplementation(async name => {
+      if (name === 'rule.json') sources.set('extra',newText)
+    })
+    try {
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(state.statusMessages.value.map(message => message.text).join(' '))
+        .toContain('场景 extra 的 Dataset Plan 来源已变化'))
+      if (stage === 'before-snapshot') expect(designVersions.size).toBe(0)
+      else expect(designVersions.size).toBeGreaterThan(0)
+      expect(save).not.toHaveBeenCalled()
+      expect(savedVersions.has('orders-page-node')).toBe(false)
+    } finally {beforePublicationVersionRead.mockReset();wrapper.unmount()}
+  })
 
   const materializeCascade = (options: Record<string, unknown>) => {
    const scenario=JSON.parse(fixtureText(20))
@@ -287,7 +417,7 @@ describe('tool and shared scenario editing owners',()=>{
    }finally{wrapper.unmount()}
   })
 
-  it('reads the original Plan publication receipt after the working definition declares explicit fields', async () => {
+  it('reads the original Plan publication receipt after the working fields and formal model binding change', async () => {
    configurePublicationSources('Dataset Plan')
    const {page,state,wrapper}=await openPublication('[]')
    const writePointer=vi.spyOn(savedVersions,'set')
@@ -301,6 +431,7 @@ describe('tool and shared scenario editing owners',()=>{
     httpGet.mockImplementation(async (url: string) => ({content:url==='scenario:scene'?explicitFieldsText:url.endsWith('/rule.json')?'[]':''}))
     await state.loadSelectedScenarioViews()
     expect(state.editor.getScenarioViews('scene')?.savedText).toBe(explicitFieldsText)
+    planModelBindings.set('extra', 'b'.repeat(64))
     page.verifyPendingWrites()
     await vi.waitFor(()=>expect(status()).toContain('发布指针已一次切换并读回'))
     expect(savedVersions.get('orders-page-node')).toBe('r=1;s=1;t=1;m=1')
@@ -763,7 +894,7 @@ describe('tool and shared scenario editing owners',()=>{
     const key=sessionStorage.key(0)
     if(!key)throw Error('Missing original publication journal')
     const retained=sessionStorage.getItem(key)
-    expect(retained).toContain('"rule.json":{"version":1,"state":"pending"}')
+    expect(retained).toContain('"rule.json":{"version":1,"state":"pending"')
     let ruleReads=0
     beforePublicationVersionRead.mockImplementation(async fileName=>{
      if(fileName!=='rule.json'||++ruleReads!==2)return
@@ -794,6 +925,114 @@ describe('tool and shared scenario editing owners',()=>{
     unmount()
     beforePublicationVersionRead.mockReset()
    }
+  })
+
+  it.each([
+   {fileName:'rule.json', result:'verified'}, {fileName:'script.js', result:'verified'},
+   {fileName:'style.css', result:'verified'}, {fileName:'publication-manifest.json', result:'verified'},
+   {fileName:'rule.json', result:'missing'}, {fileName:'script.js', result:'mismatched'}, {fileName:'style.css', result:'legacy'},
+  ] as const)('recovers $fileName after cold reopen without reading the changed work, $result', async ({fileName, result}) => {
+   configurePublicationSources('Dataset Plan')
+   const first = await openPublication('[]')
+   beforePublicationVersionRead.mockImplementation(async name => {
+    if (name === fileName) throw Error('fixture lost snapshot receipt')
+   })
+   let reopened: Awaited<ReturnType<typeof openPublication>> | undefined
+   try {
+    first.page.actions.value.saveDelivery()
+    await vi.waitFor(() => expect(first.state.statusMessages.value.map(message => message.text).join(' ')).toContain('fixture lost snapshot receipt'))
+    const original = [...designVersions.keys()].find(path => path.includes(`/versions/${fileName}/`))
+    if (!original) throw Error('fixture missing the attempted snapshot')
+    if (result === 'missing') designVersions.delete(original)
+    if (result === 'mismatched') designVersions.set(original, 'changed snapshot bytes')
+    if (result === 'legacy') {
+     const key = sessionStorage.key(0)!
+     const log = JSON.parse(sessionStorage.getItem(key)!)
+     delete log.snapshots[fileName].sha256
+     sessionStorage.setItem(key, JSON.stringify(log))
+    }
+    const originalVersions = [...designVersions]
+    const originalJournal = sessionStorage.getItem(sessionStorage.key(0)!)
+    const originalWork = [...designWorking]
+    expect(first.save).not.toHaveBeenCalled()
+    first.wrapper.unmount()
+    beforePublicationVersionRead.mockReset()
+
+    reopened = await openPublication('[]', 'function laterWork() {}')
+    expect(reopened.state.blueprintWorkspaceDataView.value).not.toBe(first.state.blueprintWorkspaceDataView.value)
+    httpGet.mockRejectedValue(Error('working text unavailable'))
+    readPlan.mockRejectedValue(Error('working Plan unavailable'))
+    httpGet.mockClear()
+    readPlan.mockClear()
+    expect(reopened.page.canVerifyPendingWrites.value).toBe(true)
+    expect(reopened.page.pendingWriteActionLabel.value).toBe('核验原发布快照')
+    reopened.page.verifyPendingWrites()
+    const status = () => reopened?.state.statusMessages.value.map(message => message.text).join(' ')
+    const expected = {verified:'原工具快照已核验', missing:'原快照仍待核验', mismatched:'原快照与本次发布内容不符', legacy:'旧记录需要原工作稿'}
+    await vi.waitFor(() => expect(status()).toContain(expected[result]))
+    expect(httpGet).not.toHaveBeenCalled()
+    expect(readPlan).not.toHaveBeenCalled()
+    expect([...designVersions]).toEqual(originalVersions)
+    expect([...designWorking]).toEqual(originalWork)
+    expect(reopened.save).not.toHaveBeenCalled()
+    expect(reopened.page.canVerifyPendingWrites.value).toBe(result !== 'verified')
+    if (result !== 'verified') expect(sessionStorage.getItem(sessionStorage.key(0)!)).toBe(originalJournal)
+   } finally {
+    beforePublicationVersionRead.mockReset()
+    if (reopened) reopened.wrapper.unmount()
+    else first.wrapper.unmount()
+   }
+  })
+
+  it('resumes with the original manifest snapshot and preserves a newer working manifest', async () => {
+   configurePublicationSources('Dataset Plan')
+   const {page, state, save, wrapper} = await openPublication('[]')
+   const manifestKey = 'homepage/orders-page/publication-manifest.json'
+   const status = () => state.statusMessages.value.map(message => message.text).join(' ')
+   beforePublicationVersionRead.mockImplementation(async name => {
+    if (name === 'publication-manifest.json') throw Error('fixture lost manifest snapshot receipt')
+   })
+   try {
+    page.actions.value.saveDelivery()
+    await vi.waitFor(() => expect(status()).toContain('fixture lost manifest snapshot receipt'))
+    const original = [...designVersions]
+    expect(original.some(([key]) => key.includes('/versions/publication-manifest.json/'))).toBe(true)
+    designWorking.set(manifestKey, 'newer workspace manifest')
+    beforePublicationVersionRead.mockReset()
+    page.actions.value.saveDelivery()
+    await vi.waitFor(() => expect(status()).toContain('发布指针已一次切换并读回'))
+    expect([...designVersions]).toEqual(original)
+    expect(designWorking.get(manifestKey)).toBe('newer workspace manifest')
+    expect(save).toHaveBeenCalledOnce()
+   } finally {beforePublicationVersionRead.mockReset(); wrapper.unmount()}
+  })
+
+  it('verifies the original pagedata while the working Plan is unavailable and keeps a later script draft', async () => {
+   configurePublicationSources('pagedata')
+   loseScenarioReceipt.add('scene')
+   const {page, state, save, wrapper} = await openPublication('[]')
+   const status = () => state.statusMessages.value.map(message => message.text).join(' ')
+   try {
+    page.actions.value.saveDelivery()
+    await vi.waitFor(() => expect(status()).toContain('scenario snapshot receipt lost'))
+    const script = await state.loadPageToolFileDataView({pageId:'orders-page', fileName:'script.js'})
+    const row = script.currentRow
+    const key = row && script.getPkKey(row)
+    if (key === undefined || key === null) throw Error('fixture missing the script row')
+    await script.editRowById(key, {text:'function laterDraft() {}'})
+    const original = [...designVersions]
+    readPlan.mockRejectedValue(Error('working Plan unavailable'))
+    readPlan.mockClear()
+    expect(page.pendingWriteActionLabel.value).toBe('核验原发布快照')
+    page.verifyPendingWrites()
+    await vi.waitFor(() => expect(status()).toContain('原场景快照已核验'))
+    expect(readPlan).not.toHaveBeenCalled()
+    expect(script.getEditingRow(key)?.['text']).toBe('function laterDraft() {}')
+    expect([...designVersions]).toEqual(original)
+    expect(scenarioCreateCalls).toHaveLength(1)
+    expect(designWorking.size).toBe(0)
+    expect(save).not.toHaveBeenCalled()
+   } finally {wrapper.unmount()}
   })
 
   it('stops before writing when the captured tool changes during assembly', async () => {
@@ -850,7 +1089,7 @@ describe('tool and shared scenario editing owners',()=>{
    } finally {wrapper.unmount()}
   })
  })
- it.each(['same','cold','cold-missing','cold-mismatch','cold-recovered'] as const)('resumes a partial publication with the original confirmed snapshot, %s workspace',async kind=>{
+ it.each(['same','cold','cold-missing','cold-mismatch','cold-recovered','cold-legacy'] as const)('resumes a partial publication with the original confirmed snapshot, %s workspace',async kind=>{
   httpGet.mockImplementation(async(url:string)=>({content:url.endsWith('/rule.json')?'[]':''}))
   const writes = new Map<string, number>()
   const reads = vi.fn(async (name: string) => name === 'rule.json' ? '[]' : (name === 'script.js' && kind === 'cold-mismatch' ? 'different bytes' : ''))
@@ -893,6 +1132,12 @@ describe('tool and shared scenario editing owners',()=>{
     stage.wrapper.unmount()
     stage=await open()
     expect(stage.owner).not.toBe(original)
+   }
+   if (kind === 'cold-legacy') {
+    const key = sessionStorage.key(0)!
+    const log = JSON.parse(sessionStorage.getItem(key)!)
+    delete log.snapshots['script.js'].sha256
+    sessionStorage.setItem(key, JSON.stringify(log))
    }
    stage.page.actions.value.saveDelivery()
    if (kind==='cold-missing' || kind==='cold-mismatch') {

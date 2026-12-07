@@ -65,30 +65,15 @@ export function createDevStateNodeForm(options: DevStateNodeFormOptions) {
     if(session!==undefined&&session.nodeId===selectedNode.value?.nodeId)return {read:session.canRead(field),write:session.canWrite(field)}
     return {read:false,write:false}
   }
-  /** The designer target is the raw value returned by the formal DataView query. */
-  const persistedDataSpaceId = computed(() => {
+  const dataSpaceBinding = computed(() => {
     void externalDataViewRevision.value
-    const session=blueprintWorkspaceDataView.value
-    const node=selectedNode.value
-    const row=session?.row
-    if(!node||!row||session.nodeId!==node.nodeId||session.projectId!==projectId.value
-      ||!session.canRead('conid'))return ''
-    const raw=row['conid']
-    return typeof raw==='string'?raw.trim():''
+    const owner = blueprintWorkspaceDataView.value
+    const node = selectedNode.value
+    if (!node || owner?.nodeId !== node.nodeId || owner.projectId !== projectId.value) return undefined
+    return owner.dataSpaceBinding
   })
-  /** A staged conid edit fences every designer operation until top-level save/readback. */
-  const sceneBindingPending = computed(() => {
-    void externalDataViewRevision.value
-    const session=blueprintWorkspaceDataView.value
-    const node=selectedNode.value
-    const row=session?.row
-    if(!node||!row||session.nodeId!==node.nodeId||session.projectId!==projectId.value
-      ||!session.canRead('conid'))return false
-    const raw=row['conid']
-    const overlay=session.value('conid')
-    const current=overlay===undefined?raw:overlay
-    return String(current??'').trim()!==String(raw??'').trim()
-  })
+  const persistedDataSpaceId = computed(() => dataSpaceBinding.value?.persistedId ?? '')
+  const sceneBindingPending = computed(() => dataSpaceBinding.value?.pending ?? false)
   function blueprintNodeFieldsWritable(fields:readonly string[]):boolean{
     const session=blueprintWorkspaceDataView.value
     return session!==undefined&&session.nodeId===selectedNode.value?.nodeId?session.canWriteFields(fields):false

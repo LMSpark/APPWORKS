@@ -391,8 +391,9 @@ modelName@viewId
 - `packages/spark-data/src/dataset/dataset.ts`
 - `packages/spark-data/src/data-table.ts`
 - `packages/spark-data/src/data-view/data-view.ts`
-- `src/platform-adapters/api/platform/data-space/runtime/query/data-space-query-context.ts`
-- `src/platform-adapters/lowcode-runtime.ts`
+- `packages/spark-data/src/query/formal-owner/query/query-context.ts`
+- `src/platform-adapters/data-space/runtime.ts`
+- `src/platform-adapters/page-delivery/runtime-read.ts`
 
 ### 9.2 验证入口
 

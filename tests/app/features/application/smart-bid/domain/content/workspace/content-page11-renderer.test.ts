@@ -52,15 +52,25 @@ it.each([[false,false,'id',true],[false,true,'draftId',true],[true,true,'draftId
   Items:[neighbor,row].map(item=>({...item,lingma_sys_params:{r:[],e:editable?['draft']:[],h:[],m:[],d:false}}))}}})}))
  const save=vi.fn(async()=>{throw Error('NO_WRITE')})
  view.queryContext={projectId:'P',currentUserId:'U'};view.bindQueryExecutor({executeQuery:query,save});await view.refresh()
+ let pauseProjectRead:Promise<void>|undefined
+ let obligationsRead=0
  for(const [model,viewName] of [['ContentProject','selectedProject'],['SubmissionObligation','originalBaselineObligations']] as const){
   const source=ds.getView(model,viewName)
   if(!source)throw Error('TEST_PLANNING_VIEW_REQUIRED')
   if(model==='ContentProject')source.queryContext={projectId:'P'}
   const queryTable=new DataSpaceQueryTable({scenarioId,metaName:model})
-  source.bindQueryExecutor({save,executeQuery:async()=>new DataSpaceQueryContext({identity:queryTable.identity,scope:'planning',
-   readScope:()=> 'planning',snapshot:queryTable.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[
-    {...planningRows[model],lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}},
-   ]}}})})})
+  source.bindQueryExecutor({save,executeQuery:async()=>{
+   if(model==='ContentProject'&&pauseProjectRead){
+    const pending=pauseProjectRead
+    pauseProjectRead=undefined
+    await pending
+   }
+   if(model==='SubmissionObligation')obligationsRead++
+   return new DataSpaceQueryContext({identity:queryTable.identity,scope:'planning',
+    readScope:()=> 'planning',snapshot:queryTable.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[
+     {...planningRows[model],lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}},
+    ]}}})})
+  }})
   if(model==='ContentProject')await source.refresh()
  }
  const tool=new PageTool({pageId:'PAGE11'})
@@ -155,9 +165,29 @@ it.each([[false,false,'id',true],[false,true,'draftId',true],[true,true,'draftId
   await vi.waitFor(()=>expect(wrapper.text()).toContain('实施方案'))
   expect(planningInvocations()).toHaveLength(0)
   expect(planningButton().attributes('disabled')).toBeUndefined()
+  if(editable){
+   let releaseRead=()=>{}
+   pauseProjectRead=new Promise<void>(resolve=>{releaseRead=resolve})
+   const before=obligationsRead
+   try{
+    await planningButton().trigger('click')
+    await vi.waitFor(()=>expect(pauseProjectRead).toBeUndefined())
+    planningRows.ContentProject.activeBaselineId='LATER'
+    planningRows.SubmissionObligation.baselineId='LATER'
+    await ds.getView('ContentProject','selectedProject')!.refresh()
+    releaseRead()
+    await flushPromises()
+    expect(alert).not.toHaveBeenCalled()
+    expect(obligationsRead).toBe(before)
+   }finally{
+    releaseRead()
+    planningRows.ContentProject.activeBaselineId='ACTIVE'
+    planningRows.SubmissionObligation.baselineId='ACTIVE'
+   }
+  }
   await planningButton().trigger('click')
   await vi.waitFor(()=>expect(alert).toHaveBeenCalledWith(expect.stringContaining('ACTIVE'),'分册策划依据'))
-  expect(planningInvocations()).toHaveLength(1)
+  expect(planningInvocations()).toHaveLength(editable?2:1)
   expect(view.currentRow?.[primaryKey]).toBe('NEIGHBOR')
   expect(wrapper.text()).toContain('逻辑册');expect(wrapper.text()).toContain('章节');expect(wrapper.text()).toContain('标题')
   if(hasHost&&!editable)expect(wrapper.text()).not.toContain('保存全部')

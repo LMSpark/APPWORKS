@@ -14,6 +14,8 @@ import type { DataViewFilterTree } from '../../query/filter/data-view-filter-con
 import { DataViewQueryCascadeInputs } from '../cascade/query-cascade-inputs'
 import { RequestState } from '../../types'
 import type { DataViewQueryCascade, QueryParams } from '../../types'
+import type { MixedQueryDraftRecovery } from './mixed-query-draft-recovery'
+import type { QueryLoadDelegate } from './query-load-delegate'
 import type { QueryRequestHost } from './query-request-host'
 import type { QueryScopeDelegate } from './query-scope-delegate'
 
@@ -22,7 +24,11 @@ export class QueryRunDelegate {
   /** requestData() 进行中的 Promise（用于并发调用复用，避免丢弃后续请求） */
   #pendingRequestData: Promise<number> | null = null
 
-  constructor(private readonly host: QueryRequestHost, private readonly scope: QueryScopeDelegate) {}
+  constructor(
+    private readonly host: QueryRequestHost,
+    private readonly scope: QueryScopeDelegate,
+    private readonly load: QueryLoadDelegate,
+  ) {}
 
   /** 只读暴露进行中的加载，供子视图级联等待父视图；不提供写入入口。 */
   get pendingRequestData(): Promise<number> | null { return this.#pendingRequestData }
@@ -30,9 +36,10 @@ export class QueryRunDelegate {
   private get view(): DataView { return this.host.getView() }
 
   /** 返回本次加载实际持有的代次，供调用方排除被后继查询替代的结果。 */
-  async runRequestData(): Promise<number> {
+  async runRequestData(recovery?: MixedQueryDraftRecovery): Promise<number> {
     const view = this.view
-    view.assertResultReplacementAllowed()
+    if (recovery) recovery.assertCurrent()
+    else view.assertResultReplacementAllowed()
     if (view.queryConfig.parentResult) {
       DataViewParentResult.resolve(view)
       DataViewParentResult.validateRequest(view, DataViewQuery.capture(view.queryConfig))
@@ -54,7 +61,11 @@ export class QueryRunDelegate {
     }
 
     const run = async (): Promise<number> => {
-      let isScopeCurrent = this.scope.captureQueryScope()
+      const trackScope = () => {
+        const isCurrent = this.scope.captureQueryScope()
+        return () => isCurrent() && (!recovery || recovery.matchesReadbackScope())
+      }
+      let isScopeCurrent = trackScope()
       this.host.setRequestState(RequestState.Preparing)
       if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) return requestId
 
@@ -85,7 +96,7 @@ export class QueryRunDelegate {
         if (view.isDestroyed() || this.#pendingRequestData !== pendingBeforeCascade
           || (view.requestState !== RequestState.Idle && view.requestState !== RequestState.Preparing)) return requestId
         requestId = this.host.getLoadRequestId()
-        isScopeCurrent = this.scope.captureQueryScope()
+        isScopeCurrent = trackScope()
         this.host.setRequestState(RequestState.Preparing)
         if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) return requestId
       } catch (error) {
@@ -115,6 +126,7 @@ export class QueryRunDelegate {
 
       // 父视图未选中任何行时级联得到 in []：结果必为空，不发请求，也不沿用旧查询的新增许可。
       if (QueryRunDelegate.hasEmptyInClause(mergedFilter)) {
+        if (recovery) view.assertResultReplacementAllowed()
         view.loadingError = null
         this.host.clearQueryResult()
         this.host.rebuildColumnMap()
@@ -126,7 +138,8 @@ export class QueryRunDelegate {
 
       try {
         const beforeLoad = this.host.getLoadRequestId()
-        const loading = view.loadFromServer(this.host.withViewQueryDefaults(params))
+        const input = this.host.withViewQueryDefaults(params)
+        const loading = recovery ? this.load.loadFromServer(input, recovery) : view.loadFromServer(input)
         // loadFromServer 先登记自己的代次，再同步通知状态并调用 owner。
         if (this.host.getLoadRequestId() !== beforeLoad) requestId = beforeLoad + 1
         await loading

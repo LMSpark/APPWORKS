@@ -28,7 +28,9 @@ PageRuntime 构造入口接收 tool 或系统页 pageId（二选一）、scenari
 
 ## IO、版本与保存
 
-宿主提供 ProjectWorkspace 的蓝图与引用 gateway；工具文件查询和保存绑定至正式 ProjectToolFile FileResource DataView/DataSet。包不拥有服务器 URL 或认证策略。应用启动由 `src/main.ts` 直接注入 `readLowcodePageFiles`；发布运行由 PageRuntimePool 读取 publication manifest，并在 rule/script/style/pagedata proof 全部通过后才物化。
+宿主提供 ProjectWorkspace 的蓝图与引用 gateway。工具文件查询和保存绑定至正式 ProjectToolFile FileResource DataView/DataSet。包不拥有服务器 URL 或认证策略。应用启动由 `src/main.ts` 直接注入 `readLowcodePageFiles`。发布运行由 PageRuntimePool 读取发布清单，核对工具及场景证明后才物化。
+
+独立 Dataset 的第三版清单随发布快照保存各场景当次确认的 Plan 原文、SHA-256、`contentHash` 和正式模型执行证明。重开时从当前蓝图指向的发布快照取原文，并通过当前应用执行域读取正式空间和模型。业务查询仍由当次 DataView 按当前登录人的权限执行。第一版继续消费随清单保存的 pagedata，第二版继续核对原工作文件摘要。在途恢复沿用该次捕获的清单格式。
 
 工作文件用裸文件名，快照为后端真实 N__filename。列表摘要含 version/fileName/lastModified，没有独立版本表。创建候选编号后必须上传并读回最终字节；编号不表示发布状态。source.VersionId 的 rule/script/style 引用决定运行读取，缺段拒绝。恢复写回工作内容，dirty 目标拒绝覆盖，不修改发布引用。
 

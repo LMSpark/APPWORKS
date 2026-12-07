@@ -248,6 +248,33 @@ describe('DynamicRouter formal routes and runtime calls', () => {
     expect(dynamic.getNavTree()?.id).toBe('newer')
   })
 
+  it('discards both pending trees when execution identity changes during platform navigation reading', async () => {
+    const router = createRouter({history: createMemoryHistory(), routes: []})
+    const projectId = 'APP'
+    let scopeKey = 'initial'
+    let appTree = {...pageNavigation('original'), projectId}
+    let platform: () => Promise<RuntimeNavigation> = async () => pageNavigation('platform-original')
+    const dynamic = createDynamicRouter({router, pageComponent: DummyPage, applicationPathPrefix: '/apps/:projectId',
+      readNavigationScope: () => ({projectId, scopeKey}), loadNavigation: async () => appTree,
+      isPlatformNavigationEnabled: () => true, loadPlatformNavigation: () => platform(), preAuthNavTree: PRE_AUTH_NAV})
+    await dynamic.registerRoutes()
+    const started = deferred<void>(), delayedPlatform = deferred<RuntimeNavigation>()
+    appTree = {...pageNavigation('updated'), projectId}
+    platform = () => {started.resolve(); return delayedPlatform.promise}
+    const pending = dynamic.refreshRoutes()
+    await started.promise
+    scopeKey = 'different-session'
+    expect(dynamic.getNavTree()).toEqual(PRE_AUTH_NAV)
+    expect(dynamic.getApplicationNavTree()).toBeNull()
+    delayedPlatform.resolve(pageNavigation('platform-updated'))
+    await expect(pending).rejects.toThrow('导航读取所属的登录或应用范围已失效')
+    expect(dynamic.getNavTree()).toEqual(PRE_AUTH_NAV)
+    expect(dynamic.getApplicationNavTree()).toBeNull()
+    expect(router.hasRoute('nav-original')).toBe(false)
+    expect(router.hasRoute('nav-updated')).toBe(false)
+    expect(router.hasRoute('nav-platform-platform-updated')).toBe(false)
+  })
+
   it.each([{ status: 401 }, { status: 500 }])('falls back to pre-auth on latest refresh failure $status and clears authorized routes', async failure => {
     const { router, dynamic, loads } = navigationHarness({ preAuth: PRE_AUTH_NAV })
     const initial = deferred<RuntimeNavigation>()
@@ -437,11 +464,11 @@ describe('DynamicRouter formal routes and runtime calls', () => {
     expect(dynamic.getPageRuntimeNames()).toEqual([])
   })
 
-  it('ignores a publication hint for an unpublished runtime instance', async () => {
+  it('leaves an open working configuration alone when a file hint has no publication proof', async () => {
     const { router, dynamic } = await setup()
     await router.push('/apps/APP/__page/orders-node?scenarioId=S1')
     const current = dynamic.getPageRuntime(router.currentRoute.value)
-    await expect(dynamic.checkPublishedPageConfiguration(router.currentRoute.value,'orders-tool')).resolves.toBeUndefined()
+    await expect(dynamic.checkPublishedPageConfiguration(router.currentRoute.value, 'orders-tool')).resolves.toBeUndefined()
     expect(current?.configPending).toBe(false)
     expect(dynamic.getPageRuntime(router.currentRoute.value)).toBe(current)
     expect(current?.destroyed).toBe(false)

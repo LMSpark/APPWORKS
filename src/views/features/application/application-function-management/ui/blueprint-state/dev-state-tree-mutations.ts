@@ -1,6 +1,7 @@
 import * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
 import type { ComputedRef, Ref } from 'vue'
-import type { BlueprintModuleCreateCandidate, BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
+import type { BlueprintModuleCreateCandidate } from '@/platform-adapters/project/blueprint-module-candidate'
+import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace-dataview'
 import type { blueprintPageFileOperationScope } from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import { beginPageToolFileCreation } from '@/platform-adapters/page-delivery/page-tool-file-operations'
 import { findNodeById, findNodeLocation, isConfigNodeKind, normalizePageIdFromPath, resolvePageNodePageId } from '@spark-appworks/spark-project-model'

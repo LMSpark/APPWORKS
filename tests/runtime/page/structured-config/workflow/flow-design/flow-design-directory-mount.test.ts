@@ -69,7 +69,7 @@ it('lets the original flow save complete while creator names are unavailable and
   const button = (label: string) => body.findAll('button').find(item => item.text().trim() === label)
   const editing = () => wrapper.findAllComponents(RendererDialog).some(dialog => dialog.props('title') === '编辑流程')
   try {
-    await vi.waitFor(() => expect(body.text()).toContain('人员名单暂不可用'))
+    await vi.waitFor(() => expect(body.text()).toContain('创建人姓名读取失败'))
     await button('编辑')!.trigger('click')
     await vi.waitFor(() => expect(editing()).toBe(true))
     view.updateEditingValue('FM-1','TITLE','流程已保存')
@@ -77,57 +77,12 @@ it('lets the original flow save complete while creator names are unavailable and
     await vi.waitFor(() => expect(editing()).toBe(false))
     expect(catalog.http.saves).toMatchObject([{table:'WFM_FLOW_MODLE',changed:[{rowid:'FM-1',TITLE:'流程已保存'}]}])
     expect(view.rows[0]?.['TITLE']).toBe('流程已保存')
-    expect(body.text()).toContain('创建人姓名读取失败')
     delete catalog.http.beforeDefinitionRead
     await button('刷新')!.trigger('click')
     await vi.waitFor(() => expect(body.text()).toContain('流程创建人甲'))
     expect(body.text()).not.toContain('创建人姓名读取失败')
     expect(catalog.http.saves).toHaveLength(1)
   } finally {wrapper.unmount();load.mockReset()}
-})
-
-it.each(['edit', 'delete'] as const)('keeps the mounted original %s open for read-only receipt verification', async operation => {
-  const catalog = catalogFixture(), design = buildFlowDesignScenario()
-  const view = catalog.ds.getView('WFM_FLOW_MODLE')!
-  const load = vi.mocked(loadLowcodeRuntimeScenario)
-  load.mockImplementation(async args => args.scenarioId === catalogId ? catalog.ds : design.ds)
-  const router = createRouter({history: createMemoryHistory(), routes: [{path, component: FlowModelList,
-    meta: {nodeId: catalogId, blueprintScenarioId: catalogId, systemPageIdentityState: 'resolved'}}]})
-  await router.push(path)
-  const page = new SystemPageIdentityPool().get(router.currentRoute.value, {scope: 'application', projectId: 'APP',
-    nodeId: catalogId, pageId: catalogId, path, title: '流程模型', explicitQuery: {}, component: FlowModelList})
-  const wrapper = mount(withTestPageService(page.view, router), {attachTo: document.body,
-    global: {plugins: [router, ElementPlus, Spark.createPlugin()]}})
-  const body = new DOMWrapper(document.body)
-  const button = (label: string) => body.findAll('button').find(item => item.text().trim() === label)
-  try {
-    await vi.waitFor(() => expect(button('编辑')).toBeDefined())
-    catalog.http.failAfterWrite = true
-    if (operation === 'edit') {
-      await button('编辑')!.trigger('click')
-      view.updateEditingValue('FM-1', 'TITLE', 'New persisted title')
-      await button('保存')!.trigger('click')
-    } else {
-      await button('删除')!.trigger('click')
-      const confirm = () => body.findAll('.el-message-box button').find(item => item.text().trim() === '确定')
-      await vi.waitFor(() => expect(confirm()).toBeDefined())
-      await confirm()!.trigger('click')
-    }
-    await vi.waitFor(() => expect(view.hasUnconfirmedSave).toBe(true))
-    const before = catalog.http.reads.length
-    await vi.waitFor(() => expect(button('核验原保存结果')).toBeDefined())
-    await button('核验原保存结果')!.trigger('click')
-    await vi.waitFor(() => expect(body.text()).toContain('仍缺少原请求终态'))
-    expect(page.isDirty).toBe(true)
-    expect(view.hasUnconfirmedSave).toBe(true)
-    expect(catalog.http.saves).toHaveLength(1)
-    const reads = catalog.http.reads.slice(before)
-    expect(reads).toHaveLength(1)
-    expect(reads[0]).toMatchObject({table: 'WFM_FLOW_MODLE', data: {Table: [
-      {Filter: {Field: 'rowid', Operator: 'in', ValueFun: {Type: 'GetConstValue', Value: ['FM-1']}}},
-    ]}})
-    expect(button('刷新')!.attributes('disabled')).toBeDefined()
-  } finally {wrapper.unmount(); load.mockReset()}
 })
 
 it('runs the approval design tool in the original directory and keeps each save locked until its directory readback completes', async () => {
@@ -392,98 +347,6 @@ it.each(['removed', 'refreshed', 'authorization response'])('keeps node authoriz
     expect(authReads()).toBe(beforeDirtySwitch)
     expect(design.http.saves).toHaveLength(0)
   } finally {releaseCandidates(); releaseOldSelection(); releaseStaleNode(); wrapper.unmount(); load.mockReset()}
-})
-
-it.each(['replaced before save', 'removed during panel save', 'removed during design save', 'receipt lost after save'] as const)(
-  'settles node authorization against the selected formal node (%s)', async situation => {
-  const catalog = catalogFixture(), design = buildFlowDesignScenario()
-  design.http.records['FunctionNodeAuth'] = [
-    {rowid: 'AUTH1', pageID: 'FM-1', FunCodeID: 'N1', contenttype: 1, QID: 'initial-subject'},
-  ]
-  const load = vi.mocked(loadLowcodeRuntimeScenario)
-  load.mockImplementation(async args => args.scenarioId === catalogId ? catalog.ds : design.ds)
-  const router = createRouter({history: createMemoryHistory(), routes: [{path, component: FlowModelList,
-    meta: {nodeId: catalogId, blueprintScenarioId: catalogId, systemPageIdentityState: 'resolved'}}]})
-  await router.push(path); await router.isReady()
-  const page = new SystemPageIdentityPool().get(router.currentRoute.value, {scope: 'application', projectId: 'APP',
-    nodeId: catalogId, pageId: catalogId, path, title: '流程模型', explicitQuery: {}, component: FlowModelList})
-  const wrapper = mount(withTestPageService(page.view, router), {attachTo: document.body,
-    global: {plugins: [router, ElementPlus, Spark.createPlugin()]}})
-  const body = new DOMWrapper(document.body)
-  const button = (label: string) => body.findAll('button').find(item => item.text().trim() === label)
-  let releaseSave: () => void = () => undefined
-  const requestPreparation = new Promise<void>(resolve => { releaseSave = resolve })
-  let preparing = false
-  try {
-    await vi.waitFor(() => expect(button('设计')).toBeDefined())
-    await button('设计')!.trigger('click')
-    await vi.waitFor(() => expect(wrapper.findComponent(RendererGraph).exists()).toBe(true))
-    const graph = wrapper.getComponent(RendererGraph)
-    const select = () => graph.vm.$emit('select', {kind: 'node', id: 'N1'})
-    select()
-    await vi.waitFor(() => expect(body.text()).toContain('initial-subject'))
-    const auth = design.ds.getView('FunctionNodeAuth', 'nodeAuth')!
-    const nodes = design.http.records['WFM_FLOW_NODE']!
-    const replace = async (remove: boolean) => {
-      design.nodes.autoCurrentFirst = false
-      design.nodes.selection.setCurrentRow(null)
-      await flushPromises()
-      design.http.records['WFM_FLOW_NODE'] = remove ? [] : nodes.map(row => ({...row, TITLE: 'Reloaded node'}))
-      expect((await design.nodes.requestRefresh({defer: false})).refreshStatus).toBe('read')
-      await flushPromises()
-    }
-    auth.updateEditingValue('AUTH1', 'QID', 'updated-subject')
-    await flushPromises()
-
-    if (situation === 'receipt lost after save') {
-      design.http.failAfterWrite = true
-      await button('保存设计')!.trigger('click')
-      await vi.waitFor(() => expect(button('核验原提交')).toBeDefined())
-      expect(auth.hasUnconfirmedSave).toBe(true)
-      await replace(true)
-      const reads = design.http.reads.length
-      await button('核验原提交')!.trigger('click')
-      await vi.waitFor(() => expect(body.text()).toContain('仍缺少原请求终态'))
-      expect(auth.hasUnconfirmedSave).toBe(true)
-      expect(design.http.reads.slice(reads)).toMatchObject([{table: 'FunctionNodeAuth', data: {Table: [{
-        Filter: {Field: 'rowid', Operator: 'in', ValueFun: {Type: 'GetConstValue', Value: ['AUTH1']}},
-      }]}}])
-      expect(design.http.saves).toMatchObject([{table: 'FunctionNodeAuth', changed: [{rowid: 'AUTH1', QID: 'updated-subject'}]}])
-      return
-    }
-    if (situation === 'replaced before save') {
-      await replace(false)
-      expect(body.text()).not.toContain('updated-subject')
-      await button('保存设计')!.trigger('click')
-    } else {
-      design.http.interceptors.request.use({onRequest: async request => {
-        if (request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD') {
-          preparing = true
-          await requestPreparation
-        }
-        return request
-      }})
-      const saveButton = situation === 'removed during panel save' ? '保存' : '保存设计'
-      await vi.waitFor(() => expect(button(saveButton)?.attributes('disabled')).toBeUndefined())
-      expect(button(saveButton)).toBeDefined()
-      await button(saveButton)!.trigger('click')
-      await vi.waitFor(() => expect(preparing).toBe(true))
-      await replace(true)
-      releaseSave()
-    }
-    await flushPromises()
-    expect(design.http.saves).toHaveLength(0)
-    expect(auth.hasUnconfirmedSave).toBe(false)
-    expect(auth.getEditingRow('AUTH1')?.['QID']).toBe('updated-subject')
-    expect(storage.writes).toBe(0)
-    await button('取消修改')!.trigger('click')
-    await vi.waitFor(() => expect(auth.hasEditingChanges()).toBe(false))
-    design.http.records['WFM_FLOW_NODE'] = nodes
-    expect((await design.nodes.requestRefresh({defer: false})).refreshStatus).toBe('read')
-    select()
-    await vi.waitFor(() => expect(body.text()).toContain('initial-subject'))
-    expect(design.http.saves).toHaveLength(0)
-  } finally {releaseSave(); wrapper.unmount(); load.mockReset()}
 })
 
 it.each(['in-flight', 'accepted', 'filter changed', 'filter restored', 'sort changed'] as const)('rejects an invalidated peer while the approval directory is pending (%s)', async window => {

@@ -100,6 +100,21 @@ describe('browser publication recovery', () => {
     expect(localStorage.length).toBe(0)
   })
 
+  it('keeps the old manifest format for an in-flight journal while new publications bind the call', async () => {
+    await withPageToolPublication(owner, async journal => {
+      const intent = journal.open(call, digest, '')
+      expect(intent.callProof).toBe(true)
+      Reflect.deleteProperty(intent, 'callProof')
+      intent.snapshots = {'publication-manifest.json': {state:'pending', version:4}}
+      journal.write(intent)
+    })
+    await withPageToolPublication(owner, async journal => {
+      const intent = journal.open(call, digest, '')
+      expect(intent.callProof).toBeUndefined()
+      expect(intent.snapshots['publication-manifest.json']).toEqual({state:'pending', version:4})
+    })
+  })
+
   it('keeps a legacy confirmation without an original receipt source pending across workspace reopen', async () => {
     await withPageToolPublication(owner, async journal => {
       const intent = journal.open(call, digest, '')
@@ -160,13 +175,13 @@ it('keeps the original pending scenario protected by caller and authenticated wo
     journal.write(intent)
   })
   const resolveView = vi.fn(async () => { throw Error('must not read an unrelated original scene') })
-  const resolveFileView = vi.fn(() => { throw Error('must not read an unrelated original tool file') })
-  const base = {call, draft:{digest, baseline:''}, resolveFileView, resolveScenarioView:resolveView, assertTarget: () => undefined}
+  const base = {call, draft:{digest, baseline:''}, resolveFileView: () => {throw Error('must not read an unrelated original tool')},
+    resolveScenarioView: resolveView, assertTarget: () => undefined}
   await withPageToolPublication(['enterprise','tenant','other','app','node'], async journal => {
-    await expect(journal.verifyPendingSnapshots({...base, draft:{digest:'c'.repeat(64), baseline:''}})).resolves.toEqual({files:0,scenarios:0})
+    await expect(journal.verifyPendingSnapshots({...base, draft:{digest:'c'.repeat(64), baseline:''}})).resolves.toEqual({files:0, scenarios:0})
   })
   await withPageToolPublication(owner, async journal => {
-    await expect(journal.verifyPendingSnapshots(base)).resolves.toEqual({files:0,scenarios:0})
+    await expect(journal.verifyPendingSnapshots(base)).resolves.toEqual({files:0, scenarios:0})
     expect(journal.open(call, digest, '').scenarioSnapshots['orders']?.state).toBe('pending')
     await expect(journal.verifyPendingSnapshots({...base, call:'d'.repeat(64)})).rejects.toThrow('页面工具调用已经变化')
     expect(() => journal.open(call, 'c'.repeat(64), '')).toThrow('原发布仍待核验')

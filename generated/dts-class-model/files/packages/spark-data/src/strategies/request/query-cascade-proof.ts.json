@@ -1,0 +1,290 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/request/query-cascade-proof",
+    "sourcePath": "packages/spark-data/src/strategies/request/query-cascade-proof.ts",
+    "sourceFile": "packages/spark-data/src/strategies/request/query-cascade-proof.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/request/query-cascade-proof",
+    "jsdoc": "@spark-appworks/spark-data 的 strategies/request/query-cascade-proof 模块。\n导出 DtsTypeDeclarationModel symbol: QueryCascadeIdentity, QueryCascadeProof（共 2 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "QueryCascadeIdentity",
+      "QueryCascadeProof"
+    ]
+  },
+  "$defs": {
+    "CascadeSource": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "CascadeSource",
+      "properties": {
+        "parent": {
+          "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
+        },
+        "inputs": true
+      },
+      "required": [
+        "parent",
+        "inputs"
+      ],
+      "additionalProperties": false
+    },
+    "QueryCascadeIdentity": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "QueryCascadeIdentity",
+      "properties": {
+        "view": {
+          "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CascadeSource"
+          }
+        }
+      },
+      "required": [
+        "view",
+        "sources"
+      ],
+      "additionalProperties": false
+    },
+    "QueryCascadeProof": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "QueryCascadeProof",
+      "properties": {
+        "identity": {
+          "$ref": "#/$defs/QueryCascadeIdentity"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "constructor.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.capture.params": {
+          "type": "object",
+          "properties": {
+            "view": {
+              "$ref": "../../data-view/data-view.ts.json#/$defs/DataView"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.capture.return": {
+          "$ref": "#/$defs/QueryCascadeProof"
+        },
+        "method.matches.params": {
+          "type": "object",
+          "properties": {
+            "previous": {
+              "$ref": "#/$defs/QueryCascadeIdentity"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.matches.return": {
+          "type": "boolean"
+        },
+        "method.isCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.isCurrent.return": {
+          "type": "boolean"
+        },
+        "method.watch.params": {
+          "type": "object",
+          "properties": {
+            "invalidate": {
+              "type": "object",
+              "title": "() => void"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.watch.return": {
+          "type": "object",
+          "title": "() => void"
+        }
+      }
+    }
+  },
+  "generatedAt": "2026-12-05T15:00:05.112Z",
+  "models": {
+    "CascadeSource": {
+      "name": "CascadeSource",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    parent: DataView;\n    inputs: unknown;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    parent: DataView;\n    inputs: unknown;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "parent",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "inputs",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "QueryCascadeIdentity": {
+      "name": "QueryCascadeIdentity",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    view: DataView;\n    sources: readonly CascadeSource[];\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    view: DataView;\n    sources: readonly CascadeSource[];\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "view",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "sources",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "QueryCascadeProof": {
+      "name": "QueryCascadeProof",
+      "jsdoc": "回读证明只保留父视图身份与已解析输入。正式可见字段和选中键仍从原视图读取。",
+      "declarationKind": "class",
+      "classDecl": {
+        "constructorMeta": {
+          "signatureText": "private constructor()",
+          "parameters": []
+        },
+        "members": {
+          "attributes": [
+            {
+              "name": "identity",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "capture",
+              "parameters": [
+                {
+                  "name": "view",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataView",
+                    "sourcePath": "packages/spark-data/src/data-view/data-view.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "QueryCascadeProof",
+                  "sourcePath": "packages/spark-data/src/strategies/request/query-cascade-proof.ts"
+                }
+              }
+            },
+            {
+              "name": "matches",
+              "parameters": [
+                {
+                  "name": "previous",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "QueryCascadeIdentity",
+                      "sourcePath": "packages/spark-data/src/strategies/request/query-cascade-proof.ts"
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "isCurrent",
+              "jsdoc": "恢复允许父视图已重新获得同键许可，单次回读期间则固定此次具体父查询。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "watch",
+              "jsdoc": "监听本次在途恢复，任何观察到的源变化均使旧请求失效。",
+              "parameters": [
+                {
+                  "name": "invalidate",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "void"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "type": {
+                "type": "reflection",
+                "declaration": {
+                  "signatures": [
+                    {
+                      "parameters": [],
+                      "type": {
+                        "type": "intrinsic",
+                        "name": "void"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

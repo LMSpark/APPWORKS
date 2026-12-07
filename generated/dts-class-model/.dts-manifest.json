@@ -359,20 +359,17 @@
     "packages/spark-ai/src/class-model/class-model/bundle/dts-bundle-json-primitives.ts": {
       "sourceFile": "packages/spark-ai/src/class-model/class-model/bundle/dts-bundle-json-primitives.ts",
       "shardFile": "files/packages/spark-ai/src/class-model/class-model/bundle/dts-bundle-json-primitives.ts.json",
-      "sourceModifiedAt": "2026-12-03T10:43:03.813Z",
-      "declarationFingerprint": "aac0449b7198f838e8dc9abf6865d9e3513d63d38ac58b7aaf36ae0a75f4bbc7"
+      "sourceModifiedAt": "2026-12-03T10:43:03.813Z"
     },
     "packages/spark-ai/src/class-model/class-model/bundle/dts-bundle-shard-compaction.ts": {
       "sourceFile": "packages/spark-ai/src/class-model/class-model/bundle/dts-bundle-shard-compaction.ts",
       "shardFile": "files/packages/spark-ai/src/class-model/class-model/bundle/dts-bundle-shard-compaction.ts.json",
-      "sourceModifiedAt": "2026-12-03T10:43:03.718Z",
-      "declarationFingerprint": "a42c82cd3d2752a138bc936c56e229f0e54970c05e47b399c5804b1648ddac66"
+      "sourceModifiedAt": "2026-12-03T10:43:03.718Z"
     },
     "packages/spark-ai/src/class-model/class-model/bundle/dts-bundle-type-meta-reader.ts": {
       "sourceFile": "packages/spark-ai/src/class-model/class-model/bundle/dts-bundle-type-meta-reader.ts",
       "shardFile": "files/packages/spark-ai/src/class-model/class-model/bundle/dts-bundle-type-meta-reader.ts.json",
-      "sourceModifiedAt": "2026-12-03T10:43:03.813Z",
-      "declarationFingerprint": "083331f62f3a88d7e98c6fd0434a9c3e1caea5eb22b658520d9d3c4a16a33c35"
+      "sourceModifiedAt": "2026-12-03T10:43:03.813Z"
     },
     "packages/spark-ai/src/class-model/class-model/bundle/dts-bundle-types.ts": {
       "sourceFile": "packages/spark-ai/src/class-model/class-model/bundle/dts-bundle-types.ts",
@@ -2351,8 +2348,7 @@
     "packages/spark-component/src/components/editors/JsonTreeEditor.rows.ts": {
       "sourceFile": "packages/spark-component/src/components/editors/JsonTreeEditor.rows.ts",
       "shardFile": "files/packages/spark-component/src/components/editors/JsonTreeEditor.rows.ts.json",
-      "sourceModifiedAt": "2026-12-03T10:42:59.818Z",
-      "declarationFingerprint": "b54867b75956446fa7e0e3c98e49347a7a0851a915a0ecc3d9cc921f1cd67a3c"
+      "sourceModifiedAt": "2026-12-03T10:42:59.818Z"
     },
     "packages/spark-component/src/components/editors/JsonTreeEditor.vue": {
       "sourceFile": "packages/spark-component/src/components/editors/JsonTreeEditor.vue",
@@ -5909,8 +5905,7 @@
     "src/platform-adapters/resources/data-space/design/data-space-design-contract.ts": {
       "sourceFile": "src/platform-adapters/resources/data-space/design/data-space-design-contract.ts",
       "shardFile": "files/src/platform-adapters/resources/data-space/design/data-space-design-contract.ts.json",
-      "sourceModifiedAt": "2026-12-03T10:21:22.882Z",
-      "declarationFingerprint": "57c70e11463917422e94aa69890f3ce8ffe690caab8ee057274c08dc4a17a85c"
+      "sourceModifiedAt": "2026-12-03T10:21:22.882Z"
     },
     "src/platform-adapters/resources/data-space/design/read-formal-models.ts": {
       "sourceFile": "src/platform-adapters/resources/data-space/design/read-formal-models.ts",
@@ -6155,8 +6150,7 @@
     "src/platform-adapters/resources/repository/file-snapshot-name.ts": {
       "sourceFile": "src/platform-adapters/resources/repository/file-snapshot-name.ts",
       "shardFile": "files/src/platform-adapters/resources/repository/file-snapshot-name.ts.json",
-      "sourceModifiedAt": "2026-12-03T10:21:22.884Z",
-      "declarationFingerprint": "70ea4ebeed8d4672faf06581a0f412bf16854c180c073064c1d8ae2cc3fbfe31"
+      "sourceModifiedAt": "2026-12-03T10:21:22.884Z"
     },
     "src/platform-adapters/resources/repository/project-tool-version-resource.ts": {
       "sourceFile": "src/platform-adapters/resources/repository/project-tool-version-resource.ts",
@@ -6449,8 +6443,7 @@
     "src/platform-adapters/resources/shared/rich-text-image-upload.ts": {
       "sourceFile": "src/platform-adapters/resources/shared/rich-text-image-upload.ts",
       "shardFile": "files/src/platform-adapters/resources/shared/rich-text-image-upload.ts.json",
-      "sourceModifiedAt": "2026-12-03T10:21:22.885Z",
-      "declarationFingerprint": "21773121bd3f33d802db91ed87fa456115775f85d4ece91a20ad0912b2d5a235"
+      "sourceModifiedAt": "2026-12-03T10:21:22.885Z"
     },
     "src/platform-adapters/resources/structured-config/catalog.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/catalog.ts",
@@ -6563,8 +6556,7 @@
     "src/platform-adapters/resources/structured-config/dictionary/workspace-contract.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/dictionary/workspace-contract.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/dictionary/workspace-contract.ts.json",
-      "sourceModifiedAt": "2026-12-03T10:21:22.883Z",
-      "declarationFingerprint": "8325b8363f8a6d4ef63be6ae29970d3983dc32e6db37d0d7c52071b96971b0e7"
+      "sourceModifiedAt": "2026-12-03T10:21:22.883Z"
     },
     "src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts",
@@ -7613,8 +7605,7 @@
     "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-run-state.ts": {
       "sourceFile": "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-run-state.ts",
       "shardFile": "files/src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-run-state.ts.json",
-      "sourceModifiedAt": "2026-12-03T10:48:34.400Z",
-      "declarationFingerprint": "506e9b8c2eaabb35397a0becd53a43db60dee765b644508cae9b91d95c53f7f2"
+      "sourceModifiedAt": "2026-12-03T10:48:34.400Z"
     },
     "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-tool-display.ts": {
       "sourceFile": "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-tool-display.ts",
@@ -7649,8 +7640,7 @@
     "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-node-form.ts": {
       "sourceFile": "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-node-form.ts",
       "shardFile": "files/src/views/features/application/application-function-management/ui/blueprint-state/dev-state-node-form.ts.json",
-      "sourceModifiedAt": "2026-12-03T10:48:34.399Z",
-      "declarationFingerprint": "552424e656f78ee93cbe2acf98d900b4715334defecd1d8c96c5515acfd4b38e"
+      "sourceModifiedAt": "2026-12-05T19:21:54.580Z"
     },
     "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-scenario-document.ts": {
       "sourceFile": "src/views/features/application/application-function-management/ui/blueprint-state/dev-state-scenario-document.ts",
@@ -7757,8 +7747,7 @@
     "src/views/features/application/application-function-management/ui/use-application-function-node-data.ts": {
       "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-node-data.ts",
       "shardFile": "files/src/views/features/application/application-function-management/ui/use-application-function-node-data.ts.json",
-      "sourceModifiedAt": "2026-12-03T10:47:25.839Z",
-      "declarationFingerprint": "e7d378626f93fe57a20dc430c8c97a34c3f13cd099855ee521b9cd2c5ea715d6"
+      "sourceModifiedAt": "2026-12-03T10:47:25.839Z"
     },
     "src/views/features/application/application-function-management/ui/use-application-function-page.ts": {
       "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-page.ts",
@@ -9593,14 +9582,12 @@
     "src/views/features/data-platform/data-set-management/design/ui/node-panel/fields/DataSpaceFieldRemoval.props.ts": {
       "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/node-panel/fields/DataSpaceFieldRemoval.props.ts",
       "shardFile": "files/src/views/features/data-platform/data-set-management/design/ui/node-panel/fields/DataSpaceFieldRemoval.props.ts.json",
-      "sourceModifiedAt": "2026-12-03T10:22:11.636Z",
-      "declarationFingerprint": "6d5e773f284bd6beb2813f980c143248ffcec8a09798878c504db1e4055d7d6d"
+      "sourceModifiedAt": "2026-12-03T10:22:11.636Z"
     },
     "src/views/features/data-platform/data-set-management/design/ui/node-panel/fields/DataSpaceFieldRemoval.vue": {
       "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/node-panel/fields/DataSpaceFieldRemoval.vue",
       "shardFile": "files/src/views/features/data-platform/data-set-management/design/ui/node-panel/fields/DataSpaceFieldRemoval.vue.json",
-      "sourceModifiedAt": "2026-11-20T20:59:33.224Z",
-      "declarationFingerprint": "0c6a3f7183e2530ac2a59e06142a922e580d8175b6105f82374adf5a9e53ecf5"
+      "sourceModifiedAt": "2026-11-20T20:59:33.224Z"
     },
     "src/views/features/data-platform/data-set-management/design/ui/node-panel/fields/DataSpaceModelFields.props.ts": {
       "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/node-panel/fields/DataSpaceModelFields.props.ts",
@@ -9767,20 +9754,17 @@
     "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/table-design-dialog.vue": {
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/table-design-dialog.vue",
       "shardFile": "files/src/views/features/data-platform/database-management/table-and-view/ui/dialogs/table-design-dialog.vue.json",
-      "sourceModifiedAt": "2026-11-24T10:11:27.907Z",
-      "declarationFingerprint": "550e33f30563ca59412d67826aa3b10b0980f530b7632bcab80d496f94110e9d"
+      "sourceModifiedAt": "2026-11-24T10:11:27.907Z"
     },
     "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/table-relation-dialog.vue": {
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/table-relation-dialog.vue",
       "shardFile": "files/src/views/features/data-platform/database-management/table-and-view/ui/dialogs/table-relation-dialog.vue.json",
-      "sourceModifiedAt": "2026-11-23T08:02:15.265Z",
-      "declarationFingerprint": "0acf5bf254b3ff0a5221e5a1ca457982ac7c51558381f13e8db268b834438e83"
+      "sourceModifiedAt": "2026-11-23T08:02:15.265Z"
     },
     "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/view-design-dialog.vue": {
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/view-design-dialog.vue",
       "shardFile": "files/src/views/features/data-platform/database-management/table-and-view/ui/dialogs/view-design-dialog.vue.json",
-      "sourceModifiedAt": "2026-11-20T20:59:33.240Z",
-      "declarationFingerprint": "e8e073c59020b89ce8f3c9dac38ef37ecf33f3228e33968c10b6f708b41b0036"
+      "sourceModifiedAt": "2026-11-20T20:59:33.240Z"
     },
     "src/views/features/data-platform/database-management/table-and-view/ui/table-and-view-page.vue": {
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/table-and-view-page.vue",

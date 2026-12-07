@@ -25,6 +25,7 @@ export { SparkData } from './spark-data'
 // ===== 核心类（框架层必要直接引用）=====
 
 export { DataSet, DataSetSavePreflightError } from './dataset/dataset'
+export { hasDetachedCreateDrafts } from './strategies/query-save/detached-create-drafts'
 export { DataTable, type DataTableQuerySaveRule, type DataTableQuerySaveRuleGroup, type DataTableQuerySaveRuleInput, type DataTableQueryReferenceChange, type DataTableQuerySaveReferences } from './data-table'
 export { DataView, DataViewSaveNotAppliedError, type DataViewNewRowIdentity, type DataViewChildRowInput,
   type DataViewSaveResolution, type DataSetSaveResolution } from './data-view/data-view'

@@ -10,12 +10,13 @@ import type { DataViewQuerySaveAcceptance } from '../../data-view/data-view-quer
 import type { SaveChangesData } from '../crud/dirty-tracking-delegate'
 import type { QuerySaveCaptureDelegate } from './query-save-capture-delegate'
 import type { QuerySaveHost } from './query-save-host'
+import { rememberDetachedCreateDraft } from './detached-create-drafts'
 
 /** 查询保存回执的校验与接纳委托。 */
 export class QuerySaveReceiptDelegate {
   constructor(private readonly host: QuerySaveHost, private readonly capture: QuerySaveCaptureDelegate) {}
 
-  validateQuerySaveReceipt(command: DataViewQuerySaveAcceptance): void {
+  validateQuerySaveReceipt(command: DataViewQuerySaveAcceptance, detached = false): void {
     const { identity, context, added, changed, deleted, receipt } = command
     receipt.assertAcceptance?.()
     receipt.context.assertIdentity(identity)
@@ -55,15 +56,15 @@ export class QuerySaveReceiptDelegate {
       if (addedIds.has(acceptedId)) throw new Error('DATA_VIEW_SAVE_RECEIPT: 新增回执正式主键重复')
       addedIds.add(acceptedId)
       const submitted = added[index]
-      if (retainedKeys.has(this.capture.querySaveKey(context, row)) || this.host.getRows().some(current =>
+      if (retainedKeys.has(this.capture.querySaveKey(context, row)) || !detached && this.host.getRows().some(current =>
         this.host.getPkKey(current) === acceptedId && this.host.getPkKey(current) !== submitted?.id)) {
         throw new Error('DATA_VIEW_SAVE_RECEIPT: 新增回执正式主键与保留行或其他本地行冲突')
       }
-      if (submitted !== undefined && this.host.hasExplicitNewRowId(submitted.id) && acceptedId !== submitted.id) {
+      if (submitted !== undefined && command.originalDraft.created.get(submitted.id)?.explicitId && acceptedId !== submitted.id) {
         throw new Error('DATA_VIEW_SAVE_RECEIPT_IDENTITY: 显式正式身份不能被保存回执改写')
       }
       for(const field of receipt.deferredAddedFields?.[index]??[]){
-        if(typeof field!=='string'||field.startsWith('_')||!submitted||!this.host.getColumn(field)||!Object.hasOwn(accepted,field)){
+        if(typeof field!=='string'||field.startsWith('_')||!submitted||!this.host.getView().getColumn(field)||!Object.hasOwn(accepted,field)){
           throw new Error('DATA_VIEW_SAVE_RECEIPT: 新增延迟字段无效')
         }
       }
@@ -72,12 +73,77 @@ export class QuerySaveReceiptDelegate {
       const accepted=receipt.changed[index],submitted=changed[index]
       const changedFields=new Set(receipt.changedFields[index])
       for(const field of fields){
-        if(typeof field!=='string'||field.startsWith('_')||!this.host.getColumn(field)||!changedFields.has(field)||!submitted||!accepted){
+        if(typeof field!=='string'||field.startsWith('_')||!this.host.getView().getColumn(field)||!changedFields.has(field)||!submitted||!accepted){
           throw new Error('DATA_VIEW_SAVE_RECEIPT: 更新延迟字段无效')
         }
       }
     })
     }
+
+  /** 原查询过期时先确认回执及正式键，视图草稿由独立步骤处理。 */
+  confirmDetachedQuerySaveReceipt(command: DataViewQuerySaveAcceptance): CrudResult<SaveChangesData> {
+    const {receipt, identity} = command
+    receipt.assertAcceptance?.()
+    receipt.context.assertIdentity(identity)
+    const createdIdentities = command.added.map((item, index) => {
+      const accepted = receipt.added[index]
+      if (!accepted) throw Error('DATA_VIEW_SAVE_RECEIPT: 新增行未对应提交')
+      const savedId = this.host.getPkKey(dataViewRowFromRecord(structuredClone(accepted)))
+      if (savedId === undefined) throw Error('DATA_VIEW_SAVE_RECEIPT: 新增回执缺少正式主键')
+      return {submittedId: item.id, savedId}
+    })
+    return {success: true, message: '原保存已确认，查询结果已过期', data: {
+      createdCount: receipt.added.length, createdIdentities, savedCount: receipt.changed.length, deletedCount: receipt.deleted.length,
+      failedCount: 0, failedIds: [], failedErrors: {},
+    }}
+  }
+
+  /** 保留晚到本地修改及明确删除意图；正式行和权限仍由下一次原查询提供。 */
+  retireDetachedSaveDrafts(command: DataViewQuerySaveAcceptance, confirmed: SaveChangesData | undefined): void {
+    const {context, receipt, executor, identity, originalDraft} = command, tracking = this.host.dirtyTracking()
+    const edits = this.host.editingRows(), view = this.host.getView()
+    for (const item of command.changed) {
+      const row = this.host.getRowById(item.id)
+      const accepted = receipt.changed.find(candidate => this.capture.querySaveKey(context, candidate) === this.capture.querySaveKey(context, item.row))
+      if (row && accepted && (!this.capture.querySaveHasChanges(row, item.row, context) || !this.capture.querySaveHasChanges(row, accepted, context))) {
+        tracking.clearDirty(item.id)
+      }
+    }
+    for (const item of command.deleted) {
+      if (tracking.getPendingDeleteSnapshot(item.id) === originalDraft.deleted.get(item.id)) tracking.cancelDelete(item.id)
+    }
+    for (const [index, item] of command.added.entries()) {
+      const accepted = receipt.added[index]
+      const id = confirmed?.createdIdentities?.[index]?.savedId
+      if (!accepted || id === undefined) throw Error('DATA_VIEW_SAVE_RECEIPT: 原新增行未对应已确认的正式键')
+      const original = originalDraft.created.get(item.id)?.row, current = tracking.getPendingCreateSnapshot(item.id)
+      if (!original || current && current !== original) continue
+      const refreshIdentity = originalDraft.refreshIdentity
+      const assertOrigin = () => {
+        if (this.host.getQueryExecutor() !== executor) throw Error('DATA_VIEW_SAVE_OWNER: 原新增来源已变化')
+        receipt.context.assertIdentity(identity)
+      }
+      const effective = edits.getEditingRow(item.id)
+      const deferred = receipt.deferredAddedFields?.[index] ?? []
+      const patch = effective && Object.fromEntries(Object.entries(this.host.stripComputedColumns(effective)).filter(([field, value]) =>
+        field !== '_pk' && !field.startsWith('lingma_sys_') && !this.host.getEffectivePkFields().includes(field)
+        && !this.capture.sameQuerySaveValue(value, deferred.includes(field) ? accepted[field] : item.row[field])))
+      if (refreshIdentity) {
+        const draft = {id, refreshIdentity, assertOrigin, ...(originalDraft.readback ? {readback: originalDraft.readback} : {})}
+        if (!current && tracking.wasPendingCreateRemoved(original)) {
+          rememberDetachedCreateDraft(view, {...draft, change: {action: 'remove'}})
+        } else if (current && patch && Object.keys(patch).length) {
+          rememberDetachedCreateDraft(view, {...draft, change: {action: 'edit', patch: structuredClone(patch)}})
+        }
+      }
+      if (current && (refreshIdentity || !patch || Object.keys(patch).length === 0)) {
+        tracking.cancelCreate(item.id)
+        edits.removeEditingStateForId(item.id)
+        this.host.forgetExplicitNewRowId(item.id)
+        this.host.forgetChildCreateParent(item.id)
+      }
+    }
+  }
 
   acceptQuerySaveReceipt(command: DataViewQuerySaveAcceptance): CrudResult<SaveChangesData> {
     const { context, added, changed, deleted, receipt } = command
@@ -90,7 +156,7 @@ export class QuerySaveReceiptDelegate {
       const current = this.host.getRowById(submitted.id)
       if (current === null) return
       const deferredFields=receipt.deferredChangedFields?.[index]??[]
-      const effective=this.host.getEditingRow(submitted.id)??current
+      const effective=this.host.editingRows().getEditingRow(submitted.id)??current
       const deferred=deferredFields.flatMap(field=>!this.capture.sameQuerySaveValue(effective[field],accepted[field])
         ?[{field,value:structuredClone(effective[field])}]:[])
       const patch: DataRow = {}
@@ -116,14 +182,14 @@ export class QuerySaveReceiptDelegate {
       if (submitted === undefined) throw new Error('DATA_VIEW_SAVE_RECEIPT: 新增行未对应提交')
       const current = this.host.getRowById(submitted.id)
       const deferredFields=receipt.deferredAddedFields?.[index]??[]
-      const effective=current===null?submitted.row:this.host.getEditingRow(submitted.id)??current
+      const effective=current===null?submitted.row:this.host.editingRows().getEditingRow(submitted.id)??current
       const deferred=deferredFields.flatMap(field=>!this.capture.sameQuerySaveValue(effective[field],accepted[field])
         ?[{field,value:structuredClone(effective[field])}]:[])
       const row = dataViewRowFromRecord(structuredClone(accepted))
       this.host.applyComputedColumns([row])
       const nextId = this.host.getPkKey(row)
       if (nextId === undefined) throw new Error('DATA_VIEW_SAVE_RECEIPT: 新增回执缺少本地可定位的正式主键')
-      if (this.host.hasExplicitNewRowId(submitted.id) && nextId !== submitted.id) {
+      if (command.originalDraft.created.get(submitted.id)?.explicitId && nextId !== submitted.id) {
         throw new Error('DATA_VIEW_SAVE_RECEIPT_IDENTITY: 显式正式身份不能被保存回执改写')
       }
       createdIdentities.push({submittedId: submitted.id, savedId: nextId})
@@ -152,7 +218,7 @@ export class QuerySaveReceiptDelegate {
     this.host.emitRowsChanged()
     const data: SaveChangesData = { createdCount: receipt.added.length, createdIdentities, savedCount: receipt.changed.length,
       deletedCount: receipt.deleted.length, failedCount: 0, failedIds: [], failedErrors: {} }
-    return { success: true, message: this.host.dirtyTracking().hasPendingChanges() || this.host.hasEditingChanges()
+    return { success: true, message: this.host.dirtyTracking().hasPendingChanges() || this.host.editingRows().hasEditingChanges()
       ? '已接纳保存回执，仍有未保存变更' : '已接纳保存回执', data }
   }
 }

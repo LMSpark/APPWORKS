@@ -1,7 +1,30 @@
 /**
  * @module @spark-appworks/spark-app:router/cross-project-ref-route
- * 职责：提供应用壳层 cross-project-ref-route 能力，围绕 模块入口、副作用注册或内部组合逻辑 连接导航、认证、插件、主题或 AI 宿主接线。
- * 边界：只负责 spark-app 基础设施和运行时接线，不定义底层 DataSet，也不实现组件渲染细节。
- * AI用途：需要理解应用层如何把路由、服务和组件系统组装起来时，用本模块定位 router/cross-project-ref-route。
+ * 职责：定义跨项目引用的固定路由名称，并解析正式导航声明中的跨项目目标。
+ * 边界：只解析地址。导航授权和执行项目切换由应用壳处理。
  */
+import type { RuntimeNavigationItem } from '../navigation/runtime-navigation'
+import { normalizeNavRuntimePath } from '../navigation/runtime-target'
+
 export const CROSS_PROJECT_REF_HOST_ROUTE_NAME = 'spark-cross-project-ref-host'
+
+/** 保留显式项目优先和原路径参数，并用宿主配置的应用前缀生成引用目标。 */
+export function resolveCrossProjectRefUrl(node: RuntimeNavigationItem, applicationPathPrefix: string): string | null {
+  const refPath = typeof node.refPath === 'string' ? node.refPath.trim() : ''
+  if (refPath === '') return null
+
+  const match = /^@app:([^/]+)(\/.*)?$/.exec(refPath)
+  if (match === null) return normalizeNavRuntimePath(refPath)
+
+  const targetProjectId = typeof node.refProjectId === 'string' && node.refProjectId.trim() !== ''
+    ? node.refProjectId.trim()
+    : match[1]
+  const targetPath = match[2]
+  if (targetProjectId === undefined || targetPath === undefined || targetPath.trim() === '') return null
+
+  const normalizedPath = normalizeNavRuntimePath(targetPath)
+  if (!applicationPathPrefix) return normalizedPath
+  const resolvedSegments = applicationPathPrefix.split('/').filter(Boolean)
+    .map(segment => segment === ':projectId' ? targetProjectId : segment)
+  return normalizeNavRuntimePath(`/${resolvedSegments.join('/')}${normalizedPath}`)
+}

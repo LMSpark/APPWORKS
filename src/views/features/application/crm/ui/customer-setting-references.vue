@@ -11,7 +11,6 @@
   </RendererSection>
   <RendererSection v-if="states.appointments" title="相关人员任职" :bordered="false" :grid-columns="1"
     :status="states.appointments === 'loading' ? '正在读取任职…' : ''" :error="errors.appointments">
-    <RendererButton v-if="states.appointments === 'unavailable'" label="重试读取任职" @click="retryAppointments" />
     <RendererTable v-if="states.appointments === 'ready'" :data-view-key="viewKeys.appointments"
       :children="appointmentFields" :actions="appointmentActions" :auto-columns="false" :show-data-view-meta="false" />
   </RendererSection>
@@ -24,9 +23,8 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, reactive, toRaw } from 'vue'
-import { buildDataViewKey, RequestState, type DataRow, type DataView, type SparkNode } from '@spark-appworks/spark-data'
-import { PAGE_RUNTIME, RendererButton, RendererDetail, RendererSection, RendererTable, useSparkComponent, type RToolbarProps } from '@spark-appworks/spark-component'
-import { assertMasterDataRelationPage } from '@/views/features/shared/runtime/master-data-relationship-page'
+import { buildDataViewKey, type DataRow, type DataView, type SparkNode } from '@spark-appworks/spark-data'
+import { PAGE_RUNTIME, RendererDetail, RendererSection, RendererTable, useSparkComponent, type RToolbarProps } from '@spark-appworks/spark-component'
 
 const props = defineProps<{detailKey: string}>()
 const {sparkConsume} = useSparkComponent({type: 'crm-customer-setting-references'})
@@ -90,7 +88,7 @@ function clearReference(kind: ReferenceKind): void {
 
 function clearDepartment(): void {clearReference('department')}
 
-async function readReference(kind: ReferenceKind, input: ReferenceInput, retry = false): Promise<void> {
+async function readReference(kind: ReferenceKind, input: ReferenceInput): Promise<void> {
   clearReference(kind)
   const spec = sources[kind], view = runtime?.resolveView(viewKeys[kind])
   if (!view || view.getDataSet() !== dataSet || view.primaryKey !== spec.primaryKey) {
@@ -98,71 +96,49 @@ async function readReference(kind: ReferenceKind, input: ReferenceInput, retry =
     errors[kind] = `缺少本次场景的正式${spec.label}视图`
     return
   }
-  const previousValidation = view.validateQueryResult, originalContext = view.queryContext
-  const onAppointmentState = (state: RequestState) => {
-    clearDepartment()
-    if (state === RequestState.Failed && activeReads.get(kind) === attempt) {
-      states.appointments = 'unavailable'
-      errors.appointments = view.loadingError?.message ?? '任职读取未完成'
-    }
-  }
+  const previousValidation = view.validateQueryResult
   const attempt: ReferenceRead = {view, assertCurrent() {
     if (activeReads.get(kind) !== attempt || view.destroyed || runtime?.destroyed) throw Error(`原${spec.label}读取已失效`)
     input.assertSource()
   }, release() {
     if (kind === 'appointments') {
-      view.events.off('requestStateChanged', onAppointmentState)
+      view.events.off('requestStateChanged', clearDepartment)
       view.events.off('configChanged', clearDepartment)
       clearDepartment()
     }
-    if (!view.destroyed && view.validateQueryResult === validate) {
-      view.validateQueryResult = previousValidation
-      view.resetState()
-      view.queryContext = originalContext
-    }
+    if (!view.destroyed) {view.validateQueryResult = previousValidation; view.resetState()}
   }}
-  const validate: NonNullable<DataView['validateQueryResult']> = async result => {
-    await previousValidation?.(result)
-    attempt.assertCurrent()
-    if (kind === 'appointments') {
-      assertMasterDataRelationPage({
-        view, result, title: spec.label, primaryKey: spec.primaryKey, scopeFields: [spec.referenceField],
-        matchesScope: row => input.keys.includes(readKey(row[spec.referenceField]) ?? ''),
-        invalidRowMessage: '任职结果包含无法核对的原记录或引用',
-      })
-      return
-    }
-    const [row] = result.rows
-    if (result.countReported !== true || result.total !== result.rows.length || result.total > 1 || result.nextPageAvailable === true) {
-      throw Error(`无法确认唯一${spec.label}`)
-    }
-    if (!row) return
-    const key = readKey(result.rowKey(row)), reference = readKey(row[spec.referenceField])
-    if (!key || row[spec.primaryKey] !== key || !reference || !input.keys.includes(reference)
-      || result.readFieldAccess(row, spec.primaryKey) !== 'visible' || result.readFieldAccess(row, spec.referenceField) !== 'visible') {
-      throw Error(`${spec.label}结果包含无法核对的原记录或引用`)
-    }
-  }
   activeReads.set(kind, attempt)
   states[kind] = 'loading'
   try {
     attempt.assertCurrent()
-    view.validateQueryResult = validate
-    if (!retry) view.page = 1
+    view.validateQueryResult = async result => {
+      await previousValidation?.(result)
+      attempt.assertCurrent()
+      if (spec.unique && (!result.countReported || result.total !== result.rows.length || result.total > 1 || result.nextPageAvailable === true)) {
+        throw Error(`无法确认唯一${spec.label}`)
+      }
+      const seen = new Set<string>()
+      for (const row of result.rows) {
+        const key = readKey(result.rowKey(row)), reference = readKey(row[spec.referenceField])
+        if (!key || row[spec.primaryKey] !== key || seen.has(key) || !reference || !input.keys.includes(reference)
+          || result.readFieldAccess(row, spec.primaryKey) !== 'visible' || result.readFieldAccess(row, spec.referenceField) !== 'visible') {
+          throw Error(`${spec.label}结果包含无法核对的原记录或引用`)
+        }
+        seen.add(key)
+      }
+    }
     view.queryContext = input.queryContext
     if (kind === 'appointments') {
-      view.events.on('requestStateChanged', onAppointmentState)
+      view.events.on('requestStateChanged', clearDepartment)
       view.events.on('configChanged', clearDepartment)
     }
     const result = await view.requestRefresh({defer: false})
     attempt.assertCurrent()
-    if (!result.success || result.refreshStatus !== 'read') throw view.loadingError ?? Error(`${spec.label}读取未完成`)
+    if (result.refreshStatus !== 'read') throw view.loadingError ?? Error(`${spec.label}读取未完成`)
     view.captureReadResult()()
-    if (spec.unique) {
-      const [row] = view.rows
-      if (!row) throw Error(`未读取到当前可读的${spec.label}`)
-      view.setCurrentRow(row)
-    }
+    if (!view.rows.length) throw Error(`未读取到当前可读的${spec.label}`)
+    if (spec.unique) view.setCurrentRow(view.rows[0] ?? null)
     states[kind] = 'ready'
   } catch (cause) {
     if (activeReads.get(kind) !== attempt) return
@@ -202,16 +178,10 @@ const people = personFields.flatMap(field => {
   const id = visibleKey(detail, record, field)
   return id ? [{field, id}] : []
 })
-const appointmentInput = (() => {
-  if (!people.length) return undefined
+if (people.length) {
   const personIds = [...new Set(people.map(person => person.id))]
   const assertSource = detail.captureReadRow(record, ['id', ...people.map(person => person.field)])
-  return {keys: personIds, queryContext: {personIds}, assertSource}
-})()
-if (appointmentInput) void readReference('appointments', appointmentInput)
-
-function retryAppointments(): void {
-  if (appointmentInput && states.appointments === 'unavailable') void readReference('appointments', appointmentInput, true)
+  void readReference('appointments', {keys: personIds, queryContext: {personIds}, assertSource})
 }
 onBeforeUnmount(() => {for (const kind of activeReads.keys()) clearReference(kind)})
 </script>

@@ -37,13 +37,20 @@
             },
             "scope": {
               "$ref": "query-scope-delegate.ts.json#/$defs/QueryScopeDelegate"
+            },
+            "load": {
+              "$ref": "query-load-delegate.ts.json#/$defs/QueryLoadDelegate"
             }
           },
           "additionalProperties": false
         },
         "method.runRequestData.params": {
           "type": "object",
-          "properties": {},
+          "properties": {
+            "recovery": {
+              "$ref": "mixed-query-draft-recovery.ts.json#/$defs/MixedQueryDraftRecovery"
+            }
+          },
           "additionalProperties": false
         },
         "method.runRequestData.return": {
@@ -53,7 +60,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T08:26:16.476Z",
+  "generatedAt": "2026-12-05T14:49:57.085Z",
   "models": {
     "QueryRunDelegate": {
       "name": "QueryRunDelegate",
@@ -61,7 +68,7 @@
       "declarationKind": "class",
       "classDecl": {
         "constructorMeta": {
-          "signatureText": "constructor(host: QueryRequestHost, scope: QueryScopeDelegate)",
+          "signatureText": "constructor(host: QueryRequestHost, scope: QueryScopeDelegate, load: QueryLoadDelegate)",
           "parameters": [
             {
               "name": "host",
@@ -77,6 +84,14 @@
                 "type": "reference",
                 "name": "QueryScopeDelegate",
                 "sourcePath": "packages/spark-data/src/strategies/request/query-scope-delegate.ts"
+              }
+            },
+            {
+              "name": "load",
+              "type": {
+                "type": "reference",
+                "name": "QueryLoadDelegate",
+                "sourcePath": "packages/spark-data/src/strategies/request/query-load-delegate.ts"
               }
             }
           ]
@@ -94,7 +109,19 @@
             {
               "name": "runRequestData",
               "jsdoc": "返回本次加载实际持有的代次，供调用方排除被后继查询替代的结果。",
-              "parameters": [],
+              "parameters": [
+                {
+                  "name": "recovery",
+                  "type": {
+                    "type": "reference",
+                    "name": "MixedQueryDraftRecovery",
+                    "sourcePath": "packages/spark-data/src/strategies/request/mixed-query-draft-recovery.ts"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
               "type": {
                 "type": "reference",
                 "name": "Promise",

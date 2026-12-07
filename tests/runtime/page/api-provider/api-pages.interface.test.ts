@@ -42,7 +42,7 @@ const {default: InterfacePage} = await import('@/views/features/integration/api-
 api.current = createApiService()
 const {mountAt, button, records, bindingFixture, interfaceFixture} = createApiPagesHarness({api, confirmBox, InterfacePage})
 describe('external API pages assembled through the standard scenario entry', () => {
-  it.each(['not-submitted', 'rejected', 'unknown', 'follow-up-failed', 'readback-blocked', 'confirmed'] as const)(
+  it.each(['not-submitted', 'rejected', 'unknown', 'follow-up-failed', 'readback-with-draft', 'readback-blocked', 'confirmed'] as const)(
     'reports the shared table save result (%s)', async mode => {
       const {runFeatureTableAction} = await import('@/views/features/shared/table/feature-table-actions')
       const f = await interfaceFixture()
@@ -54,6 +54,7 @@ describe('external API pages assembled through the standard scenario entry', () 
       const showMessage = vi.fn()
       const readback = vi.fn(() => view)
       const submit = () => runFeatureTableAction(view, 'save', {ui: {showMessage}, readback})
+      const withLaterDraft = mode === 'readback-with-draft' || mode === 'readback-blocked'
 
       if (mode === 'not-submitted') {
         const save = f.ds.saveChanges.bind(f.ds)
@@ -67,8 +68,15 @@ describe('external API pages assembled through the standard scenario entry', () 
       if (mode === 'follow-up-failed') {
         f.ds.setSaveCompletionHandler(() => {throw Error('后续操作故障')})
       }
-      if (mode === 'readback-blocked') {
-        f.ds.setSaveCompletionHandler(() => {view.updateEditingValue('A1', 'pardesc', '后来草稿')})
+      if (withLaterDraft) {
+        f.ds.setSaveCompletionHandler(() => {
+          view.updateEditingValue('A1', 'pardesc', '后来草稿')
+          if (mode === 'readback-blocked') {
+            const savedRow = records('_Base_ParamList').find(row => row['parid'] === 'A1')
+            if (!savedRow) throw new Error('Expected saved parameter A1')
+            savedRow['pardesc'] = '服务端并发更新'
+          }
+        })
       }
 
       if (mode === 'rejected') await expect(submit()).rejects.toThrow('Rejected before write')
@@ -79,15 +87,18 @@ describe('external API pages assembled through the standard scenario entry', () 
       } else await submit()
 
       expect(f.http.saves).toHaveLength(mode === 'not-submitted' || mode === 'rejected' ? 0 : 1)
-      expect(readback).toHaveBeenCalledTimes(mode === 'confirmed' || mode === 'readback-blocked' ? 1 : 0)
-      if (mode === 'confirmed') expect(showMessage).toHaveBeenCalledExactlyOnceWith('保存成功', 'success')
+      expect(readback).toHaveBeenCalledTimes(mode === 'confirmed' || withLaterDraft ? 1 : 0)
+      if (mode === 'confirmed' || mode === 'readback-with-draft') expect(showMessage).toHaveBeenCalledExactlyOnceWith('保存成功', 'success')
       else if (mode === 'not-submitted') expect(showMessage).toHaveBeenCalledExactlyOnceWith('本次未提交变更', 'info')
       else if (mode === 'follow-up-failed') expect(showMessage).toHaveBeenCalledExactlyOnceWith('保存已确认，后续操作失败：后续操作故障', 'warning')
-      else if (mode === 'readback-blocked') {
-        expect(showMessage).toHaveBeenCalledExactlyOnceWith('保存已确认，关联数据回读失败', 'warning')
+      else if (mode === 'readback-blocked') expect(showMessage).toHaveBeenCalledExactlyOnceWith('保存已确认，关联数据回读失败', 'warning')
+      else expect(showMessage).not.toHaveBeenCalled()
+
+      if (withLaterDraft) {
+        expect(f.http.saves[0]?.changed[0]?.['pardesc']).toBe('更新描述')
         expect(view.refreshPending).toBe(false)
         expect(view.getEditingRow('A1')?.['pardesc']).toBe('后来草稿')
-      } else expect(showMessage).not.toHaveBeenCalled()
+      }
     },
   )
 

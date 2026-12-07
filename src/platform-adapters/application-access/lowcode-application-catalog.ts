@@ -17,15 +17,6 @@ const APPLICATION_ID_FIELD = 'rowid'
 /** 正式应用系统状态字典中的停用值。 */
 export const STOPPED_APPLICATION_STATUS = '6'
 
-/** 默认项目设置与登录落点共同核对正式目录的系统状态。 */
-export function getDefaultApplicationStatusIssue(application: Pick<LowcodeApplication, 'appType'>) {
-  if (!application.appType) return {setting: '无法确认目标应用的系统状态', landing: '企业默认应用的系统状态不可读取'}
-  if (application.appType === STOPPED_APPLICATION_STATUS) {
-    return {setting: '停用的应用不能设为企业默认项目', landing: '企业默认应用已停用'}
-  }
-  return undefined
-}
-
 /** Read the unique visible root through the catalog scenario's formal DataView. */
 export async function readLowcodeNavigationRootId(
   systemId: string,
@@ -93,20 +84,13 @@ function readableDefault(view: DataView, row: DataRow): boolean | undefined {
   return undefined
 }
 
-function catalogApplicationId(view: DataView, row: DataRow): string {
+/** Project one formal catalog row through its returned DataView field permissions. */
+function projectLowcodeApplication(view: DataView, row: DataRow): LowcodeApplication {
   if (!Object.hasOwn(row, APPLICATION_ID_FIELD) || view.fieldAccess(row, APPLICATION_ID_FIELD).read !== 'visible') {
     throw new Error('正式应用目录 DataView 返回了不可读的应用身份')
   }
   const id = row[APPLICATION_ID_FIELD]
-  if (typeof id !== 'string' || !id.trim() || id !== id.trim() || view.getPkKey(row) !== id) {
-    throw new Error('正式应用目录 DataView 返回了无效应用主键')
-  }
-  return id
-}
-
-/** Project one formal catalog row through its returned DataView field permissions. */
-export function projectLowcodeApplication(view: DataView, row: DataRow): LowcodeApplication {
-  const id = catalogApplicationId(view, row)
+  if (typeof id !== 'string' || !id.trim() || id !== id.trim()) throw new Error('正式应用目录 DataView 返回了无效应用主键')
   const code = readableText(view, row, 'AppName')
   const applicationName = readableText(view, row, 'AppDesc')
   const description = readableText(view, row, 'Memo')
@@ -121,54 +105,28 @@ export function projectLowcodeApplication(view: DataView, row: DataRow): Lowcode
     ...(appType ? {appType} : {}), ...(isDefault === undefined ? {} : {isDefault})}
 }
 
-/** 可展示的原目录视图及结果当前性证明。 */
-type ApplicationCatalogRead = Readonly<{
-  /** 当前人的原目录视图。 */
-  view: DataView
-  /** 读取的执行范围或原结果失效时抛错。 */
-  assertCurrent: () => void
-}>
-
-/** 应用目录卡片和蓝图引用共用完整读取，保留同一次结果与当前认证范围。 */
-export async function readLowcodeApplicationCatalogView(
-  dataSet: DataSet, assertCallerCurrent: () => void,
-): Promise<ApplicationCatalogRead> {
-  const assertScope = captureAuthenticatedScope(assertCallerCurrent)
-  const view = getFormalModelView(dataSet, APPLICATION_MODEL, APPLICATION_VIEW)
-  const assertDirectory = (): void => {
-    assertScope()
-    if (view.queryConfig.allPages !== true || view.queryConfig.distinct !== true
-      || view.filterExpression !== undefined || view.scopeFilter !== undefined) {
-      throw new Error('正式应用目录 DataView 必须使用 allPages、distinct 和原目录范围')
-    }
-  }
-  assertDirectory()
-  const result = await view.requestRefresh({defer: false})
-  assertDirectory()
-  if (!result.success || result.refreshStatus !== 'read') throw result.error ?? new Error(result.message ?? '正式应用目录 DataView 查询失败')
-  if (view.countReported !== true || view.nextPageAvailable === true || view.total !== view.rows.length) {
-    throw new Error('正式应用目录查询结果不完整')
-  }
-  const assertRead = view.captureReadResult()
-  const seenIds = new Set<string>()
-  for (const row of view.rows) {
-    const id = catalogApplicationId(view, row)
-    if (seenIds.has(id)) throw new Error(`正式应用目录包含重复应用 ID：${id}`)
-    seenIds.add(id)
-  }
-  const assertCurrent = () => {assertDirectory(); assertRead()}
-  assertCurrent()
-  return {view, assertCurrent}
-}
-
 /** Read the complete application catalog through its declared DataView. */
 export async function readLowcodeApplications(assertCallerCurrent: () => void): Promise<readonly LowcodeApplication[]> {
   const assertCurrent = captureAuthenticatedScope(assertCallerCurrent)
-  const dataSet = await loadLowcodeApplicationCatalog(assertCurrent)
+  const dataSet = await loadCatalogDataSet(APPLICATION_MODEL, APPLICATION_CATALOG_SCENARIO, assertCurrent)
   try {
-    const read = await readLowcodeApplicationCatalogView(dataSet, assertCurrent)
-    read.assertCurrent()
-    return read.view.rows.map(row => projectLowcodeApplication(read.view, row))
+    assertCurrent()
+    const view = getFormalModelView(dataSet, APPLICATION_MODEL, APPLICATION_VIEW)
+    if (view.queryConfig.allPages !== true || view.queryConfig.distinct !== true) {
+      throw new Error('正式应用目录 DataView 配置无效')
+    }
+    const result = await view.requestRefresh()
+    assertCurrent()
+    if (!result.success) throw new Error(result.message ?? '正式应用目录 DataView 查询失败')
+    const applications: LowcodeApplication[] = []
+    const seenIds = new Set<string>()
+    for (const row of view.rows) {
+      const application = projectLowcodeApplication(view, row)
+      if (seenIds.has(application.id)) throw new Error(`正式应用目录包含重复应用 ID：${application.id}`)
+      seenIds.add(application.id)
+      applications.push(application)
+    }
+    return applications
   } catch (error) {
     assertCurrent()
     throw error
@@ -193,7 +151,7 @@ export async function findLowcodeApplicationById(
     view.filterExpression = DataViewFilter.condition({field: APPLICATION_ID_FIELD, operator: 'eq', value: normalizedId}).toJSON()
     const result = await view.requestRefresh()
     assertCurrent()
-    if (!result.success || result.refreshStatus !== 'read') throw result.error ?? new Error(result.message ?? '正式应用目录单项目查询未完成')
+    if (result.refreshStatus !== 'read') throw result.error ?? new Error(result.message ?? '正式应用目录单项目查询未完成')
     if (view.countReported !== true || view.nextPageAvailable === true || view.rows.length !== view.total || view.total > 1) {
       throw new Error('正式应用目录单项目查询返回了重复或不完整的结果')
     }

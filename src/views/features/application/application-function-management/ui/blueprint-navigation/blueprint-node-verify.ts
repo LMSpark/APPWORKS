@@ -7,7 +7,6 @@
 import {blueprintConTypeToAiKind} from '../application-function-page-contract'
 import {parseConfigToolPageId} from '@spark-appworks/spark-project-model'
 import {buildConfigPageNavigationPath} from '@/platform-adapters/application-access/application-scope'
-import {readVuePageTargetScope} from '@/registries/vue-page-registry'
 
 export type BlueprintNodeVerifyIssueCode =
   | 'NODE_MISSING'
@@ -91,9 +90,7 @@ export function verifyBlueprintNodeTree(input: BlueprintNodeVerifyInput): Bluepr
     if (pageDuty && !target) push(nodeId, 'PAGE_TARGET_REQUIRED', `发布到菜单的页面节点缺少导航地址：${nodeId}`)
     else if (target) {
       const legacy = input.matchesLegacyTarget?.(node)
-      const scope = readVuePageTargetScope(target)
-      if (scope !== undefined && scope !== 'app') push(nodeId, 'TARGET_INVALID', `登记的 Vue 页面不属于应用作用域：${target}`)
-      else if (legacy === false || (legacy !== true && !input.targetPattern.test(target))) push(nodeId, 'TARGET_INVALID', `导航地址不符合交付合同：${nodeId}`)
+      if (legacy === false || (legacy !== true && !input.targetPattern.test(target))) push(nodeId, 'TARGET_INVALID', `导航地址不符合交付合同：${nodeId}`)
       else if (target.startsWith('cfg:')) {
         try {
           const tool = parseConfigToolPageId(target)

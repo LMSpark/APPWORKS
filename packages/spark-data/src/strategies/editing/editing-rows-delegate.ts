@@ -39,6 +39,8 @@ type EditingRowsHost = Readonly<{
   readonly getPkKey: (row: DataRow) => string | number | undefined
 }>
 
+type EditingDraftState = Readonly<{original: DataRow | undefined; patch: Partial<DataRow> | undefined}>
+
 /** 编辑态行缓冲委托。 */
 export class EditingRowsDelegate {
   private readonly editingPatches = new Map<string | number, Partial<DataRow>>()
@@ -101,6 +103,22 @@ export class EditingRowsDelegate {
 
   setEditingOriginalRow(id: string | number, row: DataRow): void {
     this.editingOriginalRows.set(id, row)
+  }
+
+  /** 原查询回读的同步摄取内替换编辑层，或在摄取失败时装回原引用。 */
+  replaceQueryDraft(id: string | number, {original, patch}: EditingDraftState): void {
+    this.removeEditingStateForId(id)
+    if (original !== undefined) this.editingOriginalRows.set(id, original)
+    if (patch !== undefined) this.editingPatches.set(id, patch)
+  }
+
+  /** 接纳已核对原查询与字段权限的后来草稿，随本次查询完成一同发布。 */
+  restoreDetachedPatch(id: string | number, input: Readonly<{row: DataRow; patch: Partial<DataRow>}>): void {
+    const {row, patch} = input
+    const changes = Object.fromEntries(Object.entries(patch).filter(([name, value]) => !Object.is(row[name], value)))
+    if (Object.keys(changes).length === 0) return
+    this.editingOriginalRows.set(id, {...row})
+    this.editingPatches.set(id, structuredClone(changes))
   }
 
   rekeyEditingState(fromId: string | number, toId: string | number, acceptedBaseline: DataRow): void {

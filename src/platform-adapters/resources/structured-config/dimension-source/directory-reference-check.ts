@@ -3,7 +3,6 @@
  * 职责：按维度目录原代码和正式行键确认删除前的正式引用。
  */
 import type {DataRow, DataSet, DataView} from '@spark-appworks/spark-data'
-import {readDimensionReference} from './source-readback'
 import {requireView} from './view-support'
 
 type DirectoryReference = Readonly<{
@@ -43,10 +42,21 @@ async function assertReferenceAbsent(dataSet: DataSet, reference: DirectoryRefer
   const {modelName, viewId, queryContext, message} = reference
   const template = requireView(dataSet, modelName, viewId)
   if (template.dataTable?.modelBinding?.modelName !== modelName) throw Error('维度目录引用模型身份不一致')
-  await readDimensionReference({template, queryContext, assertCurrent, failure: '无法确认原目录引用'}, probe => {
+  const probe = template.createQueryView(`dimensionReference_${crypto.randomUUID()}`)
+  try {
+    probe.queryContext = queryContext
+    probe.queryConfig = {...probe.queryConfig, cacheType: 'none'}
+    const result = await probe.requestRefresh({defer: false})
+    assertCurrent()
+    if (!result.success || result.refreshStatus !== 'read') {
+      throw Error('无法确认原目录引用', {cause: result.error ?? probe.loadingError})
+    }
+    probe.captureReadResult()()
     if (probe.rows.length > 0) throw Error(message)
     if (probe.countReported !== true || probe.total !== 0 || probe.nextPageAvailable === true) throw Error('无法确认原目录引用')
-  })
+  } finally {
+    if (!probe.destroyed) probe.dataTable?.destroyView(probe.viewId)
+  }
 }
 
 /** 复用正式引用视图的筛选，仅接纳当前执行域可证明的精确空结果。 */

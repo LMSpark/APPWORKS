@@ -560,14 +560,16 @@ watch(
   { immediate: true },
 )
 
+watch(() => getDynamicRouter()?.systemPageRevision.value, syncAppNavProjectionFromRouter)
+
 let unregisterShellNavListener: (() => void) | null = null
 
 /** 将导航树数据写入 _navRoot 响应对象（驱动 useNavigation UI） */
 function applyNavTree(navData: RuntimeNavigation | null): void {
   const safeItems = Array.isArray(navData?.items) ? navData.items : []
-  if (navData && safeItems.length > 0) {
+  _navRoot.items = safeItems
+  if (navData) {
     _navRoot.childPlacement = navData.childPlacement
-    _navRoot.items = safeItems
     _navRoot.title = navData.title
     if (navData.projectId !== undefined) _navRoot.projectId = navData.projectId
     else delete _navRoot.projectId
@@ -584,6 +586,10 @@ function syncAppNavProjectionFromRouter(): void {
 
 async function reloadNavigation(): Promise<void> {
   await reloadAndSyncNavigation()
+}
+
+function reloadNavigationFromEvent(): void {
+  void reloadNavigation().catch((error: unknown) => pageService.showMessage(error instanceof Error ? error.message : String(error), 'error'))
 }
 
 function syncPageConfigSubscription(): void {
@@ -619,11 +625,12 @@ onMounted(() => {
   })
 
   // 允许任意组件通过自定义事件触发导航重新加载
-  window.addEventListener('spark:reloadNavigation', () => { void reloadNavigation() })
+  window.addEventListener('spark:reloadNavigation', reloadNavigationFromEvent)
 })
 
 onUnmounted(() => {
   window.removeEventListener('beforeunload', protectPageChanges)
+  window.removeEventListener('spark:reloadNavigation', reloadNavigationFromEvent)
   unregisterShellNavListener?.()
   unregisterShellNavListener = null
   moduleContextListeners.clear()

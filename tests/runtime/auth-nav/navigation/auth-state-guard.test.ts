@@ -6,6 +6,7 @@ import { DataSet } from '@spark-appworks/spark-data'
 import type { HttpResponse, RequestConfig } from '@spark-appworks/spark-utils'
 import appConfig from '../../../../config/pages/application/project-blueprint/pagedata.json'
 import { DataSpaceDesignApi, LowcodePersistedSessionError } from '@/platform-adapters/api'
+import { restoreEnterpriseSessionAtStartup } from '@/services/tenant/enterprise-session-startup'
 import { loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/runtime'
 import { createPageFileResourceView } from '../../../../src/platform-adapters/page-delivery/page-tool-file-dataview'
 import { enterLowcodeApplicationCatalog } from '../../../../src/platform-adapters/application-access/lowcode-application-entry'
@@ -306,7 +307,7 @@ describe('authenticated catalog runtime application generation', () => {
     expect(transport).toHaveBeenCalledTimes(1)
   })
 
-  it.each(['before-save', 'after-dispatch'] as const)('does not replay a catalog save after a scope change (%s)', async stage => {
+  it.each(['before-save', 'during-renewal', 'after-dispatch'] as const)('does not replay a catalog save after a scope change (%s)', async stage => {
     const dataSet = await loadLowcodeRuntimeScenario(command)
     dataSets.push(dataSet)
     const view = dataSet.getView('enterprise_app_auth', 'default')
@@ -333,6 +334,22 @@ describe('authenticated catalog runtime application generation', () => {
       expect(view.hasUnconfirmedSave).toBe(false)
       expect(view.dirtyTracking.hasPendingChanges('REQ1')).toBe(true)
       expect(transport).toHaveBeenCalledTimes(0)
+    } else if (stage === 'during-renewal') {
+      const session = lowcodeApi.session.get()
+      if (session === null) throw new Error('missing fixture session')
+      lowcodeApi.session.save({...session, accessExpiresAt: 0})
+      const wire = pauseTransport()
+      const saving = dataSet.saveChanges(save).then(result => ({result}), (reason: unknown) => ({reason}))
+      expect(await wire.started).toMatchObject({url: '/api/LoginAuthority/refresh'})
+      leaveAndReturn()
+      wire.refreshed()
+      expect(await saving).toHaveProperty('reason')
+      expect(transport.mock.calls.map(([config]) => config.url)).toEqual(['/api/LoginAuthority/refresh'])
+      expect(dataSet.saveJournal.views).toMatchObject([{state: 'not-applied', ids: ['REQ1']}])
+      expect(view.hasUnconfirmedSave).toBe(false)
+      expect(view.dirtyTracking.hasPendingChanges('REQ1')).toBe(true)
+      await dataSet.verifySaveJournal()
+      expect(transport).toHaveBeenCalledOnce()
     } else {
       const wire = pauseTransport()
       const saving = dataSet.saveChanges(save).then(result => ({result}), (reason: unknown) => ({reason}))

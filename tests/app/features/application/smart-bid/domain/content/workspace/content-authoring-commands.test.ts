@@ -13,7 +13,7 @@ import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 
 async function fixture(writable=true,other=false,createRuntime?:(ds:DataSet)=>Promise<PageRuntime>,primaryKey='id',
- firstProject?:{headRevisionId:string|null}){
+ firstProject?:{headRevisionId:string|null;beforeRead?:()=>Promise<void>}){
  const ds=DataSet.fromJson({scenarioId:'S',tables:{...(firstProject?{
   ContentProject:{modelBinding:{modelId:'P_MODEL',modelName:'ContentProject'},
    columns:['projectId','headRevisionId','activeBaselineId'].map(name=>({name,isPrimaryKey:name==='projectId'})),
@@ -31,12 +31,15 @@ async function fixture(writable=true,other=false,createRuntime?:(ds:DataSet)=>Pr
   const project=ds.getView('ContentProject','selectedProject')!
   const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ContentProject'})
   project.queryContext={projectId:'P'}
-  project.bindQueryExecutor({save,executeQuery:async()=>new DataSpaceQueryContext({
+  project.bindQueryExecutor({save,executeQuery:async()=>{
+   if(firstProject.beforeRead)await firstProject.beforeRead()
+   return new DataSpaceQueryContext({
    identity:table.identity,scope:'project',readScope:()=> 'project',snapshot:table.applyResult({Result:{
     primaryKeyField:'projectId',data:{Count:1,Items:[{projectId:'P',headRevisionId:firstProject.headRevisionId,
      activeBaselineId:'B',lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]},
    }}),
-  })})
+   })
+  }})
   await project.refresh()
  }
  let current=true
@@ -66,6 +69,27 @@ it('requires a fresh project head before preparing a first candidate',async()=>{
   expect(view.rows[0]?.['headRevisionId']).toBe('ADOPTED')
   expect(f.save).not.toHaveBeenCalled()
  }finally{f.runtime.dispose()}
+})
+it.each(['head','first candidate'])('rejects a later project result for the original %s request',async kind=>{
+ const project:{headRevisionId:string|null;beforeRead?:()=>Promise<void>}={headRevisionId:null}
+ const f=await fixture(true,false,undefined,'id',project)
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ project.beforeRead=()=>{delete project.beforeRead;return pending}
+ try{
+  const view=f.ds.getView('ContentProject','selectedProject')!
+  const session=createContentAuthoringScriptHost(f.binding,f.commands)
+   .invoke('content.authoring.connect',undefined,new AbortController().signal)
+  const action=kind==='head'?session.readCurrentHead():session.prepareDraftCandidate({requestKey:'Q',firstBatchId:'BATCH',targetScopeIndex:0})
+  const reading=action.catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(project.beforeRead).toBeUndefined())
+  project.headRevisionId='REPLACEMENT'
+  await view.refresh()
+  release()
+  expect(await reading).toEqual(expect.objectContaining({message:kind==='head'?'CONTENT_AUTHORING_HEAD_SCOPE':'CONTENT_DRAFT_CANDIDATE_BASIS'}))
+  expect((await session.readCurrentHead()).headRevisionId).toBe('REPLACEMENT')
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{release();f.runtime.dispose()}
 })
 const add={action:'addDocument' as const,args:[{documentId:'B',chapterId:'C',headingId:'H',title:'实施方案'}] as [{documentId:string;chapterId:string;headingId:string;title:string}]}
 it('seals only confirmed changes and binds them to the original draft version',async()=>{

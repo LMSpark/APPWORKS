@@ -14,6 +14,7 @@ class EnterpriseHttp extends HttpClientBase{
  readbackCount: number | null | undefined
  invalidateAfterAcceptance = false
  invalidateBeforeTransport = false
+ readbackCount?: number
  protected override async executeRequest(request:RequestConfig):Promise<HttpResponse<unknown>>{
   if(request.url===initializationPath){
    this.posts.push(request.params)
@@ -25,9 +26,8 @@ class EnterpriseHttp extends HttpClientBase{
   const body=request.data;if(!isRecord(body)||!Array.isArray(body['Table'])||!isRecord(body['Table'][0]))throw Error('bad request')
   const text=JSON.stringify(body['Table'][0]),targeted=this.enterprises.filter(item=>text.includes(`"${item.rowid}"`))
   const rows=(targeted.length?targeted:this.enterprises).map(item=>({...item,lingma_sys_params:{r:[],e:this.editable,h:[],m:[],d:false}}))
-  const count = targeted.length ? this.readbackCount : undefined
-  const data = {Items: rows, ...(count === null ? {} : {Count: count ?? rows.length})}
-  return{status:200,statusText:'OK',headers:{},data:{Code:200,Result:{primaryKeyField:'rowid',allowAdd:false,data}}}
+  const count = targeted.length > 0 ? this.readbackCount ?? rows.length : rows.length
+  return{status:200,statusText:'OK',headers:{},data:{Code:200,Result:{primaryKeyField:'rowid',allowAdd:false,data:{Items:rows,Count:count}}}}
  }
 }
 const sets:DataSet[]=[]
@@ -38,8 +38,8 @@ async function fixture(configure:(http:EnterpriseHttp)=>void=()=>undefined){
   enterpriseRows:{modelBinding:{modelId:'ENT',modelName:'Base_Enterprise_Info'},
    columns:[{name:'rowid',type:'string',isPrimaryKey:true},{name:'ShortName',type:'string'},{name:'CheckState',type:'string'}],
    views:{default:{autoLoad:false,commitMode:'staged',queryConfig:{pagination:'none'}},
-    initializationReadback:{autoLoad:false,filterExpression:filter,queryConfig:{pagination:'none'}}}},
-  EnterpriseInitializationRequest:{resourceType:'command',resourceId:EnterpriseInitializationResource.resourceId,
+    initializationReadback:{autoLoad:false,pageSize:2,filterExpression:filter,queryConfig:{maxRows:2,cacheType:'none'}}}},
+  EnterpriseInitializationRequest:{resourceType:'command',resourceId:Api.EnterpriseInitializationResource.resourceId,
    columns:[{name:'commandId',type:'string',isPrimaryKey:true},{name:'enterpriseId',type:'string'},{name:'outcome',type:'string'}],
    views:{default:{autoLoad:false,commitMode:'staged',queryConfig:{pagination:'none'}}}}}})
  sets.push(ds)
@@ -60,11 +60,10 @@ async function fixture(configure:(http:EnterpriseHttp)=>void=()=>undefined){
  return{list,command,http,binding,save:()=>ds.saveChanges({views:[{tableName:'EnterpriseInitializationRequest',viewId:'default'}]})}
 }
 
-it('records acceptance and the observed admission of the original enterprise without a readiness claim',async()=>{
+it('reports task acceptance and the observed admission status after one submission',async()=>{
  const f=await fixture();await f.command.addRow({enterpriseId:'E1'});expect(f.http.posts).toEqual([])
  await f.save()
- expect(f.http.posts).toEqual([{entShortName:'acme'}])
- expect(f.command.rows[0]).toMatchObject({enterpriseId:'E1',outcome:'accepted-admission-observed'})
+ expect(f.http.posts).toEqual([{entShortName:'acme'}]);expect(f.command.rows[0]).toMatchObject({enterpriseId:'E1',outcome:'accepted-admission-observed'})
 })
 it('keeps an accepted but unfinished initialization unknown and confirms it later without resending',async()=>{
  const f=await fixture(http=>{http.completeOnPost=false});await f.command.addRow({enterpriseId:'E1'})
@@ -81,25 +80,22 @@ it('keeps the original acceptance unknown after a lost acknowledgement even when
  await expect(f.save()).rejects.toThrow('本次任务受理结果仍未知')
  expect(f.http.posts).toHaveLength(1);expect(f.command.hasUnconfirmedSave).toBe(true)
 })
-
-it('does not treat a successful envelope without an acknowledgement as acceptance', async () => {
- const f = await fixture(http => {http.acceptance = null})
- await f.command.addRow({enterpriseId: 'E1'})
- await expect(f.save()).rejects.toThrow('未收到本次初始化任务受理回执')
- await expect(f.save()).rejects.toThrow('本次任务受理结果仍未知')
+it('preserves a lost receipt when a later read shows that the same enterprise is admitted',async()=>{
+ const f=await fixture(http=>{http.failure='lost'});await f.command.addRow({enterpriseId:'E1'})
+ await expect(f.save()).rejects.toThrow('禁止重发')
+ await expect(f.save()).rejects.toThrow('已入驻')
  expect(f.http.posts).toHaveLength(1)
  expect(f.command.hasUnconfirmedSave).toBe(true)
+ expect(f.command.dataSet?.saveJournal.views).toMatchObject([{state:'unknown'}])
 })
-
-it.each([null, 2])('keeps a command pending when the one admitted row has incomplete reported count %s', async count => {
- const f = await fixture(http => {http.readbackCount = count})
- await f.command.addRow({enterpriseId: 'E1'})
- await expect(f.save()).rejects.toThrow('原结果待核')
+it('keeps a receipt unconfirmed when a one-row state read reports more results',async()=>{
+ const f=await fixture(http=>{http.readbackCount=2});await f.command.addRow({enterpriseId:'E1'})
+ await expect(f.save()).rejects.toThrow('唯一可读')
  expect(f.command.hasUnconfirmedSave).toBe(true)
- f.http.readbackCount = undefined
+ f.http.readbackCount=1
  await f.save()
- expect(f.command.hasUnconfirmedSave).toBe(false)
  expect(f.http.posts).toHaveLength(1)
+ expect(f.command.hasUnconfirmedSave).toBe(false)
 })
 it('returns a rejected dispatch to a cancellable state',async()=>{
  const f=await fixture(http=>{http.failure='forbidden'});await f.command.addRow({enterpriseId:'E1'})

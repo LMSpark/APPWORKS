@@ -35,9 +35,9 @@ URL 唯一性另需确认有效范围与服务端并发约束。旧参考用按 
 
 候选页面 32 项通过。用例使用真实组件、DataSet 和两个正式 DataView，在一次负责人编辑时注入明确的本地字段拒绝。按原文件指纹接入主仓后，应用、Plan 和缓存消费者联合 7 文件、190 项通过。目标 ESLint、差异检查和根 `verify` 均退出 0。固定版全量 772 文件、12,571 项通过，107 份输入指纹一致。提交 `6cd0c9d8f`，应用管理测试中独立的导航变更保持未暂存。
 
-## 待确认阶段 应用新增与依附记录的原批次回执
+## 应用新增与依附记录的原批次回执
 
-隔离候选已覆盖新增主记录未提交、依附记录部分确认、原响应丢失、同实例被其他保存占用和独立重开。该段待确认后沿现行应用管理计划推进。 [原反例与验证结果](archive/ledger/ledger-history-part-01.md#aw03-application-phased-original-receipts)
+现行应用管理已接入主记录原批次回执、按原键独立回读、默认数据库关联与导航根的正式视图独立回读，以及后到编辑单独提交。本地烟测验证回读不一致时保留只读核验，原保存不重发。目标服务原请求终态、实际新增分项及独立回读、跨会话续办仍待验收。 [原反例与验证结果](archive/ledger/ledger-history-part-01.md#aw03-application-phased-original-receipts) · [当前实施](plan-responsibility-based-directory-layout.md#2026-12-05-默认数据库与导航根按原回执回读)
 
 - `src/views/features/application/application-manager/model/application-manager-model.ts` 固定本次应用新增和依附记录的实际分项。主记录的原键回执确认后才允许默认数据库、负责人和导航根派发。依附记录部分确认时保留原回执，未生效的同键关联由用户重新选择并另行提交。未知结果只按原 DataSet 批次核验。业务输入仍保留在原 DataView。
 - `tests/runtime/application/application-manager/application-manager-page.test.ts` 沿正式场景和实际弹窗验证主记录零派发、三项依附记录各自确认、后续只补写未生效的原键、其他批次占用、丢回执只读及独立重开。保留地址与门户的正式读取和写入顺序。通过改前类型、改后目标 ESLint、页面及原目录消费者回归、根门禁与固定版全仓。实服原请求终态另按服务和测试写入授权验收。

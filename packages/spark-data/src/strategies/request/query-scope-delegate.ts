@@ -42,13 +42,17 @@ export class QueryScopeDelegate {
     return false
   }
 
-  /** 自动定位与状态通知可同步切换查询。完成事件只属于回调返回后仍有效的原查询。 */
-  completeLoadRequest(requestId: number, isScopeCurrent: () => boolean): boolean {
+  /** 自动定位与状态通知可同步切换查询。完成事件只属于经过这些通知后仍有效的原查询。 */
+  completeLoadRequest(requestId: number, isScopeCurrent: () => boolean, beforeCompleted?: () => void): boolean {
     if (!this.ownsLoadRequest(requestId, isScopeCurrent)) return false
     this.host.applyAutoFirst()
     if (!this.ownsLoadRequest(requestId, isScopeCurrent)) return false
     this.host.setRequestState(RequestState.Loaded)
     if (!this.ownsLoadRequest(requestId, isScopeCurrent) || this.host.getView().requestState !== RequestState.Loaded) return false
+    if (beforeCompleted) {
+      beforeCompleted()
+      if (!this.ownsLoadRequest(requestId, isScopeCurrent) || this.host.getView().requestState !== RequestState.Loaded) return false
+    }
     this.host.emitRequestCompleted()
     return true
   }
@@ -72,8 +76,13 @@ export class QueryScopeDelegate {
 
   /** 是否存在阻止立即刷新的操作：在途修改、查询、未确认提交或未保存修改。 */
   refreshBlocked(): boolean {
+    return this.refreshOperationBlocked() || this.host.getView().hasEditingChanges() || this.host.hasPendingTrackedChanges() === true
+  }
+
+  /** 草稿之外的操作守卫，同源显式回读也不得越过。 */
+  refreshOperationBlocked(): boolean {
     const view = this.host.getView()
     return view.mutating || view.requestState === RequestState.Loading || view.requestState === RequestState.Preparing
-      || view.hasUnconfirmedSave || view.hasEditingChanges() || this.host.hasPendingTrackedChanges() === true
+      || view.hasUnconfirmedSave
   }
 }

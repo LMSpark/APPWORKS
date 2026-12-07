@@ -11,6 +11,7 @@ import { RequestState } from '../../types'
 import type { DataRow } from '../../types'
 import type { DirtyTrackingDelegate } from '../crud/dirty-tracking-delegate'
 import type { EditingRowsDelegate } from '../editing/editing-rows-delegate'
+import { discardDetachedCreateDrafts, hasDetachedCreateDrafts } from '../query-save/detached-create-drafts'
 
 /**
  * 丢弃宿主：由 DataView 的懒 getter 以闭包对象构造，每个视图一份。
@@ -58,8 +59,9 @@ export class DiscardPendingDelegate {
       throw new Error('DATA_VIEW_DISCARD_BUSY: 保存或查询期间不能丢弃待处理变更')
     }
     if (!view.hasUnconfirmedSave && !view.hasEditingChanges() && !this.host.hasPendingTrackedChanges()) {
+      const discarded = ids === undefined ? discardDetachedCreateDrafts(view) : 0
       view.events.emit('editingDiscarded', ids === undefined ? undefined : [...new Set(ids)])
-      return 0
+      return discarded
     }
     const hasExecutor = this.host.hasQueryExecutor()
     const context = this.host.currentQueryResult()
@@ -79,8 +81,9 @@ export class DiscardPendingDelegate {
       ? [...pendingIds]
       : [...new Set(ids)].filter(id => pendingIds.has(id))
     if (targets.length === 0) {
+      const discarded = ids === undefined ? discardDetachedCreateDrafts(view) : 0
       view.events.emit('editingDiscarded', ids === undefined ? undefined : [...new Set(ids)])
-      return 0
+      return discarded
     }
     const targetIds = new Set(targets)
 
@@ -204,6 +207,7 @@ export class DiscardPendingDelegate {
       if (!view.hasUnconfirmedSave) this.host.forgetChildCreateParent(id)
       editingChanged = editingDelegate.removeEditingStateForId(id) || editingChanged
     }
+    const discarded = ids === undefined ? discardDetachedCreateDrafts(view) : 0
     view.mutation.replaceRows(orderedRows)
     this.host.syncTreeManagerFromRows()
     view.events.emit('editingDiscarded', ids === undefined ? undefined : [...new Set(ids)])
@@ -211,10 +215,10 @@ export class DiscardPendingDelegate {
     // 同步取消事件可能启动新操作，因此重新核对实际并发计数。
     if (!view.destroyed && view.mutatingError !== null && this.host.getMutatingCount() === 0
       && !view.hasUnconfirmedSave && !view.hasPendingSavedRowPermissions
-      && !view.hasEditingChanges() && !tracking.hasPendingChanges()) {
+      && !view.hasEditingChanges() && !tracking.hasPendingChanges() && !hasDetachedCreateDrafts(view)) {
       view.mutatingError = null
       view.events.emit('mutatingChanged', false)
     }
-    return targets.length
+    return targets.length + discarded
   }
 }

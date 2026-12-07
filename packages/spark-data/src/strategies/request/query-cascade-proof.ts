@@ -1,0 +1,77 @@
+import type {DataView} from '../../data-view/data-view'
+import {sameQueryReplacementValue} from '../../data-view/data-view-query-replacement'
+import type {DataViewQueryCascade} from '../../types'
+import {DataViewQueryCascadeInputs} from '../cascade/query-cascade-inputs'
+
+type CascadeSource = Readonly<{parent: DataView; inputs: unknown}>
+export type QueryCascadeIdentity = Readonly<{view: DataView; sources: readonly CascadeSource[]}>
+
+/** 回读证明只保留父视图身份与已解析输入。正式可见字段和选中键仍从原视图读取。 */
+export class QueryCascadeProof {
+  private constructor(readonly identity: QueryCascadeIdentity, private readonly assertReads: ReadonlyArray<() => void>) {}
+
+  static capture(view: DataView): QueryCascadeProof | undefined {
+    const dataSet = view.dataSet
+    const cascades = dataSet?.getParentCascades(view.tableName, view.viewId)
+    if (!dataSet || !cascades?.length) return
+    const captures = cascades.map(cascade => {
+      const parent = dataSet.getView(cascade.parentTable, cascade.parentViewId)
+      if (!parent) throw sourceError()
+      const assertResult = parent.captureReadResult()
+      const filter = dataSet.resolveCascadeFilter(cascade)
+      const bindings = DataViewQueryCascadeInputs.read(dataSet, cascade)
+      if (filter === null || bindings === null) throw sourceError()
+      const {selected, current} = sourceRows(parent, cascade)
+      const captureRow = (row: NonNullable<DataView['currentRow']>) => {
+        const key = parent.getPkKey(row)
+        if (key === undefined) throw sourceError()
+        return {key, assert: parent.captureReadRow(row, parent.effectivePkFields)}
+      }
+      const selection = selected.map(captureRow), pointer = current && captureRow(current)
+      return {
+        source: {parent, inputs: structuredClone([cascade, filter, bindings, selection.map(row => row.key), pointer?.key])},
+        assertRead: () => {assertResult(); pointer?.assert(); for (const row of selection) row.assert()},
+      }
+    })
+    return new QueryCascadeProof({view, sources: captures.map(capture => capture.source)}, captures.map(capture => capture.assertRead))
+  }
+
+  matches(previous: QueryCascadeIdentity | undefined): boolean {
+    const {view, sources} = this.identity
+    return previous?.view === view && sources.length === previous.sources.length && sources.every((source, index) => {
+      const current = previous.sources[index]
+      return source.parent === current?.parent && sameQueryReplacementValue(source.inputs, current.inputs)
+    })
+  }
+
+  /** 恢复允许父视图已重新获得同键许可，单次回读期间则固定此次具体父查询。 */
+  isCurrent(): boolean {
+    try {
+      for (const assert of this.assertReads) assert()
+      return this.matches(QueryCascadeProof.capture(this.identity.view)?.identity)
+    } catch {return false}
+  }
+
+  /** 监听本次在途恢复，任何观察到的源变化均使旧请求失效。 */
+  watch(invalidate: () => void): () => void {
+    const events = ['currentRowChanged', 'selectedRowsChanged', 'editingFieldChanged', 'editingChanged', 'editingDiscarded',
+      'rowsChanged', 'requestStateChanged', 'configChanged', 'disposing'] as const
+    const views = new Set(this.identity.sources.map(source => source.parent))
+    const changed = () => {if (!this.isCurrent()) invalidate()}
+    for (const view of views) for (const event of events) view.events.on(event, changed)
+    return () => {for (const view of views) for (const event of events) view.events.off(event, changed)}
+  }
+}
+
+function sourceRows(parent: DataView, cascade: DataViewQueryCascade) {
+  const bindings = [...cascade.filterBindings, ...(cascade.inputBindings ?? [])]
+  const selected = bindings.some(binding => binding.sourceField === undefined) ? parent.selectedRows : []
+  const hasCurrent = (cascade.when?.length ?? 0) > 0 || bindings.some(binding => binding.sourceField !== undefined || 'when' in binding)
+  const current = hasCurrent ? parent.currentRow : null
+  if (hasCurrent && !current) throw sourceError()
+  return {selected, current}
+}
+
+function sourceError(): Error {
+  return new Error('DATA_VIEW_CASCADE_DRAFT: 父视图原查询、可读字段或正式行身份不可用')
+}

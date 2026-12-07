@@ -9,7 +9,6 @@
     <template v-if="ready" #header-actions>
       <RendererButton label="新建" button-type="primary" icon="Plus" :disabled="directoryLocked || !manager?.canAdd()" @click="beginAdd" />
       <RendererButton label="刷新" :disabled="directoryLocked" @click="refreshList" />
-      <RendererButton v-if="!editing && hasUnconfirmedSave()" label="核验原保存结果" :disabled="busy" @click="verifyOriginal" />
     </template>
     <DisplayAlert v-if="createUserWarning" alert-type="warning" :closable="false" :show-icon="true" :title="createUserWarning" />
     <RendererTable v-if="ready" :data-view-key="viewKey" :children="columns" :filter="filter" :actions="actions"
@@ -25,8 +24,7 @@
       </RendererForm>
       <template #footer>
         <RendererButton label="取消" :disabled="busy || hasUnconfirmedSave()" @click="cancelEdit" />
-        <RendererButton v-if="hasUnconfirmedSave()" label="核验原保存结果" button-type="primary" :disabled="busy" @click="verifyOriginal" />
-        <RendererButton v-else label="保存" button-type="primary" :disabled="busy" @click="saveEdit" />
+        <RendererButton :label="hasUnconfirmedSave() ? '核验原保存结果' : '保存'" button-type="primary" :disabled="busy" @click="saveEdit" />
       </template>
     </RendererDialog>
     <RendererDialog v-if="design" :model-value="true" title="流程设计" width="94vw" top="3vh" :append-to-body="true"
@@ -170,7 +168,6 @@ function setCreateUserWarning(result: FlowModelListResult): void {
 }
 
 async function refreshList(): Promise<void> {
-  if (directoryLocked.value) return
   const owner = manager.value
   if (!owner) {
     await bindManager()
@@ -195,7 +192,6 @@ async function beginAdd(): Promise<void> {
   finally {busy.value = false}
 }
 function beginEdit(row: DataRow): void {
-  if (directoryLocked.value) return
   try {
     const owner = manager.value
     if (!owner) throw new Error('流程模型目录尚未就绪')
@@ -214,7 +210,7 @@ function cancelEdit(): void {
 function hasUnconfirmedSave(): boolean {return session.runtime?.resolveView(viewKey.value)?.hasUnconfirmedSave === true}
 async function saveEdit(): Promise<void> {
   const owner = manager.value
-  if (!owner || busy.value || !editing.value || hasUnconfirmedSave()) return
+  if (!owner || busy.value) return
   busy.value = true
   try {
     const result = await owner.saveCurrent()
@@ -224,31 +220,13 @@ async function saveEdit(): Promise<void> {
   } catch (cause) { if (manager.value === owner) listError.value = String(cause) }
   finally { busy.value = false }
 }
-
-async function verifyOriginal(): Promise<void> {
-  const owner = manager.value
-  if (!owner || busy.value || !hasUnconfirmedSave()) return
-  busy.value = true
-  try {
-    const result = await owner.verifyOriginalSave()
-    if (manager.value !== owner) return
-    if (!result) {
-      listError.value = '原流程模型提交未生效'
-      return
-    }
-    editing.value = null
-    listError.value = result.readbackError ? '原流程模型提交已确认，列表回读失败：' + result.readbackError.message : ''
-  } catch (cause) { if (manager.value === owner) listError.value = String(cause) }
-  finally {busy.value = false}
-}
-
 async function removeRow(row: DataRow): Promise<void> {
   const owner = manager.value
-  if (!owner || directoryLocked.value) return
+  if (!owner || busy.value) return
+  const ok = await pageService.showConfirm('确认删除该流程模型？', '删除流程模型')
+  if (!ok || manager.value !== owner || busy.value) return
   busy.value = true
   try {
-    const ok = await pageService.showConfirm('确认删除该流程模型？', '删除流程模型')
-    if (!ok || manager.value !== owner) return
     const result = await owner.removeRow(row)
     if (manager.value === owner) {
       listError.value = result.readbackError ? '流程模型已删除，列表回读失败：' + result.readbackError.message : ''

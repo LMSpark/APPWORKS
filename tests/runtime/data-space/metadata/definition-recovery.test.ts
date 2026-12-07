@@ -4,8 +4,8 @@ import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import {ProjectWorkspace, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {HttpClientBase, isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
-import {LowcodeDataSpaceAssembler} from '../../../../../src/platform-adapters/data-space/assembler'
-import {LowcodeDataSpaceViewDesign} from '../../../../../src/platform-adapters/data-space/view-design/view-design'
+import {LowcodeDataSpaceAssembler} from '../../../../src/platform-adapters/data-space/assembler'
+import {LowcodeDataSpaceViewDesign} from '../../../../src/platform-adapters/data-space/view-design/view-design'
 
 type FormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
 type Row = Record<string, unknown>

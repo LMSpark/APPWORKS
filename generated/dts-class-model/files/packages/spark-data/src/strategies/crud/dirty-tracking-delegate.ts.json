@@ -204,6 +204,37 @@
         "method.cancelCreate.return": {
           "type": "boolean"
         },
+        "method.getPendingCreateSnapshot.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.getPendingCreateSnapshot.return": {
+          "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+        },
+        "method.wasPendingCreateRemoved.params": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.wasPendingCreateRemoved.return": {
+          "type": "boolean"
+        },
         "method.markDirty.params": {
           "type": "object",
           "properties": {
@@ -379,6 +410,26 @@
         "method.getPendingDeleteSnapshot.return": {
           "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
         },
+        "method.replacePendingDeleteSnapshot.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "row": {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.replacePendingDeleteSnapshot.return": true,
         "method.getOriginal.params": {
           "type": "object",
           "properties": {
@@ -398,6 +449,26 @@
         "method.getOriginal.return": {
           "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
         },
+        "method.restoreUpdateSnapshot.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "snapshot": {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.restoreUpdateSnapshot.return": true,
         "method.getDiff.params": {
           "type": "object",
           "properties": {
@@ -710,6 +781,54 @@
               }
             },
             {
+              "name": "getPendingCreateSnapshot",
+              "jsdoc": "本次待新增对象的原引用，供已派发回执区分同键后来创建。",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "DataRow",
+                  "sourcePath": "packages/spark-data/src/types.ts"
+                }
+              }
+            },
+            {
+              "name": "wasPendingCreateRemoved",
+              "jsdoc": "仅记录经过隐式或显式删除动作的原新增对象，普通丢弃不记为删除意图。",
+              "parameters": [
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataRow",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
               "name": "markDirty",
               "jsdoc": "标注指定行为手工编辑（dirty update）。\n- pending create 行：**忽略**（新行本身就是最终数据，无需记录\"编辑前\"快照）\n- 连续编辑同一行：**不覆盖快照**（diff 始终相对于服务端原始值）\n@param id 行主键\n@param original 编辑**前**的行对象（浅拷贝并保留至 dirty 状态结束）",
               "parameters": [
@@ -985,6 +1104,40 @@
               }
             },
             {
+              "name": "replacePendingDeleteSnapshot",
+              "jsdoc": "@internal 换用本次正式回读的删除快照，或在摄取失败时恢复原引用。",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataRow",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
               "name": "getOriginal",
               "jsdoc": "获取指定行在首次手工编辑**前**的快照（dirty update 专用）。\n@returns 快照；行不脏时返回 undefined",
               "parameters": [
@@ -1012,6 +1165,40 @@
                   "name": "DataRow",
                   "sourcePath": "packages/spark-data/src/types.ts"
                 }
+              }
+            },
+            {
+              "name": "restoreUpdateSnapshot",
+              "jsdoc": "@internal 查询摄取失败时还原未发布的原暂存快照及其引用。",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "snapshot",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataRow",
+                    "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
               }
             },
             {

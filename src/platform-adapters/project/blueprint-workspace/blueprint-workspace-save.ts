@@ -7,12 +7,11 @@
 import * as SparkData from '@spark-appworks/spark-data'
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import {LowcodeApiError} from '@/platform-adapters/api'
-import type {BlueprintWorkspaceHost} from './blueprint-workspace-host'
-import type {BlueprintUnconfirmedLedger} from './blueprint-workspace-ledger'
-import {assertBlueprintBatchSaveCounts} from './blueprint-workspace-receipt'
+import type {BlueprintWorkspaceHost} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-host'
+import type {BlueprintUnconfirmedLedger} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger'
+import {assertBlueprintBatchSaveCounts} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-receipt'
 import {assertBlueprintBindingChanges, captureBlueprintBindingChanges, readOriginalBlueprintBindings} from './blueprint-binding-preflight'
 import {verifyBlueprintBindingCandidates} from './blueprint-binding-catalog'
-import {readSavedBlueprintNodeView} from '../blueprint-node-read'
 
 /** 单节点交付进度。accepted 只在一条更新的回执已核对后通知，随后仍需正式回读。 */
 export type SelectedNodeSaveProgress = Readonly<{beforeSubmit(): void; accepted(): void; rejected(): void}>

@@ -129,6 +129,38 @@ it('binds the supplied runtime without taking ownership of it',async()=>{
   expect(()=>binding.assertCurrent()).toThrow('CONTENT_AUTHORING_STALE')
  }finally{runtime.dispose()}
 })
+it.each(['project','draft'])('refuses to open the editor with a replacement project read while the %s query is pending',async waitingFor=>{
+ const f=fixture(),runtime=new PageRuntime({pageId:target.pageId,scenarioIds:[target.scenarioId],
+  scenarioInputs:captureContentAuthoringSession(target).scenarioInputs,loadScenario:async()=>f.ds})
+ await runtime.load()
+ const host=new ContentAuthoringHost(runtime),execute=f.queries.getMockImplementation()!
+ const project=f.ds.getView('ContentProject','selectedProject')!
+ const waitingView=waitingFor==='project'?project:f.ds.getView('WorkingDraft','personalDraft')!
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ let firstRead=true
+ f.queries.mockImplementation(async(view,params)=>{
+  if(view===waitingView&&firstRead){firstRead=false;await pending}
+  return execute(view,params)
+ })
+ try{
+  const opening=host.open(target).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(firstRead).toBe(false))
+  if(waitingFor==='draft'){
+   await vi.waitFor(()=>expect(project.rows[0]?.['projectId']).toBe('P'))
+   await flushPromises()
+  }
+  await project.refresh()
+  release()
+  expect(await opening).toEqual(expect.objectContaining({message:expect.stringContaining(waitingFor==='project'?
+   'CONTENT_AUTHORING_STALE':'DATA_VIEW_READ_RESULT')}))
+  expect(host.binding).toBeUndefined()
+  const fresh=await host.open(target)
+  expect(fresh.draftId).toBe('D')
+  fresh.assertCurrent()
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{release();host.close();runtime.dispose()}
+})
 it('connects the published script to the original runtime only once per load',async()=>{
  const {ds,queries}=fixture(true,false,'id')
  const session=captureContentAuthoringSession(target)

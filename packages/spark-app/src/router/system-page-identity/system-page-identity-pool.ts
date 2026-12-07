@@ -39,9 +39,12 @@ type SystemPageDirtySource = Readonly<{
 const dirtySourcesKey: InjectionKey<Set<SystemPageDirtySource>> = Symbol('system-page-dirty-sources')
 
 /** 在系统页setup中登记原owner的脏状态；只保护该调用实例，不复制草稿或承担保存。 */
-export function useSystemPageDirtySource(source: SystemPageDirtySource): void {
+export function useSystemPageDirtySource(source: SystemPageDirtySource, requireOwner = true): void {
   const sources = inject(dirtySourcesKey)
-  if (!sources) throw new Error('SYSTEM_PAGE_OWNER_REQUIRED: 原生编辑页缺少系统页实例owner')
+  if (!sources) {
+    if (requireOwner) throw new Error('SYSTEM_PAGE_OWNER_REQUIRED: 原生编辑页缺少系统页实例owner')
+    return
+  }
   sources.add(source)
   onScopeDispose(() => sources.delete(source))
 }

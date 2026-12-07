@@ -59,8 +59,8 @@ import { addLogTransport, isRecord } from '@spark-appworks/spark-utils'
 import { hasLowcodeSession, lowcodeApi } from './platform-adapters/lowcode-http'
 // 模块加载即登记正式目录读取器；应用选择发生在路由守卫，不能等到导航守卫首次被调用。
 import './platform-adapters/application-access/lowcode-application-entry'
-import { readLowcodePageFiles, resolveLowcodePageNavigationReceipt } from './platform-adapters/page-delivery/runtime-read'
-import { readLowcodeBusinessHomeCandidates, readLowcodeRuntimeNavigation } from './platform-adapters/application-access/lowcode-navigation'
+import { readLowcodePageFiles } from './platform-adapters/page-delivery/runtime-read'
+import { readLowcodeBusinessHomeCandidates, resolveLowcodePageNavigationReceipt, readLowcodeRuntimeNavigation } from './platform-adapters/application-access/lowcode-navigation'
 import { lowcodePlatformNavigation } from './platform-adapters/application-access/system-navigation'
 import {
   APPLICATION_CATALOG_PROJECT_ID,
@@ -68,7 +68,7 @@ import {
   parseApplicationPathScope,
   stripApplicationPath,
 } from './platform-adapters/application-access/application-scope'
-import { ApplicationNavigationGuard } from './services/application-entry/application-navigation-guard'
+import { ProjectNavigationGuard } from './services/project/navigation/project-navigation-guard'
 import { LOGIN_STARTUP_NOTICE, restoreEnterpriseSessionAtStartup } from './services/tenant/enterprise-session-startup'
 const {
   SparkApp,
@@ -308,7 +308,7 @@ async function startApp() {
     const publicPaths = getPublicPaths()
     startupLogger.info(`✅ componentMap: ${Object.keys(componentMap).length} 个组件, preAuthNav: ${preAuthNavTree.items.length} 个节点, publicPaths: ${publicPaths.size} 个`)
 
-    let installedNavigationGuard: ApplicationNavigationGuard | undefined
+    let installedNavigationGuard: ProjectNavigationGuard | undefined
 
     // 6. 启动 SPARK 应用
     startupLogger.info('🚀 启动 SPARK 应用...')
@@ -345,12 +345,12 @@ async function startApp() {
         componentMap,
         systemPageIdentityCompanions: getSystemPageIdentityCompanions(),
         isAuthenticated: () => installedNavigationGuard !== undefined && hasLowcodeSession(),
+        captureDeniedNavigationRecovery: () => installedNavigationGuard?.captureDeniedApplicationRecovery(),
         readNavigationScope: () => {
           const active = lowcodeApi.application.get()
           return {projectId: active?.application.id ?? APPLICATION_CATALOG_PROJECT_ID,
             scopeKey: JSON.stringify([lowcodeApi.readAuthenticatedRequestScope().token, lowcodeApi.application.revision, active?.navigationRootId])}
         },
-        captureDeniedNavigationRecovery: () => installedNavigationGuard?.captureDeniedApplicationRecovery(),
         applicationPathPrefix: '/apps/:projectId',
         preAuthNavTree,
         // 导航树作为路由唯一来源 — DynamicRouter 从导航树派生路由
@@ -389,8 +389,8 @@ async function startApp() {
         // mount 阶段渲染页面时产生的错误需要正确的 pageId 标记，
         // 必须在 app.mount() 之前设置，否则 collectorTransport 记录的 pageId 为 undefined
         _currentPageId = extractPageId(router.currentRoute.value.path)
-        router.afterEach((to) => {
-          _currentPageId = extractPageId(to.path)
+        router.afterEach((to, _from, failure) => {
+          if (failure === undefined) _currentPageId = extractPageId(to.path)
         })
 
         // ── 认证路由守卫（应用路径） ──

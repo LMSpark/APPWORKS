@@ -22,7 +22,7 @@ function bindAuditError() {
 function bindSummary() { return {visible: review?.state().ready === true} }
 function bindCommentInput() {
   const state = review?.state()
-  return {visible: state?.ready === true && state.commentEditable && !state.unconfirmed, contextRowId: state?.recordId}
+  return {visible: state?.ready === true && state.commentEditable, contextRowId: state?.recordId}
 }
 function bindCancel() { return {disabled: review?.state().busy !== false} }
 function bindDecision() {

@@ -214,13 +214,13 @@ export class DataSet extends SparkAIModel implements DataSetContract {
 
   #formalQueryGuard?: () => void
 
-  /** 绑定原页面调用的有效性检查。正式查询、保存派发和新增回读均沿该原调用。 */
+  /** 固定本次运行调用的正式请求检查。已派发回执仍由原 owner 接纳。 */
   bindFormalQueryGuard(guard: () => void): void {
     if (this.destroyed || this.#formalQueryGuard) throw new Error('DATA_SET_QUERY_GUARD: 原查询检查不可替换')
     this.#formalQueryGuard = guard
   }
 
-  /** 正式查询 owner 在派发、缓存复用及接纳时使用同一检查。 */
+  /** 查询、保存和原提交回读在各自发起请求前检查本次调用仍有效。 */
   get formalQueryGuard(): (() => void) | undefined {
     return this.#formalQueryGuard
   }
@@ -770,7 +770,7 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     return this.saveDelegate.journal.discardSaveJournalNotApplied()
   }
 
-  /** 保存当前实例的一条记录。原批次尚未结算时保留原状态、原草稿，拒绝新的独立保存。 */
+  /** 保存当前实例的一条记录。可显式选择在明确未应用时只清理该次捕获的草稿。原批次未结算时拒绝新的独立保存。 */
   saveRecord(view: DataView, id: string | number, options?: DataSetSaveRecordOptions): Promise<DataSetSaveChangesResult> {
     return this.saveDelegate.execution.saveRecord(view, id, options)
   }

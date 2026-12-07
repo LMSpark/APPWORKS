@@ -7,27 +7,7 @@ import { DataSpaceDesignApi } from '../../../../src/platform-adapters/api/platfo
 import type { LowcodeSession } from '../../../../src/platform-adapters/api/platform/lowcode-platform-api.js'
 import { DataSpaceQueryContext } from '@spark-appworks/spark-data'
 import { DataSpaceQueryTable } from '@spark-appworks/spark-data'
-
-import { DataSpaceFixtureHttpClient } from './runtime-api.fixture'
-
-function activeApi(http: DataSpaceFixtureHttpClient): LowcodeApi {
-  const values = new Map<string, string>()
-  const api = new LowcodeApi({ http, sessionStorage: {
-    getItem: key => values.get(key) ?? null,
-    setItem: (key, value) => { values.set(key, value) },
-    removeItem: key => { values.delete(key) },
-  } })
-  api.session.save({ accessToken: 'access', refreshToken: 'refresh',
-    accessExpiresAt: Date.now() + 60_000, refreshExpiresAt: Date.now() + 120_000,
-    identity: { userId: 'USER-1', account: 'test', displayName: 'test',
-      enterpriseId: 'TENANT-1', enterpriseShortName: 'test', role: null, raw: {} },
-    enterprise: { id: 'TENANT-1', name: 'test', code: 'test', shortName: 'test',
-      shortCode: 'test', raw: {} },
-  })
-  api.application.save({ application: { id: 'APP-A', code: 'A', name: 'A', description: '',
-    enterpriseId: 'TENANT-1', enterpriseShortName: 'test', isDefault: false }, navigationRootId: 'ROOT-A' })
-  return api
-}
+import { DataSpaceFixtureHttpClient, activeApi, connectedView, connectedScenario } from './runtime-api.fixture'
 
 describe('DataSpaceRuntimeApi', () => {
   it('reads the exact newly saved row before allowing its next edit and never uses the table credential as a row credential',async()=>{
@@ -684,21 +664,6 @@ describe('DataSpace runtime save owner', () => {
   })
 })
 
-function connectedView(http: DataSpaceFixtureHttpClient, bind = true) {
-  const api = activeApi(http)
-  const ds = SparkData.createDataSet({ dataSetName: 'Payroll', scenarioId: 'FORM-1', tables: {
-    Payroll: { tableName: 'Payroll', modelBinding: { modelId: 'MODEL-1', modelName: 'Payroll' },
-      columns: [{ name: 'rowid', type: 'string', isPrimaryKey: true }, { name: 'salary', type: 'number' }],
-      views: { default: {}, list: { page: 1, pageSize: 20, queryContext: { enabled: false, offset: 0, text: '' } } } },
-  } })
-  const view = ds.getView('Payroll', 'list')
-  if (!view) throw new Error('fixture view missing')
-  const executeQuery = vi.spyOn(api.dataSpace.runtime, 'executeQuery')
-  const executor = api.dataSpace.runtime
-  if (bind) view.bindQueryExecutor(executor)
-  return { api, ds, view, executeQuery, executor }
-}
-
 function findRow(view: DataView, primaryKey: string | number) {
   return view.rows.find(row => row[view.primaryKey] === primaryKey) ?? null
 }
@@ -818,26 +783,6 @@ describe('DataView session result cache', () => {
     } finally {first.ds.destroy(); second.ds.destroy()}
   })
 })
-
-function connectedScenario(http: DataSpaceFixtureHttpClient, separateOwner = false) {
-  const api = activeApi(http)
-  const ds = SparkData.createDataSet({ dataSetName: 'Payroll', scenarioId: 'FORM-1', tables: {
-    Payroll: { tableName: 'Payroll', modelBinding: { modelId: 'MODEL-1', modelName: 'Payroll' },
-      columns: [{ name: 'rowid', type: 'string', isPrimaryKey: true }, { name: 'salary', type: 'number' }],
-      views: { default: {}, list: { page: 1, pageSize: 20 } } },
-    Bonus: { tableName: 'Bonus', modelBinding: { modelId: 'MODEL-2', modelName: 'Bonus' },
-      columns: [{ name: 'rowid', type: 'string', isPrimaryKey: true }, { name: 'salary', type: 'number' }],
-      views: { default: {}, list: { page: 1, pageSize: 20 } } },
-  } })
-  const view = ds.getView('Payroll', 'list')
-  const second = ds.getView('Bonus', 'list')
-  if (!view || !second) throw new Error('fixture views missing')
-  view.bindQueryExecutor(api.dataSpace.runtime)
-  second.bindQueryExecutor(separateOwner ? activeApi(http).dataSpace.runtime : api.dataSpace.runtime)
-  http.saveResult = { maplistedit: [{ physical: [{ rowid: 'ROW-1', salary: 120 }] },
-    { physical: [{ rowid: 'ROW-1', salary: 220 }] }] }
-  return { api, ds, view, second }
-}
 
 describe('DataSet actual SPARK batch save', () => {
   it('sends two model views once and accepts both actual baselines', async () => {

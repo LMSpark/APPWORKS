@@ -302,6 +302,33 @@
         }
       }
     },
+    "EditingDraftState": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "EditingDraftState",
+      "properties": {
+        "original": {
+          "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+        },
+        "patch": {
+          "type": "object",
+          "properties": {
+            "lingma_sys_params": {
+              "$ref": "../../types/foundation.ts.json#/$defs/DataPermissionSets"
+            },
+            "lingma_sys_key": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "original",
+        "patch"
+      ],
+      "additionalProperties": false
+    },
     "EditingRowsDelegate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -496,6 +523,59 @@
           "additionalProperties": false
         },
         "method.setEditingOriginalRow.return": true,
+        "method.replaceQueryDraft.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "{ original, patch }": {
+              "$ref": "#/$defs/EditingDraftState"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.replaceQueryDraft.return": true,
+        "method.restoreDetachedPatch.params": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "input": {
+              "type": "object",
+              "properties": {
+                "row": {
+                  "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+                },
+                "patch": {
+                  "$ref": "../../types/foundation.ts.json#/$defs/DataRow"
+                }
+              },
+              "required": [
+                "row",
+                "patch"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.restoreDetachedPatch.return": true,
         "method.rekeyEditingState.params": {
           "type": "object",
           "properties": {
@@ -1186,6 +1266,35 @@
         }
       }
     },
+    "EditingDraftState": {
+      "name": "EditingDraftState",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    original: DataRow | undefined;\n    patch: Partial<DataRow> | undefined;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    original: DataRow | undefined;\n    patch: Partial<DataRow> | undefined;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "original",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "patch",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
     "EditingRowsDelegate": {
       "name": "EditingRowsDelegate",
       "jsdoc": "编辑态行缓冲委托。",
@@ -1490,6 +1599,79 @@
                     "type": "reference",
                     "name": "DataRow",
                     "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "replaceQueryDraft",
+              "jsdoc": "原查询回读的同步摄取内替换编辑层，或在摄取失败时装回原引用。",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "{ original, patch }",
+                  "type": {
+                    "type": "reference",
+                    "name": "EditingDraftState",
+                    "sourcePath": "packages/spark-data/src/strategies/editing/editing-rows-delegate.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "restoreDetachedPatch",
+              "jsdoc": "接纳已核对原查询与字段权限的后来草稿，随本次查询完成一同发布。",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "type": "union",
+                    "types": [
+                      {
+                        "type": "intrinsic",
+                        "name": "string"
+                      },
+                      {
+                        "type": "intrinsic",
+                        "name": "number"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "input",
+                  "type": {
+                    "type": "reference",
+                    "name": "Readonly",
+                    "typeArguments": [
+                      {
+                        "type": "unknown",
+                        "name": "{\n        row: DataRow;\n        patch: Partial<DataRow>;\n    }"
+                      }
+                    ]
                   }
                 }
               ],

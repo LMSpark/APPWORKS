@@ -9,13 +9,15 @@ import {markFileMutationMayHaveApplied} from '@/platform-adapters/api/design/fil
 import {runtimes, releaseChainResources, view, open} from './data-space-chain.fixtures'
 
 const transport = vi.hoisted(() => ({request: vi.fn(), scope: vi.fn(), workspace: vi.fn(), gateways: vi.fn()}))
-vi.mock('@/platform-adapters/lowcode-page-files', () => ({
+vi.mock('@/platform-adapters/page-delivery/file-transport', () => ({
   createPageToolFilesIo: () => ({list: async () => [], read: async () => null,
     upload: async () => {throw new Error('unexpected ProjectToolFile upload')},
     remove: async () => {throw new Error('unexpected ProjectToolFile remove')},
     restoreWorkingFile: async () => {throw new Error('unexpected ProjectToolFile restore')},
     listVersions: async () => [], uploadVersion: async () => {throw new Error('unexpected ProjectToolFile version upload')},
     readVersion: async () => null}),
+}))
+vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: transport.gateways,
 }))
 vi.mock('@/platform-adapters/lowcode-http', async () => {

@@ -90,6 +90,26 @@ it('refuses a project proof replaced while candidate queries are in flight',asyn
  await expect(readContentRevisions(f.input,{candidateRevisionId:'C',expectedHead:'H'})).rejects.toThrow('DATA_VIEW_READ_RESULT')
  expect(f.save).not.toHaveBeenCalled()
 })
+it.each(['selectedProject','selectedCandidate'])('rejects when %s is superseded before its request resolves',async viewId=>{
+ const f=fixture(),execute=f.query.getMockImplementation()!
+ const replaced=f.ds.getView(viewId==='selectedProject'?'ContentProject':'ContentRevision',viewId)!
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ let firstRead=true
+ f.query.mockImplementation(async(view,params)=>{
+  if(view===replaced&&firstRead){firstRead=false;await pending}
+  return execute(view,params)
+ })
+ try{
+  const reading=readContentRevisions(f.input,{candidateRevisionId:'C',expectedHead:'H'}).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(firstRead).toBe(false))
+  await replaced.refresh()
+  release()
+  expect(await reading).toEqual(expect.objectContaining({message:'CONTENT_REVISION_STALE'}))
+  if(viewId==='selectedProject')expect(f.query.mock.calls.map(([view])=>view.viewId)).toEqual(['selectedProject','selectedProject'])
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{release();f.ds.destroy()}
+})
 it.each(['S@ContentProject@selectedProject','S@ContentRevision@selectedCandidate','S@ContentRevision@selectedHead'])(
  'withdraws the revision proof when the runtime detaches %s',async key=>{
  const f=fixture()

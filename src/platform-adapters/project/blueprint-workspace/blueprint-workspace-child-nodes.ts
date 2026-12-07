@@ -4,15 +4,14 @@
  * 边界：只经同一蓝图 DataView 新增并保存；共享状态经 BlueprintChildNodesHost 与未确认账本读写；未知回执只核验原新增，不创建第二条。
  */
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
-import {assertBlueprintNavigationTargetScope} from '@/platform-adapters/resources/system/project-blueprint/model-rules'
-import {childCreateFields, moduleChildFields, nextSiblingOrder} from './blueprint-child-node'
-import {assertExplicitCandidateId, unsupportedModuleOverride} from './blueprint-module-candidate'
-import {assertNewBlueprintBindingReadback, newBlueprintBindingId} from './blueprint-binding-catalog'
-import type {BlueprintChildReceiptState} from './blueprint-workspace-child-receipt'
-import type {BlueprintWorkspaceHost} from './blueprint-workspace-host'
-import type {BlueprintUnconfirmedLedger} from './blueprint-workspace-ledger'
-import {discardRejectedBlueprintSave} from './blueprint-workspace-receipt'
-import {isBlueprintRootParent, sameWireValue} from './blueprint-workspace-shared'
+import {childCreateFields, moduleChildFields, nextSiblingOrder} from '@/platform-adapters/project/blueprint-child-node'
+import {assertExplicitCandidateId, unsupportedModuleOverride} from '@/platform-adapters/project/blueprint-module-candidate'
+import {assertNewBlueprintBindingReadback, newBlueprintBindingId} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
+import type {BlueprintChildReceiptState} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt'
+import type {BlueprintWorkspaceHost} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-host'
+import type {BlueprintUnconfirmedLedger} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger'
+import {discardRejectedBlueprintSave} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-receipt'
+import {isBlueprintRootParent, sameWireValue} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-shared'
 
 /** 单子节点协作者的宿主：刷新、懒加载登记与公开命令仍经主类调用，保证覆盖与间谍有效。 */
 export type BlueprintChildNodesHost = BlueprintWorkspaceHost & Readonly<{

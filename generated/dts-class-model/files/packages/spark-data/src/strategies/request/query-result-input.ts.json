@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:strategies/request/query-result-input",
+    "sourcePath": "packages/spark-data/src/strategies/request/query-result-input.ts",
+    "sourceFile": "packages/spark-data/src/strategies/request/query-result-input.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "strategies/request/query-result-input",
+    "jsdoc": "@spark-appworks/spark-data 的 strategies/request/query-result-input 模块。\n导出 DtsTypeDeclarationModel symbol: QueryInputProof（共 1 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "QueryInputProof"
+    ]
+  },
+  "$defs": {
+    "QueryInputProof": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "QueryInputProof",
+      "properties": {
+        "result": {
+          "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQueryResult"
+        },
+        "input": {
+          "$ref": "../../types/view-and-query.ts.json#/$defs/QueryParams"
+        },
+        "cascade": {
+          "$ref": "query-cascade-proof.ts.json#/$defs/QueryCascadeIdentity"
+        }
+      },
+      "required": [
+        "result",
+        "input"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-05T14:54:42.394Z",
+  "models": {
+    "QueryInputProof": {
+      "name": "QueryInputProof",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    result: DataViewQueryResult;\n    input: QueryParams;\n    cascade?: QueryCascadeIdentity;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    result: DataViewQueryResult;\n    input: QueryParams;\n    cascade?: QueryCascadeIdentity;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "result",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "input",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "cascade",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

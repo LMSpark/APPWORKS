@@ -102,7 +102,7 @@ import DimensionRuleEditor from './dimension-rule-editor.vue'
 import {abandonRuleDeletion, retryRuleDeletionReadback, settleRuleDeletion, stageRuleDeletion, submitRuleDeletion,
   verifyRuleDeletion, type DimensionRuleDeletion} from './dimension-rule-deletion'
 import {CATEGORY_SPECS, DEFINITION_SPECS, FLAG_DISPLAY, YES_NO_DISPLAY, text} from './dimension-field-spec'
-import {buildApplicationBlueprintTarget} from '@/services/application-entry/application-blueprint-target'
+import {buildBlueprintNodeTarget} from '@/services/project/navigation/project-management-target'
 import {readFormalRecordAbsence} from '@/platform-adapters/data-space/formal-record-absence'
 import {assertDimensionDirectoryUnreferenced} from '@/platform-adapters/resources/structured-config/dimension-source/directory-reference-check'
 

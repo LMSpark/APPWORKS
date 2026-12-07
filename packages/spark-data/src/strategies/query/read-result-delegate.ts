@@ -65,9 +65,14 @@ type ReadSnapshot = {
   countReported?: boolean; nextPageAvailable?: boolean
 }
 
-/** 当前查询结果身份、元信息与读取证明委托；不含状态。 */
+/** 当前查询的读取证明；只记录影响子结果的当前行代次。 */
 export class QueryReadResultDelegate {
+  private currentRowRevision = 0
+
   constructor(private readonly host: QueryReadResultHost) {}
+
+  /** 当前行同步切换时失效既有子结果证明，切回同一行也须重新读取。 */
+  onCurrentRowChanged(): void {this.currentRowRevision++}
 
   queryIdentity(resource: DataViewResourceIdentity | undefined = this.host.getResourceIdentity()): DataViewQueryIdentity {
     const scenarioId = this.host.getDataSet()?.scenarioId
@@ -105,9 +110,11 @@ export class QueryReadResultDelegate {
   captureChildResult(modelName: string): ChildResultCapture {
     const result = this.readChildResult(modelName), parentRow = this.host.getCurrentRow()
     const version = this.host.getCurrentLoadRequestId(), context = this.host.getQueryResult()
+    const selection = this.currentRowRevision
     return {result, parentRow, version, assertCurrent: () => {
       if (this.host.isDestroyed() || this.host.getCurrentLoadRequestId() !== version || this.host.getQueryResult() !== context
-        || this.host.getCurrentRow() !== parentRow || this.readChildResult(modelName) !== result) throw new Error('DATA_VIEW_PARENT_STALE: 父结果或当前行已变化')
+        || this.currentRowRevision !== selection || this.host.getCurrentRow() !== parentRow
+        || this.readChildResult(modelName) !== result) throw new Error('DATA_VIEW_PARENT_STALE: 父结果或当前行已变化')
     }}
   }
 

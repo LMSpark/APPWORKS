@@ -71,14 +71,22 @@ it('reads the original addendum locations for the current project, lot and round
   })})
   const revisionViews={ContentRevision:'originalImpactRevision',RevisionSnapshot:'originalImpactSnapshot',Baseline:'previousFrozenBaseline',
    SubmissionObligation:'originalBaselineObligations'}
+ let pauseObligations:Promise<void>|undefined
   for(const model of Object.keys(revisionViews) as Array<keyof typeof revisionViews>){
    const source=ds.getView(model,revisionViews[model])
    if(!source)throw Error('TEST_REFERENCE_VIEW_REQUIRED')
    const queryTable=new DataSpaceQueryTable({scenarioId:'S',metaName:model})
-   source.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
-    identity:queryTable.identity,scope:model,readScope:()=>model,snapshot:queryTable.applyResult({Result:{primaryKeyField:'id',
-     data:{Count:1,Items:[{...rows[model],lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}}),
-   })})
+   source.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>{
+    if(model==='SubmissionObligation'&&pauseObligations){
+     const pending=pauseObligations
+     pauseObligations=undefined
+     await pending
+    }
+    return new DataSpaceQueryContext({
+     identity:queryTable.identity,scope:model,readScope:()=>model,snapshot:queryTable.applyResult({Result:{primaryKeyField:'id',
+      data:{Count:1,Items:[{...rows[model],lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}}),
+    })
+   }})
   }
   const runtime={generation:1,isLoaded:true,destroyed:false,resolveView:(key:string)=>{
    const [scenario,model,name]=key.split('@')
@@ -98,6 +106,19 @@ it('reads the original addendum locations for the current project, lot and round
   const readDeadline=vi.fn(async()=>deadline)
   const page=createTenderFollowupScriptHost(runtime,{scenarioId:'S',projectId:'P',assertCurrent},{selection:scope,readDeadline})
   const signal=new AbortController().signal
+  let release=()=>{}
+  pauseObligations=new Promise<void>(resolve=>{release=resolve})
+  const original=page.invoke('tender.followup.readBaselineObligations',{baselineId:'OLD'},signal).catch((error:unknown)=>error)
+  const obligationsView=ds.getView('SubmissionObligation','originalBaselineObligations')!
+  try{
+   await vi.waitFor(()=>expect(pauseObligations).toBeUndefined())
+   await expect(page.invoke('tender.followup.readBaselineObligations',{baselineId:'OTHER'},signal))
+    .rejects.toThrow('BID_SUBMISSION_OBLIGATION_SCOPE')
+   expect(obligationsView.queryContext['baselineId']).toBe('OLD')
+   await obligationsView.refresh()
+   release()
+   expect(await original).toEqual(expect.objectContaining({message:'BID_SUBMISSION_OBLIGATION_SCOPE'}))
+  }finally{release()}
   const obligations=await page.invoke('tender.followup.readBaselineObligations',{baselineId:'OLD'},signal)
   expect(obligations).toMatchObject({baselineId:'OLD',obligations:[{obligationRef:'O',sourceRef:'FORM-V1',kind:'INDEPENDENT'}]})
   await expect(page.invoke('tender.followup.readBaselineObligations',{baselineId:'OTHER'},signal))

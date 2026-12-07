@@ -36,11 +36,39 @@
           "properties": {
             "command": {
               "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveAcceptance"
+            },
+            "detached": {
+              "type": "boolean"
             }
           },
           "additionalProperties": false
         },
         "method.validateQuerySaveReceipt.return": true,
+        "method.confirmDetachedQuerySaveReceipt.params": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveAcceptance"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.confirmDetachedQuerySaveReceipt.return": {
+          "$ref": "../../types/view-and-query.ts.json#/$defs/CrudResult"
+        },
+        "method.retireDetachedSaveDrafts.params": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "$ref": "../../data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveAcceptance"
+            },
+            "confirmed": {
+              "$ref": "../crud/dirty-tracking-delegate.ts.json#/$defs/SaveChangesData"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.retireDetachedSaveDrafts.return": true,
         "method.acceptQuerySaveReceipt.params": {
           "type": "object",
           "properties": {
@@ -95,6 +123,71 @@
                     "type": "reference",
                     "name": "DataViewQuerySaveAcceptance",
                     "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
+                  }
+                },
+                {
+                  "name": "detached",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "boolean"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "confirmDetachedQuerySaveReceipt",
+              "jsdoc": "原查询过期时先确认回执及正式键，视图草稿由独立步骤处理。",
+              "parameters": [
+                {
+                  "name": "command",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQuerySaveAcceptance",
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "CrudResult",
+                "sourcePath": "packages/spark-data/src/types.ts",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "SaveChangesData",
+                    "sourcePath": "packages/spark-data/src/strategies/crud/dirty-tracking-delegate.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "retireDetachedSaveDrafts",
+              "jsdoc": "保留晚到本地修改及明确删除意图；正式行和权限仍由下一次原查询提供。",
+              "parameters": [
+                {
+                  "name": "command",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewQuerySaveAcceptance",
+                    "sourcePath": "packages/spark-data/src/data-view/data-view-query-save-types.ts"
+                  }
+                },
+                {
+                  "name": "confirmed",
+                  "type": {
+                    "type": "optional",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "SaveChangesData",
+                      "sourcePath": "packages/spark-data/src/strategies/crud/dirty-tracking-delegate.ts"
+                    }
                   }
                 }
               ],

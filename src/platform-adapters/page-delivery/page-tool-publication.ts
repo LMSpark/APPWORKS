@@ -28,6 +28,14 @@ export type PageToolPublicationIntent = {
   call: string
   digest: string
   baseline: string
+  /** 新发布写入调用证明。旧的在途快照继续使用原字节恢复。 */
+  callProof?: true
+  /** 新 Dataset 发布已实际核验的各场景模型来源与行键摘要。 */
+  datasetModelBindings?: Readonly<Record<string, string>>
+  /** 缺省表示既有绑定证明；版本 2 另外覆盖正式执行规则。 */
+  datasetModelBindingVersion?: 2
+  /** 首次写入前锁定 Dataset 原文发布格式，旧的在途快照沿用原格式。 */
+  datasetPlanSnapshot?: true
   snapshots: Partial<Record<PageToolPublicationFileName, Snapshot>>
   scenarioSnapshots: Record<string, ScenarioSnapshot>
   /** 原保存回执经过蓝图 owner 接纳后才登记来源；旧记录可能缺失此成员。 */
@@ -114,6 +122,19 @@ async function sha256(text: string): Promise<string> {
 }
 
 /** 活动文件 owner 若仍持有原尝试，以原编号和文件名核该次实际状态。 */
+async function verifyLiveSnapshotAttempt(fileView: DataView, original: Readonly<{version: number; fileName: string}>,
+  assertTarget: () => void): Promise<boolean> {
+  const status = fileView.getSourceHistoryStatus()
+  if (status.version !== original.version || status.fileName !== original.fileName) return false
+  if (status.state === 'confirmed') return true
+  if (status.state === 'unknown') {
+    const verified = await fileView.verifySourceHistoryAttempt()
+    assertTarget()
+    if (verified.state === 'confirmed' && verified.version === original.version && verified.fileName === original.fileName) return true
+  }
+  throw new Error(`${original.fileName} 原文件回执仍待核验`)
+}
+
 function publicationCall(value: unknown, scenarioIds: readonly string[]): PageToolPublicationCall | undefined {
   if (value === undefined) return undefined
   if (!isRecord(value) || value['version'] !== 1 || !identity(value['projectId']) || !identity(value['nodeId'])
@@ -372,7 +393,26 @@ function decode(raw: string): PageToolPublicationIntent {
     }
     pointer = {value: pointerValue, state, ...(receiptSource === undefined ? {} : {receiptSource})}
   }
-  return {call: value['call'], digest: value['digest'], baseline: value['baseline'], snapshots, scenarioSnapshots, pointer}
+  const bindings = value['datasetModelBindings']
+  if (bindings !== undefined && (!isRecord(bindings) || Object.keys(bindings).length === 0
+    || Object.entries(bindings).some(([key, hash]) => !identity(key) || typeof hash !== 'string' || !digestPattern.test(hash)))) {
+    throw Error('发布 Dataset 模型绑定恢复定位无效')
+  }
+  const datasetModelBindings = bindings === undefined ? undefined
+    : Object.fromEntries(Object.entries(bindings).map(([key, hash]) => [key, String(hash)]))
+  const datasetModelBindingVersion = value['datasetModelBindingVersion']
+  if (datasetModelBindingVersion !== undefined && (datasetModelBindingVersion !== 2 || datasetModelBindings === undefined)) {
+    throw Error('发布 Dataset 模型绑定恢复版本无效')
+  }
+  const datasetPlanSnapshot = value['datasetPlanSnapshot']
+  if (datasetPlanSnapshot !== undefined && (datasetPlanSnapshot !== true || datasetModelBindingVersion !== 2 || value['callProof'] !== true)) {
+    throw Error('发布 Dataset 原文恢复定位无效')
+  }
+  return {call: value['call'], digest: value['digest'], baseline: value['baseline'], snapshots, scenarioSnapshots, pointer,
+    ...(value['callProof'] === true ? {callProof: true} : {}),
+    ...(datasetModelBindings === undefined ? {} : {datasetModelBindings}),
+    ...(datasetModelBindingVersion === undefined ? {} : {datasetModelBindingVersion}),
+    ...(datasetPlanSnapshot === undefined ? {} : {datasetPlanSnapshot})}
 }
 
 export class PageToolPublication {
@@ -399,7 +439,7 @@ export class PageToolPublication {
     if (previous && [...Object.values(previous.snapshots), ...Object.values(previous.scenarioSnapshots)].some(snapshot => snapshot.state === 'pending')) {
       throw Error('原发布仍待核验，调用、内容或发布基线已经变化')
     }
-    return {call, digest, baseline, snapshots: {}, scenarioSnapshots: {}, pointer: null}
+    return {call, digest, baseline, callProof: true, snapshots: {}, scenarioSnapshots: {}, pointer: null}
   }
 
   /** 只核验原编号的快照。普通发布在原草稿匹配时仍沿原意图续办。 */
@@ -457,19 +497,13 @@ export class PageToolPublication {
       throw new Error(`${fileName} 原快照与本次发布内容不符`)
     }
     assertTarget()
-    const status = fileView.getSourceHistoryStatus()
-    if (status.state === 'unknown' && status.fileName === versionName) {
-      const verified = await fileView.verifySourceHistoryAttempt()
-      assertTarget()
-      if (verified.state !== 'confirmed') throw new Error(`${versionName} 原文件回执仍待核验`)
-    }
+    const acknowledge = await verifyLiveSnapshotAttempt(fileView, {version: snapshot.version, fileName: versionName}, assertTarget)
+    assertTarget()
     if (snapshot.state === 'pending') {
       intent.snapshots[fileName] = {...snapshot, state: 'confirmed', sha256: expectedHash}
       this.write(intent)
     }
-    if (status.fileName === versionName && (status.state === 'confirmed' || status.state === 'unknown')) {
-      fileView.acknowledgeSourceHistoryAttempt()
-    }
+    if (acknowledge) fileView.acknowledgeSourceHistoryAttempt()
   }
 
   /** 核对原版本或追加并记录新版本；后续工作区只沿原文件 DataView 读取。 */
@@ -547,20 +581,14 @@ export class PageToolPublication {
       }
       if (await fileView.previewSourceVersion(snapshot.version) !== text) throw new Error(`${scenarioId} 原快照与本次发布内容不符`)
       assertTarget()
-      const status = fileView.getSourceHistoryStatus()
+      const acknowledge = await verifyLiveSnapshotAttempt(fileView, {version: snapshot.version, fileName: versionName}, assertTarget)
+      assertTarget()
       if (snapshot.state === 'pending') {
-        if (status.state === 'unknown' && status.fileName === versionName) {
-          const verified = await fileView.verifySourceHistoryAttempt()
-          assertTarget()
-          if (verified.state !== 'confirmed') throw new Error(`${scenarioId}/${versionName} 原文件回执仍待核验`)
-        }
         snapshot = {...snapshot, state: 'confirmed'}
         intent.scenarioSnapshots[scenarioId] = snapshot
         this.write(intent)
       }
-      if (status.fileName === versionName && (status.state === 'confirmed' || status.state === 'unknown')) {
-        fileView.acknowledgeSourceHistoryAttempt()
-      }
+      if (acknowledge) fileView.acknowledgeSourceHistoryAttempt()
     } else {
       const shaValue = await sha256(text)
       let capturedVersion: number | undefined

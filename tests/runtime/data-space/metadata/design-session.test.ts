@@ -6,9 +6,9 @@ import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { DATA_SPACE_DESIGN_FORM_KEY, type DataSpaceDesignApi } from '@/platform-adapters/api'
 import {ProjectWorkspace, type ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {HttpClientBase, isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
-import {LowcodeDataSpaceAssembler} from '../../../../../src/platform-adapters/data-space/assembler'
-import {LowcodeDataSpaceViewDesign} from '../../../../../src/platform-adapters/data-space/view-design/view-design'
-import {dataSpacePageFixture} from '../../../page/design/native/data-space-page.fixture'
+import {LowcodeDataSpaceAssembler} from '../../../../src/platform-adapters/data-space/assembler'
+import {LowcodeDataSpaceViewDesign} from '../../../../src/platform-adapters/data-space/view-design/view-design'
+import {dataSpacePageFixture} from '../../page/design/native/data-space-page.fixture'
 
 type FormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
 const targetId = 'SPACE'

@@ -513,21 +513,7 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
       }
     },
   }
-  const executor:Executor={localAggregates:false,saveIndependently:true,source,
-    executeQuery:async(currentView,params:QueryParams)=>{
-      const bound=current,{options}=bound
-      const primaryKey=currentView.primaryKey,fields=new Set(currentView.columns.filter(column=>!column.computeExpression&&column.name!=='_pk').map(column=>column.name))
-      const captured=DataViewLocalQuery.captureParams({fields,primaryKeys:[primaryKey],params})
-      const target=targetFor(currentView,bound);assertCurrent(currentView,target,bound)
-      const snapshot=await options.transport.read(target);assertCurrent(currentView,target,bound)
-      if(currentView.primaryKey!==primaryKey)throw new Error('FILE_RESOURCE_QUERY_IDENTITY: 本次查询主键已变化')
-      const revisionField=options.revisionField
-      const rows:DataRow[]=snapshot===null?[]:[{...target.fields,...snapshot.fields,[primaryKey]:target.key,[options.contentField]:snapshot.text,
-        ...(revisionField?{[revisionField]:snapshot.revision??''}:{})}]
-      const selected=DataViewLocalQuery.select({rows,fields,primaryKeys:[primaryKey],params:captured})
-      return result(currentView,{...selected,primaryKey,baseline:snapshot},target)
-    },
-    save:async(command:SaveCommand)=>{
+  const saveFile=async(command:SaveCommand,verifyOnly=false):Promise<SaveReceipt[]>=>{
       // One generation for the whole command: a rebind between changes stops later changes before any I/O.
       const bound=current,{options}=bound,transport=options.transport
       const receipts:SaveReceipt[]=[]
@@ -535,7 +521,7 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
       const readBackWrite=async(input:Readonly<{view:DataView;target:FileResourceTarget;baseline:FileResourceSnapshot|null;text:string;mismatch:string}>):Promise<FileResourceSnapshot>=>{
         const {view,target,baseline,text}=input,state=stateFor(view)
         const confirmed=await (async()=>{
-          try{command.assertDispatchCurrent?.();const readback=await transport.read(target);assertScope(view,target,bound);command.assertDispatchCurrent?.()
+          try{command.assertDispatchCurrent?.();const readback=await transport.read(target);assertScope(view,target,bound)
             if(readback?.text!==text)throw new Error(input.mismatch)
             return readback
           }catch(error){state.pending.set(target.key,{target,operation:'write',baseline,text,state:'unknown',message:errorMessage(error),projectionNotified:false});throw error}
@@ -566,10 +552,11 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
         conflict:string
       }>):Promise<FileResourceSnapshot>=>{
         const {view,target,prior}=input
+        const state=stateFor(view)
         command.assertDispatchCurrent?.()
+        if(state.pending.get(target.key)!==prior)throw new Error('FILE_RESOURCE_VERIFY_STALE: 原文件提交核验状态已变化')
         const remote=await transport.read(prior.target);assertCurrent(view,target,bound)
         command.assertDispatchCurrent?.()
-        const state=stateFor(view)
         if(state.pending.get(target.key)!==prior)throw new Error('FILE_RESOURCE_VERIFY_STALE: 原文件提交核验状态已变化')
         if(remote!==null&&isFileResourceReadbackConfirmed(prior.text,remote)){
           confirmWriteProjection(view,prior,bound)
@@ -585,15 +572,24 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
         const operationCount=Number(added.length>0)+Number(changed.length>0)+Number(deleted.length>0)
         if(!context||operationCount!==1||added.length+changed.length+deleted.length!==1){throw new Error('FILE_RESOURCE_CHANGE: 每次文件资源保存只允许一个新增、更新或删除行')}
         const {view,target}=context,state=stateFor(view)
+        const assertAcceptance=()=>{
+          if(verifyOnly)command.assertDispatchCurrent?.()
+          assertCurrent(view,target,bound)
+        }
         assertCurrent(view,target,bound)
         if(!deleted.length)assertWritable(options,target)
         if(state.saving.has(target.key))throw new Error('FILE_RESOURCE_SAVE_PENDING: 文件目标正在提交')
+        if(verifyOnly)command.assertDispatchCurrent?.()
         const owner=state.owners.get(target.key)
-        if(state.pending.has(target.key)&&owner&&!owner.view.destroyed&&owner.context!==change.context)throw new Error('FILE_RESOURCE_SAVE_OWNER: 原文件提交须由原查询上下文接纳')
-        if(!state.pending.has(target.key))state.owners.set(target.key,{view,context:change.context})
+        const prior=state.pending.get(target.key)
+        if(verifyOnly&&(!prior||owner?.context!==change.context||owner.view!==view
+          ||prior.operation==='write'&&(added[0]??changed[0])?.[options.contentField]!==prior.text)){
+          throw new Error('FILE_RESOURCE_VERIFY_STALE: 缺少与原查询及内容一致的待核验提交')
+        }
+        if(prior&&owner&&!owner.view.destroyed&&owner.context!==change.context)throw new Error('FILE_RESOURCE_SAVE_OWNER: 原文件提交须由原查询上下文接纳')
+        if(!prior)state.owners.set(target.key,{view,context:change.context})
         state.saving.add(target.key)
         try{
-        const prior=state.pending.get(target.key)
         let confirmedSnapshot:FileResourceSnapshot|null=null
         if(added.length){
           const submitted=added[0]
@@ -622,7 +618,7 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
           state.owners.set(target.key,{view,context:change.context})
           receipts.push({metaName:change.identity.metaName,added:[accepted],changed:[],deleted:[],changedFields:[],
             deferredAddedFields:[[...(prior?.operation==='write'?[options.contentField]:[])]],
-            context:receiptResult({origin:context,rows:[accepted],baseline:saved}),assertAcceptance:()=>assertCurrent(view,target,bound)})
+            context:receiptResult({origin:context,rows:[accepted],baseline:saved}),assertAcceptance})
           continue
         }
         if(changed.length){
@@ -653,7 +649,7 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
               .filter(field=>context.output.has(field))],
             deferredChangedFields:[[...(prior?.operation==='write'?[options.contentField]:[])]],
             context:receiptResult({origin:context,rows:[accepted],baseline:saved}),
-            assertAcceptance:()=>assertCurrent(view,target,bound)})
+            assertAcceptance})
           continue
         }
         const submitted=deleted[0]
@@ -664,6 +660,7 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
           if(prior.operation!=='delete')throw new Error('FILE_RESOURCE_UNKNOWN_CONFLICT: 原文件提交与当前删除操作不一致')
           assertCurrent(view,prior.target,bound)
           command.assertDispatchCurrent?.()
+          if(state.pending.get(target.key)!==prior)throw new Error('FILE_RESOURCE_VERIFY_STALE: 原文件提交核验状态已变化')
           const remote=await transport.read(prior.target);assertCurrent(view,prior.target,bound)
           command.assertDispatchCurrent?.()
             if(state.pending.get(target.key)!==prior)throw new Error('FILE_RESOURCE_VERIFY_STALE: 原文件提交核验状态已变化')
@@ -684,7 +681,7 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
           const attempt:PendingDelete={target,operation:'delete',baseline,origin:change,state:'unknown',message:null}
           try{await remove.call(transport,{target,baseline})}
           catch(error){if(transport.isUnknown(error))state.pending.set(target.key,{...attempt,message:errorMessage(error)});throw error}
-          try{command.assertDispatchCurrent?.();const readback=await transport.read(target);assertScope(view,target,bound);command.assertDispatchCurrent?.()
+          try{command.assertDispatchCurrent?.();const readback=await transport.read(target);assertScope(view,target,bound)
             if(readback!==null)throw new Error('FILE_RESOURCE_READBACK: 文件删除回读仍存在')
           }catch(error){state.pending.set(target.key,{...attempt,message:errorMessage(error)});throw error}
           confirmFileDeletion(state,attempt)
@@ -692,11 +689,27 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
         }
         state.owners.set(target.key,{view,context:change.context})
         receipts.push({metaName:change.identity.metaName,added:[],changed:[],deleted:[submitted],changedFields:[],
-          context:receiptResult({origin:context,rows:[],baseline:null}),assertAcceptance:()=>assertCurrent(view,target,bound)})
+          context:receiptResult({origin:context,rows:[],baseline:null}),assertAcceptance})
         }finally{state.removing.delete(target.key);state.saving.delete(target.key);if(!state.pending.has(target.key))state.owners.delete(target.key)}
       }
       return receipts
+  }
+  const executor:Executor={localAggregates:false,saveIndependently:true,source,
+    executeQuery:async(currentView,params:QueryParams)=>{
+      const bound=current,{options}=bound
+      const primaryKey=currentView.primaryKey,fields=new Set(currentView.columns.filter(column=>!column.computeExpression&&column.name!=='_pk').map(column=>column.name))
+      const captured=DataViewLocalQuery.captureParams({fields,primaryKeys:[primaryKey],params})
+      const target=targetFor(currentView,bound);assertCurrent(currentView,target,bound)
+      const snapshot=await options.transport.read(target);assertCurrent(currentView,target,bound)
+      if(currentView.primaryKey!==primaryKey)throw new Error('FILE_RESOURCE_QUERY_IDENTITY: 本次查询主键已变化')
+      const revisionField=options.revisionField
+      const rows:DataRow[]=snapshot===null?[]:[{...target.fields,...snapshot.fields,[primaryKey]:target.key,[options.contentField]:snapshot.text,
+        ...(revisionField?{[revisionField]:snapshot.revision??''}:{})}]
+      const selected=DataViewLocalQuery.select({rows,fields,primaryKeys:[primaryKey],params:captured})
+      return result(currentView,{...selected,primaryKey,baseline:snapshot},target)
     },
+    save:saveFile,
+    verifyPendingSave:command=>saveFile(command,true),
     hasUnconfirmedSave:context=>{const captured=contexts.get(context);if(!captured)return false
       const state=stateFor(captured.view),owner=state.owners.get(captured.target.key)
       return state.pending.has(captured.target.key)&&(!owner||owner.view.destroyed||owner.context===context)},

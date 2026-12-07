@@ -5,6 +5,7 @@
  */
 
 import type { DataView } from '../../data-view/data-view'
+import type { DataViewServerRowsPayload } from '../../data-view/data-view-public-types'
 import type { DataTable } from '../../data-table'
 import type {
   DataViewQueryExecutor, DataViewQueryIdentity, DataViewQueryResult, DataViewQueryRow,
@@ -12,6 +13,8 @@ import type {
 import type { DataViewFilterTree } from '../../query/filter/data-view-filter-contract'
 import type { TreeDelegate } from '../tree/tree-delegate'
 import type { CrudResult, DataRow, QueryParams, RequestState, RetrieveRecordOptions } from '../../types'
+import type { EditingRowsDelegate } from '../editing/editing-rows-delegate'
+import type { NewRowDelegate } from '../query/new-row-delegate'
 
 /** 接纳新查询结果之前的状态备忘：仅供摄取失败时原样恢复，委托不读取其中的值。 */
 export type QueryResultIngestBaseline = Readonly<{
@@ -63,7 +66,9 @@ export type QueryRequestHost = Readonly<{
   /** 写入 `#parentResultGuard`：安装本次结果的守卫，或在摄取失败时恢复原守卫。 */
   readonly replaceParentResultGuard: (guard: (() => void) | undefined) => void
   readonly queryIdentity: () => DataViewQueryIdentity
-  readonly createRequestSupersededResult: <T = unknown>() => CrudResult<T>
+  readonly createRequestSupersededResult: () => CrudResult
+  readonly editingRows: () => EditingRowsDelegate
+  readonly newRows: () => NewRowDelegate
   readonly logDebug: (message: string) => void
   readonly logError: (message: string) => void
   readonly emitConfigChanged: () => void
@@ -79,6 +84,7 @@ export type QueryRequestHost = Readonly<{
   /** 对应 cascadeDelegate.applyInputs。 */
   readonly applyCascadeInputs: () => boolean
   readonly applyComputedColumns: (rows: DataRow[]) => void
+  readonly syncTreeManagerFromRows: () => void
   readonly rebuildColumnMap: () => void
   readonly ensurePrimaryKeyColumn: () => void
   /** `#queryResult = undefined`：父视图无选中行时的空结果路径。 */
@@ -95,6 +101,8 @@ export type QueryRequestHost = Readonly<{
   readonly restoreQueryResult: (baseline: QueryResultIngestBaseline) => void
   /** `#ingestingQueryResult = false`。 */
   readonly finishQueryResultIngest: () => void
+  /** 仅在正式原查询已校验并装入全部保留草稿时发布行。 */
+  readonly publishRebasedServerRows: (data: DataViewServerRowsPayload) => void
   readonly withViewQueryDefaults: (params: QueryParams) => QueryParams
   readonly withScopeFilter: (params: QueryParams) => QueryParams
   /** 对应 crudDelegate.list。 */

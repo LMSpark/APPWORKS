@@ -146,7 +146,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-23T08:03:43.957Z",
+  "generatedAt": "2026-12-05T03:09:38.795Z",
   "models": {
     "LowcodeNavigationTargetKind": {
       "name": "LowcodeNavigationTargetKind",

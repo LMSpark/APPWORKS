@@ -49,11 +49,13 @@ export class QuerySaveValidationDelegate {
     }
     const addedFields = new Set(this.host.getDataTable()?.columns.filter(column => !column.name.startsWith('lingma_sys_'))
       .map(column => column.name))
+    const deletedIds = new Set(capture.deleted.map(item => item.id))
     for (const item of capture.added) {
-      if (this.host.getNewRowFields() !== undefined) {
+      const child = this.host.getChildCreateParent(item.id)
+      if (child && deletedIds.has(child.parentKey)) throw new Error('DATA_VIEW_CHILD_PARENT_STALE: 不能在同一提交中删除子行的原父记录')
+      if (child || this.host.getNewRowFields() !== undefined) {
         const input = Object.fromEntries(Object.entries(item.row).filter(([field]) => !this.host.getEffectivePkFields().includes(field)
           && field !== '_pk' && !field.startsWith('lingma_sys_') && !this.host.getComputedColumnNames().has(field)))
-        const child = this.host.getChildCreateParent(item.id)
         if (child) this.validateChildCreate(capture.context, input, child)
         else this.host.preflightNewRowFields(capture.context, input)
       }
@@ -67,7 +69,7 @@ export class QuerySaveValidationDelegate {
       const id = this.host.getPkKey(row)
       if (id === undefined) return [row]
       if (deleted.has(id)) return []
-      return [submitted.get(id) ?? (includeEditingRows ? this.host.getEditingRow(id) ?? row : row)]
+      return [submitted.get(id) ?? (includeEditingRows ? this.host.editingRows().getEditingRow(id) ?? row : row)]
     })
     const declared = this.host.getQueryConfig().fields
     const columns = [...new Map([...this.host.getColumns(), ...(this.host.getNewRowFields() ?? []).flatMap(field => {
@@ -194,7 +196,7 @@ export class QuerySaveValidationDelegate {
     }
     assertUnchanged(preview)
     for (const write of writes) {
-      const row = input.includeEditingRows ? this.host.getEditingRow(write.id) : this.host.getRowById(write.id)
+      const row = input.includeEditingRows ? this.host.editingRows().getEditingRow(write.id) : this.host.getRowById(write.id)
       if (!row || this.host.fieldAccess(row, write.field).write !== 'allowed') {
         throw new Error(`DATA_VIEW_SAVE_VALIDATION: ${this.host.getTableName()}@${this.host.getViewId()}.${write.field}: 当前查询不允许写回该字段`)
       }
@@ -225,7 +227,7 @@ export class QuerySaveValidationDelegate {
       const raw: unknown = node.operator === 'eq' ? list : node.operator === 'in' && Array.isArray(list) && list.length === 1 ? list[0] : undefined
       const value: unknown = isRecord(raw) && raw['Type'] === 'GetInputParam'
         && typeof raw['ParamName'] === 'string' ? this.host.getQueryContext()[raw['ParamName']] : raw
-      if (value === undefined || value === null || value === '' || typeof value === 'object' || !this.host.getColumn(node.field)
+      if (value === undefined || value === null || value === '' || typeof value === 'object' || !this.host.getView().getColumn(node.field)
         || this.host.getEffectivePkFields().includes(node.field)) return
       defaults[node.field] = value
     }

@@ -10,6 +10,8 @@ import type {
 import type { DataViewChildRowInput, DataViewNewRowIdentity } from '../../data-view/data-view-public-types'
 import type { DataViewActionState, DataViewFieldAccess } from '../../data-view/data-view-field-access'
 import type { CrudResult, DataColumn, DataRow } from '../../types'
+import { sameQueryReplacementValue } from '../../data-view/data-view-query-replacement'
+import { withoutPermissionWireFields } from '../../data-view/data-view-rows'
 
 /** 新行宿主：读取与调用入口；对共享私有状态没有写入入口（登记归本委托自己持有）。 */
 type NewRowHost = Readonly<{
@@ -37,12 +39,12 @@ type NewRowHost = Readonly<{
   readonly getColumns: () => readonly DataColumn[]
   readonly getRows: () => DataRow[]
   readonly getPkKey: (row: DataRow) => string | number | undefined
-  readonly getNewRowFields: () => readonly string[] | undefined
   readonly getAllowDelete: () => boolean
   readonly isComputedConfigured: (field: string) => boolean
   readonly addActionState: () => DataViewActionState
   readonly createChildActionState: (row: DataRow | null) => DataViewActionState
   readonly newRowFieldAccess: (field: string) => DataViewFieldAccess
+  readonly newRowFieldAccessAfterReadback: (context: DataViewQueryResult, field: string, parentKey?: unknown) => DataViewFieldAccess
   readonly queryNewRowColumn: (context: DataViewQueryResult, field: string) => DataColumn | undefined
   readonly appendRow: (row: DataRow) => void
   readonly deleteRowById: (id: string | number) => boolean
@@ -52,6 +54,43 @@ type NewRowHost = Readonly<{
   readonly hasUnconfirmedSave: () => boolean
   readonly discardEditingRows: (ids: Array<string | number>) => number
 }>
+
+type QueryCreateDraftInput = Readonly<{
+  context: DataViewQueryResult
+  id: string | number
+  row: DataRow
+  patch: Partial<DataRow> | undefined
+  child: DataViewChildCreateProof | undefined
+}>
+
+type ChildProofRebaseInput = Readonly<{
+  previous: DataViewQueryResult
+  next: DataViewQueryResult
+  row: DataRow
+}>
+
+/** 保留父身份和映射值；动作及字段许可仍由后继结果各自判断。 */
+export function rebaseChildCreateProof(proof: DataViewChildCreateProof, {previous, next, row}: ChildProofRebaseInput): DataViewChildCreateProof | undefined {
+  if (proof.context !== previous) return undefined
+  const findParent = (result: DataViewQueryResult) => {
+    const keyField = result.resultPrimaryKey
+    if (!keyField) return
+    const parentKey = String(proof.parentKey).trim()
+    const candidates = result.rows.filter(item => {
+      const key = result.rowKey(item)
+      return (typeof key === 'string' || typeof key === 'number') && String(key).trim() === parentKey
+    })
+    const parent = candidates.length === 1 ? candidates[0] : undefined
+    return parent && Object.is(result.rowKey(parent), proof.parentKey)
+      && result.readFieldAccess(parent, keyField) === 'visible' && result.readFieldAccess(parent, proof.parentField) === 'visible'
+      && Object.hasOwn(parent, proof.parentField) && parent[proof.parentField] !== null && parent[proof.parentField] !== undefined ? parent : undefined
+  }
+  const before = findParent(previous), after = findParent(next)
+  if (before && after && Object.hasOwn(row, proof.foreignKey)
+    && sameQueryReplacementValue(before[proof.parentField], after[proof.parentField])
+    && sameQueryReplacementValue(row[proof.foreignKey], after[proof.parentField])) return {...proof, context: next}
+  return undefined
+}
 
 /** 新行创建与移除委托；独占 `explicitNewRowIds` 与 `childCreateParents` 两份登记。 */
 export class NewRowDelegate {
@@ -72,6 +111,28 @@ export class NewRowDelegate {
 
   /** 释放该新增行的父身份证明。 */
   forgetChildCreateParent(id: string | number): void { this.#childCreateParents.delete(id) }
+
+  /** 新结果已核准原父身份后，仅在同步接纳期间替换本地父证明。 */
+  replaceChildCreateParent(id: string | number, proof: DataViewChildCreateProof | undefined): void {
+    if (proof) this.#childCreateParents.set(id, proof)
+    else this.forgetChildCreateParent(id)
+  }
+
+  /** 同一已确认查询接纳回执时，重新核对仍待提交的子行。原映射失效时保留草稿供用户处理。 */
+  rebaseRemainingChildCreates(previous: DataViewQueryResult | undefined, next: DataViewQueryResult): void {
+    if (!previous || previous === next) return
+    for (const [id, proof] of this.#childCreateParents) {
+      if (!this.host.isPendingCreate(id)) continue
+      try {
+        const row = this.host.getRows().find(item => this.host.getPkKey(item) === id)
+        if (!row) continue
+        const fresh = rebaseChildCreateProof(proof, {previous, next, row})
+        if (fresh) this.replaceChildCreateParent(id, fresh)
+      } catch {
+        // A sibling's receipt can be confirmed even if this unsubmitted draft cannot follow it.
+      }
+    }
+  }
 
   /** 视图重置：清空两份登记。 */
   clearRegistrations(): void {
@@ -206,6 +267,40 @@ export class NewRowDelegate {
     }
   }
 
+  /** 由新查询 owner 重新准备同一未提交对象，生成键继续允许正式回执映射。 */
+  prepareQueryCreateDraft({context, id, row, patch, child}: QueryCreateDraftInput): DataRow {
+    const key = context.resultPrimaryKey, parentKey = child?.parentKey
+    if (!key || !context.prepareNewRow || !Object.is(row[key], id) || !Object.is(context.rowKey(row), id)
+      || (parentKey === undefined ? context.addActionState(true) : context.createChildActionState(parentKey, true)) !== 'enabled') {
+      throw new Error('DATA_VIEW_NEW_ROW_REBASE: 新查询不允许续办原新增草稿身份')
+    }
+    const defaults = this.host.queryOwnershipDefaults()
+    const data = Object.fromEntries(Object.entries(withoutPermissionWireFields(row)).filter(([field]) =>
+      field !== key && field !== '_pk' && !this.host.isComputedConfigured(field)))
+    for (const field of new Set([...Object.keys(data), ...Object.keys(patch ?? {})])) {
+      if (Object.hasOwn(defaults, field) && field !== child?.foreignKey && !Object.hasOwn(patch ?? {}, field)) {
+        if (sameQueryReplacementValue(data[field], defaults[field])) continue
+        throw new Error(`DATA_VIEW_NEW_ROW_REBASE: 新增归属字段 ${field} 已变化`)
+      }
+      const access = this.host.newRowFieldAccessAfterReadback(context, field, parentKey)
+      if (field === key || field === '_pk' || field.startsWith('lingma_sys_')
+        || field === child?.foreignKey && Object.hasOwn(patch ?? {}, field)
+        || access.read !== 'visible' || access.write !== 'allowed') {
+        throw new Error(`DATA_VIEW_NEW_ROW_REBASE: 新查询不允许继续编辑新增字段 ${field}`)
+      }
+    }
+    const explicit = this.hasExplicitNewRowId(id)
+    const prepared = explicit
+      ? context.prepareNewRowWithIdentity?.(structuredClone(data), {field: key, value: id})
+      : context.prepareNewRow({...structuredClone(data), [key]: id})
+    const savedInput = prepared && Object.fromEntries(Object.entries(withoutPermissionWireFields(prepared)).filter(([field]) => field !== key && field !== '_pk'))
+    if (!prepared || !Object.is(context.rowKey(prepared), id)
+      || !Object.is(prepared[key], id) || this.host.getPkKey(prepared) !== id || !sameQueryReplacementValue(savedInput, data)) {
+      throw new Error('DATA_VIEW_NEW_ROW_REBASE: 新查询未保留原新增草稿键和字段')
+    }
+    return withoutPermissionWireFields(prepared)
+  }
+
   private async acceptNewRow(row: DataRow, preserveIdentity = false, child?: DataViewChildCreateProof): Promise<DataRow | CrudResult<DataRow>> {
     if (this.host.shouldDirectCommitCrud('create')) {
       return this.host.createRecord(row)
@@ -222,8 +317,7 @@ export class NewRowDelegate {
     if (pkKey !== undefined) {
       this.host.trackCreate(pkKey, row)
       if (preserveIdentity) this.#explicitNewRowIds.add(pkKey)
-      if (child && this.host.getNewRowFields() !== undefined) this.#childCreateParents.set(pkKey, child)
-      else this.#childCreateParents.delete(pkKey)
+      this.replaceChildCreateParent(pkKey, child)
     }
     return row
   }

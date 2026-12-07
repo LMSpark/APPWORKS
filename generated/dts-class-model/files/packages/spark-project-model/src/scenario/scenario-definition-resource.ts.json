@@ -364,6 +364,10 @@
           "items": {
             "$ref": "../../../spark-data/src/data-view/data-view-query-save-types.ts.json#/$defs/DataViewQuerySaveChange"
           }
+        },
+        "assertDispatchCurrent": {
+          "type": "object",
+          "title": "() => void"
         }
       },
       "required": [
@@ -655,6 +659,19 @@
           "additionalProperties": false
         },
         "method.save.return": {
+          "type": "object",
+          "title": "Promise<Receipt[]>"
+        },
+        "method.verifyPendingSave.params": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "$ref": "#/$defs/SaveCommand"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.verifyPendingSave.return": {
           "type": "object",
           "title": "Promise<Receipt[]>"
         }
@@ -1029,6 +1046,11 @@
               "name": "changes",
               "readable": true,
               "writable": true
+            },
+            {
+              "name": "assertDispatchCurrent",
+              "readable": true,
+              "writable": false
             }
           ]
         }
@@ -1460,6 +1482,34 @@
             {
               "name": "save",
               "jsdoc": "仅接收DataView私有查询上下文和已捕获变更；文件IO不暴露为业务保存入口。",
+              "parameters": [
+                {
+                  "name": "command",
+                  "type": {
+                    "type": "reference",
+                    "name": "SaveCommand",
+                    "sourcePath": "packages/spark-project-model/src/scenario/scenario-definition-resource.ts"
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "array",
+                    "elementType": {
+                      "type": "reference",
+                      "name": "Receipt",
+                      "sourcePath": "packages/spark-project-model/src/scenario/scenario-definition-resource.ts"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "verifyPendingSave",
+              "jsdoc": "只读取原场景文件以核验原批次，缺少原捕获时拒绝。",
               "parameters": [
                 {
                   "name": "command",

@@ -22,9 +22,9 @@ vi.mock('@/platform-adapters/data-space/lowcode-data-space-runtime', () => ({loa
 const projectId = '902A722C766EEBC5ED3DE4CBE3924645'
 const departments = {path: '/depmangement', scenarioId: 'DE97A27F48FE1F590179B5056B8E4673', title: '部门管理',
   model: 'Base_DepartInfo', modelId: '06b8ecc4-7840-4577-90b4-3e9ebeeb42a7', key: 'rowid',
-  fields: ['rowid', 'DepID', 'DepName', 'DepCode', 'Prowid', 'DepLevelCode', 'lingma_sys_is_delete']}
+  fields: ['rowid', 'DepID', 'DepName', 'DepCode', 'DepShortName', 'Prowid', 'DepLevelCode', 'lingma_sys_is_delete']}
 const people = {path: '/usermangement', scenarioId: '4119F3A7046AA680AF67BBF02094EDE8', title: '人员管理',
-  model: 'Base_UserInfo', modelId: 'c20bb77f-7166-4c20-b3f1-3608700a4874', key: 'ID', fields: ['ID', 'rowid', 'UserName', 'lingma_sys_is_delete']}
+  model: 'Base_UserInfo', modelId: 'c20bb77f-7166-4c20-b3f1-3608700a4874', key: 'ID', fields: ['ID', 'rowid', 'UserName', 'WorkNo', 'lingma_sys_is_delete']}
 const assignmentModel = 'view_hr_user_dj', assignmentModelId = '6884b915-90be-45df-aed1-d12c1f9b85a0'
 const assignmentModels = buildFormalModels({[assignmentModel]: ['ID', 'user_jobs']}).map(model => ({
   ...model, id: assignmentModelId, sourceType: '数据库视图', primaryKey: '',
@@ -74,13 +74,13 @@ async function open(http = new ApiBackend()) {
   http.primaryKeys[jobs.model] = 'ID'
   http.primaryKeys[assignmentModel] = ''
   for (const dictionary of dictionaryModels) http.primaryKeys[dictionary.metaName] = ''
-  http.records[departments.model] = [{rowid: 'D-KEY-1', DepID: 'D-101', DepName: '经营中心', DepCode: 10, Prowid: 'D-PARENT',
+  http.records[departments.model] = [{rowid: 'D-KEY-1', DepID: 'D-101', DepName: '经营中心', DepCode: 10, Prowid: 'D-PARENT', DepShortName: 'ALIAS-OPS',
     DepLevelCode: 'D-LVL-A', lingma_sys_is_delete: 0}, {rowid: 'D-KEY-2', DepID: 'D-102', DepName: '研发中心',
-    DepCode: 20, Prowid: 'D-HIDDEN-PARENT', DepLevelCode: 'D-LVL-B', lingma_sys_is_delete: 0}]
+    DepCode: 20, Prowid: 'D-HIDDEN-PARENT', DepShortName: 'ALIAS-RD', DepLevelCode: 'D-LVL-B', lingma_sys_is_delete: 0}]
   http.records[people.model] = [{ID: 'P-KEY-A', rowid: 'U-111', UserName: '无任职人员甲', lingma_sys_is_delete: 0},
-    {ID: 'P-KEY-B', rowid: 'U-222', UserName: '人员乙', lingma_sys_is_delete: 0},
+    {ID: 'P-KEY-B', rowid: 'U-222', UserName: '人员乙', WorkNo: 'WORK-B', lingma_sys_is_delete: 0},
     {ID: 'P-KEY-C', rowid: 'U-333', UserName: '隐藏姓名', lingma_sys_is_delete: 0},
-    {ID: 'P-KEY-D', rowid: 'U-111', UserName: '同编号另一档案', lingma_sys_is_delete: 0}]
+    {ID: 'P-KEY-D', rowid: 'U-111', UserName: '同编号另一档案', WorkNo: 'WORK-B', lingma_sys_is_delete: 0}]
   http.hiddenFieldsById[people.model] = {'P-KEY-C': ['UserName']}
   http.records[assignmentModel] = [{ID: 'P-KEY-A', user_jobs: null},
     {ID: 'P-KEY-D', user_jobs: '主职：交付经理<br />兼职：评审员 <em>记录标记</em>'}]
@@ -165,7 +165,7 @@ it('opens the two original directory entries and searches one personnel master r
     expect(f.dataSets[1]?.getView('Base_UserInfo')?.primaryKey).toBe('ID')
     expect(f.http.reads.map(read => read.table)).toEqual(['Base_DepartInfo', 'Base_UserInfo'])
     expect(f.http.reads.at(-1)?.data).toMatchObject({PageParam: {index: 1, size: 20}})
-    await f.wrapper.get('input[placeholder="搜索人员姓名或编号"]').setValue('U-111')
+    await f.wrapper.get('input[placeholder^="搜索"]').setValue('U-111')
     await f.wrapper.findAll('button').find(button => button.text().trim() === '查询')?.trigger('click')
     await vi.waitFor(() => expect(f.wrapper.text()).not.toContain('人员乙'))
     expect(f.wrapper.text()).toContain('无任职人员甲')
@@ -215,6 +215,63 @@ async function openRowDetail(wrapper: Awaited<ReturnType<typeof open>>['wrapper'
   if (!button) throw Error(`Missing detail action for ${text}`)
   await button.trigger('click')
 }
+
+it.each([
+  {entry: departments, label: '部门代字', field: 'DepShortName', code: 'ALIAS-OPS', name: '经营中心', excluded: '研发中心', key: 'D-KEY-1',
+    names: ['经营中心']},
+  {entry: people, label: '工号', field: 'WorkNo', code: 'WORK-B', name: '人员乙', excluded: '无任职人员甲', key: 'P-KEY-B',
+    names: ['人员乙', '同编号另一档案']},
+])('finds and reads a master record by its additional directory identifier $field', async ({entry, label, field, code, name, excluded, key, names}) => {
+  const f = await open()
+  try {
+    await f.navigate(entry)
+    await vi.waitFor(() => expect(f.wrapper.text()).toContain(name))
+    await f.wrapper.get('input[placeholder^="搜索"]').setValue(code)
+    const search = f.wrapper.findAll('button').find(button => button.text().trim() === '查询')
+    if (!search) throw Error('Missing directory search action')
+    await search.trigger('click')
+    expect(f.http.reads.at(-1)?.data).toMatchObject({Table: [{Filter: {
+      Type: 'or', Filters: expect.arrayContaining([expect.objectContaining({Type: 'cond', Field: field, Operator: 'contains',
+        ValueFun: {Type: 'GetConstValue', Value: code}})]),
+    }}]})
+    await vi.waitFor(() => expect(f.wrapper.text()).not.toContain(excluded))
+    expect(f.wrapper.text()).toContain(label)
+    expect(f.wrapper.text()).toContain(code)
+    for (const resultName of names) expect(f.wrapper.text()).toContain(resultName)
+    await openRowDetail(f.wrapper, name)
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(code))
+    expect(f.http.reads.at(-1)?.data).toMatchObject({Table: [{
+      Fields: expect.arrayContaining([expect.objectContaining({Name: field, IsOutput: true})]),
+      Filter: {Field: entry.key, Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: key}},
+    }]})
+    expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
+it.each([
+  {entry: departments, field: 'DepShortName', code: 'ALIAS-OPS', name: '经营中心', key: 'D-KEY-1'},
+  {entry: people, field: 'WorkNo', code: 'WORK-B', name: '人员乙', key: 'P-KEY-B'},
+])('hides the private directory identifier $field for the current query', async ({entry, field, code, name, key}) => {
+  const f = await open()
+  try {
+    const hidden = f.http.hiddenFieldsById[entry.model]
+    if (!hidden) throw Error('Missing field access fixture')
+    hidden[key] = [field]
+    const selected = f.http.records[entry.model]?.find(row => row[entry.key] === key)
+    if (!selected) throw Error('Missing protected record')
+    const hiddenCode = `HIDDEN-${code}`
+    selected[field] = hiddenCode
+    await f.navigate(entry)
+    await vi.waitFor(() => expect(f.wrapper.text()).toContain(name))
+    expect(f.http.reads.at(-1)?.data).toMatchObject({Table: [{Fields: expect.arrayContaining([expect.objectContaining({Name: field, IsOutput: true})])}]})
+    expect(f.wrapper.text()).not.toContain(hiddenCode)
+    await openRowDetail(f.wrapper, name)
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(key))
+    expect(f.http.reads.at(-1)?.data).toMatchObject({Table: [{Fields: expect.arrayContaining([expect.objectContaining({Name: field, IsOutput: true})])}]})
+    expect(departmentDialog()?.textContent).not.toContain(hiddenCode)
+    expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
 
 async function departmentOrderButton(label: string): Promise<HTMLButtonElement> {
   return vi.waitFor(() => {
@@ -1072,6 +1129,7 @@ it('opens personnel appointments only on request using the visible business numb
       {rowid: 'PERSON-DJ-1', UserID: 'U-222', DepName: '资料组', JobName: '主档维护', lingma_sys_is_delete: 0},
       {rowid: 'PERSON-DJ-2', UserID: 'U-222', DepName: '检验组', JobName: '质量复核', lingma_sys_is_delete: 0},
       {rowid: 'WRONG-DJ', UserID: 'P-KEY-B', DepName: '错键组', JobName: '物理档案键误配', lingma_sys_is_delete: 0},
+      {rowid: 'WORK-DJ', UserID: 'WORK-B', DepName: '错键组', JobName: '工号误配', lingma_sys_is_delete: 0},
       {rowid: 'DELETED-DJ', UserID: 'U-222', DepName: '历史组', JobName: '已删除的记录', lingma_sys_is_delete: 1},
     )
     await f.navigate(people)
@@ -1082,10 +1140,10 @@ it('opens personnel appointments only on request using the visible business numb
     openDepartmentRoster()
     await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('质量复核'))
     expect(departmentDialog()?.textContent).toContain('主档维护')
-    expect(departmentDialog()?.textContent).not.toMatch(/物理档案键误配|已删除的记录/u)
+    expect(departmentDialog()?.textContent).not.toMatch(/物理档案键误配|工号误配|已删除的记录/u)
     const requests = f.http.reads.filter(read => read.table === departmentRosterModel)
     expect(JSON.stringify(requests[0]?.data)).toContain('U-222')
-    expect(JSON.stringify(requests[0]?.data)).not.toContain('P-KEY-B')
+    expect(JSON.stringify(requests[0]?.data)).not.toMatch(/P-KEY-B|WORK-B/u)
     expect(requests[0]?.data).toMatchObject({PageParam: {index: 1, size: 20}})
     expect(f.http.reads.some(read => read.table === assignmentModel)).toBe(false)
     expect(f.http.saves).toHaveLength(0)

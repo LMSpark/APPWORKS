@@ -12,12 +12,12 @@
           "page": 1,
           "pageSize": 20,
           "sortExpression": [{"field": "DepCode", "direction": "asc"}, {"field": "DepName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
-          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "DepCode"]}
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "DepShortName", "DepCode"]}
         },
         "byId": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "pageSize": 2,
           "scopeFilter": {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "masterRecordId"}},
-          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "Prowid", "DepLevelCode", "DepCode"]}
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "DepShortName", "Prowid", "DepLevelCode", "DepCode"]}
         },
         "byParentCode": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 2,

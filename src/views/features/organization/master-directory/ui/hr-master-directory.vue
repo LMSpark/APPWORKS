@@ -36,7 +36,8 @@ import {getVuePageEntry, matchesLegacyVueTarget} from '@/registries/vue-page-reg
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
 
-type EditableDirectoryField = Readonly<{name: string; label: string; actionLabel: string}>
+type DirectoryField = Readonly<{name: string; label: string}>
+type EditableDirectoryField = DirectoryField & Readonly<{actionLabel: string}>
 const props = defineProps<{
   entryPath: string
   title: string
@@ -44,6 +45,8 @@ const props = defineProps<{
   primaryKey: string
   nameField: string
   codeField: string
+  /** 原模型的补充识别字段，用于列表、详情及正式查询筛选。 */
+  additionalCode: DirectoryField
   parentField?: string
   searchLabel: string
   editableField?: EditableDirectoryField
@@ -105,6 +108,7 @@ async function finishEdit(saved: boolean): Promise<void> {
 const fields: SparkNode[] = [
   {type: 'r-text', props: {field: props.nameField, label: '名称', readonly: true}},
   {type: 'r-text', props: {field: props.codeField, label: '编号', readonly: true}},
+  {type: 'r-text', props: {field: props.additionalCode.name, label: props.additionalCode.label, readonly: true}},
 ]
 if (props.editableField) fields.push({type: 'r-text', props: {field: props.editableField.name, label: props.editableField.label, readonly: true}})
 const detailFields: SparkNode[] = [...fields, {type: 'r-text', props: {field: props.primaryKey, label: '档案键', readonly: true}}]
@@ -114,7 +118,6 @@ const actions = computed<RToolbarProps>(() => ({children: [
 ]}))
 const filter: RFilterProps = {autoQuery: false, firstPageOnSearch: true, queryOnReset: true, showExpressionEditor: false,
   showDataViewMeta: false, children: [{type: 'r-text', props: {field: props.nameField, label: props.searchLabel,
-    placeholder: props.searchLabel, filterTrim: true, filterAlternatives: [
-      {field: props.nameField, operator: 'contains'}, {field: props.codeField, operator: 'contains'},
-    ]}}]}
+    placeholder: props.searchLabel, filterTrim: true, filterAlternatives: [props.nameField, props.codeField, props.additionalCode.name]
+      .map(field => ({field, operator: 'contains'}))}}]}
 </script>

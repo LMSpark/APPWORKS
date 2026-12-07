@@ -4,7 +4,8 @@
 -->
 <template>
   <HrMasterDirectory entry-path="/usermangement" title="人员主档" model-name="Base_UserInfo"
-    primary-key="ID" name-field="UserName" code-field="rowid" search-label="搜索人员姓名或编号">
+    primary-key="ID" name-field="UserName" code-field="rowid" search-label="搜索姓名、人员编号或工号"
+    :additional-code="{name: 'WorkNo', label: '工号'}">
     <template #detail="{detailKey}"><PersonnelAppointmentRegister :detail-key="detailKey" /></template>
   </HrMasterDirectory>
 </template>

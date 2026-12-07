@@ -1,5 +1,5 @@
 {
-  "gapCount": 11678,
+  "gapCount": 11679,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -137871,9 +137871,9 @@
     },
     {
       "kind": "model",
-      "className": "EditableDirectoryField",
+      "className": "DirectoryField",
       "reason": "missing-jsdoc",
-      "chainBreak": "EditableDirectoryField 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "chainBreak": "DirectoryField 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/views/features/organization/master-directory/ui/hr-master-directory.vue 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
       "declarationLine": 1,
@@ -137882,10 +137882,10 @@
     },
     {
       "kind": "attribute",
-      "className": "EditableDirectoryField",
+      "className": "DirectoryField",
       "memberName": "name",
       "reason": "missing-jsdoc",
-      "chainBreak": "EditableDirectoryField.name 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "chainBreak": "DirectoryField.name 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/organization/master-directory/ui/hr-master-directory.vue 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
       "declarationLine": 2,
@@ -137894,15 +137894,26 @@
     },
     {
       "kind": "attribute",
-      "className": "EditableDirectoryField",
+      "className": "DirectoryField",
       "memberName": "label",
       "reason": "missing-jsdoc",
-      "chainBreak": "EditableDirectoryField.label 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "chainBreak": "DirectoryField.label 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/organization/master-directory/ui/hr-master-directory.vue 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
       "declarationLine": 3,
       "sourceFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
       "declarationKind": "interface"
+    },
+    {
+      "kind": "model",
+      "className": "EditableDirectoryField",
+      "reason": "missing-jsdoc",
+      "chainBreak": "EditableDirectoryField 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 src/views/features/organization/master-directory/ui/hr-master-directory.vue 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
+      "declarationLine": 5,
+      "sourceFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
+      "declarationKind": "typeAlias"
     },
     {
       "kind": "attribute",
@@ -137912,7 +137923,7 @@
       "chainBreak": "EditableDirectoryField.actionLabel 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/organization/master-directory/ui/hr-master-directory.vue 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
-      "declarationLine": 4,
+      "declarationLine": 6,
       "sourceFile": "src/views/features/organization/master-directory/ui/hr-master-directory.vue",
       "declarationKind": "interface"
     },

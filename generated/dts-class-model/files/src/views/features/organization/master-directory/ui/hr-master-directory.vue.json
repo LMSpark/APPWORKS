@@ -12,6 +12,24 @@
     "symbols": []
   },
   "$defs": {
+    "DirectoryField": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DirectoryField",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "label"
+      ],
+      "additionalProperties": false
+    },
     "EditableDirectoryField": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -35,18 +53,18 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-06T21:01:15.808Z",
+  "generatedAt": "2026-12-07T00:51:03.209Z",
   "models": {
-    "EditableDirectoryField": {
-      "name": "EditableDirectoryField",
+    "DirectoryField": {
+      "name": "DirectoryField",
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    name: string;\n    label: string;\n    actionLabel: string;\n}>",
+        "declarationTypeText": "Readonly<{\n    name: string;\n    label: string;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    name: string;\n    label: string;\n    actionLabel: string;\n}>",
+            "typeText": "Readonly<{\n    name: string;\n    label: string;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -61,7 +79,31 @@
               "name": "label",
               "readable": true,
               "writable": false
-            },
+            }
+          ]
+        }
+      }
+    },
+    "EditableDirectoryField": {
+      "name": "EditableDirectoryField",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "DirectoryField & Readonly<{\n    actionLabel: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "intersection",
+            "typeText": "DirectoryField",
+            "targetName": "DirectoryField"
+          },
+          {
+            "kind": "intersection",
+            "typeText": "Readonly<{\n    actionLabel: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
             {
               "name": "actionLabel",
               "readable": true,

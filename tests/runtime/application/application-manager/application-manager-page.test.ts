@@ -1,6 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {readFileSync} from 'node:fs'
-import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
+import {config, DOMWrapper, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h} from 'vue'
 import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import ElementPlus, {ElMessage} from 'element-plus'
@@ -221,10 +221,10 @@ function rowButtonFor(wrapper: VueWrapper, rowText: string, label: string): HTML
 }
 const bodyText = () => document.body.textContent ?? ''
 const inputValues = () => [...document.body.querySelectorAll<HTMLInputElement>('.el-dialog input')].map(input => input.value)
-async function pickDatabase(server: string): Promise<void> {
-  const row = [...document.body.querySelectorAll('.el-dialog .el-table__body tr')].find(item => item.textContent?.includes(server))
+async function pickReference(label: string): Promise<void> {
+  const row = [...document.body.querySelectorAll('.el-dialog .el-table__body tr')].find(item => item.textContent?.includes(label))
   const confirm = [...row?.querySelectorAll('button') ?? []].find(item => item.textContent?.trim() === '确定')
-  if (!confirm) throw new Error(`数据库候选缺少 ${server}`)
+  if (!confirm) throw new Error(`候选缺少 ${label}`)
   confirm.click()
   await settle()
 }
@@ -289,6 +289,65 @@ describe('application manager restored with standard components and formal DataV
     await click('报价管理')
     expect(pageUi.showMessage.mock.calls).toEqual([['导出尚未交付', 'info'], ['报价管理尚未交付', 'info']])
     expect(http.saves).toHaveLength(0)
+  })
+
+  it('pages and searches owner candidates, then writes and reopens the original owner relation', async () => {
+    http.records['Base_UserInfo']?.push(...Array.from({length: 21}, (_, i) =>
+      ({ID: `PERSON-${i}`, rowid: `USER-PAGE-${i}`, UserName: `候选${String(i).padStart(2, '0')}`})))
+    const {wrapper, view} = await open()
+    const reads = () => http.reads.filter(read => read.table === 'Base_UserInfo').map(read => read.data)
+    expect(reads()).toHaveLength(0)
+    rowButtonFor(wrapper, 'needle description', '编辑').click()
+    await settle()
+    expect(reads()).toHaveLength(1)
+    expect(reads()[0]).toMatchObject({PageParam: {index: 1, size: 2}})
+    expect(JSON.stringify(reads()[0])).toContain('USER-1')
+    await click('选择负责人')
+    expect(reads().at(-1)).toMatchObject({PageParam: {index: 1, size: 20}})
+    const dialog = [...document.body.querySelectorAll('.el-dialog')].find(item => item.querySelector('.btn-next') && item.textContent?.includes('姓名'))
+    const next = dialog?.querySelector<HTMLButtonElement>('.btn-next')
+    if (!next) throw Error('负责人分页按钮未渲染')
+    next.click()
+    await settle()
+    expect(reads().at(-1)).toMatchObject({PageParam: {index: 2, size: 20}})
+    const input = dialog?.querySelector<HTMLInputElement>('.renderer-table-filters input')
+    if (!input) throw Error('负责人姓名筛选未渲染')
+    await new DOMWrapper(input).setValue('候选20')
+    await settle()
+    const search = [...dialog?.querySelectorAll('button') ?? []].find(item => item.textContent?.trim() === '查询')
+    if (!search) throw Error('负责人查询按钮未渲染')
+    search.click()
+    await settle()
+    expect(reads().at(-1)).toMatchObject({PageParam: {index: 1, size: 20}})
+    expect(JSON.stringify(reads().at(-1))).toContain('候选20')
+    await pickReference('候选20')
+    expect(reads().at(-1)).toMatchObject({PageParam: {index: 1, size: 2}})
+    expect(JSON.stringify(reads().at(-1))).toContain('USER-PAGE-20')
+    expect(view('Base_MainBody_RoleUser').getEditingRow('OWNER-1')?.['UserIdField']).toBe('USER-PAGE-20')
+    await click('保存')
+    expect(http.saves).toEqual([expect.objectContaining({table: 'Base_MainBody_RoleUser',
+      changed: [expect.objectContaining({rowid: 'OWNER-1', UserIdField: 'USER-PAGE-20'})]})])
+    expect(bodyText()).not.toContain('编辑应用系统')
+    rowButtonFor(wrapper, 'needle description', '编辑').click()
+    await settle()
+    expect(inputValues()).toContain('候选20')
+    expect(reads().at(-1)).toMatchObject({PageParam: {index: 1, size: 2}})
+    expect(JSON.stringify(reads().at(-1))).toContain('USER-PAGE-20')
+  })
+
+  it('keeps the application and owner drafts when the selected person is no longer readable at save time', async () => {
+    const {wrapper, view} = await open()
+    rowButtonFor(wrapper, 'needle description', '编辑').click()
+    await settle()
+    await click('选择负责人')
+    await pickReference('李四')
+    view('Base_AppSystemList', 'form').updateEditingValue('APP-1', 'AppName', '含负责人修订的应用')
+    http.hiddenFieldsById['Base_UserInfo'] = {'USER-2': ['UserName']}
+    await click('保存')
+    expect(http.saves).toHaveLength(0)
+    expect(bodyText()).toContain('编辑应用系统')
+    expect(view('Base_MainBody_RoleUser').getEditingRow('OWNER-1')?.['UserIdField']).toBe('USER-2')
+    expect(inputValues()).not.toContain('李四')
   })
 
   it('edits the original application and owner when scenario table keys differ from formal models', async () => {
@@ -654,7 +713,7 @@ describe('application manager restored with standard components and formal DataV
     expect(bodyText()).toContain('选择数据库')
     await click('确定', buttons('确定').length - 1)
     expect(bodyText()).toContain('请选择数据库')
-    await pickDatabase('server 2')
+    await pickReference('server 2')
     expect(inputValues()).toContain('database 2 / 数据库 2')
     await click('保存')
 
@@ -678,7 +737,7 @@ describe('application manager restored with standard components and formal DataV
     for (const [field, value] of [['AppName', 'n'], ['AppDesc', 'd'], ['WebUrl', '/n']]) main.updateEditingValue(appId, field!, value)
     owner.updateEditingValue(owner.getPkKey(owner.currentRow!)!, 'UserIdField', 'USER-1')
     await click('选择')
-    await pickDatabase('server 1')
+    await pickReference('server 1')
   }
 
   it('reports an unknown companion result after the main record is confirmed without claiming failure', async () => {

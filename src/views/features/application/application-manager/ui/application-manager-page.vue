@@ -44,6 +44,7 @@ import {EnterpriseDefaultApplication} from '@/services/tenant/enterprise-landing
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import type {ApplicationDeletion} from '../model/application-delete-settlement'
 import * as Model from '../model/application-manager-model'
+import {ApplicationOwnerCandidates, PERSON_SCENARIO} from '../model/application-owner-candidates'
 import ApplicationManagerFormDialog from './application-manager-form-dialog.vue'
 import ApplicationRelationDialogs from './application-relation-dialogs.vue'
 
@@ -65,11 +66,10 @@ const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePa
   componentType: 'application-manager-page',
   title: '应用系统列表',
   optionModels: ['应用系统状态'],
-  peerScenarioIds: [Model.DATABASE_RELATIONS_SCENARIO, Model.PERSON_SCENARIO],
+  peerScenarioIds: [Model.DATABASE_RELATIONS_SCENARIO, PERSON_SCENARIO],
   preserveRuntime: () => ownsPendingDelete() || ownsPendingDefault(),
 })
 const statusViewKey = buildDataViewKey('应用系统状态', 'default', scenarioId)
-const userViewKey = buildDataViewKey('Base_UserInfo', 'default', Model.PERSON_SCENARIO)
 /** 项目管理进入目标应用的应用功能管理页，导航身份为该页正式节点。 */
 const router = useRouter()
 const record = shallowRef<Model.ApplicationManagerRecord | null>(null)
@@ -157,32 +157,32 @@ function canEdit(row: Readonly<DataRow>): boolean {
   } catch { return false }
 }
 
-async function refreshUsers(): Promise<void> {
-  const users = session.runtime?.resolveView(userViewKey)
-  if (!users) throw new Error('应用管理缺少人员视图')
-  await users.refresh()
-  if (users.loadingError) throw new Error(`获取人员列表失败：${users.loadingError.message}`)
+function recordSource() {
+  const runtime = session.runtime
+  if (!runtime) throw Error('应用管理尚未就绪')
+  return {dataSet: dataSet(), ownerCandidates: new ApplicationOwnerCandidates(runtime)}
 }
 
 async function openRecord(open: () => Promise<Model.ApplicationManagerRecord>): Promise<void> {
   if (mutationBlocked.value || record.value) return
   busy.value = true; message.value = ''
   try {
-    await refreshUsers()
-    record.value = await open()
+    const runtime = session.runtime
+    const opened = await open()
+    if (runtime && session.isCurrent(runtime)) record.value = opened
   } catch (cause) { message.value = failure(cause) } finally { busy.value = false }
 }
 function openCreate(): Promise<void> {
   return openRecord(() => {
     const status = session.runtime?.resolveView(statusViewKey)
-    return ApplicationManagerRecord.openCreate(dataSet(), readText(status?.rows[0], 'val') || '0')
+    return ApplicationManagerRecord.openCreate(recordSource(), readText(status?.rows[0], 'val') || '0')
   })
 }
 function openEdit(row: Readonly<DataRow>): Promise<void> {
   return openRecord(() => {
     const id = readApplicationId(row, pageView())
     if (!id) throw new Error('应用目录缺少可读的应用身份')
-    return ApplicationManagerRecord.openEdit(dataSet(), id, checkDefaultReference)
+    return ApplicationManagerRecord.openEdit(recordSource(), id, checkDefaultReference)
   })
 }
 async function afterSaved(): Promise<void> {

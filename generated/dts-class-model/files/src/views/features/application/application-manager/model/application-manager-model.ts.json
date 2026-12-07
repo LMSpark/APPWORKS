@@ -43,6 +43,24 @@
       ],
       "additionalProperties": false
     },
+    "ApplicationManagerSource": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "ApplicationManagerSource",
+      "properties": {
+        "dataSet": {
+          "$ref": "../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+        },
+        "ownerCandidates": {
+          "$ref": "application-owner-candidates.ts.json#/$defs/ApplicationOwnerCandidates"
+        }
+      },
+      "required": [
+        "dataSet",
+        "ownerCandidates"
+      ],
+      "additionalProperties": false
+    },
     "ApplicationManagerRecord": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -97,6 +115,12 @@
         "canChooseCreationDatabase": {
           "type": "boolean"
         },
+        "ownerSummary": {
+          "type": "string"
+        },
+        "canChooseOwner": {
+          "type": "boolean"
+        },
         "defaultDatabase": {
           "$ref": "../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
         },
@@ -114,8 +138,8 @@
         "method.openCreate.params": {
           "type": "object",
           "properties": {
-            "dataSet": {
-              "$ref": "../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+            "source": {
+              "$ref": "#/$defs/ApplicationManagerSource"
             },
             "appType": {
               "type": "string"
@@ -130,8 +154,8 @@
         "method.openEdit.params": {
           "type": "object",
           "properties": {
-            "dataSet": {
-              "$ref": "../../../../../../packages/spark-data/src/dataset/dataset.ts.json#/$defs/DataSet"
+            "source": {
+              "$ref": "#/$defs/ApplicationManagerSource"
             },
             "appId": {
               "type": "string"
@@ -146,6 +170,19 @@
         "method.openEdit.return": {
           "type": "object",
           "title": "Promise<ApplicationManagerRecord>"
+        },
+        "method.chooseOwner.params": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "$ref": "../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.chooseOwner.return": {
+          "type": "object",
+          "title": "Promise<void>"
         },
         "method.chooseDatabase.params": {
           "type": "object",
@@ -178,7 +215,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-07T05:53:17.657Z",
   "models": {
     "ApplicationManagerSaveOutcome": {
       "name": "ApplicationManagerSaveOutcome",
@@ -207,6 +244,35 @@
             },
             {
               "name": "message",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "ApplicationManagerSource": {
+      "name": "ApplicationManagerSource",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    dataSet: DataSet;\n    ownerCandidates: ApplicationOwnerCandidates;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    dataSet: DataSet;\n    ownerCandidates: ApplicationOwnerCandidates;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "dataSet",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "ownerCandidates",
               "readable": true,
               "writable": false
             }
@@ -311,6 +377,16 @@
               "writable": false
             },
             {
+              "name": "ownerSummary",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "canChooseOwner",
+              "readable": true,
+              "writable": false
+            },
+            {
               "name": "defaultDatabase",
               "jsdoc": "默认数据库关联的当前（编辑覆盖）行；编辑时只读展示原关联。",
               "readable": true,
@@ -327,10 +403,11 @@
               "name": "openCreate",
               "parameters": [
                 {
-                  "name": "dataSet",
+                  "name": "source",
                   "type": {
                     "type": "reference",
-                    "name": "DataSet"
+                    "name": "ApplicationManagerSource",
+                    "sourcePath": "src/views/features/application/application-manager/model/application-manager-model.ts"
                   }
                 },
                 {
@@ -357,10 +434,11 @@
               "name": "openEdit",
               "parameters": [
                 {
-                  "name": "dataSet",
+                  "name": "source",
                   "type": {
                     "type": "reference",
-                    "name": "DataSet"
+                    "name": "ApplicationManagerSource",
+                    "sourcePath": "src/views/features/application/application-manager/model/application-manager-model.ts"
                   }
                 },
                 {
@@ -387,6 +465,34 @@
                     "type": "reference",
                     "name": "ApplicationManagerRecord",
                     "sourcePath": "src/views/features/application/application-manager/model/application-manager-model.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "chooseOwner",
+              "parameters": [
+                {
+                  "name": "row",
+                  "type": {
+                    "type": "reference",
+                    "name": "Readonly",
+                    "typeArguments": [
+                      {
+                        "type": "reference",
+                        "name": "DataRow"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
                   }
                 ]
               }

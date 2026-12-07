@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/application/application-manager/ui/application-reference-dialog",
+    "sourcePath": "src/views/features/application/application-manager/ui/application-reference-dialog.vue",
+    "sourceFile": "src/views/features/application/application-manager/ui/application-reference-dialog.vue",
+    "packageName": "app",
+    "modulePath": "views/features/application/application-manager/ui/application-reference-dialog",
+    "jsdoc": "@module app:views/features/application/application-manager/ui/application-reference-dialog\n职责：分页搜索并选择应用负责人或新应用的默认数据库。\n边界：各自使用显式正式候选视图。弹窗只交回原候选行，关系保存归应用记录。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-07T05:52:29.077Z",
+  "models": {}
+}

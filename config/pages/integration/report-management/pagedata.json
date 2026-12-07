@@ -49,6 +49,16 @@
           "valueField": "rowid", "labelField": "UserName",
           "queryConfig": {"autoQuery": false, "allPages": true, "fields": ["rowid", "UserName"]}
         },
+        "applicationOwnerCandidates": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 20,
+          "sortExpression": [{"field": "UserName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
+          "queryConfig": {"autoQuery": false, "fields": ["rowid", "UserName"]}
+        },
+        "applicationOwnerByKey": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 2,
+          "scopeFilter": {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "ownerCandidateId"}},
+          "queryConfig": {"autoQuery": false, "cacheType": "none", "fields": ["rowid", "UserName"]}
+        },
         "versionCreators": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 500,
           "valueField": "rowid", "labelField": "UserName",

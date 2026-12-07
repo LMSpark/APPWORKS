@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**D／第 02、17 包 · 应用负责人按正式人员视图选择。** 企业应用管理的新增、编辑复用原 FB29 场景，按姓名搜索和分页。打开已有应用按其负责人引用读取姓名。人员正式键为 ID，关系仍保存此前使用的人员 rowid。原应用关系和选中人员在提交前分别复核，仍按原负责人关系回执回读。数据库选择共用标准分页弹窗并保留本来的正式视图。 [本批记录](../artifacts/.responsibility-layout-implementation/c-app-owner-person-selection-release/stage-log.md)
+
 **C／第 17 包 · 独立人力资源项目的岗位定义维护。** 岗位管理原 8F8C 场景在选定机构级别后按 Base_JobInfo.ID 维护岗位职责和任职要求，复用正式字段编辑、原回执及按键回读。DE97 的适用岗位详情在原机构和岗位范围内独立重开读取同一正式资源。岗位定义与人员任职的职责、备注各持原模型及保存范围。 [本批记录](../artifacts/.responsibility-layout-implementation/c-hr-job-definition-maintenance-release/stage-log.md)
 
 **C／第 17 包 · 独立人力资源项目的人员资料维护。** 从 4119 原人员管理按 Base_UserInfo.ID 读取和维护通讯地址、档案备注。列表和按人员编号核任职的视图各自保留原投影。原人员、部门排序和岗位任职共用标准字段编辑、原回执及按键回读流程，各入口保留模型、字段权限和来源范围。部门排序明确拒绝后可放弃原未生效草稿。 [本批记录](../artifacts/.responsibility-layout-implementation/c-hr-personnel-profile-maintenance-release/stage-log.md)

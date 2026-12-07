@@ -19,6 +19,7 @@
     },
     "Base_JobInfo": {
       "modelBinding": {"modelId": "e9903c3e-a90a-45ec-89ed-433d912d0628", "modelName": "Base_JobInfo"},
+      "crudConfig": {"requireOriginalReceipt": true},
       "views": {
         "default": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 20,
@@ -27,7 +28,7 @@
           "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["ID", "JobCode", "JobName", "JobType", "DepName", "DepLevelCode"]}
         },
         "byId": {
-          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 2,
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "pageSize": 2,
           "scopeFilter": {"logic": "and", "filters": [
             {"field": "ID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "jobRecordId"}},
             {"field": "DepLevelCode", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentLevelCode"}}

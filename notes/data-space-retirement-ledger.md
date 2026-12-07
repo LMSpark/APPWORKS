@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**C／第 17 包 · 独立人力资源项目的岗位定义维护。** 岗位管理原 8F8C 场景在选定机构级别后按 Base_JobInfo.ID 维护岗位职责和任职要求，复用正式字段编辑、原回执及按键回读。DE97 的适用岗位详情在原机构和岗位范围内独立重开读取同一正式资源。岗位定义与人员任职的职责、备注各持原模型及保存范围。 [本批记录](../artifacts/.responsibility-layout-implementation/c-hr-job-definition-maintenance-release/stage-log.md)
+
 **C／第 17 包 · 独立人力资源项目的人员资料维护。** 从 4119 原人员管理按 Base_UserInfo.ID 读取和维护通讯地址、档案备注。列表和按人员编号核任职的视图各自保留原投影。原人员、部门排序和岗位任职共用标准字段编辑、原回执及按键回读流程，各入口保留模型、字段权限和来源范围。部门排序明确拒绝后可放弃原未生效草稿。 [本批记录](../artifacts/.responsibility-layout-implementation/c-hr-personnel-profile-maintenance-release/stage-log.md)
 
 **C／第 17 包 · 独立人力资源项目的已有岗位任职维护。** 从 DE97 已确认岗位的任职登记，按原任职 rowid、机构编号和名称、原岗位引用读取详情。职责和备注独立消费本次正式字段权限，按原行保存并精确回读。已保存但回读未获证实时保留核对入口，原回执未知时沿原来源只读核验。新增任职和主兼职调整仍待原子防重复、冲突处理和正式人员候选合同。 [本批记录](../artifacts/.responsibility-layout-implementation/c-hr-assignment-details-maintenance-release/stage-log.md)

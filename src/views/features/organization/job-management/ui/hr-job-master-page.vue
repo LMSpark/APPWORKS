@@ -1,6 +1,6 @@
 <!--
 @module app:views/features/organization/job-management/ui/hr-job-master-page
-职责：在原人力资源岗位场景按选中的机构级别读取岗位列表与原档案。
+职责：在原人力资源岗位场景按机构级别读取岗位并维护获准的岗位说明。
 边界：复用原场景的两本字典。所属机构展示岗位记录的登记值。
 -->
 <template>
@@ -17,7 +17,15 @@
     <RendererTable v-if="ready && levelCode && !levelError" :key="levelCode" :data-view-key="jobKey" :children="columns" :filter="filter" :actions="actions"
       :auto-columns="false" :show-data-view-meta="false" :stripe="true" :pagination="{pageSizes: [20, 50, 100]}" />
     <PositionDetailDialog v-if="opening" :data-view-key="detailKey" :fields="columns"
-      :loading="detailLoading" :error="detailError" :ready="detailReady" @close="closeDetail(false)" />
+      :loading="detailLoading" :error="detailError" :ready="detailReady" :close-disabled="editing"
+      @close="!editing && closeDetail(false)">
+      <template #actions>
+        <RendererButton v-if="canEditDefinition" :label="jobDefinitionEditor.title" :disabled="editing"
+          @click="editing = true" />
+      </template>
+    </PositionDetailDialog>
+    <OrganizationRecordEditor v-if="editing && opening" :data-view-key="detailKey" :record-id="opening.id"
+      :spec="jobDefinitionEditor" :assert-entry="opening.assertCurrent" @finish="finishEdit" />
   </RendererSection>
 </template>
 
@@ -31,9 +39,23 @@ import {resolveExecutionProjectId} from '@/platform-adapters/application-access/
 import {getVuePageEntry, matchesLegacyVueTarget} from '@/registries/vue-page-registry'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
+import OrganizationRecordEditor from '../../master-directory/ui/organization-record-editor.vue'
+import type {OrganizationRecordEditorSpec} from '../../master-directory/ui/organization-record-editor.props'
 import PositionDetailDialog from './position-detail-dialog.vue'
 
 const {FieldSelect, RendererButton, RendererForm, RendererSection, RendererTable, useDataViewState} = SparkComponent
+
+/** 岗位职责和任职要求沿 Base_JobInfo 的正式字段。两库均声明 1000 字符列。 */
+const jobDefinitionEditor: OrganizationRecordEditorSpec = {
+  title: '编辑岗位说明', recordName: '原岗位', modelName: 'Base_JobInfo', viewId: 'byId', primaryKey: 'ID',
+  fields: [
+    {name: 'JobDuty', label: '岗位职责', placeholder: '填写岗位职责', control: 'textarea', maxLength: 1000,
+      invalidValueMessage: '岗位职责最多填写 1000 个字符'},
+    {name: 'JobQualifications', label: '任职要求', placeholder: '填写任职要求', control: 'textarea', maxLength: 1000,
+      invalidValueMessage: '任职要求最多填写 1000 个字符'},
+  ],
+  saveLabel: '保存岗位说明', readbackLabel: '核对岗位说明', readbackFailure: '岗位说明已保存，原岗位回读未完成', cancelLabel: '取消',
+}
 
 const path = '/jobmangement', modelName = 'Base_JobInfo', levelModel = 'pt_depRank', typeModel = 'ISExclusiveJob'
 const route = useRoute(), entry = getVuePageEntry(path)
@@ -66,12 +88,27 @@ const {opening, selectionError, detailError, detailLoading, detailReady, openDet
     return {queryContext: {departmentLevelCode}, rowConditions: {DepLevelCode: departmentLevelCode}}
   },
 })
+const editing = ref(false)
+const canEditDefinition = computed(() => {
+  const view = opening.value?.view, row = view?.currentRow
+  return Boolean(detailReady.value && view && row && !view.hasUnconfirmedSave && jobDefinitionEditor.fields.some(field => {
+    const access = view.fieldAccess(row, field.name)
+    return access.read === 'visible' && access.write === 'allowed'
+  }))
+})
+watch(opening, () => {editing.value = false})
+
+function finishEdit(saved: boolean): void {
+  editing.value = false
+  if (saved) closeDetail(false)
+}
+
 async function retryTypes(): Promise<void> {await types.value?.requestRefresh({defer: false})}
 watch(level, () => {levelCode.value = ''; levelSelectionError.value = ''})
 
 async function chooseLevel(value: string | number): Promise<void> {
   const source = level.value, jobs = session.runtime?.resolveView(jobKey)
-  if (typeof value !== 'string' || !value.trim() || levelCode.value === value || !source || !jobs) return
+  if (editing.value || typeof value !== 'string' || !value.trim() || levelCode.value === value || !source || !jobs) return
   levelSelectionError.value = ''
   try {
     source.captureReadResult()()

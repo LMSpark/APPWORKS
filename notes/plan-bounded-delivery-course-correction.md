@@ -84,6 +84,37 @@
 
 **执行结果（2026-12-08）。** WO-01、WO-03 均达到退出条件：三条新用例改前失败、改后通过；授权页 81 项、相邻 7 套 322 项、完整工程门禁与全量 845 套 14,501 项通过。复核结果见[纠偏盘点](research-course-correction-inventory.md)第十节。
 
+## 五B、后续工作令（2026-12-08 用户排定）
+
+用户决定：G1 采用并已写入根规约第 12 节；G3 将可后置加固排进后续工作令实施；G4 冻结五个重复主题，本节已排定的工作令除外。按序执行，每令完成即停止汇报，未得到用户指令不开始下一令。
+
+```text
+【工作令 WO-02】标准实体选择器的服务端分页、过滤与按键回读
+来源：盘点第六节 D 技术债；G4 例外
+范围：packages/spark-component 的实体选择器（createPickerPreset、FieldEntityPicker、FieldUserPicker 及其选择服务）；迁移 src/views/features/application/application-manager/ 的负责人与默认数据库选择、src/views/features/application/application-context/ui/application-database-relations-content.vue 的数据库候选；负责人候选视图移出报表管理场景 FB29，按正式模型与场景归属放到应用管理或人员主数据场景并记录理由；同步 ClassModel 与受影响测试。
+退出条件：标准选择器支持基于 DataView 的服务端分页、过滤和按正式行键精确回读；两处自建选择弹窗删除并改用标准组件；config/pages/integration/report-management/pagedata.json 不再含应用负责人视图；改前反例、定向与受影响消费者测试、公共包 typecheck 与 test:run、verify:cross-layer、pnpm run verify 通过，全量在出口运行一次；提交推送并核对远端。
+预算：2 批。
+停止：需要新服务合同、公共包破坏性变更或超出范围时停止汇报。
+
+【工作令 WO-04】应用授权派发与回读加固
+来源：盘点四.4 U3-02、03、11、13、15、16、17、21、22
+范围：派发前绑定原查询与当前认证作用域、同人重登后停止派发与读取、模块撤销后按原关系回读。在 DataTable 正式保存守卫与平台认证作用域层实现，复用现存的 saveAuthorizationRelation 与 readRevokedModuleAuthorization，不复制页面级状态机。
+退出条件：各条目有改前反例并转绿；授权页与入驻管理相关测试、verify、全量通过；提交推送。
+预算：2 批。
+
+【工作令 WO-05】运行导航加固
+来源：盘点四.4 U1-04、05、06、12
+范围：运行导航排除非应用作用域的存量节点、普通 Vue 授权按目标与主场景匹配、已保存节点改经只读 savedProjectNodes 视图读取且缺视图时先于授权失败。复用 readVuePageTargetScope、matchesVuePageGrant 与 readSavedBlueprintNodeView。
+退出条件：同 WO-04。
+预算：2 批。
+
+【工作令 WO-06】流程模型目录逐条保存与回读比对
+来源：盘点四.4 U4-16、20、21
+范围：目录编辑改为逐条保存并接入标准记录恢复能力，已确认编辑按原行回读比对提交值。
+退出条件：同 WO-04。
+预算：1 批。
+```
+
 ## 六、熔断检查
 
 出现任一情况即停止并请用户检查：提交与工作令或清单条目对不上；同一主题 3 批仍未消除受阻条件；未经判定就恢复或改动他人提交；非出口批次跑全量测试；改动超出工作令允许的范围。

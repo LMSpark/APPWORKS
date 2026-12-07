@@ -7,11 +7,11 @@
     "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/ledger-guard.ts",
     "packageName": "app",
     "modulePath": "platform-adapters/resources/structured-config/dimension-source/ledger-guard",
-    "jsdoc": "@module app:lowcode/resources/structured-config/dimension-source/ledger-guard\n职责：判断来源绑定是否已被正式维度结果（台账场景 Bil_Dimension_Set.source_binding_id）引用，供绑定保存前拒绝变更受保护字段。\n边界：只消费同一 PageRuntime 中按需装配的台账场景 bySourceBinding 视图；任何读取失败、字段不可读或结果无法完整核验\n都抛错（由调用方拒绝保存），不当作“无记录”。不写入台账。\nAI用途：调整台账引用判定时在此修改；绑定编辑器只消费布尔结果。",
+    "jsdoc": "@module app:lowcode/resources/structured-config/dimension-source/ledger-guard\n职责：按原来源绑定读取未删除或状态异常的正式结果，供受保护字段变更前核对。\n边界：只使用同一 PageRuntime 中已经装配的 07D2 正式查询 owner，读取结果不能替代服务端写入裁决。\nAI用途：调整维度台账引用判定时核对原场景筛选、正式键、删除标志和查询权限。",
     "jsdocSource": "leading-jsdoc",
     "symbols": []
   },
   "$defs": {},
-  "generatedAt": "2026-11-20T20:59:32.724Z",
+  "generatedAt": "2026-12-07T07:45:27.207Z",
   "models": {}
 }

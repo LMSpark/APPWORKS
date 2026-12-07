@@ -42,6 +42,33 @@
       ],
       "additionalProperties": false
     },
+    "ReferenceRead": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "ReferenceRead",
+      "properties": {
+        "template": {
+          "$ref": "../../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+        },
+        "queryContext": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        },
+        "failure": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.assertCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertCurrent.return": true
+      }
+    },
     "SourceRowInspection": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -86,7 +113,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-07T07:23:00.119Z",
+  "generatedAt": "2026-12-07T07:44:00.271Z",
   "models": {
     "ExpectedSourceRow": {
       "name": "ExpectedSourceRow",
@@ -112,6 +139,50 @@
               "name": "fields",
               "readable": true,
               "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "ReferenceRead": {
+      "name": "ReferenceRead",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    template: DataView;\n    queryContext: DataView['queryContext'];\n    assertCurrent: () => void;\n    failure: string;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    template: DataView;\n    queryContext: DataView['queryContext'];\n    assertCurrent: () => void;\n    failure: string;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "template",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "queryContext",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "failure",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "assertCurrent",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
             }
           ]
         }

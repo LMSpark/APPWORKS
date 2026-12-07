@@ -120,6 +120,8 @@ function matches(row: DataRow, filter: unknown, context: Readonly<Record<string,
   const actual = row[filter['field']], expected = isDataRow(raw) && raw['Type'] === 'GetInputParam' ? context[String(raw['ParamName'])]
     : isDataRow(raw) && raw['Type'] === 'GetConstValue' ? raw['Value'] : raw
   if (filter['operator'] === 'in') return Array.isArray(expected) && expected.includes(actual)
+  if (filter['operator'] === 'ne') return actual !== expected
+  if (filter['operator'] === 'is-null') return actual === null || actual === undefined
   if (filter['operator'] === 'is-empty') return actual === undefined || actual === null || actual === ''
   return actual === expected
 }

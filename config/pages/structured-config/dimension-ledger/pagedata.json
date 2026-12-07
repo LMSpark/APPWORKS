@@ -22,11 +22,16 @@
           "autoLoad": false,
           "autoCurrentFirst": false,
           "autoSelectFirst": false,
-          "pageSize": 50,
+          "pageSize": 1,
           "filterExpression": {
-            "field": "source_binding_id",
-            "operator": "eq",
-            "value": {"Type": "GetInputParam", "ParamName": "bindingId"}
+            "logic": "and",
+            "filters": [
+              {"field": "source_binding_id", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "bindingId"}},
+              {"logic": "or", "filters": [
+                {"field": "lingma_sys_is_delete", "operator": "ne", "value": 1},
+                {"field": "lingma_sys_is_delete", "operator": "is-null"}
+              ]}
+            ]
           },
           "sortExpression": [{"field": "lingma_sys_is_delete", "direction": "asc"}],
           "queryConfig": {

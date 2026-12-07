@@ -54,6 +54,34 @@ export async function readCompleteSourceView(view: DataView, assertRead: () => v
   return () => {assertRead(); assertResult()}
 }
 
+type ReferenceRead = Readonly<{
+  template: DataView; queryContext: DataView['queryContext']; assertCurrent: () => void; failure: string
+}>
+
+/** 在同一 PageRuntime 所属表上独立执行维度引用查询，只消费本次查询的结果。 */
+export async function readDimensionReference<T>({template, queryContext, assertCurrent, failure}: ReferenceRead,
+  consume: (view: DataView) => T,
+): Promise<T> {
+  assertCurrent()
+  const probe = template.createQueryView(`dimensionReference_${crypto.randomUUID()}`)
+  try {
+    probe.queryContext = queryContext
+    probe.queryConfig = {...probe.queryConfig, cacheType: 'none'}
+    const assertScope = captureSourceReadScope(probe)
+    const result = await probe.requestRefresh({defer: false})
+    assertCurrent()
+    assertScope()
+    if (!result.success || result.refreshStatus !== 'read') {
+      const cause = result.error ?? probe.loadingError
+      throw Error(cause ? `${failure}：${cause.message}` : failure, {cause})
+    }
+    probe.captureReadResult()()
+    return consume(probe)
+  } finally {
+    if (!probe.destroyed) probe.dataTable?.destroyView(probe.viewId)
+  }
+}
+
 type SourceRowInspection = Readonly<{
   view: DataView; row: DataRow; expected: ExpectedSourceRow; kinds: Readonly<Partial<Record<string, FieldKind>>>
   compare?: Readonly<Partial<Record<string, (expected: unknown, actual: unknown) => boolean>>>

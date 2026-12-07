@@ -67,6 +67,14 @@
               "bit"
             ]
           }
+        },
+        "compare": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {
+            "type": "object",
+            "title": "(expected: unknown, actual: unknown) => boolean"
+          }
         }
       },
       "required": [
@@ -78,7 +86,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-07T07:04:14.559Z",
+  "generatedAt": "2026-12-07T07:23:00.119Z",
   "models": {
     "ExpectedSourceRow": {
       "name": "ExpectedSourceRow",
@@ -114,11 +122,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    view: DataView;\n    row: DataRow;\n    expected: ExpectedSourceRow;\n    kinds: Readonly<Partial<Record<string, FieldKind>>>;\n}>",
+        "declarationTypeText": "Readonly<{\n    view: DataView;\n    row: DataRow;\n    expected: ExpectedSourceRow;\n    kinds: Readonly<Partial<Record<string, FieldKind>>>;\n    compare?: Readonly<Partial<Record<string, (expected: unknown, actual: unknown) => boolean>>>;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    view: DataView;\n    row: DataRow;\n    expected: ExpectedSourceRow;\n    kinds: Readonly<Partial<Record<string, FieldKind>>>;\n}>",
+            "typeText": "Readonly<{\n    view: DataView;\n    row: DataRow;\n    expected: ExpectedSourceRow;\n    kinds: Readonly<Partial<Record<string, FieldKind>>>;\n    compare?: Readonly<Partial<Record<string, (expected: unknown, actual: unknown) => boolean>>>;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -141,6 +149,11 @@
             },
             {
               "name": "kinds",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "compare",
               "readable": true,
               "writable": false
             }

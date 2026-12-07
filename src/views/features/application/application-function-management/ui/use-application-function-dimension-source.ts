@@ -268,6 +268,9 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
   })
 
   const commitUnknown = computed(() => activeCommit()?.unknown ?? false)
+  const commitNeedsReadback = computed(() => activeCommit()?.needsReadback ?? false)
+  const commitPartlySaved = computed(() => activeCommit()?.partlySaved ?? false)
+  const commitPending = computed(() => commitUnknown.value || commitNeedsReadback.value || commitPartlySaved.value)
   const commitPolicyViewKey = computed(() => keyOf(activeCommit(), current => current.policies))
   const commitFieldViewKey = computed(() => keyOf(activeCommit(), current => current.fields))
   const commitDraftViewKey = computed(() => keyOf(activeCommit(), current => current.draft))
@@ -303,7 +306,7 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
         options: flagOptions(current.facts, 'required_flag', ['是', '否'])}},
     ]
   })
-  const commitLocked = computed(() => busy.value || loading.value || commitUnknown.value)
+  const commitLocked = computed(() => busy.value || loading.value || commitPending.value)
 
   const modelActions = computed(() => ({children: [{type: 'r-button', props: {label: '选择', disabled: locked.value,
     onClick: (row: DataRow) => void selectModel(row)}}]}))
@@ -464,7 +467,7 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
 
   /** 关闭：丢弃本次草稿，不写入任何数据。 */
   function close(value = false): void {
-    if (value || busy.value || eventLocked.value) return
+    if (value || busy.value || eventLocked.value || commitPending.value) return
     const failure = release()
     if (failure) input.error.value = failure
   }
@@ -526,17 +529,20 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
     await current.selectVersion(id)
     selectedPolicyId.value = id
   })
-  const backToDraft = () => { selectedPolicyId.value = undefined }
+  const backToDraft = () => withCommit(async current => {
+    if (current.draftId === undefined) await current.startNextDraft()
+    selectedPolicyId.value = undefined
+  })
   const chooseCommitSource = (row: Readonly<DataRow>) => withCommit(current => current.chooseSource(String(row['rowid'] ?? '')))
   const addFact = () => withCommit(current => current.addFact())
   const removeFact = (row: Readonly<DataRow>) => withCommit(current => current.removeFact(rowId(current.facts, row, '来源事实草稿行')))
   const saveCommitDraft = () => withCommit(async current => {
-    await current.saveDraft()
+    selectedPolicyId.value = await current.saveDraft()
     commitNotice.value = '来源提交协议草稿已保存并回读确认'
   })
 
   function closeCommit(value = false): void {
-    if (value || busy.value) return
+    if (value || busy.value || commitUnknown.value || commitNeedsReadback.value) return
     const failure = releaseCommit()
     if (failure) dialogError.value = failure
   }
@@ -555,7 +561,7 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
     eventEntryReason, commitEntryReason,
     openEditor, chooseCandidateKind, selectModel, selectContract, addMapping, removeMapping, addCollection, selectCollection, removeCollection, save, close,
     eventOpen, eventError, eventViewKey, eventId, eventUnknown, eventNeedsReadback, eventLocked, eventSpecs, openEventEditor, saveEvent, closeEvent,
-    commitOpen, commitError, commitNotice, commitUnknown, commitLocked, selectedPolicyId,
+    commitOpen, commitError, commitNotice, commitUnknown, commitNeedsReadback, commitPartlySaved, commitPending, commitLocked, selectedPolicyId,
     commitPolicyViewKey, commitFieldViewKey, commitDraftViewKey, commitFactViewKey, commitModelViewKey, commitSourceSelectable,
     commitDraftId, commitFactCount, commitDraftSpecs,
     commitPolicyColumns: COMMIT_POLICY_COLUMNS, commitFieldColumns: COMMIT_FIELD_COLUMNS, commitFactColumns,

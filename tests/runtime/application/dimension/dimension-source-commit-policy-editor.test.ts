@@ -98,7 +98,68 @@ describe('维度来源提交协议草稿编辑 owner', () => {
     ]))
     expect(f.editor.policyIds()).toEqual([policy?.['id']])
     expect(f.editor.factIds()).toEqual([])
+    expect(f.editor.draftId).toBeUndefined()
+    await f.editor.startNextDraft()
     expect(Number(f.editor.draft.getEditingRow(f.editor.draftId!)?.['policy_version'])).toBe(2)
+  })
+
+
+  it.each(['wrong fact', 'wrong value', 'masked fact', 'wrong version'] as const)(
+    'keeps the saved policy and its original facts pending after %s comes back',
+    async problem => {
+      const policyTable = 'Bil_Dimension_Source_Commit_Policy'
+      const factTable = 'Bil_Dimension_Source_Commit_Field'
+      const f = await open()
+      await f.editor.load()
+      fillDraft(f)
+      const originalId = f.editor.draftId
+      const factId = await addFact(f, {field_id: 'customer', source_field: 'payload', source_path: '["customer", "id"]', value_type: 'string'})
+      let policies: Array<Record<string, unknown>> | undefined
+      let facts: Array<Record<string, unknown>> | undefined
+      const dispatch = vi.fn(async () => undefined)
+      f.http.beforeSave = dispatch
+      f.http.beforeDefinitionRead = async name => {
+        if (name !== policyTable || f.http.saves.length === 0 || policies) return
+        policies = structuredClone(f.http.records[policyTable]!)
+        facts = structuredClone(f.http.records[factTable]!)
+        if (problem === 'wrong fact') f.http.records[factTable] = [{...facts[0], id: 'OTHER-FACT'}]
+        if (problem === 'wrong value') f.http.records[factTable] = [{...facts[0], source_path: '["id", "customer"]'}]
+        if (problem === 'masked fact') f.http.maskedFields[factTable] = ['source_path']
+        if (problem === 'wrong version') f.http.records[policyTable] = [{...policies[0], policy_version: 4}]
+      }
+
+      await expect(f.editor.saveDraft()).rejects.toThrow('原协议和事实回读待确认')
+      expect(f.editor.draftId).toBe(originalId)
+      expect(() => f.editor.discard()).toThrow('原协议和事实回读待确认')
+      expect(dispatch).toHaveBeenCalledTimes(1)
+      delete f.http.beforeDefinitionRead
+      delete f.http.maskedFields[factTable]
+      f.http.records[policyTable] = policies!
+      f.http.records[factTable] = facts!.map(fact => ({...fact, source_path: ['customer', 'id']}))
+      await expect(f.editor.saveDraft()).resolves.toBe(originalId)
+      expect(f.editor.fields.rows.map(row => f.editor.fields.getPkKey(row))).toEqual([factId])
+      const reopened = await open(structuredClone(f.http.records[policyTable]))
+      reopened.http.records[factTable] = structuredClone(f.http.records[factTable])
+      await reopened.editor.load()
+      await reopened.editor.selectVersion(originalId!)
+      expect(reopened.editor.fields.rows.map(row => reopened.editor.fields.getPkKey(row))).toEqual([factId])
+      expect(dispatch).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('keeps the original receipt unresolved even when both rows already exist', async () => {
+    const f = await open()
+    await f.editor.load()
+    fillDraft(f)
+    await amountFact(f)
+    const dispatch = vi.fn(async () => undefined)
+    f.http.beforeSave = dispatch
+    f.http.failAfterWrite = true
+    await expect(f.editor.saveDraft()).rejects.toThrow('保存结果未知')
+    expect(f.editor.unknown).toBe(true)
+    await expect(f.editor.saveDraft()).rejects.toThrow()
+    expect(f.editor.unknown).toBe(true)
+    expect(dispatch).toHaveBeenCalledTimes(1)
   })
 
   it.each<[string, Arrange, Record<string, unknown>, string]>([
@@ -130,6 +191,27 @@ describe('维度来源提交协议草稿编辑 owner', () => {
     fillDraft(f, {policy_version: 3})
     await amountFact(f)
     await expect(f.editor.saveDraft()).rejects.toThrow('来源提交配置版本必须大于当前正式版本 3')
+  })
+
+  it('requires the prepared identity to match the submitted policy version', async () => {
+    const f = await open()
+    await f.editor.load()
+    fillDraft(f, {policy_version: 4})
+    await amountFact(f)
+    await expect(f.editor.saveDraft()).rejects.toThrow('来源提交协议身份与原草稿版本不一致')
+    expect(f.http.saves).toEqual([])
+  })
+
+  it('refuses to dispatch later facts after the formal preflight has started', async () => {
+    const f = await open()
+    await f.editor.load()
+    fillDraft(f)
+    const id = await addFact(f, {field_id: 'amount', source_field: 'amount', value_type: 'number'})
+    f.http.beforeDefinitionRead = async table => {
+      if (table === 'Bil_Dimension_Source_Binding') f.editor.facts.updateEditingValue(id, 'value_type', 'boolean')
+    }
+    await expect(f.editor.saveDraft()).rejects.toThrow('来源提交协议或事实字段在核验期间已变化')
+    expect(f.http.saves).toEqual([])
   })
 
   it('discards the draft and its facts without writing', async () => {

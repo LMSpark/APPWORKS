@@ -1,5 +1,5 @@
 {
-  "gapCount": 11743,
+  "gapCount": 11744,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -83594,6 +83594,18 @@
       "fixHint": "在 src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
       "declarationLine": 18,
+      "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "SourceRowInspection",
+      "memberName": "compare",
+      "reason": "missing-jsdoc",
+      "chainBreak": "SourceRowInspection.compare 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
+      "declarationLine": 19,
       "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
       "declarationKind": "interface"
     },

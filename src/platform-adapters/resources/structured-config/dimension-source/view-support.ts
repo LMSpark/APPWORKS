@@ -165,33 +165,3 @@ export function formalPrimaryField(model: FormalModel): FormalField | undefined 
   const found = model.fields.filter(field => field.output && !field.computed && field.canonicalName === model.primaryKey)
   return found.length === 1 ? found[0] : undefined
 }
-
-/**
- * 以一次 DataSet.saveChanges 提交各视图本次变更并刷新回读；没有变更返回 false。
- * 存在结果未知的原捕获时只提交这些视图，由 DataSet 核验原捕获，不以新身份重提。
- */
-export async function saveDimensionSourceViews({dataSet, targets, label, assertCurrent}: DimensionSourceSave): Promise<boolean> {
-  const recovering = targets.some(({view}) => view.hasUnconfirmedSave)
-  const selected = targets.flatMap(({view, ids}) => {
-    const pending = recovering ? (view.hasUnconfirmedSave ? ids : []) : ids.filter(id => changed(view, id))
-    return pending.length ? [{view, ids: pending}] : []
-  })
-  if (!selected.length && !recovering) return false
-  const unknownMessage = `${label}保存结果未知，请重试“保存”核验原提交，不会以新身份重新提交`
-  const unknown = () => targets.some(({view}) => view.hasUnconfirmedSave)
-  let result: Awaited<ReturnType<DataSet['saveChanges']>>
-  try {
-    result = await dataSet.saveChanges({views: selected.map(({view, ids}) => ({tableName: view.tableName, viewId: view.viewId, ids: [...ids]}))})
-  } catch (cause) {
-    if (!unknown()) throw cause
-    throw new Error(`${cause instanceof Error ? cause.message : String(cause)}；${unknownMessage}`)
-  }
-  assertCurrent()
-  if (!result.success) {
-    const message = result.error?.message ?? result.message ?? `${label}保存失败`
-    throw new Error(unknown() ? `${message}；${unknownMessage}` : message)
-  }
-  if (unknown()) throw new Error(unknownMessage)
-  for (const view of new Set(targets.map(target => target.view))) await refreshView(view, assertCurrent)
-  return true
-}

@@ -68,6 +68,12 @@
         "unknown": {
           "type": "boolean"
         },
+        "needsReadback": {
+          "type": "boolean"
+        },
+        "partlySaved": {
+          "type": "boolean"
+        },
         "draftId": {
           "type": "string"
         },
@@ -165,6 +171,15 @@
           "type": "object",
           "title": "Promise<void>"
         },
+        "method.startNextDraft.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.startNextDraft.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        },
         "method.saveDraft.params": {
           "type": "object",
           "properties": {},
@@ -172,7 +187,7 @@
         },
         "method.saveDraft.return": {
           "type": "object",
-          "title": "Promise<void>"
+          "title": "Promise<string>"
         },
         "method.discard.params": {
           "type": "object",
@@ -183,7 +198,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-06T12:49:20.000Z",
+  "generatedAt": "2026-12-07T07:27:59.306Z",
   "models": {
     "DimensionSourceCommitPolicyEditorInput": {
       "name": "DimensionSourceCommitPolicyEditorInput",
@@ -291,6 +306,18 @@
               "writable": false
             },
             {
+              "name": "needsReadback",
+              "jsdoc": "正式回执已确认，原版本或事实字段仍待回读。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "partlySaved",
+              "jsdoc": "按原批次视图和行核对已有分项确认，部分保存不得继续派发。",
+              "readable": true,
+              "writable": false
+            },
+            {
               "name": "draftId",
               "jsdoc": "新版本草稿行 ID；未装载时为 undefined。",
               "readable": true,
@@ -339,7 +366,7 @@
             },
             {
               "name": "selectVersion",
-              "jsdoc": "查看已有版本的事实字段（只读）；事实数须与 field_count 一致。",
+              "jsdoc": "查看已有不可变版本时，按原策略身份读取完整事实集合。",
               "parameters": [
                 {
                   "name": "policyId",
@@ -424,8 +451,8 @@
               }
             },
             {
-              "name": "saveDraft",
-              "jsdoc": "业务核验后以一次 DataSet 保存提交不可变草稿版本（policy + 事实字段）并回读，随后新增下一版本草稿。保存结果未知时重试只核验原提交。",
+              "name": "startNextDraft",
+              "jsdoc": "开始下一版本前重新确认原绑定和版本目录。",
               "parameters": [],
               "type": {
                 "type": "reference",
@@ -434,6 +461,21 @@
                   {
                     "type": "intrinsic",
                     "name": "void"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "saveDraft",
+              "jsdoc": "一次提交原协议行和事实行，确认后由已有版本与事实视图消费。",
+              "parameters": [],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "string"
                   }
                 ]
               }

@@ -56,13 +56,17 @@ export async function readCompleteSourceView(view: DataView, assertRead: () => v
 
 type SourceRowInspection = Readonly<{
   view: DataView; row: DataRow; expected: ExpectedSourceRow; kinds: Readonly<Partial<Record<string, FieldKind>>>
+  compare?: Readonly<Partial<Record<string, (expected: unknown, actual: unknown) => boolean>>>
 }>
 
 /** 只比较本次正式读取允许确认的字段，并要求原行键。 */
-export function assertSourceRow({view, row, expected, kinds}: SourceRowInspection): void {
+export function assertSourceRow({view, row, expected, kinds, compare}: SourceRowInspection): void {
   const key = view.primaryKey
   view.captureReadRow(row, [...new Set([key, ...expected.fields.map(([name]) => name)])])()
   if (row[key] !== expected.id) throw Error('回读记录的正式键与本次提交不一致')
-  const field = expected.fields.find(([name, value]) => !matches(kinds[name], value, row[name]))
+  const field = expected.fields.find(([name, value]) => {
+    const compareField = compare?.[name]
+    return !(compareField ? compareField(value, row[name]) : matches(kinds[name], value, row[name]))
+  })
   if (field) throw Error(`回读字段与本次提交不一致：${field[0]}`)
 }

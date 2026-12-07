@@ -25,6 +25,8 @@ type RecordDetailOptions = Readonly<{
   keyParameter: string
   primaryKey: string
   recordName: string
+  /** 可显式纳入同表的另一命名视图，并沿该视图核对原行。 */
+  alternateSourceKey?: string
   /** 常驻范围参与详情请求及两次原行的核对，不传列表临时筛选。 */
   readScope?: (list: DataView) => RecordDetailScope
   validateDetail?: DetailResultValidator
@@ -62,13 +64,14 @@ export function useScopedRecordDetail(options: RecordDetailOptions) {
     detailError.value = ''
   }
 
-  async function openDetail(row: DataRow): Promise<void> {
+  async function openFrom(row: DataRow, readSourceKey: () => string | undefined): Promise<void> {
     closeDetail(false)
     selectionError.value = ''
     const runtime = ready.value ? session.runtime : undefined
-    const list = runtime?.resolveView(viewKey.value), detail = runtime?.resolveView(detailKey)
+    const sourceKey = readSourceKey()
+    const list = sourceKey ? runtime?.resolveView(sourceKey) : undefined, detail = runtime?.resolveView(detailKey)
     const original = toRaw(row), id = original[primaryKey]
-    if (!runtime || !list?.dataTable || detail?.dataTable !== list.dataTable
+    if (!runtime || !sourceKey || !list?.dataTable || detail?.dataTable !== list.dataTable
       || list.primaryKey !== primaryKey || detail.primaryKey !== primaryKey || typeof id !== 'string' || !id.trim()) {
       selectionError.value = `无法按正式${recordName}键打开详情`
       return
@@ -95,7 +98,7 @@ export function useScopedRecordDetail(options: RecordDetailOptions) {
     const parameters = Object.entries(context)
     const assertCurrent = (): void => {
       if (opening.value !== attempt || !ready.value || !session.isCurrent(runtime)
-        || runtime.resolveView(viewKey.value) !== list || runtime.resolveView(detailKey) !== detail) {
+        || readSourceKey() !== sourceKey || runtime.resolveView(sourceKey) !== list || runtime.resolveView(detailKey) !== detail) {
         throw Error(`原${recordName}详情入口已失效`)
       }
       assertOriginal()
@@ -159,5 +162,9 @@ export function useScopedRecordDetail(options: RecordDetailOptions) {
 
   watch(ready, value => {if (!value) closeDetail(false)})
   onBeforeUnmount(() => closeDetail(false))
-  return {opening, selectionError, detailError, detailLoading, detailReady, openDetail, closeDetail}
+  return {
+    opening, selectionError, detailError, detailLoading, detailReady, closeDetail,
+    openDetail(row: DataRow) {return openFrom(row, () => viewKey.value)},
+    openAlternateDetail(row: DataRow) {return openFrom(row, () => options.alternateSourceKey)},
+  }
 }

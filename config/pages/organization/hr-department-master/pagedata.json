@@ -14,6 +14,16 @@
           "sortExpression": [{"field": "DepCode", "direction": "asc"}, {"field": "DepName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
           "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "DepShortName", "DepCode"]}
         },
+        "directoryTree": {
+          "autoLoad": false,
+          "autoCurrentFirst": false,
+          "autoSelectFirst": false,
+          "pageSize": 100,
+          "scopeFilter": {"field": "Prowid", "operator": "in", "value": {"Type": "GetInputParam", "ParamName": "directoryParentCodes"}},
+          "sortExpression": [{"field": "DepCode", "direction": "asc"}, {"field": "DepName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
+          "queryConfig": {"allPages": true, "cacheType": "none", "fields": ["rowid", "DepID", "Prowid", "DepName", "DepCode"]},
+          "treeConfig": {"idField": "DepID", "parentIdField": "Prowid", "textField": "DepName", "treeMode": "flat", "rootParentValues": ["000000"]}
+        },
         "byId": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "pageSize": 2,
           "scopeFilter": {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "masterRecordId"}},

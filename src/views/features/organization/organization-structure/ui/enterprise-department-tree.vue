@@ -1,7 +1,7 @@
 <!--
 @module app:views/features/organization/organization-structure/ui/enterprise-department-tree
 职责：从正式机构视图按已展开的父级读取层级，并交付原机构身份。
-边界：仅限当前企业目录和本次读取许可，展开不会提交业务变更。
+边界：使用宿主的执行项目、登记场景和本次读取许可，展开只读。
 -->
 <template>
   <RendererSection :bordered="false" :grid-columns="1" :grid-gap="12" :status="status"
@@ -22,7 +22,7 @@
 <script setup lang="ts">
 import {computed, onBeforeUnmount, onMounted, ref} from 'vue'
 import {useRoute} from 'vue-router'
-import {buildDataViewKey, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererSection, RendererTree, useSparkComponent} from '@spark-appworks/spark-component'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {APPLICATION_CATALOG_PROJECT_ID, resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
@@ -30,8 +30,10 @@ import {APPLICATION_CATALOG_PROJECT_ID, resolveExecutionProjectId} from '@/platf
 type DepartmentIdentity = Readonly<{recordId: string; code: string}>
 type ReadBranch = Readonly<{recordId: string; parent: string}>
 
-const props = defineProps<{scenarioId: string}>()
-const emit = defineEmits<{select: [department: DepartmentIdentity]}>()
+const props = withDefaults(defineProps<{scenarioId: string; scopeProjectId?: string}>(), {
+  scopeProjectId: APPLICATION_CATALOG_PROJECT_ID,
+})
+const emit = defineEmits<{select: [department: DepartmentIdentity, originalRow: DataRow]}>()
 const {sparkConsume} = useSparkComponent({type: 'enterprise-department-tree'})
 const runtime = sparkConsume(PAGE_RUNTIME)
 const route = useRoute()
@@ -95,7 +97,7 @@ async function readTree(): Promise<void> {
   if (!active || loading.value) return
   ready.value = false
   error.value = ''
-  if (!view || view.primaryKey !== 'rowid' || runtime?.destroyed || resolveExecutionProjectId(route.path) !== APPLICATION_CATALOG_PROJECT_ID) {
+  if (!view || view.primaryKey !== 'rowid' || runtime?.destroyed || resolveExecutionProjectId(route.path) !== props.scopeProjectId) {
     error.value = '当前企业机构树缺少正式查询'
     return
   }
@@ -121,7 +123,7 @@ function canExpand(value: unknown): boolean {
   return isRecord(value) && hasText(value['DepID']) && !requested.has(value['DepID'])
 }
 
-function originalDepartment(value: unknown): DepartmentIdentity {
+function originalDepartment(value: unknown): DepartmentIdentity & Readonly<{row: DataRow}> {
   if (!view || !ready.value || !isRecord(value)) throw Error('本次机构树已失效')
   const recordId = value['rowid'], code = value['DepID']
   if (!hasText(recordId) || !hasText(code)) throw Error('树节点缺少正式机构身份')
@@ -129,7 +131,7 @@ function originalDepartment(value: unknown): DepartmentIdentity {
   if (!row || row['DepID'] !== code) throw Error('树节点已离开本次查询范围')
   view.captureReadResult()()
   view.captureReadRow(row, fields)()
-  return {recordId, code}
+  return {recordId, code, row}
 }
 
 function expandDepartment(value: unknown): void {
@@ -144,7 +146,10 @@ function expandDepartment(value: unknown): void {
 }
 
 function selectDepartment(value: unknown): void {
-  try {emit('select', originalDepartment(value))} catch (cause) {
+  try {
+    const {recordId, code, row} = originalDepartment(value)
+    emit('select', {recordId, code}, row)
+  } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)
   }
 }

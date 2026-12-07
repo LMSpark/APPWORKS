@@ -57,7 +57,7 @@ beforeEach(() => {
   registerAllRenderers()
   vi.stubGlobal('ResizeObserver', class {observe() {} unobserve() {} disconnect() {}})
   const stubs = {...initialStubs}
-  for (const key of ['el-table', 'el-table-column', 'el-button', 'SparkComponentRenderer', 'spark-component-renderer']) delete stubs[key]
+  for (const key of ['el-table', 'el-table-column', 'el-button', 'el-tree', 'SparkComponentRenderer', 'spark-component-renderer']) delete stubs[key]
   config.global.stubs = stubs
 })
 afterEach(() => {config.global.stubs = initialStubs; vi.unstubAllGlobals(); vi.mocked(loadLowcodeRuntimeScenario).mockReset()})
@@ -215,6 +215,64 @@ async function openRowDetail(wrapper: Awaited<ReturnType<typeof open>>['wrapper'
   if (!button) throw Error(`Missing detail action for ${text}`)
   await button.trigger('click')
 }
+
+function directoryButton(wrapper: Awaited<ReturnType<typeof open>>['wrapper'], label: string) {
+  const button = wrapper.findAll('button').find(item => item.text() === label)
+  if (!button) throw Error(`缺少部门目录操作：${label}`)
+  return button
+}
+
+it('opens an HR department detail from a tree result outside the filtered directory list', async () => {
+  const f = await open()
+  try {
+    const [root, child] = f.http.records[departments.model] ?? []
+    if (!root || !child) throw Error('缺少部门测试记录')
+    root['Prowid'] = '000000'
+    child['Prowid'] = 'D-101'
+    delete f.http.hiddenFieldsById[departments.model]
+    await f.navigate(departments)
+    await vi.waitFor(() => expect(f.wrapper.text()).toContain('经营中心'))
+    await f.wrapper.get('input[placeholder^="搜索"]').setValue('经营中心')
+    await directoryButton(f.wrapper, '查询').trigger('click')
+    await vi.waitFor(() => expect(f.wrapper.text()).not.toContain('研发中心'))
+    const readCount = f.http.reads.length
+    await directoryButton(f.wrapper, '机构树').trigger('click')
+    await vi.waitFor(() => expect(f.wrapper.get('[data-tree-department-label]').text()).toBe('经营中心'))
+    expect(f.http.reads[readCount]?.data).toMatchObject({Table: [{Filter: {Field: 'Prowid', Operator: 'in',
+      ValueFun: {Value: ['000000']}}}]})
+    await directoryButton(f.wrapper, '展开下级').trigger('click')
+    const childNode = () => f.wrapper.findAll('[data-tree-department-label]').find(node => node.text() === '研发中心')
+    await vi.waitFor(() => expect(childNode()).toBeDefined())
+    await childNode()?.trigger('click')
+    await vi.waitFor(() => expect(document.body.textContent).toContain('D-KEY-2'))
+    expect(f.http.reads[readCount + 1]?.data).toMatchObject({Table: [{Filter: {Field: 'Prowid', Operator: 'in',
+      ValueFun: {Value: ['000000', 'D-101']}}}]})
+    expect(f.http.reads[readCount + 2]?.data).toMatchObject({Table: [{Filter: {Field: 'rowid', Operator: 'equal',
+      ValueFun: {Value: 'D-KEY-2'}}}]})
+    expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
+it('keeps an unreadable HR branch out of the tree and releases the view on returning to the list', async () => {
+  const f = await open()
+  try {
+    const [root, child] = f.http.records[departments.model] ?? []
+    if (!root || !child) throw Error('缺少部门测试记录')
+    root['Prowid'] = '000000'
+    child['Prowid'] = 'D-101'
+    await f.navigate(departments)
+    await vi.waitFor(() => expect(f.wrapper.text()).toContain('经营中心'))
+    await directoryButton(f.wrapper, '机构树').trigger('click')
+    await vi.waitFor(() => expect(f.wrapper.get('[data-tree-department-label]').text()).toBe('经营中心'))
+    await directoryButton(f.wrapper, '展开下级').trigger('click')
+    await vi.waitFor(() => expect(f.wrapper.text()).toContain('机构树读取失败'))
+    expect(f.wrapper.findAll('[data-tree-department-label]')).toHaveLength(0)
+    await directoryButton(f.wrapper, '机构列表').trigger('click')
+    expect(f.wrapper.text()).toContain('研发中心')
+    expect(f.dataSets[0]?.getView(departments.model, 'directoryTree')?.rows).toEqual([])
+    expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
 
 it.each([
   {entry: departments, label: '部门代字', field: 'DepShortName', code: 'ALIAS-OPS', name: '经营中心', excluded: '研发中心', key: 'D-KEY-1',

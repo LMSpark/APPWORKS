@@ -7,11 +7,11 @@
     "sourceFile": "src/views/features/organization/organization-structure/ui/enterprise-department-tree.vue",
     "packageName": "app",
     "modulePath": "views/features/organization/organization-structure/ui/enterprise-department-tree",
-    "jsdoc": "@module app:views/features/organization/organization-structure/ui/enterprise-department-tree\n职责：从正式机构视图按已展开的父级读取层级，并交付原机构身份。\n边界：仅限当前企业目录和本次读取许可，展开不会提交业务变更。",
+    "jsdoc": "@module app:views/features/organization/organization-structure/ui/enterprise-department-tree\n职责：从正式机构视图按已展开的父级读取层级，并交付原机构身份。\n边界：使用宿主的执行项目、登记场景和本次读取许可，展开只读。",
     "jsdocSource": "source-file-jsdoc",
     "symbols": []
   },
   "$defs": {},
-  "generatedAt": "2026-12-07T03:02:08.312Z",
+  "generatedAt": "2026-12-07T03:23:34.987Z",
   "models": {}
 }

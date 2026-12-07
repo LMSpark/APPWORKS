@@ -138898,7 +138898,7 @@
       "chainBreak": "RecordDetailOptions.validateDetail 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/shared/runtime/use-scoped-record-detail.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
-      "declarationLine": 16,
+      "declarationLine": 18,
       "sourceFile": "src/views/features/shared/runtime/use-scoped-record-detail.ts",
       "declarationKind": "interface"
     },

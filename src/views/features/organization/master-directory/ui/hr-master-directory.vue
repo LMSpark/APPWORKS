@@ -6,7 +6,10 @@
 <template>
   <RendererSection :title="title" :bordered="false" :grid-columns="1" :grid-gap="12"
     :status="loading ? `正在读取${title}…` : ''" :error="error || selectionError" :retryable="!loading && !ready" @retry="loadCurrentRoute">
-    <RendererTable v-if="ready" :data-view-key="viewKey" :children="fields" :filter="filter" :actions="actions"
+    <RendererButton v-if="ready && treeProjectId" :label="treeOpen ? '机构列表' : '机构树'" @click="toggleTree" />
+    <EnterpriseDepartmentTree v-if="ready && treeOpen && treeProjectId" :key="treeRefresh"
+      :scenario-id="scenarioId" :scope-project-id="treeProjectId" @select="(_, row) => openAlternateDetail(row)" />
+    <RendererTable v-else-if="ready" :data-view-key="viewKey" :children="fields" :filter="filter" :actions="actions"
       :auto-columns="false" :show-data-view-meta="false" :stripe="true" :pagination="{pageSizes: [10, 20, 50, 100]}" />
     <RendererDialog v-if="opening" :model-value="true" :data-view-key="detailKey" :title="`${title}详情`"
       :append-to-body="true" :close-disabled="editorRecordId !== undefined" @update:model-value="closeDisplay">
@@ -35,6 +38,7 @@ import {resolveExecutionProjectId} from '@/platform-adapters/application-access/
 import {getVuePageEntry, matchesLegacyVueTarget} from '@/registries/vue-page-registry'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
+import EnterpriseDepartmentTree from '../../organization-structure/ui/enterprise-department-tree.vue'
 
 type DirectoryField = Readonly<{name: string; label: string}>
 type EditableDirectoryField = DirectoryField & Readonly<{actionLabel: string}>
@@ -50,12 +54,18 @@ const props = defineProps<{
   parentField?: string
   searchLabel: string
   editableField?: EditableDirectoryField
+  /** 仅部门主档登记树视图。 */
+  departmentTree?: boolean
 }>()
 
 const route = useRoute(), entry = getVuePageEntry(props.entryPath)
 if (!entry?.dataSpaceId || !entry.navigationId) throw Error(`${props.title}缺少原导航和数据空间登记`)
+const scenarioId = entry.dataSpaceId
+const treeProjectId = props.departmentTree ? entry.legacyProjectId : undefined
+const treeKey = treeProjectId ? buildDataViewKey(props.modelName, 'directoryTree', scenarioId) : undefined
+const treeOpen = ref(false), treeRefresh = ref(0)
 const host = useFeaturePageRuntime({
-  scenarioId: entry.dataSpaceId, navigationId: entry.navigationId, modelName: props.modelName,
+  scenarioId, navigationId: entry.navigationId, modelName: props.modelName,
   title: props.title, componentType: 'hr-master-directory',
   queryContext() {
     if (matchesLegacyVueTarget({target: `vue:${props.entryPath}`, projectId: resolveExecutionProjectId(route.path),
@@ -66,9 +76,10 @@ const host = useFeaturePageRuntime({
   },
 })
 const {viewKey, ready, loading, error, loadCurrentRoute} = host
-const detailKey = buildDataViewKey(props.modelName, 'byId', entry.dataSpaceId)
-const {opening, selectionError, detailError, detailLoading, detailReady, openDetail, closeDetail} = useScopedRecordDetail({
+const detailKey = buildDataViewKey(props.modelName, 'byId', scenarioId)
+const {opening, selectionError, detailError, detailLoading, detailReady, openDetail, openAlternateDetail, closeDetail} = useScopedRecordDetail({
   host, detailKey, keyParameter: 'masterRecordId', primaryKey: props.primaryKey, recordName: props.title,
+  ...(treeKey ? {alternateSourceKey: treeKey} : {}),
 })
 const editorRecordId = ref<string | number>()
 const editableRecordId = computed(() => {
@@ -79,6 +90,13 @@ const editableRecordId = computed(() => {
   return view.getPkKey(row)
 })
 watch(opening, value => {if (!value) editorRecordId.value = undefined})
+watch(ready, value => {if (!value) treeOpen.value = false})
+
+function toggleTree(): void {
+  if (editorRecordId.value !== undefined) return
+  closeDetail(false)
+  treeOpen.value = !treeOpen.value
+}
 
 function closeDisplay(open: boolean): void {
   if (editorRecordId.value === undefined) closeDetail(open)
@@ -95,6 +113,7 @@ async function finishEdit(saved: boolean): Promise<void> {
   const list = runtime?.resolveView(viewKey.value)
   if (!runtime || !list || !host.session.isCurrent(runtime)) return
   closeDetail(false)
+  if (treeOpen.value) treeRefresh.value++
   try {
     const result = await list.requestRefresh({defer: false})
     if (result.refreshStatus !== 'read') throw result.error ?? Error(result.message ?? '列表读取未完成')

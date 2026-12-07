@@ -164,6 +164,8 @@ export type DataViewQuerySaveCommand = Readonly<{
   changes: readonly DataViewQuerySaveChange[]
   /** 核当前正式页面调用，并在新的写入或核验读取派发前复核。 */
   assertDispatchCurrent?: () => void
+  /** 首次写入的原业务输入及权限证明，仅在新写入准备和实际派发前复核。 */
+  assertNewWriteCurrent?: () => void
 }>
 /** 模型保存回执；真实接受行、逐行更新字段和新上下文用于接纳结果并保留在途新编辑。 */
 export type DataViewQuerySaveReceipt = Readonly<{

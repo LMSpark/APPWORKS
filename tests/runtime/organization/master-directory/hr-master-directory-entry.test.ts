@@ -1,153 +1,9 @@
-import {config, flushPromises, mount} from '@vue/test-utils'
-import ElementPlus from 'element-plus'
-import {defineComponent, h} from 'vue'
-import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
-import {afterEach, beforeEach, expect, it, vi} from 'vitest'
-import {createDynamicRouter, getNavHomePath, setDynamicRouter} from '@spark-appworks/spark-app'
-import {registerAllRenderers, Spark} from '@spark-appworks/spark-component'
-import {DataSpaceRuntimeApi, type DataSet} from '@spark-appworks/spark-data'
-import {ScenarioViewConfig, type ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
-import {assembleLowcodeRuntimeNavigation} from '@/platform-adapters/application-access/lowcode-navigation'
-import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
-import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
-import {resolveSystemScenarioResource} from '@/registries/system-scenario-registry'
-import {buildComponentMap} from '@/registries/vue-page-registry'
+import {flushPromises} from '@vue/test-utils'
+import {expect, it, vi} from 'vitest'
+import {getNavHomePath} from '@spark-appworks/spark-app'
+import {isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import {ApiBackend} from '../../page/api-provider/api-provider.fixture'
-import {buildFormalModels} from '../../page/structured-config/catalog/structured-config-catalog.fixture'
-
-vi.mock('@/platform-adapters/data-space/runtime', () => ({loadLowcodeRuntimeScenario: vi.fn()}))
-
-const projectId = '902A722C766EEBC5ED3DE4CBE3924645'
-const departments = {path: '/depmangement', scenarioId: 'DE97A27F48FE1F590179B5056B8E4673', title: '部门管理',
-  model: 'Base_DepartInfo', modelId: '06b8ecc4-7840-4577-90b4-3e9ebeeb42a7', key: 'rowid',
-  fields: ['rowid', 'DepID', 'DepName', 'Prowid', 'DepLevelCode', 'lingma_sys_is_delete']}
-const people = {path: '/usermangement', scenarioId: '4119F3A7046AA680AF67BBF02094EDE8', title: '人员管理',
-  model: 'Base_UserInfo', modelId: 'c20bb77f-7166-4c20-b3f1-3608700a4874', key: 'ID', fields: ['ID', 'rowid', 'UserName', 'lingma_sys_is_delete']}
-const assignmentModel = 'view_hr_user_dj', assignmentModelId = '6884b915-90be-45df-aed1-d12c1f9b85a0'
-const assignmentModels = buildFormalModels({[assignmentModel]: ['ID', 'user_jobs']}).map(model => ({
-  ...model, id: assignmentModelId, sourceType: '数据库视图', primaryKey: '',
-  fields: model.fields.map(field => ({...field, modelId: assignmentModelId, primaryKey: false})),
-}))
-const departmentRosterModel = 'Base_User_DJ', departmentRosterModelId = '15a3f159-10be-4afa-baeb-10b1a0e2c100'
-const departmentRosterModels = buildFormalModels({[departmentRosterModel]: ['rowid', 'DepID', 'DepName', 'UserID', 'UserName', 'JobName', 'lingma_sys_is_delete']})
-  .map(model => ({...model, id: departmentRosterModelId,
-    fields: model.fields.map(field => ({...field, modelId: departmentRosterModelId, type: field.name === 'lingma_sys_is_delete' ? 'bigint' : 'varchar'})),
-  }))
-const departmentPositionsModel = 'Base_JobInfo', departmentPositionsModelId = 'c66caaea-3d9a-487c-bb79-4ae12acff66c'
-const departmentPositionModels = buildFormalModels({[departmentPositionsModel]: ['ID', 'JobCode', 'JobName', 'DepLevelCode', 'Depid', 'lingma_sys_is_delete']})
-  .map(model => ({...model, id: departmentPositionsModelId, primaryKey: 'ID', fields: model.fields.map(field => ({...field,
-    modelId: departmentPositionsModelId, primaryKey: field.name === 'ID', type: field.name === 'lingma_sys_is_delete' ? 'bigint' : 'varchar',
-  }))}))
-const jobs = {path: '/jobmangement', scenarioId: '8F8C222102EBB180E00BCF3ABCC9CECC', title: '岗位管理',
-  model: 'Base_JobInfo', modelId: 'e9903c3e-a90a-45ec-89ed-433d912d0628', key: 'ID',
-  fields: ['ID', 'JobName', 'JobCode', 'JobType', 'DepName', 'DepLevelCode', 'JobDuty', 'JobQualifications']}
-const dictionaryFields = ['rowid', 'val', 'txt', 'ordIdx']
-const dictionaryModels = buildFormalModels({pt_depRank: dictionaryFields, ISExclusiveJob: dictionaryFields}).map(model => {
-  const id = model.metaName === 'pt_depRank' ? '1e0ed593-bc76-4e04-a2c1-08b85e034032' : '3d419876-6a7a-43d7-8426-812b3ed96d97'
-  return {...model, id, sourceType: '字典', primaryKey: '', fields: model.fields.map(field => ({...field, modelId: id, primaryKey: false}))}
-})
-const entries = [departments, jobs, people]
-const home = {path: '/workbench', scenarioId: 'C483ACB02155BC59BD621C1DEF767E28', title: '工作台'}
-const scenarioFiles = import.meta.glob('../../../../config/pages/organization/*/pagedata.json', {query: '?raw', import: 'default'})
-const initialStubs = {...config.global.stubs}
-
-beforeEach(() => {
-  registerAllRenderers()
-  vi.stubGlobal('ResizeObserver', class {observe() {} unobserve() {} disconnect() {}})
-  const stubs = {...initialStubs}
-  for (const key of ['el-table', 'el-table-column', 'el-button', 'SparkComponentRenderer', 'spark-component-renderer']) delete stubs[key]
-  config.global.stubs = stubs
-})
-afterEach(() => {config.global.stubs = initialStubs; vi.unstubAllGlobals(); vi.mocked(loadLowcodeRuntimeScenario).mockReset()})
-
-function record(entry: typeof home, owner: string, order: number): ProjectBlueprintRecord {
-  return {projectId: owner, nodeId: entry.scenarioId, parentNodeId: 'ROOT', kind: 'page', capability: {name: entry.title},
-    navigation: {title: entry.title, target: `vue:${entry.path}`, order, publishInMenu: true, beginGroup: false, showChildren: false},
-    dataSpace: {scenarioId: entry.scenarioId, models: []}, source: {}}
-}
-
-async function open() {
-  const http = new ApiBackend(), dataSets: DataSet[] = []
-  http.primaryKeys[people.model] = 'ID'
-  http.primaryKeys[jobs.model] = 'ID'
-  http.primaryKeys[assignmentModel] = ''
-  for (const dictionary of dictionaryModels) http.primaryKeys[dictionary.metaName] = ''
-  http.records[departments.model] = [{rowid: 'D-KEY-1', DepID: 'D-101', DepName: '经营中心', Prowid: 'D-PARENT',
-    DepLevelCode: 'D-LVL-A', lingma_sys_is_delete: 0}, {rowid: 'D-KEY-2', DepID: 'D-102', DepName: '研发中心',
-    Prowid: 'D-HIDDEN-PARENT', DepLevelCode: 'D-LVL-B', lingma_sys_is_delete: 0}]
-  http.records[people.model] = [{ID: 'P-KEY-A', rowid: 'U-111', UserName: '无任职人员甲', lingma_sys_is_delete: 0},
-    {ID: 'P-KEY-B', rowid: 'U-222', UserName: '人员乙', lingma_sys_is_delete: 0},
-    {ID: 'P-KEY-C', rowid: 'U-333', UserName: '隐藏姓名', lingma_sys_is_delete: 0},
-    {ID: 'P-KEY-D', rowid: 'U-111', UserName: '同编号另一档案', lingma_sys_is_delete: 0}]
-  http.hiddenFieldsById[people.model] = {'P-KEY-C': ['UserName']}
-  http.records[assignmentModel] = [{ID: 'P-KEY-A', user_jobs: null},
-    {ID: 'P-KEY-D', user_jobs: '主职：交付经理<br />兼职：评审员 <em>记录标记</em>'}]
-  http.records[departmentRosterModel] = [
-    {rowid: 'DJ-A', DepID: 'D-101', DepName: '经营中心', UserName: '林甲', JobName: '项目统筹', lingma_sys_is_delete: 0},
-    {rowid: 'DJ-B', DepID: 'D-101', DepName: '经营中心', UserName: '林甲', JobName: '合同复核', lingma_sys_is_delete: null},
-    {rowid: 'DJ-C', DepID: 'D-101', DepName: '异名机构', UserName: '同号异名人员', JobName: '隔离样本'},
-    {rowid: 'DJ-D', DepID: 'D-102', DepName: '研发中心', UserName: '其他机构人员', JobName: '研发工程师'},
-    {rowid: 'DJ-DELETED', DepID: 'D-101', DepName: '经营中心', UserName: '已删除登记', JobName: '不应返回', lingma_sys_is_delete: 1},
-  ]
-  http.hiddenFieldsById[departments.model] = {'D-KEY-2': ['Prowid']}
-  http.records['pt_depRank'] = [{rowid: 'LEVEL-ROW-A', val: '10', txt: '总部级', ordIdx: 1},
-    {rowid: 'LEVEL-ROW-B', val: '20', txt: '部门级', ordIdx: 2}]
-  http.records['ISExclusiveJob'] = [{rowid: 'TYPE-ROW-A', val: '1', txt: '直属岗位', ordIdx: 1}]
-  http.records[jobs.model] = [
-    {ID: 'JOB-A', JobName: '总部统筹', JobCode: '01', JobType: '1', DepLevelCode: '10', DepName: '总部', JobDuty: '总部业务统筹'},
-    {ID: 'JOB-B', JobName: '部门运营', JobCode: '01', JobType: '1', DepLevelCode: '20', DepName: '运营部', JobDuty: '组织部门运营'},
-    {ID: 'D-JOB-1', JobName: '机构专属岗', JobCode: 'D-CODE', DepLevelCode: 'D-LVL-A', Depid: 'D-101', lingma_sys_is_delete: 0},
-    {ID: 'D-JOB-2', JobName: '空值级别岗', JobCode: 'D-CODE', DepLevelCode: 'D-LVL-A', Depid: null, lingma_sys_is_delete: 0},
-    {ID: 'D-JOB-3', JobName: '空串级别岗', JobCode: 'D-CODE', DepLevelCode: 'D-LVL-A', Depid: '', lingma_sys_is_delete: 0},
-    {ID: 'D-JOB-4', JobName: '同级其他机构岗', DepLevelCode: 'D-LVL-A', Depid: 'D-102', lingma_sys_is_delete: 0},
-    {ID: 'D-JOB-5', JobName: '同机构异级岗位', DepLevelCode: 'D-LVL-B', Depid: 'D-101', lingma_sys_is_delete: 0},
-    {ID: 'D-JOB-6', JobName: '已删除本机构岗', DepLevelCode: 'D-LVL-A', Depid: 'D-101', lingma_sys_is_delete: 1},
-    {ID: 'D-JOB-7', JobName: '删除标志空值岗位', DepLevelCode: 'D-LVL-A', Depid: 'D-101', lingma_sys_is_delete: null},
-    {ID: 'D-JOB-8', JobName: '研发通用岗', DepLevelCode: 'D-LVL-B', Depid: '', lingma_sys_is_delete: 0},
-  ]
-  for (const modelName of [assignmentModel, departmentRosterModel, ...entries.map(entry => entry.model),
-    ...dictionaryModels.map(model => model.metaName)]) http.paginatedTables.add(modelName)
-  const executor = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'hr-fixture', headers: {'X-AppId': projectId}})})
-  vi.mocked(loadLowcodeRuntimeScenario).mockImplementation(async command => {
-    const entry = entries.find(candidate => candidate.scenarioId === command.scenarioId)
-    if (!entry || command.projectId !== projectId) throw Error('Unexpected directory scope')
-    const sourcePath = resolveSystemScenarioResource(entry.scenarioId)?.path
-    const source = sourcePath ? await scenarioFiles[`../../../../${sourcePath}`]?.() : undefined
-    if (typeof source !== 'string') throw Error('Missing original HR scenario')
-    const models = buildFormalModels({[entry.model]: entry.fields}).map(model => ({...model, id: entry.modelId, primaryKey: entry.key,
-      fields: model.fields.map(field => ({...field, modelId: entry.modelId, primaryKey: field.name === entry.key,
-        type: field.name === 'lingma_sys_is_delete' ? 'bigint' : 'varchar'}))}))
-    const extraModels = entry === jobs ? dictionaryModels : entry === people ? assignmentModels : [...departmentRosterModels, ...departmentPositionModels]
-    const result = new LowcodeDataSpaceAssembler(executor, http).assemble({config: new ScenarioViewConfig(entry.scenarioId, source),
-      space: {dataSpaceId: entry.scenarioId, name: entry.title}, models: [...models, ...extraModels], relations: []})
-    dataSets.push(result.dataSet)
-    return result.dataSet
-  })
-  const fallback = defineComponent({render: () => h('p', '无业务入口')})
-  const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: fallback}, {path: '/:pathMatch(.*)*', component: fallback}]})
-  let grantScenario = people.scenarioId, grantJobScenario = jobs.scenarioId, owner = projectId, departmentGranted = true
-  const dynamic = createDynamicRouter({router, pageComponent: fallback, componentMap: await buildComponentMap(),
-    isAuthenticated: () => true, applicationPathPrefix: '/apps/:projectId',
-    readNavigationScope: () => ({projectId: owner, scopeKey: owner}),
-    loadNavigation: async () => assembleLowcodeRuntimeNavigation({projectId: owner, navigationRootId: 'ROOT', applicationName: '人力资源',
-      records: [home, ...entries].map((entry, order) => record(entry, owner, order)),
-      authorization: {contexts: [], items: [home, ...entries].filter(entry => departmentGranted || entry !== departments).map(entry => ({id: entry.scenarioId,
-        formKey: entry === people ? grantScenario : entry === jobs ? grantJobScenario : entry.scenarioId,
-        target: `vue:${entry.path}`, targetKind: 'vue', children: []}))}})})
-  setDynamicRouter(dynamic)
-  await dynamic.registerRoutes()
-  await router.push('/')
-  const wrapper = mount(RouterView, {attachTo: document.body, global: {plugins: [router, ElementPlus, Spark.createPlugin()]}})
-  const navigate = async (entry: typeof home, targetOwner = projectId) => {
-    if (owner !== targetOwner) {owner = targetOwner; await dynamic.refreshRoutes()}
-    await router.push(`/apps/${owner}${entry.path}`)
-    await flushPromises()
-  }
-  const changePersonScope = async (scenario: string) => {grantScenario = scenario; await dynamic.refreshRoutes()}
-  const changeJobScope = async (scenario: string) => {grantJobScenario = scenario; await dynamic.refreshRoutes()}
-  const setDepartmentGrant = async (granted: boolean) => {departmentGranted = granted; await dynamic.refreshRoutes()}
-  return {wrapper, http, dataSets, navigate, changePersonScope, changeJobScope, setDepartmentGrant, router}
-}
+import {projectId, departments, people, assignmentModel, departmentRosterModel, departmentPositionsModel, jobs, open, openRowDetail, openDepartmentPositions, openApplicablePosition, departmentDialog, positionDialog, openPositionForAppointments, setEditorInput} from './hr-master-directory.fixture'
 
 it('opens the two original directory entries and searches one personnel master record per physical key', async () => {
   const f = await open()
@@ -164,7 +20,7 @@ it('opens the two original directory entries and searches one personnel master r
     expect(f.dataSets[1]?.getView('Base_UserInfo')?.primaryKey).toBe('ID')
     expect(f.http.reads.map(read => read.table)).toEqual(['Base_DepartInfo', 'Base_UserInfo'])
     expect(f.http.reads.at(-1)?.data).toMatchObject({PageParam: {index: 1, size: 20}})
-    await f.wrapper.get('input[placeholder="搜索人员姓名或编号"]').setValue('U-111')
+    await f.wrapper.get('input[placeholder^="搜索"]').setValue('U-111')
     await f.wrapper.findAll('button').find(button => button.text().trim() === '查询')?.trigger('click')
     await vi.waitFor(() => expect(f.wrapper.text()).not.toContain('人员乙'))
     expect(f.wrapper.text()).toContain('无任职人员甲')
@@ -206,90 +62,6 @@ it('opens the original workbench as the project home and only links currently au
   } finally {f.wrapper.unmount()}
 })
 
-async function openRowDetail(wrapper: Awaited<ReturnType<typeof open>>['wrapper'], text: string): Promise<void> {
-  await vi.waitFor(() => expect(wrapper.text()).toContain(text))
-  const row = wrapper.findAll('tr').find(candidate => candidate.text().includes(text))
-  if (!row) throw Error(`Missing directory row ${text}`)
-  const button = row.findAll('button').find(candidate => candidate.text() === '查看详情')
-  if (!button) throw Error(`Missing detail action for ${text}`)
-  await button.trigger('click')
-}
-
-async function selectJobLevel(wrapper: Awaited<ReturnType<typeof open>>['wrapper'], name: string): Promise<void> {
-  await vi.waitFor(() => expect(wrapper.text()).toContain(name))
-  const tab = wrapper.findAll('[role="tab"]').find(candidate => candidate.text() === name)
-  if (!tab) throw Error(`Missing job level tab ${name}`)
-  await tab.trigger('click')
-}
-
-it('opens the original job entry with its own dictionaries and reads only the selected level', async () => {
-  const f = await open()
-  try {
-    await f.navigate(jobs)
-    await vi.waitFor(() => expect(f.wrapper.text()).toContain('请选择机构级别查看岗位'))
-    expect(f.http.reads.map(read => read.table).sort()).toEqual(['ISExclusiveJob', 'pt_depRank'])
-    const levels = f.dataSets[0]?.getView('pt_depRank')
-    if (!levels) throw Error('Missing formal level view')
-    await vi.waitFor(() => expect(levels.rows.map(row => [row['txt'], levels.fieldAccess(row, 'val').read])).toEqual([
-      ['总部级', 'visible'], ['部门级', 'visible'],
-    ]))
-    await selectJobLevel(f.wrapper, '部门级')
-    await vi.waitFor(() => expect(f.wrapper.text()).toContain('部门运营'))
-    expect(f.wrapper.text()).not.toContain('总部统筹')
-    expect(f.wrapper.text()).toContain('直属岗位')
-    expect(f.http.reads.at(-1)?.data).toMatchObject({Table: [{Filter: {
-      Field: 'DepLevelCode', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: '20'},
-    }}]})
-    await openRowDetail(f.wrapper, '部门运营')
-    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain('组织部门运营'))
-    expect(f.http.reads.at(-1)?.data).toMatchObject({Table: [{Filter: {
-      Field: 'ID', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'JOB-B'},
-    }}]})
-    expect(f.http.reads.some(read => read.table === 'Base_DepartInfo')).toBe(false)
-    expect(f.http.saves).toHaveLength(0)
-    await f.changeJobScope(departments.scenarioId)
-    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
-    expect(f.dataSets[0]?.destroyed).toBe(true)
-  } finally {f.wrapper.unmount()}
-})
-
-it('keeps the latest job level after an earlier level query returns late', async () => {
-  const f = await open()
-  let release: (() => void) | undefined
-  const pending = new Promise<void>(resolve => {release = resolve})
-  try {
-    await f.navigate(jobs)
-    f.http.beforeDefinitionRead = async model => {
-      if (model === jobs.model && f.http.reads.filter(read => read.table === jobs.model).length === 1) await pending
-    }
-    await selectJobLevel(f.wrapper, '总部级')
-    await vi.waitFor(() => expect(f.http.reads.filter(read => read.table === jobs.model)).toHaveLength(1))
-    await selectJobLevel(f.wrapper, '部门级')
-    await vi.waitFor(() => expect(f.wrapper.text()).toContain('部门运营'))
-    release?.()
-    await flushPromises()
-    expect(f.wrapper.text()).toContain('部门运营')
-    expect(f.wrapper.text()).not.toContain('总部统筹')
-  } finally {release?.(); f.wrapper.unmount()}
-})
-
-it('allows level-based jobs and retry when the job type dictionary fails independently', async () => {
-  const f = await open()
-  try {
-    f.http.beforeDefinitionRead = async model => {if (model === 'ISExclusiveJob') throw Error('测试字典暂不可用')}
-    await f.navigate(jobs)
-    await vi.waitFor(() => expect(f.wrapper.text()).toContain('岗位类型读取失败'))
-    await selectJobLevel(f.wrapper, '总部级')
-    await vi.waitFor(() => expect(f.wrapper.text()).toContain('总部统筹'))
-    delete f.http.beforeDefinitionRead
-    await f.wrapper.findAll('button').find(button => button.text() === '重试岗位类型')?.trigger('click')
-    await vi.waitFor(() => expect(f.wrapper.text()).toContain('直属岗位'))
-    await vi.waitFor(() => expect(f.wrapper.text()).not.toContain('岗位类型读取失败'))
-    expect(f.http.reads.filter(read => read.table === 'ISExclusiveJob')).toHaveLength(2)
-    expect(f.http.reads.filter(read => read.table === jobs.model)).toHaveLength(1)
-  } finally {f.wrapper.unmount()}
-})
-
 it('reads the original department row and exposes its recorded parent only when readable', async () => {
   const f = await open()
   try {
@@ -310,14 +82,404 @@ it('reads the original department row and exposes its recorded parent only when 
   } finally {f.wrapper.unmount()}
 })
 
-const departmentDialog = () => document.querySelector('[role="dialog"]')
-
-function openDepartmentPositions(): void {
-  const button = Array.from(departmentDialog()?.querySelectorAll('button') ?? [])
-    .find(candidate => candidate.textContent?.trim() === '查看适用岗位')
-  if (!button) throw Error('Missing department positions action')
-  button.click()
+function openDirectReports(): void {
+  const action = Array.from(departmentDialog()?.querySelectorAll('button') ?? [])
+    .find(button => button.textContent?.trim() === '查看直接下级')
+  if (!action) throw Error('Missing direct reports action')
+  action.click()
 }
+
+function directReportsReads(http: ApiBackend) {
+  return http.reads.filter(read => read.table === departments.model && JSON.stringify(read.data).includes('"Field":"Prowid"'))
+}
+
+it('reads and pages direct reports by the original department number alongside its appointments', async () => {
+  const f = await open()
+  try {
+    for (let index = 1; index <= 21; index++) {
+      f.http.records[departments.model]?.push({rowid: `D-REPORT-${index}`, DepID: `D-R-${index}`, DepName: `直接下级 ${index}`,
+        Prowid: 'D-101', DepCode: 100 + index})
+    }
+    f.http.records[departments.model]?.push({rowid: 'D-GRANDCHILD', DepID: 'D-G', DepName: '孙级机构', Prowid: 'D-R-1', DepCode: 200})
+    await f.navigate(departments)
+    await openRowDetail(f.wrapper, '经营中心')
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-KEY-1'))
+    expect(directReportsReads(f.http)).toHaveLength(0)
+    openDirectReports()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('直接下级 20'))
+    expect(departmentDialog()?.textContent).not.toMatch(/直接下级 21|孙级机构/u)
+    expect(directReportsReads(f.http)[0]?.data).toMatchObject({
+      Table: [{Name: departments.model, Filter: {Field: 'Prowid', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'D-101'}}}],
+      PageParam: {index: 1, size: 20},
+    })
+    openDepartmentRoster()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('合同复核'))
+    departmentDialog()?.querySelector<HTMLButtonElement>('button.btn-next:not([disabled])')?.click()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('直接下级 21'))
+    expect(departmentDialog()?.textContent).toContain('合同复核')
+    expect(directReportsReads(f.http)[1]?.data).toMatchObject({PageParam: {index: 2, size: 20}})
+    expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
+it.each(['hidden', 'duplicate', 'root'] as const)('does not read children of an unconfirmed parent (%s)', async fault => {
+  const f = await open()
+  try {
+    if (fault === 'hidden') f.http.hiddenFieldsById[departments.model]!['D-KEY-1'] = ['DepID']
+    if (fault === 'duplicate') f.http.records[departments.model]?.push({rowid: 'OTHER-D-101', DepID: 'D-101', DepName: '同编号机构'})
+    if (fault === 'root') Object.assign(f.http.records[departments.model]?.[0] ?? {}, {DepID: '000000'})
+    await f.navigate(departments)
+    await openRowDetail(f.wrapper, '经营中心')
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-KEY-1'))
+    if (fault === 'duplicate') openDirectReports()
+    const expected = fault === 'duplicate' ? '无法确认直接下级对象' : fault === 'hidden' ? '机构编号不可读取' : '机构编号是根占位值'
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(expected))
+    expect(departmentDialog()?.textContent).toContain('直接下级')
+    expect(directReportsReads(f.http)).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
+it('retries a direct report page after its parent field becomes readable', async () => {
+  const f = await open()
+  try {
+    f.http.records[departments.model]?.push({rowid: 'D-CHILD', DepID: 'D-101-A', DepName: '隔离直辖机构', Prowid: 'D-101', DepCode: 30})
+    f.http.hiddenFieldsById[departments.model]!['D-CHILD'] = ['Prowid']
+    await f.navigate(departments)
+    await openRowDetail(f.wrapper, '经营中心')
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-KEY-1'))
+    openDirectReports()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('下级结果含有无法核对的上级编号或机构键'))
+    expect(departmentDialog()?.textContent).not.toContain('隔离直辖机构')
+    delete f.http.hiddenFieldsById[departments.model]?.['D-CHILD']
+    openDirectReports()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('隔离直辖机构'))
+    expect(directReportsReads(f.http)).toHaveLength(2)
+  } finally {f.wrapper.unmount()}
+})
+
+it('discards a late direct report response when another department detail has opened', async () => {
+  const f = await open()
+  let release: () => void = () => undefined
+  try {
+    f.http.records[departments.model]?.push(
+      {rowid: 'D-CHILD-A', DepID: 'D-A', DepName: '经营组下级', Prowid: 'D-101', DepCode: 30},
+      {rowid: 'D-CHILD-B', DepID: 'D-B', DepName: '研发组下级', Prowid: 'D-102', DepCode: 40},
+    )
+    const pending = new Promise<void>(resolve => {release = resolve})
+    f.http.beforeDefinitionRead = async model => {
+      if (model !== departments.model) return
+      const reports = directReportsReads(f.http)
+      if (reports.length === 1 && f.http.reads.at(-1) === reports[0]) await pending
+    }
+    await f.navigate(departments)
+    await openRowDetail(f.wrapper, '经营中心')
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-KEY-1'))
+    openDirectReports()
+    await vi.waitFor(() => expect(directReportsReads(f.http)).toHaveLength(1))
+    await openRowDetail(f.wrapper, '研发中心')
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-KEY-2'))
+    openDirectReports()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('研发组下级'))
+    release()
+    await flushPromises()
+    expect(departmentDialog()?.textContent).not.toContain('经营组下级')
+    expect(directReportsReads(f.http)).toHaveLength(2)
+  } finally {release(); f.wrapper.unmount()}
+})
+
+it.each([
+  {name: '机构专属岗', id: 'D-JOB-1', description: '专属岗位职责样本', qualification: '专属岗位要求样本'},
+  {name: '空值级别岗', id: 'D-JOB-2', description: '通用岗位职责样本', qualification: '通用岗位要求样本'},
+])('opens applicable position $id with the exact key and original department scope', async ({name, id, description, qualification}) => {
+  const f = await open()
+  try {
+    await f.navigate(departments)
+    await openRowDetail(f.wrapper, '经营中心')
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-KEY-1'))
+    openDepartmentPositions()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(name))
+    openApplicablePosition(name)
+    await vi.waitFor(() => expect(positionDialog()?.textContent).toContain(description))
+    expect(positionDialog()?.textContent).toContain(qualification)
+    expect(f.http.reads.at(-1)?.data).toMatchObject({
+      Table: [{Name: departmentPositionsModel, Filter: {Type: 'and', Filters: expect.arrayContaining([
+        expect.objectContaining({Field: 'ID', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: id}}),
+        expect.objectContaining({Field: 'DepLevelCode', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'D-LVL-A'}}),
+        expect.objectContaining({Type: 'or', Filters: expect.arrayContaining([
+          expect.objectContaining({Field: 'Depid', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'D-101'}}),
+        ])}),
+        expect.objectContaining({Field: 'lingma_sys_is_delete'}),
+      ])}}],
+      PageParam: {index: 1, size: 2},
+    })
+    expect(f.http.reads.filter(read => read.table === departmentRosterModel)).toHaveLength(0)
+    expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
+it('does not accept an applicable position detail when the returned department field is unreadable', async () => {
+  const f = await open()
+  try {
+    await f.navigate(departments)
+    await openRowDetail(f.wrapper, '经营中心')
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-KEY-1'))
+    openDepartmentPositions()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('机构专属岗'))
+    f.http.hiddenFieldsById[departmentPositionsModel] = {'D-JOB-1': ['Depid']}
+    openApplicablePosition('机构专属岗')
+    await vi.waitFor(() => expect(positionDialog()?.querySelector('[role="alert"]')).toBeTruthy())
+    expect(positionDialog()?.textContent).toContain('适用范围')
+    expect(positionDialog()?.textContent).not.toContain('专属岗位职责样本')
+    expect(departmentDialog()?.textContent).toContain('经营中心')
+    expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
+it('drops a pending applicable position detail when the original department changes', async () => {
+  const f = await open()
+  let release: () => void = () => undefined
+  try {
+    await f.navigate(departments)
+    await openRowDetail(f.wrapper, '经营中心')
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-KEY-1'))
+    openDepartmentPositions()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('机构专属岗'))
+    const pending = new Promise<void>(resolve => {release = resolve})
+    f.http.beforeDefinitionRead = async model => {if (model === departmentPositionsModel) await pending}
+    openApplicablePosition('机构专属岗')
+    await vi.waitFor(() => expect(f.http.reads.filter(read => read.table === departmentPositionsModel)).toHaveLength(2))
+    await openRowDetail(f.wrapper, '研发中心')
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-KEY-2'))
+    release()
+    await flushPromises()
+    expect(positionDialog()).toBeUndefined()
+    expect(departmentDialog()?.textContent).not.toContain('专属岗位职责样本')
+  } finally {release(); f.wrapper.unmount()}
+})
+
+function seedPositionAppointments(http: ApiBackend): void {
+  http.records[departmentRosterModel] = [
+    {rowid: 'RA-1', DepID: 'D-101', DepName: '经营中心', JobID: 'P-REF-A', JobName: '登记专属岗', UserName: '岗位甲人员',
+      JobRespon: '原样本职责', Memo: '原样本备注', lingma_sys_is_delete: 0},
+    {rowid: 'RA-2', DepID: 'D-101', DepName: '经营中心', JobID: 'P-REF-A', JobName: '登记专属岗', UserName: '同人另一笔任职',
+      lingma_sys_is_delete: null},
+    {rowid: 'RA-3', DepID: 'D-101', DepName: '经营中心', JobID: 'P-REF-B', JobName: '登记通用岗', UserName: '岗位乙人员',
+      lingma_sys_is_delete: 0},
+    {rowid: 'RA-4', DepID: 'D-101', DepName: '经营中心', JobID: 'D-JOB-1', JobName: '详情主键冲突', UserName: '同名错误任职',
+      lingma_sys_is_delete: 0},
+    {rowid: 'RA-5', DepID: 'D-102', DepName: '研发中心', JobID: 'P-REF-A', JobName: '其他部门岗位', UserName: '其他部门任职',
+      lingma_sys_is_delete: 0},
+    {rowid: 'RA-6', DepID: 'D-101', DepName: '经营中心', JobID: 'P-REF-A', JobName: '登记专属岗', UserName: '已删除岗位任职',
+      lingma_sys_is_delete: 1},
+  ]
+}
+
+function positionButton(label: string): HTMLButtonElement {
+  const button = Array.from(positionDialog()?.querySelectorAll('button') ?? []).find(item => item.textContent?.trim() === label)
+  if (!button) throw Error(`缺少岗位详情操作：${label}`)
+  return button
+}
+
+it('reads position appointments by the physical job reference and leaves the department register independent', async () => {
+  const f = await open()
+  try {
+    seedPositionAppointments(f.http)
+    await openPositionForAppointments(f, '机构专属岗', '专属岗位职责样本')
+    expect(f.http.reads.filter(read => read.table === departmentRosterModel)).toHaveLength(0)
+    positionButton('查看岗位任职').click()
+    await vi.waitFor(() => expect(positionDialog()?.textContent).toContain('岗位甲人员'))
+    expect(positionDialog()?.textContent).toContain('同人另一笔任职')
+    expect(positionDialog()?.textContent).not.toMatch(/岗位乙人员|同名错误任职|其他部门任职|已删除岗位任职/u)
+    expect(f.http.reads.at(-1)?.data).toMatchObject({Table: [{Name: departmentRosterModel, Filter: {Type: 'and',
+      Filters: expect.arrayContaining([
+        expect.objectContaining({Field: 'JobID', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'P-REF-A'}}),
+        expect.objectContaining({Field: 'DepID', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'D-101'}}),
+        expect.objectContaining({Field: 'DepName', Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: '经营中心'}}),
+      ])}}], PageParam: {index: 1, size: 20}})
+    positionButton('关闭').click()
+    await vi.waitFor(() => expect(positionDialog()).toBeUndefined())
+    openDepartmentRoster()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('岗位乙人员'))
+    expect(JSON.stringify(f.http.reads.at(-1)?.data)).not.toContain('JobID')
+    expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
+function appointmentDialog(): HTMLElement | undefined {
+  return Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).find(dialog => dialog.getAttribute('aria-label') === '任职详情'
+    || dialog.querySelector('.el-dialog__title')?.textContent === '任职详情')
+}
+
+async function selectAppointment(): Promise<void> {
+  await vi.waitFor(() => {
+    const row = Array.from(positionDialog()?.querySelectorAll('tr') ?? []).find(item => item.textContent?.includes('岗位甲人员'))
+    const button = Array.from(row?.querySelectorAll('button') ?? []).find(item => item.textContent?.trim() === '查看任职详情')
+    if (!button) throw Error('缺少原任职详情入口')
+    button.click()
+  })
+}
+
+async function appointmentButton(label: string): Promise<HTMLButtonElement> {
+  return vi.waitFor(() => {
+    const button = Array.from(appointmentDialog()?.querySelectorAll('button') ?? []).find(item => item.textContent?.trim() === label)
+    if (!button || button.disabled) throw Error(`缺少任职操作：${label}`)
+    return button
+  })
+}
+
+it.each(['confirmed', 'lost', 'readback-mismatch', 'readonly', 'wrong-scope', 'rejected'] as const)(
+  'maintains the exact position appointment (%s)', async outcome => {
+    const f = await open()
+    try {
+      seedPositionAppointments(f.http)
+      if (outcome === 'readonly') f.http.readonlyFields[departmentRosterModel] = ['JobRespon', 'Memo']
+      await openPositionForAppointments(f, '机构专属岗', '专属岗位职责样本')
+      positionButton('查看岗位任职').click()
+      await vi.waitFor(() => expect(positionDialog()?.textContent).toContain('岗位甲人员'))
+      if (outcome === 'wrong-scope') f.http.hiddenFieldsById[departmentRosterModel] = {'RA-1': ['JobID']}
+      await selectAppointment()
+      const exact = [
+        {field: 'rowid', value: 'RA-1'}, {field: 'DepID', value: 'D-101'},
+        {field: 'DepName', value: '经营中心'}, {field: 'JobID', value: 'P-REF-A'},
+      ].map(({field, value}) => expect.objectContaining({Field: field, Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: value}}))
+      const assertDetailRead = () => expect(f.http.reads.at(-1)?.data).toMatchObject({
+        Table: [{Name: departmentRosterModel, Filter: {Type: 'and', Filters: expect.arrayContaining(exact)}}], PageParam: {index: 1, size: 2},
+      })
+      if (outcome === 'wrong-scope') {
+        await vi.waitFor(() => expect(appointmentDialog()?.textContent).toContain('原正式字段不可读：JobID'))
+        assertDetailRead()
+        expect(f.http.saves).toEqual([])
+        return
+      }
+      const duty = await vi.waitFor(() => {
+        const field = appointmentDialog()?.querySelector<HTMLTextAreaElement>('textarea[placeholder="填写任职职责"]')
+        if (!field) throw Error('缺少原任职职责字段')
+        return field
+      })
+      expect(duty.value).toBe('原样本职责')
+      assertDetailRead()
+      if (outcome === 'readonly') {
+        expect(duty.disabled).toBe(true)
+        expect(appointmentDialog()?.textContent).not.toContain('保存任职')
+        expect(f.http.saves).toEqual([])
+        return
+      }
+      await setEditorInput(duty, '复验任职职责')
+      if (outcome === 'lost') f.http.failAfterWrite = true
+      if (outcome === 'rejected') f.http.rejectNextSave = true
+      const original = f.http.records[departmentRosterModel]?.find(record => record['rowid'] === 'RA-1')
+      if (!original) throw Error('缺少样本原行')
+      if (outcome === 'readback-mismatch') f.http.beforeDefinitionRead = async model => {
+        if (model === departmentRosterModel && f.http.saves.length === 1) original['JobRespon'] = '回读暂不一致'
+      }
+      const save = await appointmentButton('保存任职')
+      save.click()
+      if (outcome === 'rejected') {
+        await vi.waitFor(() => expect(appointmentDialog()?.textContent).toContain('Rejected before write'))
+        expect(f.http.saves).toEqual([])
+        const discard = await appointmentButton('放弃未生效的修改')
+        discard.click()
+        await vi.waitFor(() => expect(appointmentDialog()).toBeUndefined())
+        await selectAppointment()
+        const reopened = await vi.waitFor(() => {
+          const field = appointmentDialog()?.querySelector<HTMLTextAreaElement>('textarea[placeholder="填写任职职责"]')
+          if (!field) throw Error('缺少重新打开的任职职责字段')
+          return field
+        })
+        expect(reopened.value).toBe('原样本职责')
+        await setEditorInput(reopened, '复验任职职责')
+        const retry = await appointmentButton('保存任职')
+        retry.click()
+      }
+      await vi.waitFor(() => expect(f.http.saves).toEqual([
+        {table: departmentRosterModel, added: [], changed: [{rowid: 'RA-1', JobRespon: '复验任职职责'}], deleted: []},
+      ]))
+      if (outcome === 'lost') {
+        const verifyOriginal = await appointmentButton('核验原保存结果')
+        verifyOriginal.click()
+        await vi.waitFor(() => expect(appointmentDialog()?.textContent).toContain('仍缺少原请求终态'))
+        expect(f.http.saves).toHaveLength(1)
+        expect(f.http.reads.at(-1)?.data).toMatchObject({
+          Table: [{Name: departmentRosterModel,
+            Filter: {Field: 'rowid', Operator: 'in', ValueFun: {Type: 'GetConstValue', Value: ['RA-1']}}}],
+          PageParam: {index: 1, size: 1},
+        })
+        return
+      }
+      if (outcome === 'readback-mismatch') {
+        await vi.waitFor(() => expect(appointmentDialog()?.textContent).toContain('任职已保存，原记录回读未完成'))
+        delete f.http.beforeDefinitionRead
+        original['JobRespon'] = '复验任职职责'
+        const readOnly = await appointmentButton('核对原任职')
+        readOnly.click()
+      }
+      await vi.waitFor(() => expect(appointmentDialog()?.textContent).toContain('已保存并核对原任职'))
+      assertDetailRead()
+      const close = await appointmentButton('关闭')
+      close.click()
+      await vi.waitFor(() => expect(appointmentDialog()).toBeUndefined())
+      await selectAppointment()
+      await vi.waitFor(() => expect(appointmentDialog()?.querySelector<HTMLTextAreaElement>('textarea[placeholder="填写任职职责"]')?.value)
+        .toBe('复验任职职责'))
+      expect(f.http.saves).toHaveLength(1)
+    } finally {f.wrapper.unmount()}
+  },
+)
+
+it('does not request position appointments when the original physical job reference is unreadable', async () => {
+  const f = await open()
+  try {
+    seedPositionAppointments(f.http)
+    f.http.hiddenFieldsById[departmentPositionsModel] = {'D-JOB-1': ['rowid']}
+    await openPositionForAppointments(f, '机构专属岗', '专属岗位职责样本')
+    expect(positionDialog()?.textContent).toContain('岗位引用键不可读取')
+    expect(positionDialog()?.textContent).not.toContain('查看岗位任职')
+    expect(f.http.reads.filter(read => read.table === departmentRosterModel)).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
+it('rejects and retries a position appointment page with an unreadable job condition', async () => {
+  const f = await open()
+  try {
+    seedPositionAppointments(f.http)
+    await openPositionForAppointments(f, '机构专属岗', '专属岗位职责样本')
+    f.http.hiddenFieldsById[departmentRosterModel] = {'RA-1': ['JobID']}
+    positionButton('查看岗位任职').click()
+    await vi.waitFor(() => expect(positionDialog()?.textContent).toContain('任职结果含有无法核对的岗位或机构登记'))
+    expect(positionDialog()?.textContent).not.toContain('岗位甲人员')
+    expect(positionDialog()?.textContent).toContain('专属岗位职责样本')
+    const attempted = f.http.reads.at(-1)?.data
+    delete f.http.hiddenFieldsById[departmentRosterModel]
+    positionButton('查看岗位任职').click()
+    await vi.waitFor(() => expect(positionDialog()?.textContent).toContain('岗位甲人员'))
+    expect(f.http.reads.at(-1)?.data).toEqual(attempted)
+  } finally {f.wrapper.unmount()}
+})
+
+it('drops a late position appointment page after opening a different applicable position', async () => {
+  const f = await open()
+  let release = () => {}
+  try {
+    seedPositionAppointments(f.http)
+    await openPositionForAppointments(f, '机构专属岗', '专属岗位职责样本')
+    const pending = new Promise<void>(resolve => {release = resolve})
+    f.http.beforeDefinitionRead = async model => {if (model === departmentRosterModel) await pending}
+    positionButton('查看岗位任职').click()
+    await vi.waitFor(() => expect(f.http.reads.filter(read => read.table === departmentRosterModel)).toHaveLength(1))
+    positionButton('关闭').click()
+    await vi.waitFor(() => expect(positionDialog()).toBeUndefined())
+    delete f.http.beforeDefinitionRead
+    openApplicablePosition('空值级别岗')
+    await vi.waitFor(() => expect(positionDialog()?.textContent).toContain('通用岗位职责样本'))
+    positionButton('查看岗位任职').click()
+    await vi.waitFor(() => expect(positionDialog()?.textContent).toContain('岗位乙人员'))
+    release()
+    await flushPromises()
+    expect(positionDialog()?.textContent).not.toContain('岗位甲人员')
+    expect(f.http.reads.filter(read => read.table === departmentRosterModel)).toHaveLength(2)
+    expect(f.http.saves).toHaveLength(0)
+  } finally {release(); f.wrapper.unmount()}
+})
 
 it('lists exact-level dedicated and general positions without loading appointment records', async () => {
   const f = await open()
@@ -446,6 +608,76 @@ it('reads department appointment records by the visible original number and name
   } finally {f.wrapper.unmount()}
 })
 
+async function openRosterAppointment(f: Awaited<ReturnType<typeof open>>, entry: 'department' | 'personnel'): Promise<void> {
+  const fromDepartment = entry === 'department'
+  await f.navigate(fromDepartment ? departments : people)
+  await openRowDetail(f.wrapper, fromDepartment ? '经营中心' : '人员乙')
+  await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('查看任职登记'))
+  openDepartmentRoster()
+  await vi.waitFor(() => {
+    const row = Array.from(departmentDialog()?.querySelectorAll('tr') ?? []).find(item => item.textContent?.includes('跨入口验收岗'))
+    const action = Array.from(row?.querySelectorAll('button') ?? []).find(item => item.textContent?.trim() === '查看任职详情')
+    if (!action) throw Error('当前任职登记缺少详情入口')
+    action.click()
+  })
+}
+
+function seedSharedRosterAppointment(http: ApiBackend): void {
+  http.records[departmentRosterModel]?.push({rowid: 'ROSTER-ORIGINAL', UserID: 'U-222', UserName: '人员乙',
+    DepID: 'D-101', DepName: '经营中心', JobName: '跨入口验收岗', JobID: 'JOB-X',
+    JobRespon: '原样例职责', Memo: '原样例备注', lingma_sys_is_delete: 0})
+}
+
+it.each(['department', 'personnel'] as const)('opens, maintains and independently reopens the same roster appointment from %s', async entry => {
+  const f = await open()
+  try {
+    seedSharedRosterAppointment(f.http)
+    await openRosterAppointment(f, entry)
+    const duty = await vi.waitFor(() => {
+      const field = appointmentDialog()?.querySelector<HTMLTextAreaElement>('textarea[placeholder="填写任职职责"]')
+      if (!field) throw Error('缺少可以维护的原任职职责')
+      expect(field.value).toBe('原样例职责')
+      return field
+    })
+    const query = f.http.reads.filter(read => read.table === departmentRosterModel).at(-1)?.data
+    expect(query).toMatchObject({PageParam: {index: 1, size: 2}})
+    const wire = JSON.stringify(query)
+    expect(wire).toContain('ROSTER-ORIGINAL')
+    if (entry === 'department') {
+      expect(wire).toContain('D-101')
+      expect(wire).toContain('经营中心')
+    } else {
+      expect(wire).toContain('U-222')
+      expect(wire).not.toContain('P-KEY-B')
+    }
+    await setEditorInput(duty, '跨入口更新的职责')
+    ;(await appointmentButton('保存任职')).click()
+    await vi.waitFor(() => expect(appointmentDialog()?.textContent).toContain('已保存并核对原任职'))
+    expect(f.http.saves).toEqual([{table: departmentRosterModel, added: [],
+      changed: [{rowid: 'ROSTER-ORIGINAL', JobRespon: '跨入口更新的职责'}], deleted: []}])
+    ;(await appointmentButton('关闭')).click()
+    await vi.waitFor(() => expect(appointmentDialog()).toBeUndefined())
+    await openRosterAppointment(f, entry === 'department' ? 'personnel' : 'department')
+    await vi.waitFor(() => expect(appointmentDialog()?.querySelector<HTMLTextAreaElement>('textarea[placeholder="填写任职职责"]')?.value)
+      .toBe('跨入口更新的职责'))
+    expect(f.http.saves).toHaveLength(1)
+  } finally {f.wrapper.unmount()}
+})
+
+it('leaves the personnel master available when the formal appointment has no editable fields', async () => {
+  const f = await open()
+  try {
+    seedSharedRosterAppointment(f.http)
+    f.http.readonlyFields[departmentRosterModel] = ['JobRespon', 'Memo']
+    await openRosterAppointment(f, 'personnel')
+    await vi.waitFor(() => expect(appointmentDialog()?.querySelector<HTMLTextAreaElement>('textarea[placeholder="填写任职职责"]')?.value)
+      .toBe('原样例职责'))
+    expect(appointmentDialog()?.textContent).not.toContain('保存任职')
+    expect(departmentDialog()?.textContent).toContain('P-KEY-B')
+    expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
 it('stops the original department roster at a hidden source number', async () => {
   const f = await open()
   try {
@@ -469,6 +701,97 @@ it('stops before reading appointments when two visible institutions use the same
     await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('当前可见范围内存在同编号机构'))
     expect(f.http.reads.filter(read => read.table === departmentRosterModel)).toHaveLength(0)
     expect(departmentDialog()?.textContent).toContain('D-KEY-1')
+  } finally {f.wrapper.unmount()}
+})
+
+type HrRelationPageFault = 'empty' | 'partial' | 'past-end'
+
+class HrRelationPageBackend extends ApiBackend {
+  faultEnabled = true
+
+  constructor(private readonly relationModel: string, private readonly fault: HrRelationPageFault) {super()}
+
+  protected override async executeRequest(request: RequestConfig): Promise<HttpResponse<unknown>> {
+    const response = await super.executeRequest(request)
+    if (!this.faultEnabled || !isRecord(request.data)) return response
+    const tables = request.data['Table'], first = Array.isArray(tables) ? tables[0] : undefined
+    if (!isRecord(first) || first['Name'] !== this.relationModel) return response
+    const paging = request.data['PageParam']
+    if (this.fault === 'past-end' && (!isRecord(paging) || paging['index'] !== 2)) return response
+    const envelope = response.data, result = isRecord(envelope) ? envelope['Result'] : undefined
+    const page = isRecord(result) ? result['data'] : undefined
+    if (!isRecord(envelope) || !isRecord(result) || !isRecord(page) || typeof page['Count'] !== 'number' || page['Count'] < 1) {
+      throw Error('Expected a populated relationship response')
+    }
+    const faultyPage = this.fault === 'empty' ? {...page, Items: []}
+      : {...page, Count: this.fault === 'partial' ? page['Count'] + 1 : 20}
+    return {...response, data: {...envelope, Result: {...result, data: faultyPage}}}
+  }
+}
+
+const hrRelationshipEntries = [
+  {view: '适用岗位', mode: 'positions', expected: '机构专属岗'},
+  {view: '任职登记', mode: 'department', expected: '合同复核'},
+  {view: '任职登记', mode: 'personnel', expected: '核验后恢复的岗位'},
+] as const
+
+it.each(hrRelationshipEntries.flatMap(entry => (['empty', 'partial'] as const).map(fault => ({...entry, fault}))))(
+  'preserves the original detail and rejects incomplete relationship page $mode ($fault)', async ({view, mode, expected, fault}) => {
+  const relation = mode === 'positions' ? jobs.model : departmentRosterModel
+    const http = new HrRelationPageBackend(relation, fault)
+  const f = await open(http)
+  try {
+    const personnel = mode === 'personnel'
+    if (personnel) http.records[departmentRosterModel]?.push({
+      rowid: 'HR-PAGINATION-DJ', UserID: 'U-222', DepName: '资料组', JobName: expected, lingma_sys_is_delete: 0,
+    })
+    await f.navigate(personnel ? people : departments)
+    await openRowDetail(f.wrapper, personnel ? '人员乙' : '经营中心')
+    const key = personnel ? 'P-KEY-B' : 'D-KEY-1'
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(key))
+    const read = mode === 'positions' ? openDepartmentPositions : openDepartmentRoster
+    read()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(`无法确认${view}的分页结果`))
+    expect(departmentDialog()?.textContent).toContain(key)
+    expect(departmentDialog()?.textContent).not.toContain(expected)
+
+      http.faultEnabled = false
+    read()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(expected))
+    const requests = http.reads.filter(record => record.table === relation)
+    expect(requests).toHaveLength(2)
+    expect(requests[1]?.data).toEqual(requests[0]?.data)
+    expect(http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+  },
+)
+
+it('rejects relationship rows beyond the reported last page and retries the original department query', async () => {
+  const http = new HrRelationPageBackend(departmentRosterModel, 'past-end')
+  const f = await open(http)
+  try {
+    for (let index = 1; index <= 20; index++) {
+      http.records[departmentRosterModel]?.push({rowid: `DJ-BOUNDARY-${index}`, DepID: 'D-101', DepName: '经营中心',
+        UserName: `同机构人员 ${index}`, JobName: `分页登记 ${index}`, lingma_sys_is_delete: 0})
+    }
+    await f.navigate(departments)
+    await openRowDetail(f.wrapper, '经营中心')
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-KEY-1'))
+    openDepartmentRoster()
+    await vi.waitFor(() => expect(departmentDialog()?.querySelector('button.btn-next')).not.toBeNull())
+    departmentDialog()?.querySelector<HTMLButtonElement>('button.btn-next')?.click()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('无法确认任职登记的分页结果'))
+    expect(departmentDialog()?.textContent).toContain('D-KEY-1')
+    expect(departmentDialog()?.querySelector('button.btn-next')).toBeNull()
+
+    http.faultEnabled = false
+    openDepartmentRoster()
+    await vi.waitFor(() => expect(departmentDialog()?.querySelector('button.btn-prev')).not.toBeNull())
+    const requests = http.reads.filter(read => read.table === departmentRosterModel)
+    expect(requests).toHaveLength(3)
+    expect(requests[1]?.data).toMatchObject({PageParam: {index: 2, size: 20}})
+    expect(requests[2]?.data).toEqual(requests[1]?.data)
+    expect(http.saves).toHaveLength(0)
   } finally {f.wrapper.unmount()}
 })
 
@@ -663,6 +986,7 @@ it('opens personnel appointments only on request using the visible business numb
       {rowid: 'PERSON-DJ-1', UserID: 'U-222', DepName: '资料组', JobName: '主档维护', lingma_sys_is_delete: 0},
       {rowid: 'PERSON-DJ-2', UserID: 'U-222', DepName: '检验组', JobName: '质量复核', lingma_sys_is_delete: 0},
       {rowid: 'WRONG-DJ', UserID: 'P-KEY-B', DepName: '错键组', JobName: '物理档案键误配', lingma_sys_is_delete: 0},
+      {rowid: 'WORK-DJ', UserID: 'WORK-B', DepName: '错键组', JobName: '工号误配', lingma_sys_is_delete: 0},
       {rowid: 'DELETED-DJ', UserID: 'U-222', DepName: '历史组', JobName: '已删除的记录', lingma_sys_is_delete: 1},
     )
     await f.navigate(people)
@@ -673,10 +997,10 @@ it('opens personnel appointments only on request using the visible business numb
     openDepartmentRoster()
     await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('质量复核'))
     expect(departmentDialog()?.textContent).toContain('主档维护')
-    expect(departmentDialog()?.textContent).not.toMatch(/物理档案键误配|已删除的记录/u)
+    expect(departmentDialog()?.textContent).not.toMatch(/物理档案键误配|工号误配|已删除的记录/u)
     const requests = f.http.reads.filter(read => read.table === departmentRosterModel)
     expect(JSON.stringify(requests[0]?.data)).toContain('U-222')
-    expect(JSON.stringify(requests[0]?.data)).not.toContain('P-KEY-B')
+    expect(JSON.stringify(requests[0]?.data)).not.toMatch(/P-KEY-B|WORK-B/u)
     expect(requests[0]?.data).toMatchObject({PageParam: {index: 1, size: 20}})
     expect(f.http.reads.some(read => read.table === assignmentModel)).toBe(false)
     expect(f.http.saves).toHaveLength(0)
@@ -795,6 +1119,23 @@ it('removes appointment rows when the authorized department entry is withdrawn a
   } finally {f.wrapper.unmount()}
 })
 
+it('keeps a formal personnel response with an unreadable key out of the detail view', async () => {
+  const f = await open()
+  try {
+    await f.navigate(people)
+    await vi.waitFor(() => expect(f.wrapper.text()).toContain('人员乙'))
+    const detail = f.dataSets[0]?.getView(people.model, 'byId')
+    if (!detail) throw Error('Missing original personnel detail')
+    f.http.hiddenFieldsById[people.model]!['P-KEY-B'] = ['ID']
+    await openRowDetail(f.wrapper, '人员乙')
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"] [role="alert"]')).not.toBeNull())
+    expect(detail.rows).toEqual([])
+    expect(detail.currentRow).toBeNull()
+    expect(departmentDialog()?.textContent).not.toContain('P-KEY-B')
+    expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
 it('does not display the cached personnel name when the exact query returns no row', async () => {
   const f = await open()
   try {
@@ -828,4 +1169,63 @@ it('does not display the previous department after its read returns on another a
     expect(f.wrapper.text()).not.toContain('D-PARENT')
     expect(f.dataSets[0]?.destroyed).toBe(true)
   } finally {release?.(); f.wrapper.unmount()}
+})
+
+it.each([
+  {label: 'department parent', entry: departments, master: '经营中心', model: departments.model, token: 'D-PARENT',
+    start: checkParentCode, visible: '隔离上级机构'},
+  {label: 'applicable positions', entry: departments, master: '经营中心', model: departmentPositionsModel, token: 'D-101',
+    start: openDepartmentPositions, visible: '机构专属岗'},
+  {label: 'department appointments', entry: departments, master: '经营中心', model: departmentRosterModel, token: 'D-101',
+    start: openDepartmentRoster, visible: '合同复核'},
+  {label: 'personnel number', entry: people, master: '人员乙', model: people.model, token: 'U-222',
+    start: openDepartmentRoster, visible: '隔离任职岗位'},
+])('stops $label before transport once its original detail closes', async target => {
+  const f = await open()
+  let reachedPreparation: () => void = () => undefined
+  let releaseQuery: () => void = () => undefined
+  const pause = new Promise<void>(resolve => {releaseQuery = resolve})
+  const preparing = new Promise<void>(resolve => {reachedPreparation = resolve})
+  try {
+    f.http.records[departments.model]?.push({rowid: 'PARENT-KEY', DepID: 'D-PARENT', DepName: '隔离上级机构', Prowid: '000000'})
+    f.http.records[departmentRosterModel]?.push({rowid: 'PERSONNEL-ASSIGNMENT', UserID: 'U-222',
+      DepName: '隔离任职机构', JobName: '隔离任职岗位', lingma_sys_is_delete: 0})
+    await f.navigate(target.entry)
+    await openRowDetail(f.wrapper, target.master)
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(
+      target.entry === people ? 'P-KEY-B' : 'D-KEY-1'))
+    const relatedReads = () => f.http.reads.filter(item => item.table === target.model && JSON.stringify(item.data).includes(target.token))
+    const initialCount = relatedReads().length
+    let held = false
+    const remove = f.http.interceptors.request.use({onRequest: async request => {
+      const data = JSON.stringify(request.data)
+      if (!held && request.url === '/api/DataOperation/GetData'
+        && data.includes(`"Name":"${target.model}"`) && data.includes(target.token)) {
+        held = true
+        reachedPreparation()
+        await pause
+      }
+      return request
+    }})
+    try {
+      target.start()
+      await preparing
+      expect(relatedReads()).toHaveLength(initialCount)
+      const close = Array.from(departmentDialog()?.querySelectorAll('button') ?? [])
+        .find(button => button.textContent?.trim() === '关闭')
+      if (!close) throw Error('Missing close detail action')
+      close.click()
+      await vi.waitFor(() => expect(departmentDialog()).toBeNull())
+      releaseQuery()
+      await flushPromises()
+      expect(relatedReads()).toHaveLength(initialCount)
+    } finally {remove()}
+    await openRowDetail(f.wrapper, target.master)
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(
+      target.entry === people ? 'P-KEY-B' : 'D-KEY-1'))
+    target.start()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(target.visible))
+    expect(relatedReads()).toHaveLength(initialCount + 1)
+    expect(f.http.saves).toHaveLength(0)
+  } finally {releaseQuery(); f.wrapper.unmount()}
 })

@@ -27,7 +27,7 @@ import { createFormalFieldProjection, resolveFormalFields, resolveFormalOutputFi
 import type {DataSpaceModelBindingOptions} from '../model/model-binding'
 import {DataSpaceModelCommandNotDispatchedError} from '../model/model-command-error'
 import { DataSpaceQueryAggregation } from '../query/query-aggregation'
-import { DataSpaceQueryCache } from '../query/query-cache'
+import { assertQueryInvocationCurrent, DataSpaceQueryCache } from '../query/query-cache'
 import { DataSpaceQueryContext } from '../query/query-context'
 import {DataSpaceQueryGraph} from '../query/query-graph'
 import { captureDataSpaceViewQuery } from '../query/query-options'
@@ -52,6 +52,7 @@ type DataSpaceRuntimeSaveCommand = Readonly<{
   changes: readonly DataSpaceRuntimeSaveChange[]
   signal?: AbortSignal
   assertDispatchCurrent?: () => void
+  assertNewWriteCurrent?: () => void
 }>
 /** 实际保存回执和推进后的独立上下文；失败不产生确认结果。 */
 type DataSpaceRuntimeSaveResult = Awaited<ReturnType<DataSpaceRequest['save']>>
@@ -62,6 +63,7 @@ type DataSpaceRuntimeUnconfirmed = Readonly<{
 }>
 type DataSpaceQueryWithConfigInput = Readonly<{
   assertQueryCurrent?: () => void
+  isInvocationCurrent?: () => boolean
   /** 正式子查询解析产生的本次只读投影与模型图守卫。 */
   projection?: DataSpaceQueryProjection
   identity: DataSpaceQueryIdentity
@@ -157,7 +159,7 @@ export class DataSpaceRuntimeApi {
   public releaseQueryCache(page: object): void {this.queryCache.releaseResults(page)}
 
   private async queryWithConfig(input: DataSpaceQueryWithConfigInput, heldMutationKeys?: ReadonlySet<string>): Promise<DataSpaceQueryContext> {
-    const {identity, options, config, view, accept, definition, treeProofFields, assertQueryCurrent} = input
+    const {identity, options, config, view, accept, definition, treeProofFields, assertQueryCurrent, isInvocationCurrent} = input
     const scope = this.currentScope()
     const normalized = new DataSpaceQueryTable(identity).identity
     const key = this.resourceKey(scope, normalized)
@@ -176,6 +178,7 @@ export class DataSpaceRuntimeApi {
     const queryOwner = output === 'Join' || output === 'Navigation' || output === 'HierarchyData' ? undefined : view
     const flight = this.queryCache.query({
       ...(assertQueryCurrent ? {assertQueryCurrent} : {}),
+      ...(isInvocationCurrent ? {isInvocationCurrent} : {}),
       ...(queryOwner === undefined ? {} : { queryOwner }),
       ...(input.projection === undefined ? {} : {projection: input.projection}),
       identity: normalized,
@@ -192,6 +195,7 @@ export class DataSpaceRuntimeApi {
     try {
       const context = await flight
       assertQueryCurrent?.()
+      assertQueryInvocationCurrent(isInvocationCurrent)
       if (cache === undefined) accept?.(context)
       this.assertScope(scope)
       if (options.allPages && context.resultKind === 'entity' && context.resultPrimaryKey) {
@@ -335,11 +339,15 @@ export class DataSpaceRuntimeApi {
   }
 
   /** 命名视图选择正式输出，安全聚合及显式分组由GetData执行；不改模型永久定义。 */
-  public async executeQuery(view: DataView, params: QueryParams): Promise<DataSpaceQueryContext> {
+  public async executeQuery(view: DataView, params: QueryParams, isInvocationCurrent?: () => boolean): Promise<DataSpaceQueryContext> {
     const assertQueryCurrent = view.dataSet?.formalQueryGuard
-    assertQueryCurrent?.()
+    const assertReadCurrent = () => {
+      assertQueryCurrent?.()
+      assertQueryInvocationCurrent(isInvocationCurrent)
+    }
+    assertReadCurrent()
     const read = (captured: QueryParams) => this.queryWithConfig({...this.prepareQuery(view, captured),
-      ...(assertQueryCurrent ? {assertQueryCurrent} : {})})
+      ...(assertQueryCurrent ? {assertQueryCurrent} : {}), ...(isInvocationCurrent ? {isInvocationCurrent} : {})})
     const binding=view.dataTable?this.#models.get(view.dataTable):undefined
     if(binding?.adapter){
       this.assertScope(binding.scope)
@@ -351,14 +359,14 @@ export class DataSpaceRuntimeApi {
         guard();const context=await read(captured);guard();originals.add(context);return context
       }})
       guard()
-      assertQueryCurrent?.()
+      assertReadCurrent()
       if(!originals.has(result.result))throw new Error('SPARK_MODEL_ADAPTER_RESULT: 分页结果不是本次正式读取结果')
       return result.nextPageAvailable===undefined?result.result:result.result.withNextPageAvailable(result.nextPageAvailable)
     }
     if (params.parentResult) {
       const parentBinding = this.prepareParentQuery(view, params)
       await DataViewParentResult.request(view)
-      assertQueryCurrent?.()
+      assertReadCurrent()
       this.assertScope(parentBinding.scope)
       const source = DataViewParentResult.resolve(view)
       if (!source) throw new Error('SPARK_PARENT_MODEL: 父来源不存在')
@@ -610,7 +618,7 @@ export class DataSpaceRuntimeApi {
 
   private async runSave(command: DataSpaceRuntimeSaveCommand, verifyOnly = false): Promise<DataSpaceRuntimeSaveResult> {
     const scope = this.currentScope()
-    const {signal, assertDispatchCurrent} = command
+    const {signal, assertDispatchCurrent, assertNewWriteCurrent} = command
     signal?.throwIfAborted()
     const targets = command.changes.map(change => ({...change,
       identity: new DataSpaceQueryTable(change.identity).identity, changes: structuredClone(change.changes)}))
@@ -686,7 +694,8 @@ export class DataSpaceRuntimeApi {
           return receipts
         }
         receipts = await this.#saveRequest.save({ changes, config, ...(signal === undefined ? {} : { signal }),
-          ...(assertDispatchCurrent === undefined ? {} : {assertDispatchCurrent}) })
+          ...(assertDispatchCurrent === undefined ? {} : {assertDispatchCurrent}),
+          ...(assertNewWriteCurrent === undefined ? {} : {assertNewWriteCurrent}) })
         responseAccepted = true
         this.assertScope(scope)
         for (const [index, receipt] of receipts.entries()) {

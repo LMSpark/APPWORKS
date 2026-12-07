@@ -3,6 +3,7 @@
   "tables": {
     "Base_DepartInfo": {
       "modelBinding": {"modelId": "06b8ecc4-7840-4577-90b4-3e9ebeeb42a7", "modelName": "Base_DepartInfo"},
+      "crudConfig": {"requireOriginalReceipt": true},
       "views": {
         "default": {
           "autoLoad": false,
@@ -10,20 +11,46 @@
           "autoSelectFirst": false,
           "page": 1,
           "pageSize": 20,
-          "sortExpression": [{"field": "DepName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
-          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName"]}
+          "sortExpression": [{"field": "DepCode", "direction": "asc"}, {"field": "DepName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "DepShortName", "DepCode"]}
+        },
+        "directoryTree": {
+          "autoLoad": false,
+          "autoCurrentFirst": false,
+          "autoSelectFirst": false,
+          "pageSize": 100,
+          "scopeFilter": {"field": "Prowid", "operator": "in", "value": {"Type": "GetInputParam", "ParamName": "directoryParentCodes"}},
+          "sortExpression": [{"field": "DepCode", "direction": "asc"}, {"field": "DepName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
+          "queryConfig": {"allPages": true, "cacheType": "none", "fields": ["rowid", "DepID", "Prowid", "DepName", "DepCode"]},
+          "treeConfig": {"idField": "DepID", "parentIdField": "Prowid", "textField": "DepName", "treeMode": "flat", "rootParentValues": ["000000"]}
         },
         "byId": {
-          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 2,
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "pageSize": 2,
           "scopeFilter": {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "masterRecordId"}},
-          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "Prowid", "DepLevelCode"]}
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "DepShortName", "Prowid", "DepLevelCode", "DepCode"]}
         },
         "byParentCode": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 2,
           "scopeFilter": {"field": "DepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "parentCode"}},
           "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName"]}
         },
+        "byChildParentCode": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 2,
+          "scopeFilter": {"field": "DepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentCode"}},
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID"]}
+        },
+        "directReports": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 20,
+          "scopeFilter": {"field": "Prowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentCode"}},
+          "sortExpression": [{"field": "DepCode", "direction": "asc"}, {"field": "DepName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "DepCode", "Prowid"]}
+        },
         "byRosterCode": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 2,
+          "scopeFilter": {"field": "DepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentCode"}},
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName"]}
+        },
+        "byPositionRosterCode": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 2,
           "scopeFilter": {"field": "DepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentCode"}},
           "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName"]}
@@ -56,11 +83,28 @@
           ]},
           "sortExpression": [{"field": "JobName", "direction": "asc"}, {"field": "ID", "direction": "asc"}],
           "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["ID", "JobCode", "JobName", "DepLevelCode", "Depid"]}
+        },
+        "byDepartmentAndId": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 2,
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "ID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "jobRecordId"}},
+            {"field": "DepLevelCode", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentLevelCode"}},
+            {"logic": "or", "filters": [
+              {"field": "Depid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentCode"}},
+              {"field": "Depid", "operator": "is-null"},
+              {"field": "Depid", "operator": "eq", "value": ""}
+            ]},
+            {"field": "lingma_sys_is_delete", "operator": "is-not-null"},
+            {"field": "lingma_sys_is_delete", "operator": "ne", "value": 1}
+          ]},
+          "queryConfig": {"pagination": "paged", "cacheType": "none",
+            "fields": ["ID", "rowid", "JobCode", "JobName", "DepLevelCode", "Depid", "JobDuty", "JobQualifications"]}
         }
       }
     },
     "Base_User_DJ": {
       "modelBinding": {"modelId": "15a3f159-10be-4afa-baeb-10b1a0e2c100", "modelName": "Base_User_DJ"},
+      "crudConfig": {"requireOriginalReceipt": true},
       "views": {
         "default": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 20,
@@ -75,6 +119,49 @@
           "sortExpression": [{"field": "JobName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
           "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "UserName", "JobName"]}
         },
+        "byDepartmentAndJob": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 20,
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "DepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentCode"}},
+            {"field": "DepName", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentName"}},
+            {"field": "JobID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "assignmentJobId"}},
+            {"logic": "or", "filters": [
+              {"field": "lingma_sys_is_delete", "operator": "eq", "value": 0},
+              {"field": "lingma_sys_is_delete", "operator": "is-null"}
+            ]}
+          ]},
+          "sortExpression": [{"field": "UserName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "JobID", "UserName", "JobName"]}
+        },
+        "byAppointmentId": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "page": 1, "pageSize": 2,
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "appointmentRecordId"}},
+            {"field": "DepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentCode"}},
+            {"field": "DepName", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentName"}},
+            {"field": "JobID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "assignmentJobId"}},
+            {"logic": "or", "filters": [
+              {"field": "lingma_sys_is_delete", "operator": "eq", "value": 0},
+              {"field": "lingma_sys_is_delete", "operator": "is-null"}
+            ]}
+          ]},
+          "queryConfig": {"pagination": "paged", "cacheType": "none",
+            "fields": ["rowid", "DepID", "DepName", "JobID", "UserName", "JobName", "JobRespon", "Memo"]}
+        },
+        "byDepartmentAppointmentId": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "page": 1, "pageSize": 2,
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "appointmentRecordId"}},
+            {"field": "DepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentCode"}},
+            {"field": "DepName", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentName"}},
+            {"logic": "or", "filters": [
+              {"field": "lingma_sys_is_delete", "operator": "eq", "value": 0},
+              {"field": "lingma_sys_is_delete", "operator": "is-null"}
+            ]}
+          ]},
+          "queryConfig": {"pagination": "paged", "cacheType": "none",
+            "fields": ["rowid", "DepID", "DepName", "UserName", "JobName", "JobRespon", "Memo"]}
+        },
         "byPersonnelNumber": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 20,
           "scopeFilter": {"logic": "and", "filters": [
@@ -83,6 +170,16 @@
           ]},
           "sortExpression": [{"field": "DepName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
           "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "UserID", "DepName", "JobName"]}
+        },
+        "byPersonnelAppointmentId": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "page": 1, "pageSize": 2,
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "appointmentRecordId"}},
+            {"field": "UserID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "personnelNumber"}},
+            {"field": "lingma_sys_is_delete", "operator": "eq", "value": 0}
+          ]},
+          "queryConfig": {"pagination": "paged", "cacheType": "none",
+            "fields": ["rowid", "UserID", "DepName", "UserName", "JobName", "JobRespon", "Memo"]}
         }
       }
     }

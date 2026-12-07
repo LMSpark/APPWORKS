@@ -3,6 +3,7 @@
   "tables": {
     "Base_UserInfo": {
       "modelBinding": {"modelId": "c20bb77f-7166-4c20-b3f1-3608700a4874", "modelName": "Base_UserInfo"},
+      "crudConfig": {"requireOriginalReceipt": true},
       "views": {
         "default": {
           "autoLoad": false,
@@ -11,12 +12,12 @@
           "page": 1,
           "pageSize": 20,
           "sortExpression": [{"field": "UserName", "direction": "asc"}, {"field": "ID", "direction": "asc"}],
-          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["ID", "rowid", "UserName"]}
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["ID", "rowid", "UserName", "WorkNo"]}
         },
         "byId": {
-          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 2,
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "pageSize": 2,
           "scopeFilter": {"field": "ID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "masterRecordId"}},
-          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["ID", "rowid", "UserName"]}
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["ID", "rowid", "UserName", "WorkNo", "Address", "memo"]}
         },
         "byAssignmentNumber": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 2,

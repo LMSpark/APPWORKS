@@ -291,8 +291,14 @@ export class QuerySaveDispatchDelegate {
             formalGuard?.()
             for (const {view} of batch) readOnly.get(view)?.()
           } : formalGuard
+          const writeGuards = batch.flatMap(({assertSourceCurrent}) => assertSourceCurrent ? [assertSourceCurrent] : [])
+          const assertFirstDispatch = batchIndex === 0 && !recovering ? targets[0]?.assertFirstDispatch : undefined
+          const assertNewWriteCurrent = writeGuards.length || assertFirstDispatch ? () => {
+            writeGuards.forEach(assertSource => assertSource())
+            assertFirstDispatch?.()
+          } : undefined
           assertDispatchCurrent?.()
-          if (batchIndex === 0 && !recovering) targets[0]?.assertFirstDispatch?.()
+          assertNewWriteCurrent?.()
           batch.forEach(({view},index)=>{
             const change=changes[index]
             if(!change)throw new Error('DATA_VIEW_SAVE_CAPTURE: 缺少本次派发输入')
@@ -317,7 +323,8 @@ export class QuerySaveDispatchDelegate {
             }
           }
           const receipts = await save.call(executor, {changes,
-            ...(assertDispatchCurrent === undefined ? {} : {assertDispatchCurrent})})
+            ...(assertDispatchCurrent === undefined ? {} : {assertDispatchCurrent}),
+            ...(assertNewWriteCurrent === undefined ? {} : {assertNewWriteCurrent})})
           batch.forEach(({view})=>returned.add(view))
           if (receipts.length !== batch.length) throw new Error('DATA_VIEW_SAVE_RECEIPT: 模型回执不完整')
           const acceptances = batch.map(({ view, capture }, index) => {

@@ -445,10 +445,10 @@
         },
         "owner": {
           "enum": [
-            "command",
+            "database",
             "file",
-            "pagedata",
-            "database"
+            "command",
+            "pagedata"
           ]
         },
         "state": {

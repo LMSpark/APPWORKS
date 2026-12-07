@@ -903,7 +903,13 @@
           "properties": {},
           "additionalProperties": false
         },
-        "method.assertDispatchCurrent.return": true
+        "method.assertDispatchCurrent.return": true,
+        "method.assertNewWriteCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertNewWriteCurrent.return": true
       }
     },
     "DataViewQuerySaveReceipt": {
@@ -1497,7 +1503,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-07T10:42:15.116Z",
+  "generatedAt": "2026-12-07T16:05:21.893Z",
   "models": {
     "DataViewQueryIdentity": {
       "name": "DataViewQueryIdentity",
@@ -2660,11 +2666,11 @@
       "jsdoc": "同场景视图的一次保存命令；同模型各视图的记录须不重叠，保留独立查询基线，不承诺事务。",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    changes: readonly DataViewQuerySaveChange[];\n    /** 核当前正式页面调用，并在新的写入或核验读取派发前复核。 */\n    assertDispatchCurrent?: () => void;\n}>",
+        "declarationTypeText": "Readonly<{\n    changes: readonly DataViewQuerySaveChange[];\n    /** 核当前正式页面调用，并在新的写入或核验读取派发前复核。 */\n    assertDispatchCurrent?: () => void;\n    /** 首次写入的原业务输入及权限证明，仅在新写入准备和实际派发前复核。 */\n    assertNewWriteCurrent?: () => void;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    changes: readonly DataViewQuerySaveChange[];\n    /** 核当前正式页面调用，并在新的写入或核验读取派发前复核。 */\n    assertDispatchCurrent?: () => void;\n}>",
+            "typeText": "Readonly<{\n    changes: readonly DataViewQuerySaveChange[];\n    /** 核当前正式页面调用，并在新的写入或核验读取派发前复核。 */\n    assertDispatchCurrent?: () => void;\n    /** 首次写入的原业务输入及权限证明，仅在新写入准备和实际派发前复核。 */\n    assertNewWriteCurrent?: () => void;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -2680,6 +2686,15 @@
             {
               "name": "assertDispatchCurrent",
               "jsdoc": "核当前正式页面调用，并在新的写入或核验读取派发前复核。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertNewWriteCurrent",
+              "jsdoc": "首次写入的原业务输入及权限证明，仅在新写入准备和实际派发前复核。",
               "parameters": [],
               "type": {
                 "type": "intrinsic",

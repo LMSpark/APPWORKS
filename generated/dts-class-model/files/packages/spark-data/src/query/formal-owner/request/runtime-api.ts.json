@@ -193,7 +193,13 @@
           "properties": {},
           "additionalProperties": false
         },
-        "method.assertDispatchCurrent.return": true
+        "method.assertDispatchCurrent.return": true,
+        "method.assertNewWriteCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertNewWriteCurrent.return": true
       }
     },
     "DataSpaceRuntimeSaveResult": {
@@ -389,6 +395,10 @@
             },
             "params": {
               "$ref": "../../../types/view-and-query.ts.json#/$defs/QueryParams"
+            },
+            "isInvocationCurrent": {
+              "type": "object",
+              "title": "() => boolean"
             }
           },
           "additionalProperties": false
@@ -503,7 +513,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-07T11:17:03.390Z",
+  "generatedAt": "2026-12-07T16:05:21.901Z",
   "models": {
     "DataSpaceRuntimeApiOptions": {
       "name": "DataSpaceRuntimeApiOptions",
@@ -573,11 +583,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    changes: readonly DataSpaceRuntimeSaveChange[];\n    signal?: AbortSignal;\n    assertDispatchCurrent?: () => void;\n}>",
+        "declarationTypeText": "Readonly<{\n    changes: readonly DataSpaceRuntimeSaveChange[];\n    signal?: AbortSignal;\n    assertDispatchCurrent?: () => void;\n    assertNewWriteCurrent?: () => void;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    changes: readonly DataSpaceRuntimeSaveChange[];\n    signal?: AbortSignal;\n    assertDispatchCurrent?: () => void;\n}>",
+            "typeText": "Readonly<{\n    changes: readonly DataSpaceRuntimeSaveChange[];\n    signal?: AbortSignal;\n    assertDispatchCurrent?: () => void;\n    assertNewWriteCurrent?: () => void;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -597,6 +607,14 @@
           "methods": [
             {
               "name": "assertDispatchCurrent",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "assertNewWriteCurrent",
               "parameters": [],
               "type": {
                 "type": "intrinsic",
@@ -975,6 +993,26 @@
                     "type": "reference",
                     "name": "QueryParams",
                     "sourcePath": "packages/spark-data/src/types.ts"
+                  }
+                },
+                {
+                  "name": "isInvocationCurrent",
+                  "type": {
+                    "type": "reflection",
+                    "declaration": {
+                      "signatures": [
+                        {
+                          "parameters": [],
+                          "type": {
+                            "type": "intrinsic",
+                            "name": "boolean"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "flags": {
+                    "isOptional": true
                   }
                 }
               ],

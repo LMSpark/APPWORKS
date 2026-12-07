@@ -32,7 +32,7 @@ type RecordDetailOptions = Readonly<{
   validateDetail?: DetailResultValidator
 }>
 
-type DetailOpening = Readonly<{view: DataView; release: () => void}>
+type DetailOpening = Readonly<{view: DataView; id: string; assertCurrent: () => void; release: () => void}>
 
 function detailQueryShape(view: DataView): string {
   return JSON.stringify([view.scopeFilter, view.filterExpression, view.sortExpression,
@@ -58,7 +58,8 @@ export function useScopedRecordDetail(options: RecordDetailOptions) {
     const current = opening.value
     opening.value = undefined
     current?.release()
-    if (current && !current.view.destroyed) current.view.resetState()
+    if (current && !current.view.destroyed && !current.view.hasUnconfirmedSave
+      && !current.view.hasEditingChanges() && !current.view.dirtyTracking.hasPendingChanges()) current.view.resetState()
     detailReady.value = false
     detailLoading.value = false
     detailError.value = ''
@@ -74,6 +75,10 @@ export function useScopedRecordDetail(options: RecordDetailOptions) {
     if (!runtime || !sourceKey || !list?.dataTable || detail?.dataTable !== list.dataTable
       || list.primaryKey !== primaryKey || detail.primaryKey !== primaryKey || typeof id !== 'string' || !id.trim()) {
       selectionError.value = `无法按正式${recordName}键打开详情`
+      return
+    }
+    if (detail.hasUnconfirmedSave || detail.hasEditingChanges() || detail.dirtyTracking.hasPendingChanges()) {
+      selectionError.value = `原${recordName}详情仍有待处理的保存或编辑`
       return
     }
     let assertOriginal: () => void
@@ -129,7 +134,7 @@ export function useScopedRecordDetail(options: RecordDetailOptions) {
       if (unreadable) throw Error(`原正式字段不可读：${unreadable}`)
       if (conditions.some(([field, value]) => resultRow[field] !== value)) throw Error(`${recordName}与原查询范围不一致`)
     }
-    const attempt = {view: detail, release() {
+    const attempt = {view: detail, id, assertCurrent, release() {
       if (!detail.destroyed && detail.validateQueryResult === validate) detail.validateQueryResult = previousValidation
       list.events.off('requestStateChanged', onListChanged)
       list.events.off('configChanged', onListChanged)

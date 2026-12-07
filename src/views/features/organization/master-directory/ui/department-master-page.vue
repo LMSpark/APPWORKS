@@ -11,7 +11,8 @@
       <DepartmentRelatedRegister :detail-key="detailKey" kind="directReports" />
       <DepartmentRelatedRegister :detail-key="detailKey" kind="positions" :runtime-session="runtimeSession">
         <template #position-detail="{positionKey}">
-          <DepartmentRelatedRegister :detail-key="detailKey" :position-key="positionKey" kind="positionAppointments" />
+          <DepartmentRelatedRegister :detail-key="detailKey" :position-key="positionKey" kind="positionAppointments"
+            :runtime-session="runtimeSession" />
         </template>
       </DepartmentRelatedRegister>
       <DepartmentRelatedRegister :detail-key="detailKey" kind="appointments" />

@@ -14,6 +14,8 @@
 
 ## 当前推进看板
 
+**C／第 17 包 · 独立人力资源项目的已有岗位任职维护。** 从 DE97 已确认岗位的任职登记，按原任职 rowid、机构编号和名称、原岗位引用读取详情。职责和备注独立消费本次正式字段权限，按原行保存并精确回读。已保存但回读未获证实时保留核对入口，原回执未知时沿原来源只读核验。新增任职和主兼职调整仍待原子防重复、冲突处理和正式人员候选合同。 [本批记录](../artifacts/.responsibility-layout-implementation/c-hr-assignment-details-maintenance-release/stage-log.md)
+
 **C／第 17 包 · 独立人力资源项目的岗位任职。** DE97 的已确认岗位详情提供岗位任职查询。原机构编号、名称和当前岗位可读 rowid 限定任职 JobID，按任职原行键分页。机构范围变动、岗位引用不可读或缺失时停止岗位任职读取。机构任职及独立岗位入口继续沿各自原视图。 [本批记录](../artifacts/.responsibility-layout-implementation/c-hr-position-appointments-release/stage-log.md)
 
 **C／第 17 包 · 独立人力资源项目的机构适用岗位详情。** 从 DE97 的原机构详情进入适用岗位，可按当前可读岗位 ID 查看职责和任职要求。详情继承原机构级别、本机构和同级通用范围及未删除条件。返回权限不足时保持原机构详情，切换机构后释放旧岗位读取。独立岗位入口复用标准详情显示，继续按 8F8C 的原级别及本次权限查询。 [本批记录](../artifacts/.responsibility-layout-implementation/c-hr-applicable-position-detail-release/stage-log.md)

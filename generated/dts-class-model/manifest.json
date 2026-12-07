@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1769,
+  "scannedFileCount": 1771,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -19045,6 +19045,19 @@
         "symbols": []
       }
     },
+    "src/platform-adapters/resources/system/organization/organization-record-save.ts": {
+      "file": "files/src/platform-adapters/resources/system/organization/organization-record-save.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/system/organization/organization-record-save",
+        "sourcePath": "src/platform-adapters/resources/system/organization/organization-record-save.ts",
+        "sourceFile": "src/platform-adapters/resources/system/organization/organization-record-save.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/system/organization/organization-record-save",
+        "jsdoc": "组织原档案的正式单行保存共用实际派发校验。\n业务入口负责原行键、查询范围及允许改动的字段。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
     "src/platform-adapters/resources/system/platform-auth/runtime-bindings.ts": {
       "file": "files/src/platform-adapters/resources/system/platform-auth/runtime-bindings.ts.json",
       "module": {
@@ -26973,6 +26986,19 @@
         "packageName": "app",
         "modulePath": "views/features/organization/master-directory/ui/personnel-master-page",
         "jsdoc": "@module app:views/features/organization/master-directory/ui/personnel-master-page\n职责：在原人力资源人员入口按一档一行读取人员主档。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/views/features/organization/master-directory/ui/position-appointment-detail.vue": {
+      "file": "files/src/views/features/organization/master-directory/ui/position-appointment-detail.vue.json",
+      "module": {
+        "name": "app:views/features/organization/master-directory/ui/position-appointment-detail",
+        "sourcePath": "src/views/features/organization/master-directory/ui/position-appointment-detail.vue",
+        "sourceFile": "src/views/features/organization/master-directory/ui/position-appointment-detail.vue",
+        "packageName": "app",
+        "modulePath": "views/features/organization/master-directory/ui/position-appointment-detail",
+        "jsdoc": "@module app:views/features/organization/master-directory/ui/position-appointment-detail\n职责：维护原岗位任职的职责与备注，按原任职键和执行域确认回执及回读。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": []
       }

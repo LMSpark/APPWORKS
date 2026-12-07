@@ -4,16 +4,27 @@
 边界：各命名视图持有独立的原机构编号核验、权限、分页与释放。直接下级只描述当次可见的登记关系。
 -->
 <template>
-  <RendererSection :title="title" :bordered="false" :grid-columns="1" :error="error || positionDetail?.selectionError.value || ''"
+  <RendererSection :title="title" :bordered="false" :grid-columns="1" :error="error || positionDetail?.selectionError.value || appointmentDetail?.selectionError.value || ''"
     :status="loading ? `正在核对机构并读取${title}…` : status">
     <RendererButton v-if="canRead && !ready" :label="`查看${title}`" :disabled="loading" @click="read" />
-    <RendererTable v-if="ready" :data-view-key="registerKey" :children="fields" v-bind="positionTableOptions" :auto-columns="false"
+    <RendererTable v-if="ready" :data-view-key="registerKey" :children="fields" v-bind="tableOptions" :auto-columns="false"
       :show-data-view-meta="false" :pagination="{pageSizes: [20, 50, 100]}" />
     <PositionDetailDialog v-if="positionDetail?.opening.value" :data-view-key="positionDetailKey" :fields="fields"
       :loading="positionDetail.detailLoading.value" :error="positionDetail.detailError.value" :ready="positionDetail.detailReady.value"
       @close="positionDetail.closeDetail(false)">
       <slot name="position-detail" :position-key="positionDetailKey" />
     </PositionDetailDialog>
+    <template v-if="appointmentDetail?.opening.value">
+      <PositionAppointmentDetail v-if="appointmentDetail.detailReady.value"
+        :data-view-key="appointmentDetailKey" :record-id="appointmentDetail.opening.value.id"
+        :assert-entry="appointmentDetail.opening.value.assertCurrent" @close="appointmentDetail.closeDetail(false)" />
+      <RendererDialog v-else :model-value="true" title="任职详情" :append-to-body="true"
+        @update:model-value="appointmentDetail.closeDetail">
+        <p v-if="appointmentDetail.detailLoading.value" role="status">正在读取任职详情…</p>
+        <p v-else-if="appointmentDetail.detailError.value" role="alert">{{ appointmentDetail.detailError.value }}</p>
+        <template #footer><RendererButton label="关闭" @click="appointmentDetail.closeDetail(false)" /></template>
+      </RendererDialog>
+    </template>
   </RendererSection>
 </template>
 
@@ -21,10 +32,11 @@
 import {computed, onBeforeUnmount, ref} from 'vue'
 import {buildDataViewKey, RequestState, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import type {NativePageRuntimeSession} from '@spark-appworks/spark-app'
-import {PAGE_RUNTIME, RendererButton, RendererSection, RendererTable, useSparkComponent, type RToolbarProps} from '@spark-appworks/spark-component'
+import {PAGE_RUNTIME, RendererButton, RendererDialog, RendererSection, RendererTable, useSparkComponent, type RToolbarProps} from '@spark-appworks/spark-component'
 import {assertMasterDataRelationPage} from '@/views/features/shared/runtime/master-data-relationship-page'
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
 import PositionDetailDialog from '../../job-management/ui/position-detail-dialog.vue'
+import PositionAppointmentDetail from './position-appointment-detail.vue'
 
 const generalPosition = (value: unknown): boolean => value === null || value === ''
 const rootParentCodes = new Set(['0', '000000', 'null', 'undefined'])
@@ -213,8 +225,28 @@ const positionDetail = props.runtimeSession && positionDetailKey ? useScopedReco
       || !relation.matchesScope(row, department))) throw Error(relation.invalidRowMessage)
   },
 }) : undefined
-const positionTableOptions: {actions?: RToolbarProps} = positionDetail ? {actions: {children: [
-  {type: 'r-button', props: {dataViewKey: registerKey, label: '查看岗位详情', link: true, onClick: positionDetail.openDetail}},
+const appointmentDetailKey = dataSet && byPosition ? buildDataViewKey(relation.model, 'byAppointmentId', dataSet.scenarioId) : ''
+const appointmentDetail = props.runtimeSession && appointmentDetailKey ? useScopedRecordDetail({
+  host: {ready, session: props.runtimeSession, viewKey: computed(() => registerKey)},
+  detailKey: appointmentDetailKey, keyParameter: 'appointmentRecordId', primaryKey, recordName: '任职',
+  readScope(list) {
+    assertDepartment()
+    const code = department?.code, name = department?.qualifierValue, job = department?.position?.jobReference
+    if (!code || !name || !job || !assertCodeCheck || list !== register || list.queryContext['departmentCode'] !== code
+      || list.queryContext['departmentName'] !== name || list.queryContext['assignmentJobId'] !== job) {
+      throw Error('原岗位任职查询范围已失效')
+    }
+    assertCodeCheck()
+    return {
+      queryContext: {departmentCode: code, departmentName: name, assignmentJobId: job},
+      rowConditions: {DepID: code, DepName: name, JobID: job},
+    }
+  },
+}) : undefined
+const tableOptions: {actions?: RToolbarProps} = positionDetail || appointmentDetail ? {actions: {children: [
+  positionDetail
+    ? {type: 'r-button', props: {dataViewKey: registerKey, label: '查看岗位详情', link: true, onClick: positionDetail.openDetail}}
+    : {type: 'r-button', props: {dataViewKey: registerKey, label: '查看任职详情', link: true, onClick: appointmentDetail?.openDetail}},
 ]}} : {}
 
 const validateRegister: NonNullable<DataView['validateQueryResult']> = async result => {

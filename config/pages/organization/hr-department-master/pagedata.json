@@ -104,6 +104,7 @@
     },
     "Base_User_DJ": {
       "modelBinding": {"modelId": "15a3f159-10be-4afa-baeb-10b1a0e2c100", "modelName": "Base_User_DJ"},
+      "crudConfig": {"requireOriginalReceipt": true},
       "views": {
         "default": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 20,
@@ -131,6 +132,21 @@
           ]},
           "sortExpression": [{"field": "UserName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
           "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "JobID", "UserName", "JobName"]}
+        },
+        "byAppointmentId": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "page": 1, "pageSize": 2,
+          "scopeFilter": {"logic": "and", "filters": [
+            {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "appointmentRecordId"}},
+            {"field": "DepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentCode"}},
+            {"field": "DepName", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "departmentName"}},
+            {"field": "JobID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "assignmentJobId"}},
+            {"logic": "or", "filters": [
+              {"field": "lingma_sys_is_delete", "operator": "eq", "value": 0},
+              {"field": "lingma_sys_is_delete", "operator": "is-null"}
+            ]}
+          ]},
+          "queryConfig": {"pagination": "paged", "cacheType": "none",
+            "fields": ["rowid", "DepID", "DepName", "JobID", "UserName", "JobName", "JobRespon", "Memo"]}
         },
         "byPersonnelNumber": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 20,

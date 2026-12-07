@@ -32,7 +32,7 @@ const assignmentModels = buildFormalModels({[assignmentModel]: ['ID', 'user_jobs
 }))
 const departmentRosterModel = 'Base_User_DJ', departmentRosterModelId = '15a3f159-10be-4afa-baeb-10b1a0e2c100'
 const departmentRosterModels = buildFormalModels({[departmentRosterModel]: [
-  'rowid', 'DepID', 'DepName', 'UserID', 'UserName', 'JobID', 'JobName', 'lingma_sys_is_delete',
+  'rowid', 'DepID', 'DepName', 'UserID', 'UserName', 'JobID', 'JobName', 'JobRespon', 'Memo', 'lingma_sys_is_delete',
 ]})
   .map(model => ({...model, id: departmentRosterModelId,
     fields: model.fields.map(field => ({...field, modelId: departmentRosterModelId, type: field.name === 'lingma_sys_is_delete' ? 'bigint' : 'varchar'})),
@@ -358,7 +358,7 @@ async function openDepartmentOrder(f: Awaited<ReturnType<typeof open>>): Promise
   })
 }
 
-async function changeDepartmentOrder(input: HTMLInputElement, value: string): Promise<void> {
+async function changeDepartmentOrder(input: HTMLInputElement | HTMLTextAreaElement, value: string): Promise<void> {
   input.value = value
   input.dispatchEvent(new Event('input', {bubbles: true}))
   input.dispatchEvent(new Event('change', {bubbles: true}))
@@ -841,7 +841,7 @@ it('drops a pending applicable position detail when the original department chan
 function seedPositionAppointments(http: ApiBackend): void {
   http.records[departmentRosterModel] = [
     {rowid: 'RA-1', DepID: 'D-101', DepName: '经营中心', JobID: 'P-REF-A', JobName: '登记专属岗', UserName: '岗位甲人员',
-      lingma_sys_is_delete: 0},
+      JobRespon: '原样本职责', Memo: '原样本备注', lingma_sys_is_delete: 0},
     {rowid: 'RA-2', DepID: 'D-101', DepName: '经营中心', JobID: 'P-REF-A', JobName: '登记专属岗', UserName: '同人另一笔任职',
       lingma_sys_is_delete: null},
     {rowid: 'RA-3', DepID: 'D-101', DepName: '经营中心', JobID: 'P-REF-B', JobName: '登记通用岗', UserName: '岗位乙人员',
@@ -895,6 +895,127 @@ it('reads position appointments by the physical job reference and leaves the dep
     expect(f.http.saves).toHaveLength(0)
   } finally {f.wrapper.unmount()}
 })
+
+function appointmentDialog(): HTMLElement | undefined {
+  return Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).find(dialog => dialog.getAttribute('aria-label') === '任职详情'
+    || dialog.querySelector('.el-dialog__title')?.textContent === '任职详情')
+}
+
+async function selectAppointment(): Promise<void> {
+  await vi.waitFor(() => {
+    const row = Array.from(positionDialog()?.querySelectorAll('tr') ?? []).find(item => item.textContent?.includes('岗位甲人员'))
+    const button = Array.from(row?.querySelectorAll('button') ?? []).find(item => item.textContent?.trim() === '查看任职详情')
+    if (!button) throw Error('缺少原任职详情入口')
+    button.click()
+  })
+}
+
+async function appointmentButton(label: string): Promise<HTMLButtonElement> {
+  return vi.waitFor(() => {
+    const button = Array.from(appointmentDialog()?.querySelectorAll('button') ?? []).find(item => item.textContent?.trim() === label)
+    if (!button || button.disabled) throw Error(`缺少任职操作：${label}`)
+    return button
+  })
+}
+
+it.each(['confirmed', 'lost', 'readback-mismatch', 'readonly', 'wrong-scope', 'rejected'] as const)(
+  'maintains the exact position appointment (%s)', async outcome => {
+    const f = await open()
+    try {
+      seedPositionAppointments(f.http)
+      if (outcome === 'readonly') f.http.readonlyFields[departmentRosterModel] = ['JobRespon', 'Memo']
+      await openPositionForAppointments(f, '机构专属岗', '专属岗位职责样本')
+      positionButton('查看岗位任职').click()
+      await vi.waitFor(() => expect(positionDialog()?.textContent).toContain('岗位甲人员'))
+      if (outcome === 'wrong-scope') f.http.hiddenFieldsById[departmentRosterModel] = {'RA-1': ['JobID']}
+      await selectAppointment()
+      const exact = [
+        {field: 'rowid', value: 'RA-1'}, {field: 'DepID', value: 'D-101'},
+        {field: 'DepName', value: '经营中心'}, {field: 'JobID', value: 'P-REF-A'},
+      ].map(({field, value}) => expect.objectContaining({Field: field, Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: value}}))
+      const assertDetailRead = () => expect(f.http.reads.at(-1)?.data).toMatchObject({
+        Table: [{Name: departmentRosterModel, Filter: {Type: 'and', Filters: expect.arrayContaining(exact)}}], PageParam: {index: 1, size: 2},
+      })
+      if (outcome === 'wrong-scope') {
+        await vi.waitFor(() => expect(appointmentDialog()?.textContent).toContain('原正式字段不可读：JobID'))
+        assertDetailRead()
+        expect(f.http.saves).toEqual([])
+        return
+      }
+      const duty = await vi.waitFor(() => {
+        const field = appointmentDialog()?.querySelector<HTMLTextAreaElement>('textarea[placeholder="填写任职职责"]')
+        if (!field) throw Error('缺少原任职职责字段')
+        return field
+      })
+      expect(duty.value).toBe('原样本职责')
+      assertDetailRead()
+      if (outcome === 'readonly') {
+        expect(duty.disabled).toBe(true)
+        expect(appointmentDialog()?.textContent).not.toContain('保存任职')
+        expect(f.http.saves).toEqual([])
+        return
+      }
+      await changeDepartmentOrder(duty, '复验任职职责')
+      if (outcome === 'lost') f.http.failAfterWrite = true
+      if (outcome === 'rejected') f.http.rejectNextSave = true
+      const original = f.http.records[departmentRosterModel]?.find(record => record['rowid'] === 'RA-1')
+      if (!original) throw Error('缺少样本原行')
+      if (outcome === 'readback-mismatch') f.http.beforeDefinitionRead = async model => {
+        if (model === departmentRosterModel && f.http.saves.length === 1) original['JobRespon'] = '回读暂不一致'
+      }
+      const save = await appointmentButton('保存任职')
+      save.click()
+      if (outcome === 'rejected') {
+        await vi.waitFor(() => expect(appointmentDialog()?.textContent).toContain('Rejected before write'))
+        expect(f.http.saves).toEqual([])
+        const discard = await appointmentButton('放弃未生效的修改')
+        discard.click()
+        await vi.waitFor(() => expect(appointmentDialog()).toBeUndefined())
+        await selectAppointment()
+        const reopened = await vi.waitFor(() => {
+          const field = appointmentDialog()?.querySelector<HTMLTextAreaElement>('textarea[placeholder="填写任职职责"]')
+          if (!field) throw Error('缺少重新打开的任职职责字段')
+          return field
+        })
+        expect(reopened.value).toBe('原样本职责')
+        await changeDepartmentOrder(reopened, '复验任职职责')
+        const retry = await appointmentButton('保存任职')
+        retry.click()
+      }
+      await vi.waitFor(() => expect(f.http.saves).toEqual([
+        {table: departmentRosterModel, added: [], changed: [{rowid: 'RA-1', JobRespon: '复验任职职责'}], deleted: []},
+      ]))
+      if (outcome === 'lost') {
+        const verifyOriginal = await appointmentButton('核验原保存结果')
+        verifyOriginal.click()
+        await vi.waitFor(() => expect(appointmentDialog()?.textContent).toContain('仍缺少原请求终态'))
+        expect(f.http.saves).toHaveLength(1)
+        expect(f.http.reads.at(-1)?.data).toMatchObject({
+          Table: [{Name: departmentRosterModel,
+            Filter: {Field: 'rowid', Operator: 'in', ValueFun: {Type: 'GetConstValue', Value: ['RA-1']}}}],
+          PageParam: {index: 1, size: 1},
+        })
+        return
+      }
+      if (outcome === 'readback-mismatch') {
+        await vi.waitFor(() => expect(appointmentDialog()?.textContent).toContain('任职已保存，原记录回读未完成'))
+        delete f.http.beforeDefinitionRead
+        original['JobRespon'] = '复验任职职责'
+        const readOnly = await appointmentButton('核对原任职')
+        readOnly.click()
+      }
+      await vi.waitFor(() => expect(appointmentDialog()?.textContent).toContain('已保存并核对原任职'))
+      assertDetailRead()
+      const close = await appointmentButton('关闭')
+      close.click()
+      await vi.waitFor(() => expect(appointmentDialog()).toBeUndefined())
+      await selectAppointment()
+      await vi.waitFor(() => expect(appointmentDialog()?.querySelector<HTMLTextAreaElement>('textarea[placeholder="填写任职职责"]')?.value)
+        .toBe('复验任职职责'))
+      expect(f.http.saves).toHaveLength(1)
+    } finally {f.wrapper.unmount()}
+  },
+)
 
 it('does not request position appointments when the original physical job reference is unreadable', async () => {
   const f = await open()

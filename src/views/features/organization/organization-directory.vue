@@ -8,6 +8,7 @@
     :status="loading ? loadingText : readingOptions ? '正在读取机构选项…' : ''"
     :error="error || optionError" :retryable="error ? !loading && !ready : Boolean(optionError) && !readingOptions"
     :retry-text="error ? '重试' : '重试机构选项'" @retry="error ? loadCurrentRoute() : retryOptions()">
+    <slot v-if="runtime" name="directory-actions" :runtime="runtime" />
     <SparkPageRenderer v-if="runtime" :page-runtime="runtime" :route-snapshot="routeSnapshot" :auto-load="false" />
   </RendererSection>
 </template>

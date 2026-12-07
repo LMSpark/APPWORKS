@@ -15,6 +15,8 @@
 
 ## 当前推进看板
 
+**C／第 17 包 · 合并后恢复企业人员目录的两条查询入口。** 「按机构查任职」和「未分配人员」重新从原企业人员导航挂载。机构查询复用原任职实例、机构树及正式命名视图。未分配人员按标签独立装配，退出时释放，原任职筛选和机构选项的独立重试保留。八项改前反例全部转绿，合并 7 套 125 项，全量 844 套 14,414 项，工程门禁和前端生产构建通过。领码科技两次正式登录，从原入口按隔离数据核验两条流程，实服人员数据读取和业务写入为零。独立人力资源项目的正式企业归属仍按原合同验收。 [阶段记录](../artifacts/.responsibility-layout-implementation/c-enterprise-personnel-entry-restoration/stage-log.md)
+
 **登录提交默认项目选择前复核。** 目录重组后的守卫已恢复远端 `a6f64603b` 已验的原企业配置复核。第一次读取的 `tenantEnterprise` 实例保留到导航结束，在平台提交应用会话前复核本次正式目录状态和同一企业原行，较晚的手动导航使旧选择失效。改前四种配置样本都缺第二次查询，改后三套 125 项通过。两份相关 ClassModel 由生成器更新，52 项门禁通过。领码科技实服登录后，两次按同一正式键读取企业行，结果为当前未配置默认项目，业务写入为零。源码已随 `eceade2fc` 推送，已配置目标在当前版本的实服落点仍待验。 [实施与验证](plan-enterprise-default-activation-recheck.md)
 
 **D · 默认项目配置区分字段漏返与正式空值。** 登录、设置、清除和停用前核引用共用原企业行验证及 `ent_config` 正式字段。查询漏返配置字段时显示读取失败，设置及停用校验零派发，清除收到回执后仍保留只读核验入口。明确的空值可按原合同设置，回读恢复只查原企业一行。三个改前反例均复现，改后五套 272 项通过。领码科技会话按同一认证企业原键读取两次，配置当前为空，业务读写为零。主仓标准门禁和 844 套、14,406 项全量回归均通过，核对报告与收集清单逐套一致，源码指纹在验收期间保持一致。非空默认项目的实服冷登录仍待获准样本。 [实施证据](plan-enterprise-default-activation-recheck.md#默认项目原配置字段完整性) · [五套烟测](../artifacts/.responsibility-layout-implementation/d-default-configuration-projection-release/projection-smoke.log) · [实服只读](../artifacts/.responsibility-layout-implementation/d-default-configuration-projection-release/enterprise-default-live-evidence.json) · [全量回执](../artifacts/.responsibility-layout-implementation/d-default-configuration-projection-release/main-projection-full-coverage-acceptance.json)

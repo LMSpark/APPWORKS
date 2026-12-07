@@ -22,10 +22,10 @@ import type {SparkNode} from '@spark-appworks/spark-data'
 import {APPLICATION_CATALOG_PROJECT_ID, resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 
-const props = defineProps<{navigationId: string; scenarioId: string}>()
+const props = defineProps<{scenarioId: string}>()
 const route = useRoute()
 const {viewKey, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({
-  navigationId: props.navigationId, scenarioId: props.scenarioId, modelName: 'View_NoJobUsers',
+  scenarioId: props.scenarioId, modelName: 'View_NoJobUsers',
   componentType: 'unassigned-people-directory', title: '未分配人员',
   queryContext() {
     if (resolveExecutionProjectId(route.path) !== APPLICATION_CATALOG_PROJECT_ID) throw Error('未分配人员须从当前企业目录读取')

@@ -1557,3 +1557,12 @@ B 与 C 依正式合同独立推进。需要新增服务字段、端点、模型
 - 改前真实 DataView 夹具中，明确拒绝保存后同一企业行的后来说明消失。定版改用公共原批次的精确清理，普通拒绝仍允许显式重试。同键后来编辑保留，未知原回执核同一视图和一条成功分项。5 套 120 项、ClassModel 52 项、根工程门禁和完整构建通过。 [改前复现](../artifacts/.responsibility-layout-implementation/d-default-project-settlement-release/baseline-default-project-settlement-red.log) · [合并烟测](../artifacts/.responsibility-layout-implementation/d-default-project-settlement-release/candidate-default-project-combined-final.log) · [工程门禁](../artifacts/.responsibility-layout-implementation/d-default-project-settlement-release/candidate-default-project-verify.log)
 - 领码科技三次打开生产构建。实服均按原企业键读到唯一配置行，当前默认值为空。应用管理的拒绝和丢回执响应来自本地替身，明确拒绝出现两次显式操作，回执未知只发起一次原写入尝试；以本地默认值登录后进入正式工作台。实服配置写入为零，真实配置变更和现存默认值的普通成员冷登录仍待验。 [明确拒绝](../artifacts/.responsibility-layout-implementation/d-default-project-settlement-release/default-project-settlement-browser-20261206072748415.json) · [原回执未知](../artifacts/.responsibility-layout-implementation/d-default-project-settlement-release/default-project-settlement-browser-20261206072758906.json) · [配置首页](../artifacts/.responsibility-layout-implementation/d-default-project-settlement-release/default-project-settlement-browser-20261206072831218.json)
 - 阶段提交 `899726577296737f26f36a8e694d5008aaeabeaf` 与远端 main 一致，验收树 `98269605023a4a52a0228fd72b105e3c2d1ca3e3` 仅含正式配置服务与同域测试。主仓 HEAD、暂存与工作区已核对。 [远端回读](../artifacts/.responsibility-layout-implementation/d-default-project-settlement-release/remote-delivery.json)
+
+### 2026-12-07 C 恢复企业人员目录的两条查询入口
+
+工程验收通过。基线 `412968972`，主仓 `main` 与远端一致，工作区干净，改前 `pnpm run typecheck` 退出 0。`85f51456f`、`a9e0dbaa2` 与 `7b28c19de` 已交付未分配人员、按机构及树选任职。`f6430ff29` 切换共用目录壳时遗漏两个组件挂载，`eceade2fc` 清理了残余导入。当前共用目录的机构选项独立恢复仍需保留。
+
+- 第 17 包原企业人员导航和 4138 场景沿现有登记。标准标签按需装配 `View_NoJobUsers@default`，按机构查询在已就绪的原任职实例内使用 `childrenForAppointments` 与 `byDepartmentScope`。组件归回现有目录壳的插槽，继续复用已登记 DataView、机构树、筛选及权限结果。应用节点继续按各自正式入口消费原任职视图。
+- 范围为企业人员入口、共用组织目录壳、未分配人员宿主的导航参数、原人员目录挂载回归及对应 ClassModel 分片。保留机构选项独立重试、应用节点身份、原 URL、正式模型和场景。第二查询恢复后须核旧实例释放和原任职筛选保留。
+- 恢复历史可执行反例，以当前企业路由登记挂载并核本级、下级、机构树、分页、筛选、失败、空值、响应迟到和应用隔离。定向之后合并受影响的机构目录、人员主档、标准标签及导航回归，运行根门禁。用领码科技正式会话和隔离业务响应做浏览器烟测，实服读取限已获准的元数据。
+- 22 项人员页定向、7 套 125 项合并与全量 844 套 14,414 项均通过。验收清单与全量报告逐套一致，源码、回归及正式生成的九份文件指纹保持一致。根门禁、生产前端构建和两条浏览器烟测均退出 0。服务只读用于正式认证及元数据，人员、机构与任职业务行使用隔离样本。 [阶段记录](../artifacts/.responsibility-layout-implementation/c-enterprise-personnel-entry-restoration/stage-log.md) · [工程验收](../artifacts/.responsibility-layout-implementation/c-enterprise-personnel-entry-restoration/engineering-acceptance.json)

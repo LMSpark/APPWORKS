@@ -8754,7 +8754,7 @@
     "src/views/features/organization/organization-directory.vue": {
       "sourceFile": "src/views/features/organization/organization-directory.vue",
       "shardFile": "files/src/views/features/organization/organization-directory.vue.json",
-      "sourceModifiedAt": "2026-12-07T09:00:16.736Z"
+      "sourceModifiedAt": "2026-12-07T15:03:54.758Z"
     },
     "src/views/features/organization/organization-structure/ui/enterprise-department-tree.vue": {
       "sourceFile": "src/views/features/organization/organization-structure/ui/enterprise-department-tree.vue",
@@ -8779,12 +8779,12 @@
     "src/views/features/organization/user-management/ui/unassigned-people-directory.vue": {
       "sourceFile": "src/views/features/organization/user-management/ui/unassigned-people-directory.vue",
       "shardFile": "files/src/views/features/organization/user-management/ui/unassigned-people-directory.vue.json",
-      "sourceModifiedAt": "2026-12-07T08:35:56.374Z"
+      "sourceModifiedAt": "2026-12-07T15:03:54.760Z"
     },
     "src/views/features/organization/user-management/ui/user-management-page.vue": {
       "sourceFile": "src/views/features/organization/user-management/ui/user-management-page.vue",
       "shardFile": "files/src/views/features/organization/user-management/ui/user-management-page.vue.json",
-      "sourceModifiedAt": "2026-12-07T09:37:10.126Z"
+      "sourceModifiedAt": "2026-12-07T15:03:54.759Z"
     },
     "src/views/features/shared/ai/ai-data-entry-dialog.vue": {
       "sourceFile": "src/views/features/shared/ai/ai-data-entry-dialog.vue",

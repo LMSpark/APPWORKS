@@ -42,7 +42,8 @@ AI用途：需要理解应用入口、平台视图或业务服务接线时，用
 import { ref, shallowRef, onMounted, computed, onBeforeUnmount, toRaw } from 'vue'
 import { isNavigationFailure, NavigationFailureType, useRouter } from 'vue-router'
 import { lowcodeApi, readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
-import { buildApplicationRootPath, APPLICATION_CATALOG_PROJECT_ID } from '@/platform-adapters/application-access/application-scope'
+import { APPLICATION_CATALOG_PROJECT_ID } from '@/platform-adapters/application-access/application-scope'
+import { pushApplicationHome } from '@/services/project/navigation/project-navigation-guard'
 import { isCommittedApplicationPage } from '@/platform-adapters/project/project-shell'
 import { NativePageRuntimeSession } from '@spark-appworks/spark-app'
 import {PAGE_RUNTIME, RendererList, RendererPageHeader, RendererSection, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
@@ -167,9 +168,12 @@ async function handleSwitch(row: DataRow) {
     if (!read) throw new Error('应用目录已失效，请重试读取')
     read.assertCurrent()
     const original = toRaw(row)
-    read.view.captureReadRow(original, ['rowid'])()
+    const assertRow = read.view.captureReadRow(original, ['rowid'])
     const project = projectLowcodeApplication(read.view, original)
-    const failure = await router.push(buildApplicationRootPath({ projectId: project.id }))
+    const failure = await pushApplicationHome(router, project.id, () => {
+      read.assertCurrent()
+      assertRow()
+    })
     if (failure) {
       if (isNavigationFailure(failure, NavigationFailureType.cancelled)) return
       throw new Error('应用页面导航未完成')

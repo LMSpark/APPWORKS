@@ -7469,8 +7469,8 @@
     "src/services/project/navigation/project-navigation-guard.ts": {
       "sourceFile": "src/services/project/navigation/project-navigation-guard.ts",
       "shardFile": "files/src/services/project/navigation/project-navigation-guard.ts.json",
-      "sourceModifiedAt": "2026-12-07T11:45:41.739Z",
-      "declarationFingerprint": "126b720a17e436692389e7b9540dc357f53bd4776cd951c3865029e7c69fc45b"
+      "sourceModifiedAt": "2026-12-07T17:53:14.228Z",
+      "declarationFingerprint": "d24e771bf95ac44912e69397f34b7d3a0095b6ad504c84834362f4913565ba87"
     },
     "src/services/project/project-settings.ts": {
       "sourceFile": "src/services/project/project-settings.ts",
@@ -7517,7 +7517,7 @@
     "src/views/app/AppList.vue": {
       "sourceFile": "src/views/app/AppList.vue",
       "shardFile": "files/src/views/app/AppList.vue.json",
-      "sourceModifiedAt": "2026-12-07T10:41:43.852Z",
+      "sourceModifiedAt": "2026-12-07T17:53:14.231Z",
       "declarationFingerprint": "720c2acbad2528546f9260e00b918ba43830a5f1497e24d738c9125ca36063d0"
     },
     "src/views/app/Settings.vue": {
@@ -7901,7 +7901,7 @@
     "src/views/features/application/application-manager/ui/application-manager-page.vue": {
       "sourceFile": "src/views/features/application/application-manager/ui/application-manager-page.vue",
       "shardFile": "files/src/views/features/application/application-manager/ui/application-manager-page.vue.json",
-      "sourceModifiedAt": "2026-12-07T17:17:35.495Z",
+      "sourceModifiedAt": "2026-12-07T17:57:09.315Z",
       "declarationFingerprint": "720c2acbad2528546f9260e00b918ba43830a5f1497e24d738c9125ca36063d0"
     },
     "src/views/features/application/application-manager/ui/application-reference-dialog.vue": {

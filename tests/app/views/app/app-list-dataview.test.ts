@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {defineComponent, h} from 'vue'
 import {flushPromises, mount} from '@vue/test-utils'
-import {createMemoryHistory, createRouter} from 'vue-router'
+import {createMemoryHistory, createRouter, type Router} from 'vue-router'
 import ElementPlus from 'element-plus'
 import {PAGE_SERVICE, useSparkComponent, type PageServiceCapability} from '@spark-appworks/spark-component'
 import AppList from '@/views/app/AppList.vue'
@@ -16,7 +16,15 @@ const state = vi.hoisted(() => ({
   catalogTotal: undefined as number | undefined,
   projectId: 'APP',
   loadedScenarioIds: [] as string[],
+  catalogCurrent: true,
+  rowCurrent: true,
+  openApplication: vi.fn<(router: Pick<Router,'push'>, projectId: string, assertCurrent: () => void) => Promise<unknown>>(),
+  captureReadRow: vi.fn((_row: unknown, _fields: readonly string[]) => () => {
+    if (!state.rowCurrent) throw Error('已选择的应用原行失效')
+  }),
 }))
+
+vi.mock('@/services/project/navigation/project-navigation-guard', () => ({pushApplicationHome: state.openApplication}))
 
 vi.mock('@spark-appworks/spark-project-model', async importOriginal => ({
   ...await importOriginal<typeof import('@spark-appworks/spark-project-model')>(),
@@ -29,7 +37,9 @@ vi.mock('@spark-appworks/spark-project-model', async importOriginal => ({
         getView: () => ({primaryKey: 'rowid', queryConfig: {allPages: state.allPages, distinct: state.distinct}, dataTable: {modelBinding: {modelName: 'Base_AppSystemList'}},
           countReported: true, get total() { return state.catalogTotal ?? state.rows.length },
           get rows() { return state.rows }, fieldAccess: () => ({read: 'visible'}), requestRefresh: state.dataViewLoad,
-          getPkKey: (row: {rowid: string}) => row.rowid, captureReadResult: () => () => {},
+          getPkKey: (row: {rowid: string}) => row.rowid,
+          captureReadResult: () => () => {if (!state.catalogCurrent) throw Error('应用目录原读取失效')},
+          captureReadRow: state.captureReadRow,
           events: {on: () => {}, off: () => {}}}),
         onAnyViewChange: () => () => undefined,
       }
@@ -74,6 +84,7 @@ const RendererListStub = defineComponent({
       const children = props.children as Array<{id: string; type: string; props?: Record<string, unknown>; children?: Array<{id: string; props?: Record<string, unknown>}>}>
       const toolbar = children.find(child => child.type === 'r-toolbar')
       const switchAction = toolbar?.children?.find(child => child.id === 'app-switch')
+      const onSwitch = switchAction?.props?.['onClick']
       const visible = children.flatMap(child => child.type === 'r-toolbar' ? child.children ?? [] : [child]).filter(child => {
         const condition = child.props?.['onBeforeRender']
         return typeof condition !== 'function' || condition({row, dataSource})
@@ -94,7 +105,8 @@ const RendererListStub = defineComponent({
         'data-switch-has-handler': String(typeof switchAction?.props?.['onClick'] === 'function'),
         'data-switch-view-key': String(switchAction?.props?.['dataViewKey'] ?? ''),
         'data-description-field': String(children.find(child => child.id === 'app-description')?.props?.['dataField'] ?? ''),
-      }, state.rows.map(item => item.AppDesc).join(' '))
+      }, [state.rows.map(item => item.AppDesc).join(' '), typeof onSwitch === 'function' && row
+        ? h('button', {'data-testid':'enter-application', onClick:() => onSwitch(row)}, '进入应用') : null])
     }
   },
 })
@@ -103,7 +115,13 @@ const RendererPageHeaderStub = defineComponent({
   setup(props) { return () => h('header', {'data-testid': 'standard-page-header', 'data-view-key': props.dataViewKey}, props.title) },
 })
 const mounted: Array<{unmount: () => void}> = []
-afterEach(() => { mounted.splice(0).forEach(item => item.unmount()); state.allPages = true; state.distinct = true; state.catalogTotal = undefined; state.projectId = 'APP'; state.loadedScenarioIds = []; state.rows = [{rowid: 'APP-1', AppName: 'alpha', AppDesc: 'Alpha', IsSys: 0}]; vi.clearAllMocks() })
+afterEach(() => {
+  mounted.splice(0).forEach(item => item.unmount())
+  Object.assign(state, {allPages:true, distinct:true, catalogTotal:undefined, projectId:'APP', loadedScenarioIds:[],
+    rows:[{rowid:'APP-1', AppName:'alpha', AppDesc:'Alpha', IsSys:0}], catalogCurrent:true, rowCurrent:true})
+  state.openApplication.mockReset()
+  vi.clearAllMocks()
+})
 
 async function mountAt(path: string) {
   const router = createRouter({history: createMemoryHistory(), routes: [
@@ -123,10 +141,30 @@ async function mountAt(path: string) {
   const wrapper = mount(Host, {global: {plugins: [router, ElementPlus], stubs: {RendererList: RendererListStub, RendererPageHeader: RendererPageHeaderStub}}})
   mounted.push(wrapper)
   await flushPromises()
-  return {wrapper, router}
+  return {wrapper, router, pageService}
 }
 
 describe('AppList DataView routing', () => {
+  it.each(['current', 'expired catalog', 'expired row'] as const)(
+    'uses the formal catalog and row proof at application activation for a %s selection', async selection => {
+      state.openApplication.mockImplementationOnce(async (router, _projectId, assertCurrent) => {
+        assertCurrent()
+        await Promise.resolve()
+        state.catalogCurrent = selection !== 'expired catalog'
+        state.rowCurrent = selection !== 'expired row'
+        assertCurrent()
+        return router.push('/target')
+      })
+      const {wrapper, router, pageService} = await mountAt('/app-list')
+      await wrapper.get('[data-testid="enter-application"]').trigger('click')
+      await flushPromises()
+      expect(state.openApplication).toHaveBeenCalledExactlyOnceWith(router, 'APP-1', expect.any(Function))
+      expect(state.captureReadRow).toHaveBeenCalledExactlyOnceWith(state.rows[0], ['rowid'])
+      expect(router.currentRoute.value.path).toBe(selection === 'current' ? '/target' : '/app-list')
+      if (selection !== 'current') expect(pageService.showMessage).toHaveBeenCalledWith(expect.stringContaining('失效'), 'error')
+    },
+  )
+
   it('loads the default catalog through its formal DataView without requiring an app selection', async () => {
     state.projectId = ''
     state.rows = [{rowid: 'APP-1', AppName: 'alpha', AppDesc: 'Alpha'}]

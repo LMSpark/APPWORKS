@@ -58,14 +58,6 @@ describe('AppList formal scenario data binding', () => {
     expect(source).toContain('暂无描述')
   })
 
-  it('uses the formal catalog snapshot and its original row before navigating', () => {
-    expect(source).toContain('readLowcodeApplicationCatalogView(loaded')
-    expect(source).toContain('read.assertCurrent()')
-    expect(source).toContain("read.view.captureReadRow(original, ['rowid'])()")
-    expect(source).toContain('projectLowcodeApplication(read.view, original)')
-    expect(source).toContain("Object.hasOwn(row, fieldName) && dataSource.fieldAccess(row, fieldName).read === 'visible'")
-  })
-
   it('uses the authenticated formal catalog on the registered scenario and preserves cancellation/disposal guards', () => {
     expect(source).toContain('loadLowcodeApplicationCatalog(assertAttempt)')
     expect(source).toContain("const scenarioId = getSystemScenarioResource('projectBlueprint').scenarioId")

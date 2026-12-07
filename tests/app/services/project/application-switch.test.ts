@@ -248,7 +248,7 @@ async function mountMixedNavigation(mountShell = true) {
   })
   router.beforeEach((to, from) => guard.resolve(to, from))
   router.beforeResolve(to => guard.commit(to))
-  return { router, dynamic, wrapper, reportRecovery }
+  return { router, dynamic, wrapper, reportRecovery, guard }
 }
 
 
@@ -353,7 +353,8 @@ it('isolated navigation recovery resolves the application root with formal home 
 })
 
 async function mountRealCatalog() {
-  const { router, dynamic, reportRecovery } = await mountMixedNavigation(false)
+  const { router, dynamic, reportRecovery, guard } = await mountMixedNavigation(false)
+  guard.installRouteSubmission()
   await router.push('/apps/homepage/app-list')
   vi.mocked(activateLowcodeApplication).mockClear()
   const { wrapper, showMessage } = mountWithPageService(AppList, {
@@ -370,7 +371,7 @@ it('isolated navigation recovery sends AppList entry to the formal root and veri
   const push = vi.spyOn(router, 'push')
   await enter.trigger('click')
   await flushPromises()
-  expect(push).toHaveBeenCalledExactlyOnceWith('/apps/APP-A')
+  expect(push).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({path: '/apps/APP-A'}))
   expect(vi.mocked(activateLowcodeApplication).mock.calls.map(call => call[0])).toEqual(['APP-A'])
   expect(router.currentRoute.value.fullPath).toBe('/apps/APP-A/dashboard')
   expect(dynamic.getSystemPageInstance(router.currentRoute.value)?.instanceId).toBeDefined()

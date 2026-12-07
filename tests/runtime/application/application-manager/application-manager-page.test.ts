@@ -1,21 +1,17 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {readFileSync} from 'node:fs'
-import {config, DOMWrapper, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
-import {defineComponent, h} from 'vue'
-import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
-import ElementPlus, {ElMessage} from 'element-plus'
-import {PageRuntime} from '@spark-appworks/spark-project-model'
+import {config, DOMWrapper, type VueWrapper} from '@vue/test-utils'
+import {ElMessage} from 'element-plus'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {PAGE_SERVICE, RendererButton, RendererTable, Spark, registerAllRenderers, useSparkComponent, type PageServiceCapability} from '@spark-appworks/spark-component'
+import {RendererButton, RendererTable, registerAllRenderers} from '@spark-appworks/spark-component'
 import {getVuePageEntry} from '@/registries/vue-page-registry'
 import * as Fixture from './application-manager.fixture'
+import {createApplicationManagerPageHarness, menuScenarioId, settle, type ApplicationManagerEntryState} from './application-manager-page-harness'
 import {pagedata} from '../../page/api-provider/api-provider.fixture'
 import applicationScenario from '../../../../config/pages/application/application-manager/pagedata.json'
 
 import menuScenario from '../../../../config/pages/application/data-menu/pagedata.json?raw'
 
-const menuScenarioId = '2CA968B3513084BA2537BB0C85AE945E'
-const menuPath = '/features/application/data-menu/ui/data-menu-page'
 const {api, APPLICATION_MANAGER_PATH, APPLICATION_MANAGER_SCENARIO: SCENARIO, OWNER_ROLE, resetApplicationManagerFixture} = Fixture
 const confirmBox = vi.hoisted(() => vi.fn<(message: string, title: string) => Promise<string>>())
 const pageUi = vi.hoisted(() => ({showMessage: vi.fn<(message: string, type?: string) => void>()}))
@@ -33,6 +29,13 @@ const defaultApp = vi.hoisted(() => {
     verify: vi.fn(async () => {state.recovery = null; state.id = 'APP-1'}),
     checkExit: vi.fn(async (id: string) => {if (state.id === id) throw Error('请先清除或改设企业默认项目')})}
   return state
+})
+const entryState = vi.hoisted((): ApplicationManagerEntryState => ({selected:'APP', pendingActivation:null, dynamic:null}))
+
+vi.mock('@spark-appworks/spark-app', async importOriginal => {
+  const original = await importOriginal<typeof import('@spark-appworks/spark-app')>()
+  return {...original, getDynamicRouter: () => entryState.dynamic ?? original.getDynamicRouter(),
+    getNavHomePath: () => entryState.dynamic?.getNavTree()?.homePath ?? original.getNavHomePath()}
 })
 const session = vi.hoisted(() => ({identity: {userId: 'USER-1', enterpriseId: 'ENT-1'}, enterprise: {id: 'ENT-1', shortName: 'ME'}}))
 
@@ -52,7 +55,9 @@ vi.mock('@/platform-adapters/resources/application/project-blueprint-document', 
 }))
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return api.state.http},
+  hasLowcodeSession: () => true,
   lowcodeApi: {
+    platform: {captureAuthenticationScope: () => () => true, cancelPendingApplicationSelection() {}},
     readRequestScope: (...args: unknown[]) => api.service.readRequestScope(...args),
     session: {get: () => session},
     dataSpace: {get design() {return api.service}, get runtime() {return api.state.runtime}},
@@ -61,7 +66,20 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
     uploadWorkingText: async () => {throw new Error('应用管理页不写场景文件')},
     uploadTextVersion: async () => {throw new Error('应用管理页不写场景版本')},
   },
-  readLowcodePrincipal: () => ({applicationId: 'APP'}),
+  readLowcodePrincipal: () => ({applicationId: entryState.selected}),
+}))
+vi.mock('@/platform-adapters/application-access/lowcode-application-entry', () => ({
+  activateLowcodeApplication: async (project: string, signal: AbortSignal, beforeCommit: () => void) => {
+    if (project === 'APP-1') await entryState.pendingActivation?.()
+    signal.throwIfAborted()
+    beforeCommit()
+    entryState.selected = project
+    return {assertCurrent() {if (entryState.selected !== project) throw new Error('原项目已失效')}}
+  },
+  enterLowcodeApplicationCatalog: () => {
+    entryState.selected = null
+    return {assertCurrent() {if (entryState.selected !== null) throw new Error('原目录已失效')}}
+  },
 }))
 vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {
@@ -101,83 +119,6 @@ afterEach(() => {
   config.global.stubs = originalStubs
 })
 
-async function settle(): Promise<void> {
-  for (let index = 0; index < 6; index++) await flushPromises()
-}
-
-async function open(wait = true, entry: 'manager' | 'relations' | 'menu' = 'manager') {
-  const observed = new Set<PageRuntime>()
-  const load = PageRuntime.prototype.load
-  vi.spyOn(PageRuntime.prototype, 'load').mockImplementation(function(this: PageRuntime) {
-    observed.add(this)
-    return load.call(this)
-  })
-  const router = createRouter({history: createMemoryHistory(), routes: [
-    {path: `/apps/:projectId${APPLICATION_MANAGER_PATH}`, component: ApplicationManagerPage,
-      meta: {blueprintScenarioId: SCENARIO, nodeId: SCENARIO, systemPageIdentityState: 'resolved'}},
-    {path: '/:pathMatch(.*)*', component: defineComponent({setup: () => () => h('div')})},
-  ]})
-  if (entry === 'relations') api.service.readRequestScope.mockReturnValue({token: 'scope', headers: {'X-AppId': 'APP-1'}})
-  if (entry === 'relations') router.addRoute({
-    path: '/apps/:projectId/features/application/application-context/ui/application-database-relations-page',
-    component: () => import('@/views/features/application/application-context/ui/application-database-relations-page.vue'),
-    meta: {blueprintScenarioId: Fixture.DATABASE_RELATIONS_SCENARIO, nodeId: Fixture.DATABASE_RELATIONS_SCENARIO, systemPageIdentityState: 'resolved'},
-  })
-  if (entry === 'menu') router.addRoute({
-    path: `/apps/:projectId${menuPath}`,
-    component: () => import('@/views/features/application/data-menu/ui/data-menu-page.vue'),
-    meta: {blueprintScenarioId: menuScenarioId, nodeId: menuScenarioId, systemPageIdentityState: 'resolved'},
-  })
-  await router.push(entry === 'menu' ? `/apps/APP${menuPath}` : entry === 'relations'
-    ? '/apps/APP-1/features/application/application-context/ui/application-database-relations-page'
-    : `/apps/APP${APPLICATION_MANAGER_PATH}`)
-  await router.isReady()
-  const pageService: PageServiceCapability = {
-    copyText: async () => {},
-    showMessage: (message, type = 'info') => { pageUi.showMessage(message, type); ElMessage({message, type}) },
-    showConfirm: async (message, title) => confirmBox(message, title ?? '确认').then(() => true, () => false),
-    showPrompt: async () => null,
-    showAlert: async () => {},
-    showDialog: async () => 'cancel',
-    selectEntities: async () => [],
-    browseFiles: async () => [],
-    uploadFiles: async () => { throw new Error('应用管理页测试不模拟上传') },
-    showLoading: () => {},
-    navigate: () => {},
-  }
-  const wrapper = mount(defineComponent({
-    setup() {
-      const {sparkProvide} = useSparkComponent({type: 'application-manager-page-test'})
-      sparkProvide(PAGE_SERVICE, pageService)
-      return () => h(RouterView)
-    },
-  }), {
-    attachTo: document.body,
-    global: {
-      stubs: {transition: false},
-      plugins: [router, ElementPlus, Spark.createPlugin()],
-    },
-  })
-  wrappers.push(wrapper)
-  if (wait) await vi.waitFor(async () => {
-    await flushPromises()
-    expect(wrapper.text()).not.toContain('正在读取应用目录')
-  }, {timeout: 10000})
-  await settle()
-  const dataSet = () => {
-    const runtime = [...observed].find(item => !item.destroyed && item.getDataSet(SCENARIO))
-    const found = runtime?.getDataSet(SCENARIO)
-    if (!found) throw new Error('应用管理正式数据集未装配')
-    return found
-  }
-  const view = (table: string, viewId = 'default') => {
-    const found = dataSet().getView(table, viewId)
-    if (!found) throw new Error(`应用管理缺少视图 ${table}@${viewId}`)
-    return found
-  }
-  return {wrapper, router, observed, dataSet, view}
-}
-
 function buttons(label: string): HTMLButtonElement[] {
   return [...document.body.querySelectorAll('button')].filter(item => item.textContent?.trim() === label)
 }
@@ -213,6 +154,20 @@ async function pickDatabase(server: string): Promise<void> {
   confirm.click()
   await settle()
 }
+
+function clearEntry() {
+  entryState.selected = 'APP'
+  entryState.pendingActivation = null
+  entryState.dynamic = null
+}
+
+afterEach(clearEntry)
+
+const {open, setupEntry} = createApplicationManagerPageHarness({
+  ApplicationManagerPage, wrappers, entryState, clearEntry,
+  showMessage: (message, type = 'info') => {pageUi.showMessage(message, type); ElMessage({message, type})},
+  showConfirm: async (message, title) => confirmBox(message, title ?? '确认').then(() => true, () => false),
+})
 
 describe('application manager restored with standard components and formal DataViews', () => {
   it('declares the list, form, companion and navigation views with constant owner scope and no cascades', () => {
@@ -1360,20 +1315,6 @@ describe('application manager restored with standard components and formal DataV
     expect(http.records['Base_MainBody_RoleUser']).toHaveLength(1)
   })
 
-  it('submits the application root so the target can choose its own homepage', async () => {
-    const {wrapper,router} = await open()
-    const targetPath = '/apps/APP-1/formal-landing'
-    const target = defineComponent({render:() => null})
-    router.addRoute({path:'/apps/APP-1',redirect:targetPath})
-    router.addRoute({path:targetPath,component:target,meta:{nodeId:'formal-home'}})
-    const push = vi.spyOn(router,'push')
-    rowButtonFor(wrapper,'needle description','进入应用').click()
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(targetPath))
-    expect(push).toHaveBeenCalledExactlyOnceWith('/apps/APP-1')
-    expect(router.currentRoute.value.meta['nodeId']).toBe('formal-home')
-    expect(http.saves).toEqual([])
-  })
-
   it('enters project management through the guarded application route', async () => {
     const {wrapper, router} = await open()
     rowButtonFor(wrapper, 'needle description', '项目管理').click(); await settle()
@@ -1491,5 +1432,43 @@ describe('application manager restored with standard components and formal DataV
     expect(prior?.destroyed).toBe(true)
     expect(wrapper.findComponent(RendererTable).exists()).toBe(false)
     expect(wrapper.text()).not.toContain('fixture record 1')
+  })
+})
+
+describe('从应用管理进入目标应用自己的运行首页', () => {
+  it.each([false, true])('当前页按钮用正式目标根选择目标首页，有同路径等于 %s', async samePath => {
+    const f = await setupEntry(samePath)
+    rowButtonFor(f.wrapper, 'needle description', '进入应用').click()
+    await settle()
+    expect(f.submissions[0]).toBe('/apps/APP-1')
+    expect(f.loads).toContain('APP-1')
+    expect(f.router.currentRoute.value.path).toBe(`/apps/APP-1${f.targetHome}`)
+    expect(f.router.currentRoute.value.meta['nodeId']).toBe('target-home')
+    expect(f.reportRecovery).not.toHaveBeenCalled()
+    expect(pageUi.showMessage).toHaveBeenCalledWith('已进入应用','success')
+    expect(http.saves).toEqual([])
+  })
+
+
+  it('retains the original application when its application directory row expires during target activation', async () => {
+    const f = await setupEntry(false)
+    let release: () => void = () => undefined
+    let waiting = false
+    const pending = new Promise<void>(resolve => {release = resolve})
+    entryState.pendingActivation = async () => {waiting = true; await pending}
+    try {
+      rowButtonFor(f.wrapper, 'needle description', '进入应用').click()
+      await vi.waitFor(() => expect(waiting).toBe(true))
+      http.hiddenFieldsById['Base_AppSystemList'] = {'APP-1': ['rowid']}
+      const refreshed = await f.view('Base_AppSystemList').requestRefresh({defer: false})
+      expect(refreshed.refreshStatus).toBe('read')
+      release()
+      await settle()
+      expect(entryState.selected).toBe('APP')
+      expect(f.router.currentRoute.value.path).toBe(f.sourceRoute)
+      expect(pageUi.showMessage).toHaveBeenCalledWith(expect.stringContaining('进入应用失败'), 'error')
+      expect(pageUi.showMessage).not.toHaveBeenCalledWith('已进入应用', 'success')
+      expect(http.saves).toEqual([])
+    } finally {release()}
   })
 })

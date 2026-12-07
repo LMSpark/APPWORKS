@@ -143,9 +143,9 @@
         "method.reportRecovery.return": true
       }
     },
-    "BusinessHomeOptions": {
+    "ApplicationHomeOptions": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "title": "BusinessHomeOptions",
+      "title": "ApplicationHomeOptions",
       "anyOf": [
         {
           "type": "object",
@@ -156,6 +156,12 @@
             "mode": {
               "const": "push"
             },
+            "businessHomeOnly": {
+              "enum": [
+                false,
+                true
+              ]
+            },
             "assertSourceCurrent": {
               "type": "object",
               "title": "() => void"
@@ -164,6 +170,7 @@
           "required": [
             "projectId",
             "mode",
+            "businessHomeOnly",
             "assertSourceCurrent"
           ],
           "additionalProperties": false
@@ -229,16 +236,16 @@
           "type": "object",
           "title": "(projectId: string) => Promise<void>"
         },
-        "method.navigateBusinessHome.params": {
+        "method.navigateApplicationHome.params": {
           "type": "object",
           "properties": {
             "options": {
-              "$ref": "#/$defs/BusinessHomeOptions"
+              "$ref": "#/$defs/ApplicationHomeOptions"
             }
           },
           "additionalProperties": false
         },
-        "method.navigateBusinessHome.return": {
+        "method.navigateApplicationHome.return": {
           "type": "object",
           "title": "Promise<NavigationFailure | void>"
         },
@@ -277,7 +284,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-07T11:45:41.739Z",
+  "generatedAt": "2026-12-07T17:53:14.228Z",
   "models": {
     "NavigationRouter": {
       "name": "NavigationRouter",
@@ -462,16 +469,16 @@
         "members": {}
       }
     },
-    "BusinessHomeOptions": {
-      "name": "BusinessHomeOptions",
+    "ApplicationHomeOptions": {
+      "name": "ApplicationHomeOptions",
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    projectId: string;\n} & ({\n    mode: 'push';\n    assertSourceCurrent: () => void;\n} | {\n    mode: 'replace';\n    verifyConfiguredDefault: VerifyConfiguredDefault;\n})>",
+        "declarationTypeText": "Readonly<{\n    projectId: string;\n} & ({\n    mode: 'push';\n    businessHomeOnly: boolean;\n    assertSourceCurrent: () => void;\n} | {\n    mode: 'replace';\n    verifyConfiguredDefault: VerifyConfiguredDefault;\n})>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    projectId: string;\n} & ({\n    mode: 'push';\n    assertSourceCurrent: () => void;\n} | {\n    mode: 'replace';\n    verifyConfiguredDefault: VerifyConfiguredDefault;\n})>",
+            "typeText": "Readonly<{\n    projectId: string;\n} & ({\n    mode: 'push';\n    businessHomeOnly: boolean;\n    assertSourceCurrent: () => void;\n} | {\n    mode: 'replace';\n    verifyConfiguredDefault: VerifyConfiguredDefault;\n})>",
             "targetName": "Readonly"
           }
         ],
@@ -572,13 +579,13 @@
               }
             },
             {
-              "name": "navigateBusinessHome",
+              "name": "navigateApplicationHome",
               "parameters": [
                 {
                   "name": "options",
                   "type": {
                     "type": "reference",
-                    "name": "BusinessHomeOptions",
+                    "name": "ApplicationHomeOptions",
                     "sourcePath": "src/services/project/navigation/project-navigation-guard.ts"
                   }
                 }

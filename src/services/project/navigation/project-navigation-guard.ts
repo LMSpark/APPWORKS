@@ -49,8 +49,8 @@ type CatalogRecoveryInput = Readonly<{
 }>
 type VerifyConfiguredDefault = () => void | Promise<void>
 type ProjectSelectionIntent = Readonly<{signal?: AbortSignal; verifyConfiguredDefault?: VerifyConfiguredDefault; assertCurrent(): void}>
-type BusinessHomeOptions = Readonly<{projectId: string} & (
-  {mode: 'push'; assertSourceCurrent: () => void} | {mode: 'replace'; verifyConfiguredDefault: VerifyConfiguredDefault}
+type ApplicationHomeOptions = Readonly<{projectId: string} & (
+  {mode: 'push'; businessHomeOnly: boolean; assertSourceCurrent: () => void} | {mode: 'replace'; verifyConfiguredDefault: VerifyConfiguredDefault}
 )>
 
 const catalogHome = buildApplicationPath({ projectId: APPLICATION_CATALOG_PROJECT_ID }, '/app-list')
@@ -66,6 +66,7 @@ type PreparedDefaultHome = {
 }
 type DefaultHomeIntent = {
   mode: 'push' | 'replace'
+  businessHomeOnly: boolean
   path: string
   token: string
   from: RouteLocationNormalized
@@ -100,14 +101,21 @@ export function replaceEnterpriseDefaultApplication(
 ): ReturnType<Router['replace']> {
   const guard = installedGuards.get(router)
   if (!guard) throw new Error('默认应用导航缺少正式路由守卫')
-  return guard.navigateBusinessHome({projectId, mode:'replace', verifyConfiguredDefault})
+  return guard.navigateApplicationHome({projectId, mode:'replace', verifyConfiguredDefault})
+}
+
+/** 目录原行在实际提交项目会话前仍须有效，落点沿目标应用的登记首页。 */
+export function pushApplicationHome(router: NavigationRouter, projectId: string, assertSourceCurrent: () => void): ReturnType<Router['push']> {
+  const guard = installedGuards.get(router)
+  if (!guard) throw new Error('应用入口缺少正式路由守卫')
+  return guard.navigateApplicationHome({projectId, mode:'push', businessHomeOnly:false, assertSourceCurrent})
 }
 
 /** 显式打开个人业务首页。来源读取证明仅在应用选择提交前使用。 */
 export function pushApplicationBusinessHome(router: NavigationRouter, projectId: string, assertSourceCurrent: () => void): ReturnType<Router['push']> {
   const guard = installedGuards.get(router)
   if (!guard) throw new Error('应用入口缺少正式路由守卫')
-  return guard.navigateBusinessHome({projectId, mode:'push', assertSourceCurrent})
+  return guard.navigateApplicationHome({projectId, mode:'push', businessHomeOnly:true, assertSourceCurrent})
 }
 
 export class ProjectNavigationGuard {
@@ -254,14 +262,14 @@ export class ProjectNavigationGuard {
     this.defaultHomeIntent = undefined
   }
 
-  async navigateBusinessHome(options: BusinessHomeOptions): Promise<NavigationFailure | void> {
+  async navigateApplicationHome(options: ApplicationHomeOptions): Promise<NavigationFailure | void> {
     const {projectId, mode} = options
     const router = this.options.router
     const path = buildApplicationRootPath({projectId})
     const from = router.currentRoute.value
     if (mode === 'push') {
       if (!projectId || projectId === APPLICATION_CATALOG_PROJECT_ID || router.resolve(path).path !== path
-        || resolveExecutionProjectId(path) !== projectId || stripApplicationPath(path)) throw Error('申请关系的应用键无法用于正式导航')
+        || resolveExecutionProjectId(path) !== projectId || stripApplicationPath(path)) throw Error('原应用键无法用于正式导航')
       this.cancelDefaultLanding()
       const generation = this.externalSubmission
       await this.waitForHistoryRecovery({generation, source:from})
@@ -270,7 +278,7 @@ export class ProjectNavigationGuard {
     } else if (this.defaultHomeIntent !== undefined) this.cancelDefaultLanding()
     const token = crypto.randomUUID()
     const submission = {path, query:{[defaultHomeIntentQuery]:token}}
-    const request: DefaultHomeIntent = {path, token, from, submission, mode,
+    const request: DefaultHomeIntent = {path, token, from, submission, mode, businessHomeOnly:mode === 'replace' || options.businessHomeOnly,
       ...(options.mode === 'push' ? {assertSourceCurrent: options.assertSourceCurrent} : {verifyConfiguredDefault: options.verifyConfiguredDefault}),
       authenticationIsCurrent:lowcodeApi.platform.captureAuthenticationScope()}
     this.defaultHomeIntent = request
@@ -424,7 +432,7 @@ export class ProjectNavigationGuard {
       request.origin = to
       defaultLanding = request
     }
-    const businessHomeOnly = defaultLanding !== undefined
+    const businessHomeOnly = defaultLanding?.businessHomeOnly === true
     this.activeNavigation?.abort()
     const controller = new AbortController()
     this.activeNavigation = controller
@@ -446,7 +454,7 @@ export class ProjectNavigationGuard {
     const authenticationIsCurrent = lowcodeApi.platform.captureAuthenticationScope()
     const submission = this.externalSubmission
     const isCurrent = (): boolean => !controller.signal.aborted && authenticationIsCurrent()
-      && (!businessHomeOnly || this.externalSubmission === submission)
+      && (defaultLanding === undefined || this.externalSubmission === submission)
     // A history traversal moves the browser entry before the guard runs. Re-resolve that entry in place.
     const historyLocation = this.options.router.options.history.location
     const replaceHistoryEntry = from !== START_LOCATION && to.fullPath !== from.fullPath && historyLocation === to.fullPath
@@ -476,6 +484,7 @@ export class ProjectNavigationGuard {
         this.prepared.set(to, { ...prepared, isCurrent })
         return undefined
       }
+      defaultLanding?.assertSourceCurrent?.()
       const home = this.applicationHome(to, {projectId, dynamic})
       return home && replaceHistoryEntry ? {...home, replace: true} : home
     } catch (cause: unknown) {
@@ -495,8 +504,8 @@ export class ProjectNavigationGuard {
     if (home.path === to.path || resolveExecutionProjectId(home.path) !== projectId || !this.isManagedLocation(home, dynamic)) {
       throw new Error('当前应用没有已登记的可用首页')
     }
-    const query = { ...to.query, ...home.query }
-    return { path: home.path, query, hash: home.hash || to.hash }
+    const {[defaultHomeIntentQuery]:_intentToken, ...query} = to.query
+    return { path: home.path, query: {...query, ...home.query}, hash: home.hash || to.hash }
   }
 
   /** 按正式业务菜单顺序核对候选。只有明确不可用的节点可继续检查下一项。 */
@@ -611,7 +620,7 @@ export class ProjectNavigationGuard {
         receipt.assertCurrent()
       }
       await this.registerProject(projectId, dynamic, assertTargetCurrent)
-      const destination = defaultLanding
+      const destination = defaultLanding?.businessHomeOnly
         ? await this.businessApplicationHome(to, {dynamic, intent, request:defaultLanding, assertTargetCurrent})
         : this.applicationHome(to, {projectId, dynamic}) ?? { path: to.path, query: to.query, hash: to.hash }
       const target = intent.replaceHistoryEntry ? {...destination, replace: true} : destination

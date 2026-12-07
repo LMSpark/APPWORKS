@@ -37,9 +37,10 @@ import {buildDataViewKey, type DataRow, type DataView, type SparkNode} from '@sp
 import {RendererButton, RendererSection, RendererTable, useSparkComponent, type RFilterProps, type RToolbarProps, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {lowcodeApi, readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 import {submitBlueprintDocument} from '@/platform-adapters/resources/application/project-blueprint-document'
-import {buildApplicationPath, buildApplicationRootPath} from '@/platform-adapters/application-access/application-scope'
+import {buildApplicationPath} from '@/platform-adapters/application-access/application-scope'
 import {isCommittedApplicationPage} from '@/platform-adapters/project/project-shell'
 import {PROJECT_MANAGEMENT_PATH, PROJECT_MANAGEMENT_NODE_ID} from '@/services/project/navigation/project-management-target'
+import {pushApplicationHome} from '@/services/project/navigation/project-navigation-guard'
 import {EnterpriseDefaultApplication} from '@/services/tenant/enterprise-landing'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import type {ApplicationDeletion} from '../model/application-delete-settlement'
@@ -358,12 +359,13 @@ async function enterApplication(row: DataRow, target?: ApplicationTarget): Promi
   if (!projectId) throw new Error('应用目录缺少可读的应用身份')
   if (!readLowcodePrincipal()) throw new Error('未登录，无法切换应用')
   assertCurrent()
-  const destination = target
-    ? {path:buildApplicationPath({projectId},target.path), ...(target.query ? {query:target.query} : {})}
-    : buildApplicationRootPath({projectId})
-  const failed = await router.push(destination)
-  if (isNavigationFailure(failed, NavigationFailureType.cancelled)) return false
-  if (failed) throw new Error('应用页面导航未完成')
+  const failed = target
+    ? await router.push({path:buildApplicationPath({projectId},target.path), ...(target.query ? {query:target.query} : {})})
+    : await pushApplicationHome(router, projectId, assertCurrent)
+  if (failed) {
+    if (isNavigationFailure(failed, NavigationFailureType.cancelled)) return false
+    throw new Error('应用页面导航未完成')
+  }
   return isCommittedApplicationPage(router.currentRoute.value, projectId)
 }
 async function openApplication(row: DataRow): Promise<void> {

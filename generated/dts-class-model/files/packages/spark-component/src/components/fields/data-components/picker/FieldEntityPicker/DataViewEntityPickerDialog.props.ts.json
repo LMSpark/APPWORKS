@@ -1,0 +1,318 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-component:components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props",
+    "sourcePath": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
+    "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
+    "packageName": "@spark-appworks/spark-component",
+    "modulePath": "components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props",
+    "jsdoc": "FieldEntityPicker 模块，属于 SPARK component field-level/data-field。\n组件目录: fields/data-components。\n导出 DtsTypeDeclarationModel symbol: DataViewEntityPickerProof, DataViewEntityPickerSource, DataViewEntityPickerDialogProps（共 3 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "DataViewEntityPickerProof",
+      "DataViewEntityPickerSource",
+      "DataViewEntityPickerDialogProps"
+    ],
+    "componentName": "FieldEntityPicker",
+    "componentType": "r-entity-picker",
+    "componentLevel": "field-level",
+    "componentLayer": "data-field",
+    "componentDirectory": "fields/data-components"
+  },
+  "$defs": {
+    "DataViewEntityPickerProof": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataViewEntityPickerProof",
+      "$defs": {
+        "method.assertCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.assertCurrent.return": true,
+        "method.verify.params": {
+          "type": "object",
+          "properties": {
+            "signal": {
+              "type": "object",
+              "title": "AbortSignal"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.verify.return": {
+          "type": "object",
+          "title": "Promise<void>"
+        }
+      }
+    },
+    "DataViewEntityPickerSource": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataViewEntityPickerSource",
+      "properties": {
+        "dataViewKey": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "../../../../../../../spark-data/src/node-tree/spark-node.ts.json#/$defs/SparkNode"
+          }
+        },
+        "filterFields": {
+          "type": "array",
+          "items": {
+            "$ref": "../../../../../../../spark-data/src/node-tree/spark-node.ts.json#/$defs/SparkNode"
+          }
+        }
+      },
+      "required": [
+        "dataViewKey",
+        "fields"
+      ],
+      "additionalProperties": false
+    },
+    "DataViewEntityPickerDialogProps": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "DataViewEntityPickerDialogProps",
+      "properties": {
+        "dataViewKey": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "../../../../../../../spark-data/src/node-tree/spark-node.ts.json#/$defs/SparkNode"
+          }
+        },
+        "filterFields": {
+          "type": "array",
+          "items": {
+            "$ref": "../../../../../../../spark-data/src/node-tree/spark-node.ts.json#/$defs/SparkNode"
+          }
+        },
+        "title": {
+          "type": "string"
+        },
+        "requiredFields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "queryContext": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        },
+        "pending": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "readonly": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "issue": {
+          "type": "string"
+        },
+        "chooseLabel": {
+          "type": "string"
+        },
+        "confirmLabel": {
+          "type": "string"
+        },
+        "missingSelectionMessage": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "dataViewKey",
+        "fields",
+        "title",
+        "requiredFields"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-08T01:48:04.305Z",
+  "models": {
+    "DataViewEntityPickerProof": {
+      "name": "DataViewEntityPickerProof",
+      "jsdoc": "Proof of the selected original row, reusable while its formal candidate query remains current.",
+      "declarationKind": "typeAlias",
+      "component": {
+        "name": "DataViewEntityPickerDialog",
+        "level": "field-level",
+        "layer": "data-field",
+        "directory": "fields/data-components"
+      },
+      "typeAlias": {
+        "declarationTypeText": "{\n    /** Recheck the original query, row, permissions and consumed fields before any use. */\n    assertCurrent(): void;\n    /** Repeat exact server readback without replacing candidate browsing state. */\n    verify(signal?: AbortSignal): Promise<void>;\n}",
+        "members": {
+          "methods": [
+            {
+              "name": "assertCurrent",
+              "jsdoc": "Recheck the original query, row, permissions and consumed fields before any use.",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
+              "name": "verify",
+              "jsdoc": "Repeat exact server readback without replacing candidate browsing state.",
+              "parameters": [
+                {
+                  "name": "signal",
+                  "type": {
+                    "type": "reference",
+                    "name": "AbortSignal"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "intrinsic",
+                    "name": "void"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "DataViewEntityPickerSource": {
+      "name": "DataViewEntityPickerSource",
+      "jsdoc": "A dedicated named, server-paged DataView and the standard fields used to present it.",
+      "declarationKind": "typeAlias",
+      "component": {
+        "name": "DataViewEntityPickerDialog",
+        "level": "field-level",
+        "layer": "data-field",
+        "directory": "fields/data-components"
+      },
+      "typeAlias": {
+        "declarationTypeText": "{\n    /** Candidate DataView in the current PageRuntime, separate from the edited record. */\n    dataViewKey: string;\n    /** Standard table field nodes. */\n    fields: SparkNode[];\n    /** Standard filter field nodes. Omit to hide the filter. */\n    filterFields?: SparkNode[];\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "dataViewKey",
+              "jsdoc": "Candidate DataView in the current PageRuntime, separate from the edited record.",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "fields",
+              "jsdoc": "Standard table field nodes.",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "filterFields",
+              "jsdoc": "Standard filter field nodes. Omit to hide the filter.",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "DataViewEntityPickerDialogProps": {
+      "name": "DataViewEntityPickerDialogProps",
+      "jsdoc": "The dialog emits an original DataView row after verifying the fields its caller will consume.",
+      "declarationKind": "typeAlias",
+      "component": {
+        "name": "DataViewEntityPickerDialog",
+        "level": "field-level",
+        "layer": "data-field",
+        "directory": "fields/data-components"
+      },
+      "typeAlias": {
+        "declarationTypeText": "DataViewEntityPickerSource & {\n    title: string;\n    /** Fields the caller will consume. The formal key is always verified. */\n    requiredFields: readonly string[];\n    /** Optional query context that the dialog installs while it holds the candidate view. */\n    queryContext?: DataView['queryContext'];\n    /** A caller operation is in progress. */\n    pending?: boolean;\n    /** Browse the candidates without selecting a value. */\n    readonly?: boolean;\n    /** An issue from consuming the selected row. */\n    issue?: string;\n    chooseLabel?: string;\n    /** Show a footer button that verifies the current row. */\n    confirmLabel?: string;\n    missingSelectionMessage?: string;\n}",
+        "declarationRelations": [
+          {
+            "kind": "intersection",
+            "typeText": "DataViewEntityPickerSource",
+            "targetName": "DataViewEntityPickerSource"
+          },
+          {
+            "kind": "intersection",
+            "typeText": "{\n    title: string;\n    /** Fields the caller will consume. The formal key is always verified. */\n    requiredFields: readonly string[];\n    /** Optional query context that the dialog installs while it holds the candidate view. */\n    queryContext?: DataView['queryContext'];\n    /** A caller operation is in progress. */\n    pending?: boolean;\n    /** Browse the candidates without selecting a value. */\n    readonly?: boolean;\n    /** An issue from consuming the selected row. */\n    issue?: string;\n    chooseLabel?: string;\n    /** Show a footer button that verifies the current row. */\n    confirmLabel?: string;\n    missingSelectionMessage?: string;\n}"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "title",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "requiredFields",
+              "jsdoc": "Fields the caller will consume. The formal key is always verified.",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "queryContext",
+              "jsdoc": "Optional query context that the dialog installs while it holds the candidate view.",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "pending",
+              "jsdoc": "A caller operation is in progress.",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "readonly",
+              "jsdoc": "Browse the candidates without selecting a value.",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "issue",
+              "jsdoc": "An issue from consuming the selected row.",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "chooseLabel",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "confirmLabel",
+              "jsdoc": "Show a footer button that verifies the current row.",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "missingSelectionMessage",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

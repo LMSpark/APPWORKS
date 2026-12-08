@@ -3,7 +3,7 @@ import {defineComponent, h} from 'vue'
 import DevPreviewTab from '@/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue'
 import {usePageDesign} from '@/views/features/application/application-function-management/ui/page-design/use-page-design'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {buildRuntimeDataSetPlanText, DataSet, type DataView} from '@spark-appworks/spark-data'
+import {buildRuntimeDataSetPlanText, compileRuntimeDataSetPlan, DataSet, parseRuntimeDataSetPlanFile, type DataView} from '@spark-appworks/spark-data'
 import {LowcodeApiError} from '@/platform-adapters/api'
 import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config/dictionary/resource'
 
@@ -352,6 +352,8 @@ describe('tool and shared scenario editing owners',()=>{
    {member:'selectionDelimiter',working:fixtureText(20).replace('"pageSize":20','"pageSize":20,"selectionDelimiter":""'),error:'不支持保存 selectionDelimiter'},
    {member:'treeConfig.rootParentValue',working:fixtureText(20).replace('"pageSize":20','"pageSize":20,"treeConfig":{"parentIdField":"id","rootParentValue":"000000"}'),error:'不支持保存 treeConfig.rootParentValue'},
     {member:'treeConfig.textField',working:fixtureText(20).replace('"pageSize":20','"pageSize":20,"treeConfig":{"parentIdField":"id","textField":"name"}'),error:'不支持保存 treeConfig.textField'},
+   {member:'queryConfig.tree',working:fixtureText(20).replace('"pageSize":20','"pageSize":20,"queryConfig":{"outputType":"SelfRefData","tree":{"keyField":"id","parentField":"parentId","nodeId":"root","mode":"parent"}}'),error:'不支持保存 queryConfig.tree',cold:true},
+    {member:'treeConfig.parentIdField',working:fixtureText(20).replace('"pageSize":20','"pageSize":20,"treeConfig":{"idField":"id","parentIdField":"parentId"}'),error:'发布树视图与工作场景不一致'},
     {member:'labelField',working:fixtureText(20).replace('"pageSize":20','"pageSize":20,"labelField":"id"'),error:'不支持保存 labelField'},
     {member:'fieldOptions',working:fixtureText(20).replace('"pageSize":20','"pageSize":20,"fieldOptions":{"id":{"tableName":"Orders","viewId":"detail","valueField":"id"}}'),error:'不支持保存 fieldOptions'},
     {member:'queryConfig.filterLookups',working:fixtureText(20).replace('"pageSize":20','"pageSize":20,"queryConfig":{"filterLookups":[{"field":"id","sourceViewKey":"scene@Orders@detail","matchField":"id","valueField":"id"}]}'),error:'不支持保存 queryConfig.filterLookups'},
@@ -366,13 +368,17 @@ describe('tool and shared scenario editing owners',()=>{
    {member:'filterExpression',working:fixtureText(20).replace('"pageSize":20','"pageSize":20,"filterExpression":{"field":"id","operator":"eq","value":"ONE"}'),error:'不支持保存可替换的初始过滤'},
   ]
   it.each(unsupportedPlanDefaults.flatMap(definition=>
-   (['initial','assembly','pointer'] as const).map(phase=>({...definition,phase}))
+   (definition.cold ? ['initial','assembly','pointer','cold'] as const : ['initial','assembly','pointer'] as const)
+    .map(phase=>({...definition,phase}))
   ))('rejects the stored Plan when $member is found at $phase',async ({member,phase,working,error})=>{
    configurePublicationSources('Dataset Plan')
    const {page,state,save,wrapper}=await openPublication('[]')
    expect(working).not.toBe(fixtureText(20))
-   httpGet.mockImplementation(async (url:string)=>({content:url==='scenario:scene'?working:url.endsWith('/rule.json')?'[]':''}))
+   let workingVisible = phase === 'initial' || phase === 'cold'
+   httpGet.mockImplementation(async (url:string)=>({content:url === 'scenario:scene'
+    ? (workingVisible ? working : fixtureText(20)) : url.startsWith('scenario:') ? null : url.endsWith('/rule.json')?'[]':''}))
    const observe=async()=>{
+    workingVisible = true
     await state.loadSelectedScenarioViews()
     const source=state.editor.getScenarioViews('scene')
     if(!source)throw Error('Missing the original loaded working scene')
@@ -386,7 +392,7 @@ describe('tool and shared scenario editing owners',()=>{
       await observe()
       return scenario(scenarioId)
      })
-    }else{
+    }else if(phase==='pointer'){
      const view=state.blueprintWorkspaceDataView.value!.view
      const apply=view.applyEditingRows.bind(view)
      vi.spyOn(view,'applyEditingRows').mockImplementationOnce(async ids=>{
@@ -415,6 +421,103 @@ describe('tool and shared scenario editing owners',()=>{
      expect(designVersions.size).toBeGreaterThan(0)
     }
    }finally{wrapper.unmount()}
+  })
+
+  it.each(['id', 'parentId'])('publishes a tree only if the formally assembled node key matches (%s)', async primaryKey => {
+   const {sources} = configurePublicationSources('Dataset Plan')
+   const treeConfig = {idField:'id', parentIdField:'parentId'}
+   const working = fixtureText(20).replace('"pageSize":20', `"pageSize":20,"treeConfig":${JSON.stringify(treeConfig)}`)
+   sources.set('scene', buildRuntimeDataSetPlanText({
+    scenarioId:'scene', space:{rowid:'scene', Name:'scene'},
+    models:[{rowid:'orders-model', Name:'Orders', Type:'数据库表'}],
+    fields:['id', 'parentId'].map(name => ({rowid:`orders-${name}`, dataModelId:'orders-model', type:'dataModel',
+     Name:name, FieldType:'varchar', IsOutput:1, IsPKey:name === 'id' ? 1 : 0})),
+    relations:[], scenarioConfig:{tables:{Orders:{
+     modelBinding:{modelId:'orders-model', modelName:'Orders'}, views:{default:{treeConfig}, detail:{}},
+    }}},
+   }))
+   assemblePlan.mockImplementation(async ({scenarioId, text}: {scenarioId:string; text:string}) => {
+    const plan = parseRuntimeDataSetPlanFile(text, scenarioId)
+    return DataSet.fromJson(compileRuntimeDataSetPlan(plan, scenarioId === 'scene'
+     ? {resolveFieldPrimaryKey: ({fieldName}) => fieldName === primaryKey} : {}).metadata)
+   })
+   const {page, state, save, wrapper} = await openPublication('[]')
+   try {
+    httpGet.mockImplementation(async (url:string) => ({content:url === 'scenario:scene'
+     ? working : url.startsWith('scenario:') ? null : url.endsWith('/rule.json') ? '[]' : ''}))
+    expect(state.editor.getScenarioViews('scene')).toBeNull()
+    page.actions.value.saveDelivery()
+    const status = () => state.statusMessages.value.map(message => message.text).join(' ')
+    await vi.waitFor(() => expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
+    if (primaryKey !== 'id') {
+     expect(status()).toContain('scene Orders@default 发布树视图与工作场景不一致')
+     expect(designVersions.size).toBe(0)
+     expect(designWorking.size).toBe(0)
+     expect(save).not.toHaveBeenCalled()
+     return
+    }
+    expect(status()).toContain('发布指针已一次切换并读回')
+    expect(save).toHaveBeenCalledOnce()
+    const reopened = DataSet.fromRuntimeDataSetPlan(sources.get('scene')!)
+    try {
+     expect(reopened.getView('Orders', 'default')?.treeConfig).toEqual(treeConfig)
+    } finally {reopened.destroy()}
+   } finally {wrapper.unmount()}
+  })
+
+  it.each(['cold', 'assembly', 'pointer'])('blocks a saved v1 Plan when its named tree is removed at %s', async phase => {
+   const {sources} = configurePublicationSources('Dataset Plan')
+   const treeConfig = {idField:'id', parentIdField:'parentId'}
+   const modelBinding = {modelId:'orders-model', modelName:'Orders'}
+   const scenarioConfig = {scenarioId:'scene', tables:{Orders:{modelBinding,
+    views:{default:{}, detail:{}, branches:{treeConfig}},
+   }}}
+   const planText = buildRuntimeDataSetPlanText({
+    scenarioId:'scene', space:{rowid:'scene', Name:'scene'},
+    models:[{rowid:'orders-model', Name:'Orders', Type:'数据库表'}],
+    fields:['id','parentId'].map(name=>({rowid:`orders-${name}`,dataModelId:'orders-model',type:'dataModel',
+     Name:name,FieldType:'varchar',IsOutput:1,IsPKey:name==='id'?1:0})),
+    relations:[],scenarioConfig,
+   })
+   sources.set('scene', planText)
+   const {page,state,save,wrapper} = await openPublication('[]')
+   let removed = phase === 'cold'
+   const observeRemoval = async () => {
+    removed = true
+    await state.loadSelectedScenarioViews()
+   }
+   assemblePlan.mockImplementation(async ({scenarioId,text}: {scenarioId:string; text:string}) => {
+    if (phase === 'assembly' && scenarioId === 'scene' && !removed) await observeRemoval()
+    return DataSet.fromJson(compileRuntimeDataSetPlan(parseRuntimeDataSetPlanFile(text,scenarioId)).metadata)
+   })
+   httpGet.mockImplementation(async (url:string) => ({content:url==='scenario:scene'
+    ? (removed ? fixtureText(20) : JSON.stringify(scenarioConfig))
+    : url.startsWith('scenario:') ? null : url.endsWith('/rule.json') ? '[]' : ''}))
+   try {
+    expect(state.editor.getScenarioViews('scene')).toBeNull()
+    if (phase === 'pointer') {
+     const view = state.blueprintWorkspaceDataView.value!.view
+     const apply = view.applyEditingRows.bind(view)
+     vi.spyOn(view,'applyEditingRows').mockImplementationOnce(async ids => {
+      const result = await apply(ids)
+      await observeRemoval()
+      return result
+     })
+    }
+    page.actions.value.saveDelivery()
+    const status=()=>state.statusMessages.value.map(message=>message.text).join(' ')
+    await vi.waitFor(()=>expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
+    expect(status()).toContain('scene Orders@branches 已从工作场景删除')
+    expect(savedVersions.has('orders-page-node')).toBe(false)
+    if (phase === 'pointer') {
+     expect(save).toHaveBeenCalledOnce()
+     expect(designVersions.size).toBeGreaterThan(0)
+    } else {
+     expect(save).not.toHaveBeenCalled()
+     expect(designVersions.size).toBe(0)
+     expect(designWorking.size).toBe(0)
+    }
+   } finally {wrapper.unmount()}
   })
 
   it('reads the original Plan publication receipt after the working fields and formal model binding change', async () => {
@@ -536,7 +639,8 @@ describe('tool and shared scenario editing owners',()=>{
    const {page, state, save, wrapper} = await openPublication('[]')
    const original = fixtureText(20)
    const remote = new Map([['scenario:scene', original]])
-   httpGet.mockImplementation(async (url: string) => ({content: remote.get(url) ?? (url.endsWith('/rule.json') ? '[]' : '')}))
+   httpGet.mockImplementation(async (url: string) => ({content: remote.get(url)
+    ?? (url.startsWith('scenario:') ? null : url.endsWith('/rule.json') ? '[]' : '')}))
    httpPut.mockImplementation(async (url: string, payload: {content: string}) => {remote.set(url, payload.content)})
    try {
     await state.loadSelectedScenarioViews()

@@ -13,6 +13,7 @@ import reviewRequests from '../../../../config/pages/application/enterprise-app-
 
 const confirmBox = vi.hoisted(() => vi.fn<(message: string, title: string) => Promise<string>>())
 const openBusinessHome = vi.hoisted(() => vi.fn())
+let authenticationGeneration = 0
 vi.mock('@/services/project/navigation/project-navigation-guard', () => ({
   pushApplicationBusinessHome: openBusinessHome,
 }))
@@ -29,6 +30,10 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeApi: {
     readRequestScope: (...args: unknown[]) => api.service.readRequestScope(...args),
     session: {get: () => session},
+    platform: {captureAuthenticationScope() {
+      const original = authenticationGeneration
+      return () => original === authenticationGeneration
+    }},
     dataSpace: {get design() {return api.service}, get runtime() {return api.state.runtime}},
   },
   lowcodeDesignFileUpload: {
@@ -54,6 +59,7 @@ const wrappers: VueWrapper[] = []
 const originalStubs = {...config.global.stubs}
 let http: ReturnType<typeof resetEnterpriseAppAuthFixture>
 beforeEach(() => {
+  authenticationGeneration = 0
   http = resetEnterpriseAppAuthFixture()
   session.enterprise.shortName = 'ME'
   session.identity.userId = 'U1'
@@ -522,7 +528,7 @@ describe('我的申请', () => {
     const view = runtime().resolveView(`${MY}@enterprise_app_auth@default`)
     if (!view) throw Error('Expected the original request view')
     const {commitAppAuthRecord} = await import('@/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model')
-    await expect(commitAppAuthRecord(view, 'A1')).rejects.toThrow('原记录没有已确认的保存回执')
+    await expect(commitAppAuthRecord(view, 'A1', view.captureReadResult())).rejects.toThrow('原记录没有已确认的保存回执')
     expect(http.saves).toHaveLength(0)
   })
 
@@ -555,7 +561,7 @@ describe('我的申请', () => {
     view.updateEditingValue('A1', 'review_comment', '另一笔仍待提交的草稿')
     const batch = dataSet.prepareSaveJournal({views: [{tableName: view.tableName, viewId: view.viewId, ids: ['A2']}]})
     const {commitAppAuthRecord} = await import('@/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model')
-    await expect(commitAppAuthRecord(view, 'A1')).rejects.toThrow('原保存批次尚未结算')
+    await expect(commitAppAuthRecord(view, 'A1', view.captureReadResult())).rejects.toThrow('原保存批次尚未结算')
     expect(dataSet.saveJournal.batchId).toBe(batch.batchId)
     expect(view.getEditingRow('A2')?.['review_comment']).toBe('前一笔原草稿')
     expect(view.getEditingRow('A1')?.['review_comment']).toBe('另一笔仍待提交的草稿')
@@ -582,7 +588,7 @@ describe('我的申请', () => {
     view.dirtyTracking.trackDelete('A1', row)
     const save = vi.spyOn(view.dataSet, 'saveRecord')
     const {commitAppAuthRecord} = await import('@/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model')
-    await expect(commitAppAuthRecord(view, 'A1')).rejects.toThrow('授权记录保存不允许删除')
+    await expect(commitAppAuthRecord(view, 'A1', view.captureReadResult())).rejects.toThrow('授权记录保存不允许删除')
     expect(save).not.toHaveBeenCalled()
     expect(http.saves).toHaveLength(0)
     expect(view.dirtyTracking.isPendingDelete('A1')).toBe(true)
@@ -1314,6 +1320,85 @@ describe('申请列表', () => {
     await type('可选，拒绝时将写入审批意见', '暂不开放')
     await click('不通过')
     expect(http.saves[1]?.changed).toEqual([expect.objectContaining({id: 'R4', auth_status: 'REJECTED', review_comment: '暂不开放'})])
+  })
+})
+
+describe('授权操作的原登录', () => {
+  it.each(['申请', '审核'] as const)('%s 在首次派发前重新读取同键来源时零写入', async kind => {
+    const apply = kind === '申请'
+    const {runtime} = await open(apply ? ApplyPage : ReviewPage, apply ? MY : REVIEW)
+    await click(kind)
+    const source = runtime().resolveView(`${REVIEW}@${apply ? 'Base_AppSystemList@published' : 'enterprise_app_auth@default'}`)
+    const write = runtime().resolveView(apply ? `${APPLY}@enterprise_app_auth@default` : `${REVIEW}@enterprise_app_auth@audit`)
+    const dataSet = write?.dataSet
+    if (!source || !dataSet) throw Error('缺少原来源视图或保存视图')
+    const oldKeys = source.rows.map(row => source.getPkKey(row))
+    expect(oldKeys.length).toBeGreaterThan(0)
+    const save = dataSet.saveRecord.bind(dataSet)
+    const dispatch = vi.spyOn(dataSet, 'saveRecord').mockImplementationOnce(async (...args) => {
+      await source.requestRefresh({defer: false})
+      return save(...args)
+    })
+    await click(apply ? '提交申请' : '不通过')
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(source.rows.map(row => source.getPkKey(row))).toEqual(oldKeys)
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('重新登录后不提交此前打开的申请草稿', async () => {
+    await open(ApplyPage, MY)
+    await click('申请')
+    authenticationGeneration++
+    await click('提交申请')
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('确认期间重新登录时不再读取或提交原取消申请', async () => {
+    await open(MyPage, MY)
+    const reads = authReads().length
+    confirmBox.mockImplementationOnce(async () => {authenticationGeneration++; return 'confirm'})
+    await click('取消申请')
+    expect(authReads()).toHaveLength(reads)
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('重新登录后不从已确认的取消申请回读原关系', async () => {
+    const {wrapper} = await open(MyPage, MY)
+    await click('取消申请')
+    const result = wrapper.get('.app-auth-submission-result')
+    expect(result.text()).toContain('已取消')
+    const reads = authReads().length
+    authenticationGeneration++
+    await click('重新核对关系')
+    expect(authReads()).toHaveLength(reads)
+    expect(result.text()).not.toContain('已取消')
+    expect(http.saves).toHaveLength(1)
+  })
+
+  it('重新登录后不从已生效的申请结果进入应用', async () => {
+    await open(ApplyPage, MY)
+    await click('申请')
+    http.confirmRequest = () => ({id: 'R-SAVED', ent_shortname: 'ME', app_id: 'APP-X',
+      source_ent: 'OTHER', request_type: 'REQUEST', auth_status: 'ACTIVE', operator: null})
+    await click('提交申请')
+    authenticationGeneration++
+    await click('进入应用')
+    expect(openBusinessHome).not.toHaveBeenCalled()
+    expect(http.saves).toHaveLength(1)
+  })
+
+  it('重新登录后不显示迟到的审核关系回读', async () => {
+    const {wrapper} = await open(ReviewPage, REVIEW)
+    await click('审核')
+    await click('不通过')
+    const result = wrapper.get('.app-auth-submission-result')
+    expect(result.text()).toContain('已拒绝')
+    http.beforeDefinitionRead = async table => {
+      if (table === 'enterprise_app_auth' && authReads().at(-1)?.includes('"Name":"decisionRecordId"')) authenticationGeneration++
+    }
+    await click('重新核对关系')
+    expect(result.text()).not.toContain('已拒绝')
+    expect(http.saves).toHaveLength(1)
   })
 })
 

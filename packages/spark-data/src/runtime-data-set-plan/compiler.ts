@@ -163,8 +163,21 @@ function planProjection(plan: RuntimeDataSetPlanFile, view: RuntimeDataSetPlanVi
   })
 }
 
-function planViewId(view: RuntimeDataSetPlanView): string {
+/** 保留旧 Plan 的视图记录键以及生成 Plan 的命名视图身份。 */
+export function planViewId(view: RuntimeDataSetPlanView): string {
   return view.id.includes('::') ? view.code.trim() || view.name.trim() || view.id : view.id
+}
+
+/** 同一树映射供独立装配和新发布预检消费，以正式视图投影确定节点字段。 */
+export function planViewTree(plan: RuntimeDataSetPlanFile, view: RuntimeDataSetPlanView,
+  projection = planProjection(plan, view, {})) {
+  if (!view.parentField) return undefined
+  return {
+    idField: projection.find(field => field.primaryKey)?.viewField
+      ?? plan.modelFields.find(field => field.dataModelId === view.dataModelId && field.isPKey)?.name ?? '',
+    parentIdField: view.parentField,
+    ...(view.hasChildField ? {hasChildrenField: view.hasChildField} : {}),
+  }
 }
 
 function dependentFilters(
@@ -255,6 +268,7 @@ export function compileRuntimeDataSetPlan(
         input: parseWireFilter(view.filter, `${view.id}.filter`), view, path: `${view.id}.filter`,
       })
       const projection = planProjection(plan, view, options)
+      const treeConfig = planViewTree(plan, view, projection)
       const {queryConfig: extendedQuery, ...extendedView} = view.options ?? {}
       if (converted.filter && extendedView.scopeFilter) {
         throw new Error(`RUNTIME_DATA_SET_PLAN.${view.id}: 常驻范围不得在两个成员重复定义`)
@@ -267,12 +281,7 @@ export function compileRuntimeDataSetPlan(
         queryConfig: {outputType: view.outputType, pagination: view.pagination, allPages: view.allPages,
           ...(view.options ? extendedQuery : {autoQuery: view.dependencies.length > 0})},
         page: view.page, pageSize: view.pageSize,
-        ...(view.parentField ? {treeConfig: {
-          idField: projection.find(field => field.primaryKey)?.viewField ?? plan.modelFields
-            .find(field => field.dataModelId === model.id && field.isPKey)?.name ?? '',
-          parentIdField: view.parentField,
-          ...(view.hasChildField ? {hasChildrenField: view.hasChildField} : {}),
-        }} : {}),
+        ...(treeConfig ? {treeConfig} : {}),
       }
       views[viewId] = definition
       if (view.isDefault) views['default'] = definition

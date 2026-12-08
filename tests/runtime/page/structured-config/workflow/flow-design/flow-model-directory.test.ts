@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import type {DataSet} from '@spark-appworks/spark-data'
+import {isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {WorkflowFlowModelManager} from '@/platform-adapters/resources/system/workflow/manage/flow-model-manager'
 import {buildFormalModels} from '../../catalog/structured-config-catalog.fixture'
@@ -12,6 +13,18 @@ const auth = vi.hoisted(() => ({userId: 'USER', applicationId: 'APP'}))
 vi.mock('@/platform-adapters/lowcode-http', () => ({readLowcodePrincipal: () => auth.userId ? {...auth} : null}))
 const dataSets: DataSet[] = []
 afterEach(() => {dataSets.splice(0).forEach(ds => ds.destroy()); auth.userId = 'USER'; vi.useRealTimers()})
+
+class AssignedFlowKeyBackend extends ApiBackend {
+  protected override async executeRequest(request: RequestConfig): Promise<HttpResponse<unknown>> {
+    const response = await super.executeRequest(request)
+    if (request.url !== '/api/DataOperation/BatchTableOperateRequestByCRUD') return response
+    const added = this.saves.at(-1)?.added[0]
+    const saved = this.records['WFM_FLOW_MODLE']?.find(row => row['rowid'] === added?.['rowid'])
+    if (!added || !saved || !isRecord(response.data) || !isRecord(response.data['Result'])) throw new Error('缺少新增回执')
+    saved['rowid'] = 'FORMAL-FLOW-KEY'
+    return {...response, data: {...response.data, Result: {...response.data['Result'], maplistadd: [{WFM_FLOW_MODLE: [{...saved}]}]}}}
+  }
+}
 
 async function directory(existing?: ApiBackend) {
   const scenarioId = '87F0EF6AD1B64D67FFE597E7E3285994'
@@ -38,13 +51,76 @@ async function directory(existing?: ApiBackend) {
 }
 
 describe('workflow directory native creation and original records', () => {
+  it('reads a newly created flow by the formal key assigned in the original receipt', async () => {
+    const backend = new AssignedFlowKeyBackend()
+    const {manager, view, http} = await directory(backend)
+    await manager.beginAdd()
+    const key = view.getPkKey(view.currentRow!)!
+    expect(key).not.toBe('FORMAL-FLOW-KEY')
+    view.updateEditingValue(key, 'TITLE', 'Assigned key flow')
+    const before = http.reads.length
+    await expect(manager.saveCurrent()).resolves.toEqual({})
+    expect(http.saves[0]?.added[0]?.['rowid']).toBe(key)
+    expect(http.reads.slice(before)).toEqual(expect.arrayContaining([expect.objectContaining({
+      data: expect.objectContaining({Table: [expect.objectContaining({
+        Filter:{Type:'cond',Field:'rowid',Operator:'equal',Value:null,ValueFun:{Type:'GetConstValue',Value:'FORMAL-FLOW-KEY'}},
+      })]}),
+    })]))
+    const reopened = await directory(http)
+    expect(reopened.view.rows).toMatchObject([{rowid:'FORMAL-FLOW-KEY',TITLE:'Assigned key flow'}])
+    expect(http.saves).toHaveLength(1)
+  })
+
+  it('submits only the focused row and leaves the other draft in the original view', async () => {
+    const {manager, view, http} = await directory()
+    http.records['WFM_FLOW_MODLE']!.push({rowid: 'PEER', TITLE: 'Peer title', MEMO: '', sysid: 'APP'})
+    await manager.refresh()
+    view.updateEditingValue('PEER', 'TITLE', 'Peer draft')
+    manager.beginEdit(view.rows.find(row => row['rowid'] === 'OLD')!)
+    view.updateEditingValue('OLD', 'TITLE', 'Focused edit')
+    await expect(manager.saveCurrent()).resolves.toEqual({})
+    expect(http.saves).toMatchObject([{changed: [{rowid: 'OLD', TITLE: 'Focused edit'}]}])
+    expect(view.getEditingRow('PEER')?.['TITLE']).toBe('Peer draft')
+    expect(http.records['WFM_FLOW_MODLE']?.find(row => row['rowid'] === 'PEER')?.['TITLE']).toBe('Peer title')
+  })
+
+  it.each(['stale value', 'hidden field', 'wrong key'])('reports a confirmed save with %s as pending exact readback', async issue => {
+    const {manager, view, http} = await directory()
+    const original = http.records['WFM_FLOW_MODLE']![0]!
+    http.beforeDefinitionRead = async table => {
+      if (table !== 'WFM_FLOW_MODLE' || !http.saves.length) return
+      if (issue === 'stale value') original['MEMO'] = 'Previous value'
+      if (issue === 'hidden field') http.hiddenFields['WFM_FLOW_MODLE'] = ['MEMO']
+      if (issue === 'wrong key') original['rowid'] = 'OTHER'
+    }
+    manager.beginEdit(view.rows[0]!)
+    view.updateEditingValue('OLD', 'TITLE', 'Submitted name')
+    view.updateEditingValue('OLD', 'MEMO', 'Submitted notes')
+    await expect(manager.saveCurrent()).resolves.toMatchObject({readbackError: expect.any(Error)})
+    expect(manager.awaitingReadback).toBe(true)
+    expect(view.hasUnconfirmedSave).toBe(false)
+
+    delete http.beforeDefinitionRead
+    delete http.hiddenFields['WFM_FLOW_MODLE']
+    original['rowid'] = 'OLD'
+    original['MEMO'] = 'Submitted notes'
+    const before = http.reads.length
+    await expect(manager.verifyOriginalSave()).resolves.toEqual({})
+    expect(manager.awaitingReadback).toBe(false)
+    expect(http.saves).toHaveLength(1)
+    expect(http.reads[before]).toMatchObject({table:'WFM_FLOW_MODLE', data:{Table:[{
+      Filter:{Type:'cond',Field:'rowid',Operator:'equal',ValueFun:{Type:'GetConstValue',Value:'OLD'}},
+      Fields: expect.arrayContaining(['rowid', 'TITLE', 'MEMO'].map(Name => expect.objectContaining({Name}))),
+    }]}})
+  })
+
   it('stages original defaults, cancels without writes, then saves only a complete new model and trims later edits', async () => {
     const {manager, view, http} = await directory()
     vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 10, 17, 14, 5))
     await manager.beginAdd()
     expect(http.saves).toEqual([])
     expect(view.currentRow).toMatchObject({CRTUSER: 'USER', CRTDATE: '2026-11-17', STATE: '1', BusinessTable: '', sysid: 'APP'})
-    view.discardPendingChanges(); view.setCurrentRow(null)
+    manager.cancelCurrent()
     expect(view.rows.map(row => row['rowid'])).toEqual(['OLD'])
     await manager.beginAdd()
     const key = view.getPkKey(view.currentRow!)!
@@ -95,7 +171,7 @@ describe('workflow directory native creation and original records', () => {
     } finally {stop()}
   })
 
-  it('reports a failed primary list readback separately after confirming the edit', async () => {
+  it('reports a failed list refresh separately after confirming and reading the edit', async () => {
     const {view,manager,http} = await directory()
     const refresh = view.refresh.bind(view)
     vi.spyOn(view,'refresh').mockImplementationOnce(() => {
@@ -107,14 +183,15 @@ describe('workflow directory native creation and original records', () => {
     manager.beginEdit(view.rows[0]!)
     view.updateEditingValue('OLD','TITLE','已确认变更')
     await expect(manager.saveCurrent()).resolves.toMatchObject({
-      readbackError:expect.objectContaining({message:expect.stringContaining('流程列表回读中断')}),
+      listRefreshError:expect.objectContaining({message:expect.stringContaining('流程列表回读中断')}),
     })
     expect(http.records['WFM_FLOW_MODLE']?.[0]?.['TITLE']).toBe('已确认变更')
     expect(view.hasUnconfirmedSave).toBe(false)
+    expect(manager.awaitingReadback).toBe(false)
     expect(http.saves).toHaveLength(1)
   })
 
-  it('deletes an allowed row through the same view-wide save and refresh tail',async()=>{
+  it('deletes the selected row and refreshes a clean directory after exact readback',async()=>{
     const {view,manager,http}=await directory()
     const refresh=vi.spyOn(view,'refresh')
     await manager.removeRow(view.rows[0]!)

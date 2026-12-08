@@ -5,6 +5,7 @@
  * AI用途：生成或修订页面配置时，用本模块判断 field entity picker 允许哪些 props、哪些字段属于数据绑定，避免把运行时 API 写进配置。
  */
 import type { PageSelectorOption } from '../../../../internal'
+import type {DataViewEntityPickerSource} from './DataViewEntityPickerDialog.props'
 import type {
   SparkNodeProps,
   SparkOptionFieldProps,
@@ -17,4 +18,7 @@ export type REntityPickerProps = SparkNodeProps & SparkOptionFieldProps<PageSele
   /** 是否允许对实体候选项执行搜索。 */
     searchable?: boolean
     /** 实体类型名称，用于驱动选择器语义或远端查询。 */
-    entityName?: string}
+    entityName?: string
+    /** 使用独立的服务端分页候选视图。需声明 optionValueField，支持单选。 */
+    serverCandidate?: DataViewEntityPickerSource
+}

@@ -23,7 +23,7 @@ import {buildDataViewKey, isDataRow, type DataRow, type DataSetSaveChangesViewRe
 import {RendererButton, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
-import {APP_AUTH_SCENARIOS, commitAppAuthRecord, readAppAuthSession, verifyAppAuthRecordReceipt,
+import {APP_AUTH_SCENARIOS, captureAppAuthSession, commitAppAuthRecord, readAppAuthSession, verifyAppAuthRecordReceipt,
   type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
 import AppAuthSubmissionResult from './app-auth-submission-result.vue'
 import rule from './apply-tool/rule.json?raw'
@@ -62,10 +62,10 @@ const {session, ready, loading, error: loadError, loadCurrentRoute} = useFeature
 const applyId = ref<string | number>(), appName = ref(''), revision = ref(0)
 const busy = ref(false), error = ref(''), applyError = ref('')
 const confirmedSubmission = shallowRef<ConfirmedAppAuthSubmission>()
-let applicationTarget: Omit<ConfirmedAppAuthSubmission, 'relationId'> | undefined
+let applicationTarget: {submission: ConfirmedAppAuthSubmission; assertSource: () => void} | undefined
 /** 回执未知的原申请目标，只用于核验确认后沿原成功路径呈现。 */
 let unconfirmedTarget: Omit<ConfirmedAppAuthSubmission, 'relationId'> | undefined
-let failedFormRefresh: DataView | undefined
+let failedFormRefresh: {view: DataView; authenticationIsCurrent: () => boolean} | undefined
 const published = computed(() => ready.value ? session.runtime?.resolveView(publishedKey) : undefined)
 const auths = computed(() => ready.value ? session.runtime?.resolveView(authKey) : undefined)
 const bump = () => {revision.value++}
@@ -118,17 +118,18 @@ async function open(row: unknown): Promise<void> {
   applyError.value = ''
   try {
     const original = toRaw(row)
-    source.captureReadRow(original, ['rowid'])()
+    const assertPublished = source.captureReadRow(original, ['rowid'])
+    const assertForm = view.captureReadResult()
     if (!canApply(original)) throw new Error('当前应用不可申请')
     const appId = readText(source, original, 'rowid')
-    const {userId, entShortName} = readAppAuthSession()
+    const actor = captureAppAuthSession()
     const label = readText(source, original, 'displayName') || appId
-    const added = await view.addRow({app_id: appId, operator: userId})
+    const added = await view.addRow({app_id: appId, operator: actor.userId})
     if (!session.isCurrent(runtime)) return
     const id = view.getPkKey(added)
     if (id === undefined || id === '') throw new Error('新增申请缺少原生身份')
     appName.value = label
-    applicationTarget = {appId, entShortName, userId}
+    applicationTarget = {submission: {appId, ...actor}, assertSource() {assertPublished(); assertForm()}}
     applyId.value = id
   } catch (cause) {
     if (session.isCurrent(runtime)) error.value = `申请无法打开：${cause instanceof Error ? cause.message : String(cause)}`
@@ -155,19 +156,24 @@ async function submit(): Promise<void> {
   busy.value = true
   applyError.value = ''
   try {
-    const {entShortName, userId} = readAppAuthSession()
-    const draft = view.getEditingRow(id) ?? view.rows.find(row => view.getPkKey(row) === id)
-    if (target.entShortName !== entShortName || target.userId !== userId || draft?.['app_id'] !== target.appId
-      || !view.dirtyTracking.isPendingCreate(id)) throw Error('原申请目标或会话已变化，请重新打开申请')
-    const result = await commitAppAuthRecord(view, id)
-    if (!session.isCurrent(runtime)) return
+    const {submission} = target
+    const result = await commitAppAuthRecord(view, id, () => {
+      target.assertSource()
+      const draft = view.getEditingRow(id) ?? view.rows.find(row => view.getPkKey(row) === id)
+      if (!submission.authenticationIsCurrent() || !session.isCurrent(runtime) || auths.value !== view
+        || applicationTarget !== target || applyId.value !== id || draft?.['app_id'] !== submission.appId
+        || draft['operator'] !== submission.userId || !view.dirtyTracking.isPendingCreate(id)) {
+        throw Error('原申请目标或会话已变化，请重新打开申请')
+      }
+    })
+    if (!session.isCurrent(runtime) || !submission.authenticationIsCurrent()) return
     applyId.value = undefined
     applicationTarget = undefined
-    await confirmSubmission({view, target, id, receipt: result.viewResults[0]})
+    await confirmSubmission({view, target: submission, id, receipt: result.viewResults[0]})
   } catch (cause) {
     if (!session.isCurrent(runtime)) return
     const message = cause instanceof Error ? cause.message : String(cause)
-    if (view.hasUnconfirmedSaveFor([id])) unconfirmedTarget = target
+    if (view.hasUnconfirmedSaveFor([id])) unconfirmedTarget = target.submission
     if (view.hasUnconfirmedSaveFor([id]) || view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id)) applyError.value = message
     else {
       applyId.value = undefined
@@ -196,7 +202,7 @@ async function confirmSubmission({view, target, id, receipt}: ConfirmedApply): P
   const submission = relationId === undefined ? target : {...target, relationId}
   if (props.embedded) emit('applied', submission)
   else confirmedSubmission.value = submission
-  if (await refreshConfirmedForm(view) && !props.embedded) await published.value?.refresh()
+  if (await refreshConfirmedForm(view, target.authenticationIsCurrent) && target.authenticationIsCurrent() && !props.embedded) await published.value?.refresh()
 }
 /** 回执未知时只核验原批次；已应用沿原成功路径呈现，明确未应用可重新申请。 */
 async function verifyOriginalReceipt(): Promise<void> {
@@ -210,8 +216,10 @@ async function verifyOriginalReceipt(): Promise<void> {
     else error.value = message
   }
   try {
+    const login = target?.authenticationIsCurrent ?? captureAppAuthSession().authenticationIsCurrent
+    if (!login()) throw Error('原申请的会话范围已失效')
     const outcome = await verifyAppAuthRecordReceipt(view)
-    if (!session.isCurrent(runtime) || auths.value !== view) return
+    if (!session.isCurrent(runtime) || auths.value !== view || !login()) return
     if (outcome.state === 'unknown') {
       report(`原申请仍未确认：${outcome.message}`)
       return
@@ -221,7 +229,7 @@ async function verifyOriginalReceipt(): Promise<void> {
     applicationTarget = undefined
     if (outcome.state === 'not-applied') error.value = '原申请提交未生效，可重新申请'
     else if (target) await confirmSubmission({view, target, id: outcome.id, receipt: outcome.receipt})
-    else await refreshConfirmedForm(view)
+    else await refreshConfirmedForm(view, login)
   } catch (cause) {
     if (session.isCurrent(runtime)) report(cause instanceof Error ? cause.message : String(cause))
   } finally {
@@ -229,16 +237,16 @@ async function verifyOriginalReceipt(): Promise<void> {
     bump()
   }
 }
-async function refreshConfirmedForm(view: DataView): Promise<boolean> {
+async function refreshConfirmedForm(view: DataView, authenticationIsCurrent: () => boolean): Promise<boolean> {
   const runtime = session.runtime
-  if (!runtime || auths.value !== view || !session.isCurrent(runtime)) return false
+  if (!runtime || auths.value !== view || !session.isCurrent(runtime) || !authenticationIsCurrent()) return false
   const readback = await view.requestRefresh({defer: false})
-  if (!session.isCurrent(runtime) || auths.value !== view) return false
+  if (!session.isCurrent(runtime) || auths.value !== view || !authenticationIsCurrent()) return false
   if (readback.refreshStatus === 'read') {
-    if (failedFormRefresh === view) error.value = ''
+    if (failedFormRefresh?.view === view) error.value = ''
     failedFormRefresh = undefined
   } else {
-    failedFormRefresh = view
+    failedFormRefresh = {view, authenticationIsCurrent}
     error.value = `申请已提交，申请表单刷新失败：${readback.message ?? '读取未完成'}。请重新打开页面后继续`
   }
   return true
@@ -246,11 +254,11 @@ async function refreshConfirmedForm(view: DataView): Promise<boolean> {
 
 /** Reopen the retained form and retry only its failed post-confirmation read. */
 async function reopen(): Promise<void> {
-  const view = failedFormRefresh
-  if (!view || auths.value !== view || busy.value || view.hasUnconfirmedSave) return
+  const failed = failedFormRefresh
+  if (!failed || auths.value !== failed.view || busy.value || failed.view.hasUnconfirmedSave) return
   busy.value = true
   try {
-    await refreshConfirmedForm(view)
+    await refreshConfirmedForm(failed.view, failed.authenticationIsCurrent)
   } finally {
     busy.value = false
     bump()

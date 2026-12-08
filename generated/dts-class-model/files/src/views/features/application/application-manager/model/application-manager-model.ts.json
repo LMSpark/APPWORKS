@@ -189,6 +189,9 @@
           "properties": {
             "database": {
               "$ref": "../../../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
+            },
+            "proof": {
+              "$ref": "../../../../../../packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts.json#/$defs/DataViewEntityPickerProof"
             }
           },
           "additionalProperties": false
@@ -215,7 +218,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-07T17:17:18.935Z",
+  "generatedAt": "2026-12-08T01:52:10.243Z",
   "models": {
     "ApplicationManagerSaveOutcome": {
       "name": "ApplicationManagerSaveOutcome",
@@ -291,7 +294,7 @@
     },
     "ApplicationManagerRecord": {
       "name": "ApplicationManagerRecord",
-      "jsdoc": "一次新增或编辑弹窗的记录编排；值都写在原视图（主表编辑覆盖、依附视图待新增行），本对象只记行身份。\n新增：先定 appId，各视图以 appId 查询建立原查询身份；主表按该身份新增，依附视图新增时由常驻范围给出归属默认值。\n负责人视图当前行指向本记录的负责人行，表单中的负责人字段经该视图当前行读写。",
+      "jsdoc": "一次新增或编辑弹窗的记录编排；业务值写在原视图，本对象保存行身份及保存核验所需的原读取证明。\n新增：先定 appId，各视图以 appId 查询建立原查询身份；主表按该身份新增，依附视图新增时由常驻范围给出归属默认值。\n负责人视图当前行指向本记录的负责人行，表单中的负责人字段经该视图当前行读写。",
       "declarationKind": "class",
       "classDecl": {
         "constructorMeta": {
@@ -512,6 +515,13 @@
                         "name": "DataRow"
                       }
                     ]
+                  }
+                },
+                {
+                  "name": "proof",
+                  "type": {
+                    "type": "reference",
+                    "name": "DataViewEntityPickerProof"
                   }
                 }
               ],

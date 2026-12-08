@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { DataSet } from '../dataset/dataset'
-import { buildRuntimeDataSetPlan, buildRuntimeDataSetPlanText, compileRuntimeDataSetPlan, parseRuntimeDataSetPlanFile, stableRuntimeDataSetPlanText } from '../index'
+import { assertRuntimeDataSetPlanViewDefaults, buildRuntimeDataSetPlan, buildRuntimeDataSetPlanText, compileRuntimeDataSetPlan, parseRuntimeDataSetPlanFile, stableRuntimeDataSetPlanText } from '../index'
+
+function treePlanInput(view: Record<string, unknown>) {
+  return {
+    scenarioId: 'SPACE', space: {rowid: 'SPACE', Name: 'Space'},
+    models: [{rowid: 'MODEL', Name: 'Orders', MetaName: 'source_orders', Type: '数据库表'}],
+    fields: ['id', 'parentId', 'hasChild'].map(name => ({rowid: name, dataModelId: 'MODEL', type: 'dataModel',
+      Name: name, FieldType: 'varchar', IsOutput: 1, IsPKey: name === 'id' ? 1 : 0})),
+    relations: [], scenarioConfig: {scenarioId: 'SPACE', tables: {Orders: {
+      modelBinding: {modelId: 'MODEL', modelName: 'Orders'}, views: {branch: view},
+    }}},
+  }
+}
 
 function planText(emptyValueMode: 'emptyResult' | 'omit' | 'asNull' = 'emptyResult') {
   return JSON.stringify({
@@ -308,6 +320,106 @@ describe('runtime data set plan', () => {
       expect(view?.treeMode).toBe('flat')
       expect(view?.fieldOptions).toEqual({})
       expect(() => build(config)).toThrow(`SPACE Orders@default 不支持保存 ${member}`)
+    } finally {
+      reopened.destroy()
+    }
+  })
+
+  it.each([
+    {member: 'queryConfig.tree', view: {queryConfig: {
+      tree: {keyField: 'id', parentField: 'parentId', nodeId: 'root', hasChildrenField: 'hasChild', mode: 'parent'},
+    }}},
+    {member: 'treeConfig.hasChildrenField', view: {treeConfig: {hasChildrenField: 'hasChild'}}},
+    {member: 'treeConfig.idField', view: {treeConfig: {idField: 'id'}}},
+    {member: 'treeConfig.idField', view: {treeConfig: {idField: 'otherId', parentIdField: 'parentId'}}},
+  ])('rejects lost tree configuration $member when generating a named view', ({member, view}) => {
+    expect(() => buildRuntimeDataSetPlan(treePlanInput(view))).toThrow(
+      new RegExp(`RUNTIME_DATA_SET_PLAN_BUILD\\.${member}: SPACE Orders@branch`))
+  })
+
+  it('round-trips a tree with an explicitly projected node key and the parent and child fields', () => {
+    const working = treePlanInput({
+      fieldProjection: [{resourceField: 'nodeKey', viewField: 'nodeKey', primaryKey: true},
+        {resourceField: 'parentId'}, {resourceField: 'hasChild'}],
+      treeConfig: {idField: 'nodeKey', parentIdField: 'parentId', hasChildrenField: 'hasChild'},
+    })
+    const input = {...working, fields: working.fields.map(field => field.Name === 'id' ? {...field, AsName: 'nodeKey'} : field)}
+    const text = buildRuntimeDataSetPlanText(input)
+    const plan = parseRuntimeDataSetPlanFile(text, input.scenarioId)
+    const reopened = DataSet.fromRuntimeDataSetPlan(text)
+    try {
+      expect(() => assertRuntimeDataSetPlanViewDefaults({...input, plan})).not.toThrow()
+      expect(reopened.getView('Orders', 'branch')?.treeConfig).toEqual(input.scenarioConfig.tables.Orders.views.branch['treeConfig'])
+      expect(reopened.getView('Orders', 'branch')?.primaryKey).toBe('nodeKey')
+    } finally {
+      reopened.destroy()
+    }
+  })
+
+  it.each([
+    {member: 'parentIdField', candidateTree: {parentIdField: 'oldParent', hasChildrenField: 'hasChild'}},
+    {member: 'hasChildrenField', candidateTree: {parentIdField: 'parentId', hasChildrenField: 'oldFlag'}},
+    {member: 'parentIdField', candidateTree: undefined},
+  ])('rejects a stale named Plan tree member $member while retaining legacy cold reads', ({member, candidateTree}) => {
+    const plan = buildRuntimeDataSetPlan(treePlanInput({treeConfig: candidateTree}))
+    const working = treePlanInput({treeConfig: {idField: 'id', parentIdField: 'parentId', hasChildrenField: 'hasChild'}})
+    expect(() => assertRuntimeDataSetPlanViewDefaults({...working, plan})).toThrow(
+      `RUNTIME_DATA_SET_PLAN_BUILD.treeConfig.${member}: SPACE Orders@branch`)
+    const previouslyPublished = DataSet.fromRuntimeDataSetPlan(JSON.stringify(plan))
+    try {
+      expect(previouslyPublished.getView('Orders', 'branch')?.treeConfig)
+        .toEqual(candidateTree ? expect.objectContaining(candidateTree) : undefined)
+    } finally {
+      previouslyPublished.destroy()
+    }
+  })
+
+  it('rejects a stored tree after the working named view is switched to a flat list', () => {
+    const plan = buildRuntimeDataSetPlan(treePlanInput({treeConfig: {parentIdField: 'parentId'}}))
+    expect(() => assertRuntimeDataSetPlanViewDefaults({...treePlanInput({}), plan}))
+      .toThrow('RUNTIME_DATA_SET_PLAN_BUILD.treeConfig.parentIdField: SPACE Orders@branch')
+  })
+
+  it.each([
+    {kind: 'tree', view: {treeConfig: {idField: 'id', parentIdField: 'parentId'}}},
+    {kind: 'self-referencing query', view: {queryConfig: {outputType: 'SelfRefData'}}},
+  ])('rejects publishing an old $kind view removed from the same working model', ({view}) => {
+    const original = treePlanInput(view)
+    const plan = buildRuntimeDataSetPlan(original)
+    const tables = {Orders: {...original.scenarioConfig.tables.Orders, views: {default: {}}}}
+    const current = {...original, scenarioConfig: {...original.scenarioConfig, tables}}
+    expect(() => assertRuntimeDataSetPlanViewDefaults({...current, plan}))
+      .toThrow('RUNTIME_DATA_SET_PLAN_BUILD.treeConfig: SPACE Orders@branch 已从工作场景删除')
+    const reopened = DataSet.fromRuntimeDataSetPlan(JSON.stringify(plan))
+    try {
+      expect(reopened.getView('Orders', 'branch')).toBeDefined()
+    } finally {
+      reopened.destroy()
+    }
+  })
+
+  it('preserves a legacy default-tree alias and unrelated ordinary v1 views', () => {
+    const treeConfig = {idField: 'id', parentIdField: 'parentId'}
+    const original = treePlanInput({})
+    const withDefault = {...original, scenarioConfig: {...original.scenarioConfig, tables: {Orders: {
+      ...original.scenarioConfig.tables.Orders, views: {branch: {}, default: {treeConfig}},
+    }}}}
+    const source = buildRuntimeDataSetPlan(withDefault)
+    const defaultRecord = source.views.find(view => view.isDefault)!
+    const legacyText = JSON.stringify({...source,
+      views: source.views.map(view => view === defaultRecord ? {...view, id: 'LEGACY-TREE'} : view),
+      viewFields: source.viewFields.map(field => field.dataViewId === defaultRecord.id
+        ? {...field, dataViewId: 'LEGACY-TREE'} : field),
+    })
+    const plan = parseRuntimeDataSetPlanFile(legacyText, original.scenarioId)
+    const current = {...original, scenarioConfig: {...original.scenarioConfig, tables: {Orders: {
+      ...original.scenarioConfig.tables.Orders, views: {default: {treeConfig}},
+    }}}}
+    expect(() => assertRuntimeDataSetPlanViewDefaults({...current, plan})).not.toThrow()
+    const reopened = DataSet.fromRuntimeDataSetPlan(legacyText)
+    try {
+      expect(reopened.getView('Orders', 'default')?.treeConfig).toEqual(treeConfig)
+      expect(reopened.getView('Orders', 'branch')?.treeConfig).toBeUndefined()
     } finally {
       reopened.destroy()
     }

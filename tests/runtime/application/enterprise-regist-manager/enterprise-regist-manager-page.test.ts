@@ -704,6 +704,29 @@ it.each(['app_id', 'authorized'] as const)('keeps an application authorization p
   expect(backend.saves).toEqual([])
 })
 
+it.each(['login', 'parent-query'] as const)('模块撤销在首次派发前失去原范围 %s 时零写入', async change => {
+  const fixture = await mountEnterpriseWorkspace('module')
+  await openModuleAuthorization(fixture)
+  const {runtime, backend} = fixture
+  const modules = runtime.resolveView(`${scenarioId}@enterprise_module_auth@default`)
+  const auths = runtime.resolveView(`${scenarioId}@enterprise_app_auth@default`)
+  const dataSet = modules?.dataSet
+  if (!auths || !dataSet) throw Error('缺少原授权查询')
+  const save = dataSet.saveRecord.bind(dataSet)
+  const dispatch = vi.spyOn(dataSet, 'saveRecord').mockImplementationOnce(async (...args) => {
+    if (change === 'login') authentication.revision++
+    else await auths.requestRefresh({defer: false})
+    return save(...args)
+  })
+  await clickDialogAction('取消授权')
+  const confirm = await originalConfirmation('取消模块授权')
+  confirm.click()
+  await vi.waitFor(() => expect(dispatch).toHaveBeenCalledTimes(1))
+  await dispatch.mock.results[0]?.value?.catch(() => undefined)
+  expect(backend.saves).toHaveLength(0)
+  expect(backend.records['enterprise_module_auth']?.some(row => row['id'] === 'MODULE-SECOND')).toBe(true)
+})
+
 it('discards only the staged module removal when parent authority changes before saving', async () => {
   const fixture = await mountEnterpriseWorkspace('module')
   const {backend,runtime} = fixture
@@ -896,7 +919,7 @@ it('keeps a revoked application pending while its original relation remains acti
   expect(backend.saves).toHaveLength(1)
 })
 
-it.each(['no-op','unknown','readback-failure'] as const)('uses only the original module deletion receipt (%s)', async mode => {
+it.each(['no-op','unknown','readback-failure','replacement'] as const)('uses only the original module deletion receipt (%s)', async mode => {
   const {row, runtime, backend} = await mountEnterpriseWorkspace('module')
   const apps = runtime.resolveView(`${scenarioId}@Base_AppSystemList@default`)
   const modules = runtime.resolveView(`${scenarioId}@enterprise_module_auth@default`)
@@ -918,7 +941,11 @@ it.each(['no-op','unknown','readback-failure'] as const)('uses only the original
   })
   else if (mode === 'unknown') backend.failAfterWrite = true
   else backend.beforeDefinitionRead = async table => {
-    if (table === 'enterprise_module_auth' && backend.saves.length > 0) throw Error('模块列表读取失败')
+    if (table !== 'enterprise_module_auth' || !backend.saves.length) return
+    if (mode === 'readback-failure') throw Error('模块回读失败')
+    backend.records['enterprise_module_auth'] = [
+      {id:'MODULE-REPLACEMENT',enterprise_id:'E-SECOND',nav_id:'CHILD',parent_nav_id:'PARENT',authorized:1},
+    ]
   }
   await clickDialogAction('取消授权')
   await clickDialogAction('确定')
@@ -930,10 +957,19 @@ it.each(['no-op','unknown','readback-failure'] as const)('uses only the original
     return
   }
   expect(backend.saves).toMatchObject([{table:'enterprise_module_auth',added:[],changed:[],deleted:[{id:'MODULE-SECOND'}]}])
-  if (mode === 'readback-failure') {
+  if (mode === 'readback-failure' || mode === 'replacement') {
     expect(dataSet.saveJournal).toMatchObject({completed:true,views:[{ids:['MODULE-SECOND'],state:'applied'}]})
-    expect(document.body.textContent).toContain('已取消模块授权')
-    expect(document.body.textContent).toContain('保存已确认，授权列表读取失败')
+    expect(document.body.textContent).not.toContain('已取消模块授权')
+    expect(document.body.textContent).toContain('保存已确认，原模块授权回读未完成')
+    delete backend.beforeDefinitionRead
+    backend.records['enterprise_module_auth'] = []
+    const previousReads = backend.reads.length
+    await clickDialogAction('核验原授权结果')
+    await vi.waitFor(() => expect(document.body.textContent).toContain('已取消模块授权'))
+    const probe = backend.reads.slice(previousReads).find(read => read.table === 'enterprise_module_auth')
+    for (const key of ['MODULE-SECOND','CHILD','E-SECOND']) expect(JSON.stringify(probe?.data)).toContain(key)
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(backend.saves).toHaveLength(1)
     return
   }
   expect(dataSet.saveJournal).toMatchObject({currentRecoverableAction:'verify-original-receipt',views:[{ids:['MODULE-SECOND'],state:'unknown'}]})

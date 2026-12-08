@@ -3,8 +3,8 @@
  * 职责：流程模型目录的正式读取与写入，供模型列表页编排新建、编辑与删除。
  * 边界：经 spark-data DataView 提交变更，不从前端 Vue 直接调用 lowcodeApi。
  */
-import {DataViewFilter, type DataView, type DataRow, RequestState} from '@spark-appworks/spark-data'
-import {isRecord} from '@spark-appworks/spark-utils'
+import {DataViewFilter, type DataSetSaveChangesViewResult, type DataView, type DataRow, RequestState} from '@spark-appworks/spark-data'
+import {isRecord, toError} from '@spark-appworks/spark-utils'
 import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 
 export type FlowModelListResult = Readonly<{
@@ -12,7 +12,18 @@ export type FlowModelListResult = Readonly<{
   error?: Error
 }>
 
-type FlowModelSaveResult = Readonly<{readbackError?: Error}>
+type FlowModelSaveResult = Readonly<{readbackError?: Error; listRefreshError?: Error}>
+type FlowModelKey = string | number
+type FlowModelSubmission = Readonly<{
+  key: FlowModelKey
+  action: 'create' | 'update' | 'delete'
+  values: Readonly<Partial<DataRow>>
+}>
+type FlowModelRecovery =
+  | Readonly<{state: 'unknown'; submission: FlowModelSubmission; batchId: string}>
+  | Readonly<{state: 'confirmed'; submission: FlowModelSubmission; savedId: FlowModelKey | undefined}>
+
+const createReadbackFields = ['TITLE', 'MEMO', 'sysid', 'CRTUSER', 'CRTDATE', 'BusinessTable'] as const
 
 function normalizeText(value: unknown): string {
   return String(value ?? '').trim()
@@ -42,6 +53,9 @@ export class WorkflowFlowModelManager {
   readonly #view: DataView
   readonly #userView: DataView | undefined
   readonly #assertCurrent: () => void
+  #editingKey: FlowModelKey | undefined
+  #recovery: FlowModelRecovery | undefined
+  #settling = false
 
   constructor(view: DataView, options: Readonly<{userView?: DataView | undefined; assertCurrent?: () => void}> = {}) {
     this.#view = requireView(view, '流程模型')
@@ -71,7 +85,7 @@ export class WorkflowFlowModelManager {
   }
 
   async beginAdd(): Promise<void> {
-    this.#assertCurrent()
+    this.#assertCanChangeDraft()
     if (!this.canAdd()) throw new Error('当前不允许新增流程模型')
     const principal = readLowcodePrincipal()
     if (!principal?.userId.trim()) throw new Error('流程模型新建缺少当前登录用户')
@@ -81,55 +95,199 @@ export class WorkflowFlowModelManager {
       CRTDATE: date, STATE: '1', BusinessTable: '', sysid: principal.applicationId ?? ''})
     this.#assertCurrent()
     if (!isRecord(row)) throw new Error('无法开始新增流程模型')
+    this.#editingKey = this.#requireKey(row)
     this.#view.setCurrentRow(row)
   }
 
   beginEdit(row: DataRow): void {
-    this.#assertCurrent()
+    this.#assertCanChangeDraft()
     if (!this.canEditRow(row)) throw new Error('当前不允许编辑该流程模型')
+    this.#editingKey = this.#requireKey(row)
     this.#view.setCurrentRow(row)
   }
 
-  async saveCurrent(): Promise<FlowModelSaveResult> {
-    this.#assertCurrent()
+  /** 撤销本次编辑目标的草稿，其他行的暂存及编辑值继续保留。 */
+  cancelCurrent(): void {
+    this.#assertCanChangeDraft()
+    const key = this.#editingKey
+    if (key === undefined) return
+    this.#view.discardPendingChanges([key])
     const current = this.#view.currentRow
-    const key = current && this.#view.getPkKey(current)
-    const row = key === null || key === undefined ? null : this.#view.getEditingRow(key)
-    if (!row || key === null || key === undefined) throw new Error('尚未选择要保存的流程模型')
+    if (current && this.#view.getPkKey(current) === key) this.#view.setCurrentRow(null)
+    this.#editingKey = undefined
+  }
+
+  async saveCurrent(): Promise<FlowModelSaveResult> {
+    this.#assertCanChangeDraft()
+    const key = this.#editingKey, current = this.#view.currentRow
+    const row = key === undefined ? null : this.#view.getEditingRow(key)
+    if (key === undefined || !current || !row || this.#view.getPkKey(current) !== key) {
+      throw new Error('原流程模型编辑目标已变化')
+    }
+    const creating = this.#view.dirtyTracking.isPendingCreate(key)
     const title = normalizeText(row['TITLE'])
     if (!title) throw new Error('请输入流程名称')
-    if (this.#view.dirtyTracking.isPendingCreate(key) && !normalizeText(row['sysid'])) throw new Error('请选择应用系统')
+    if (creating && !normalizeText(row['sysid'])) throw new Error('请选择应用系统')
     for (const field of ['TITLE', 'MEMO']) {
       if (typeof row[field] !== 'string') continue
       const value = normalizeText(row[field])
       if (row[field] !== value) this.#view.updateEditingValue(key, field, value)
     }
-    return this.#saveAndRefresh()
+    const updated = this.#view.getEditingRow(key)
+    if (!updated) throw new Error('原流程模型编辑态已失效')
+    const values = creating
+      ? Object.fromEntries(createReadbackFields.map(field => [field, updated[field]]))
+      : {...Object.fromEntries(Object.entries(this.#view.getDirtyChanges(key)).map(([field, change]) => [field, change.to])),
+        ...this.#view.getEditingPatch(key)}
+    if (!creating && !Object.keys(values).length) {
+      this.#editingKey = undefined
+      return {}
+    }
+    const submission: FlowModelSubmission = {key, action: creating ? 'create' : 'update', values: structuredClone(values)}
+    return this.#settle(() => this.#dispatch(submission))
   }
 
   async removeRow(row: DataRow): Promise<FlowModelSaveResult> {
-    this.#assertCurrent()
+    this.#assertCanChangeDraft()
     if (!this.canDeleteRow(row)) throw new Error('当前不允许删除该流程模型')
-    const id = this.#view.getPkKey(row)
-    if (id === undefined) throw new Error('流程模型缺少 rowid')
-    await this.#view.removeRow(id)
-    return this.#saveAndRefresh()
+    const key = this.#requireKey(row)
+    if (this.#view.hasEditingChanges(key) || this.#view.dirtyTracking.hasPendingChanges(key)) {
+      throw new Error('请先处理该流程模型的草稿')
+    }
+    return this.#settle(async () => {
+      if (await this.#view.removeRow(key) !== true) throw new Error('原流程模型删除未登记')
+      return this.#dispatch({key, action: 'delete', values: {}})
+    })
   }
 
-  async #saveAndRefresh(): Promise<FlowModelSaveResult> {
+  /** 已确认的保存只允许按原键重读。 */
+  get awaitingReadback(): boolean { return this.#recovery?.state === 'confirmed' }
+
+  /** 仅核验本次目录操作捕获的原批次，已确认时试读原记录。 */
+  async verifyOriginalSave(): Promise<FlowModelSaveResult> {
+    return this.#settle(async () => {
+      const recovery = this.#recovery
+      if (!recovery) throw new Error('缺少当前目录的原保存')
+      if (recovery.state === 'confirmed') return this.#readConfirmed(recovery)
+      const view = this.#view, {submission, batchId} = recovery
+      const dataSet = view.dataSet
+      const journal = dataSet?.saveJournal
+      if (!dataSet || journal?.batchId !== batchId || !journal.views.some(item => item.state === 'unknown'
+        && item.tableName === view.tableName && item.viewId === view.viewId && item.ids.length === 1 && item.ids[0] === submission.key)) {
+        throw new Error('原流程模型批次或保存记录已变化')
+      }
+      const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: [],
+        requireOriginalReceipt: true, discardNotApplied: submission.action === 'delete'})
+      this.#assertCurrent()
+      if (result.settlement === 'not-applied') {
+        if (dataSet.saveJournal.batchId === batchId) dataSet.releaseSettledSaveJournal(batchId)
+        this.#recovery = undefined
+        throw new Error('原保存结果已确认未生效', {cause: result.cleanupError})
+      }
+      if (result.settlement !== 'confirmed') throw result.verificationError ?? new Error('原保存结果仍待核验')
+      return this.#accept(submission, result.confirmedViewResults?.[0])
+    })
+  }
+
+  #requireKey(row: DataRow): FlowModelKey {
+    const view = this.#view, key = view.getPkKey(row)
+    if (view.primaryKey !== 'rowid' || view.effectivePkFields.length !== 1 || key === undefined || row['rowid'] !== key) {
+      throw new Error('流程模型缺少正式 rowid')
+    }
+    return key
+  }
+
+  #assertCanChangeDraft(): void {
+    this.#assertCurrent()
+    if (this.#settling || this.#recovery || this.#view.hasUnconfirmedSave) throw new Error('请先核验原流程模型保存')
+  }
+
+  async #settle(execute: () => Promise<FlowModelSaveResult>): Promise<FlowModelSaveResult> {
+    this.#assertCurrent()
+    if (this.#settling) throw new Error('原流程模型操作正在处理')
+    this.#settling = true
+    try {return await execute()}
+    finally {this.#settling = false}
+  }
+
+  async #dispatch(submission: FlowModelSubmission): Promise<FlowModelSaveResult> {
+    this.#assertCurrent()
     const dataSet = this.#view.dataSet
     if (!dataSet) throw new Error('流程模型 DataSet 已失效')
-    const result = await dataSet.saveChanges({views:[{tableName:this.#view.tableName,viewId:this.#view.viewId}]})
-    this.#assertCurrent()
-    if (!result.success) throw result.error ?? new Error(result.message ?? '保存流程模型失败')
-    if (result.data?.followUpError) return {readbackError:result.data.followUpError}
+    const previous = dataSet.saveJournal.batchId
+    const saving = dataSet.saveRecord(this.#view, submission.key, {discardNotApplied: submission.action === 'delete'})
+    const batchId = dataSet.saveJournal.batchId
     try {
-      await this.refresh()
-      return {}
+      const receipt = await saving
+      this.#assertCurrent()
+      return await this.#accept(submission, receipt.viewResults[0], receipt.followUpError)
+    } catch (cause) {
+      if (batchId && batchId !== previous && dataSet.saveJournal.batchId === batchId && this.#view.hasUnconfirmedSave) {
+        this.#recovery = {state: 'unknown', submission, batchId}
+      }
+      throw cause
+    }
+  }
+
+  #accept(submission: FlowModelSubmission, receipt?: DataSetSaveChangesViewResult, followUpError?: Error): Promise<FlowModelSaveResult> {
+    const confirmed = receipt?.tableName === this.#view.tableName && receipt.viewId === this.#view.viewId
+      && receipt.createdCount === Number(submission.action === 'create')
+      && receipt.savedCount === Number(submission.action === 'update')
+      && receipt.deletedCount === Number(submission.action === 'delete') && !receipt.failedCount
+    const savedId = !confirmed ? undefined : submission.action === 'create'
+      ? receipt.createdIdentities?.find(entry => entry.submittedId === submission.key)?.savedId
+      : submission.key
+    const recovery = {state: 'confirmed', submission, savedId} as const
+    this.#recovery = recovery
+    this.#editingKey = undefined
+    if (followUpError) return Promise.resolve({readbackError: followUpError})
+    return this.#readConfirmed(recovery)
+  }
+
+  async #readConfirmed(recovery: Extract<FlowModelRecovery, {state: 'confirmed'}>): Promise<FlowModelSaveResult> {
+    try {
+      await this.#readSavedRow(recovery)
+      this.#assertCurrent()
     } catch (cause) {
       this.#assertCurrent()
-      return {readbackError:cause instanceof Error ? cause : new Error(String(cause))}
+      return {readbackError: toError(cause)}
     }
+    this.#recovery = undefined
+    try {
+      if (this.#view.hasEditingChanges() || this.#view.dirtyTracking.hasPendingChanges()) {
+        await this.#view.refreshSavedRowPermissions()
+        this.#assertCurrent()
+      } else {
+        await this.refresh()
+      }
+      return {}
+    } catch (cause) {this.#assertCurrent(); return {listRefreshError: toError(cause)}}
+  }
+
+  async #readSavedRow({submission, savedId}: Extract<FlowModelRecovery, {state: 'confirmed'}>): Promise<void> {
+    if (savedId === undefined) throw new Error('原保存回执未提供已确认的正式行键')
+    const view = this.#view
+    const probe = view.createQueryView(`flowModelReadback_${crypto.randomUUID()}`)
+    try {
+      const fields = Object.keys(submission.values).filter(field => field !== 'rowid')
+      probe.queryContext = {...view.queryContext}
+      probe.filterExpression = DataViewFilter.condition({field:'rowid', operator:'eq', value:savedId}).toJSON()
+      probe.queryConfig = {...probe.queryConfig, cacheType:'none', fields:['rowid', ...fields]}
+      const result = await probe.requestRefresh({defer:false})
+      this.#assertCurrent()
+      if (!result.success || result.refreshStatus !== 'read') throw result.error ?? new Error(result.message ?? '未读取到原流程模型结果')
+      const expected = submission.action === 'delete' ? 0 : 1
+      if (!probe.countReported || probe.nextPageAvailable || probe.total !== expected || probe.rows.length !== expected) {
+        throw new Error('原流程模型回读记录数不符')
+      }
+      if (expected === 0) return
+      const row = probe.rows[0]
+      if (!row || probe.getPkKey(row) !== savedId || row['rowid'] !== savedId) throw new Error('原流程模型回读行键不符')
+      probe.captureReadRow(row, ['rowid', ...fields])()
+      if (fields.some(field => !Object.hasOwn(row, field) || !Object.is(submission.values[field], row[field]))) {
+        throw new Error('原流程模型回读与本次提交值不一致')
+      }
+    } finally {if (!probe.destroyed) probe.dataTable?.destroyView(probe.viewId)}
   }
 
   readModelKey(row: DataRow): string {

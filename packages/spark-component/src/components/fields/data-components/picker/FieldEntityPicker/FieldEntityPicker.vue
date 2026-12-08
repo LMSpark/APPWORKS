@@ -13,18 +13,26 @@ AI用途：需要理解 field entity picker 的实际渲染结构、slot/toolbar
           readonly
           :placeholder="placeholder"
         />
-        <el-button class="primary-action-button" :disabled="!hasSelectorCapability" @click="openSelector">{{ primaryActionText }}</el-button>
+        <el-button class="primary-action-button" :disabled="!canOpenSelector" @click="openPicker">{{ primaryActionText }}</el-button>
         <el-button v-if="showClearButton" class="clear-action-button" @click="clearValue">清空</el-button>
       </div>
+      <p v-if="serverConfigurationError" role="alert">{{ serverConfigurationError }}</p>
     </template>
   </FieldContextRenderer>
+  <DataViewEntityPickerDialog v-if="serverIntent && serverCandidate" :data-view-key="serverCandidate.dataViewKey"
+    :fields="serverCandidate.fields" :filter-fields="searchable ? serverCandidate.filterFields ?? [] : []"
+    :title="`${primaryActionText}${entityName}`" :required-fields="serverFields" :readonly="!isCurrentFieldEditable"
+    :pending="serverPending" :issue="serverIssue" @close="closeServerPicker" @choose="chooseServerRow" />
 </template>
 
 <script setup lang="ts">
 /**
  * @description 通用实体选择器字段，绑定实体对象或 ID 值，弹窗选择单个或多个实体记录。
  */
-import { computed } from 'vue'
+import { computed, onScopeDispose, reactive, ref, shallowRef, toRefs, watch } from 'vue'
+import type {DataRow, DataView} from '@spark-appworks/spark-data'
+import {PAGE_RUNTIME, useSparkConsume} from '../../../../internal'
+import {useDataViewEventBridge} from '../../../../containers/runtime/useDataViewEventBridge'
 import FieldContextRenderer from '../../../non-data-components/FieldContextRenderer.vue'
 import { useSelectorFieldActions } from '../../../actions/useSelectorFieldActions'
 import { emitFieldValueUpdate, type FieldValueUpdateEmits } from '../../composables/value/useControlledFieldChange'
@@ -32,6 +40,8 @@ import { useEntityPickerState } from '../../composables/state/useEntityPickerSta
 import { useOptionFieldState } from '../../composables/state/useOptionFieldState'
 import { coerceTreeSelectValue } from '../../composables/value/fieldValueCoercion'
 import type { REntityPickerProps } from './FieldEntityPicker.props'
+import DataViewEntityPickerDialog from './DataViewEntityPickerDialog.vue'
+import type {DataViewEntityPickerProof} from './DataViewEntityPickerDialog.props'
 
 const props = withDefaults(defineProps<REntityPickerProps>(), {
   type: 'r-entity-picker',
@@ -47,12 +57,29 @@ const props = withDefaults(defineProps<REntityPickerProps>(), {
 
 const emit = defineEmits<FieldValueUpdateEmits<NonNullable<REntityPickerProps['modelValue']>>>()
 
+type VerifiedDisplay = {value: string | number | boolean; label: string; view: DataView; isCurrent: () => boolean}
+const verifiedDisplay = shallowRef<VerifiedDisplay>()
 const { optionResult, fieldCtx, handleControlledChange } = useOptionFieldState<NonNullable<REntityPickerProps['modelValue']>>({
-  props,
+  props: reactive({...toRefs(props),
+    optionDataViewKey: computed(() => props.serverCandidate ? undefined : props.optionDataViewKey),
+    optionLabelFields: computed(() => props.serverCandidate ? undefined : props.optionLabelFields),
+    optionLabelJoiner: computed(() => props.serverCandidate ? undefined : props.optionLabelJoiner),
+  }),
   fieldType: 'r-entity-picker',
   fallbackValue: '',
   coerce: coerceTreeSelectValue,
+  formatDisplay(value, helpers) {
+    const selected = verifiedDisplay.value
+    if (selected && Object.is(value, selected.value) && selected.isCurrent()) return selected.label
+    return helpers.formatOptionValue(value)
+  },
   emitUpdate: value => emitFieldValueUpdate(emit, value),
+})
+
+function invalidateDisplay(): void {verifiedDisplay.value = undefined}
+useDataViewEventBridge({
+  resolvedView: computed(() => verifiedDisplay.value?.view ?? null),
+  onRequestStateChanged: invalidateDisplay, onRowsChanged: invalidateDisplay, onConfigChanged: invalidateDisplay, onCleared: invalidateDisplay,
 })
 
 const {
@@ -70,6 +97,90 @@ const { hasSelectorCapability, primaryAction, selectEntities } = useSelectorFiel
   pageService,
   isEditable: isCurrentFieldEditable,
 })
+
+const serverIntent = shallowRef<() => boolean>()
+const serverPending = ref(false)
+const serverIssue = ref('')
+const {sparkConsume} = useSparkConsume()
+const valueField = computed(() => props.optionValueField?.trim())
+const labelFields = computed(() => props.optionLabelFields?.length ? props.optionLabelFields
+  : props.optionLabelField ? [props.optionLabelField] : [])
+const serverFields = computed(() => [...new Set([...(valueField.value ? [valueField.value] : []), ...labelFields.value])])
+const serverConfigurationError = computed(() => {
+  if (!props.serverCandidate) return ''
+  if (props.multiple) return '服务端候选视图仅支持单选'
+  if (!valueField.value || props.optionDataViewKey) return '服务端候选须指定选项值字段并使用独立候选视图'
+  return ''
+})
+const canOpenSelector = computed(() => props.serverCandidate ? !serverConfigurationError.value : hasSelectorCapability.value)
+
+function openPicker(): void {
+  if (!props.serverCandidate) {void openSelector(); return}
+  if (serverConfigurationError.value) return
+  const canWrite = optionResult.captureWriteGuard()
+  const wasEditable = isCurrentFieldEditable.value
+  serverIssue.value = ''
+  serverIntent.value = () => wasEditable && canWrite()
+}
+
+function closeServerPicker(): void {
+  serverIntent.value = undefined
+  serverPending.value = false
+}
+
+async function chooseServerRow(row: DataRow, proof: DataViewEntityPickerProof): Promise<void> {
+  const intent = serverIntent.value
+  const candidateKey = props.serverCandidate?.dataViewKey
+  const field = valueField.value
+  if (!intent || !candidateKey || !field || serverPending.value) return
+  serverPending.value = true
+  serverIssue.value = ''
+  try {
+    if (!intent()) throw new Error('原字段已失效，请重开选择')
+    const runtime = sparkConsume(PAGE_RUNTIME)
+    const view = runtime?.resolveView(candidateKey)
+    if (!view) throw new Error('原候选视图已失效，请重开选择')
+    proof.assertCurrent()
+    const value = row[field]
+    if (typeof value !== 'string' && typeof value !== 'boolean' && !(typeof value === 'number' && Number.isFinite(value))) {
+      throw new Error('选项值不可用')
+    }
+    const labels = labelFields.value.flatMap(name => {
+      const raw = row[name]
+      if (raw === null) return []
+      if (typeof raw !== 'string' && typeof raw !== 'number' && typeof raw !== 'boolean') throw new Error('候选标签必须为标量值')
+      const text = String(raw).trim()
+      return text ? [text] : []
+    })
+    const label = (props.optionLabelJoiner === undefined ? labels[0] : labels.join(props.optionLabelJoiner)) || String(value)
+    const isCurrent = () => {
+      if (serverIntent.value !== intent || !intent() || runtime?.destroyed) return false
+      proof.assertCurrent()
+      return true
+    }
+    const applied = await handleControlledChange(value, isCurrent, labelFields.value.length ? label : undefined)
+    if (applied && isCurrent()) {
+      if (labelFields.value.length) {
+        const sameBinding = optionResult.captureBindingGuard()
+        verifiedDisplay.value = {value, label, view, isCurrent: () => {
+          if (!sameBinding() || runtime?.destroyed) return false
+          try {proof.assertCurrent(); return true} catch {return false}
+        }}
+      }
+      closeServerPicker()
+    }
+  } catch (cause) {
+    if (serverIntent.value === intent) serverIssue.value = cause instanceof Error ? cause.message : String(cause)
+  } finally {
+    if (serverIntent.value === intent) serverPending.value = false
+  }
+}
+
+watch([() => props.serverCandidate?.dataViewKey, serverConfigurationError, () => JSON.stringify(serverFields.value), () => props.optionLabelJoiner], () => {
+  closeServerPicker()
+  invalidateDisplay()
+}, {flush: 'sync'})
+onScopeDispose(closeServerPicker)
 
 async function updateValue(value: NonNullable<REntityPickerProps['modelValue']>, isCurrentIntent: () => boolean = () => true): Promise<void> {
   await handleControlledChange(value, isCurrentIntent)

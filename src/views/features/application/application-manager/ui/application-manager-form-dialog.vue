@@ -15,16 +15,20 @@
       <RendererButton v-if="!portalSubmitted || portalRecovery" :label="saveLabel" button-type="primary" :disabled="busy || Boolean(choosing)" @click="submit" />
     </template>
   </RendererDialog>
-  <ApplicationReferenceDialog v-if="choosing" :key="choosing" :kind="choosing" :pending="selecting" :issue="selectionIssue"
-    @close="choosing = null" @choose="chooseReference" />
+  <ApplicationReferenceDialog v-if="choosing === 'owner'" :pending="selecting" :issue="selectionIssue"
+    @close="choosing = null" @choose="chooseOwner" />
+  <DataViewEntityPickerDialog v-if="choosing === 'database'" :data-view-key="databasePickerKey" title="选择数据库"
+    :fields="databaseFields" :filter-fields="databaseFilterFields" :required-fields="databaseRequiredFields"
+    :pending="selecting" :issue="selectionIssue" choose-label="确定" confirm-label="确定" missing-selection-message="请选择数据库"
+    @close="choosing = null" @choose="chooseDatabase" />
 </template>
 
 <script setup lang="ts">
 import {computed, ref} from 'vue'
 import {buildDataViewKey, type DataRow, type SparkNode} from '@spark-appworks/spark-data'
-import {RendererButton, RendererDialog, RendererForm, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
+import {DataViewEntityPickerDialog, RendererButton, RendererDialog, RendererForm, useSparkComponent, consumeRequiredPageService, type DataViewEntityPickerProof} from '@spark-appworks/spark-component'
 import type {EnterpriseDefaultApplication} from '@/services/tenant/enterprise-landing'
-import {APPLICATION_MANAGER_SCENARIO, type ApplicationManagerRecord} from '../model/application-manager-model'
+import {APPLICATION_MANAGER_SCENARIO, DATABASE_RELATIONS_SCENARIO, type ApplicationManagerRecord} from '../model/application-manager-model'
 import ApplicationReferenceDialog from './application-reference-dialog.vue'
 
 const {sparkConsume} = useSparkComponent({type: 'application-manager-form-dialog'})
@@ -33,6 +37,20 @@ const props = defineProps<{record: ApplicationManagerRecord; portal: EnterpriseD
 const emit = defineEmits<{close: []; saved: []}>()
 const mainKey = buildDataViewKey('Base_AppSystemList', 'form', APPLICATION_MANAGER_SCENARIO)
 const statusKey = buildDataViewKey('应用系统状态', 'default', APPLICATION_MANAGER_SCENARIO)
+const databasePickerKey = buildDataViewKey('_base_dbInfo', 'picker', DATABASE_RELATIONS_SCENARIO)
+const databaseRequiredFields = ['Id', 'Name', 'Remark'] as const
+const databaseColumns = [
+  {field: 'Name', label: '数据库名', minWidth: 180},
+  {field: 'ServerName', label: '服务器名称', minWidth: 180},
+  {field: 'Port', label: '端口', minWidth: 100},
+  {field: 'Type', label: '类型', minWidth: 100},
+  {field: 'SchemaName', label: '架构名称', minWidth: 120},
+  {field: 'Remark', label: '描述', minWidth: 220},
+]
+const databaseFields: SparkNode[] = databaseColumns.map(column =>
+  ({type: 'r-text', props: {...column, readonly: true, showOverflowTooltip: true}}))
+const databaseFilterFields: SparkNode[] = databaseColumns.map(({field, label}) =>
+  ({type: 'r-text', props: {field, label, filterTrim: true}}))
 const busy = ref(false), message = ref(''), revision = ref(0)
 const choosing = ref<'database' | 'owner' | null>(null), selecting = ref(false), selectionIssue = ref('')
 const pendingSave = computed(() => { void revision.value; return props.record.hasUnconfirmedSave })
@@ -101,14 +119,20 @@ function openReference(kind: 'database' | 'owner'): void {
   choosing.value = kind
 }
 
-async function chooseReference(row: Readonly<DataRow>): Promise<void> {
-  const kind = choosing.value
-  if (!kind || selecting.value || busy.value) return
+function chooseOwner(row: Readonly<DataRow>): Promise<void> {
+  return chooseReference('owner', () => props.record.chooseOwner(row))
+}
+
+function chooseDatabase(row: Readonly<DataRow>, proof: DataViewEntityPickerProof): Promise<void> {
+  return chooseReference('database', () => props.record.chooseDatabase(row, proof))
+}
+
+async function chooseReference(kind: 'database' | 'owner', apply: () => Promise<void>): Promise<void> {
+  if (choosing.value !== kind || selecting.value || busy.value) return
   selecting.value = true
   selectionIssue.value = ''
   try {
-    if (kind === 'owner') await props.record.chooseOwner(row)
-    else await props.record.chooseDatabase(row)
+    await apply()
     choosing.value = null
     revision.value++
   } catch (cause) { selectionIssue.value = failure(cause) }

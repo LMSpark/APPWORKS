@@ -6,23 +6,21 @@ AI用途：关联数据库页与应用管理弹窗复用本组件；迁移时核
 -->
 <template>
   <div class="database-relations-content">
-    <p v-if="message" role="alert">{{ message }}</p>
+    <p v-if="message && !choosing" role="alert">{{ message }}</p>
     <RendererButton v-if="receiptBatch" label="核验原提交" :disabled="busy" @click="verifyOriginal" />
     <RendererTable v-if="currentTarget" :data-view-key="relationKey" :children="relationFields" :toolbar="toolbar" :stripe="true"
       :highlight-current-row="true" :show-data-view-meta="false" />
-    <RendererDialog v-if="choosing" :model-value="true" title="选择数据库" width="min(1200px, 94vw)" :append-to-body="true"
-      :close-disabled="busy" @update:model-value="choosing = false">
-      <RendererTable :data-view-key="candidateKey" :children="candidateFields" :actions="candidateActions"
-        :stripe="true" :show-data-view-meta="false" />
-      <template #footer><RendererButton label="取消" :disabled="busy" @click="choosing = false" /></template>
-    </RendererDialog>
+    <DataViewEntityPickerDialog v-if="choosing" :key="choosing.context.sysid" :data-view-key="candidateKey" title="选择数据库"
+      :fields="candidateFields" :filter-fields="candidateFilterFields" :required-fields="candidateRequiredFields"
+      :query-context="choosing.context" :pending="writeBlocked" :issue="message" @close="choosing = null" @choose="choose" />
   </div>
 </template>
 
 <script setup lang="ts">
-import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {computed, onBeforeUnmount, onMounted, ref, shallowRef, watch} from 'vue'
 import {buildDataViewKey, RequestState, type DataRow, type DataSetSaveChangesViewResult, type DataView, type SparkNode} from '@spark-appworks/spark-data'
-import {PAGE_RUNTIME, RendererButton, RendererDialog, RendererTable, useSparkComponent, type RToolbarProps, consumeRequiredPageService} from '@spark-appworks/spark-component'
+import {DataViewEntityPickerDialog, PAGE_RUNTIME, RendererButton, RendererTable, useSparkComponent, type DataViewEntityPickerProof, type RToolbarProps, consumeRequiredPageService} from '@spark-appworks/spark-component'
+import {databaseReferenceId, databaseRelationValues, matchesDatabaseDraft, withApplicationDatabaseSelection} from '../../application-manager/model/application-database-selection'
 
 const props = defineProps<{sysid: string}>()
 const scenarioId = '93DF05182084B1F0E8DA7283E83BBE0C'
@@ -32,7 +30,11 @@ const readbackKey = buildDataViewKey('Base_AppAndSource_Relation', 'readback', s
 const {sparkConsume} = useSparkComponent({type: 'application-database-relations-content'})
 const pageService = consumeRequiredPageService(sparkConsume, 'application-database-relations-content')
 
-const busy = ref(false), choosing = ref(false), message = ref(''), revision = ref(0)
+type RelationPicker = Readonly<{
+  context: Readonly<{sysid: string; database: 'database'; conidsArray: readonly (string | number)[]}>
+  assertRelations: () => void
+}>
+const busy = ref(false), choosing = shallowRef<RelationPicker | null>(null), message = ref(''), revision = ref(0)
 const view = (dataViewKey: string): DataView => {
   const found = sparkConsume(PAGE_RUNTIME)?.resolveView(dataViewKey)
   if (!found) throw new Error(`关联数据库缺少正式视图 ${dataViewKey}`)
@@ -58,10 +60,17 @@ const relationFields: SparkNode[] = [
   fromDatabase('ServerName', '服务器地址', 180), fromDatabase('Port', '端口', 100), fromDatabase('Type', '类型', 100),
   fromDatabase('SchemaName', '架构名称', 120), fromDatabase('Remark', '备注', 200),
 ]
-const candidateText = (field: string, label: string, minWidth = 120): SparkNode =>
-  ({type: 'r-text', props: {field, label, readonly: true, minWidth, sortable: false, showOverflowTooltip: true}})
-const candidateFields: SparkNode[] = [candidateText('Name', '数据库名', 180), candidateText('Remark', '描述', 220),
-  candidateText('Port', '端口', 100), candidateText('Type', '类型', 100)]
+const candidateRequiredFields = ['Id', 'Name', 'Remark'] as const
+const candidateColumns = [
+  {field: 'Name', label: '数据库名', minWidth: 180},
+  {field: 'Remark', label: '描述', minWidth: 220},
+  {field: 'Port', label: '端口', minWidth: 100},
+  {field: 'Type', label: '类型', minWidth: 100},
+]
+const candidateFields: SparkNode[] = candidateColumns.map(column =>
+  ({type: 'r-text', props: {...column, readonly: true, sortable: false, showOverflowTooltip: true}}))
+const candidateFilterFields: SparkNode[] = candidateColumns.map(({field, label}) =>
+  ({type: 'r-text', props: {field, label, filterTrim: true}}))
 
 const current = computed(() => {revision.value; return view(relationKey).currentRow})
 let active = true
@@ -89,8 +98,6 @@ const toolbar = computed<RToolbarProps>(() => ({children: [
   {type: 'r-button', props: {label: '删除', buttonType: 'danger', onClick: remove,
     disabled: writeBlocked.value || Number(current.value?.['isRef']) !== 1}},
 ]}))
-const candidateActions = computed<RToolbarProps>(() => ({children: [{type: 'r-button', props: {
-  label: '选择', buttonType: 'primary', link: true, disabled: writeBlocked.value, onClick: choose}}]}))
 
 let stops: (() => void)[] = []
 function unbind(): void { for (const stop of stops) stop(); stops = [] }
@@ -132,21 +139,33 @@ onMounted(() => {
   } catch (cause) { message.value = failure(cause) }
 })
 watch(() => props.sysid, () => {
-  choosing.value = false
+  choosing.value = null
   void loadRelations()
-})
+}, {flush: 'sync'})
 onBeforeUnmount(() => {active = false; unbind()})
 
-async function openChoose(): Promise<void> {
-  if (writeBlocked.value) return
-  const candidates = view(candidateKey)
-  const conids = view(relationKey).rows.map(row => text(row, 'conid')).filter(Boolean)
-  candidates.queryContext = {conidsArray: conids, database: 'database', sysid: props.sysid}
-  choosing.value = true
-  await candidates.refresh()
+function openChoose(): void {
+  if (writeBlocked.value || choosing.value) return
+  message.value = ''
+  try {
+    const relations = view(relationKey), sysid = props.sysid, assertResult = relations.captureReadResult()
+    if (relations.countReported !== true || relations.nextPageAvailable === true || relations.total !== relations.rows.length) {
+      throw new Error('未能确认当前应用的数据库关联已读全')
+    }
+    const original = relations.rows.map(row => {
+      const assertRow = relations.captureReadRow(row, ['sysid', 'type', 'conid'])
+      if (row['sysid'] !== sysid || row['type'] !== 'database') throw new Error('数据库关联与原应用查询范围不一致')
+      return {id: databaseReferenceId(row['conid']), assertRow}
+    })
+    choosing.value = {context: {conidsArray: original.map(item => item.id), database: 'database', sysid}, assertRelations: () => {
+      if (!isCurrentTarget(relations, sysid)) throw new Error('原应用关联办理对象已变化')
+      assertResult()
+      for (const item of original) item.assertRow()
+    }}
+  } catch (cause) { message.value = failure(cause) }
 }
 
-type RelationSubmission = Readonly<{sysid: string; id: string | number; databaseId?: string}>
+type RelationSubmission = Readonly<{sysid: string; id: string | number; databaseId?: string | number}>
 type RelationReadback = Readonly<{
   submission: RelationSubmission
   operation: '关联' | '删除' | '原关联提交'
@@ -168,7 +187,7 @@ async function commit(relations: DataView, submission: RelationSubmission): Prom
 function acceptedRelationId(submission: RelationSubmission, receipt: DataSetSaveChangesViewResult | undefined): string | number {
   if (submission.databaseId === undefined && receipt?.deletedCount === 1) return submission.id
   const created = receipt?.createdIdentities?.[0]
-  if (submission.databaseId && receipt?.createdCount === 1 && receipt.createdIdentities?.length === 1
+  if (submission.databaseId !== undefined && receipt?.createdCount === 1 && receipt.createdIdentities?.length === 1
     && created?.submittedId === submission.id && created.savedId !== '') return created.savedId
   throw new Error('原关联回执缺少对应的正式关系键')
 }
@@ -211,15 +230,20 @@ async function verifyOriginal(): Promise<void> {
   const batchId = receiptBatch.value, sysid = props.sysid
   const id = dataSet?.saveJournal.views[0]?.ids[0]
   if (busy.value || !dataSet || !batchId || id === undefined || !isCurrentTarget(relations, sysid)) return
-  const submission = {sysid, id,
-    ...(relations.dirtyTracking.isPendingDelete(id) ? {} : {databaseId: text(relations.getEditingRow(id), 'conid')})}
+  const deleting = relations.dirtyTracking.isPendingDelete(id)
+  const originalDatabase = relations.getEditingRow(id)?.['conid']
   busy.value = true
   try {
     const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [relations], readbackViews: [], discardNotApplied: true})
     if (!isCurrentTarget(relations, sysid)) return
     if (result.settlement === 'confirmed') {
       const receipt = result.confirmedViewResults?.find(item => item.tableName === relations.tableName && item.viewId === relations.viewId)
-      await reportReadback(relations, {submission, receipt, operation: '原关联提交'})
+      try {
+        const submission = {sysid, id, ...(deleting ? {} : {databaseId: databaseReferenceId(originalDatabase)})}
+        await reportReadback(relations, {submission, receipt, operation: '原关联提交'})
+      } catch (cause) {
+        if (isCurrentTarget(relations, sysid)) message.value = `原关联提交已确认，关联列表回读失败：${failure(cause)}`
+      }
     }
     else if (result.settlement === 'not-applied') {
       message.value = result.draftCleanup === 'discarded' ? '原关联提交未生效，已撤销原草稿' : '原关联提交未生效，草稿仍保留'
@@ -232,28 +256,43 @@ async function verifyOriginal(): Promise<void> {
   }
 }
 
-async function choose(row: DataRow): Promise<void> {
-  const relations = view(relationKey), conid = text(row, 'Id'), sysid = props.sysid
-  if (writeBlocked.value || !choosing.value || !conid) return
+async function choose(row: DataRow, proof: DataViewEntityPickerProof): Promise<void> {
+  const relations = view(relationKey), picker = choosing.value
+  if (!picker || writeBlocked.value || !isCurrentTarget(relations, picker.context.sysid)) return
   if (relations.addActionState() !== 'enabled') { message.value = '当前无新增数据库关联的权限'; return }
+  const {sysid, conidsArray} = picker.context
+  let discardDraft: (() => void) | undefined
   busy.value = true; message.value = ''
   try {
-    const candidates = view(candidateKey)
-    if (candidates.queryContext['sysid'] !== sysid || relations.rows.some(item => item['conid'] === conid)) {
-      throw new Error('原数据库候选已失效或已关联')
-    }
-    candidates.captureReadRow(row, ['Id', 'Name', 'Remark'])()
-    relations.captureReadResult()()
-    const created = await relations.addRow({conid, type: 'database', sysid,
-      conName: text(row, 'Name'), cnName: text(row, 'Remark'), isRef: 1})
+    proof.assertCurrent()
+    picker.assertRelations()
+    const fields = databaseRelationValues(row), {conid} = fields
+    if (conidsArray.includes(conid)) throw new Error('原数据库候选已关联')
+    const values = {...fields, type: 'database', sysid, isRef: 1}
+    const created = await relations.addRow(values)
     const pk = relations.getPkKey(created)
     if (pk === undefined) throw new Error('关联记录新增缺少正式行身份')
+    const originalDraft = relations.dirtyTracking.getPendingCreateSnapshot(pk)
+    if (!originalDraft || !matchesDatabaseDraft(relations.getEditingRow(pk), values)) throw new Error('缺少原数据库关联草稿')
+    const draftCurrent = () => !relations.destroyed && relations.dirtyTracking.getPendingCreateSnapshot(pk) === originalDraft
+      && matchesDatabaseDraft(relations.getEditingRow(pk), values)
+    discardDraft = () => {
+      if (draftCurrent() && !relations.hasUnconfirmedSave) relations.discardPendingChanges([pk])
+    }
+    const assertCurrent = () => {
+      if (choosing.value !== picker || !draftCurrent()) throw new Error('原数据库关联草稿已变化')
+      picker.assertRelations()
+      proof.assertCurrent()
+    }
+    assertCurrent()
+    await proof.verify()
     const submission = {sysid, id: pk, databaseId: conid}
-    const receipt = await commit(relations, submission)
-    choosing.value = false
+    const receipt = await withApplicationDatabaseSelection(relations, assertCurrent, () => commit(relations, submission))
+    choosing.value = null
     await reportReadback(relations, {submission, receipt, operation: '关联'})
   } catch (cause) {
-    if (relations.hasUnconfirmedSave) choosing.value = false
+    discardDraft?.()
+    if (relations.hasUnconfirmedSave) choosing.value = null
     if (isCurrentTarget(relations, sysid)) message.value = relations.hasUnconfirmedSave ? '关联结果未知，原提交待核验' : `添加数据库关联失败：${failure(cause)}`
   } finally {
     busy.value = false

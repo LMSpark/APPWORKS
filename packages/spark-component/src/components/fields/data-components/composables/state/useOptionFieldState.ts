@@ -57,19 +57,21 @@ export function useOptionFieldState<TValue>(options: UseOptionFieldStateOptions<
     emitUpdate: value => options.emitUpdate(value),
   })
 
-  function syncTextStorage(value: TValue): void {
+  function syncTextStorage(value: TValue, verifiedLabel?: string): void {
     const storageField = options.props.textStorageField?.trim()
     if (!storageField || optionResult.currentRow.value === null) return
 
-    const labels = optionResult.findOptionLabels(value)
+    const labels = verifiedLabel === undefined ? optionResult.findOptionLabels(value) : [verifiedLabel]
     optionResult.writeField(storageField, labels.length > 1
       ? labels.join(options.props.textSeparator ?? ', ')
       : (labels[0] ?? ''))
   }
 
-  async function handleOptionFieldChange(value: TValue, isCurrentIntent: () => boolean = () => true): Promise<void> {
+  async function handleOptionFieldChange(value: TValue, isCurrentIntent: () => boolean = () => true, verifiedLabel?: string): Promise<boolean> {
     const valid = optionResult.captureWriteGuard()
-    if (await handleControlledChange(value, isCurrentIntent) && valid() && isCurrentIntent()) syncTextStorage(value)
+    const applied = await handleControlledChange(value, isCurrentIntent)
+    if (applied && valid() && isCurrentIntent()) syncTextStorage(value, verifiedLabel)
+    return applied
   }
 
   return {

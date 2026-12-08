@@ -51,6 +51,10 @@
         "readbackError": {
           "type": "object",
           "title": "Error"
+        },
+        "listRefreshError": {
+          "type": "object",
+          "title": "Error"
         }
       },
       "additionalProperties": false
@@ -59,6 +63,12 @@
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "title": "WorkflowFlowModelManager",
+      "properties": {
+        "awaitingReadback": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
       "$defs": {
         "constructor.params": {
           "type": "object",
@@ -142,6 +152,12 @@
           "additionalProperties": false
         },
         "method.beginEdit.return": true,
+        "method.cancelCurrent.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.cancelCurrent.return": true,
         "method.saveCurrent.params": {
           "type": "object",
           "properties": {},
@@ -161,6 +177,15 @@
           "additionalProperties": false
         },
         "method.removeRow.return": {
+          "type": "object",
+          "title": "Promise<FlowModelSaveResult>"
+        },
+        "method.verifyOriginalSave.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.verifyOriginalSave.return": {
           "type": "object",
           "title": "Promise<FlowModelSaveResult>"
         },
@@ -205,7 +230,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-07T09:13:50.357Z",
+  "generatedAt": "2026-12-08T04:54:21.618Z",
   "models": {
     "FlowModelListResult": {
       "name": "FlowModelListResult",
@@ -241,11 +266,11 @@
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    readbackError?: Error;\n}>",
+        "declarationTypeText": "Readonly<{\n    readbackError?: Error;\n    listRefreshError?: Error;\n}>",
         "declarationRelations": [
           {
             "kind": "alias",
-            "typeText": "Readonly<{\n    readbackError?: Error;\n}>",
+            "typeText": "Readonly<{\n    readbackError?: Error;\n    listRefreshError?: Error;\n}>",
             "targetName": "Readonly"
           }
         ],
@@ -253,6 +278,11 @@
           "attributes": [
             {
               "name": "readbackError",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "listRefreshError",
               "readable": true,
               "writable": false
             }
@@ -294,6 +324,14 @@
           ]
         },
         "members": {
+          "attributes": [
+            {
+              "name": "awaitingReadback",
+              "jsdoc": "已确认的保存只允许按原键重读。",
+              "readable": true,
+              "writable": false
+            }
+          ],
           "methods": [
             {
               "name": "refresh",
@@ -380,6 +418,15 @@
               }
             },
             {
+              "name": "cancelCurrent",
+              "jsdoc": "撤销本次编辑目标的草稿，其他行的暂存及编辑值继续保留。",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "void"
+              }
+            },
+            {
               "name": "saveCurrent",
               "parameters": [],
               "type": {
@@ -405,6 +452,22 @@
                   }
                 }
               ],
+              "type": {
+                "type": "reference",
+                "name": "Promise",
+                "typeArguments": [
+                  {
+                    "type": "reference",
+                    "name": "FlowModelSaveResult",
+                    "sourcePath": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "verifyOriginalSave",
+              "jsdoc": "仅核验本次目录操作捕获的原批次，已确认时试读原记录。",
+              "parameters": [],
               "type": {
                 "type": "reference",
                 "name": "Promise",

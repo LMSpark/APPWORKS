@@ -309,12 +309,15 @@
         },
         "entityName": {
           "type": "string"
+        },
+        "serverCandidate": {
+          "$ref": "DataViewEntityPickerDialog.props.ts.json#/$defs/DataViewEntityPickerSource"
         }
       },
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:31.877Z",
+  "generatedAt": "2026-12-08T01:38:25.959Z",
   "models": {
     "REntityPickerProps": {
       "name": "REntityPickerProps",
@@ -328,7 +331,7 @@
         "directory": "fields/data-components"
       },
       "typeAlias": {
-        "declarationTypeText": "SparkNodeProps & SparkOptionFieldProps<PageSelectorOption['value'] | Array<PageSelectorOption['value']> | string> & SparkPrimaryActionTextProps & SparkReadonlyActionTextProps & {\n    /** 是否允许对实体候选项执行搜索。 */\n    searchable?: boolean;\n    /** 实体类型名称，用于驱动选择器语义或远端查询。 */\n    entityName?: string;\n}",
+        "declarationTypeText": "SparkNodeProps & SparkOptionFieldProps<PageSelectorOption['value'] | Array<PageSelectorOption['value']> | string> & SparkPrimaryActionTextProps & SparkReadonlyActionTextProps & {\n    /** 是否允许对实体候选项执行搜索。 */\n    searchable?: boolean;\n    /** 实体类型名称，用于驱动选择器语义或远端查询。 */\n    entityName?: string;\n    /** 使用独立的服务端分页候选视图。需声明 optionValueField，支持单选。 */\n    serverCandidate?: DataViewEntityPickerSource;\n}",
         "declarationRelations": [
           {
             "kind": "intersection",
@@ -352,7 +355,7 @@
           },
           {
             "kind": "intersection",
-            "typeText": "{\n    /** 是否允许对实体候选项执行搜索。 */\n    searchable?: boolean;\n    /** 实体类型名称，用于驱动选择器语义或远端查询。 */\n    entityName?: string;\n}"
+            "typeText": "{\n    /** 是否允许对实体候选项执行搜索。 */\n    searchable?: boolean;\n    /** 实体类型名称，用于驱动选择器语义或远端查询。 */\n    entityName?: string;\n    /** 使用独立的服务端分页候选视图。需声明 optionValueField，支持单选。 */\n    serverCandidate?: DataViewEntityPickerSource;\n}"
           }
         ],
         "members": {
@@ -366,6 +369,12 @@
             {
               "name": "entityName",
               "jsdoc": "实体类型名称，用于驱动选择器语义或远端查询。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "serverCandidate",
+              "jsdoc": "使用独立的服务端分页候选视图。需声明 optionValueField，支持单选。",
               "readable": true,
               "writable": false
             }

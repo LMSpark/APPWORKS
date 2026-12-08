@@ -38,11 +38,11 @@ export type PageRuntimeOptions = {
   source?: PageRuntimeSource
   /** Resolves a published source atomically before tool or scenario materialization. */
   resolveSource?: () => Promise<PageRuntimeSource>
-  /** 宿主在工具及非延后场景完成装配后复核原来源，通过后才公开 DataSet。 */
+  /** 原名称。仅在未传入 verifyLoad 时，装配后、交付前复核本次来源。 */
   verifyLoadedSource?: () => Promise<void>
   loadScenario: (scenarioId: string) => Promise<DataSet>
   loadTool?: () => Promise<PageTool>
-  /** 整组场景装配成功后、向页面交付之前，复核本次调用的正式来源。 */
+  /** 整组场景装配成功后、向页面交付之前，复核本次调用的正式来源。两个名称同时传入时采用本回调。 */
   verifyLoad?: () => Promise<void>
 }
 /** 不可变调用身份快照，重载保持 instanceId，场景身份不能取默认首空间。 */
@@ -79,7 +79,6 @@ export class PageRuntime {
   readonly call: PageRuntimeCall
   #source: PageRuntimeSource | undefined
   readonly #resolveSource: PageRuntimeOptions['resolveSource']
-  readonly #verifyLoadedSource: PageRuntimeOptions['verifyLoadedSource']
   readonly #loadScenario: PageRuntimeOptions['loadScenario']
   readonly #loadTool: PageRuntimeOptions['loadTool']
   readonly #verifyLoad: PageRuntimeOptions['verifyLoad']
@@ -111,7 +110,7 @@ export class PageRuntime {
     const source=options.source ?? {mode:'design' as const,sourceRevision:'working',publicationRef:null,scenarioIds:ids}
     if(!options.resolveSource) this.#source=PageRuntime.#snapshotSource(source,ids)
     this.#tool=options.tool;this.#loadScenario=options.loadScenario;this.#loadTool=options.loadTool
-    this.#resolveSource=options.resolveSource;this.#verifyLoad=options.verifyLoad
+    this.#resolveSource=options.resolveSource;this.#verifyLoad=options.verifyLoad ?? options.verifyLoadedSource
     this.call=Object.freeze({instanceId:options.instanceId ?? crypto.randomUUID(),pageId,scenarioIds:Object.freeze(ids),...(deferred===undefined ? {} : {deferredScenarioIds:Object.freeze([...deferred])}),...(options.mainScenarioId ? {mainScenarioId:options.mainScenarioId} : {}),...(scenarioInputs===undefined ? {} : {scenarioInputs})})
   }
   /** 解析 URL 的单个 scenarioInputs JSON；场景归属由构造本次调用时校验。 */

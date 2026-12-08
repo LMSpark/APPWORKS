@@ -87,6 +87,46 @@
       ],
       "additionalProperties": false
     },
+    "RuntimePlanPreflightInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "RuntimePlanPreflightInput",
+      "properties": {
+        "scenarioId": {
+          "type": "string"
+        },
+        "scenarioConfig": {
+          "$ref": "#/$defs/RuntimePlanRecord"
+        },
+        "resourceTableNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "plan": {
+          "$ref": "types.ts.json#/$defs/RuntimeDataSetPlanFile"
+        },
+        "runtimeDataSet": {
+          "type": "object",
+          "properties": {
+            "getView": {
+              "type": "object",
+              "title": "(tableName: string, viewId?: string) => DataView | undefined"
+            }
+          },
+          "required": [
+            "getView"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "scenarioId",
+        "scenarioConfig"
+      ],
+      "additionalProperties": false
+    },
     "RuntimePlanResourceInput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -112,7 +152,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-02T06:57:01.661Z",
+  "generatedAt": "2026-12-08T16:10:01.825Z",
   "models": {
     "RuntimePlanRecord": {
       "name": "RuntimePlanRecord",
@@ -207,6 +247,41 @@
             },
             {
               "name": "savedAt",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "RuntimePlanPreflightInput": {
+      "name": "RuntimePlanPreflightInput",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "RuntimePlanResourceInput & Readonly<{\n    plan?: RuntimeDataSetPlanFile;\n    /** 发布预检可传入按正式服务模型装配的实例，复核节点字段的实际解析结果。 */\n    runtimeDataSet?: Pick<DataSet, 'getView'>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "intersection",
+            "typeText": "RuntimePlanResourceInput",
+            "targetName": "RuntimePlanResourceInput"
+          },
+          {
+            "kind": "intersection",
+            "typeText": "Readonly<{\n    plan?: RuntimeDataSetPlanFile;\n    /** 发布预检可传入按正式服务模型装配的实例，复核节点字段的实际解析结果。 */\n    runtimeDataSet?: Pick<DataSet, 'getView'>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "plan",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "runtimeDataSet",
+              "jsdoc": "发布预检可传入按正式服务模型装配的实例，复核节点字段的实际解析结果。",
               "readable": true,
               "writable": false
             }

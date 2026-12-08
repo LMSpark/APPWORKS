@@ -23,7 +23,7 @@
     <RendererDetail v-if="detailReady" :data-view-key="detailKey" context-data-member="currentRow"
       :children="detailFields" :auto-columns="false" :show-data-view-meta="false" />
     <template #footer>
-      <AppAuthApplicationEntry v-if="detailReady" :view="opening.view" />
+      <AppAuthApplicationEntry v-if="detailReady && detailLogin" :view="opening.view" :authentication-is-current="detailLogin" />
       <RendererButton label="关闭" @click="closeDetail(false)" />
     </template>
   </RendererDialog>
@@ -37,7 +37,7 @@ import {PageTool} from '@spark-appworks/spark-project-model'
 import {RendererButton, RendererDetail, RendererDialog, RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
-import {APP_AUTH_SCENARIOS, commitAppAuthRecord, confirmAppAuth, formatRequestedAt, readAppAuthRelation, readAppAuthSession,
+import {APP_AUTH_SCENARIOS, captureAppAuthSession, commitAppAuthRecord, confirmAppAuth, formatRequestedAt, readAppAuthRelation, readAppAuthSession,
   verifyAppAuthRecordReceipt, type ConfirmedAppAuthRequestUpdate, type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
 import AppAuthSubmissionResult from './app-auth-submission-result.vue'
 import AppAuthApplicationEntry from './app-auth-application-entry.vue'
@@ -74,9 +74,11 @@ const host = useFeaturePageRuntime({
   queryContext: () => ({entShortName: readAppAuthSession().entShortName}),
 })
 const {viewKey, session, ready, loading, error, loadCurrentRoute} = host
+const detailLogin = shallowRef<() => boolean>()
 const {opening, selectionError, detailError, detailLoading, detailReady, openDetail, closeDetail} = useScopedRecordDetail({
   host, detailKey, primaryKey: 'id', keyParameter: 'recordId', recordName: '申请关系',
   readScope(list) {
+    if (!detailLogin.value?.()) throw Error('原申请的会话范围已失效')
     const {entShortName} = readAppAuthSession()
     if (list.queryContext['entShortName'] !== entShortName) throw Error('申请列表的企业范围已失效')
     return {queryContext: {entShortName}, rowConditions: {ent_shortname: entShortName, request_type: 'REQUEST'}}
@@ -154,7 +156,10 @@ const rendererHost = computed(() => {
       applyOpen.value = true
       await applyContent.value?.reopen()
     }
-    if (command === 'requests.result' && isDataRow(input)) await openDetail(input)
+    if (command === 'requests.result' && isDataRow(input)) {
+      detailLogin.value = captureAppAuthSession().authenticationIsCurrent
+      await openDetail(input)
+    }
     if (command === 'requests.cancel' && isDataRow(input)) await operate(input, cancel)
     if (command === 'requests.reapply' && isDataRow(input)) await operate(input, reapply)
     if (command === 'requests.verifyReceipt') await verifyOriginalReceipt()
@@ -179,7 +184,7 @@ async function operate(row: DataRow, operation: Operation): Promise<void> {
   busy.value = true
   try {
     const id = view.getPkKey(original), appId = original['app_id']
-    const {entShortName, userId} = readAppAuthSession()
+    const {entShortName, userId, authenticationIsCurrent} = captureAppAuthSession()
     if (view.primaryKey !== 'id' || id === undefined || id === '' || original['id'] !== id
       || original['ent_shortname'] !== entShortName || view.queryContext['entShortName'] !== entShortName
       || original['request_type'] !== 'REQUEST' || typeof appId !== 'string' || !appId.trim()) {
@@ -190,27 +195,31 @@ async function operate(row: DataRow, operation: Operation): Promise<void> {
     if (!allowed(action)) throw new Error('当前申请状态或权限不允许此操作')
     if (!await confirmAppAuth(`确定要${operation.verb.replace('{name}', appLabel(view, original))}吗？`, operation.title, pageService)) return
     if (!session.isCurrent(runtime) || listView.value !== view) return
+    if (!authenticationIsCurrent()) throw Error('原申请会话已失效')
     assertOriginal()
     const resultView = runtime.resolveView(resultKey)
     if (!resultView || resultView.dataTable !== view.dataTable) throw Error('缺少同一场景的正式申请关系视图')
-    const submission: ConfirmedAppAuthRequestUpdate = {relationId: id, entShortName, userId, appId, requestUpdate: operation.to}
+    const submission: ConfirmedAppAuthRequestUpdate = {relationId: id, entShortName, userId, appId, authenticationIsCurrent, requestUpdate: operation.to}
     const currentStatus = await readAppAuthRelation(resultView, {queryContext: {entShortName, recordId: id},
       target: {id, fields: {ent_shortname: entShortName, app_id: appId, request_type: 'REQUEST'}}}, read => read.status)
     if (!session.isCurrent(runtime) || listView.value !== view) return
     assertOriginal()
-    const actor = readAppAuthSession()
-    if (actor.entShortName !== entShortName || actor.userId !== userId) throw Error('原申请会话已失效')
+    if (!authenticationIsCurrent()) throw Error('原申请会话已失效')
     if (currentStatus !== previousStatus) throw Error('原申请状态已变化，请刷新申请列表后重新确认')
     if (!allowed(action)) throw new Error('当前申请状态或权限不允许此操作')
     if (view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id)) throw new Error('当前申请存在另一份待处理的修改')
     confirmedSubmission.value = undefined
+    const assertQuery = view.captureReadResult()
     view.updateEditingValue(id, 'auth_status', operation.to)
     view.updateEditingValue(id, 'operator', userId)
-    const receipt = await commitAppAuthRecord(view, id).catch((cause: unknown) => {
+    const receipt = await commitAppAuthRecord(view, id, () => {
+      if (!authenticationIsCurrent() || !session.isCurrent(runtime) || listView.value !== view) throw Error('原申请会话已失效')
+      assertQuery()
+    }).catch((cause: unknown) => {
       if (view.hasUnconfirmedSaveFor([id])) unconfirmedUpdate = submission
       throw cause
     })
-    if (!session.isCurrent(runtime) || listView.value !== view) return
+    if (!session.isCurrent(runtime) || listView.value !== view || !authenticationIsCurrent()) return
     if (receipt.viewResults[0]?.savedCount !== 1) throw Error('原申请没有已确认的更新回执')
     confirmedSubmission.value = submission
     await view.refresh()
@@ -227,13 +236,14 @@ async function verifyOriginalReceipt(): Promise<void> {
   actionError.value = ''
   busy.value = true
   try {
+    const update = unconfirmedUpdate
+    if (update && !update.authenticationIsCurrent()) throw Error('原申请会话已失效')
     const outcome = await verifyAppAuthRecordReceipt(view)
-    if (!session.isCurrent(runtime) || listView.value !== view) return
+    if (!session.isCurrent(runtime) || listView.value !== view || update?.authenticationIsCurrent() === false) return
     if (outcome.state === 'unknown') {
       actionError.value = `原操作仍未确认：${outcome.message}`
       return
     }
-    const update = unconfirmedUpdate
     unconfirmedUpdate = undefined
     if (outcome.state === 'not-applied') actionError.value = '原操作未生效，可重新办理'
     else if (update?.relationId === outcome.id) confirmedSubmission.value = update

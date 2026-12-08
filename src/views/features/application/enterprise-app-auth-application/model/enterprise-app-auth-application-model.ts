@@ -6,6 +6,7 @@
 import type {PageServiceCapability} from '@spark-appworks/spark-component'
 import type {DataSetSaveChangesResult, DataSetSaveChangesViewResult, DataView} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
+import {saveAuthorizationRelation} from '@/platform-adapters/resources/system/application-authorization/authorization-relation-save'
 
 export const APP_AUTH_SCENARIOS = {
   myRequests: '47DA54EA853C8780976D43CF2369B096',
@@ -18,6 +19,8 @@ export type ConfirmedAppAuthSubmission = Readonly<{
   appId: string
   entShortName: string
   userId: string
+  /** 原办理登录的存活检查，仅随本次运行实例传递。 */
+  authenticationIsCurrent: () => boolean
   relationId?: string | number
 }>
 
@@ -81,6 +84,17 @@ export function readAppAuthSession(): Readonly<{entShortName: string; userId: st
   return {entShortName, userId}
 }
 
+/** 捕获办理开始时的登录。同一人重新登录会终止旧办理，同一登录续期仍然有效。 */
+export function captureAppAuthSession() {
+  const actor = readAppAuthSession()
+  const isCurrent = lowcodeApi.platform.captureAuthenticationScope()
+  return {...actor, authenticationIsCurrent() {
+    const session = lowcodeApi.session.get()
+    return isCurrent() && session?.identity.userId.trim() === actor.userId
+      && session.enterprise.shortName.trim() === actor.entShortName
+  }}
+}
+
 /** 申请时间按 yyyy-MM-dd HH:mm:ss 截取前19位，空值显示“-”。 */
 export function formatRequestedAt(value: unknown): string {
   const text = typeof value === 'string' || typeof value === 'number' ? String(value).trim() : ''
@@ -98,11 +112,11 @@ export async function confirmAppAuth(
 /**
  * 只提交本条记录。明确未应用时由原批次核对草稿再清理；未知结果留待核验。
  */
-export async function commitAppAuthRecord(view: DataView, id: string | number): Promise<DataSetSaveChangesResult> {
+export async function commitAppAuthRecord(view: DataView, id: string | number, assertCurrent: () => void): Promise<DataSetSaveChangesResult> {
   if (!view.dataSet) throw new Error('授权视图未接入数据空间')
   if (view.dirtyTracking.isPendingDelete(id)) throw new Error('授权记录保存不允许删除')
   try {
-    return await view.dataSet.saveRecord(view, id, {discardNotApplied: true})
+    return await saveAuthorizationRelation(view, id, assertCurrent)
   } catch (cause) {
     const unknown = view.hasUnconfirmedSaveFor([id])
     const reason = cause instanceof Error ? cause.message : String(cause)

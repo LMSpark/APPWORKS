@@ -488,7 +488,7 @@ export function usePageDesign(state: DevState) {
         assertTarget()
         if (text === null) return null
         const plan = parseRuntimeDataSetPlanFile(text, scenarioId)
-        return {scenarioId, text, sourceRevision: plan.contentHash}
+        return {scenarioId, text, plan, sourceRevision: plan.contentHash}
       }))
       if (datasetSources.some(Boolean) && datasetSources.some(source => source === null)) {
         throw new Error('PAGE_PUBLICATION_DATASET_INCOMPLETE: 同一次页面调用的场景必须统一使用独立 Dataset Plan')
@@ -524,6 +524,7 @@ export function usePageDesign(state: DevState) {
       // 保留已经写入快照的旧意图字节，新意图从正式装配捕获模型绑定。
       const captureModelBindings = useDatasetPublication && callDefinition.scenarioIds.length > 0
         && !originalModelBindings && Object.keys(intent.snapshots).length === 0
+      const planWorkingSources = new Map<string, Readonly<{fileView: DataView; content: string | null}>>()
       const assertPlanDraftsSettled = () => {
         if (!useDatasetPublication) return
         for (const scenarioId of callDefinition.scenarioIds) {
@@ -544,17 +545,20 @@ export function usePageDesign(state: DevState) {
           if (readFileText(fileName) !== text) throw new Error(`${fileName} 交付期间 DataView 已修改，未更新发布引用`)
         }
       }
-      const assertPlanViewDefaults = () => {
+      const assertPlanViewDefaults = (assembledRuntime?: ProjectModel.PageRuntime) => {
         if (!useDatasetPublication) return
         for (const scenarioId of callDefinition.scenarioIds) {
-          const working = state.editor.getScenarioViews(scenarioId)?.savedText
+          const working = state.editor.getScenarioViews(scenarioId)?.savedText ?? planWorkingSources.get(scenarioId)?.content ?? undefined
           const resourceTableNames = runtimePlanResourceTableNames(scenarioId)
           if (resourceTableNames.length && working === undefined) throw new Error(`场景 ${scenarioId} 缺少工作资源定义`)
           if (working === undefined) continue
           const scenarioConfig = new ProjectModel.ScenarioViewConfig(scenarioId, working).toJSON()
           const source = datasetSources.find(candidate => candidate?.scenarioId === scenarioId)
+          const runtimeDataSet = assembledRuntime?.getDataSet(scenarioId)
+          if (assembledRuntime && !runtimeDataSet) throw new Error(`场景 ${scenarioId} 缺少本次正式装配结果`)
           assertRuntimeDataSetPlanViewDefaults({scenarioId, scenarioConfig, resourceTableNames,
-            ...(source && resourceTableNames.length ? {plan: parseRuntimeDataSetPlanFile(source.text, scenarioId)} : {})})
+            ...(source ? {plan: source.plan} : {}),
+            ...(runtimeDataSet ? {runtimeDataSet} : {})})
         }
       }
       const verifyDatasetSources = async (): Promise<void> => {
@@ -565,6 +569,13 @@ export function usePageDesign(state: DevState) {
           })
           assertTarget()
           if (text !== source.text) throw new Error(`场景 ${source.scenarioId} 的 Dataset Plan 来源已变化`)
+        }))
+      }
+      const verifyPlanWorkingSources = async (): Promise<void> => {
+        await Promise.all([...planWorkingSources].map(async ([scenarioId, source]) => {
+          const currentSource = await source.fileView.previewSource()
+          assertTarget()
+          if (currentSource.content !== source.content) throw new Error(`场景 ${scenarioId} 的工作来源在发布期间已保存变更`)
         }))
       }
       const verifyWorkingSources = async (): Promise<void> => {
@@ -584,12 +595,26 @@ export function usePageDesign(state: DevState) {
             }
           }),
           verifyDatasetSources(),
+          verifyPlanWorkingSources(),
         ])
       }
       let validated = false
       // 原快照可以继续核验。新增写入要先用本次捕获的来源完成运行时绑定校验。
       async function validateNewPublication(): Promise<void> {
         assertCapturedFiles()
+        if (!validated && useDatasetPublication) {
+          await Promise.all(callDefinition.scenarioIds.map(async scenarioId => {
+            const {fileView} = await loadScenarioFile(scenarioId)
+            const {content} = await fileView.previewSource()
+            assertTarget()
+            const known = knownWorkingSources.get(scenarioId)
+            if (known !== undefined && known !== content) {
+              throw new Error(`场景 ${scenarioId} 的工作来源在发布期间已保存变更`)
+            }
+            planWorkingSources.set(scenarioId, {fileView, content})
+          }))
+          assertCapturedFiles()
+        }
         assertPlanViewDefaults()
         if (validated) return
         const scriptText = texts.get('script.js')
@@ -621,6 +646,7 @@ export function usePageDesign(state: DevState) {
         try {
           await validationRuntime.load()
           assertTarget()
+          assertPlanViewDefaults(validationRuntime)
           validationRuntime.materialize()
         } finally {
           validationRuntime.dispose()
@@ -765,6 +791,7 @@ export function usePageDesign(state: DevState) {
       }
       await validateNewPublication()
       await verifyDatasetSources()
+      await verifyPlanWorkingSources()
       await verifyDatasetModelBindings()
       assertCapturedFiles()
       assertPlanViewDefaults()

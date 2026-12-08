@@ -1,0 +1,183 @@
+import {afterEach, describe, expect, it, vi} from 'vitest'
+import {flushPromises, mount} from '@vue/test-utils'
+import {defineComponent, h, ref} from 'vue'
+import ElementPlus from 'element-plus'
+import {DataSet, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {PageRuntime, PageTool} from '@spark-appworks/spark-project-model'
+import {DataViewEntityPickerDialog, FieldUserPicker, PAGE_RUNTIME, Spark, useSparkComponent} from '@spark-appworks/spark-component'
+import {leaseEntityPickerView, verifyEntityPickerRow} from '../../components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback'
+
+const dataSets: DataSet[] = []
+afterEach(() => {dataSets.splice(0).forEach(dataSet => dataSet.destroy())})
+
+type ExecuteQuery = Parameters<DataView['bindQueryExecutor']>[0]['executeQuery']
+type DataViewQueryResult = Awaited<ReturnType<ExecuteQuery>>
+
+function ownerResult(rows: readonly DataRow[], options: Partial<DataViewQueryResult> = {}): DataViewQueryResult {
+  return {rows, total: rows.length, countReported: true, reportedPrimaryKey: 'id', resultPrimaryKey: 'id',
+    rowKey: row => row['id'], assertIdentity: () => undefined, prepareNewRow: row => row,
+    fieldAccess: () => ({read: 'visible', write: 'denied', required: false, component: 'readonly', writeMode: 'readonly'}),
+    readFieldAccess: () => 'visible', addActionState: () => 'disabled', editActionState: () => 'disabled',
+    deleteActionState: () => 'disabled', createChildActionState: () => 'disabled', viewActionState: () => 'enabled', ...options,
+  }
+}
+
+async function candidateFixture() {
+  const dataSet = DataSet.fromJson({scenarioId: 'SPACE', tables: {Items: {
+    modelBinding: {modelId: 'MODEL', modelName: 'Items'},
+    columns: [{name: 'id', type: 'int', isPrimaryKey: true}, {name: 'label', type: 'string'}, {name: 'active', type: 'boolean'}],
+    views: {default: {}, candidate: {page: 2, pageSize: 5, queryConfig: {pagination: 'paged'}, queryContext: {domain: 'enterprise'},
+      scopeFilter: {field: 'active', operator: 'eq', value: true}, filterExpression: {field: 'label', operator: 'contains', value: 'candidate'}}},
+  }}})
+  dataSets.push(dataSet)
+  const view = dataSet.getView('Items', 'candidate')
+  if (!view) throw new Error('Missing fixture candidate')
+  const values = [{id: 42, label: 'candidate', active: true}]
+  const executeQuery = vi.fn<ExecuteQuery>()
+  executeQuery.mockImplementation(async () => ownerResult(values))
+  view.bindQueryExecutor({executeQuery})
+  await view.refresh()
+  const [row] = view.rows
+  if (!row) throw new Error('Missing original row')
+  const table = view.dataTable
+  if (!table) throw new Error('Missing fixture table')
+  const controller = new AbortController()
+  const verify = () => verifyEntityPickerRow({view, row, requiredFields: ['label'], signal: controller.signal})
+  return {view, table, row, values, executeQuery, controller, verify}
+}
+
+describe('server candidate exact readback', () => {
+  it('keeps a concurrent browser from taking over the original query until its owner releases the view', async () => {
+    const fixture = await candidateFixture()
+    const first = leaseEntityPickerView(fixture.view)
+    const proof = fixture.view.captureReadResult()
+    expect(() => leaseEntityPickerView(fixture.view)).toThrow('另一选择窗口')
+    expect(proof).not.toThrow()
+    first.release()
+    const second = leaseEntityPickerView(fixture.view)
+    first.release()
+    expect(() => leaseEntityPickerView(fixture.view)).toThrow('另一选择窗口')
+    fixture.view.filterExpression = {field: 'label', operator: 'eq', value: 'temporary'}
+    second.applyContext({domain: 'other'})
+    expect(fixture.view.filterExpression).toMatchObject({field: 'label', operator: 'contains', value: 'candidate'})
+    expect(fixture.view.queryContext).toEqual({domain: 'other'})
+    second.release()
+  })
+
+  it('preserves original scope and row while reading the native formal key from the same DataTable', async () => {
+    const fixture = await candidateFixture()
+    const proof = fixture.view.captureReadRow(fixture.row, ['id', 'label'])
+    await fixture.verify()
+    const call = fixture.executeQuery.mock.calls[1]
+    expect(call?.[0]).not.toBe(fixture.view)
+    expect(call?.[0].destroyed).toBe(true)
+    expect(call?.[1]).toMatchObject({page: 1, pageSize: 2, pagination: 'paged', allPages: false, viewConfig: {queryConfig: {cacheType: 'none'}},
+      context: {domain: 'enterprise'}, filter: {logic: 'and', filters: [
+        {field: 'active', operator: 'eq', value: true},
+        {logic: 'and', filters: [{field: 'label', operator: 'contains', value: 'candidate'}, {field: 'id', operator: 'eq', value: 42}]},
+      ]},
+    })
+    expect(fixture.view.rows[0]).toBe(fixture.row)
+    expect(fixture.view.page).toBe(2)
+    expect(proof).not.toThrow()
+  })
+
+  it('uses the host context and filter after closing and reopening an implicit candidate binding', async () => {
+    const {view, executeQuery, controller} = await candidateFixture()
+    const first = leaseEntityPickerView(view)
+    first.applyContext()
+    expect(view.queryContext).toEqual({domain: 'enterprise'})
+    first.release()
+
+    const context = {domain: 'host-next'}
+    const filter = {field: 'label', operator: 'eq', value: 'candidate'} as const
+    view.queryContext = context
+    view.filterExpression = filter
+    const reopened = leaseEntityPickerView(view)
+    view.resetState()
+    reopened.applyContext()
+    try {
+      await view.refresh()
+      const [row] = view.rows
+      if (!row) throw new Error('Missing candidate after reopen')
+      await verifyEntityPickerRow({view, row, requiredFields: ['label'], signal: controller.signal})
+      const [browse, readback] = executeQuery.mock.calls.slice(-2)
+      expect(browse?.[1]).toMatchObject({context, filter: {logic: 'and', filters: expect.arrayContaining([filter])}})
+      expect(readback?.[1]).toMatchObject({context, filter: {logic: 'and', filters: expect.arrayContaining([
+        {logic: 'and', filters: [filter, {field: 'id', operator: 'eq', value: 42}]},
+      ])}})
+    } finally {
+      reopened.release()
+    }
+  })
+
+  it.each([
+    {values: [{id: '42', label: 'candidate'}], options: {}},
+    {values: [{id: 42, label: 'changed'}], options: {}},
+    {values: [{id: 42, label: 'candidate'}], options: {countReported: false}},
+    {values: [{id: 42, label: 'candidate'}], options: {total: 2}},
+    {values: [{id: 42, label: 'candidate'}], options: {nextPageAvailable: true}},
+    {values: [{id: 42}], options: {}},
+    {values: [], options: {}},
+  ])('rejects an unproven candidate and allows a new read', async ({values, options}) => {
+    const fixture = await candidateFixture()
+    fixture.executeQuery.mockResolvedValueOnce(ownerResult(values, options))
+    await expect(fixture.verify()).rejects.toThrow()
+    expect(fixture.view.rows[0]).toBe(fixture.row)
+    await expect(fixture.verify()).resolves.toEqual(expect.any(Function))
+  })
+
+  it('drops a result sent after the dialog closes', async () => {
+    const fixture = await candidateFixture()
+    let release = () => undefined
+    const held = new Promise<DataViewQueryResult>(resolve => {
+      release = () => {resolve(ownerResult(fixture.values)); return undefined}
+    })
+    fixture.executeQuery.mockReturnValueOnce(held)
+    const selection = fixture.verify()
+    const readback = fixture.executeQuery.mock.calls[1]?.[0]
+    fixture.controller.abort()
+    expect(readback?.destroyed).toBe(true)
+    release()
+    await expect(selection).rejects.toThrow()
+    expect(fixture.view.rows[0]).toBe(fixture.row)
+  })
+
+  it('keeps the existing value readable and uses verified multi-field labels through the user preset', async () => {
+    const fixture = await candidateFixture()
+    const dataSet = fixture.view.dataSet
+    if (!dataSet) throw new Error('Missing fixture DataSet')
+    const tool = new PageTool({pageId: '/candidate-picker-test'})
+    tool.markLoaded()
+    const runtime = new PageRuntime({tool, scenarioIds: ['SPACE'], loadScenario: async () => dataSet})
+    await runtime.load()
+    const value = ref(41)
+    const onUpdate = vi.fn((next: number) => {value.value = next})
+    const Root = defineComponent({setup() {
+      useSparkComponent({type: 'r-form'}).sparkProvide(PAGE_RUNTIME, runtime)
+      return () => h(FieldUserPicker, {modelValue: value.value, dataMember: 'currentRow', optionValueField: 'id',
+        optionLabelFields: ['label', 'active'], optionLabelJoiner: ' / ',
+        serverCandidate: {dataViewKey: 'SPACE@Items@candidate', fields: []}, 'onUpdate:modelValue': onUpdate})
+    }})
+    const wrapper = mount(Root, {global: {plugins: [ElementPlus, Spark.createPlugin()],
+      stubs: {DataViewEntityPickerDialog: true, FieldContextRenderer: {template: '<div><slot name="form" /></div>'}}}})
+    try {
+      expect(wrapper.get('input').element.value).toBe('41')
+      await wrapper.get('.primary-action-button').trigger('click')
+      const dialog = wrapper.getComponent(DataViewEntityPickerDialog)
+      expect(dialog.props('requiredFields')).toEqual(['id', 'label', 'active'])
+      expect(dialog.props('readonly')).toBe(false)
+      const assertCurrent = await fixture.verify()
+      dialog.vm.$emit('choose', fixture.row, {assertCurrent, verify: async () => {await fixture.verify()}})
+      await flushPromises()
+      expect(onUpdate).toHaveBeenCalledExactlyOnceWith(42)
+      expect(wrapper.get('input').element.value).toBe('candidate / true')
+      await fixture.view.refresh()
+      await flushPromises()
+      expect(wrapper.get('input').element.value).toBe('42')
+    } finally {
+      wrapper.unmount()
+      runtime.dispose()
+    }
+  })
+})

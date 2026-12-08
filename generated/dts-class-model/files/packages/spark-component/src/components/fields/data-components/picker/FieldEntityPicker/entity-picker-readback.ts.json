@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-component:components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback",
+    "sourcePath": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts",
+    "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts",
+    "packageName": "@spark-appworks/spark-component",
+    "modulePath": "components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback",
+    "jsdoc": "FieldEntityPicker 模块，属于 SPARK component field-level/data-field。\n组件目录: fields/data-components。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+    "jsdocSource": "inferred",
+    "symbols": [],
+    "componentName": "FieldEntityPicker",
+    "componentType": "r-entity-picker",
+    "componentLevel": "field-level",
+    "componentLayer": "data-field",
+    "componentDirectory": "fields/data-components"
+  },
+  "$defs": {
+    "VerifyEntityPickerRowOptions": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "VerifyEntityPickerRowOptions",
+      "properties": {
+        "view": {
+          "$ref": "../../../../../../../spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+        },
+        "row": {
+          "$ref": "../../../../../../../spark-data/src/types/foundation.ts.json#/$defs/DataRow"
+        },
+        "requiredFields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "signal": {
+          "type": "object",
+          "title": "AbortSignal"
+        }
+      },
+      "required": [
+        "view",
+        "row",
+        "requiredFields",
+        "signal"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-08T01:54:47.657Z",
+  "models": {
+    "VerifyEntityPickerRowOptions": {
+      "name": "VerifyEntityPickerRowOptions",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "component": {
+        "name": "FieldEntityPicker",
+        "type": "r-entity-picker",
+        "level": "field-level",
+        "layer": "data-field",
+        "directory": "fields/data-components"
+      },
+      "typeAlias": {
+        "declarationTypeText": "{\n    view: DataView;\n    row: DataRow;\n    requiredFields: readonly string[];\n    signal: AbortSignal;\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "view",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "row",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "requiredFields",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "signal",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}

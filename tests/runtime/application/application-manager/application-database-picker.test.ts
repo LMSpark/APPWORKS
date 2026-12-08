@@ -1,0 +1,212 @@
+import {describe, expect, it, vi} from 'vitest'
+import {
+  bodyText, click, databasePicker, fillCreate, http, inputValues, open, pageUi, pickDatabase, rowButtonFor,
+} from './application-manager-page-test-setup'
+import {DOMWrapper} from '@vue/test-utils'
+import {settle} from './application-manager-page-harness'
+import {DATABASE_RELATIONS_SCENARIO} from './application-manager.fixture'
+
+async function searchDatabases(value: string): Promise<void> {
+  const dialog = databasePicker()
+  const input = dialog.querySelector<HTMLInputElement>('.renderer-table-filters input')
+  if (!input) throw new Error('数据库名称筛选未渲染')
+  await new DOMWrapper(input).setValue(value)
+  await settle()
+  const search = [...dialog.querySelectorAll('button')].find(item => item.textContent?.trim() === '查询')
+  if (!search) throw new Error('数据库查询按钮未渲染')
+  search.click()
+  await settle()
+}
+async function nextDatabasePage(): Promise<void> {
+  const next = databasePicker().querySelector<HTMLButtonElement>('.btn-next')
+  if (!next || next.disabled) throw Error('数据库下一页不可用')
+  next.click()
+  await settle()
+}
+type DatabaseCandidateTable = '_base_dbInfo' | 'db_relation_sel'
+type DatabaseCandidateChange = 'revoked' | 'duplicate' | 'unreadable'
+
+function changeDatabaseCandidate(table: DatabaseCandidateTable, mode: DatabaseCandidateChange): void {
+  const rows = http.records[table]!
+  const candidate = rows.find(row => row['Id'] === 'DATABASE-2')!
+  if (mode === 'revoked') http.records[table] = rows.filter(row => row !== candidate)
+  if (mode === 'duplicate') rows.push({...candidate})
+  if (mode === 'unreadable') http.hiddenFieldsById[table] = {'DATABASE-2': ['Remark']}
+}
+function seedDatabaseCandidates(table: DatabaseCandidateTable): void {
+  http.records[table]?.push(...Array.from({length: 11}, (_, index) => ({
+    Id: `DATABASE-PAGE-${index}`, Name: `候选库${String(index).padStart(2, '0')}`,
+    ServerName: `page server ${index}`, Port: 4100 + index, Type: 'MySql', SchemaName: '', Remark: `候选描述${index}`,
+  })))
+}
+function assertExactDatabaseRead(query: unknown, id: string): void {
+  const issue = document.body.querySelector('.el-dialog [role="alert"]')?.textContent?.trim()
+  expect(query, issue).toMatchObject({PageParam: {index: 1, size: 2}})
+  expect(JSON.stringify(query)).toContain(`"Field":"Id","Operator":"equal","Value":null,"ValueFun":{"Type":"GetConstValue","Value":"${id}"}`)
+}
+
+describe('application database pickers through original routes', () => {
+  it('pages and filters default database candidates, then reads the chosen formal key and reopens the saved relation', async () => {
+    seedDatabaseCandidates('_base_dbInfo')
+    const {wrapper, view} = await open()
+    await click('新增')
+    const main = view('Base_AppSystemList', 'form'), owner = view('Base_MainBody_RoleUser')
+    const appId = main.getPkKey(main.rows[0]!)!
+    main.updateEditingValue(appId, 'AppName', 'paged database app')
+    main.updateEditingValue(appId, 'AppDesc', 'paged database description')
+    main.updateEditingValue(appId, 'WebUrl', '/paged-database')
+    owner.updateEditingValue(owner.getPkKey(owner.currentRow!)!, 'UserIdField', 'USER-1')
+    const reads = () => http.reads.filter(read => read.table === '_base_dbInfo').map(read => read.data)
+
+    await click('选择')
+    expect(reads().at(-1)).toMatchObject({PageParam: {index: 1, size: 10}})
+    await nextDatabasePage()
+    expect(reads().at(-1)).toMatchObject({PageParam: {index: 2, size: 10}})
+    await searchDatabases('候选库10')
+    expect(reads().at(-1)).toMatchObject({PageParam: {index: 1, size: 10}})
+    expect(JSON.stringify(reads().at(-1))).toContain('候选库10')
+    expect(databasePicker().textContent).not.toContain('候选库09')
+    await pickDatabase('page server 10')
+    assertExactDatabaseRead(reads().at(-1), 'DATABASE-PAGE-10')
+    expect(inputValues()).toContain('候选库10 / 候选描述10')
+    expect(http.saves).toEqual([])
+
+    const relationReadsBefore = http.reads.length
+    await click('保存')
+    const relation = http.saves.find(save => save.table === 'Base_AppAndSource_Relation')?.added[0]
+    expect(relation).toMatchObject({sysid: appId, type: 'database', conid: 'DATABASE-PAGE-10',
+      conName: '候选库10', cnName: '候选描述10', isRef: 0})
+    await vi.waitFor(() => expect(pageUi.showMessage).toHaveBeenCalledWith('新增成功', 'success'))
+    const relationReads = http.reads.slice(relationReadsBefore).filter(read => read.table === 'Base_AppAndSource_Relation')
+    expect(relationReads.some(read => JSON.stringify(read.data).includes(`"Value":["${String(relation?.['rowid'])}"]`))).toBe(true)
+    expect(relationReads.some(read => JSON.stringify(read.data).includes(`"Field":"sysid","Operator":"equal","Value":null,"ValueFun":{"Type":"GetConstValue","Value":"${appId}"}`))).toBe(true)
+
+    await wrapper.get('.renderer-table-filters input').setValue('paged database description')
+    await click('查询')
+    rowButtonFor(wrapper, 'paged database description', '编辑').click()
+    await vi.waitFor(() => expect(inputValues()).toContain('候选库10 / 候选描述10'))
+  })
+
+  it.each(['revoked', 'duplicate', 'unreadable'] as const)(
+    'does not stage or save a default database if the formal candidate is %s', async mode => {
+      const {view} = await open()
+      await click('新增')
+      const main = view('Base_AppSystemList', 'form')
+      const appId = main.getPkKey(main.rows[0]!)!
+      await click('选择')
+      changeDatabaseCandidate('_base_dbInfo', mode)
+      const readsBefore = http.reads.length
+      await pickDatabase('server 2')
+      const exact = http.reads.slice(readsBefore).find(read => read.table === '_base_dbInfo')
+      assertExactDatabaseRead(exact?.data, 'DATABASE-2')
+      expect(databasePicker().querySelector('[role="alert"]')?.textContent).toBeTruthy()
+      expect(inputValues()).not.toContain('database 2 / 数据库 2')
+      expect(view('Base_AppAndSource_Relation').rows.every(row => row['sysid'] !== appId)).toBe(true)
+      expect(http.saves).toEqual([])
+    },
+  )
+
+  it('does not dispatch application creation when the chosen default database is revoked before saving', async () => {
+    const {view} = await open()
+    await fillCreate(view)
+    expect(inputValues()).toContain('database 1 / 数据库 1')
+    http.records['_base_dbInfo'] = http.records['_base_dbInfo']!.filter(row => row['Id'] !== 'DATABASE-1')
+    const readsBefore = http.reads.length
+    await click('保存')
+    expect(http.saves).toEqual([])
+    const exact = http.reads.slice(readsBefore).find(read => read.table === '_base_dbInfo')
+    assertExactDatabaseRead(exact?.data, 'DATABASE-1')
+    expect(bodyText()).toContain('新增应用系统')
+  })
+
+  it.each([
+    {entry: 'manager', sysid: 'APP-3', linkedDatabase: 'DATABASE-3', server: 'server 3'},
+    {entry: 'relations', sysid: 'APP-1', linkedDatabase: 'DATABASE-1', server: 'server 1'},
+  ] as const)(
+    'pages and filters the $entry association candidates and confirms the original relation', async ({entry, sysid, linkedDatabase, server}) => {
+      seedDatabaseCandidates('db_relation_sel')
+      const {wrapper} = await open(true, entry)
+      if (entry === 'manager') rowButtonFor(wrapper, 'fixture record 3', '关联数据库').click()
+      await vi.waitFor(() => expect(bodyText()).toContain(server))
+      const reads = () => http.reads.filter(read => read.table === 'db_relation_sel').map(read => read.data)
+      const context = {Table: [{Name: 'db_relation_sel', inputParams: [
+        {Name: 'conidsArray', Value: [linkedDatabase]}, {Name: 'database', Value: 'database'}, {Name: 'sysid', Value: sysid},
+      ]}]}
+      await click('添加')
+      expect(reads().at(-1)).toMatchObject({...context, PageParam: {index: 1, size: 10}})
+      await nextDatabasePage()
+      expect(reads().at(-1)).toMatchObject({...context, PageParam: {index: 2, size: 10}})
+      await searchDatabases('候选库10')
+      expect(reads().at(-1)).toMatchObject({...context, PageParam: {index: 1, size: 10}})
+      expect(JSON.stringify(reads().at(-1))).toContain('候选库10')
+      expect(databasePicker().textContent).not.toContain('候选库09')
+      const readsBefore = http.reads.length
+      await pickDatabase('候选库10', '选择')
+      assertExactDatabaseRead(reads().at(-1), 'DATABASE-PAGE-10')
+      expect(reads().at(-1)).toMatchObject(context)
+      expect(http.saves).toHaveLength(1)
+      const relation = http.saves[0]?.added[0]
+      expect(relation).toMatchObject({sysid, type: 'database', conid: 'DATABASE-PAGE-10',
+        conName: '候选库10', cnName: '候选描述10', isRef: 1})
+      const readback = http.reads.slice(readsBefore).find(read => read.table === 'Base_AppAndSource_Relation'
+        && JSON.stringify(read.data).includes(`"Field":"rowid","Operator":"equal","Value":null,"ValueFun":{"Type":"GetConstValue","Value":"${String(relation?.['rowid'])}"}`))
+      expect(readback?.data).toMatchObject({PageParam: {index: 1, size: 2}})
+      expect(JSON.stringify(readback?.data)).toContain(sysid)
+      expect(bodyText()).toContain('关联成功')
+      expect(bodyText()).toContain('候选库10')
+    },
+  )
+
+  it.each(['revoked', 'duplicate', 'unreadable'] as const)(
+    'does not save an association if the original database candidate is %s', async mode => {
+      await open(true, 'relations')
+      await vi.waitFor(() => expect(bodyText()).toContain('server 1'))
+      await click('添加')
+      changeDatabaseCandidate('db_relation_sel', mode)
+      const readsBefore = http.reads.length
+      await pickDatabase('database 2', '选择')
+      const exact = http.reads.slice(readsBefore).find(read => read.table === 'db_relation_sel')
+      assertExactDatabaseRead(exact?.data, 'DATABASE-2')
+      expect(databasePicker().querySelector('[role="alert"]')?.textContent).toBeTruthy()
+      expect(http.saves).toEqual([])
+      expect(http.records['Base_AppAndSource_Relation']?.filter(row => row['sysid'] === 'APP-1'))
+        .toEqual([expect.objectContaining({rowid: 'RELATION-1', conid: 'DATABASE-1'})])
+    },
+  )
+
+  it.each(['hidden', 'incomplete'] as const)(
+    'does not transmit association inputs when the original relation result is %s', async mode => {
+      if (mode === 'hidden') http.hiddenFieldsById['Base_AppAndSource_Relation'] = {'RELATION-1': ['conid']}
+      else http.amendReadResult = (table, response) => {
+        if (table === 'Base_AppAndSource_Relation') delete response['Count']
+      }
+      await open(true, 'relations')
+      await click('添加')
+      expect(http.reads.filter(read => read.table === 'db_relation_sel')).toEqual([])
+      expect(bodyText()).not.toContain('选择数据库')
+      expect(http.saves).toEqual([])
+    },
+  )
+
+  it('does not save or retain an association draft when its database is revoked while staging the row', async () => {
+    const {observed} = await open(true, 'relations')
+    await vi.waitFor(() => expect(bodyText()).toContain('server 1'))
+    const scenarioId = DATABASE_RELATIONS_SCENARIO
+    const dataSet = [...observed].find(runtime => runtime.getDataSet(scenarioId))?.getDataSet(scenarioId)
+    const target = dataSet?.getView('Base_AppAndSource_Relation')
+    if (!target) throw new Error('缺少正式关联视图')
+    const add = target.addRow.bind(target)
+    const stage = vi.spyOn(target, 'addRow').mockImplementationOnce(async (...args) => {
+      const draft = await add(...args)
+      changeDatabaseCandidate('db_relation_sel', 'revoked')
+      return draft
+    })
+    await click('添加')
+    await pickDatabase('database 2', '选择')
+    expect(stage).toHaveBeenCalledOnce()
+    expect(http.saves).toEqual([])
+    expect(target.rows.some(row => row['conid'] === 'DATABASE-2')).toBe(false)
+    expect(http.records['Base_AppAndSource_Relation']?.filter(row => row['sysid'] === 'APP-1'))
+      .toEqual([expect.objectContaining({rowid: 'RELATION-1', conid: 'DATABASE-1'})])
+  })
+})

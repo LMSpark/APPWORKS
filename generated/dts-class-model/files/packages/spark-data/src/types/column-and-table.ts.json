@@ -49,9 +49,6 @@
           "const": "object"
         },
         {
-          "const": "text"
-        },
-        {
           "const": "int"
         },
         {
@@ -68,6 +65,9 @@
         },
         {
           "const": "varchar"
+        },
+        {
+          "const": "text"
         },
         {
           "const": "bool"

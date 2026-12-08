@@ -17,12 +17,14 @@ import {isCommittedApplicationPage} from '@/platform-adapters/project/project-sh
 import {pushApplicationBusinessHome} from '@/services/project/navigation/project-navigation-guard'
 import {APP_AUTH_SCENARIOS, readAppAuthSession} from '../model/enterprise-app-auth-application-model'
 
-const props = defineProps<{view: DataView}>()
+const props = defineProps<{view: DataView; authenticationIsCurrent: () => boolean}>()
 const router = useRouter()
 const opening = ref(false), error = ref('')
 let active = true
 
 function captureEntry(view: DataView) {
+  const login = props.authenticationIsCurrent
+  if (!login()) throw Error('原申请的会话范围已失效')
   const row = view.currentRow
   if (!row || view.primaryKey !== 'id' || view.dataTable?.modelBinding?.modelName !== 'enterprise_app_auth'
     || view.getDataSet()?.scenarioId !== APP_AUTH_SCENARIOS.myRequests
@@ -32,6 +34,7 @@ function captureEntry(view: DataView) {
   if (row['ent_shortname'] !== current.entShortName || row['request_type'] !== 'REQUEST' || row['auth_status'] !== 'ACTIVE'
     || typeof appId !== 'string' || !appId.trim()) throw Error('当前申请关系无法定位可进入的应用')
   return {appId, assertCurrent() {
+    if (!login() || login !== props.authenticationIsCurrent) throw Error('原申请的会话范围已失效')
     if (!active || props.view !== view || view.currentRow !== row) throw Error('原申请读取已失效')
     const session = readAppAuthSession()
     if (session.entShortName !== current.entShortName || session.userId !== current.userId) throw Error('原申请会话已失效')

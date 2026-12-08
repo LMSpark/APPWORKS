@@ -13,6 +13,7 @@
 <script setup lang="ts">
 import type {DataRow, SparkNode} from '@spark-appworks/spark-data'
 import {RendererSection, RendererTable} from '@spark-appworks/spark-component'
+import {FLOW_RELATION_EDGE_MARKERS} from '@/platform-adapters/resources/system/workflow/manage'
 import {useFlowDesignViewHighlight} from '../use-flow-design-view-highlight'
 
 const props = defineProps<{viewKey: string; highlightId?: string | number | null}>()
@@ -27,8 +28,11 @@ function selectGraphRow(row: DataRow | null | undefined): void {
 const columns: SparkNode[] = [
   {type: 'r-text', props: {field: 'UpNodeID', label: '父节点', readonly: true, minWidth: 140}},
   {type: 'r-text', props: {field: 'NextNodeID', label: '子节点', readonly: true, minWidth: 140}},
-  {type: 'r-text', props: {field: 'TITLE', label: '连线标题', minWidth: 160}},
-  {type: 'r-text', props: {field: 'description', label: '备注', minWidth: 160}},
-  {type: 'r-text', props: {field: 'ConditionExpress', label: '条件表达式', minWidth: 200, showOverflowTooltip: true}},
+  {type: 'r-text', props: {field: 'TITLE', label: '连线标题', minWidth: 160, editOnDblclick: true}},
+  {type: 'r-select', props: {field: FLOW_RELATION_EDGE_MARKERS.field, label: '提交类型', minWidth: 136,
+    editOnDblclick: true, options: [...FLOW_RELATION_EDGE_MARKERS.options]}},
+  {type: 'r-text', props: {field: 'description', label: '备注', minWidth: 160, editOnDblclick: true}},
+  {type: 'r-text', props: {field: 'ConditionExpress', label: '条件表达式', minWidth: 200, showOverflowTooltip: true,
+    editOnDblclick: true}},
 ]
 </script>

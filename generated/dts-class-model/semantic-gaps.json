@@ -1,5 +1,5 @@
 {
-  "gapCount": 11862,
+  "gapCount": 11877,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -15699,6 +15699,189 @@
       "declarationKind": "typeAlias"
     },
     {
+      "kind": "module",
+      "className": "@spark-appworks/spark-component:components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props",
+      "moduleName": "@spark-appworks/spark-component:components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props",
+      "reason": "inferred-module-jsdoc",
+      "chainBreak": "@spark-appworks/spark-component:components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
+      "fixHint": "在 packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
+      "declarationLine": 1,
+      "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
+      "componentName": "FieldEntityPicker",
+      "componentType": "r-entity-picker",
+      "componentLevel": "field-level",
+      "componentLayer": "data-field",
+      "componentDirectory": "fields/data-components"
+    },
+    {
+      "kind": "attribute",
+      "className": "DataViewEntityPickerDialogProps",
+      "memberName": "title",
+      "reason": "missing-jsdoc",
+      "chainBreak": "DataViewEntityPickerDialogProps.title 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
+      "declarationLine": 20,
+      "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
+      "componentName": "FieldEntityPicker",
+      "componentType": "r-entity-picker",
+      "componentLevel": "field-level",
+      "componentLayer": "data-field",
+      "componentDirectory": "fields/data-components",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "DataViewEntityPickerDialogProps",
+      "memberName": "chooseLabel",
+      "reason": "missing-jsdoc",
+      "chainBreak": "DataViewEntityPickerDialogProps.chooseLabel 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
+      "declarationLine": 31,
+      "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
+      "componentName": "FieldEntityPicker",
+      "componentType": "r-entity-picker",
+      "componentLevel": "field-level",
+      "componentLayer": "data-field",
+      "componentDirectory": "fields/data-components",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "DataViewEntityPickerDialogProps",
+      "memberName": "missingSelectionMessage",
+      "reason": "missing-jsdoc",
+      "chainBreak": "DataViewEntityPickerDialogProps.missingSelectionMessage 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
+      "declarationLine": 34,
+      "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
+      "componentName": "FieldEntityPicker",
+      "componentType": "r-entity-picker",
+      "componentLevel": "field-level",
+      "componentLayer": "data-field",
+      "componentDirectory": "fields/data-components",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "module",
+      "className": "@spark-appworks/spark-component:components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog",
+      "moduleName": "@spark-appworks/spark-component:components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog",
+      "reason": "inferred-module-jsdoc",
+      "chainBreak": "@spark-appworks/spark-component:components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
+      "fixHint": "在 packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.vue",
+      "declarationLine": 1,
+      "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.vue",
+      "componentName": "FieldEntityPicker",
+      "componentType": "r-entity-picker",
+      "componentLevel": "field-level",
+      "componentLayer": "data-field",
+      "componentDirectory": "fields/data-components"
+    },
+    {
+      "kind": "module",
+      "className": "@spark-appworks/spark-component:components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback",
+      "moduleName": "@spark-appworks/spark-component:components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback",
+      "reason": "inferred-module-jsdoc",
+      "chainBreak": "@spark-appworks/spark-component:components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
+      "fixHint": "在 packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts",
+      "declarationLine": 1,
+      "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts",
+      "componentName": "FieldEntityPicker",
+      "componentType": "r-entity-picker",
+      "componentLevel": "field-level",
+      "componentLayer": "data-field",
+      "componentDirectory": "fields/data-components"
+    },
+    {
+      "kind": "model",
+      "className": "VerifyEntityPickerRowOptions",
+      "reason": "missing-jsdoc",
+      "chainBreak": "VerifyEntityPickerRowOptions 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts",
+      "declarationLine": 7,
+      "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts",
+      "componentName": "FieldEntityPicker",
+      "componentType": "r-entity-picker",
+      "componentLevel": "field-level",
+      "componentLayer": "data-field",
+      "componentDirectory": "fields/data-components",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "VerifyEntityPickerRowOptions",
+      "memberName": "view",
+      "reason": "missing-jsdoc",
+      "chainBreak": "VerifyEntityPickerRowOptions.view 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts",
+      "declarationLine": 8,
+      "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts",
+      "componentName": "FieldEntityPicker",
+      "componentType": "r-entity-picker",
+      "componentLevel": "field-level",
+      "componentLayer": "data-field",
+      "componentDirectory": "fields/data-components",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "VerifyEntityPickerRowOptions",
+      "memberName": "row",
+      "reason": "missing-jsdoc",
+      "chainBreak": "VerifyEntityPickerRowOptions.row 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts",
+      "declarationLine": 9,
+      "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts",
+      "componentName": "FieldEntityPicker",
+      "componentType": "r-entity-picker",
+      "componentLevel": "field-level",
+      "componentLayer": "data-field",
+      "componentDirectory": "fields/data-components",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "VerifyEntityPickerRowOptions",
+      "memberName": "requiredFields",
+      "reason": "missing-jsdoc",
+      "chainBreak": "VerifyEntityPickerRowOptions.requiredFields 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts",
+      "declarationLine": 10,
+      "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts",
+      "componentName": "FieldEntityPicker",
+      "componentType": "r-entity-picker",
+      "componentLevel": "field-level",
+      "componentLayer": "data-field",
+      "componentDirectory": "fields/data-components",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "VerifyEntityPickerRowOptions",
+      "memberName": "signal",
+      "reason": "missing-jsdoc",
+      "chainBreak": "VerifyEntityPickerRowOptions.signal 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts",
+      "declarationLine": 11,
+      "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts",
+      "componentName": "FieldEntityPicker",
+      "componentType": "r-entity-picker",
+      "componentLevel": "field-level",
+      "componentLayer": "data-field",
+      "componentDirectory": "fields/data-components",
+      "declarationKind": "interface"
+    },
+    {
       "kind": "attribute",
       "className": "JsonObjectEntryRows",
       "memberName": "keyField",
@@ -22742,17 +22925,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "module",
-      "className": "@spark-appworks/spark-data:data-view/data-view-unsaved-changes-error",
-      "moduleName": "@spark-appworks/spark-data:data-view/data-view-unsaved-changes-error",
-      "reason": "inferred-module-jsdoc",
-      "chainBreak": "@spark-appworks/spark-data:data-view/data-view-unsaved-changes-error 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
-      "fixHint": "在 packages/spark-data/src/data-view/data-view-unsaved-changes-error.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "packages/spark-data/src/data-view/data-view-unsaved-changes-error.ts",
-      "declarationLine": 1,
-      "sourceFile": "packages/spark-data/src/data-view/data-view-unsaved-changes-error.ts"
-    },
-    {
       "kind": "constructor",
       "className": "DataViewUnsavedChangesError",
       "memberName": "constructor",
@@ -22774,6 +22946,17 @@
       "declarationLine": 1,
       "sourceFile": "packages/spark-data/src/data-view/data-view-unsaved-changes-error.ts",
       "declarationKind": "class"
+    },
+    {
+      "kind": "module",
+      "className": "@spark-appworks/spark-data:data-view/data-view-unsaved-changes-error",
+      "moduleName": "@spark-appworks/spark-data:data-view/data-view-unsaved-changes-error",
+      "reason": "inferred-module-jsdoc",
+      "chainBreak": "@spark-appworks/spark-data:data-view/data-view-unsaved-changes-error 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
+      "fixHint": "在 packages/spark-data/src/data-view/data-view-unsaved-changes-error.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/data-view/data-view-unsaved-changes-error.ts",
+      "declarationLine": 1,
+      "sourceFile": "packages/spark-data/src/data-view/data-view-unsaved-changes-error.ts"
     },
     {
       "kind": "module",
@@ -26858,17 +27041,6 @@
       "declarationKind": "class"
     },
     {
-      "kind": "module",
-      "className": "@spark-appworks/spark-data:query/formal-owner/model/row-permission",
-      "moduleName": "@spark-appworks/spark-data:query/formal-owner/model/row-permission",
-      "reason": "inferred-module-jsdoc",
-      "chainBreak": "@spark-appworks/spark-data:query/formal-owner/model/row-permission 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
-      "fixHint": "在 packages/spark-data/src/query/formal-owner/model/row-permission.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "packages/spark-data/src/query/formal-owner/model/row-permission.ts",
-      "declarationLine": 1,
-      "sourceFile": "packages/spark-data/src/query/formal-owner/model/row-permission.ts"
-    },
-    {
       "kind": "model",
       "className": "DataSpaceMissingAuthPolicy",
       "reason": "missing-jsdoc",
@@ -26878,6 +27050,17 @@
       "declarationLine": 1,
       "sourceFile": "packages/spark-data/src/query/formal-owner/model/row-permission.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "@spark-appworks/spark-data:query/formal-owner/model/row-permission",
+      "moduleName": "@spark-appworks/spark-data:query/formal-owner/model/row-permission",
+      "reason": "inferred-module-jsdoc",
+      "chainBreak": "@spark-appworks/spark-data:query/formal-owner/model/row-permission 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
+      "fixHint": "在 packages/spark-data/src/query/formal-owner/model/row-permission.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/query/formal-owner/model/row-permission.ts",
+      "declarationLine": 1,
+      "sourceFile": "packages/spark-data/src/query/formal-owner/model/row-permission.ts"
     },
     {
       "kind": "model",
@@ -28721,17 +28904,6 @@
       "declarationKind": "class"
     },
     {
-      "kind": "module",
-      "className": "@spark-appworks/spark-data:query/formal-owner/save/save-guard",
-      "moduleName": "@spark-appworks/spark-data:query/formal-owner/save/save-guard",
-      "reason": "inferred-module-jsdoc",
-      "chainBreak": "@spark-appworks/spark-data:query/formal-owner/save/save-guard 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
-      "fixHint": "在 packages/spark-data/src/query/formal-owner/save/save-guard.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "packages/spark-data/src/query/formal-owner/save/save-guard.ts",
-      "declarationLine": 1,
-      "sourceFile": "packages/spark-data/src/query/formal-owner/save/save-guard.ts"
-    },
-    {
       "kind": "model",
       "className": "DataSpaceMutationOperation",
       "reason": "missing-jsdoc",
@@ -28741,6 +28913,17 @@
       "declarationLine": 1,
       "sourceFile": "packages/spark-data/src/query/formal-owner/save/save-guard.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "@spark-appworks/spark-data:query/formal-owner/save/save-guard",
+      "moduleName": "@spark-appworks/spark-data:query/formal-owner/save/save-guard",
+      "reason": "inferred-module-jsdoc",
+      "chainBreak": "@spark-appworks/spark-data:query/formal-owner/save/save-guard 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
+      "fixHint": "在 packages/spark-data/src/query/formal-owner/save/save-guard.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/query/formal-owner/save/save-guard.ts",
+      "declarationLine": 1,
+      "sourceFile": "packages/spark-data/src/query/formal-owner/save/save-guard.ts"
     },
     {
       "kind": "module",
@@ -28765,17 +28948,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "module",
-      "className": "@spark-appworks/spark-data:query/formal-owner/save/save-result",
-      "moduleName": "@spark-appworks/spark-data:query/formal-owner/save/save-result",
-      "reason": "inferred-module-jsdoc",
-      "chainBreak": "@spark-appworks/spark-data:query/formal-owner/save/save-result 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
-      "fixHint": "在 packages/spark-data/src/query/formal-owner/save/save-result.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "packages/spark-data/src/query/formal-owner/save/save-result.ts",
-      "declarationLine": 1,
-      "sourceFile": "packages/spark-data/src/query/formal-owner/save/save-result.ts"
-    },
-    {
       "kind": "model",
       "className": "DataSpaceSavePlan",
       "reason": "missing-jsdoc",
@@ -28785,6 +28957,17 @@
       "declarationLine": 1,
       "sourceFile": "packages/spark-data/src/query/formal-owner/save/save-result.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "@spark-appworks/spark-data:query/formal-owner/save/save-result",
+      "moduleName": "@spark-appworks/spark-data:query/formal-owner/save/save-result",
+      "reason": "inferred-module-jsdoc",
+      "chainBreak": "@spark-appworks/spark-data:query/formal-owner/save/save-result 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
+      "fixHint": "在 packages/spark-data/src/query/formal-owner/save/save-result.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/query/formal-owner/save/save-result.ts",
+      "declarationLine": 1,
+      "sourceFile": "packages/spark-data/src/query/formal-owner/save/save-result.ts"
     },
     {
       "kind": "model",
@@ -30234,7 +30417,7 @@
       "chainBreak": "RuntimePlanRecord 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 2,
+      "declarationLine": 3,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "typeAlias"
     },
@@ -30245,7 +30428,7 @@
       "chainBreak": "RuntimePlanResourceSelection 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 3,
+      "declarationLine": 4,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "typeAlias"
     },
@@ -30257,7 +30440,7 @@
       "chainBreak": "BuildRuntimeDataSetPlanInput.scenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 9,
+      "declarationLine": 10,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "interface"
     },
@@ -30269,7 +30452,7 @@
       "chainBreak": "BuildRuntimeDataSetPlanInput.space 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 10,
+      "declarationLine": 11,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "interface"
     },
@@ -30281,7 +30464,7 @@
       "chainBreak": "BuildRuntimeDataSetPlanInput.models 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 11,
+      "declarationLine": 12,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "interface"
     },
@@ -30293,7 +30476,7 @@
       "chainBreak": "BuildRuntimeDataSetPlanInput.fields 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 12,
+      "declarationLine": 13,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "interface"
     },
@@ -30305,7 +30488,7 @@
       "chainBreak": "BuildRuntimeDataSetPlanInput.relations 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 13,
+      "declarationLine": 14,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "interface"
     },
@@ -30317,7 +30500,7 @@
       "chainBreak": "BuildRuntimeDataSetPlanInput.scenarioConfig 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 14,
+      "declarationLine": 15,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "interface"
     },
@@ -30329,7 +30512,30 @@
       "chainBreak": "BuildRuntimeDataSetPlanInput.savedAt 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 15,
+      "declarationLine": 16,
+      "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "model",
+      "className": "RuntimePlanPreflightInput",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RuntimePlanPreflightInput 的模型语义链在首次声明处断开：声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
+      "declarationLine": 18,
+      "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
+      "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "RuntimePlanPreflightInput",
+      "memberName": "plan",
+      "reason": "missing-jsdoc",
+      "chainBreak": "RuntimePlanPreflightInput.plan 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
+      "declarationLine": 19,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "interface"
     },
@@ -30341,7 +30547,7 @@
       "chainBreak": "RuntimePlanResourceInput.resourceTableNames 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 21,
+      "declarationLine": 25,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "typeAlias"
     },
@@ -30353,7 +30559,7 @@
       "chainBreak": "RuntimePlanResourceInput.scenarioConfig 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 21,
+      "declarationLine": 25,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "typeAlias"
     },
@@ -30365,7 +30571,7 @@
       "chainBreak": "RuntimePlanResourceInput.scenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 21,
+      "declarationLine": 25,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "typeAlias"
     },
@@ -30376,7 +30582,7 @@
       "chainBreak": "RuntimePlanResourceInput 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/runtime-data-set-plan/builder.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
-      "declarationLine": 21,
+      "declarationLine": 25,
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "declarationKind": "typeAlias"
     },
@@ -43268,17 +43474,6 @@
       "declarationKind": "class"
     },
     {
-      "kind": "module",
-      "className": "@spark-appworks/spark-project-model:page/content/runtime-content",
-      "moduleName": "@spark-appworks/spark-project-model:page/content/runtime-content",
-      "reason": "inferred-module-jsdoc",
-      "chainBreak": "@spark-appworks/spark-project-model:page/content/runtime-content 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
-      "fixHint": "在 packages/spark-project-model/src/page/content/runtime-content.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "packages/spark-project-model/src/page/content/runtime-content.ts",
-      "declarationLine": 1,
-      "sourceFile": "packages/spark-project-model/src/page/content/runtime-content.ts"
-    },
-    {
       "kind": "model",
       "className": "PageContentState",
       "reason": "missing-jsdoc",
@@ -43288,6 +43483,17 @@
       "declarationLine": 1,
       "sourceFile": "packages/spark-project-model/src/page/content/runtime-content.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "@spark-appworks/spark-project-model:page/content/runtime-content",
+      "moduleName": "@spark-appworks/spark-project-model:page/content/runtime-content",
+      "reason": "inferred-module-jsdoc",
+      "chainBreak": "@spark-appworks/spark-project-model:page/content/runtime-content 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
+      "fixHint": "在 packages/spark-project-model/src/page/content/runtime-content.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-project-model/src/page/content/runtime-content.ts",
+      "declarationLine": 1,
+      "sourceFile": "packages/spark-project-model/src/page/content/runtime-content.ts"
     },
     {
       "kind": "attribute",
@@ -49481,17 +49687,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:platform-adapters/api/core/lowcode-query-items",
-      "moduleName": "app:platform-adapters/api/core/lowcode-query-items",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:platform-adapters/api/core/lowcode-query-items 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/platform-adapters/api/core/lowcode-query-items.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/api/core/lowcode-query-items.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/platform-adapters/api/core/lowcode-query-items.ts"
-    },
-    {
       "kind": "model",
       "className": "LowcodeQueryItemsOptions",
       "reason": "missing-jsdoc",
@@ -49501,6 +49696,17 @@
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/api/core/lowcode-query-items.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:platform-adapters/api/core/lowcode-query-items",
+      "moduleName": "app:platform-adapters/api/core/lowcode-query-items",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:platform-adapters/api/core/lowcode-query-items 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/platform-adapters/api/core/lowcode-query-items.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/api/core/lowcode-query-items.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/api/core/lowcode-query-items.ts"
     },
     {
       "kind": "attribute",
@@ -59894,17 +60100,6 @@
       "declarationKind": "class"
     },
     {
-      "kind": "module",
-      "className": "app:platform-adapters/data-space/model-source/model/model-fork-definition",
-      "moduleName": "app:platform-adapters/data-space/model-source/model/model-fork-definition",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:platform-adapters/data-space/model-source/model/model-fork-definition 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/platform-adapters/data-space/model-source/model/model-fork-definition.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/data-space/model-source/model/model-fork-definition.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/platform-adapters/data-space/model-source/model/model-fork-definition.ts"
-    },
-    {
       "kind": "model",
       "className": "Row",
       "reason": "missing-jsdoc",
@@ -59914,6 +60109,17 @@
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/data-space/model-source/model/model-fork-definition.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:platform-adapters/data-space/model-source/model/model-fork-definition",
+      "moduleName": "app:platform-adapters/data-space/model-source/model/model-fork-definition",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:platform-adapters/data-space/model-source/model/model-fork-definition 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/platform-adapters/data-space/model-source/model/model-fork-definition.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/data-space/model-source/model/model-fork-definition.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/data-space/model-source/model/model-fork-definition.ts"
     },
     {
       "kind": "model",
@@ -60011,17 +60217,6 @@
       "declarationKind": "class"
     },
     {
-      "kind": "module",
-      "className": "app:platform-adapters/data-space/model-source/model/model-fork-graph",
-      "moduleName": "app:platform-adapters/data-space/model-source/model/model-fork-graph",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:platform-adapters/data-space/model-source/model/model-fork-graph 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/platform-adapters/data-space/model-source/model/model-fork-graph.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/data-space/model-source/model/model-fork-graph.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/platform-adapters/data-space/model-source/model/model-fork-graph.ts"
-    },
-    {
       "kind": "model",
       "className": "Row",
       "reason": "missing-jsdoc",
@@ -60031,6 +60226,17 @@
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/data-space/model-source/model/model-fork-graph.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:platform-adapters/data-space/model-source/model/model-fork-graph",
+      "moduleName": "app:platform-adapters/data-space/model-source/model/model-fork-graph",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:platform-adapters/data-space/model-source/model/model-fork-graph 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/platform-adapters/data-space/model-source/model/model-fork-graph.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/data-space/model-source/model/model-fork-graph.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/data-space/model-source/model/model-fork-graph.ts"
     },
     {
       "kind": "model",
@@ -70766,17 +70972,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:platform-adapters/page-delivery/file-transport",
-      "moduleName": "app:platform-adapters/page-delivery/file-transport",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:platform-adapters/page-delivery/file-transport 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/platform-adapters/page-delivery/file-transport.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/page-delivery/file-transport.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/platform-adapters/page-delivery/file-transport.ts"
-    },
-    {
       "kind": "model",
       "className": "PageToolVersionUpload",
       "reason": "missing-jsdoc",
@@ -70786,6 +70981,17 @@
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/page-delivery/file-transport.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:platform-adapters/page-delivery/file-transport",
+      "moduleName": "app:platform-adapters/page-delivery/file-transport",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:platform-adapters/page-delivery/file-transport 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/platform-adapters/page-delivery/file-transport.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/page-delivery/file-transport.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/page-delivery/file-transport.ts"
     },
     {
       "kind": "attribute",
@@ -74327,17 +74533,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "module",
-      "className": "app:platform-adapters/project/scoped-file-read",
-      "moduleName": "app:platform-adapters/project/scoped-file-read",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:platform-adapters/project/scoped-file-read 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/platform-adapters/project/scoped-file-read.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/project/scoped-file-read.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/platform-adapters/project/scoped-file-read.ts"
-    },
-    {
       "kind": "model",
       "className": "ScopedRuntimeFileReadOptions",
       "reason": "missing-jsdoc",
@@ -74347,6 +74542,17 @@
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/project/scoped-file-read.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:platform-adapters/project/scoped-file-read",
+      "moduleName": "app:platform-adapters/project/scoped-file-read",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:platform-adapters/project/scoped-file-read 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/platform-adapters/project/scoped-file-read.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/project/scoped-file-read.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/project/scoped-file-read.ts"
     },
     {
       "kind": "attribute",
@@ -86966,17 +87172,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:platform-adapters/resources/structured-config/workflow-definition/output/operation-output",
-      "moduleName": "app:platform-adapters/resources/structured-config/workflow-definition/output/operation-output",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:platform-adapters/resources/structured-config/workflow-definition/output/operation-output 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/platform-adapters/resources/structured-config/workflow-definition/output/operation-output.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/operation-output.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/operation-output.ts"
-    },
-    {
       "kind": "model",
       "className": "Row",
       "reason": "missing-jsdoc",
@@ -86986,6 +87181,17 @@
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/operation-output.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:platform-adapters/resources/structured-config/workflow-definition/output/operation-output",
+      "moduleName": "app:platform-adapters/resources/structured-config/workflow-definition/output/operation-output",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:platform-adapters/resources/structured-config/workflow-definition/output/operation-output 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/workflow-definition/output/operation-output.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/operation-output.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/operation-output.ts"
     },
     {
       "kind": "model",
@@ -87176,17 +87382,6 @@
       "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/output-fields.ts"
     },
     {
-      "kind": "module",
-      "className": "app:platform-adapters/resources/structured-config/workflow-definition/output/query-output",
-      "moduleName": "app:platform-adapters/resources/structured-config/workflow-definition/output/query-output",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:platform-adapters/resources/structured-config/workflow-definition/output/query-output 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/platform-adapters/resources/structured-config/workflow-definition/output/query-output.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/query-output.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/query-output.ts"
-    },
-    {
       "kind": "model",
       "className": "Row",
       "reason": "missing-jsdoc",
@@ -87196,6 +87391,17 @@
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/query-output.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:platform-adapters/resources/structured-config/workflow-definition/output/query-output",
+      "moduleName": "app:platform-adapters/resources/structured-config/workflow-definition/output/query-output",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:platform-adapters/resources/structured-config/workflow-definition/output/query-output 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/platform-adapters/resources/structured-config/workflow-definition/output/query-output.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/query-output.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/query-output.ts"
     },
     {
       "kind": "attribute",
@@ -90272,6 +90478,18 @@
       "declarationKind": "interface"
     },
     {
+      "kind": "attribute",
+      "className": "FlowModelSaveResult",
+      "memberName": "listRefreshError",
+      "reason": "missing-jsdoc",
+      "chainBreak": "FlowModelSaveResult.listRefreshError 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
+      "declarationLine": 13,
+      "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
+      "declarationKind": "interface"
+    },
+    {
       "kind": "constructor",
       "className": "WorkflowFlowModelManager",
       "memberName": "constructor",
@@ -90279,7 +90497,7 @@
       "chainBreak": "WorkflowFlowModelManager.constructor 的构造语义链断开：构造签名没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 17,
+      "declarationLine": 18,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -90291,7 +90509,7 @@
       "chainBreak": "WorkflowFlowModelManager.refresh 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 21,
+      "declarationLine": 22,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -90303,7 +90521,7 @@
       "chainBreak": "WorkflowFlowModelManager.canAdd 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 22,
+      "declarationLine": 23,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -90315,7 +90533,7 @@
       "chainBreak": "WorkflowFlowModelManager.canEditRow 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 23,
+      "declarationLine": 24,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -90327,7 +90545,7 @@
       "chainBreak": "WorkflowFlowModelManager.canDeleteRow 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 24,
+      "declarationLine": 25,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -90339,7 +90557,7 @@
       "chainBreak": "WorkflowFlowModelManager.beginAdd 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 25,
+      "declarationLine": 26,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -90351,7 +90569,7 @@
       "chainBreak": "WorkflowFlowModelManager.beginEdit 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 26,
+      "declarationLine": 27,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -90363,7 +90581,7 @@
       "chainBreak": "WorkflowFlowModelManager.saveCurrent 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 27,
+      "declarationLine": 30,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -90375,7 +90593,7 @@
       "chainBreak": "WorkflowFlowModelManager.removeRow 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 28,
+      "declarationLine": 31,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -90387,7 +90605,7 @@
       "chainBreak": "WorkflowFlowModelManager.readModelKey 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 29,
+      "declarationLine": 36,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -90399,7 +90617,7 @@
       "chainBreak": "WorkflowFlowModelManager.readWorkFormId 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
-      "declarationLine": 30,
+      "declarationLine": 37,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "declarationKind": "class"
     },
@@ -90938,17 +91156,6 @@
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-auto-submit.ts"
     },
     {
-      "kind": "module",
-      "className": "app:platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users",
-      "moduleName": "app:platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users.ts"
-    },
-    {
       "kind": "model",
       "className": "FlowRunExecUsers",
       "reason": "missing-jsdoc",
@@ -90958,6 +91165,17 @@
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users",
+      "moduleName": "app:platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-exec-users.ts"
     },
     {
       "kind": "attribute",
@@ -91020,17 +91238,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options",
-      "moduleName": "app:platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options.ts"
-    },
-    {
       "kind": "model",
       "className": "FlowRunHandleNodeOption",
       "reason": "missing-jsdoc",
@@ -91040,6 +91247,17 @@
       "declarationLine": 1,
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options",
+      "moduleName": "app:platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options.ts"
     },
     {
       "kind": "attribute",
@@ -100417,6 +100635,17 @@
     },
     {
       "kind": "module",
+      "className": "app:views/features/application/application-manager/model/application-database-selection",
+      "moduleName": "app:views/features/application/application-manager/model/application-database-selection",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/application-manager/model/application-database-selection 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/application-manager/model/application-database-selection.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/application-manager/model/application-database-selection.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/application-manager/model/application-database-selection.ts"
+    },
+    {
+      "kind": "module",
       "className": "app:views/features/application/application-manager/model/application-delete-settlement",
       "moduleName": "app:views/features/application/application-manager/model/application-delete-settlement",
       "reason": "weak-module-jsdoc",
@@ -100716,7 +100945,7 @@
       "chainBreak": "ApplicationManagerSaveOutcome.success 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 16,
+      "declarationLine": 17,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "interface"
     },
@@ -100728,7 +100957,7 @@
       "chainBreak": "ApplicationManagerSaveOutcome.mainSaved 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 17,
+      "declarationLine": 18,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "interface"
     },
@@ -100740,7 +100969,7 @@
       "chainBreak": "ApplicationManagerSaveOutcome.message 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 18,
+      "declarationLine": 19,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "interface"
     },
@@ -100751,7 +100980,7 @@
       "chainBreak": "ApplicationManagerSource 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 27,
+      "declarationLine": 28,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "typeAlias"
     },
@@ -100763,7 +100992,7 @@
       "chainBreak": "ApplicationManagerSource.dataSet 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 28,
+      "declarationLine": 29,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "interface"
     },
@@ -100775,7 +101004,7 @@
       "chainBreak": "ApplicationManagerSource.ownerCandidates 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 29,
+      "declarationLine": 30,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "interface"
     },
@@ -100786,7 +101015,7 @@
       "chainBreak": "ApplicationDefaultReferenceCheck 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 31,
+      "declarationLine": 32,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "typeAlias"
     },
@@ -100798,7 +101027,7 @@
       "chainBreak": "ApplicationManagerRecord.dataSet 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 38,
+      "declarationLine": 39,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -100810,7 +101039,7 @@
       "chainBreak": "ApplicationManagerRecord.appId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 39,
+      "declarationLine": 40,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -100822,7 +101051,7 @@
       "chainBreak": "ApplicationManagerRecord.created 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 40,
+      "declarationLine": 41,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -100834,7 +101063,7 @@
       "chainBreak": "ApplicationManagerRecord.constructor 的构造语义链断开：构造签名没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 61,
+      "declarationLine": 63,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -100846,7 +101075,7 @@
       "chainBreak": "ApplicationManagerRecord.main 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 62,
+      "declarationLine": 64,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -100858,7 +101087,7 @@
       "chainBreak": "ApplicationManagerRecord.ownerId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 63,
+      "declarationLine": 65,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -100870,7 +101099,7 @@
       "chainBreak": "ApplicationManagerRecord.relation 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 64,
+      "declarationLine": 66,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -100882,7 +101111,7 @@
       "chainBreak": "ApplicationManagerRecord.owner 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 65,
+      "declarationLine": 67,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -100894,7 +101123,7 @@
       "chainBreak": "ApplicationManagerRecord.root 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 66,
+      "declarationLine": 68,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -100906,7 +101135,7 @@
       "chainBreak": "ApplicationManagerRecord.openCreate 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 80,
+      "declarationLine": 82,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -100918,7 +101147,7 @@
       "chainBreak": "ApplicationManagerRecord.openEdit 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 81,
+      "declarationLine": 83,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -100930,7 +101159,7 @@
       "chainBreak": "ApplicationManagerRecord.ownerSummary 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 83,
+      "declarationLine": 85,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -100942,7 +101171,7 @@
       "chainBreak": "ApplicationManagerRecord.canChooseOwner 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 84,
+      "declarationLine": 86,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -100954,7 +101183,7 @@
       "chainBreak": "ApplicationManagerRecord.chooseOwner 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 87,
+      "declarationLine": 89,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -100966,7 +101195,7 @@
       "chainBreak": "ApplicationManagerRecord.databaseSummary 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 90,
+      "declarationLine": 92,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -100978,7 +101207,7 @@
       "chainBreak": "ApplicationManagerRecord.save 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 107,
+      "declarationLine": 110,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -101287,7 +101516,7 @@
       "chainBreak": "ConfirmedAppAuthSubmission.relationId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 18,
+      "declarationLine": 20,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "interface"
     },
@@ -101299,7 +101528,7 @@
       "chainBreak": "ConfirmedAppAuthDecision.relationId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 22,
+      "declarationLine": 24,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "interface"
     },
@@ -101311,7 +101540,7 @@
       "chainBreak": "ConfirmedAppAuthDecision.decision 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 23,
+      "declarationLine": 25,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "interface"
     },
@@ -101323,7 +101552,7 @@
       "chainBreak": "ConfirmedAppAuthDecision.targetEnterpriseId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 24,
+      "declarationLine": 26,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "interface"
     },
@@ -101335,7 +101564,7 @@
       "chainBreak": "ConfirmedAppAuthDecision.targetEntShortName 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 25,
+      "declarationLine": 27,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "interface"
     },
@@ -101347,7 +101576,7 @@
       "chainBreak": "ConfirmedAppAuthRequestUpdate.relationId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 29,
+      "declarationLine": 31,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "interface"
     },
@@ -101359,7 +101588,7 @@
       "chainBreak": "ConfirmedAppAuthRequestUpdate.requestUpdate 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 30,
+      "declarationLine": 32,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "interface"
     },
@@ -101370,7 +101599,7 @@
       "chainBreak": "AppAuthRelationReadTarget 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 32,
+      "declarationLine": 34,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "typeAlias"
     },
@@ -101382,7 +101611,7 @@
       "chainBreak": "AppAuthRelationReadTarget.id 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 33,
+      "declarationLine": 35,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "interface"
     },
@@ -101394,7 +101623,7 @@
       "chainBreak": "AppAuthRelationReadTarget.fields 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 34,
+      "declarationLine": 36,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "interface"
     },
@@ -101405,7 +101634,7 @@
       "chainBreak": "AppAuthRelationQuery 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 42,
+      "declarationLine": 44,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "typeAlias"
     },
@@ -101417,7 +101646,7 @@
       "chainBreak": "AppAuthRelationQuery.queryContext 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 43,
+      "declarationLine": 45,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "interface"
     },
@@ -101429,7 +101658,7 @@
       "chainBreak": "AppAuthRelationQuery.target 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 44,
+      "declarationLine": 46,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "interface"
     },
@@ -101440,7 +101669,7 @@
       "chainBreak": "AppAuthRelationInspection 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 46,
+      "declarationLine": 48,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "typeAlias"
     },
@@ -101452,7 +101681,7 @@
       "chainBreak": "AppAuthRelationInspection.view 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 47,
+      "declarationLine": 49,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "interface"
     },
@@ -101464,7 +101693,7 @@
       "chainBreak": "AppAuthReceiptVerification.state 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 65,
+      "declarationLine": 73,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "interface"
     },
@@ -101476,7 +101705,7 @@
       "chainBreak": "AppAuthReceiptVerification.id 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
-      "declarationLine": 66,
+      "declarationLine": 74,
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "declarationKind": "interface"
     },
@@ -111266,17 +111495,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/authority/published-enterprise-owner",
-      "moduleName": "app:views/features/application/smart-bid/authority/published-enterprise-owner",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/authority/published-enterprise-owner 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/authority/published-enterprise-owner.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/authority/published-enterprise-owner.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/authority/published-enterprise-owner.ts"
-    },
-    {
       "kind": "model",
       "className": "PublishedEnterpriseBinding",
       "reason": "missing-jsdoc",
@@ -111286,6 +111504,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/authority/published-enterprise-owner.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/authority/published-enterprise-owner",
+      "moduleName": "app:views/features/application/smart-bid/authority/published-enterprise-owner",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/authority/published-enterprise-owner 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/authority/published-enterprise-owner.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/authority/published-enterprise-owner.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/authority/published-enterprise-owner.ts"
     },
     {
       "kind": "attribute",
@@ -113346,17 +113575,6 @@
       "sourceFile": "src/views/features/application/smart-bid/domain/content-tree-structure.ts"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/adoption/adoption-basis-checks",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/adoption/adoption-basis-checks",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/adoption/adoption-basis-checks 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/adoption/adoption-basis-checks.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/adoption/adoption-basis-checks.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/adoption/adoption-basis-checks.ts"
-    },
-    {
       "kind": "model",
       "className": "BasisIssue",
       "reason": "missing-jsdoc",
@@ -113366,6 +113584,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/adoption/adoption-basis-checks.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/adoption/adoption-basis-checks",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/adoption/adoption-basis-checks",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/adoption/adoption-basis-checks 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/adoption/adoption-basis-checks.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/adoption/adoption-basis-checks.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/adoption/adoption-basis-checks.ts"
     },
     {
       "kind": "attribute",
@@ -116417,17 +116646,6 @@
       "sourceFile": "src/views/features/application/smart-bid/domain/content/references/calculation-table-generator.ts"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/references/commercial/approved-price-review",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/references/commercial/approved-price-review",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/commercial/approved-price-review 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/commercial/approved-price-review.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/commercial/approved-price-review.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/commercial/approved-price-review.ts"
-    },
-    {
       "kind": "model",
       "className": "Proof",
       "reason": "missing-jsdoc",
@@ -116437,6 +116655,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/references/commercial/approved-price-review.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/references/commercial/approved-price-review",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/references/commercial/approved-price-review",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/commercial/approved-price-review 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/commercial/approved-price-review.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/commercial/approved-price-review.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/commercial/approved-price-review.ts"
     },
     {
       "kind": "method",
@@ -116710,17 +116939,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/references/commercial/bid-security-review",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/references/commercial/bid-security-review",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/commercial/bid-security-review 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/commercial/bid-security-review.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/commercial/bid-security-review.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/commercial/bid-security-review.ts"
-    },
-    {
       "kind": "model",
       "className": "Proof",
       "reason": "missing-jsdoc",
@@ -116730,6 +116948,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/references/commercial/bid-security-review.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/references/commercial/bid-security-review",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/references/commercial/bid-security-review",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/commercial/bid-security-review 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/commercial/bid-security-review.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/commercial/bid-security-review.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/commercial/bid-security-review.ts"
     },
     {
       "kind": "method",
@@ -117236,17 +117465,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/references/commercial/fixed-fact-use",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/references/commercial/fixed-fact-use",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/commercial/fixed-fact-use 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/commercial/fixed-fact-use.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/commercial/fixed-fact-use.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/commercial/fixed-fact-use.ts"
-    },
-    {
       "kind": "model",
       "className": "Target",
       "reason": "missing-jsdoc",
@@ -117256,6 +117474,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/references/commercial/fixed-fact-use.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/references/commercial/fixed-fact-use",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/references/commercial/fixed-fact-use",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/commercial/fixed-fact-use 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/commercial/fixed-fact-use.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/commercial/fixed-fact-use.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/commercial/fixed-fact-use.ts"
     },
     {
       "kind": "attribute",
@@ -117435,17 +117664,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/references/commercial/person-appointment-review",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/references/commercial/person-appointment-review",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/commercial/person-appointment-review 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/commercial/person-appointment-review.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/commercial/person-appointment-review.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/commercial/person-appointment-review.ts"
-    },
-    {
       "kind": "model",
       "className": "PersonScope",
       "reason": "missing-jsdoc",
@@ -117455,6 +117673,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/references/commercial/person-appointment-review.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/references/commercial/person-appointment-review",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/references/commercial/person-appointment-review",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/commercial/person-appointment-review 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/commercial/person-appointment-review.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/commercial/person-appointment-review.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/commercial/person-appointment-review.ts"
     },
     {
       "kind": "attribute",
@@ -117657,17 +117886,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/references/commercial/price-sheet-recalculation",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/references/commercial/price-sheet-recalculation",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/commercial/price-sheet-recalculation 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/commercial/price-sheet-recalculation.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/commercial/price-sheet-recalculation.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/commercial/price-sheet-recalculation.ts"
-    },
-    {
       "kind": "model",
       "className": "Rounding",
       "reason": "missing-jsdoc",
@@ -117677,6 +117895,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/references/commercial/price-sheet-recalculation.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/references/commercial/price-sheet-recalculation",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/references/commercial/price-sheet-recalculation",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/commercial/price-sheet-recalculation 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/commercial/price-sheet-recalculation.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/commercial/price-sheet-recalculation.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/commercial/price-sheet-recalculation.ts"
     },
     {
       "kind": "model",
@@ -117762,17 +117991,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/references/configuration/configuration-disable-impact",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/references/configuration/configuration-disable-impact",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/configuration/configuration-disable-impact 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/configuration/configuration-disable-impact.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/configuration/configuration-disable-impact.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/configuration/configuration-disable-impact.ts"
-    },
-    {
       "kind": "model",
       "className": "Scope",
       "reason": "missing-jsdoc",
@@ -117782,6 +118000,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/references/configuration/configuration-disable-impact.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/references/configuration/configuration-disable-impact",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/references/configuration/configuration-disable-impact",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/configuration/configuration-disable-impact 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/configuration/configuration-disable-impact.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/configuration/configuration-disable-impact.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/configuration/configuration-disable-impact.ts"
     },
     {
       "kind": "attribute",
@@ -117986,17 +118215,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision.ts"
-    },
-    {
       "kind": "model",
       "className": "Scope",
       "reason": "missing-jsdoc",
@@ -118006,6 +118224,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision.ts"
     },
     {
       "kind": "attribute",
@@ -118254,17 +118483,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/references/followup/tender-followup-notice",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/references/followup/tender-followup-notice",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/followup/tender-followup-notice 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/followup/tender-followup-notice.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/followup/tender-followup-notice.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/followup/tender-followup-notice.ts"
-    },
-    {
       "kind": "model",
       "className": "Scope",
       "reason": "missing-jsdoc",
@@ -118274,6 +118492,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/references/followup/tender-followup-notice.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/references/followup/tender-followup-notice",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/references/followup/tender-followup-notice",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/followup/tender-followup-notice 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/followup/tender-followup-notice.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/followup/tender-followup-notice.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/followup/tender-followup-notice.ts"
     },
     {
       "kind": "attribute",
@@ -118727,17 +118956,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-conflict",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-conflict",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-conflict 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-conflict.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-conflict.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-conflict.ts"
-    },
-    {
       "kind": "model",
       "className": "Occupancy",
       "reason": "missing-jsdoc",
@@ -118747,6 +118965,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-conflict.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-conflict",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-conflict",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-conflict 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-conflict.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-conflict.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-conflict.ts"
     },
     {
       "kind": "attribute",
@@ -118937,17 +119166,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/references/resource-use/resource-original-file",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/references/resource-use/resource-original-file",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/resource-use/resource-original-file 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/resource-use/resource-original-file.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/resource-use/resource-original-file.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/resource-use/resource-original-file.ts"
-    },
-    {
       "kind": "model",
       "className": "OriginalFileIdentity",
       "reason": "missing-jsdoc",
@@ -118957,6 +119175,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/references/resource-use/resource-original-file.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/references/resource-use/resource-original-file",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/references/resource-use/resource-original-file",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/resource-use/resource-original-file 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/resource-use/resource-original-file.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/resource-use/resource-original-file.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/resource-use/resource-original-file.ts"
     },
     {
       "kind": "attribute",
@@ -119445,17 +119674,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/references/resource-use/resource-use-decision",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/references/resource-use/resource-use-decision",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/resource-use/resource-use-decision 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/resource-use/resource-use-decision.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/resource-use/resource-use-decision.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/resource-use/resource-use-decision.ts"
-    },
-    {
       "kind": "model",
       "className": "Scope",
       "reason": "missing-jsdoc",
@@ -119465,6 +119683,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/references/resource-use/resource-use-decision.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/references/resource-use/resource-use-decision",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/references/resource-use/resource-use-decision",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/resource-use/resource-use-decision 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/resource-use/resource-use-decision.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/resource-use/resource-use-decision.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/resource-use/resource-use-decision.ts"
     },
     {
       "kind": "attribute",
@@ -120009,17 +120238,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/references/response/original-form-mapping",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/references/response/original-form-mapping",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/response/original-form-mapping 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/response/original-form-mapping.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/response/original-form-mapping.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/response/original-form-mapping.ts"
-    },
-    {
       "kind": "model",
       "className": "Cell",
       "reason": "missing-jsdoc",
@@ -120029,6 +120247,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/references/response/original-form-mapping.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/references/response/original-form-mapping",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/references/response/original-form-mapping",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/response/original-form-mapping 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/response/original-form-mapping.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/response/original-form-mapping.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/response/original-form-mapping.ts"
     },
     {
       "kind": "attribute",
@@ -120233,17 +120462,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/references/response/qualification-review",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/references/response/qualification-review",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/response/qualification-review 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/response/qualification-review.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/response/qualification-review.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/response/qualification-review.ts"
-    },
-    {
       "kind": "model",
       "className": "Scope",
       "reason": "missing-jsdoc",
@@ -120253,6 +120471,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/references/response/qualification-review.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/references/response/qualification-review",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/references/response/qualification-review",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/response/qualification-review 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/response/qualification-review.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/response/qualification-review.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/response/qualification-review.ts"
     },
     {
       "kind": "attribute",
@@ -120420,17 +120649,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/references/response/response-assignment",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/references/response/response-assignment",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/response/response-assignment 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/response/response-assignment.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/response/response-assignment.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/response/response-assignment.ts"
-    },
-    {
       "kind": "model",
       "className": "Scope",
       "reason": "missing-jsdoc",
@@ -120440,6 +120658,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/references/response/response-assignment.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/references/response/response-assignment",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/references/response/response-assignment",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/response/response-assignment 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/response/response-assignment.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/response/response-assignment.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/response/response-assignment.ts"
     },
     {
       "kind": "attribute",
@@ -121066,17 +121295,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/references/response/response-task",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/references/response/response-task",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/response/response-task 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/response/response-task.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/response/response-task.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/response/response-task.ts"
-    },
-    {
       "kind": "model",
       "className": "Scope",
       "reason": "missing-jsdoc",
@@ -121086,6 +121304,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/references/response/response-task.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/references/response/response-task",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/references/response/response-task",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/references/response/response-task 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/references/response/response-task.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/references/response/response-task.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/references/response/response-task.ts"
     },
     {
       "kind": "attribute",
@@ -121830,17 +122059,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/review/delivery-selection-digest",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/review/delivery-selection-digest",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/delivery-selection-digest 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/delivery-selection-digest.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/delivery-selection-digest.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/delivery-selection-digest.ts"
-    },
-    {
       "kind": "model",
       "className": "GroupScope",
       "reason": "missing-jsdoc",
@@ -121850,6 +122068,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/review/delivery-selection-digest.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/review/delivery-selection-digest",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/review/delivery-selection-digest",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/delivery-selection-digest 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/delivery-selection-digest.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/delivery-selection-digest.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/delivery-selection-digest.ts"
     },
     {
       "kind": "attribute",
@@ -122529,17 +122758,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/review/finding/review-finding-recheck",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/review/finding/review-finding-recheck",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/finding/review-finding-recheck 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/finding/review-finding-recheck.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/finding/review-finding-recheck.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/finding/review-finding-recheck.ts"
-    },
-    {
       "kind": "model",
       "className": "Scope",
       "reason": "missing-jsdoc",
@@ -122549,6 +122767,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/review/finding/review-finding-recheck.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/review/finding/review-finding-recheck",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/review/finding/review-finding-recheck",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/finding/review-finding-recheck 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/finding/review-finding-recheck.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/finding/review-finding-recheck.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/finding/review-finding-recheck.ts"
     },
     {
       "kind": "attribute",
@@ -123322,17 +123551,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/review/production/disclosed-output-registration",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/review/production/disclosed-output-registration",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/production/disclosed-output-registration 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/production/disclosed-output-registration.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/production/disclosed-output-registration.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/production/disclosed-output-registration.ts"
-    },
-    {
       "kind": "model",
       "className": "Publication",
       "reason": "missing-jsdoc",
@@ -123342,6 +123560,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/review/production/disclosed-output-registration.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/review/production/disclosed-output-registration",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/review/production/disclosed-output-registration",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/production/disclosed-output-registration 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/production/disclosed-output-registration.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/production/disclosed-output-registration.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/production/disclosed-output-registration.ts"
     },
     {
       "kind": "attribute",
@@ -124180,17 +124409,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/review/production/production-request",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/review/production/production-request",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/production/production-request 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/production/production-request.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/production/production-request.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/production/production-request.ts"
-    },
-    {
       "kind": "model",
       "className": "Scope",
       "reason": "missing-jsdoc",
@@ -124200,6 +124418,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/review/production/production-request.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/review/production/production-request",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/review/production/production-request",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/production/production-request 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/production/production-request.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/production/production-request.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/production/production-request.ts"
     },
     {
       "kind": "attribute",
@@ -124900,17 +125129,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/review/review-coverage",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/review/review-coverage",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/review-coverage 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/review-coverage.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/review-coverage.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/review-coverage.ts"
-    },
-    {
       "kind": "model",
       "className": "Target",
       "reason": "missing-jsdoc",
@@ -124920,6 +125138,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/review/review-coverage.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/review/review-coverage",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/review/review-coverage",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/review-coverage 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/review-coverage.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/review-coverage.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/review-coverage.ts"
     },
     {
       "kind": "attribute",
@@ -125074,17 +125303,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/review/submission-attempt-recovery",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/review/submission-attempt-recovery",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/submission-attempt-recovery 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/submission-attempt-recovery.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/submission-attempt-recovery.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission-attempt-recovery.ts"
-    },
-    {
       "kind": "model",
       "className": "Scope",
       "reason": "missing-jsdoc",
@@ -125094,6 +125312,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission-attempt-recovery.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/review/submission-attempt-recovery",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/review/submission-attempt-recovery",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/submission-attempt-recovery 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/submission-attempt-recovery.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/submission-attempt-recovery.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission-attempt-recovery.ts"
     },
     {
       "kind": "attribute",
@@ -125215,17 +125444,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/review/submission-package-members",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/review/submission-package-members",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/submission-package-members 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/submission-package-members.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/submission-package-members.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission-package-members.ts"
-    },
-    {
       "kind": "model",
       "className": "ObservedMember",
       "reason": "missing-jsdoc",
@@ -125235,6 +125453,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission-package-members.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/review/submission-package-members",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/review/submission-package-members",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/submission-package-members 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/submission-package-members.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/submission-package-members.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission-package-members.ts"
     },
     {
       "kind": "attribute",
@@ -125284,17 +125513,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/review/submission-reconciliation",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/review/submission-reconciliation",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/submission-reconciliation 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/submission-reconciliation.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/submission-reconciliation.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission-reconciliation.ts"
-    },
-    {
       "kind": "model",
       "className": "Effect",
       "reason": "missing-jsdoc",
@@ -125304,6 +125522,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission-reconciliation.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/review/submission-reconciliation",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/review/submission-reconciliation",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/submission-reconciliation 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/submission-reconciliation.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/submission-reconciliation.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission-reconciliation.ts"
     },
     {
       "kind": "attribute",
@@ -125378,17 +125607,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/review/submission-zip-inventory",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/review/submission-zip-inventory",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/submission-zip-inventory 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/submission-zip-inventory.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/submission-zip-inventory.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission-zip-inventory.ts"
-    },
-    {
       "kind": "model",
       "className": "ZipInventoryLimits",
       "reason": "missing-jsdoc",
@@ -125398,6 +125616,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission-zip-inventory.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/review/submission-zip-inventory",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/review/submission-zip-inventory",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/submission-zip-inventory 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/submission-zip-inventory.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/submission-zip-inventory.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission-zip-inventory.ts"
     },
     {
       "kind": "attribute",
@@ -125673,17 +125902,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/review/submission/authority-grant-decision",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/review/submission/authority-grant-decision",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/submission/authority-grant-decision 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/submission/authority-grant-decision.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/submission/authority-grant-decision.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission/authority-grant-decision.ts"
-    },
-    {
       "kind": "model",
       "className": "GrantScope",
       "reason": "missing-jsdoc",
@@ -125693,6 +125911,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission/authority-grant-decision.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/review/submission/authority-grant-decision",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/review/submission/authority-grant-decision",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/submission/authority-grant-decision 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/submission/authority-grant-decision.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/submission/authority-grant-decision.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission/authority-grant-decision.ts"
     },
     {
       "kind": "attribute",
@@ -126050,17 +126279,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.ts"
-    },
-    {
       "kind": "model",
       "className": "Scope",
       "reason": "missing-jsdoc",
@@ -126070,6 +126288,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.ts"
     },
     {
       "kind": "attribute",
@@ -126298,17 +126527,6 @@
       "declarationKind": "typeAlias"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing.ts"
-    },
-    {
       "kind": "model",
       "className": "Scope",
       "reason": "missing-jsdoc",
@@ -126318,6 +126536,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing.ts"
     },
     {
       "kind": "attribute",
@@ -126852,17 +127081,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/application/smart-bid/domain/content/review/submission/submission-opening-disposition",
-      "moduleName": "app:views/features/application/smart-bid/domain/content/review/submission/submission-opening-disposition",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/submission/submission-opening-disposition 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/submission/submission-opening-disposition.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/submission/submission-opening-disposition.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission/submission-opening-disposition.ts"
-    },
-    {
       "kind": "model",
       "className": "ObjectScope",
       "reason": "missing-jsdoc",
@@ -126872,6 +127090,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission/submission-opening-disposition.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/application/smart-bid/domain/content/review/submission/submission-opening-disposition",
+      "moduleName": "app:views/features/application/smart-bid/domain/content/review/submission/submission-opening-disposition",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/application/smart-bid/domain/content/review/submission/submission-opening-disposition 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/application/smart-bid/domain/content/review/submission/submission-opening-disposition.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/application/smart-bid/domain/content/review/submission/submission-opening-disposition.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/application/smart-bid/domain/content/review/submission/submission-opening-disposition.ts"
     },
     {
       "kind": "attribute",
@@ -132524,17 +132753,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props",
-      "moduleName": "app:views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props",
-      "reason": "inferred-module-jsdoc",
-      "chainBreak": "app:views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
-      "fixHint": "在 src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props.ts"
-    },
-    {
       "kind": "model",
       "className": "DataSpaceParametersEditorProps",
       "reason": "missing-jsdoc",
@@ -132545,6 +132763,17 @@
       "sourceFile": "src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props.ts",
       "componentName": "DataSpaceParametersEditor",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props",
+      "moduleName": "app:views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props",
+      "reason": "inferred-module-jsdoc",
+      "chainBreak": "app:views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
+      "fixHint": "在 src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.props.ts"
     },
     {
       "kind": "attribute",
@@ -135237,17 +135466,6 @@
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/register-database-dialog.vue"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/data-platform/database-management/table-and-view/ui/dialogs/register-dialog",
-      "moduleName": "app:views/features/data-platform/database-management/table-and-view/ui/dialogs/register-dialog",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/data-platform/database-management/table-and-view/ui/dialogs/register-dialog 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/dialogs/register-dialog.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/register-dialog.vue",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/register-dialog.vue"
-    },
-    {
       "kind": "model",
       "className": "RegisterObjectType",
       "reason": "missing-jsdoc",
@@ -135257,6 +135475,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/register-dialog.vue",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/data-platform/database-management/table-and-view/ui/dialogs/register-dialog",
+      "moduleName": "app:views/features/data-platform/database-management/table-and-view/ui/dialogs/register-dialog",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/data-platform/database-management/table-and-view/ui/dialogs/register-dialog 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/dialogs/register-dialog.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/register-dialog.vue",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/register-dialog.vue"
     },
     {
       "kind": "module",
@@ -138305,17 +138534,6 @@
       "sourceFile": "src/views/features/data-platform/structured-config/data-code/ui/data-code-list-page.vue"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog",
-      "moduleName": "app:views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog.ts",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog.ts"
-    },
-    {
       "kind": "model",
       "className": "RuleTarget",
       "reason": "missing-jsdoc",
@@ -138325,6 +138543,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog",
+      "moduleName": "app:views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog.ts"
     },
     {
       "kind": "attribute",
@@ -138618,17 +138847,6 @@
       "declarationKind": "interface"
     },
     {
-      "kind": "module",
-      "className": "app:views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor",
-      "moduleName": "app:views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor",
-      "reason": "inferred-module-jsdoc",
-      "chainBreak": "app:views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
-      "fixHint": "在 src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue"
-    },
-    {
       "kind": "model",
       "className": "Id",
       "reason": "missing-jsdoc",
@@ -138638,6 +138856,17 @@
       "declarationLine": 1,
       "sourceFile": "src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor",
+      "moduleName": "app:views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor",
+      "reason": "inferred-module-jsdoc",
+      "chainBreak": "app:views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor 的模块级语义链断开：文件入口没有 JSDoc；当前只能使用路径、组件目录和导出 symbol 推导。",
+      "fixHint": "在 src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor.vue"
     },
     {
       "kind": "module",

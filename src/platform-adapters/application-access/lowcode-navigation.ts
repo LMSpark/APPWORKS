@@ -11,20 +11,20 @@ import { parseDataViewKey } from '@spark-appworks/spark-data'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { parseQuery } from 'vue-router'
 import { buildConfigPageNavigationPath, readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
-import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import { parsePageToolPublicationManifest } from '@/platform-adapters/page-delivery/page-tool-publication'
 import { getSystemScenarioResource } from '@/registries/system-scenario-registry'
-import { getVuePageEntry, matchesLegacyVueTarget } from '@/registries/vue-page-registry'
+import { getVuePageEntry, matchesLegacyVueTarget, readVuePageTargetScope } from '@/registries/vue-page-registry'
 import { loadLowcodeRuntimeScenario, readLowcodeExecutionProject, readLowcodeSavedBlueprintNode } from '../data-space/runtime'
 import { readLowcodeApplicationById, readLowcodeNavigationRootId } from './lowcode-application-catalog'
 import { lowcodeApi } from '../lowcode-http'
 import { createPageToolFilesIo, toolFilePath } from '../page-delivery/file-transport'
+import { BLUEPRINT_NODE_FIELDS, projectBlueprintNodeRows, readSavedBlueprintNodeView } from '../project/blueprint-node-read'
 import { isRootBlueprintParent, sortBlueprintRecords } from '../project/blueprint-record-tree'
 import { capturePublicationManifestFile, readLowcodePageFiles } from '../page-delivery/runtime-read'
 import { readNavigationAuthorizationDataView } from '../resources/shared/navigation-authorization-resource'
 import type { LowcodeNavigationAuthorizationEvidence, LowcodeNavigationAuthorizationItem, LowcodeNavigationTargetKind } from '../resources/shared/navigation-authorization-wire'
 import { applicationDesignItems, lowcodeEnterpriseNavigation, withApplicationDesign } from './system-navigation'
-import { findBlueprintNavigationGrant, isBlueprintNodeInMaintenance, matchesConfigPageGrant } from './blueprint-navigation-authorization'
+import { findBlueprintNavigationGrant, isBlueprintNodeInMaintenance, matchesConfigPageGrant, matchesVuePageGrant } from './blueprint-navigation-authorization'
 
 type LowcodePageNavigationReceiptCommand = Readonly<{
   projectId: string
@@ -391,7 +391,7 @@ export function* readLowcodeBusinessHomeCandidates(navigation: RuntimeNavigation
   }
 }
 
-/** 依赖正式场景的配置页和组织原生页，个人入口须匹配当前蓝图的目标与主场景。 */
+/** 应用业务入口消费当前人的授权。原生、配置入口核对完整目标和正式主场景。 */
 function matchesBlueprintEntryAuthorization(
   record: ProjectModel.ProjectBlueprintRecord,
   granted: LowcodeNavigationAuthorizationItem,
@@ -402,16 +402,15 @@ function matchesBlueprintEntryAuthorization(
     return target?.startsWith('cfg:') === true && scenarioId !== undefined
       && matchesConfigPageGrant(granted, target, scenarioId)
   }
-  const legacy = matchesLegacyVueTarget({target, projectId: record.projectId, nodeId: record.nodeId, scenarioId})
-  if (legacy !== undefined) {
-    return legacy && granted.targetKind === 'vue' && granted.target === target && granted.formKey === scenarioId
+  const pageScope = target === undefined ? undefined : readVuePageTargetScope(target)
+  if (pageScope !== undefined && pageScope !== 'app') {
+    // 机构和人员的原目录也由已保存的项目蓝图调用，应用入口仍须匹配当前人的正式授权。
+    if (pageScope !== 'enterprise' || !target?.startsWith('vue:')) return false
+    const [path] = runtimeTargetProjection(record).path?.split(/[?#]/, 1) ?? []
+    if (!path || getVuePageEntry(path)?.dataSpaceId !== getSystemScenarioResource('organizationStructure').scenarioId) return false
   }
-  if (!target?.startsWith('vue:')) return true
-  const path = runtimeTargetProjection(record).path?.split(/[?#]/, 1)[0]
-  const entry = path ? getVuePageEntry(path) : undefined
-  if (entry?.scope !== 'enterprise' || entry.dataSpaceId !== getSystemScenarioResource('organizationStructure').scenarioId) return true
-  return granted.targetKind === 'vue' && granted.target === target
-    && scenarioId !== undefined && granted.formKey === scenarioId
+  if (matchesLegacyVueTarget({target, projectId: record.projectId, nodeId: record.nodeId, scenarioId}) === false) return false
+  return !target?.startsWith('vue:') || matchesVuePageGrant(granted, target, scenarioId)
 }
 
 /** 将 lowcode 记录和后端授权证据直接装配为应用壳唯一运行导航合同。 */
@@ -515,14 +514,16 @@ export async function readLowcodeRuntimeNavigation(projectId?: string): Promise<
         return loadLowcodeRuntimeScenario({projectId: executionProjectId, scenarioId})
       },
     })
-    let owner: BlueprintWorkspaceDataView | undefined
     try {
       await readWithinExecutionScope(runtime.load())
       assertExecutionScope()
       const dataSet = runtime.getDataSet(LOWCODE_APPLICATION_CATALOG_FORM_KEY)
       if (!dataSet) throw new Error('启动导航运行时缺少正式蓝图 DataSet')
-      owner = new BlueprintWorkspaceDataView(dataSet, application.id, assertExecutionScope)
-      const records = await readWithinExecutionScope(owner.loadProjectRecords())
+      const view = await readWithinExecutionScope(readSavedBlueprintNodeView(dataSet, {
+        projectId: application.id, assertCurrent: assertExecutionScope, fields: BLUEPRINT_NODE_FIELDS,
+      }))
+      const outputFields = new Set(view.queryColumns.map(column => column.name))
+      const records = projectBlueprintNodeRows({view, projectId: application.id, hasOutput: field => outputFields.has(field)})
       const identity = {applicationName: application.name, projectId: application.id, navigationRootId}
       const root = records.find(record => record.nodeId === navigationRootId)
       // 新应用只有无目标的容器根和未发布节点时，尚无业务菜单可授权。
@@ -544,7 +545,6 @@ export async function readLowcodeRuntimeNavigation(projectId?: string): Promise<
         ...identity, records, authorization,
       })
     } finally {
-      owner?.dispose()
       runtimeSession.dispose()
     }
   } catch (error) {

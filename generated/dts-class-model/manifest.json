@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1800,
+  "scannedFileCount": 1804,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -7973,6 +7973,64 @@
         "symbols": [],
         "componentName": "FieldDeptPicker",
         "componentType": "r-dept-picker",
+        "componentLevel": "field-level",
+        "componentLayer": "data-field",
+        "componentDirectory": "fields/data-components"
+      }
+    },
+    "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts": {
+      "file": "files/packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-component:components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props",
+        "sourcePath": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
+        "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
+        "packageName": "@spark-appworks/spark-component",
+        "modulePath": "components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props",
+        "jsdoc": "FieldEntityPicker 模块，属于 SPARK component field-level/data-field。\n组件目录: fields/data-components。\n导出 DtsTypeDeclarationModel symbol: DataViewEntityPickerProof, DataViewEntityPickerSource, DataViewEntityPickerDialogProps（共 3 个 symbol）。",
+        "jsdocSource": "inferred",
+        "symbols": [
+          "DataViewEntityPickerProof",
+          "DataViewEntityPickerSource",
+          "DataViewEntityPickerDialogProps"
+        ],
+        "componentName": "FieldEntityPicker",
+        "componentType": "r-entity-picker",
+        "componentLevel": "field-level",
+        "componentLayer": "data-field",
+        "componentDirectory": "fields/data-components"
+      }
+    },
+    "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.vue": {
+      "file": "files/packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.vue.json",
+      "module": {
+        "name": "@spark-appworks/spark-component:components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog",
+        "sourcePath": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.vue",
+        "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.vue",
+        "packageName": "@spark-appworks/spark-component",
+        "modulePath": "components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog",
+        "jsdoc": "FieldEntityPicker 模块，属于 SPARK component field-level/data-field。\n组件目录: fields/data-components。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+        "jsdocSource": "inferred",
+        "symbols": [],
+        "componentName": "FieldEntityPicker",
+        "componentType": "r-entity-picker",
+        "componentLevel": "field-level",
+        "componentLayer": "data-field",
+        "componentDirectory": "fields/data-components"
+      }
+    },
+    "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts": {
+      "file": "files/packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-component:components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback",
+        "sourcePath": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts",
+        "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts",
+        "packageName": "@spark-appworks/spark-component",
+        "modulePath": "components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback",
+        "jsdoc": "FieldEntityPicker 模块，属于 SPARK component field-level/data-field。\n组件目录: fields/data-components。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+        "jsdocSource": "inferred",
+        "symbols": [],
+        "componentName": "FieldEntityPicker",
+        "componentType": "r-entity-picker",
         "componentLevel": "field-level",
         "componentLayer": "data-field",
         "componentDirectory": "fields/data-components"
@@ -21340,6 +21398,19 @@
         ]
       }
     },
+    "src/views/features/application/application-manager/model/application-database-selection.ts": {
+      "file": "files/src/views/features/application/application-manager/model/application-database-selection.ts.json",
+      "module": {
+        "name": "app:views/features/application/application-manager/model/application-database-selection",
+        "sourcePath": "src/views/features/application/application-manager/model/application-database-selection.ts",
+        "sourceFile": "src/views/features/application/application-manager/model/application-database-selection.ts",
+        "packageName": "app",
+        "modulePath": "views/features/application/application-manager/model/application-database-selection",
+        "jsdoc": "当前数据库选择在正式首派前仍须匹配原读和本次待新增关系。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
     "src/views/features/application/application-manager/model/application-delete-settlement.ts": {
       "file": "files/src/views/features/application/application-manager/model/application-delete-settlement.ts.json",
       "module": {
@@ -21436,7 +21507,7 @@
         "sourceFile": "src/views/features/application/application-manager/ui/application-reference-dialog.vue",
         "packageName": "app",
         "modulePath": "views/features/application/application-manager/ui/application-reference-dialog",
-        "jsdoc": "@module app:views/features/application/application-manager/ui/application-reference-dialog\n职责：分页搜索并选择应用负责人或新应用的默认数据库。\n边界：各自使用显式正式候选视图。弹窗只交回原候选行，关系保存归应用记录。",
+        "jsdoc": "@module app:views/features/application/application-manager/ui/application-reference-dialog\n职责：分页搜索并选择应用负责人。\n边界：使用显式正式候选视图。弹窗只交回原候选行，关系保存归应用记录。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": []
       }
@@ -31804,6 +31875,18 @@
       "sourcePath": "packages/spark-component/src/components/fields/context/dataViewEditing.ts",
       "file": "files/packages/spark-component/src/components/fields/context/dataViewEditing.ts.json"
     },
+    "DataViewEntityPickerDialogProps": {
+      "sourcePath": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
+      "file": "files/packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts.json"
+    },
+    "DataViewEntityPickerProof": {
+      "sourcePath": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
+      "file": "files/packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts.json"
+    },
+    "DataViewEntityPickerSource": {
+      "sourcePath": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
+      "file": "files/packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts.json"
+    },
     "DataViewEventBridgeOptions": {
       "sourcePath": "packages/spark-component/src/components/containers/runtime/useDataViewEventBridge.ts",
       "file": "files/packages/spark-component/src/components/containers/runtime/useDataViewEventBridge.ts.json"
@@ -38491,6 +38574,39 @@
           "directory": "containers/data-views"
         }
       },
+      "DataViewEntityPickerDialogProps": {
+        "className": "DataViewEntityPickerDialogProps",
+        "sourcePath": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
+        "file": "files/packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts.json",
+        "component": {
+          "name": "DataViewEntityPickerDialog",
+          "level": "field-level",
+          "layer": "data-field",
+          "directory": "fields/data-components"
+        }
+      },
+      "DataViewEntityPickerProof": {
+        "className": "DataViewEntityPickerProof",
+        "sourcePath": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
+        "file": "files/packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts.json",
+        "component": {
+          "name": "DataViewEntityPickerDialog",
+          "level": "field-level",
+          "layer": "data-field",
+          "directory": "fields/data-components"
+        }
+      },
+      "DataViewEntityPickerSource": {
+        "className": "DataViewEntityPickerSource",
+        "sourcePath": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
+        "file": "files/packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts.json",
+        "component": {
+          "name": "DataViewEntityPickerDialog",
+          "level": "field-level",
+          "layer": "data-field",
+          "directory": "fields/data-components"
+        }
+      },
       "DataViewIdentityState": {
         "className": "DataViewIdentityState",
         "sourcePath": "packages/spark-component/src/components/containers/data-views/view-runtime-state.ts",
@@ -40625,6 +40741,11 @@
       "DataSpaceViewEditor": [
         "DataSpaceViewEditorProps"
       ],
+      "DataViewEntityPickerDialog": [
+        "DataViewEntityPickerDialogProps",
+        "DataViewEntityPickerProof",
+        "DataViewEntityPickerSource"
+      ],
       "DisplayAlert": [
         "RAlertProps"
       ],
@@ -41406,6 +41527,9 @@
         "CascaderPath",
         "CascaderValue",
         "CheckboxGroupMultiValue",
+        "DataViewEntityPickerDialogProps",
+        "DataViewEntityPickerProof",
+        "DataViewEntityPickerSource",
         "DatePickerType",
         "FetchSuggestionsCallback",
         "FieldValueUpdateEmits",
@@ -41534,6 +41658,9 @@
         "CascaderPath",
         "CascaderValue",
         "CheckboxGroupMultiValue",
+        "DataViewEntityPickerDialogProps",
+        "DataViewEntityPickerProof",
+        "DataViewEntityPickerSource",
         "DatePickerType",
         "FetchSuggestionsCallback",
         "FieldValueUpdateEmits",
@@ -41854,6 +41981,9 @@
         "CascaderPath",
         "CascaderValue",
         "CheckboxGroupMultiValue",
+        "DataViewEntityPickerDialogProps",
+        "DataViewEntityPickerProof",
+        "DataViewEntityPickerSource",
         "DatePickerType",
         "FetchSuggestionsCallback",
         "FieldValueUpdateEmits",

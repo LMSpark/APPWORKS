@@ -5,10 +5,12 @@
  * AI用途：数据空间设计保存确认后，用正式行和 pagedata 定义导出唯一运行文件。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
+import type {DataSet} from '../dataset/dataset'
 import {DEFAULT_DATA_VIEW_MAX_ROWS} from '../query/data-view-query'
 import type {DataViewFilterJsonValue} from '../query/filter/data-view-filter-contract'
 import type {DataViewFieldCascade} from '../types'
 import {parsePlanModelViewOptions, parseRuntimeDataSetPlanFile, parseRuntimeDataSetPlanResource} from './parser'
+import {planViewId, planViewTree} from './compiler'
 import {DataViewFieldCascadeDefinition} from '../strategies/cascade/field-cascade-definition'
 import {
   RUNTIME_DATA_SET_PLAN_KIND,
@@ -330,6 +332,9 @@ function assertPlanViewDefaults(view: RuntimePlanRecord, viewIdentity: string): 
   }
   const rawQueryConfig = view['queryConfig']
   const queryConfig = isRecord(rawQueryConfig) ? rawQueryConfig : {}
+  if (queryConfig['tree'] !== undefined) {
+    throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.queryConfig.tree: ${viewIdentity} 不支持保存 queryConfig.tree`)
+  }
   const fields = queryConfig['fields']
   if (Array.isArray(fields) && fields.length > 0) {
     throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.queryConfig.fields: ${viewIdentity} 不支持保存显式 queryConfig.fields`)
@@ -377,6 +382,11 @@ function assertPlanViewDefaults(view: RuntimePlanRecord, viewIdentity: string): 
   const parent = tree['parentIdField']
   if (parent !== undefined && !text(parent)) {
     throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.treeConfig.parentIdField: ${viewIdentity} 不支持保存 treeConfig.parentIdField`)
+  }
+  for (const member of ['idField', 'hasChildrenField']) {
+    if (tree[member] !== undefined && (!text(parent) || !text(tree[member]))) {
+      throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.treeConfig.${member}: ${viewIdentity} 不支持保存 treeConfig.${member}`)
+    }
   }
   // Plan v1 has no equivalents for these settings; reopening uses the ordinary tree defaults.
   const treeDefaults = {
@@ -444,8 +454,56 @@ function requirePlanQueryCascadeBindings(cascade: RuntimePlanRecord, index: numb
   })
 }
 
-/** 新发布前核对工作场景的视图、资源及可表达的查询级联。 */
-export function assertRuntimeDataSetPlanViewDefaults(input: RuntimePlanResourceInput & Readonly<{plan?: RuntimeDataSetPlanFile}>): void {
+type RuntimePlanPreflightInput = RuntimePlanResourceInput & Readonly<{
+  plan?: RuntimeDataSetPlanFile
+  /** 发布预检可传入按正式服务模型装配的实例，复核节点字段的实际解析结果。 */
+  runtimeDataSet?: Pick<DataSet, 'getView'>
+}>
+
+function isPlanTreeView(view: RuntimeDataSetPlanView): boolean {
+  return view.parentField !== '' || view.hasChildField !== '' || view.outputType === 'SelfRefData'
+}
+
+function assertPlanTreeView(input: Readonly<{
+  view: RuntimePlanRecord
+  viewIdentity: string
+  modelId: unknown
+  viewId: string
+  plan: RuntimeDataSetPlanFile
+  runtimeDataSet?: Pick<DataSet, 'getView'>
+}>): RuntimeDataSetPlanView | undefined {
+  const {view, viewIdentity, modelId, viewId, plan, runtimeDataSet} = input
+  const tree = isRecord(view['treeConfig']) ? view['treeConfig'] : {}
+  const query = isRecord(view['queryConfig']) ? view['queryConfig'] : {}
+  const parent = text(tree['parentIdField'])
+  const child = text(tree['hasChildrenField'])
+  const views = plan.views.filter(candidate => candidate.dataModelId === modelId
+    && (planViewId(candidate) === viewId || (viewId === 'default' && candidate.isDefault)))
+  if (!parent && query['outputType'] !== 'SelfRefData' && !views.some(isPlanTreeView)) return undefined
+  const [published] = views
+  const fail = (member: string): never => {
+    throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${member}: ${viewIdentity} 发布树视图与工作场景不一致`)
+  }
+  if (views.length > 1) fail('treeConfig')
+  if (parent !== (published?.parentField ?? '')) fail('treeConfig.parentIdField')
+  if (child !== (published?.hasChildField ?? '')) fail('treeConfig.hasChildrenField')
+  if ((text(query['outputType']) || 'Table') !== published?.outputType) fail('queryConfig.outputType')
+  if (!parent || !published) return published
+  const treeConfig = planViewTree(plan, published)
+  if (!treeConfig?.idField || (tree['idField'] !== undefined && tree['idField'] !== treeConfig.idField)) {
+    fail('treeConfig.idField')
+  }
+  if (runtimeDataSet) {
+    const model = plan.models.find(candidate => candidate.id === modelId)
+    const assembled = model && runtimeDataSet.getView(model.metaName, viewId)?.treeConfig
+    if (assembled?.parentIdField !== parent) fail('treeConfig.parentIdField')
+    if (assembled?.idField !== treeConfig?.idField) fail('treeConfig.idField')
+  }
+  return published
+}
+
+/** 新发布前核对工作场景的视图、资源、树字段及可表达的查询级联。 */
+export function assertRuntimeDataSetPlanViewDefaults(input: RuntimePlanPreflightInput): void {
   const resources = collectPlanResources(input)
   if (resources && JSON.stringify(resources) !== JSON.stringify(input.plan?.resources)) {
     throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.resources: ${input.scenarioId} 发布 Plan 资源与工作场景不一致`)
@@ -454,19 +512,28 @@ export function assertRuntimeDataSetPlanViewDefaults(input: RuntimePlanResourceI
   if (!isRecord(tables)) return
   const rawCascades = input.scenarioConfig['viewCascades']
   const cascades: readonly unknown[] = Array.isArray(rawCascades) ? rawCascades : []
+  const workingModels = new Map<string, string>()
+  const matchedTreeViewIds = new Set<string>()
+  const plan = input.plan
   const expectedViewIds = new Set<string>()
   for (const [tableName, table] of Object.entries(tables)) {
     if (!isRecord(table) || table['resourceType'] === 'file' || table['resourceType'] === 'command'
       || !isRecord(table['modelBinding']) || !isRecord(table['views'])) continue
     const modelId = table['modelBinding']['modelId']
+    if (typeof modelId === 'string') workingModels.set(modelId, tableName)
     for (const [viewId, view] of Object.entries(table['views'])) {
       if (!isRecord(view)) continue
       const viewIdentity = `${input.scenarioId} ${tableName}@${viewId}`
       const options = readPlanViewOptions(view, viewIdentity, Boolean(resources))
+      if (plan) {
+        const matchedTree = assertPlanTreeView({view, viewIdentity, modelId, viewId, plan,
+          ...(input.runtimeDataSet ? {runtimeDataSet: input.runtimeDataSet} : {})})
+        if (matchedTree) matchedTreeViewIds.add(matchedTree.id)
+      }
       if (options) {
         const recordId = stableViewRecordId(tableName, viewId)
         expectedViewIds.add(recordId)
-        const published = input.plan?.views.find(item => item.id === recordId && item.dataModelId === modelId)
+        const published = plan?.views.find(item => item.id === recordId && item.dataModelId === modelId)
         const query = isRecord(view['queryConfig']) ? view['queryConfig'] : {}
         if (!published || JSON.stringify(options) !== JSON.stringify(published.options)
           || published.outputType !== (text(query['outputType']) || 'Table')
@@ -482,10 +549,19 @@ export function assertRuntimeDataSetPlanViewDefaults(input: RuntimePlanResourceI
       }
     }
   }
-  if (resources && input.plan) {
-    const extraView = input.plan.views.find(view => !expectedViewIds.has(view.id))
+  if (resources && plan) {
+    const extraView = plan.views.find(view => !expectedViewIds.has(view.id))
     if (extraView) {
       throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.options: ${input.scenarioId} 发布视图集合与工作场景不一致，含多余视图 ${extraView.id}`)
+    }
+  }
+  if (plan?.schemaVersion === RUNTIME_DATA_SET_PLAN_SCHEMA_VERSION) {
+    // v1 可以保留历史普通视图。已声明模型中的树仍须在工作定义中匹配。
+    const removed = plan.views.find(view => workingModels.has(view.dataModelId)
+      && isPlanTreeView(view) && !matchedTreeViewIds.has(view.id))
+    if (removed) {
+      const tableName = workingModels.get(removed.dataModelId) ?? removed.dataModelId
+      throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.treeConfig: ${input.scenarioId} ${tableName}@${planViewId(removed)} 已从工作场景删除`)
     }
   }
 }
@@ -553,7 +629,9 @@ export function buildRuntimeDataSetPlan(input: BuildRuntimeDataSetPlanInput): Ru
     }))},
   }
   const contentHash = hashRuntimeDataSetPlanContent(JSON.stringify(body))
-  return Object.freeze({...body, savedAt: input.savedAt ?? new Date().toISOString(), contentHash})
+  const plan = Object.freeze({...body, savedAt: input.savedAt ?? new Date().toISOString(), contentHash})
+  assertRuntimeDataSetPlanViewDefaults({...input, plan})
+  return plan
 }
 
 /** Plan 结构稳定哈希；保存时间不参与。 */

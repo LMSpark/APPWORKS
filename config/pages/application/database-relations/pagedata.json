@@ -38,8 +38,8 @@
     "db_relation_sel": {
       "modelBinding": {"modelId": "aafd410a-f8e6-42c0-af40-558d420649b3", "modelName": "db_relation_sel"},
       "views": {"default": {
-        "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 1000,
-        "queryConfig": {"allPages": true, "sourceInputMode": "direct", "fields": ["Id", "Name", "Remark", "Port", "Type"]}
+        "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 10,
+        "queryConfig": {"pagination": "paged", "sourceInputMode": "direct", "fields": ["Id", "Name", "Remark", "Port", "Type"]}
       }}
     }
   },

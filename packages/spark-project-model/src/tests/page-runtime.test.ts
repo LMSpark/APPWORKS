@@ -89,6 +89,52 @@ describe('PageRuntime deferred declared scenarios', () => {
   })
 })
 describe('PageRuntime lifecycle',()=>{
+  it('rejects and releases assembled data when the published source verifier uses the original option', async () => {
+    const scene = data('scene')
+    const verifyLoadedSource = vi.fn(async () => { throw new Error('original publication changed') })
+    const runtime = new PageRuntime({tool: tool(), scenarioIds: ['scene'],
+      loadScenario: async () => scene, verifyLoadedSource})
+    try {
+      await expect(runtime.load()).rejects.toThrow('original publication changed')
+      expect(verifyLoadedSource).toHaveBeenCalledOnce()
+      expect(runtime.isLoaded).toBe(false)
+      expect(runtime.getDataSet('scene')).toBeUndefined()
+      expect(scene.destroyed).toBe(true)
+    } finally {runtime.dispose()}
+  })
+
+  it('runs only the current verifier when both public names are supplied', async () => {
+    const scene = data('scene')
+    const verifyLoadedSource = vi.fn(async () => undefined)
+    const verifyLoad = vi.fn(async () => undefined)
+    const runtime = new PageRuntime({tool: tool(), scenarioIds: ['scene'],
+      loadScenario: async () => scene, verifyLoad, verifyLoadedSource})
+    try {
+      await runtime.load()
+      expect(verifyLoad).toHaveBeenCalledOnce()
+      expect(verifyLoadedSource).not.toHaveBeenCalled()
+      expect(runtime.getDataSet('scene')).toBe(scene)
+    } finally {runtime.dispose()}
+  })
+
+  it('releases data when the page is disposed while the original verifier is waiting', async () => {
+    const scene = data('scene')
+    let finishVerification = () => {}
+    const verification = new Promise<void>(resolve => {finishVerification = resolve})
+    const verifyLoadedSource = vi.fn(() => verification)
+    const runtime = new PageRuntime({tool: tool(), scenarioIds: ['scene'],
+      loadScenario: async () => scene, verifyLoadedSource})
+    const loaded = runtime.load().then(() => null, (error: unknown) => error)
+    try {
+      await vi.waitFor(() => expect(verifyLoadedSource).toHaveBeenCalledOnce())
+      expect(runtime.getDataSet('scene')).toBeUndefined()
+      runtime.dispose()
+      finishVerification()
+      await expect(loaded).resolves.toMatchObject({message: expect.stringContaining('PAGE_RUNTIME_DESTROYED')})
+      expect(scene.destroyed).toBe(true)
+    } finally {runtime.dispose(); finishVerification()}
+  })
+
   it('exposes one explicit source contract and resolves publication before any materialization', async()=>{
     const events:string[]=[]
     const page=tool()

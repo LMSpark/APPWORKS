@@ -6,6 +6,7 @@
  */
 import {buildDataViewKey, resolveDataViewKey, type DataRow, type DataSet, type DataSetSaveChangesOptions,
   type DataSetSaveChangesViewResult, type DataSetSaveChangesViewSelector, type DataView} from '@spark-appworks/spark-data'
+import type {DataViewEntityPickerProof} from '@spark-appworks/spark-component'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {STOPPED_APPLICATION_STATUS} from '@/platform-adapters/application-access/lowcode-application-catalog'
@@ -13,6 +14,7 @@ import {ApplicationDeletion, isOriginalStagedDelete, type StagedApplicationDelet
 import {readApplicationOwnerRelation, refreshApplicationOwnerRelation, type ApplicationOwnerRelation} from './application-owner-relation'
 import {applicationCreateMain, confirmsApplicationCreate, readCreatedApplicationMain, type ApplicationCreateMain} from './application-create-main'
 import {ApplicationCreateCompanion} from './application-create-companion'
+import {databaseRelationValues, matchesDatabaseDraft, withApplicationDatabaseSelection} from './application-database-selection'
 import {withApplicationOwnerAssignment, type ApplicationOwnerCandidates} from './application-owner-candidates'
 
 export const APPLICATION_MANAGER_SCENARIO = '0C70F74793F9E858B71E0DBDEC784D57'
@@ -137,9 +139,10 @@ type PlannedApplicationStop = Readonly<{checkDefaultReference: () => Promise<voi
 type OwnerWrite = Readonly<OwnerChange & {batchId: string}>
 type ConfirmedOwnerWrite = Readonly<{id: string | number | undefined; person: unknown}>
 type CreateMainWrite = Readonly<{batchId: string; expected: ApplicationCreateMain}>
+type DatabaseSelection = Readonly<{proof: DataViewEntityPickerProof; values: Readonly<Partial<DataRow>>}>
 
 /**
- * 一次新增或编辑弹窗的记录编排；值都写在原视图（主表编辑覆盖、依附视图待新增行），本对象只记行身份。
+ * 一次新增或编辑弹窗的记录编排；业务值写在原视图，本对象保存行身份及保存核验所需的原读取证明。
  * 新增：先定 appId，各视图以 appId 查询建立原查询身份；主表按该身份新增，依附视图新增时由常驻范围给出归属默认值。
  * 负责人视图当前行指向本记录的负责人行，表单中的负责人字段经该视图当前行读写。
  */
@@ -149,6 +152,7 @@ export class ApplicationManagerRecord {
   readonly created: boolean
   private ownerRecordId: string | number | undefined
   private relationId: string | number | undefined
+  private databaseSelection: DatabaseSelection | undefined
   private rootAdded = false
   private mainConfirmed = false
   private pendingCreateMain: CreateMainWrite | undefined
@@ -309,17 +313,39 @@ export class ApplicationManagerRecord {
   }
 
   /** 新增时把所选数据库写入同一待新增关联行（isRef=0、type、sysid 由常驻范围给出）。 */
-  async chooseDatabase(database: Readonly<DataRow>): Promise<void> {
+  async chooseDatabase(database: Readonly<DataRow>, proof: DataViewEntityPickerProof): Promise<void> {
     if (!this.canChooseCreationDatabase) throw new Error('编辑时默认数据库不可修改')
-    const values = {conid: readText(database, 'Id'), conName: readText(database, 'Name'), cnName: readText(database, 'Remark')}
-    if (!values.conid) throw new Error('所选数据库缺少身份')
+    proof.assertCurrent()
+    const values = databaseRelationValues(database)
     const relation = this.relation
     if (this.relationId === undefined) {
       if (relation.addActionState() !== 'enabled') throw new Error('当前无新增数据库关联的权限')
-      this.relationId = rowId(relation, await relation.addRow(values))
-      return
+      const id = rowId(relation, await relation.addRow(values))
+      try { proof.assertCurrent() } catch (cause) {
+        if (!relation.destroyed && relation.dirtyTracking.isPendingCreate(id)
+          && matchesDatabaseDraft(relation.getEditingRow(id), values)) relation.discardPendingChanges([id])
+        throw cause
+      }
+      this.relationId = id
+    } else {
+      for (const [field, value] of Object.entries(values)) relation.updateEditingValue(this.relationId, field, value)
     }
-    for (const [field, value] of Object.entries(values)) relation.updateEditingValue(this.relationId, field, value)
+    this.databaseSelection = {proof, values}
+  }
+
+  private async verifyDatabaseSelection(): Promise<() => void> {
+    const selection = this.databaseSelection, id = this.relationId, relation = this.relation
+    if (!selection || id === undefined) throw new Error('请重新选择默认数据库')
+    const assertCurrent = () => {
+      if (this.databaseSelection !== selection || this.relationId !== id || relation.destroyed
+        || relation.queryContext['appId'] !== this.appId || !relation.dirtyTracking.isPendingCreate(id)
+        || !matchesDatabaseDraft(relation.getEditingRow(id), selection.values)) throw new Error('原默认数据库草稿已变化')
+      selection.proof.assertCurrent()
+    }
+    assertCurrent()
+    await selection.proof.verify()
+    assertCurrent()
+    return assertCurrent
   }
 
   private validate(): string {
@@ -655,15 +681,17 @@ export class ApplicationManagerRecord {
       }
       if (!this.mainConfirmed) {
         const initialOwner = await this.captureOwnerSaveIntent()
+        const assertDatabase = await this.verifyDatabaseSelection()
         initialOwner.assertCurrent()
         initialOwner.assertCandidate?.()
-        await this.createApplicationMain()
+        await withApplicationDatabaseSelection(main, assertDatabase, () => this.createApplicationMain())
       }
       try { await this.confirmCreatedMain() } catch (cause) {
         return {success: false, mainSaved: true, message: `应用主记录回读未确认：${failure(cause)}`}
       }
       const ownerIntent = await this.captureOwnerSaveIntent()
       await this.stageNavigationRoot()
+      const assertDatabase = this.databaseCreate?.accepted ? undefined : await this.verifyDatabaseSelection()
       ownerIntent.assertCurrent()
       const relation = this.relation, root = this.root, relationId = this.relationId
       if (relationId === undefined) throw Error('缺少原默认数据库关联')
@@ -671,7 +699,8 @@ export class ApplicationManagerRecord {
       if (!this.rootCreate?.accepted) this.rootCreate = new ApplicationCreateCompanion(root, this.appId, 'navigation')
       this.creationCompanionTargets = [{tableName: relation.tableName, viewId: relation.viewId, ids: [relationId]},
         ...ownerTarget, {tableName: root.tableName, viewId: root.viewId, ids: [this.appId]}]
-      const result = await this.dispatchSave([{views: this.creationCompanionTargets}], ownerIntent, true)
+      const dispatch = () => this.dispatchSave([{views: this.creationCompanionTargets}], ownerIntent, true)
+      const result = await (assertDatabase ? withApplicationDatabaseSelection(relation, assertDatabase, dispatch) : dispatch())
       if (result.success) return this.verifyConfirmedSave('新增成功')
       const reason = result.results.at(-1)?.error?.message ?? '结果未确认，请刷新核验'
       return this.mainConfirmed

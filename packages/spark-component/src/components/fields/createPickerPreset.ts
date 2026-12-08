@@ -58,6 +58,7 @@ const SHARED_PROPS = {
   options: { type: Array, default: undefined },
   /** 选项 DataView 定位键 */
   optionDataViewKey: { type: String, default: undefined },
+  serverCandidate: { type: Object, default: undefined },
   /** 选项显示字段 */
   optionLabelField: { type: String, default: undefined },
   optionLabelFields: { type: Array, default: undefined },
@@ -104,7 +105,7 @@ export function createPickerPreset(defaults: PickerPresetDefaults) {
         // 定义值 prop 列表（仅在 !== undefined 时透传，避免覆盖 EntityPicker 默认值）
         const conditionalKeys = [
           'label', 'width', 'dataViewKey', 'dataMember', 'dataField',
-          'options', 'optionDataViewKey', 'optionLabelField', 'optionLabelFields', 'optionLabelJoiner', 'optionValueField', 'children',
+          'options', 'optionDataViewKey', 'serverCandidate', 'optionLabelField', 'optionLabelFields', 'optionLabelJoiner', 'optionValueField', 'children',
         ] as const
 
         for (const key of conditionalKeys) {

@@ -135,6 +135,54 @@ it('lets the original flow save complete while creator names are unavailable and
   } finally {wrapper.unmount();load.mockReset()}
 })
 
+it('cancels only the opened record and retries its confirmed readback without saving again', async () => {
+  const catalog = catalogFixture(), design = buildFlowDesignScenario()
+  catalog.http.records['WFM_FLOW_MODLE']!.push({rowid:'FM-2', TITLE:'Peer title', MEMO:'', sysid:'APP'})
+  const view = catalog.ds.getView('WFM_FLOW_MODLE')!
+  const load = vi.mocked(loadLowcodeRuntimeScenario)
+  load.mockImplementation(async args => args.scenarioId === catalogId ? catalog.ds : design.ds)
+  const router = createRouter({history: createMemoryHistory(), routes:[{path,component:FlowModelList,
+    meta:{nodeId:catalogId,blueprintScenarioId:catalogId,systemPageIdentityState:'resolved'}}]})
+  await router.push(path)
+  const page = new SystemPageIdentityPool().get(router.currentRoute.value,{scope:'application',projectId:'APP',
+    nodeId:catalogId,pageId:catalogId,path,title:'流程模型',explicitQuery:{},component:FlowModelList})
+  const wrapper = mount(withTestPageService(page.view,router),{attachTo:document.body,
+    global:{plugins:[router,ElementPlus,Spark.createPlugin()]}})
+  const body = new DOMWrapper(document.body)
+  const button = (label: string) => body.findAll('button').find(item => item.text().trim() === label)
+  try {
+    await vi.waitFor(() => expect(button('编辑')).toBeDefined())
+    view.updateEditingValue('FM-2','TITLE','Peer draft')
+    await button('编辑')!.trigger('click')
+    const cancel = () => body.findAll('.el-dialog button').find(item => item.text().trim() === '取消')
+    await vi.waitFor(() => expect(cancel()).toBeDefined())
+    const key = view.getPkKey(view.currentRow!)!
+    expect(key).toBe('FM-1')
+    view.updateEditingValue(key,'TITLE','Draft to cancel')
+    await cancel()!.trigger('click')
+    await vi.waitFor(() => expect(view.hasEditingChanges(key), body.text()).toBe(false))
+    expect(view.getEditingRow('FM-2')?.['TITLE']).toBe('Peer draft')
+    expect(catalog.http.saves).toEqual([])
+
+    const original = catalog.http.records['WFM_FLOW_MODLE']![0]!
+    catalog.http.beforeDefinitionRead = async table => {
+      if (table === 'WFM_FLOW_MODLE' && catalog.http.saves.length) original['TITLE'] = 'Older title'
+    }
+    await button('编辑')!.trigger('click')
+    await vi.waitFor(() => expect(button('保存')).toBeDefined())
+    view.updateEditingValue(key,'TITLE','Submitted title')
+    await button('保存')!.trigger('click')
+    await vi.waitFor(() => expect(button('重读原流程模型')).toBeDefined())
+    expect(catalog.http.saves).toMatchObject([{changed:[{rowid:key,TITLE:'Submitted title'}]}])
+    delete catalog.http.beforeDefinitionRead
+    original['TITLE'] = 'Submitted title'
+    await button('重读原流程模型')!.trigger('click')
+    await vi.waitFor(() => expect(button('重读原流程模型')).toBeUndefined())
+    expect(catalog.http.saves).toHaveLength(1)
+    expect(view.getEditingRow('FM-2')?.['TITLE']).toBe('Peer draft')
+  } finally {wrapper.unmount(); load.mockReset()}
+})
+
 it('runs the approval design tool in the original directory and keeps each save locked until its directory readback completes', async () => {
   const catalog = catalogFixture(), design = buildFlowDesignScenario()
   const load = vi.mocked(loadLowcodeRuntimeScenario)

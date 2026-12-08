@@ -5,13 +5,13 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { SYSTEM_PAGE_NAVIGATION_ID_QUERY, type RuntimeNavigation, type RuntimeNavigationItem } from '@spark-appworks/spark-app'
 import { createDynamicRouter } from '../../../../packages/spark-app/src/router/dynamic'
 import { setDynamicRouter } from '../../../../packages/spark-app/src/navigation/nav-access'
+import blueprintScenario from '../../../../config/pages/application/project-blueprint/pagedata.json'
 
 import { ProjectNavigationGuard } from '@/services/project/navigation/project-navigation-guard'
 import { APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath } from '@/platform-adapters/application-access/application-scope'
-import { DataSet, type DataRow } from '@spark-appworks/spark-data'
+import { DataSet, type DataRow, type QueryParams } from '@spark-appworks/spark-data'
 import { loadLowcodeRuntimeScenario } from '@/platform-adapters/data-space/runtime'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY, LowcodeApiError } from '@/platform-adapters/api'
-import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import { PageRuntime, ProjectWorkspace, type ProjectBlueprintRecord } from '@spark-appworks/spark-project-model'
 import { createLowcodeProjectGateways } from '@/platform-adapters/project/project-gateways'
 import { createPageToolFilesIo } from '@/platform-adapters/page-delivery/file-transport'
@@ -76,45 +76,53 @@ afterEach(() => {
   lowcodeApi.session.clear()
 })
 
-type NavigationDataSetFixture = {dataSet: DataSet; filters: unknown[]}
+type NavigationDataSetFixture = {dataSet: DataSet; queries: QueryParams[]; queryViews: string[]}
+type NavigationFixtureOptions = {
+  rows?: DataRow[]; defaultRows?: DataRow[]; omitSavedView?: boolean
+  hiddenFields?: readonly string[]; beforeQuery?: () => Promise<void>
+}
 let lastNavigationDataSet: NavigationDataSetFixture | undefined
-function createNavigationDataSet(options: {rows?: DataRow[]; hiddenFields?: readonly string[]; beforeQuery?: () => Promise<void>} = {}): NavigationDataSetFixture {
+function createNavigationDataSet(options: NavigationFixtureOptions = {}): NavigationDataSetFixture {
   const scenarioId = LOWCODE_APPLICATION_CATALOG_FORM_KEY
-  const fields = ['rowid', 'SysId', 'prowid', 'FunOrderValue', 'name', 'FunName', 'conType', 'NavigationUrl', 'IsShowAtNav']
+  const fields = ['rowid', 'SysId', 'prowid', 'FunOrderValue', 'name', 'FunName', 'conType', 'conid', 'NavigationUrl', 'IsShowAtNav']
+  const saved = blueprintScenario.tables.Base_NavigationInfo.views.savedProjectNodes
   const dataSet = DataSet.fromJson({scenarioId, tables: {Base_NavigationInfo: {
     modelBinding: {modelId: `${scenarioId}p000`, modelName: 'Base_NavigationInfo'},
     columns: fields.map(name => ({name, type: name === 'FunOrderValue' || name === 'IsShowAtNav' ? 'number' : 'string', isPrimaryKey: name === 'rowid'})),
-    views: {default: {autoLoad: false}},
+    views: {default: {autoLoad: false}, ...(options.omitSavedView ? {} : {savedProjectNodes: saved})},
   }}})
-  const filters: unknown[] = []
-  const view = dataSet.getView('Base_NavigationInfo', 'default')!
-  view.bindQueryExecutor({executeQuery: async (_target, params) => {
-    filters.push(params.filter)
-    await options.beforeQuery?.()
-    const findProject = (filter: unknown): string | undefined => {
-      if (filter === null || typeof filter !== 'object') return undefined
-      const item = filter as Record<string, unknown>
-      if (item['field'] === 'SysId' && typeof item['value'] === 'string') return item['value']
-      if (Array.isArray(item['filters'])) return item['filters'].map(findProject).find(value => value !== undefined)
-      return undefined
-    }
-    const projectId = findProject(params.filter) ?? 'APP-B'
-    const selected = options.rows ?? [{rowid: `ROOT-${projectId}`, SysId: projectId, prowid: '000000', FunOrderValue: 0,
-      name: projectId, FunName: projectId, conType: 'Model', NavigationUrl: '', IsShowAtNav: 0},
-    {rowid: `PAGE-${projectId}`, SysId: projectId, prowid: `ROOT-${projectId}`, FunOrderValue: 1,
-      name: '已发布页面', FunName: '已发布页面', conType: 'Navitem', NavigationUrl: 'vue:dashboard', IsShowAtNav: 1}]
-    const rows = selected.filter(row => row['SysId'] === projectId)
-    return {rows, total: rows.length, countReported: true, resultPrimaryKey: 'rowid',
-      assertIdentity: actual => {if (actual.scenarioId !== scenarioId || actual.metaName !== 'Base_NavigationInfo') throw new Error('identity mismatch')},
-      rowKey: row => row['rowid'],
-      fieldAccess: (key, field) => !options.hiddenFields?.includes(field) && rows.some(row => row['rowid'] === key && Object.hasOwn(row, field))
-        ? {read: 'visible', write: 'denied', component: 'readonly', required: false, writeMode: 'readonly'}
-        : {read: 'invisible', write: 'denied', component: 'hidden', required: false, writeMode: 'readonly'},
-      readFieldAccess: (row, field) => !options.hiddenFields?.includes(field) && Object.hasOwn(row, field) ? 'visible' : 'invisible',
-      addActionState: () => 'hidden', editActionState: () => 'hidden', deleteActionState: () => 'hidden',
-      createChildActionState: () => 'hidden', viewActionState: () => 'hidden'}
-  }})
-  const fixture = {dataSet, filters}
+  const queries: QueryParams[] = []
+  const queryViews: string[] = []
+  for (const viewId of ['default', 'savedProjectNodes']) {
+    dataSet.getView('Base_NavigationInfo', viewId)?.bindQueryExecutor({executeQuery: async (_target, params) => {
+      queryViews.push(viewId)
+      queries.push(params)
+      await options.beforeQuery?.()
+      const findProject = (filter: QueryParams['filter']): unknown => {
+        if (filter && 'filters' in filter) return filter.filters.map(findProject).find(value => value !== undefined)
+        if (filter?.field !== 'SysId') return undefined
+        return typeof filter.value === 'string' ? filter.value : params.context?.['projectId']
+      }
+      const projectId = findProject(params.filter)
+      if (typeof projectId !== 'string') throw new Error('fixture received no project identity')
+      const selected = (viewId === 'default' ? options.defaultRows ?? options.rows : options.rows)
+        ?? [{rowid: `ROOT-${projectId}`, SysId: projectId, prowid: '000000', FunOrderValue: 0,
+          name: projectId, FunName: projectId, conType: 'Model', NavigationUrl: '', IsShowAtNav: 0},
+        {rowid: `PAGE-${projectId}`, SysId: projectId, prowid: `ROOT-${projectId}`, FunOrderValue: 1,
+          name: '已发布页面', FunName: '已发布页面', conType: 'Navitem', NavigationUrl: 'vue:dashboard', IsShowAtNav: 1}]
+      const rows = selected.filter(row => row['SysId'] === projectId)
+      return {rows, total: rows.length, countReported: true, resultPrimaryKey: 'rowid',
+        assertIdentity: actual => {if (actual.scenarioId !== scenarioId || actual.metaName !== 'Base_NavigationInfo') throw new Error('identity mismatch')},
+        rowKey: row => row['rowid'],
+        fieldAccess: (key, field) => !options.hiddenFields?.includes(field) && rows.some(row => row['rowid'] === key && Object.hasOwn(row, field))
+          ? {read: 'visible', write: 'denied', component: 'readonly', required: false, writeMode: 'readonly'}
+          : {read: 'invisible', write: 'denied', component: 'hidden', required: false, writeMode: 'readonly'},
+        readFieldAccess: (row, field) => !options.hiddenFields?.includes(field) && Object.hasOwn(row, field) ? 'visible' : 'invisible',
+        addActionState: () => 'hidden', editActionState: () => 'hidden', deleteActionState: () => 'hidden',
+        createChildActionState: () => 'hidden', viewActionState: () => 'hidden'}
+    }})
+  }
+  const fixture = {dataSet, queries, queryViews}
   lastNavigationDataSet = fixture
   return fixture
 }
@@ -308,6 +316,53 @@ describe('lowcode project navigation projection', () => {
     expect(SYSTEM_PAGE_NAVIGATION_ID_QUERY).toBe('__sparkNavigationId')
   })
 
+  it('fails before querying personal authorization when the saved blueprint view is absent', async () => {
+    saveExecutionScope('APP-A')
+    const fixture = createNavigationDataSet({omitSavedView: true})
+    vi.mocked(loadLowcodeRuntimeScenario).mockResolvedValue(fixture.dataSet)
+    const authorization = vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization')
+      .mockResolvedValue({items: [], contexts: []})
+    await expect(readLowcodeRuntimeNavigation()).rejects.toThrow('缺少 savedProjectNodes 视图')
+    expect(fixture.queryViews).toEqual([])
+    expect(authorization).not.toHaveBeenCalled()
+    expect(fixture.dataSet.destroyed).toBe(true)
+  })
+
+  it('uses only saved nodes for the menu, landing page and direct application route', async () => {
+    saveExecutionScope('APP-A')
+    const row = {SysId: 'APP-A', prowid: 'ROOT-APP-A', name: '订单', FunName: '订单', conType: 'Navitem', conid: 'SCENE', IsShowAtNav: 1}
+    const target = 'vue:/orders?item=A&item=B#details'
+    const saved = { ...row, rowid: 'ORDER', FunOrderValue: 1, NavigationUrl: target }
+    const draft = { ...row, rowid: 'DRAFT', FunOrderValue: 0, NavigationUrl: 'vue:/draft' }
+    const fixture = createNavigationDataSet({rows: [saved], defaultRows: [draft, saved]})
+    vi.mocked(loadLowcodeRuntimeScenario).mockResolvedValue(fixture.dataSet)
+    const authorization = vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({items: [
+      {id: 'DRAFT', target: draft.NavigationUrl, targetKind: 'vue', formKey: 'SCENE', children: []},
+      {id: 'ORDER', target, targetKind: 'vue', formKey: 'SCENE', children: []},
+    ], contexts: []})
+    const navigation = await readLowcodeRuntimeNavigation()
+    expect(fixture.queryViews).toEqual(['savedProjectNodes'])
+    expect(authorization).toHaveBeenCalledExactlyOnceWith('APP-A', 'ROOT-APP-A')
+    expect(navigation.items.some(item => item.id === 'DRAFT')).toBe(false)
+    const home = `/orders?item=A&item=B&${SYSTEM_PAGE_NAVIGATION_ID_QUERY}=ORDER#details`
+    expect(navigation.homePath).toBe(home)
+    expect(Array.from(readLowcodeBusinessHomeCandidates(navigation))).toEqual([{nodeId: 'ORDER', path: home}])
+
+    const router = createRouter({history: createMemoryHistory(), routes: []})
+    const page = defineComponent({setup: () => () => h('main', 'orders')})
+    const dynamic = createDynamicRouter({router, pageComponent: page, applicationPathPrefix: '/apps/:projectId',
+      loadNavigation: async () => navigation, componentMap: {'/orders': page, '/draft': page}})
+    await dynamic.registerRoutes()
+    expect(router.resolve('/apps/APP-A/draft').matched).toHaveLength(0)
+    await router.push(`/apps/APP-A${home}`)
+    expect(dynamic.getSystemPageInstance(router.currentRoute.value)).toBeDefined()
+    expect(router.currentRoute.value.meta['nodeId']).toBe('ORDER')
+    expect(router.currentRoute.value.query['item']).toEqual(['A', 'B'])
+    expect(router.currentRoute.value.hash).toBe('#details')
+    await router.push(`/apps/APP-A/orders?item=C&${SYSTEM_PAGE_NAVIGATION_ID_QUERY}=ORDER#details`)
+    expect(dynamic.getSystemPageInstance(router.currentRoute.value)).toBeUndefined()
+  })
+
   it.each([0, 1])('opens application design for a confirmed empty root even when its menu flag is %s', async menuFlag => {
     saveExecutionScope('APP-A')
     const root = {rowid: 'ROOT-APP-A', SysId: 'APP-A', prowid: '000000', FunOrderValue: 0,
@@ -437,8 +492,10 @@ describe('lowcode project navigation projection', () => {
     const navigation = await readLowcodeRuntimeNavigation('APP-B')
 
     expect(loadLowcodeRuntimeScenario).toHaveBeenCalledWith({projectId: 'APP-A', scenarioId: LOWCODE_APPLICATION_CATALOG_FORM_KEY})
-    expect(lastNavigationDataSet?.filters[0]).toMatchObject({field: 'SysId', operator: 'eq', value: 'APP-B'})
-    expect(JSON.stringify(lastNavigationDataSet?.filters[0])).toContain('APP-B')
+    expect(lastNavigationDataSet?.queries[0]).toMatchObject({
+      filter: {field: 'SysId', operator: 'eq', value: {Type: 'GetInputParam', ParamName: 'projectId'}},
+      context: {projectId: 'APP-B'},
+    })
     expect(lowcodeApi.readRequestScope().headers['X-AppId']).toBe('APP-A')
     expect(records).not.toHaveBeenCalled()
     expect(resolveRoot).toHaveBeenCalledWith('APP-B', expect.any(Function))
@@ -482,21 +539,19 @@ describe('lowcode project navigation projection', () => {
     vi.mocked(loadLowcodeRuntimeScenario).mockResolvedValue(fixture.dataSet)
     const authorization = vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockRejectedValue(new Error('authorization read failed'))
     const runtimeDispose = vi.spyOn(PageRuntime.prototype, 'dispose')
-    const ownerDispose = vi.spyOn(BlueprintWorkspaceDataView.prototype, 'dispose')
 
     const navigation = readLowcodeRuntimeNavigation()
     await queryStarted
     await Promise.resolve()
     expect(authorization).not.toHaveBeenCalled()
     expect(runtimeDispose).not.toHaveBeenCalled()
-    expect(ownerDispose).not.toHaveBeenCalled()
+    expect(fixture.dataSet.destroyed).toBe(false)
     saveExecutionScope('APP-B')
     queryGate.resolve()
 
     await expect(navigation).rejects.toThrow('SPARK_EXECUTION_SCOPE_STALE')
     expect(authorization).not.toHaveBeenCalled()
     expect(runtimeDispose).toHaveBeenCalledOnce()
-    expect(ownerDispose).toHaveBeenCalledOnce()
     expect(fixture.dataSet.destroyed).toBe(true)
   })
 
@@ -1168,11 +1223,25 @@ describe('lowcode project navigation projection', () => {
     const projection = assembleLowcodeRuntimeNavigation({
       applicationName: '测试应用', projectId: 'PROJECT-1', navigationRootId: 'ROOT-1',
       records: [record({ nodeId: 'native', name: 'Orders', title: '订单', target, scenarioId: 'BOUND-SCENARIO' })],
-      authorization: { items: [{ id: 'native', target, targetKind: 'vue', formKey: null, children: [] }], contexts: [] },
+      authorization: { items: [{ id: 'native', target, targetKind: 'vue', formKey: 'BOUND-SCENARIO', children: [] }], contexts: [] },
     })
     expect(projection.items[0]?.path).toBe('/orders?scenarioId=SCENE-1&item=A&item=B&bare&empty=#details')
     expect(projection.items[0]?.blueprintScenarioId).toBe('BOUND-SCENARIO')
     expect(projection.homePath).toBe(`/orders?scenarioId=SCENE-1&item=A&item=B&bare&empty=&${SYSTEM_PAGE_NAVIGATION_ID_QUERY}=native#details`)
+  })
+
+  it.each([
+    ['vue:/orders?mode=view#order', 'vue:/orders?mode=edit#order', 'SCENE'],
+    ['vue:/orders?mode=view#order', 'vue:/orders?mode=view#other', 'SCENE'],
+    ['vue:/orders', 'vue:/orders', 'OLD-SCENE'],
+    ['vue:/app-list', 'vue:/app-list', 'SCENE'],
+    ['/app-list', '/app-list', 'SCENE'],
+  ])('excludes %s from the menu and homepage for grant %s / %s', (target, grantedTarget, formKey) => {
+    const navigation = assembleLowcodeRuntimeNavigation({applicationName: '项目', projectId: 'PROJECT-1', navigationRootId: 'ROOT',
+      records: [record({nodeId: 'DENIED', name: '原节点', title: '原节点', target, scenarioId: 'SCENE'})],
+      authorization: {items: [{id: 'DENIED', target: grantedTarget, targetKind: 'vue', formKey, children: []}], contexts: []}})
+    expect(navigation.items.some(item => item.id === 'DENIED')).toBe(false)
+    expect(Array.from(readLowcodeBusinessHomeCandidates(navigation))).toEqual([])
   })
 })
 

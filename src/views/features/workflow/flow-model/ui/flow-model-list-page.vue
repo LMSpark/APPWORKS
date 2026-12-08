@@ -9,7 +9,8 @@
     <template v-if="ready" #header-actions>
       <RendererButton label="新建" button-type="primary" icon="Plus" :disabled="directoryLocked || !manager?.canAdd()" @click="beginAdd" />
       <RendererButton label="刷新" :disabled="directoryLocked" @click="refreshList" />
-      <RendererButton v-if="!editing && hasUnconfirmedSave()" label="核验原保存结果" :disabled="busy" @click="verifyOriginalSave" />
+      <RendererButton v-if="!editing && (awaitingReadback || hasUnconfirmedSave())"
+        :label="awaitingReadback ? '重读原流程模型' : '核验原保存结果'" :disabled="busy" @click="verifyOriginalSave" />
     </template>
     <DisplayAlert v-if="createUserWarning" alert-type="warning" :closable="false" :show-icon="true" :title="createUserWarning" />
     <RendererTable v-if="ready" :data-view-key="viewKey" :children="columns" :filter="filter" :actions="actions"
@@ -63,6 +64,7 @@ type DesignOpening = Readonly<{
   refreshDirectory: () => Promise<void>
 }>
 const design = shallowRef<DesignOpening>(), designDirty = ref(false), designReadback = ref(false)
+const awaitingReadback = ref(false)
 const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId, modelName, componentType: 'flow-model-list-page', title: '流程模型列表',
   tool: pageId => {
@@ -73,7 +75,7 @@ const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePa
     tool.markLoaded()
     return tool
   },
-  preserveRuntime: () => designDirty.value || designReadback.value,
+  preserveRuntime: () => designDirty.value || designReadback.value || awaitingReadback.value,
   optionViews: [buildDataViewKey('Base_AppSystemList', 'default', FLOW_DESIGN_SCENARIO_ID)],
   peerScenarioIds: [FLOW_DESIGN_SCENARIO_ID],
 })
@@ -82,7 +84,7 @@ const userKey = buildDataViewKey('Base_UserInfo', 'default', scenarioId)
 const manager = shallowRef<WorkflowFlowModelManager>()
 const busy = ref(false), listError = ref(''), createUserWarning = ref('')
 const editing = ref<'add' | 'edit' | null>(null)
-const directoryLocked = computed(() => busy.value || !!editing.value || !!design.value || hasUnconfirmedSave())
+const directoryLocked = computed(() => busy.value || !!editing.value || !!design.value || awaitingReadback.value || hasUnconfirmedSave())
 let generation = 0
 let stopObservingCreators: (() => void) | undefined
 
@@ -121,6 +123,7 @@ async function bindManager(): Promise<void> {
   stopObservingCreators?.()
   stopObservingCreators = undefined
   manager.value = undefined
+  awaitingReadback.value = false
   createUserWarning.value = ''
   if (!ready.value) {
     closeDesign(false)
@@ -190,71 +193,49 @@ function beginEdit(row: DataRow): void {
   } catch (cause) { listError.value = String(cause) }
 }
 function cancelEdit(): void {
-  const view = listView()
-  if (busy.value || view.hasUnconfirmedSave) {listError.value = '保存结果尚待核实，请先核实原次保存结果'; return}
-  view.discardPendingChanges()
-  view.setCurrentRow(null)
-  editing.value = null
-}
-function hasUnconfirmedSave(): boolean {return session.runtime?.resolveView(viewKey.value)?.hasUnconfirmedSave === true}
-async function verifyOriginalSave(): Promise<void> {
-  const owner = manager.value, runtime = session.runtime
-  if (!owner || !runtime || busy.value) return
-  const view = runtime.resolveView(viewKey.value)
-  const dataSet = view?.dataSet
-  const batchId = dataSet?.saveJournal.batchId
-  if (!view?.hasUnconfirmedSave || !dataSet || !batchId) {
-    listError.value = '缺少当前目录的原保存批次'
-    return
-  }
-
-  const isCurrent = () => session.isCurrent(runtime) && manager.value === owner
-    && runtime.resolveView(viewKey.value) === view
-  busy.value = true
-  try {
-    const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: [view],
-      discardNotApplied: editing.value === null})
-    if (!isCurrent()) return
-    if (result.settlement !== 'confirmed') {
-      const detail = result.verificationError ?? result.cleanupError
-      const status = result.settlement === 'not-applied' ? '原保存结果已确认未生效' : '原保存结果仍待核验'
-      listError.value = detail ? `${status}：${detail.message}` : status
-      return
-    }
-    editing.value = null
-    const readback = result.readbacks[0]
-    listError.value = readback?.success ? '' : '原保存已确认，列表回读失败：' + (readback?.message ?? '缺少原目录回读结果')
-  } catch (cause) {
-    if (isCurrent()) listError.value = '核验原保存结果失败：' + String(cause)
-  } finally {busy.value = false}
-}
-
-async function saveEdit(): Promise<void> {
   const owner = manager.value
   if (!owner || busy.value) return
-  if (hasUnconfirmedSave()) return verifyOriginalSave()
+  try {
+    owner.cancelCurrent()
+    editing.value = null
+    listError.value = ''
+  } catch (cause) {listError.value = String(cause)}
+}
+function hasUnconfirmedSave(): boolean {return session.runtime?.resolveView(viewKey.value)?.hasUnconfirmedSave === true}
+type DirectorySubmission = (owner: WorkflowFlowModelManager) => ReturnType<WorkflowFlowModelManager['saveCurrent']>
+
+async function finishDirectoryOperation(submit: DirectorySubmission): Promise<void> {
+  const owner = manager.value
+  if (!owner || busy.value) return
   busy.value = true
   try {
-    const result = await owner.saveCurrent()
+    const result = await submit(owner)
     if (manager.value !== owner) return
     editing.value = null
-    listError.value = result.readbackError ? '流程模型已保存，列表回读失败：' + result.readbackError.message : ''
-  } catch (cause) { if (manager.value === owner) listError.value = String(cause) }
-  finally { busy.value = false }
+    const {readbackError, listRefreshError} = result
+    listError.value = readbackError ? '原保存已确认，记录回读失败：' + readbackError.message
+      : listRefreshError ? '记录已确认，目录刷新失败：' + listRefreshError.message : ''
+  } catch (cause) {
+    if (manager.value === owner) listError.value = String(cause)
+  } finally {
+    if (manager.value === owner) awaitingReadback.value = owner.awaitingReadback
+    busy.value = false
+  }
+}
+
+function verifyOriginalSave(): Promise<void> {
+  return finishDirectoryOperation(owner => owner.verifyOriginalSave())
+}
+
+function saveEdit(): Promise<void> {
+  return hasUnconfirmedSave() ? verifyOriginalSave() : finishDirectoryOperation(owner => owner.saveCurrent())
 }
 async function removeRow(row: DataRow): Promise<void> {
   const owner = manager.value
   if (!owner || directoryLocked.value) return
   const ok = await pageService.showConfirm('确认删除该流程模型？', '删除流程模型')
   if (!ok || manager.value !== owner || directoryLocked.value) return
-  busy.value = true
-  try {
-    const result = await owner.removeRow(row)
-    if (manager.value === owner) {
-      listError.value = result.readbackError ? '流程模型已删除，列表回读失败：' + result.readbackError.message : ''
-    }
-  } catch (cause) { if (manager.value === owner) listError.value = String(cause) }
-  finally { busy.value = false }
+  await finishDirectoryOperation(current => current.removeRow(row))
 }
 function openDesign(row: DataRow): void {
   if (directoryLocked.value) return

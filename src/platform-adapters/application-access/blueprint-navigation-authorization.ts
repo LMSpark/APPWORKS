@@ -41,6 +41,20 @@ export function isBlueprintNodeInMaintenance(record: ProjectBlueprintRecord): bo
   return record.capability.deliveryStatus?.toLowerCase() === 'maintenance'
 }
 
+/** 运行入口要求节点在菜单中发布且不在维护；菜单装配把维护态展示为禁用，不使用本判定。 */
+export function isBlueprintEntryPublished(record: ProjectBlueprintRecord): boolean {
+  return record.navigation?.publishInMenu === true && !isBlueprintNodeInMaintenance(record)
+}
+
+/** 运行入口可用时返回本次授权菜单中该节点的授权项：节点已发布、不在维护且授权菜单含此节点。 */
+export function findAvailableBlueprintEntryGrant(
+  record: ProjectBlueprintRecord | undefined,
+  items: readonly LowcodeNavigationAuthorizationItem[],
+  nodeId: string,
+): LowcodeNavigationAuthorizationItem | undefined {
+  return record && isBlueprintEntryPublished(record) ? findBlueprintNavigationGrant(items, nodeId) : undefined
+}
+
 /** 工作 Plan 必须绑定当前应用正式蓝图与同一次授权菜单中的原生节点。 */
 export async function verifyLowcodeNativeApplicationPlan(command: Readonly<{
   projectId: string
@@ -62,8 +76,8 @@ export async function verifyLowcodeNativeApplicationPlan(command: Readonly<{
   const {projectId, nodeId, assertCurrent} = command
   const leaf = await command.readBlueprintNode({projectId, nodeId, assertCurrent})
   assertCurrent()
-  if (leaf?.projectId !== projectId || leaf.nodeId !== nodeId || isBlueprintNodeInMaintenance(leaf) || leaf.dataSpace?.scenarioId !== command.scenarioId
-    || leaf.navigation?.publishInMenu !== true || leaf.navigation.target !== target) {
+  if (leaf?.projectId !== projectId || leaf.nodeId !== nodeId || !isBlueprintEntryPublished(leaf) || leaf.dataSpace?.scenarioId !== command.scenarioId
+    || leaf.navigation?.target !== target) {
     throw new Error('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED: 原生入口与正式应用蓝图不一致')
   }
   const authorization = await readNavigationAuthorizationDataView({

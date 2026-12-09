@@ -5339,8 +5339,8 @@
     "src/platform-adapters/application-access/blueprint-navigation-authorization.ts": {
       "sourceFile": "src/platform-adapters/application-access/blueprint-navigation-authorization.ts",
       "shardFile": "files/src/platform-adapters/application-access/blueprint-navigation-authorization.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:35:52.061Z",
-      "declarationFingerprint": "734943ed9464904b1955fd5d0a71a87452bbcfb3bd782404154d4fbf429162bb"
+      "sourceModifiedAt": "2026-12-09T04:58:40.627Z",
+      "declarationFingerprint": "fbae84ae112bd7ee80cc2e70a47efc9a85511f1a076b41f3fef9d9d322676bd9"
     },
     "src/platform-adapters/application-access/lowcode-application-catalog.ts": {
       "sourceFile": "src/platform-adapters/application-access/lowcode-application-catalog.ts",
@@ -5357,7 +5357,7 @@
     "src/platform-adapters/application-access/lowcode-navigation.ts": {
       "sourceFile": "src/platform-adapters/application-access/lowcode-navigation.ts",
       "shardFile": "files/src/platform-adapters/application-access/lowcode-navigation.ts.json",
-      "sourceModifiedAt": "2026-12-09T04:06:35.507Z",
+      "sourceModifiedAt": "2026-12-09T04:58:40.640Z",
       "declarationFingerprint": "db5be29b9c43b3ae7a6b5b70e613acfae3ae1d67496075b4382db4d8d047a43b"
     },
     "src/platform-adapters/application-access/system-navigation.ts": {

@@ -143,3 +143,13 @@
 - 跳过 31 个簇：事件处理函数或依赖组件局部状态、签名类型不一致、各自是导出 API、只有跨包成员、受分层约束，或位于 `script.js`。被 Node 侧 vite 插件导入的模块保持零依赖。
 - 结果：逐字相同簇从 80 个降到 36 个，其中多余副本从 157 处降到 50 处；生产代码中的本地 `isRecord` 类守卫从 27 份降到 10 份，剩下的允许数组或返回类型不同。
 - 验证：`pnpm run verify` 0（随测试行号变化重新生成 `appworks-consumer-ledger.json`）；json-document 25、data 1707、app 84、component 239、ai 310 项包测试通过；宿主定向 123 个文件、3662 项通过；`verify:class-model` 52 项通过。全量 849 个文件中 848 个通过，`api-pages.providers-and-receipts` 在挂载阶段 `waitFor` 超时（该轮总耗时 992 s，高于平常约 825 s）；单独重跑该文件 18 项全部通过。
+- 交付：提交 `e640f13ff`，三个远端回读一致。
+
+### RC-06 导航入口可用性判定单点化（2026-12-09）
+- `blueprint-navigation-authorization.ts` 新增两个判定：
+  - `isBlueprintEntryPublished(record)`：已在菜单发布且不在维护中。
+  - `findAvailableBlueprintEntryGrant(record, items, nodeId)`：在此基础上，再要求本次授权菜单含有该节点。
+- 配置页入口回执与打开期间复核，原先各写一遍“已发布 ∧ 有授权 ∧ 非维护”，现在都改用后者；复核仍按调用中的 `nodeId` 查授权，判定顺序和原因码不变。原生 Plan 核验改用前者。
+- 菜单装配把维护态节点显示为禁用、不剔除，语义不同，保持不变。
+- 验证：typecheck、目标 ESLint 和 `pnpm run verify` 均为 0；导航与授权 9 个文件 375 项、回执与 Plan 8 个文件 357 项通过；`verify:class-model` 52 项通过。
+- 全量 849 个文件中 848 个通过。`api-pages.providers-and-receipts` 连续两轮全量在挂载阶段 `waitFor` 超时（RC-05 与本令），两轮总耗时 962–992 s，高于此前约 825 s，期间本机另有一个外部交易程序持续占用 CPU。该目录 4 个文件单独连跑 3 次均为 120 项全部通过，判定为受负载影响，与改动无关。

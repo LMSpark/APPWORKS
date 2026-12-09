@@ -25,7 +25,7 @@ import { capturePublicationManifestFile, readLowcodePageFiles } from '../page-de
 import { readNavigationAuthorizationDataView } from '../resources/shared/navigation-authorization-resource'
 import type { LowcodeNavigationAuthorizationEvidence, LowcodeNavigationAuthorizationItem, LowcodeNavigationTargetKind } from '../resources/shared/navigation-authorization-wire'
 import { applicationDesignItems, lowcodeEnterpriseNavigation, withApplicationDesign } from './system-navigation'
-import { findBlueprintNavigationGrant, isBlueprintNodeInMaintenance, matchesConfigPageGrant, matchesVuePageGrant } from './blueprint-navigation-authorization'
+import { findAvailableBlueprintEntryGrant, isBlueprintNodeInMaintenance, matchesConfigPageGrant, matchesVuePageGrant } from './blueprint-navigation-authorization'
 
 type LowcodePageNavigationReceiptCommand = Readonly<{
   projectId: string
@@ -113,11 +113,11 @@ export async function resolveLowcodePageNavigationReceipt(
   }
   const authorization = await readAuthorization()
   assertCurrent()
-  const authorizedNode = findBlueprintNavigationGrant(authorization.items, record.nodeId)
-  if (!record.navigation?.publishInMenu || !authorizedNode || isBlueprintNodeInMaintenance(record)) {
+  const authorizedNode = findAvailableBlueprintEntryGrant(record, authorization.items, record.nodeId)
+  if (!authorizedNode) {
     return receipt('BLUEPRINT_ONLY', {assertCurrent, unavailableForLanding:true, reason: '当前蓝图节点没有可用的正式授权入口'})
   }
-  const target = record.navigation.target
+  const target = record.navigation?.target
   if (record.projectId !== command.projectId || target === undefined || !target.startsWith('cfg:')
     || ProjectModel.parseConfigToolPageId(target) !== command.pageId || authorizedNode.target !== target) {
     return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '授权菜单工具身份与页面调用不一致'})
@@ -230,12 +230,12 @@ export async function resolveLowcodePageNavigationReceipt(
     assertCurrent()
     const [currentRecord, currentAuthorization] = await Promise.all([readRecord(), readAuthorization()])
     assertCurrent()
-    const currentGrant = findBlueprintNavigationGrant(currentAuthorization.items, command.nodeId)
-    if (!currentRecord?.navigation?.publishInMenu || !currentGrant || isBlueprintNodeInMaintenance(currentRecord)) {
+    const currentGrant = findAvailableBlueprintEntryGrant(currentRecord, currentAuthorization.items, command.nodeId)
+    if (!currentRecord || !currentGrant) {
       return receipt('BLUEPRINT_ONLY', {assertCurrent, unavailableForLanding: true, reason: '打开页面期间，原页面入口已撤下或失去授权'})
     }
     if (currentRecord.projectId !== command.projectId || currentRecord.nodeId !== command.nodeId
-      || currentRecord.navigation.target !== target || currentRecord.dataSpace?.scenarioId !== blueprintScenarioId
+      || currentRecord.navigation?.target !== target || currentRecord.dataSpace?.scenarioId !== blueprintScenarioId
       || rawPublicationPointer(currentRecord) !== raw || !matchesConfigPageGrant(currentGrant, target, blueprintScenarioId)) {
       return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '打开页面期间，原节点指针、场景声明或个人授权已改变'})
     }

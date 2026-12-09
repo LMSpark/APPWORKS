@@ -54,7 +54,7 @@ import { SparkPageRenderer, Spark, buildPageService } from '@spark-appworks/spar
 import { loadLowcodeRuntimeScenario } from './platform-adapters/data-space/runtime'
 import { preparePublishedContentAuthoringCall } from './views/features/application/smart-bid/authoring/ui/entry/content-authoring-target'
 import {preparePublishedSmartBidPageCall} from './views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call'
-import { addLogTransport, isRecord } from '@spark-appworks/spark-utils'
+import { isRecord } from '@spark-appworks/spark-utils'
 
 import { hasLowcodeSession, lowcodeApi } from './platform-adapters/lowcode-http'
 // 模块加载即登记正式目录读取器；应用选择发生在路由守卫，不能等到导航守卫首次被调用。
@@ -237,10 +237,8 @@ async function startApp() {
 
     // ━━ 1.5 全链路 Logger 贯穿（APP 层唯一注册点） ━━━━━━━━━━━━━━━━━━━━━━━
     //
-    // 三条日志链路统一汇入同一组 transport：
-    //   A) spark-utils  Logger()  → addLogTransport()   — FileLoader / bindRules / PageRenderer
-    //   B) spark-app    AppLogger → addGlobalTransport() — error handler / warnHandler / startupLogger
-    //   C) PAGE_RUNTIME_SERVICES.logger → 实际是 Logger('PageRenderer')，走链路 A
+    // spark-utils Logger()、spark-app AppLogger 与 PAGE_RUNTIME_SERVICES.logger
+    // 共用 spark-utils 唯一的全局传输器列表；远程传输器只注册一次。
     //
     // 远程日志仍然通过统一 logger 配置上报；旧本地 collector 已下线。
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -252,7 +250,7 @@ async function startApp() {
       if (auditEndpoint === '') {
         throw new Error('VITE_AUDIT_REMOTE_LOGS=true 时必须显式配置 VITE_AUDIT_LOG_ENDPOINT')
       }
-      const remoteTransport = configureRemoteLogger({
+      configureRemoteLogger({
         endpoint: auditEndpoint,
         minLevel: 'debug',
         batchSize: 50,
@@ -260,9 +258,6 @@ async function startApp() {
         getPageId: () => _currentPageId,
         sessionId: _sessionId,
       })
-      // 远程日志同样双注册，确保全链路上报
-      addLogTransport(remoteTransport)
-      // remoteTransport 已通过 configureRemoteLogger 注册到 spark-app _globalTransports
 
       startupLogger.info('📡 远程日志已启用（全链路）', {
         endpoint: auditEndpoint,

@@ -107,3 +107,10 @@
 - 4 个日志器死导出（`appLogger`、`clearGlobalTransports`、`getGlobalTransportCount`、`clearLogTransports`）移入 RC-02。
 - 复扫结果：除上述 4 个外，完全无人使用的导出为 0。
 - 验证：`pnpm run verify` 0；spark-ai 310、spark-component 239、spark-utils 48 项包测试通过（代理改动阶段另覆盖 spark-data 1696、spark-project-model 342、spark-app 83、spark-json-document 25 项）；宿主定向测试 11 个文件、208 项通过；`generate:class-model-surface` 后 `verify:class-model` 52 项通过，已还原 3 个只含顺序或时间戳变化的 shard。
+- 交付：提交 `b225bb406`，三个远端回读一致。全量 848 个文件、14,578 项通过。
+
+### RC-02 日志器合成一条链（2026-12-09）
+- spark-utils 拥有唯一的全局传输器列表和诊断工具（`captureLogCaller`、`withLogCaller`、`normalizeLogMeta`、`readLogStack`、`dispatchLogTransports`，经 `/internal` 子路径供兄弟包使用）。spark-app `AppLogger` 复用这些工具，删除第二份 `_globalTransports` 及 10 个复制的诊断函数。`configureRemoteLogger` 注册到唯一列表，`main.ts` 不再双注册。删除无人使用的 `appLogger`、`addGlobalTransport`、`clearGlobalTransports`、`getGlobalTransportCount`、`clearLogTransports`。
+- 行为变化：spark-utils `Logger` 的传输器同步抛错或异步拒绝，现在与 AppLogger 一致，写 `console.error`；此前同步错误被静默吞掉，异步拒绝不处理。
+- 新增测试：一个全局传输器同时收到 AppLogger 与 spark-utils Logger 的输出，各一次。改前 AppLogger 不发往 spark-utils 列表，该测试会失败。
+- 验证：`pnpm run verify` 0（随测试行号变化重新生成 `appworks-consumer-ledger.json`）；spark-app 84、spark-utils 48 项通过；`verify:class-model` 52 项通过。全量 848 个文件中 846 个通过，2 个 data-space 设计集成用例超时（预算 10 s 和 15 s）；单独重跑 2 个文件、83 项全部通过，与本令改动无关。

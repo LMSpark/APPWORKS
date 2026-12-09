@@ -18,7 +18,7 @@ import {
   createBatchHttpTransport,
 } from '../../logger/index'
 import type { AppLogTransport } from '../../logger/index'
-import { isRecord } from '@spark-appworks/spark-utils'
+import { Logger, addLogTransport, isRecord, removeLogTransport } from '@spark-appworks/spark-utils'
 
 /** 安全取 mock.calls 第 N 次调用 */
 function callArgs(spy: ReturnType<typeof vi.spyOn>, n = 0): unknown[] {
@@ -233,6 +233,21 @@ describe('AppLogger', () => {
 
       expect(() => logger.info('test')).not.toThrow()
       expect(infoSpy).toHaveBeenCalledTimes(1)
+    })
+
+    it('全局传输器只注册一次即同时接收 AppLogger 与 spark-utils Logger 的输出', () => {
+      const transport: AppLogTransport = { send: vi.fn() }
+      addLogTransport(transport)
+      try {
+        createAppLogger({ level: 'info' }).info('from app')
+        Logger('Utils').info('from utils')
+      } finally {
+        removeLogTransport(transport)
+      }
+
+      expect(transport.send).toHaveBeenCalledTimes(2)
+      expect(transport.send).toHaveBeenCalledWith('info', 'from app', {})
+      expect(transport.send).toHaveBeenCalledWith('info', '[Utils] from utils', undefined)
     })
   })
 

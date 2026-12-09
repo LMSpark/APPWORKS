@@ -797,14 +797,14 @@
     "packages/spark-app/src/index.ts": {
       "sourceFile": "packages/spark-app/src/index.ts",
       "shardFile": "files/packages/spark-app/src/index.ts.json",
-      "sourceModifiedAt": "2026-12-08T22:07:35.907Z",
-      "declarationFingerprint": "c0d1275931bf84d19c08aa44d050e4ae670de64fb44c56d62909173322f2184e"
+      "sourceModifiedAt": "2026-12-09T00:45:06.927Z",
+      "declarationFingerprint": "9f981aa52fcc02ca33dbfa385c6e5c9491fb304cf3e83311007bd3b1640b6c95"
     },
     "packages/spark-app/src/logger/index.ts": {
       "sourceFile": "packages/spark-app/src/logger/index.ts",
       "shardFile": "files/packages/spark-app/src/logger/index.ts.json",
-      "sourceModifiedAt": "2026-11-20T20:59:31.530Z",
-      "declarationFingerprint": "c698cea3a00e815211198959934f5461c34722c2b8ee26cc3468b710af3de5a3"
+      "sourceModifiedAt": "2026-12-09T00:45:07.004Z",
+      "declarationFingerprint": "754f1c7e7f1b95047ce3533f54c3cba47999ade6798d25176c46c33afefa7742"
     },
     "packages/spark-app/src/namespace.ts": {
       "sourceFile": "packages/spark-app/src/namespace.ts",
@@ -4883,8 +4883,8 @@
     "packages/spark-utils/src/index.ts": {
       "sourceFile": "packages/spark-utils/src/index.ts",
       "shardFile": "files/packages/spark-utils/src/index.ts.json",
-      "sourceModifiedAt": "2026-12-08T22:11:25.201Z",
-      "declarationFingerprint": "9f690014325e24766949b5b434f7ecbacec928ea281cca450b2029405a3047f5"
+      "sourceModifiedAt": "2026-12-09T00:45:06.924Z",
+      "declarationFingerprint": "78613044817d9d9eaefa3e97a3971c73bbce1c4857e9ea7014474b4d33abd864"
     },
     "packages/spark-utils/src/internal/guards.ts": {
       "sourceFile": "packages/spark-utils/src/internal/guards.ts",
@@ -4895,14 +4895,14 @@
     "packages/spark-utils/src/internal/index.ts": {
       "sourceFile": "packages/spark-utils/src/internal/index.ts",
       "shardFile": "files/packages/spark-utils/src/internal/index.ts.json",
-      "sourceModifiedAt": "2026-12-08T22:55:25.454Z",
-      "declarationFingerprint": "163eb1d4bd1c860efcb047fe0dfcfc5b02ac77fdff89b2294ad83983096528f1"
+      "sourceModifiedAt": "2026-12-09T00:45:06.925Z",
+      "declarationFingerprint": "41c38f9eb11390351aa8b6e927ba7d3b3b08dfa7b658f77833ac4ab007ac2b72"
     },
     "packages/spark-utils/src/logger.ts": {
       "sourceFile": "packages/spark-utils/src/logger.ts",
       "shardFile": "files/packages/spark-utils/src/logger.ts.json",
-      "sourceModifiedAt": "2026-11-20T20:59:32.489Z",
-      "declarationFingerprint": "5071c2947fe27b94cfe97b64400fbd4b0e1ef3323fba979df83b6b25e798ce85"
+      "sourceModifiedAt": "2026-12-09T00:45:19.879Z",
+      "declarationFingerprint": "680ab298258f3a5864f7769f43f850584e2deb0368faefebe5f6c2c236a222f8"
     },
     "packages/spark-utils/src/sandbox.ts": {
       "sourceFile": "packages/spark-utils/src/sandbox.ts",
@@ -5015,7 +5015,7 @@
     "src/main.ts": {
       "sourceFile": "src/main.ts",
       "shardFile": "files/src/main.ts.json",
-      "sourceModifiedAt": "2026-12-07T09:13:48.590Z",
+      "sourceModifiedAt": "2026-12-09T00:45:06.931Z",
       "declarationFingerprint": "48897ff4b73ca6b2b6be66fcde2d0c6348be04b07b818f6e74019a0199136b97"
     },
     "src/platform-adapters/api/catalog/lowcode-catalog-api.ts": {

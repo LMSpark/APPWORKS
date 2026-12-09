@@ -14,3 +14,12 @@ export {
   readNumberProperty,
   isStringArray,
 } from './guards'
+
+export {
+  captureLogCaller,
+  dispatchLogTransports,
+  normalizeLogMeta,
+  readLogStack,
+  withLogCaller,
+} from '../logger'
+export type { LogCaller, LogDispatchEntry } from '../logger'

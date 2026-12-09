@@ -1,5 +1,5 @@
 {
-  "gapCount": 11868,
+  "gapCount": 11873,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -48510,6 +48510,66 @@
       "declarationLine": 178,
       "sourceFile": "packages/spark-utils/src/http/types.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "attribute",
+      "className": "LogCaller",
+      "memberName": "frame",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LogCaller.frame 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-utils/src/logger.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-utils/src/logger.ts",
+      "declarationLine": 32,
+      "sourceFile": "packages/spark-utils/src/logger.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "LogCaller",
+      "memberName": "stack",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LogCaller.stack 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-utils/src/logger.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-utils/src/logger.ts",
+      "declarationLine": 33,
+      "sourceFile": "packages/spark-utils/src/logger.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "LogDispatchEntry",
+      "memberName": "level",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LogDispatchEntry.level 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-utils/src/logger.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-utils/src/logger.ts",
+      "declarationLine": 59,
+      "sourceFile": "packages/spark-utils/src/logger.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "LogDispatchEntry",
+      "memberName": "message",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LogDispatchEntry.message 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-utils/src/logger.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-utils/src/logger.ts",
+      "declarationLine": 60,
+      "sourceFile": "packages/spark-utils/src/logger.ts",
+      "declarationKind": "interface"
+    },
+    {
+      "kind": "attribute",
+      "className": "LogDispatchEntry",
+      "memberName": "meta",
+      "reason": "missing-jsdoc",
+      "chainBreak": "LogDispatchEntry.meta 的成员语义链断开：attribute 声明没有 JSDoc。",
+      "fixHint": "在 packages/spark-utils/src/logger.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-utils/src/logger.ts",
+      "declarationLine": 61,
+      "sourceFile": "packages/spark-utils/src/logger.ts",
+      "declarationKind": "interface"
     },
     {
       "kind": "attribute",

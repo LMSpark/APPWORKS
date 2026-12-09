@@ -38,8 +38,7 @@ export type LoggerApi = {
  * 日志传输器接口（SSoT）。应用壳批量传输见 spark-app `AppLogTransport`（额外 flush/destroy）。
  *
  * spark-utils 是最底层包，此接口定义为传输器的基础契约。
- * spark-app 的 AppLogTransport 扩展了 `flush?()` / `destroy?()`，但 send 签名一致，
- * 因此同一个 transport 实例可同时注册到两个系统。
+ * spark-app 的 AppLogTransport 扩展了 `flush?()` / `destroy?()`；两类日志器共用本模块唯一的全局传输器列表。
  */
 export type LogTransport = {
   /** 将结构化日志发送到传输目标；实现同步或异步均可，异常不会影响日志主流程。 */
@@ -48,37 +47,45 @@ export type LogTransport = {
 /** 全局传输器列表 */
 const _transports: LogTransport[] = []
 
-type LogCaller = {
+/** 日志调用点：首个外部栈帧与截断后的外部调用栈。 */
+export type LogCaller = {
   frame: string
   stack: string}
 
+const MAX_CALLER_FRAMES = 8
+
 const LOGGER_INTERNAL_FRAME_RE = /(packages[\\/]+spark-utils[\\/]+src[\\/]+logger\.(ts|js)|spark-utils[\\/]+dist[\\/]+logger\.js)/i
 
-function isLoggerInternalFrame(line: string): boolean {
+function isLoggerInternalFrame(line: string, ownerFrame: RegExp | undefined): boolean {
   return LOGGER_INTERNAL_FRAME_RE.test(line)
-    || /\b(captureLogCaller|compactLogCallerStack|withHook|consoleLogger)\b/.test(line)
+    || /\b(captureLogCaller|compactLogCallerStack|withHook|consoleLogger|dispatchLogTransports)\b/.test(line)
+    || ownerFrame?.test(line) === true
 }
 
-function compactLogCallerStack(stack: string | undefined, maxFrames = 8): LogCaller | undefined {
+function compactLogCallerStack(stack: string | undefined, ownerFrame: RegExp | undefined): LogCaller | undefined {
   if (typeof stack !== 'string' || stack.trim() === '') return undefined
 
   const frames = stack
     .split('\n')
     .map(line => line.trim())
     .filter(line => line !== '' && line !== 'Error')
-    .filter(line => !isLoggerInternalFrame(line))
+    .filter(line => !isLoggerInternalFrame(line, ownerFrame))
 
   const frame = frames[0]
   if (frame === undefined) return undefined
 
   return {
     frame,
-    stack: frames.slice(0, maxFrames).join('\n'),
+    stack: frames.slice(0, MAX_CALLER_FRAMES).join('\n'),
   }
 }
 
-function captureLogCaller(): LogCaller | undefined {
-  return compactLogCallerStack(new Error().stack)
+/**
+ * 捕获当前日志调用点，过滤日志器自身栈帧。
+ * @param ownerFrame 调用方日志器自身栈帧的匹配规则，供应用层日志器排除自身包装层。
+ */
+export function captureLogCaller(ownerFrame?: RegExp): LogCaller | undefined {
+  return compactLogCallerStack(new Error().stack, ownerFrame)
 }
 
 function serializeError(error: Error): Record<string, unknown> {
@@ -125,12 +132,14 @@ function normalizeLogRecord(value: Record<string, unknown>, seen: WeakSet<object
   return normalized
 }
 
-function normalizeLogMeta(meta: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+/** 归一化结构化日志元数据：序列化 Error、断开循环引用，不复制非普通对象。 */
+export function normalizeLogMeta(meta: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
   if (meta === undefined) return undefined
   return normalizeLogRecord(meta, new WeakSet())
 }
 
-function withLogCaller(
+/** 归一化元数据并附加调用点诊断。 */
+export function withLogCaller(
   meta: Record<string, unknown> | undefined,
   caller: LogCaller | undefined,
 ): Record<string, unknown> | undefined {
@@ -170,6 +179,11 @@ function readStack(value: unknown, seen: WeakSet<object>): string | undefined {
   return undefined
 }
 
+/** 从日志参数或元数据中读取首个错误栈。 */
+export function readLogStack(value: unknown): string | undefined {
+  return readStack(value, new WeakSet())
+}
+
 function hasTopLevelError(args: unknown[]): boolean {
   return args.some(arg => arg instanceof Error)
 }
@@ -207,11 +221,26 @@ export function removeLogTransport(transport: LogTransport): void {
   if (idx >= 0) _transports.splice(idx, 1)
 }
 
+/** 一条待分发的结构化日志。 */
+export type LogDispatchEntry = Readonly<{ level: LogLevel; message: string; meta?: Record<string, unknown> | undefined }>
+
 /**
- * 清除所有传输器（测试用）
+ * 将一条结构化日志发送到附加传输器与全局传输器；传输失败只写控制台，不影响日志主流程。
+ * @param extra 日志器实例自身的附加传输器，先于全局传输器发送。
  */
-export function clearLogTransports(): void {
-  _transports.length = 0
+export function dispatchLogTransports(
+  entry: LogDispatchEntry,
+  extra: readonly LogTransport[] = [],
+): void {
+  for (const transport of [...extra, ..._transports]) {
+    try {
+      Promise.resolve(transport.send(entry.level, entry.message, entry.meta)).catch((error: unknown) => {
+        console.error('日志传输失败（异步）', error)
+      })
+    } catch (error) {
+      console.error('日志传输失败', error)
+    }
+  }
 }
 
 /**
@@ -264,10 +293,7 @@ function consoleLogger(prefix?: string): LoggerApi {
     // 结构化传输器（推荐路径：APP 层贯穿）
     if (_transports.length > 0) {
       const { message, meta } = parseLogArgs(prefix, args)
-      const diagnosticMeta = level === 'error' ? withLogCaller(meta, caller) : meta
-      for (const t of _transports) {
-        try { void t.send(level, message, diagnosticMeta) } catch { /* transport 异常不影响日志输出 */ }
-      }
+      dispatchLogTransports({ level, message, meta: level === 'error' ? withLogCaller(meta, caller) : meta })
     }
   }
 

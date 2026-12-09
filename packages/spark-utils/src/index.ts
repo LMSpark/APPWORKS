@@ -24,7 +24,7 @@ export type { FieldRenderConfig, ComponentInstanceSnapshot, ContextItem, Context
 
 // ==================== 日志系统 ====================
 
-export { Logger, addLogTransport, removeLogTransport, clearLogTransports, parseLogArgs } from './logger'
+export { Logger, addLogTransport, removeLogTransport, parseLogArgs } from './logger'
 
 export type { LogLevel, LoggerApi, LogTransport } from './logger'
 

@@ -9,7 +9,15 @@
  * 日志级别（与 spark-utils 共享；本模块只 import 使用，不再 re-export）
  */
 import type { LogLevel, LogTransport as BaseLogTransport } from '@spark-appworks/spark-utils'
-import { sendBeacon } from '@spark-appworks/spark-utils'
+import { addLogTransport, sendBeacon } from '@spark-appworks/spark-utils'
+import {
+  captureLogCaller,
+  dispatchLogTransports,
+  normalizeLogMeta,
+  readLogStack,
+  withLogCaller,
+  type LogCaller,
+} from '@spark-appworks/spark-utils/internal'
 
 /**
  * 应用层 Logger API 接口
@@ -86,166 +94,12 @@ const EMOJI_ICONS: Record<string, string> = {
   loading: '⏳'
 }
 
-type LogCaller = {
-  frame: string
-  stack: string}
-
-const LOGGER_INTERNAL_FRAME_RE = /(packages[\\/]+spark-app[\\/]+src[\\/]+logger[\\/]+index\.(ts|js)|spark-app[\\/]+dist[\\/]+logger[\\/]+index\.js)/i
-
-function isLoggerInternalFrame(line: string): boolean {
-  return LOGGER_INTERNAL_FRAME_RE.test(line)
-    || /\b(captureLogCaller|compactLogCallerStack|AppLogger\.(log|error|debug|info|warn|success)|createLogger|createAppLogger)\b/.test(line)
-}
-
-function compactLogCallerStack(stack: string | undefined, maxFrames = 8): LogCaller | undefined {
-  if (typeof stack !== 'string' || stack.trim() === '') return undefined
-
-  const frames = stack
-    .split('\n')
-    .map(line => line.trim())
-    .filter(line => line !== '' && line !== 'Error')
-    .filter(line => !isLoggerInternalFrame(line))
-
-  const frame = frames[0]
-  if (frame === undefined) return undefined
-
-  return {
-    frame,
-    stack: frames.slice(0, maxFrames).join('\n'),
-  }
-}
-
-function captureLogCaller(): LogCaller | undefined {
-  return compactLogCallerStack(new Error().stack)
-}
-
-function serializeError(error: Error): Record<string, unknown> {
-  return {
-    name: error.name,
-    message: error.message,
-    stack: error.stack,
-  }
-}
-
-function isPlainRecord(value: object): boolean {
-  const prototype: unknown = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
-}
-
-function normalizeLogValue(value: unknown, seen: WeakSet<object>): unknown {
-  if (value instanceof Error) return serializeError(value)
-  if (Array.isArray(value)) return value.map(item => normalizeLogValue(item, seen))
-  if (value === null || typeof value !== 'object') return value
-  if (!isPlainRecord(value)) return value
-
-  if (seen.has(value)) return '[Circular]'
-  seen.add(value)
-
-  const normalized: Record<string, unknown> = {}
-  for (const [key, item] of Object.entries(value)) {
-    normalized[key] = normalizeLogValue(item, seen)
-  }
-
-  seen.delete(value)
-  return normalized
-}
-
-function normalizeLogRecord(value: Record<string, unknown>, seen: WeakSet<object>): Record<string, unknown> {
-  if (seen.has(value)) return { value: '[Circular]' }
-  seen.add(value)
-
-  const normalized: Record<string, unknown> = {}
-  for (const [key, item] of Object.entries(value)) {
-    normalized[key] = normalizeLogValue(item, seen)
-  }
-
-  seen.delete(value)
-  return normalized
-}
-
-function normalizeLogMeta(meta: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
-  if (meta === undefined) return undefined
-  return normalizeLogRecord(meta, new WeakSet())
-}
-
-function withLogCaller(
-  meta: Record<string, unknown> | undefined,
-  caller: LogCaller | undefined,
-): Record<string, unknown> | undefined {
-  const normalized = normalizeLogMeta(meta)
-  if (caller === undefined) return normalized
-  return { ...(normalized ?? {}), logCaller: caller }
-}
-
-function readStack(value: unknown, seen: WeakSet<object>): string | undefined {
-  if (value instanceof Error) return value.stack
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const stack = readStack(item, seen)
-      if (stack !== undefined) return stack
-    }
-    return undefined
-  }
-  if (value === null || typeof value !== 'object') return undefined
-  if (seen.has(value)) return undefined
-  seen.add(value)
-
-  const entries = Object.entries(value)
-  for (const [key, item] of entries) {
-    if (key === 'stack' && typeof item === 'string' && item.trim() !== '') {
-      seen.delete(value)
-      return item
-    }
-  }
-
-  for (const [, item] of entries) {
-    const nested = readStack(item, seen)
-    if (nested !== undefined) {
-      seen.delete(value)
-      return nested
-    }
-  }
-
-  seen.delete(value)
-  return undefined
-}
+/** 应用日志器自身栈帧；调用点诊断须跳过这些包装层。 */
+const APP_LOGGER_FRAME_RE = /(packages[\\/]+spark-app[\\/]+src[\\/]+logger[\\/]+index\.(ts|js)|spark-app[\\/]+dist[\\/]+logger[\\/]+index\.js)|\b(AppLogger\.(log|error|debug|info|warn|success)|createLogger|createAppLogger)\b/i
 
 function buildErrorConsoleMessage(message: string, meta: Record<string, unknown> | undefined, caller: LogCaller | undefined): string {
-  const stack = readStack(meta, new WeakSet()) ?? caller?.stack
+  const stack = readLogStack(meta) ?? caller?.stack
   return stack === undefined ? message : `${message}\n${stack}`
-}
-
-// ─── 全局传输器（所有 AppLogger 实例共享） ────────────────────────────────────
-
-/**
- * 全局共享传输器列表。
- * 通过 `addGlobalTransport()` / `configureRemoteLogger()` 注入，
- * 所有 AppLogger 实例（含已创建的模块级单例）自动生效。
- */
-const _globalTransports: AppLogTransport[] = []
-
-/**
- * 添加全局传输器（对所有已创建和未来创建的 AppLogger 生效）
- */
-export function addGlobalTransport(transport: AppLogTransport): void {
-  _globalTransports.push(transport)
-}
-
-/**
- * 移除所有全局传输器（测试用）
- */
-export function clearGlobalTransports(): void {
-  for (const t of _globalTransports) {
-    t.destroy?.()
-  }
-  _globalTransports.length = 0
-}
-
-/**
- * 获取当前全局传输器数量（调试 / 测试用）
- */
-export function getGlobalTransportCount(): number {
-  return _globalTransports.length
 }
 
 // ─── 批量 HTTP 传输器配置 ─────────────────────────────────────────────────────
@@ -347,8 +201,8 @@ export function createBatchHttpTransport(options: BatchTransportOptions): AppLog
 /**
  * 将日志发送到调用方明确提供的受治理端点。
  *
- * 内部创建 `createBatchHttpTransport` 并注入到全局传输器列表，
- * 所有已创建的 AppLogger 实例（startupLogger / pageLogger 等）自动生效。
+ * 内部创建 `createBatchHttpTransport` 并注册到 spark-utils 唯一的全局传输器列表，
+ * AppLogger 与 spark-utils Logger 的输出都会经过它。
  *
  * @example
  * ```ts
@@ -362,7 +216,7 @@ export function createBatchHttpTransport(options: BatchTransportOptions): AppLog
  */
 export function configureRemoteLogger(options: BatchTransportOptions): AppLogTransport {
   const transport = createBatchHttpTransport(options)
-  addGlobalTransport(transport)
+  addLogTransport(transport)
   return transport
 }
 
@@ -427,16 +281,7 @@ constructor(config: AppLoggerConfig = {}) {
    * 发送到所有传输器（实例级 + 全局）
    */
   private sendToTransports(level: LogLevel, message: string, meta?: Record<string, unknown>): void {
-    const allTransports = [...this.transports, ..._globalTransports]
-    for (const transport of allTransports) {
-      try {
-        Promise.resolve(transport.send(level, message, meta ?? {})).catch((err: unknown) => {
-          console.error('日志传输失败（异步）', err)
-        })
-      } catch (error) {
-        console.error('日志传输失败', error)
-      }
-    }
+    dispatchLogTransports({ level, message, meta: meta ?? {} }, this.transports)
   }
 
   /**
@@ -445,7 +290,7 @@ constructor(config: AppLoggerConfig = {}) {
   private log(level: LogLevel, message: string, meta?: Record<string, unknown>): void {
     if (!this.shouldLog(level)) return
 
-    const caller = level === 'error' ? captureLogCaller() : undefined
+    const caller = level === 'error' ? captureLogCaller(APP_LOGGER_FRAME_RE) : undefined
     const diagnosticMeta = level === 'error' ? withLogCaller(meta, caller) : normalizeLogMeta(meta)
     const emoji = EMOJI_ICONS[level]
     const formattedMessage = this.formatMessage(message, emoji)
@@ -531,8 +376,3 @@ export function createLogger(scope: string, config?: AppLoggerConfig): AppLogger
     prefix: scope
   })
 }
-
-/**
- * 默认 Logger 实例
- */
-export const appLogger = createAppLogger()

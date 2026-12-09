@@ -12,7 +12,9 @@
     "symbols": [
       "LogLevel",
       "LoggerApi",
-      "LogTransport"
+      "LogTransport",
+      "LogCaller",
+      "LogDispatchEntry"
     ]
   },
   "$defs": {
@@ -103,9 +105,50 @@
           "title": "Promise<void>"
         }
       }
+    },
+    "LogCaller": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "LogCaller",
+      "properties": {
+        "frame": {
+          "type": "string"
+        },
+        "stack": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "frame",
+        "stack"
+      ],
+      "additionalProperties": false
+    },
+    "LogDispatchEntry": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "LogDispatchEntry",
+      "properties": {
+        "level": {
+          "$ref": "#/$defs/LogLevel"
+        },
+        "message": {
+          "type": "string"
+        },
+        "meta": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "level",
+        "message"
+      ],
+      "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.489Z",
+  "generatedAt": "2026-12-09T00:45:19.879Z",
   "models": {
     "LogLevel": {
       "name": "LogLevel",
@@ -240,7 +283,7 @@
     },
     "LogTransport": {
       "name": "LogTransport",
-      "jsdoc": "日志传输器接口（SSoT）。应用壳批量传输见 spark-app `AppLogTransport`（额外 flush/destroy）。\nspark-utils 是最底层包，此接口定义为传输器的基础契约。\nspark-app 的 AppLogTransport 扩展了 `flush?()` / `destroy?()`，但 send 签名一致，\n因此同一个 transport 实例可同时注册到两个系统。",
+      "jsdoc": "日志传输器接口（SSoT）。应用壳批量传输见 spark-app `AppLogTransport`（额外 flush/destroy）。\nspark-utils 是最底层包，此接口定义为传输器的基础契约。\nspark-app 的 AppLogTransport 扩展了 `flush?()` / `destroy?()`；两类日志器共用本模块唯一的全局传输器列表。",
       "declarationKind": "typeAlias",
       "typeAlias": {
         "declarationTypeText": "{\n    /** 将结构化日志发送到传输目标；实现同步或异步均可，异常不会影响日志主流程。 */\n    send(level: LogLevel, message: string, meta?: Record<string, unknown>): void | Promise<void>;\n}",
@@ -305,6 +348,62 @@
                   }
                 ]
               }
+            }
+          ]
+        }
+      }
+    },
+    "LogCaller": {
+      "name": "LogCaller",
+      "jsdoc": "日志调用点：首个外部栈帧与截断后的外部调用栈。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "{\n    frame: string;\n    stack: string;\n}",
+        "members": {
+          "attributes": [
+            {
+              "name": "frame",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "stack",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    },
+    "LogDispatchEntry": {
+      "name": "LogDispatchEntry",
+      "jsdoc": "一条待分发的结构化日志。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    level: LogLevel;\n    message: string;\n    meta?: Record<string, unknown> | undefined;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    level: LogLevel;\n    message: string;\n    meta?: Record<string, unknown> | undefined;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "level",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "message",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "meta",
+              "readable": true,
+              "writable": false
             }
           ]
         }

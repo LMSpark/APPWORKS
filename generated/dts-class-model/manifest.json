@@ -13921,7 +13921,9 @@
         "symbols": [
           "LogLevel",
           "LoggerApi",
-          "LogTransport"
+          "LogTransport",
+          "LogCaller",
+          "LogDispatchEntry"
         ]
       }
     },
@@ -33780,6 +33782,14 @@
     "LocalMutationDelegate": {
       "sourcePath": "packages/spark-data/src/strategies/crud/local-mutation-delegate.ts",
       "file": "files/packages/spark-data/src/strategies/crud/local-mutation-delegate.ts.json"
+    },
+    "LogCaller": {
+      "sourcePath": "packages/spark-utils/src/logger.ts",
+      "file": "files/packages/spark-utils/src/logger.ts.json"
+    },
+    "LogDispatchEntry": {
+      "sourcePath": "packages/spark-utils/src/logger.ts",
+      "file": "files/packages/spark-utils/src/logger.ts.json"
     },
     "LoggerApi": {
       "sourcePath": "packages/spark-utils/src/logger.ts",

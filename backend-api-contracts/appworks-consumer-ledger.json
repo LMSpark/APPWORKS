@@ -187,25 +187,25 @@
     {
       "expression": "/api/logs",
       "sourceFile": "packages/spark-app/src/tests/logger/logger.test.ts",
-      "sourceLine": 259,
+      "sourceLine": 274,
       "scope": "tooling"
     },
     {
       "expression": "/api/logs",
       "sourceFile": "packages/spark-app/src/tests/logger/logger.test.ts",
-      "sourceLine": 271,
+      "sourceLine": 286,
       "scope": "tooling"
     },
     {
       "expression": "/api/logs",
       "sourceFile": "packages/spark-app/src/tests/logger/logger.test.ts",
-      "sourceLine": 275,
+      "sourceLine": 290,
       "scope": "tooling"
     },
     {
       "expression": "/api/logs",
       "sourceFile": "packages/spark-app/src/tests/logger/logger.test.ts",
-      "sourceLine": 302,
+      "sourceLine": 317,
       "scope": "tooling"
     },
     {

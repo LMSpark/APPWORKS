@@ -49,12 +49,8 @@ export type {
 export {
   createAppLogger,
   createLogger,
-  appLogger,
   createBatchHttpTransport,
-  configureRemoteLogger,
-  addGlobalTransport,
-  clearGlobalTransports,
-  getGlobalTransportCount
+  configureRemoteLogger
 } from './logger'
 
 export type {

@@ -7,7 +7,7 @@
     "sourceFile": "packages/spark-data/src/strategies/query/read-result-delegate.ts",
     "packageName": "@spark-appworks/spark-data",
     "modulePath": "strategies/query/read-result-delegate",
-    "jsdoc": "@module @spark-appworks/spark-data:strategies/query/read-result-delegate\n职责：解析当前正式查询结果的身份与元信息，并捕获子结果、读结果、读行与展示快照的复核证明。\n边界：不持有查询 owner、结果或原行登记，也不查询、不写入；只经 QueryReadResultHost 读取，写入共享私有状态的入口为零。",
+    "jsdoc": "@module @spark-appworks/spark-data:strategies/query/read-result-delegate\n职责：解析当前正式查询结果的身份、元信息及完整性，并捕获子结果、读结果、读行与展示快照的复核证明。\n边界：不持有查询 owner、结果或原行登记，也不查询、不写入；只经 QueryReadResultHost 读取，写入共享私有状态的入口为零。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "QueryReadResultDelegate"
@@ -485,7 +485,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-09T02:08:38.396Z",
+  "generatedAt": "2026-12-09T10:22:00.651Z",
   "models": {
     "QueryReadResultHost": {
       "name": "QueryReadResultHost",
@@ -1033,7 +1033,7 @@
             },
             {
               "name": "isCompleteResult",
-              "jsdoc": "来源明确报告总数、没有下一页且总数等于返回行数；给出expectedCount时还须恰为该行数。",
+              "jsdoc": "当前正式结果须已加载且仍有效，且分页与总数能证明已返回全部所需记录。",
               "parameters": [
                 {
                   "name": "expectedCount",

@@ -2245,7 +2245,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-09T02:08:38.394Z",
+  "generatedAt": "2026-12-09T10:15:49.631Z",
   "models": {
     "DataViewSaveNotAppliedError": {
       "name": "DataViewSaveNotAppliedError",
@@ -3492,7 +3492,7 @@
             },
             {
               "name": "isCompleteResult",
-              "jsdoc": "当次正式结果已读全：总数已报告、无下一页且总数等于返回行数；给出expectedCount时还须恰为该行数。",
+              "jsdoc": "已加载且仍有效的正式查询是否读全：总数已报告、无下一页且总数等于返回行数；提供 expectedCount 时还须恰为该行数。",
               "parameters": [
                 {
                   "name": "expectedCount",

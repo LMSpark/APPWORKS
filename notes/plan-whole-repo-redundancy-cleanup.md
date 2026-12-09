@@ -126,6 +126,16 @@
 - 验证：`pnpm run verify` 0；spark-data 1707、spark-project-model 343 项包测试通过；`verify:class-model` 52 项通过（已还原 4 个源码未变、只有时间戳或顺序变化的 shard）。全量 849 个文件中 848 个通过，失败的 1 项是一个用例用 spy 改写 `countReported` getter 来模拟“未读全”，而原语从读取委托取值，spy 不起作用。该用例改为 stub 页面实际调用的 `isCompleteResult` 后，所在文件 32 项通过。
 - 交付：提交 `129a32aba`，三个远端回读一致。
 
+#### RC-03 接管复验：完整性须属于当次查询（2026-12-09）
+
+- 来源及范围：由 Windows 主仓接替已停止的 VS Code 会话，接续 RC-03 已转交的三个反例，预算一批。基线 `6553ea0ff`，暂存 0，已有 `AGENTS.md` 与唯一实施台账的未暂存改动。改前 `pnpm run typecheck` 退出 0。
+- 入口及方案：默认项目、应用目录、正式记录回读等消费者使用 `DataView.isCompleteResult`。分页元信息可保留供展示，完整性应与 `captureReadResult` 按同一已加载视图和刷新身份判断。改动限读取委托、公共声明说明、现有查询回归及正式生成物。方法签名和数量规则保持原合同。
+- 退出：改前分别复现查询输入切换、同输入刷新中、刷新失败复用旧空结果。改后新读取恢复正常，包级回归、跨层及消费者验证、正式生成物、工程门禁及一次定版全量留下退出码与日志。
+- 本地证据：改前 `complete-result.test.ts` 11 项通过、3 项反例失败，三次均将旧空结果误判为完整。改后包级 70 套、1,710 项和包类型检查退出 0。跨层 `verify:cross-layer` 两端分别 14/14、32/32。默认项目、应用切换、应用列表、应用管理和维度原入口 5 套、191 项通过。工程门禁首轮发现一处可选链规则，修正后完整性与原查询证明的回归共 29/29。正式 ClassModel 已重新生成，核对 manifest 和两份声明分片，生成范围收敛到本批。
+- 定版工程门禁：`pnpm run verify` 退出 0。根类型检查、ESLint、全部规则均完成，含文件长度门禁、正式 ClassModel 52 项，以及保存日志跨层 2＋15 项。页面薄层门禁有现存待审诊断，退出 0。[工程门禁](../artifacts/appworks-implementation-takeover/rc-03-followup-verify.log)
+- 定版全量：`pnpm run test:run` 运行一次，退出 0，849 套、14,583 项全部通过，耗时 703.52 秒。本批达到本地出口。[改前反例](../artifacts/appworks-implementation-takeover/rc-03-followup-red.log) · [跨层](../artifacts/appworks-implementation-takeover/rc-03-followup-cross-layer.log) · [相邻入口](../artifacts/appworks-implementation-takeover/rc-03-followup-consumers.log) · [定版全量](../artifacts/appworks-implementation-takeover/rc-03-followup-full.log)
+- 候选与交付状态：三处 `git ls-remote` 分别核 `origin/main`、`gitlab/1031`、`github/master`，均返回 `6553ea0ffc5b836375c05f96347f6c96952a22e2`。此处为接手基线。本批走本地验收，实服请求、暂存、提交与推送为零。
+
 ### RC-04 PageRuntime 调用过期守卫（2026-12-09）
 - 原语：spark-project-model 新增 `capturePageRuntimeCall(runtime, signal?)`（`page/runtime-call.ts`，经包入口导出）。它在调用开始时捕获代次，返回的守卫在实例被释放、未加载、已重载或调用被中止时返回 false。新增测试覆盖中止、重载和释放。
 - 迁移：smart-bid 共 18 个文件、20 处改用该守卫，`src` 中不再有手写的 `runtime.generation` 比较。

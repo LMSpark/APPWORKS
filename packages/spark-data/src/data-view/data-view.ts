@@ -487,7 +487,7 @@ rows: DataRow[] = []
   get countReported(): boolean | undefined { return this.queryReadResultDelegate.countReported() }
   /** 当次原查询结果已确认的下一页状态，不另外维护分页真源。 */
   get nextPageAvailable(): boolean | undefined { return this.queryReadResultDelegate.nextPageAvailable() }
-  /** 当次正式结果已读全：总数已报告、无下一页且总数等于返回行数；给出expectedCount时还须恰为该行数。 */
+  /** 已加载且仍有效的正式查询是否读全：总数已报告、无下一页且总数等于返回行数；提供 expectedCount 时还须恰为该行数。 */
   isCompleteResult(expectedCount?: number): boolean { return this.queryReadResultDelegate.isCompleteResult(expectedCount) }
   /** 来源报告的实际键，仅作结果信息，不授予实体操作身份。 */
   get reportedPrimaryKey(): string | undefined { return this.queryReadResultDelegate.reportedPrimaryKey() }

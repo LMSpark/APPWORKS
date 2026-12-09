@@ -8,7 +8,11 @@ function fixture(){
  const dataSet=DataSet.fromJson({scenarioId:'SPACE',tables:{Rows:{resourceType:'complete-test',resourceId:'complete-test',columns:[{name:'name',type:'string'}],views:{default:{pageSize:5}}}}});dataSets.push(dataSet)
  const view=dataSet.getView('Rows')!
  let remote:Remote={rows:0,total:0,countReported:true}
+ let beforeRead: (() => Promise<void>) | undefined
  view.bindQueryExecutor({executeQuery:async()=>{
+  const prepare = beforeRead
+  beforeRead = undefined
+  await prepare?.()
   const result={rows:Array.from({length:remote.rows},(_,index)=>({name:`row-${index}`})),total:remote.total,countReported:remote.countReported,
    resultPrimaryKey:'',assertIdentity:()=>undefined,rowKey:()=>undefined,
    fieldAccess:()=>({read:'visible' as const,write:'denied' as const,component:'readonly' as const,required:false,writeMode:'readonly' as const}),
@@ -17,7 +21,10 @@ function fixture(){
   if(remote.next!==undefined)Object.defineProperty(result,'nextPageAvailable',{value:remote.next,enumerable:true})
   return result
  }},{resource:{resourceType:'complete-test',resourceId:'complete-test'}})
- return{view,table:dataSet.tables['Rows']!,remote:(value:Remote)=>{remote=value}}
+ return {
+  view, table: dataSet.tables['Rows']!, remote: (value: Remote) => {remote = value},
+  beforeNextRead: (prepare: () => Promise<void>) => {beforeRead = prepare},
+ }
 }
 it.each([
  [{rows:0,total:0,countReported:true},undefined,true],
@@ -27,11 +34,60 @@ it.each([
  [{rows:2,total:2,countReported:false},undefined,false],
  [{rows:2,total:3,countReported:true},undefined,false],
  [{rows:2,total:2,countReported:true,next:true},undefined,false],
-] as const)('judges completeness only from the reported count, page state and returned rows %j expect %s',async(remote,expected,complete)=>{
+] as const)('checks reported count and pagination for a loaded result %j expect %s',async(remote,expected,complete)=>{
  const f=fixture();expect(f.view.isCompleteResult()).toBe(false)
  f.remote(remote);await f.view.refresh()
  expect(f.view.isCompleteResult(expected)).toBe(complete)
 })
+
+it('requires a fresh result after the query input changes', async () => {
+ const {view} = fixture()
+ await view.refresh()
+ expect(view.isCompleteResult(0)).toBe(true)
+
+ view.queryContext = {target: 'another-record'}
+ expect(view.isCompleteResult(0)).toBe(false)
+
+ await view.refresh()
+ expect(view.isCompleteResult(0)).toBe(true)
+})
+
+it('rejects the previous result while a same-input refresh is in flight', async () => {
+ const {view, beforeNextRead} = fixture()
+ await view.refresh()
+ expect(view.isCompleteResult(0)).toBe(true)
+
+ let finishRead = (): void => undefined
+ const started = new Promise<void>(resolve => {
+  beforeNextRead(() => new Promise<void>(finish => {
+   finishRead = finish
+   resolve()
+  }))
+ })
+ const refreshing = view.refresh()
+ await started
+ try {
+  expect(view.isCompleteResult(0)).toBe(false)
+ } finally {
+  finishRead()
+  await refreshing
+ }
+ expect(view.isCompleteResult(0)).toBe(true)
+})
+
+it('rejects the previous result after a failed refresh and accepts a successful retry', async () => {
+ const {view, beforeNextRead} = fixture()
+ await view.refresh()
+ expect(view.isCompleteResult(0)).toBe(true)
+
+ beforeNextRead(async () => {throw Error('query temporarily unavailable')})
+ await expect(view.requestRefresh({defer: false})).resolves.toMatchObject({success: false})
+ expect(view.isCompleteResult(0)).toBe(false)
+
+ await view.refresh()
+ expect(view.isCompleteResult(0)).toBe(true)
+})
+
 it('releases the one-off query view after success and failure without touching the source view',async()=>{
  const f=fixture();f.remote({rows:1,total:1,countReported:true});await f.view.refresh()
  const before=Object.keys(f.table.views)

@@ -1,6 +1,6 @@
 /**
  * @module @spark-appworks/spark-data:strategies/query/read-result-delegate
- * 职责：解析当前正式查询结果的身份与元信息，并捕获子结果、读结果、读行与展示快照的复核证明。
+ * 职责：解析当前正式查询结果的身份、元信息及完整性，并捕获子结果、读结果、读行与展示快照的复核证明。
  * 边界：不持有查询 owner、结果或原行登记，也不查询、不写入；只经 QueryReadResultHost 读取，写入共享私有状态的入口为零。
  */
 
@@ -124,9 +124,10 @@ export class QueryReadResultDelegate {
 
   nextPageAvailable(): boolean | undefined { return this.currentQueryResult()?.nextPageAvailable }
 
-  /** 来源明确报告总数、没有下一页且总数等于返回行数；给出expectedCount时还须恰为该行数。 */
+  /** 当前正式结果须已加载且仍有效，且分页与总数能证明已返回全部所需记录。 */
   isCompleteResult(expectedCount?: number): boolean {
-    if (this.countReported() !== true || this.nextPageAvailable() === true) return false
+    const result = this.currentLoadedQueryResult()
+    if (result?.countReported !== true || result.nextPageAvailable === true) return false
     const count = this.host.getRows().length
     return this.host.getTotal() === count && (expectedCount === undefined || count === expectedCount)
   }
@@ -135,18 +136,30 @@ export class QueryReadResultDelegate {
 
   captureReadResult(): () => void {
     const table = this.host.getDataTable(), dataSet = this.host.getDataSet(), version = this.host.getCurrentLoadRequestId()
-    const identity = this.host.refreshIdentity(), context = this.currentQueryResult()
+    const identity = this.host.refreshIdentity(), context = this.currentLoadedQueryResult()
     const assertCurrent = () => {
       this.host.checkDestroyed()
-      if (!context || !table || !dataSet || dataSet.destroyed || table.getView(this.host.getViewId()) !== this.host.getView()
-        || this.host.isResultStale() || this.host.getRequestState() !== RequestState.Loaded || this.host.getCurrentLoadRequestId() !== version
-        || this.host.getDataTable() !== table || this.host.getDataSet() !== dataSet || this.host.refreshIdentity() !== identity
-        || this.host.getQueryResultRefreshIdentity() !== identity || this.currentQueryResult() !== context) {
+      if (!context || this.host.getCurrentLoadRequestId() !== version || this.host.getDataTable() !== table
+        || this.host.getDataSet() !== dataSet || this.host.getQueryResultRefreshIdentity() !== identity
+        || this.currentLoadedQueryResult() !== context) {
         throw new Error('DATA_VIEW_READ_RESULT: 原正式查询结果已失效')
       }
     }
     assertCurrent()
     return assertCurrent
+  }
+
+  /** 分页元信息可能仍供展示。可用于业务核验的正式结果必须属于已加载的当前视图与查询输入。 */
+  private currentLoadedQueryResult(): DataViewQueryResult | undefined {
+    this.host.checkDestroyed()
+    if (this.host.isResultStale() || this.host.getRequestState() !== RequestState.Loaded
+      || this.host.getQueryResultRefreshIdentity() !== this.host.refreshIdentity()) return undefined
+
+    const table = this.host.getDataTable()
+    if (table?.getView(this.host.getViewId()) !== this.host.getView()) return undefined
+    const dataSet = this.host.getDataSet()
+    if (!dataSet || dataSet.destroyed) return undefined
+    return this.currentQueryResult()
   }
 
   captureReadRow(row: DataRow, fields: readonly string[]): () => void {

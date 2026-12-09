@@ -51,6 +51,8 @@
 
 **RC-03 与 WO-11 提交拆分。** RC-03 的源码、测试与查询声明分片归 `d8c6712de`，WO-11 的源码、测试与 Plan builder 声明分片归 `4c6d179ff`。共用 ClassModel 索引、语义缺口报告及同一次正式生成刷新的依赖分片统一归入后续产物提交。合并候选的 17 个输入文件及 7 份验收日志与留存的 SHA-256 全部一致。交付以最终产物提交在三个远端的独立回读为准。
 
+**2026-12-09 三远端交付回读。** `origin/main`、`gitlab/1031`、`github/master` 分别以 `git ls-remote --exit-code` 查询完整分支引用，三项均退出 0，均返回 `60752377430d17c85a56913d63cd85b3367079ce`。该提交包含 RC-03、WO-11 与同一次正式生成的完整 ClassModel 产物。A–F 实服恢复条件沿用下表，本批实服业务请求为零。
+
 **WO-11 本地验收。** SPARK Data 按已保存的原生工作定义限定新 Plan 模型和字段，关系端点按正式模型名投影。发布在首次归档前拒绝含解绑模型的旧 Plan，以及新 Plan 中引用已解绑默认视图的页面。包／工作台跨层 51＋172 项、设计和运行消费者合计 152 项（含包级 51 项）、包类型、ClassModel 正式生成与根门禁均退出 0。定版全量 849 套、14,587 项，退出 0，用时 798.80 秒。主仓含并行改动与共用生成索引，本批候选未单独提交或推送。F 的正式部署、非标书发布后四文件独立消费、Plan v2 服务读取版本和指针条件提交仍待服务方，实服请求为零。[跨层](../artifacts/appworks-implementation-takeover/wo-11-cross-layer.log) · [定向](../artifacts/appworks-implementation-takeover/wo-11-targeted.log) · [门禁](../artifacts/appworks-implementation-takeover/wo-11-verify.log) · [全量](../artifacts/appworks-implementation-takeover/wo-11-full.log)
 
 **历史自评待决。** 第 04、05、10、13、17、18、20 包的宽泛历史条目里已有现行实现或较新证据。以尚存的具体入口缺口和正式消费者为依据继续验收。第 06、08–12、15、19 包中受服务、运行引擎或引用约束的事项见各行。其余可后置加固另行排定。

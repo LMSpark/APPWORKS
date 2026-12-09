@@ -133,12 +133,14 @@
         {
           "type": "object",
           "properties": {
-            "resolveView": {
-              "type": "object",
-              "title": "(binding: string) => DataView | undefined"
-            },
             "generation": {
               "type": "number"
+            },
+            "isLoaded": {
+              "enum": [
+                false,
+                true
+              ]
             },
             "destroyed": {
               "enum": [
@@ -146,18 +148,16 @@
                 true
               ]
             },
-            "isLoaded": {
-              "enum": [
-                false,
-                true
-              ]
+            "resolveView": {
+              "type": "object",
+              "title": "(binding: string) => DataView | undefined"
             }
           },
           "required": [
-            "resolveView",
             "generation",
+            "isLoaded",
             "destroyed",
-            "isLoaded"
+            "resolveView"
           ],
           "additionalProperties": false
         },
@@ -226,12 +226,14 @@
         {
           "type": "object",
           "properties": {
-            "resolveView": {
-              "type": "object",
-              "title": "(binding: string) => DataView | undefined"
-            },
             "generation": {
               "type": "number"
+            },
+            "isLoaded": {
+              "enum": [
+                false,
+                true
+              ]
             },
             "destroyed": {
               "enum": [
@@ -239,18 +241,16 @@
                 true
               ]
             },
-            "isLoaded": {
-              "enum": [
-                false,
-                true
-              ]
+            "resolveView": {
+              "type": "object",
+              "title": "(binding: string) => DataView | undefined"
             }
           },
           "required": [
-            "resolveView",
             "generation",
+            "isLoaded",
             "destroyed",
-            "isLoaded"
+            "resolveView"
           ],
           "additionalProperties": false
         },

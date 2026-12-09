@@ -3551,8 +3551,8 @@
     "packages/spark-data/src/data-view/data-view.ts": {
       "sourceFile": "packages/spark-data/src/data-view/data-view.ts",
       "shardFile": "files/packages/spark-data/src/data-view/data-view.ts.json",
-      "sourceModifiedAt": "2026-12-09T02:08:38.394Z",
-      "declarationFingerprint": "343119ff543b29fce887ea2481dea766d3e969bc269163a304ab1ed5a7503475"
+      "sourceModifiedAt": "2026-12-09T10:15:49.631Z",
+      "declarationFingerprint": "6514669ffed6b1a5e53b1b1802cfdde62f20698deb3cabd2d6445d0e075c5121"
     },
     "packages/spark-data/src/dataset/dataset-config-from-json.ts": {
       "sourceFile": "packages/spark-data/src/dataset/dataset-config-from-json.ts",
@@ -3947,8 +3947,8 @@
     "packages/spark-data/src/runtime-data-set-plan/builder.ts": {
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/builder.ts",
       "shardFile": "files/packages/spark-data/src/runtime-data-set-plan/builder.ts.json",
-      "sourceModifiedAt": "2026-12-08T16:10:01.825Z",
-      "declarationFingerprint": "41c47cdca2bccf6539471a606740cec58fd82265eaba4c1c3b41bb9e4d4fce90"
+      "sourceModifiedAt": "2026-12-09T13:48:54.451Z",
+      "declarationFingerprint": "942c44b3c1cb9ba92ad5bb6932cf18fedd3135e8f5effd4b66edb2f3840fb5a3"
     },
     "packages/spark-data/src/runtime-data-set-plan/compiler.ts": {
       "sourceFile": "packages/spark-data/src/runtime-data-set-plan/compiler.ts",
@@ -4283,8 +4283,8 @@
     "packages/spark-data/src/strategies/query/read-result-delegate.ts": {
       "sourceFile": "packages/spark-data/src/strategies/query/read-result-delegate.ts",
       "shardFile": "files/packages/spark-data/src/strategies/query/read-result-delegate.ts.json",
-      "sourceModifiedAt": "2026-12-09T02:08:38.396Z",
-      "declarationFingerprint": "23fbcb5e4113a914ed5b1b79463d3bb7e6fff227acdbfc47411c642bc6522398"
+      "sourceModifiedAt": "2026-12-09T10:22:00.651Z",
+      "declarationFingerprint": "2aff64d052593738ebabe3828217e4876a01ea3f05e5baf8edacf47ea27220c0"
     },
     "packages/spark-data/src/strategies/query/source-lifecycle-delegate.ts": {
       "sourceFile": "packages/spark-data/src/strategies/query/source-lifecycle-delegate.ts",

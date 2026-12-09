@@ -37098,7 +37098,7 @@
       "chainBreak": "QueryReadResultDelegate.captureReadRow 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/query/read-result-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/query/read-result-delegate.ts",
-      "declarationLine": 83,
+      "declarationLine": 85,
       "sourceFile": "packages/spark-data/src/strategies/query/read-result-delegate.ts",
       "declarationKind": "class"
     },
@@ -37110,7 +37110,7 @@
       "chainBreak": "QueryReadResultDelegate.readSnapshot 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/query/read-result-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/query/read-result-delegate.ts",
-      "declarationLine": 84,
+      "declarationLine": 86,
       "sourceFile": "packages/spark-data/src/strategies/query/read-result-delegate.ts",
       "declarationKind": "class"
     },

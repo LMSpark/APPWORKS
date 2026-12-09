@@ -50,7 +50,7 @@ watch(root,()=>{rowEpoch.value++;editing.value=new Set();emit('session-change',f
 watch(()=>{revision.value;try{return JSON.stringify([rowEpoch.value,view.queryContext,view.requestState,view.mutating,view.hasUnconfirmedSave,signature(root.value)])}catch{return 'invalid'}},()=>{
  const own=++generation;detailQueryError.value='';rootDirectory.invalidate();detailDirectory.invalidate();rootEpoch.value++
  if(!contextValid()||!root.value||rootId.value===undefined||view.mutating||view.hasUnconfirmedSave)return
- void Promise.all([rootDirectory.load(),childrenView.refresh()]).then(()=>{if(active&&own===generation){if(childrenView.loadingError||childrenView.requestState!==RequestState.Loaded||!childrenView.countReported||childrenView.total!==childrenView.rows.length)throw Error('明细选择未取得完整正式结果');childrenView.readSnapshot();if(childrenView.rows.some(row=>row['pid']!==rootId.value||row['schemeid']!==view.queryContext['importConfigId']))throw Error('明细选择超出当前根配置');changed()}}).catch(cause=>{if(active&&own===generation)detailQueryError.value=cause instanceof Error?cause.message:String(cause)})
+ void Promise.all([rootDirectory.load(),childrenView.refresh()]).then(()=>{if(active&&own===generation){if(childrenView.loadingError||childrenView.requestState!==RequestState.Loaded||!childrenView.isCompleteResult())throw Error('明细选择未取得完整正式结果');childrenView.readSnapshot();if(childrenView.rows.some(row=>row['pid']!==rootId.value||row['schemeid']!==view.queryContext['importConfigId']))throw Error('明细选择超出当前根配置');changed()}}).catch(cause=>{if(active&&own===generation)detailQueryError.value=cause instanceof Error?cause.message:String(cause)})
 },{immediate:true,flush:'sync'})
 watch(()=>{revision.value;try{return JSON.stringify([rootEpoch.value,detailId.value,signature(view.rows.find(row=>view.getPkKey(row)===detailId.value))])}catch{return 'invalid'}},()=>{void detailDirectory.load().finally(()=>{if(active)changed()})},{immediate:true,flush:'sync'})
 function pending(id:string,value:boolean):void{const next=new Set(editing.value);if(value)next.add(id);else next.delete(id);editing.value=next;emit('session-change',next.size>0)}
@@ -64,7 +64,7 @@ function commit(value:string):void{
 }
 function clear():void{try{commit('')}catch(cause){error.value=cause instanceof Error?cause.message:String(cause)}}
 function create():void{try{
- if(!directoriesReady.value||!modeReady.value||!root.value||detailId.value===undefined||childrenView.requestState!==RequestState.Loaded||childrenView.loadingError||!childrenView.countReported||childrenView.total!==childrenView.rows.length)throw Error('请先选择并保存主表与明细来源')
+ if(!directoriesReady.value||!modeReady.value||!root.value||detailId.value===undefined||childrenView.requestState!==RequestState.Loaded||childrenView.loadingError||!childrenView.isCompleteResult())throw Error('请先选择并保存主表与明细来源')
  childrenView.readSnapshot()
  const child=view.rows.find(row=>view.getPkKey(row)===detailId.value)
  if(!child||child['pid']!==rootId.value||typeof root.value['table']!=='string'||typeof child['table']!=='string')throw Error('缺少唯一的直接明细来源')

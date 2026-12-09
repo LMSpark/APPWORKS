@@ -19,8 +19,7 @@ export async function readEnterpriseAuditState(view: DataView, enterpriseId: str
     throw Error('暂无法回读原企业状态', {cause: result.error ?? view.loadingError})
   }
   const row = view.rows[0]
-  if (!row || view.queryContext['enterpriseId'] !== enterpriseId || view.countReported !== true
-    || view.total !== 1 || view.rows.length !== 1 || view.nextPageAvailable === true
+  if (!row || view.queryContext['enterpriseId'] !== enterpriseId || !view.isCompleteResult(1)
     || row['rowid'] !== enterpriseId || view.getPkKey(row) !== enterpriseId) {
     throw Error('未查到唯一的原企业记录')
   }

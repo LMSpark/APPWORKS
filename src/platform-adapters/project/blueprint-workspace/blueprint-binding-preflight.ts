@@ -4,6 +4,7 @@
  * 边界：复用原蓝图 DataView 的只读查询能力，不改主视图或草稿。服务端条件写入仍由正式保存合同负责。
  */
 import type {DataView} from '@spark-appworks/spark-data'
+import {withQueryView} from '@spark-appworks/spark-data'
 
 type NodeKey = string | number
 type DataSpaceBinding = string | null
@@ -46,8 +47,7 @@ export async function readOriginalBlueprintBindings(
   source: DataView, input: Readonly<{projectId: string; changes: BindingChanges; assertCurrent: () => void}>,
 ): Promise<void> {
   const {projectId, changes, assertCurrent} = input
-  const probe = source.createQueryView(`blueprintBindingReadback_${crypto.randomUUID()}`)
-  try {
+  await withQueryView(source, 'blueprintBindingReadback', async probe => {
     probe.queryContext = {...source.queryContext, projectId}
     probe.filterExpression = {logic: 'and', filters: [
       {field: 'SysId', operator: 'eq', value: projectId},
@@ -58,7 +58,7 @@ export async function readOriginalBlueprintBindings(
     const result = await probe.requestRefresh({defer: false})
     assertCurrent()
     if (!result.success || result.refreshStatus !== 'read') throw result.error ?? Error(result.message ?? '原数据空间绑定读取未完成')
-    if (probe.countReported !== true || probe.nextPageAvailable === true || probe.total !== changes.size || probe.rows.length !== changes.size) {
+    if (!probe.isCompleteResult(changes.size)) {
       throw Error('未读取到完整唯一的原数据空间绑定')
     }
     const remaining = new Map(changes)
@@ -69,7 +69,5 @@ export async function readOriginalBlueprintBindings(
       if (!Object.is(row['conid'], binding.previous)) throw Error('原数据空间绑定已变化，请重新读取蓝图节点后办理')
       remaining.delete(id)
     }
-  } finally {
-    if (!probe.destroyed) probe.dataTable?.destroyView(probe.viewId)
-  }
+  })
 }

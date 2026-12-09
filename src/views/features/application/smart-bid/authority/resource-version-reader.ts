@@ -46,7 +46,7 @@ async function readHistory(host:Parameters<typeof readOriginalRegistrationView>[
  const refreshed=await view.requestRefresh({defer:false})
  if(refreshed.refreshStatus!=='read')throw Error(error)
  assertScope()
- if(view.countReported!==true||view.total!==view.rows.length||view.nextPageAvailable===true)throw Error('BID_RESOURCE_HISTORY_INCOMPLETE')
+ if(!view.isCompleteResult())throw Error('BID_RESOURCE_HISTORY_INCOMPLETE')
  const assertResult=view.captureReadResult(),knownVersions=new Set<string>()
  const entries=new Map<string|number,Readonly<{version:string;id:string}>>()
  const proofs=view.rows.map(row=>{

@@ -75,7 +75,7 @@ export async function readContentApprovals(host:ContentRevisionReadHost,approval
    throw Error('CONTENT_APPROVAL_STALE')
  }
  await view.refresh();assertScope()
- if(view.countReported!==true||view.rows.length!==requested.length||view.total!==requested.length||view.nextPageAvailable===true)
+ if(!view.isCompleteResult(requested.length))
   throw Error('CONTENT_APPROVAL_NOT_UNIQUE')
  const assertResult=view.captureReadResult(),records=new Map<string,ReturnType<typeof bindApproval>>()
  for(const row of view.rows){

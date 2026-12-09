@@ -78,7 +78,7 @@ export class LowcodeDataSpaceModelSourceReader implements PageDataSpaceModelSour
       const view=template.createQueryView(`tableTarget_${crypto.randomUUID().replaceAll('-','')}`);owned.push(view)
       view.queryConfig={...view.queryConfig,allPages:true};view.filterExpression=filter.toJSON()
       await view.refresh();assertCurrent()
-      if(dataSet.destroyed||view.destroyed||view.loadingError||view.requestState!==RequestState.Loaded||view.rows.length!==view.total||!view.countReported)throw Error('数据库目标来源未完整读取')
+      if(dataSet.destroyed||view.destroyed||view.loadingError||view.requestState!==RequestState.Loaded||!view.isCompleteResult())throw Error('数据库目标来源未完整读取')
       return view
     }
     try{

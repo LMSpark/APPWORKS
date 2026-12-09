@@ -101,8 +101,8 @@ export function createAppAuthReview({list, audit, isCurrent, onConfirmed}: Revie
       record.assertList()
       if (audit.loadingError) throw audit.loadingError
       const auditRow = audit.rows.length === 1 ? audit.rows[0] : undefined
-      if (!result.success || result.refreshStatus !== 'read' || !auditRow || audit.countReported !== true || audit.total !== 1
-        || audit.nextPageAvailable === true || audit.getPkKey(auditRow) !== id || !isPendingRequest(audit, auditRow, publisher)) {
+      if (!result.success || result.refreshStatus !== 'read' || !auditRow || !audit.isCompleteResult(1)
+        || audit.getPkKey(auditRow) !== id || !isPendingRequest(audit, auditRow, publisher)) {
         throw new Error('未读取到当前待审范围内唯一可读的原申请记录')
       }
       if (!canWriteDecision(audit, auditRow)) throw new Error('无权审核该申请')

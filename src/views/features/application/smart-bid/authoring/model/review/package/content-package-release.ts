@@ -46,7 +46,7 @@ export async function readPackageSignatureChecks(host:ContentRevisionReadHost,pa
  }
  await view.refresh()
  assertScope()
- if(view.countReported!==true||view.total!==view.rows.length||view.nextPageAvailable===true)
+ if(!view.isCompleteResult())
   throw Error('SUBMISSION_PACKAGE_SIGNATURE_INCOMPLETE')
  const assertResult=view.captureReadResult()
  return Object.freeze(view.rows.map((row):SignatureCheck=>{

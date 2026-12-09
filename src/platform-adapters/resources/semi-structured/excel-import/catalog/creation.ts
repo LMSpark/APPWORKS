@@ -40,7 +40,7 @@ function assertOnlyCoding(state:State,intent:Intent,code:string):void{
 function targetRow(state:State,intent:Intent):DataRow{
  original(state,intent)
  const view=state.target,row=view.rows[0]
- if(view.requestState!==RequestState.Loaded||view.loadingError||!view.countReported||view.queryContext['importConfigId']!==intent.id||view.rows.length!==1||view.total!==1||!row||view.getPkKey(row)!==intent.id
+ if(view.requestState!==RequestState.Loaded||view.loadingError||!view.isCompleteResult(1)||view.queryContext['importConfigId']!==intent.id||!row||view.getPkKey(row)!==intent.id
   ||[...fields,'coding'].some(field=>view.fieldAccess(row,field).read!=='visible'))throw Error('Excel原方案尚未独立回读或所需字段不可读')
  return row
 }

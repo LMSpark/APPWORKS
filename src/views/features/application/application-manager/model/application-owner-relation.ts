@@ -4,6 +4,7 @@
  * 边界：精确复核使用同表的独立 DataView，不改原表单的查询结果或编辑覆盖。
  */
 import type {DataView} from '@spark-appworks/spark-data'
+import {withQueryView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 
 export type ApplicationOwnerRelation = Readonly<{id: string | number; person: unknown}>
@@ -25,7 +26,7 @@ function scopedValue(owner: DataView, field: string): string | number {
 export function readApplicationOwnerRelation(owner: DataView, appId: string): ApplicationOwnerRelation | undefined {
   owner.captureReadResult()()
   if (owner.rows.length > 1) throw Error('当前应用存在多条负责人关系，请核对后再编辑')
-  if (!owner.countReported || owner.total !== owner.rows.length || owner.nextPageAvailable === true) {
+  if (!owner.isCompleteResult()) {
     throw Error('负责人关系未读全，请刷新后再编辑')
   }
   const original = owner.rows[0]
@@ -49,8 +50,7 @@ export async function refreshApplicationOwnerRelation(input: Readonly<{
   requireWrite?: boolean
 }>): Promise<ApplicationOwnerRelation | undefined> {
   const {owner, appId, requireWrite} = input
-  const verification = owner.createQueryView(`ownerRelation_${crypto.randomUUID()}`)
-  try {
+  return await withQueryView(owner, 'ownerRelation', async verification => {
     verification.queryConfig = {...verification.queryConfig, cacheType: 'none'}
     verification.queryContext = {...verification.queryContext, appId}
     const result = await verification.requestRefresh({defer: false})
@@ -63,5 +63,5 @@ export async function refreshApplicationOwnerRelation(input: Readonly<{
       }
     }
     return relation
-  } finally {verification.dataTable?.destroyView(verification.viewId)}
+  })
 }

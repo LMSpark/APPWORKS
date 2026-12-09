@@ -36,9 +36,6 @@ function validScope(view:DataView):boolean {
   &&hasContentScopeCondition(view,'projectId',{Type:'GetInputParam',ParamName:'projectId'})
   &&view.scopeFilter!==undefined&&hashScope(view.scopeFilter)
 }
-function complete(view:DataView,count:number):boolean {
- return view.countReported===true&&view.total===count&&view.rows.length===count&&view.nextPageAvailable!==true
-}
 
 /** 一次完整成员查询保留所有原证明；结构、集合或任一摘要不符均不交出有效绑定。 */
 export async function readContentSnapshotNodes(host:ContentRevisionReadHost,snapshot:ContentSnapshotIndexBinding):Promise<ContentSnapshotNodesBinding> {
@@ -77,7 +74,7 @@ export async function readContentSnapshotNodes(host:ContentRevisionReadHost,snap
  }
  await view.refresh();assertScope()
  const assertResult=view.captureReadResult()
- if(!complete(view,members.length))throw Error('CONTENT_SNAPSHOT_NODES_INCOMPLETE')
+ if(!view.isCompleteResult(members.length))throw Error('CONTENT_SNAPSHOT_NODES_INCOMPLETE')
  const seen=new Set<string>()
  const prepared=view.rows.map(row=>{
   const nodeId=row['nodeId'],hash=row['nodeHash']
@@ -96,7 +93,7 @@ export async function readContentSnapshotNodes(host:ContentRevisionReadHost,snap
  if(prepared.some((item,index)=>item.hash!==digests[index]))throw Error('CONTENT_SNAPSHOT_NODES_HASH')
  const assertCurrent=()=>{
   assertScope();assertResult();prepared.forEach(item=>item.proof())
-  if(!complete(view,members.length))throw Error('CONTENT_SNAPSHOT_NODES_INCOMPLETE')
+  if(!view.isCompleteResult(members.length))throw Error('CONTENT_SNAPSHOT_NODES_INCOMPLETE')
  }
  const subtreeHashes=await hashContentSubtrees({projectId,nodes:prepared.map(({payload,hash})=>({
   nodeId:payload.nodeId,parentId:payload.parentId,index:payload.index,type:payload.type,nodeHash:hash}))})

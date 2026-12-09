@@ -149,7 +149,7 @@ function openChoose(): void {
   message.value = ''
   try {
     const relations = view(relationKey), sysid = props.sysid, assertResult = relations.captureReadResult()
-    if (relations.countReported !== true || relations.nextPageAvailable === true || relations.total !== relations.rows.length) {
+    if (!relations.isCompleteResult()) {
       throw new Error('未能确认当前应用的数据库关联已读全')
     }
     const original = relations.rows.map(row => {
@@ -205,8 +205,7 @@ async function reportReadback(relations: DataView, request: RelationReadback): P
     if (exact.refreshStatus !== 'read') throw exact.error ?? new Error(exact.message ?? '原关系未完成读取')
     readback.captureReadResult()()
     const expectedCount = databaseId === undefined ? 0 : 1
-    if (!readback.countReported || readback.nextPageAvailable === true
-      || readback.total !== expectedCount || readback.rows.length !== expectedCount) {
+    if (!readback.isCompleteResult(expectedCount)) {
       throw new Error(databaseId === undefined ? '原关系仍可读或未确认消失' : '回读未返回唯一原关联')
     }
     if (databaseId !== undefined) {

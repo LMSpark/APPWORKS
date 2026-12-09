@@ -57,7 +57,7 @@ export async function readRegisteredTenderFollowupNotices(host:ContentRevisionRe
  }
  await view.refresh()
  assertScope()
- if(view.countReported!==true||view.nextPageAvailable===true||view.total!==view.rows.length)
+ if(!view.isCompleteResult())
   throw Error('TENDER_FOLLOWUP_READ_INCOMPLETE')
  const assertRead=view.captureReadResult()
  const assertCurrent=()=>{assertScope();assertRead()}

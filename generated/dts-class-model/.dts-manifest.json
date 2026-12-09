@@ -3464,6 +3464,12 @@
       "sourceModifiedAt": "2026-12-07T16:05:21.893Z",
       "declarationFingerprint": "e8b1c53ac9a0e0bc44476a35e93fd76395499afe16aec46ee21fded694365b9f"
     },
+    "packages/spark-data/src/data-view/data-view-query-scope.ts": {
+      "sourceFile": "packages/spark-data/src/data-view/data-view-query-scope.ts",
+      "shardFile": "files/packages/spark-data/src/data-view/data-view-query-scope.ts.json",
+      "sourceModifiedAt": "2026-12-09T02:08:46.773Z",
+      "declarationFingerprint": "af9c6a55dba2d744c9e4f47bdcc3ca4ab229d2ffb4952781aa8aaeff57bb4c4c"
+    },
     "packages/spark-data/src/data-view/data-view-rows.ts": {
       "sourceFile": "packages/spark-data/src/data-view/data-view-rows.ts",
       "shardFile": "files/packages/spark-data/src/data-view/data-view-rows.ts.json",
@@ -3497,8 +3503,8 @@
     "packages/spark-data/src/data-view/data-view.ts": {
       "sourceFile": "packages/spark-data/src/data-view/data-view.ts",
       "shardFile": "files/packages/spark-data/src/data-view/data-view.ts.json",
-      "sourceModifiedAt": "2026-12-07T10:06:25.922Z",
-      "declarationFingerprint": "93070f5cd600ca9a7a51d33a4d2a3555c3e3a5a406b3db2a15ad27752dc4ccd8"
+      "sourceModifiedAt": "2026-12-09T02:08:38.394Z",
+      "declarationFingerprint": "343119ff543b29fce887ea2481dea766d3e969bc269163a304ab1ed5a7503475"
     },
     "packages/spark-data/src/dataset/dataset-config-from-json.ts": {
       "sourceFile": "packages/spark-data/src/dataset/dataset-config-from-json.ts",
@@ -3569,8 +3575,8 @@
     "packages/spark-data/src/index.ts": {
       "sourceFile": "packages/spark-data/src/index.ts",
       "shardFile": "files/packages/spark-data/src/index.ts.json",
-      "sourceModifiedAt": "2026-12-08T22:09:18.799Z",
-      "declarationFingerprint": "2e457fa38d95a57117afcace2091fe021345ae40056bb1d1e5da512c8772a6fb"
+      "sourceModifiedAt": "2026-12-09T02:08:56.067Z",
+      "declarationFingerprint": "76d256f5778cdf8d614c69813ca1b32fd5c2c8044d327d8a1c213f1c7bce3f71"
     },
     "packages/spark-data/src/metadata.ts": {
       "sourceFile": "packages/spark-data/src/metadata.ts",
@@ -4223,8 +4229,8 @@
     "packages/spark-data/src/strategies/query/read-result-delegate.ts": {
       "sourceFile": "packages/spark-data/src/strategies/query/read-result-delegate.ts",
       "shardFile": "files/packages/spark-data/src/strategies/query/read-result-delegate.ts.json",
-      "sourceModifiedAt": "2026-12-07T09:00:16.261Z",
-      "declarationFingerprint": "14444c244b20468f464864812c03d8c22082381c970ec84bf68de7de38402a13"
+      "sourceModifiedAt": "2026-12-09T02:08:38.396Z",
+      "declarationFingerprint": "23fbcb5e4113a914ed5b1b79463d3bb7e6fff227acdbfc47411c642bc6522398"
     },
     "packages/spark-data/src/strategies/query/source-lifecycle-delegate.ts": {
       "sourceFile": "packages/spark-data/src/strategies/query/source-lifecycle-delegate.ts",
@@ -4619,7 +4625,7 @@
     "packages/spark-project-model/src/index.ts": {
       "sourceFile": "packages/spark-project-model/src/index.ts",
       "shardFile": "files/packages/spark-project-model/src/index.ts.json",
-      "sourceModifiedAt": "2026-12-08T22:10:54.818Z",
+      "sourceModifiedAt": "2026-12-09T02:26:13.597Z",
       "declarationFingerprint": "6ad48d9eead164ff674d1697f0e554505ab4d82c4016d7fdfbc06736c031f614"
     },
     "packages/spark-project-model/src/io/project-blueprint-client.ts": {
@@ -5267,7 +5273,7 @@
     "src/platform-adapters/application-access/lowcode-application-catalog.ts": {
       "sourceFile": "src/platform-adapters/application-access/lowcode-application-catalog.ts",
       "shardFile": "files/src/platform-adapters/application-access/lowcode-application-catalog.ts.json",
-      "sourceModifiedAt": "2026-12-07T09:22:13.804Z",
+      "sourceModifiedAt": "2026-12-09T01:20:30.202Z",
       "declarationFingerprint": "8bf36b068f3c00a417b8bdea3a3f4511b163e2e315f4b1b5e4a47db1b44a4f4a"
     },
     "src/platform-adapters/application-access/lowcode-application-entry.ts": {
@@ -5315,7 +5321,7 @@
     "src/platform-adapters/data-space/formal-record-absence.ts": {
       "sourceFile": "src/platform-adapters/data-space/formal-record-absence.ts",
       "shardFile": "files/src/platform-adapters/data-space/formal-record-absence.ts.json",
-      "sourceModifiedAt": "2026-12-06T21:45:25.418Z",
+      "sourceModifiedAt": "2026-12-09T02:08:56.286Z",
       "declarationFingerprint": "c5d0f333af6861a2360ba700013ceb00e07b18c4f19cd424a778834387152e3d"
     },
     "src/platform-adapters/data-space/input-parameters/input-parameter-references.ts": {
@@ -5441,7 +5447,7 @@
     "src/platform-adapters/data-space/model-source/model-source-reader.ts": {
       "sourceFile": "src/platform-adapters/data-space/model-source/model-source-reader.ts",
       "shardFile": "files/src/platform-adapters/data-space/model-source/model-source-reader.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:42:45.784Z",
+      "sourceModifiedAt": "2026-12-09T01:20:30.186Z",
       "declarationFingerprint": "87b3d2b73c8ea603c343c093f566e34bcb7d1a26dc9f332ee6393a849e6f9f25"
     },
     "src/platform-adapters/data-space/model-source/model/model-component-fork.ts": {
@@ -5795,7 +5801,7 @@
     "src/platform-adapters/project/blueprint-node-read.ts": {
       "sourceFile": "src/platform-adapters/project/blueprint-node-read.ts",
       "shardFile": "files/src/platform-adapters/project/blueprint-node-read.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:35:52.942Z",
+      "sourceModifiedAt": "2026-12-09T01:20:30.215Z",
       "declarationFingerprint": "41e26b379727fd8e278003592c708015480c02e1c16638f13731e2141fe74e55"
     },
     "src/platform-adapters/project/blueprint-record-tree.ts": {
@@ -5813,13 +5819,13 @@
     "src/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog.ts": {
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog.ts",
       "shardFile": "files/src/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog.ts.json",
-      "sourceModifiedAt": "2026-12-05T19:28:08.697Z",
+      "sourceModifiedAt": "2026-12-09T02:08:56.297Z",
       "declarationFingerprint": "044d2fc684a97f71a215b31b11bcfb0b3c5060c1bb886dcb861b7105e055369c"
     },
     "src/platform-adapters/project/blueprint-workspace/blueprint-binding-preflight.ts": {
       "sourceFile": "src/platform-adapters/project/blueprint-workspace/blueprint-binding-preflight.ts",
       "shardFile": "files/src/platform-adapters/project/blueprint-workspace/blueprint-binding-preflight.ts.json",
-      "sourceModifiedAt": "2026-12-05T18:52:25.609Z",
+      "sourceModifiedAt": "2026-12-09T02:08:56.298Z",
       "declarationFingerprint": "97aab6cfb9d1605a8e67d47e612f64fd6c0f4a10c7676ffc2b1c647ac31e6eb1"
     },
     "src/platform-adapters/project/blueprint-workspace/blueprint-child-node.ts": {
@@ -6053,7 +6059,7 @@
     "src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts": {
       "sourceFile": "src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts",
       "shardFile": "files/src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts.json",
-      "sourceModifiedAt": "2026-11-23T08:03:44.248Z",
+      "sourceModifiedAt": "2026-12-09T01:40:10.530Z",
       "declarationFingerprint": "18d7e853d50050c6d722fcd6e536b050a4e71acd6ce20ceba50f4d0bf528f29b"
     },
     "src/platform-adapters/resources/database/catalog/table/register-view-ops.ts": {
@@ -6125,13 +6131,13 @@
     "src/platform-adapters/resources/integration/api-management/queries.ts": {
       "sourceFile": "src/platform-adapters/resources/integration/api-management/queries.ts",
       "shardFile": "files/src/platform-adapters/resources/integration/api-management/queries.ts.json",
-      "sourceModifiedAt": "2026-11-20T20:59:32.654Z",
+      "sourceModifiedAt": "2026-12-09T01:40:10.522Z",
       "declarationFingerprint": "e6f9143a7a8b67a63dca8cc33a1f8d6e7b631abcb276ef017db77ac19869c108"
     },
     "src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts": {
       "sourceFile": "src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts",
       "shardFile": "files/src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:35:53.247Z",
+      "sourceModifiedAt": "2026-12-09T01:40:10.584Z",
       "declarationFingerprint": "afcbee139ef74815877943f4497e6ad1f80c6c46ef855a0a42fdbc822163229a"
     },
     "src/platform-adapters/resources/integration/api-management/runtime-bindings.ts": {
@@ -6245,13 +6251,13 @@
     "src/platform-adapters/resources/semi-structured/excel-import/association-fields.ts": {
       "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/association-fields.ts",
       "shardFile": "files/src/platform-adapters/resources/semi-structured/excel-import/association-fields.ts.json",
-      "sourceModifiedAt": "2026-11-20T20:59:32.669Z",
+      "sourceModifiedAt": "2026-12-09T01:40:10.659Z",
       "declarationFingerprint": "7cde3ae0a2480f873e29baaecbddc69c1c113ecf3e6e08da228ec54a17241025"
     },
     "src/platform-adapters/resources/semi-structured/excel-import/catalog/creation.ts": {
       "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/catalog/creation.ts",
       "shardFile": "files/src/platform-adapters/resources/semi-structured/excel-import/catalog/creation.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:42:46.074Z",
+      "sourceModifiedAt": "2026-12-09T01:40:10.537Z",
       "declarationFingerprint": "ee3ce9626a2c561281180cca96055cd6683d6dd7f7e4151e742db11b316d5abb"
     },
     "src/platform-adapters/resources/semi-structured/excel-import/catalog/template.ts": {
@@ -6263,25 +6269,25 @@
     "src/platform-adapters/resources/semi-structured/excel-import/configuration-edit.ts": {
       "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/configuration-edit.ts",
       "shardFile": "files/src/platform-adapters/resources/semi-structured/excel-import/configuration-edit.ts.json",
-      "sourceModifiedAt": "2026-11-23T08:02:15.457Z",
+      "sourceModifiedAt": "2026-12-09T01:40:10.569Z",
       "declarationFingerprint": "74d88d8e5f0e55d290e313a1a9714034b432d777c2b46185b79c8ca4a751292a"
     },
     "src/platform-adapters/resources/semi-structured/excel-import/configuration-removal.ts": {
       "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/configuration-removal.ts",
       "shardFile": "files/src/platform-adapters/resources/semi-structured/excel-import/configuration-removal.ts.json",
-      "sourceModifiedAt": "2026-11-23T08:02:15.458Z",
+      "sourceModifiedAt": "2026-12-09T01:40:10.664Z",
       "declarationFingerprint": "c1c6671c0a3bcf585c6b20c06838eff3cf8710e50fc2208afc278e04d91e4f49"
     },
     "src/platform-adapters/resources/semi-structured/excel-import/edit-references.ts": {
       "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/edit-references.ts",
       "shardFile": "files/src/platform-adapters/resources/semi-structured/excel-import/edit-references.ts.json",
-      "sourceModifiedAt": "2026-11-20T20:59:32.673Z",
+      "sourceModifiedAt": "2026-12-09T01:40:10.629Z",
       "declarationFingerprint": "5a1b2bb73d6e0fd9cef44c99a5009a14ea9e4c312705a7f2419167041cf1d293"
     },
     "src/platform-adapters/resources/semi-structured/excel-import/field-reference.ts": {
       "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/field-reference.ts",
       "shardFile": "files/src/platform-adapters/resources/semi-structured/excel-import/field-reference.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:35:53.334Z",
+      "sourceModifiedAt": "2026-12-09T01:40:10.639Z",
       "declarationFingerprint": "d2ba4557ae7b9bf3212acb2ad2f80d04191bc945c2aacfe2345b8470a603e49b"
     },
     "src/platform-adapters/resources/semi-structured/excel-import/layout-target-references.ts": {
@@ -6311,7 +6317,7 @@
     "src/platform-adapters/resources/semi-structured/excel-import/metadata/physical-fields.ts": {
       "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/metadata/physical-fields.ts",
       "shardFile": "files/src/platform-adapters/resources/semi-structured/excel-import/metadata/physical-fields.ts.json",
-      "sourceModifiedAt": "2026-11-20T20:59:32.683Z",
+      "sourceModifiedAt": "2026-12-09T01:40:10.651Z",
       "declarationFingerprint": "3c8d11b052ef769482180b308c77236a753d4d5258e57734d13265a670e52d91"
     },
     "src/platform-adapters/resources/semi-structured/excel-import/metadata/physical-source.ts": {
@@ -6323,7 +6329,7 @@
     "src/platform-adapters/resources/semi-structured/excel-import/metadata/queries.ts": {
       "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/metadata/queries.ts",
       "shardFile": "files/src/platform-adapters/resources/semi-structured/excel-import/metadata/queries.ts.json",
-      "sourceModifiedAt": "2026-11-20T20:59:32.687Z",
+      "sourceModifiedAt": "2026-12-09T01:40:10.645Z",
       "declarationFingerprint": "3c0f985077e823d3784e9ee45e882db5ae6988f6c0d3c362cb3dc1bb4e19c766"
     },
     "src/platform-adapters/resources/semi-structured/excel-import/resource.ts": {
@@ -6335,7 +6341,7 @@
     "src/platform-adapters/resources/semi-structured/excel-import/stored-reference.ts": {
       "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/stored-reference.ts",
       "shardFile": "files/src/platform-adapters/resources/semi-structured/excel-import/stored-reference.ts.json",
-      "sourceModifiedAt": "2026-11-20T20:59:32.688Z",
+      "sourceModifiedAt": "2026-12-09T02:08:56.300Z",
       "declarationFingerprint": "dcfb9d78595fea50cfebc44070b70fe7226ed9395c519f97c5679a3769ea20e7"
     },
     "src/platform-adapters/resources/semi-structured/excel-import/target-references.ts": {
@@ -6347,7 +6353,7 @@
     "src/platform-adapters/resources/semi-structured/excel-import/target-selection.ts": {
       "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/target-selection.ts",
       "shardFile": "files/src/platform-adapters/resources/semi-structured/excel-import/target-selection.ts.json",
-      "sourceModifiedAt": "2026-11-20T20:59:32.689Z",
+      "sourceModifiedAt": "2026-12-09T01:40:30.162Z",
       "declarationFingerprint": "f8d3056a74e8c231cc7b60bbd6ae5562cd457af26bd344c82e7f2ef8cf817fd8"
     },
     "src/platform-adapters/resources/semi-structured/excel-import/transform/definition.ts": {
@@ -6419,7 +6425,7 @@
     "src/platform-adapters/resources/semi-structured/pdf-inspect/execution-rule.ts": {
       "sourceFile": "src/platform-adapters/resources/semi-structured/pdf-inspect/execution-rule.ts",
       "shardFile": "files/src/platform-adapters/resources/semi-structured/pdf-inspect/execution-rule.ts.json",
-      "sourceModifiedAt": "2026-11-20T20:59:32.698Z",
+      "sourceModifiedAt": "2026-12-09T01:40:30.117Z",
       "declarationFingerprint": "6775c7eb20309d9d5547a34f1845148b3463b1f821b84642416085032e5a19cb"
     },
     "src/platform-adapters/resources/semi-structured/pdf-inspect/init-command.ts": {
@@ -6569,7 +6575,7 @@
     "src/platform-adapters/resources/structured-config/data-code/reference-ops.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/data-code/reference-ops.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/data-code/reference-ops.ts.json",
-      "sourceModifiedAt": "2026-11-20T20:59:32.715Z",
+      "sourceModifiedAt": "2026-12-09T01:40:30.093Z",
       "declarationFingerprint": "96b6a39c9171b6286208d10f83cd673d4a775af9bca2c83c7b28390ef45313a6"
     },
     "src/platform-adapters/resources/structured-config/data-code/resource.ts": {
@@ -6617,7 +6623,7 @@
     "src/platform-adapters/resources/structured-config/dictionary/workspace.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/dictionary/workspace.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/dictionary/workspace.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:35:53.505Z",
+      "sourceModifiedAt": "2026-12-09T01:40:30.118Z",
       "declarationFingerprint": "bec0458934bdfe8c2660b28ec223f2729c6471aad43bd8d75d8ef20d39566166"
     },
     "src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts": {
@@ -6647,7 +6653,7 @@
     "src/platform-adapters/resources/structured-config/dimension-source/directory-reference-check.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/directory-reference-check.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/dimension-source/directory-reference-check.ts.json",
-      "sourceModifiedAt": "2026-12-07T20:10:17.367Z",
+      "sourceModifiedAt": "2026-12-09T02:08:56.302Z",
       "declarationFingerprint": "3f35c593d4f0030c7d2df32fe6659b8db8826a08f497e9315d02548ef7fcdfab"
     },
     "src/platform-adapters/resources/structured-config/dimension-source/event-editor.ts": {
@@ -6659,7 +6665,7 @@
     "src/platform-adapters/resources/structured-config/dimension-source/ledger-guard.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/ledger-guard.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/dimension-source/ledger-guard.ts.json",
-      "sourceModifiedAt": "2026-12-07T20:10:28.906Z",
+      "sourceModifiedAt": "2026-12-09T01:40:42.831Z",
       "declarationFingerprint": "d765f52a68fda7cbd1227bc7b6877db76a19363fac3593fbe9e4b3f81b1abf7e"
     },
     "src/platform-adapters/resources/structured-config/dimension-source/model-rules.ts": {
@@ -6677,7 +6683,7 @@
     "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/dimension-source/source-readback.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:35:53.610Z",
+      "sourceModifiedAt": "2026-12-09T02:08:56.305Z",
       "declarationFingerprint": "8cc7129dafe23945963c64119680e9abe61bc8d88c8a8d2eb467b43dd298618f"
     },
     "src/platform-adapters/resources/structured-config/dimension-source/view-support.ts": {
@@ -6713,7 +6719,7 @@
     "src/platform-adapters/resources/structured-config/logic-view/output/publication-edit.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/logic-view/output/publication-edit.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/logic-view/output/publication-edit.ts.json",
-      "sourceModifiedAt": "2026-11-23T08:03:44.197Z",
+      "sourceModifiedAt": "2026-12-09T01:40:56.771Z",
       "declarationFingerprint": "d10b1367c397af33a0e4912cf06547fb337ce7d511a6211269fd129a510050d6"
     },
     "src/platform-adapters/resources/structured-config/logic-view/output/publication-plan.ts": {
@@ -6737,7 +6743,7 @@
     "src/platform-adapters/resources/structured-config/logic-view/source-views.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/logic-view/source-views.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/logic-view/source-views.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:42:46.135Z",
+      "sourceModifiedAt": "2026-12-09T01:40:56.744Z",
       "declarationFingerprint": "80f2fea4829ff21d735181810c82e0556e459bb7c4988a37768d488bff794e77"
     },
     "src/platform-adapters/resources/structured-config/workflow-definition/boundaries.ts": {
@@ -6911,7 +6917,7 @@
     "src/platform-adapters/resources/structured-config/workflow-definition/source/copy-target.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/source/copy-target.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/workflow-definition/source/copy-target.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:42:46.168Z",
+      "sourceModifiedAt": "2026-12-09T01:40:56.753Z",
       "declarationFingerprint": "c0391c55cbca96791db6d637d226e69474c9c35ca506dc80dfe8ab61a198ac2c"
     },
     "src/platform-adapters/resources/structured-config/workflow-definition/source/query-model-create.ts": {
@@ -7007,7 +7013,7 @@
     "src/platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback.ts": {
       "sourceFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback.ts",
       "shardFile": "files/src/platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:35:53.923Z",
+      "sourceModifiedAt": "2026-12-09T01:40:56.748Z",
       "declarationFingerprint": "318c3ad6a7f71804ee728752424cdabdb3495794f19d0f1fe86da78a039871d8"
     },
     "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-dispatch.ts": {
@@ -7019,7 +7025,7 @@
     "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts": {
       "sourceFile": "src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts",
       "shardFile": "files/src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:35:53.932Z",
+      "sourceModifiedAt": "2026-12-09T02:08:56.306Z",
       "declarationFingerprint": "97feb41a424897a9c7217176ab4c02e19e6702f79dae616bbf022ecde3e36fb5"
     },
     "src/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource.ts": {
@@ -7163,7 +7169,7 @@
     "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts": {
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts",
       "shardFile": "files/src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts.json",
-      "sourceModifiedAt": "2026-12-08T04:54:21.618Z",
+      "sourceModifiedAt": "2026-12-09T02:08:56.312Z",
       "declarationFingerprint": "a69964e801d2c5c38d977cd4942bd2a06d2b5b0f65d0fd870f0e88d9911346aa"
     },
     "src/platform-adapters/resources/system/workflow/manage/flow-run-detail/flow-run-detail-graph-projection.ts": {
@@ -7547,7 +7553,7 @@
     "src/views/features/application/application-context/ui/application-database-relations-content.vue": {
       "sourceFile": "src/views/features/application/application-context/ui/application-database-relations-content.vue",
       "shardFile": "files/src/views/features/application/application-context/ui/application-database-relations-content.vue.json",
-      "sourceModifiedAt": "2026-12-08T01:51:23.257Z",
+      "sourceModifiedAt": "2026-12-09T01:18:52.901Z",
       "declarationFingerprint": "9051527dda5284f632c53bdbe773dd12409496d1e0df730c87c3614db00323a4"
     },
     "src/views/features/application/application-context/ui/application-database-relations-page.vue": {
@@ -7625,7 +7631,7 @@
     "src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-save.ts": {
       "sourceFile": "src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-save.ts",
       "shardFile": "files/src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-save.ts.json",
-      "sourceModifiedAt": "2026-11-27T13:25:57.640Z",
+      "sourceModifiedAt": "2026-12-09T01:18:52.885Z",
       "declarationFingerprint": "35ba4dfbab67339c11347b4a7a975154c156835bebd9c41ce42ac77272abe1c8"
     },
     "src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-verify.ts": {
@@ -7829,19 +7835,19 @@
     "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts": {
       "sourceFile": "src/views/features/application/application-function-management/ui/use-application-function-prototype.ts",
       "shardFile": "files/src/views/features/application/application-function-management/ui/use-application-function-prototype.ts.json",
-      "sourceModifiedAt": "2026-12-04T22:36:06.480Z",
+      "sourceModifiedAt": "2026-12-09T01:18:52.893Z",
       "declarationFingerprint": "63ea53d9a62c4938c47ba453fe6996030fd831e1d6f8baeae9fd9c652fb855c1"
     },
     "src/views/features/application/application-manager/model/application-create-companion.ts": {
       "sourceFile": "src/views/features/application/application-manager/model/application-create-companion.ts",
       "shardFile": "files/src/views/features/application/application-manager/model/application-create-companion.ts.json",
-      "sourceModifiedAt": "2026-12-05T12:00:45.144Z",
+      "sourceModifiedAt": "2026-12-09T02:08:56.314Z",
       "declarationFingerprint": "76d7814e375e7ddc085db0bce855b6f1877f63c60e67ffbab5ee7e7b795a3ded"
     },
     "src/views/features/application/application-manager/model/application-create-main.ts": {
       "sourceFile": "src/views/features/application/application-manager/model/application-create-main.ts",
       "shardFile": "files/src/views/features/application/application-manager/model/application-create-main.ts.json",
-      "sourceModifiedAt": "2026-12-05T11:48:19.071Z",
+      "sourceModifiedAt": "2026-12-09T02:08:56.316Z",
       "declarationFingerprint": "15360614de3de1651b7902eeecd6bfb22cbcd7630a871e113dc95136188df056"
     },
     "src/views/features/application/application-manager/model/application-database-selection.ts": {
@@ -7859,19 +7865,19 @@
     "src/views/features/application/application-manager/model/application-manager-model.ts": {
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "shardFile": "files/src/views/features/application/application-manager/model/application-manager-model.ts.json",
-      "sourceModifiedAt": "2026-12-08T01:52:10.243Z",
+      "sourceModifiedAt": "2026-12-09T02:15:12.895Z",
       "declarationFingerprint": "43e002a0837db3e50a3508db02aa0003774ffc6ea8c90e3c0c196e5d6b4ce009"
     },
     "src/views/features/application/application-manager/model/application-owner-candidates.ts": {
       "sourceFile": "src/views/features/application/application-manager/model/application-owner-candidates.ts",
       "shardFile": "files/src/views/features/application/application-manager/model/application-owner-candidates.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:35:54.946Z",
+      "sourceModifiedAt": "2026-12-09T01:19:24.883Z",
       "declarationFingerprint": "2a634dfa285234c53df09cde65072a7c64256f7db38215d4b1df7a1ef8fdb34d"
     },
     "src/views/features/application/application-manager/model/application-owner-relation.ts": {
       "sourceFile": "src/views/features/application/application-manager/model/application-owner-relation.ts",
       "shardFile": "files/src/views/features/application/application-manager/model/application-owner-relation.ts.json",
-      "sourceModifiedAt": "2026-12-05T11:39:10.427Z",
+      "sourceModifiedAt": "2026-12-09T02:08:56.331Z",
       "declarationFingerprint": "7252ecbe81eb62ca7b3d7d7f992a2e5011df695d53bc85a2130ae08afaa26afa"
     },
     "src/views/features/application/application-manager/ui/application-manager-form-dialog.vue": {
@@ -7943,13 +7949,13 @@
     "src/views/features/application/data-menu/ui/data-menu-page.vue": {
       "sourceFile": "src/views/features/application/data-menu/ui/data-menu-page.vue",
       "shardFile": "files/src/views/features/application/data-menu/ui/data-menu-page.vue.json",
-      "sourceModifiedAt": "2026-12-03T22:55:30.081Z",
+      "sourceModifiedAt": "2026-12-09T02:08:56.335Z",
       "declarationFingerprint": "720c2acbad2528546f9260e00b918ba43830a5f1497e24d738c9125ca36063d0"
     },
     "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts": {
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts",
       "shardFile": "files/src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts.json",
-      "sourceModifiedAt": "2026-12-08T02:37:01.241Z",
+      "sourceModifiedAt": "2026-12-09T02:08:56.338Z",
       "declarationFingerprint": "50c195381eb285d644aa09418da8f2f626a50348ccd375ca07e4450b4a41e1e0"
     },
     "src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue": {
@@ -7961,7 +7967,7 @@
     "src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts": {
       "sourceFile": "src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts",
       "shardFile": "files/src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts.json",
-      "sourceModifiedAt": "2026-12-08T02:37:30.233Z",
+      "sourceModifiedAt": "2026-12-09T01:19:40.058Z",
       "declarationFingerprint": "07635697f49b178d5505633aad689f03d9999bab35a547287ef801109ca4d501"
     },
     "src/views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result.vue": {
@@ -7997,25 +8003,25 @@
     "src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts": {
       "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts",
       "shardFile": "files/src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts.json",
-      "sourceModifiedAt": "2026-12-05T10:21:44.996Z",
+      "sourceModifiedAt": "2026-12-09T02:08:56.339Z",
       "declarationFingerprint": "814c1c88edbbbb3e4d0fd0aeb96565a1133ed704c567ebabfca8d3a4753ffb46"
     },
     "src/views/features/application/enterprise-regist-manager/model/enterprise-default-candidate.ts": {
       "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-default-candidate.ts",
       "shardFile": "files/src/views/features/application/enterprise-regist-manager/model/enterprise-default-candidate.ts.json",
-      "sourceModifiedAt": "2026-12-05T18:32:13.587Z",
+      "sourceModifiedAt": "2026-12-09T01:20:00.410Z",
       "declarationFingerprint": "7710d4c7245d7ff2f242bcdd27f6ed73c28adff9af8f31c4dc07479783b1c6d5"
     },
     "src/views/features/application/enterprise-regist-manager/model/enterprise-module-authorization-readback.ts": {
       "sourceFile": "src/views/features/application/enterprise-regist-manager/model/enterprise-module-authorization-readback.ts",
       "shardFile": "files/src/views/features/application/enterprise-regist-manager/model/enterprise-module-authorization-readback.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:35:55.214Z",
+      "sourceModifiedAt": "2026-12-09T02:08:56.341Z",
       "declarationFingerprint": "20b91ab66f8eeddc4b04aef57f6c865c364ebaeb66934e7117e0fa36db0f679a"
     },
     "src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue": {
       "sourceFile": "src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue",
       "shardFile": "files/src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue.json",
-      "sourceModifiedAt": "2026-12-08T02:42:05.815Z",
+      "sourceModifiedAt": "2026-12-09T01:20:00.425Z",
       "declarationFingerprint": "4edde1595f3c4727c9e4f5a1cc92302e465aac24523662910f8d28b39eac8884"
     },
     "src/views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog.vue": {
@@ -8045,7 +8051,7 @@
     "src/views/features/application/smart-bid/authoring/model/adoption/content-adoption-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/adoption/content-adoption-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/adoption/content-adoption-reader.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.120Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.704Z",
       "declarationFingerprint": "21b823f6ab39bf13d07369512d144434db3f6deadfbd2a466401b13a0d6e203d"
     },
     "src/views/features/application/smart-bid/authoring/model/adoption/content-adoption-snapshot-reader.ts": {
@@ -8075,7 +8081,7 @@
     "src/views/features/application/smart-bid/authoring/model/content-draft-save-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/content-draft-save-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/content-draft-save-reader.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.129Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.675Z",
       "declarationFingerprint": "831cc9cfdc9c9d0a106629f93b9f28e8c6043a0260e6b79f42576dc63d2f5466"
     },
     "src/views/features/application/smart-bid/authoring/model/content-fact-version-reader.ts": {
@@ -8093,19 +8099,19 @@
     "src/views/features/application/smart-bid/authoring/model/content-requirement-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/content-requirement-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/content-requirement-reader.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.133Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.678Z",
       "declarationFingerprint": "56eb5b00dfe84d5d0d42e371f359efe12251527387475e9d449bf61f06f27af9"
     },
     "src/views/features/application/smart-bid/authoring/model/content-revision-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/content-revision-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/content-revision-reader.ts.json",
-      "sourceModifiedAt": "2026-12-07T09:00:16.701Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.713Z",
       "declarationFingerprint": "bc2a54159e8ba0a2cc5702e0f08ec5ab861e8f157f265863453fa193c65c6098"
     },
     "src/views/features/application/smart-bid/authoring/model/content-snapshot-nodes.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/content-snapshot-nodes.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/content-snapshot-nodes.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.134Z",
+      "sourceModifiedAt": "2026-12-09T01:18:13.896Z",
       "declarationFingerprint": "71a34c00717e703a2469437bc8db5f992aa0c414e9c19ae70149800b6f88ba47"
     },
     "src/views/features/application/smart-bid/authoring/model/content-tender-record-reader.ts": {
@@ -8123,7 +8129,7 @@
     "src/views/features/application/smart-bid/authoring/model/draft/content-draft-response-versions.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/draft/content-draft-response-versions.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/draft/content-draft-response-versions.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.142Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.707Z",
       "declarationFingerprint": "e10b27ed65e8947b853958a3699f501cc51aaa2e6f5653f13d922887576e6422"
     },
     "src/views/features/application/smart-bid/authoring/model/hashes/content-revision-root-reader.ts": {
@@ -8141,7 +8147,7 @@
     "src/views/features/application/smart-bid/authoring/model/hashes/effective-fact-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/hashes/effective-fact-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/hashes/effective-fact-reader.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.148Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.695Z",
       "declarationFingerprint": "7898eeb562baaaac3f665267a9c73c3c5c2efd4c441822b2d1133443bfa1f42d"
     },
     "src/views/features/application/smart-bid/authoring/model/operation/content-operation-guide-reader.ts": {
@@ -8165,7 +8171,7 @@
     "src/views/features/application/smart-bid/authoring/model/review/content-approval-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/review/content-approval-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/review/content-approval-reader.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.155Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.681Z",
       "declarationFingerprint": "614e00967c233d1b36bc93cd6521ba623de460296f761cb349fad42e953c3faf"
     },
     "src/views/features/application/smart-bid/authoring/model/review/content-file-answer-reader.ts": {
@@ -8177,19 +8183,19 @@
     "src/views/features/application/smart-bid/authoring/model/review/content-paper-answer-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/review/content-paper-answer-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/review/content-paper-answer-reader.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.158Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.691Z",
       "declarationFingerprint": "ffe7c6ad40d6cc27fa0b7f4fe067281707e941c7b86d73d5485abc30e5ea8131"
     },
     "src/views/features/application/smart-bid/authoring/model/review/content-platform-field-review.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/review/content-platform-field-review.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/review/content-platform-field-review.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.160Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.722Z",
       "declarationFingerprint": "aa52d23095d061ebcd3ab7adcf674c5f0598f76a8e809b08a38d4ae87c5482b9"
     },
     "src/views/features/application/smart-bid/authoring/model/review/content-produced-file-review.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/review/content-produced-file-review.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/review/content-produced-file-review.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.162Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.725Z",
       "declarationFingerprint": "38bb14f89be1ec7f9d2d91a79ec090b98eaf86092d67b60b5c6efb92ed9402d4"
     },
     "src/views/features/application/smart-bid/authoring/model/review/content-review-coverage-reader.ts": {
@@ -8201,7 +8207,7 @@
     "src/views/features/application/smart-bid/authoring/model/review/content-review-findings-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/review/content-review-findings-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/review/content-review-findings-reader.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.166Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.716Z",
       "declarationFingerprint": "fe227fe113c2606164b9f1a0cf097d25b65fbeef59c532383e31f54c781b26a0"
     },
     "src/views/features/application/smart-bid/authoring/model/review/content-review-versions.ts": {
@@ -8243,7 +8249,7 @@
     "src/views/features/application/smart-bid/authoring/model/review/package/content-delivery-freeze-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/review/package/content-delivery-freeze-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/review/package/content-delivery-freeze-reader.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.176Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.758Z",
       "declarationFingerprint": "d0db9d1f05e98573a4501c202c029a0c3d7249b9933895c275a373a85a3f3ed7"
     },
     "src/views/features/application/smart-bid/authoring/model/review/package/content-delivery-package-preparation.ts": {
@@ -8255,7 +8261,7 @@
     "src/views/features/application/smart-bid/authoring/model/review/package/content-package-release.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/review/package/content-package-release.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/review/package/content-package-release.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.179Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.720Z",
       "declarationFingerprint": "11e71f8ac8c3d9a921170fd42b0fad1b07e2aca3b5fc29cfddb5c76cedf0b03c"
     },
     "src/views/features/application/smart-bid/authoring/model/review/package/content-package-review.ts": {
@@ -8273,7 +8279,7 @@
     "src/views/features/application/smart-bid/authoring/model/review/package/content-submission-package-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/review/package/content-submission-package-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/review/package/content-submission-package-reader.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.182Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.734Z",
       "declarationFingerprint": "9089a4740319e61c8da76c50892b25f6d3577bf1dad49270f86b50ab6d0fedf6"
     },
     "src/views/features/application/smart-bid/authoring/model/review/production/candidate-production-reader.ts": {
@@ -8285,7 +8291,7 @@
     "src/views/features/application/smart-bid/authoring/model/review/production/production-registration-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/review/production/production-registration-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/review/production/production-registration-reader.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.184Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.750Z",
       "declarationFingerprint": "e8346568ac72b03598f7406b0c543ea598a66744958dd6aec5694e1d7a7bdfeb"
     },
     "src/views/features/application/smart-bid/authoring/model/review/production/production-scenario-views.ts": {
@@ -8297,7 +8303,7 @@
     "src/views/features/application/smart-bid/authoring/model/review/submission/content-channel-receipt-candidates.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/review/submission/content-channel-receipt-candidates.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/review/submission/content-channel-receipt-candidates.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.185Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.737Z",
       "declarationFingerprint": "4a2998e8dbc512edd011ecc836e01665d95efcfe3a9c17c62a9e1e383816ee41"
     },
     "src/views/features/application/smart-bid/authoring/model/review/submission/content-channel-receipt-pairing-reader.ts": {
@@ -8309,13 +8315,13 @@
     "src/views/features/application/smart-bid/authoring/model/review/submission/content-signature-request-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/review/submission/content-signature-request-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/review/submission/content-signature-request-reader.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.187Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.731Z",
       "declarationFingerprint": "ca1c7c5b522df62576757fba53deae7bb85e73b5195b405a079ed1b76bc7e571"
     },
     "src/views/features/application/smart-bid/authoring/model/review/submission/content-submission-events-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/review/submission/content-submission-events-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/review/submission/content-submission-events-reader.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.188Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.748Z",
       "declarationFingerprint": "65b63d17a786af1583d59fa09bdd507e3be08477e6d52e9180a942b8699db95a"
     },
     "src/views/features/application/smart-bid/authoring/model/review/submission/content-submission-preflight.ts": {
@@ -8333,7 +8339,7 @@
     "src/views/features/application/smart-bid/authoring/model/review/submission/content-submission-request-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/review/submission/content-submission-request-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/review/submission/content-submission-request-reader.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.193Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.755Z",
       "declarationFingerprint": "d0617a866116d3ea18fc5a4ce3e41ab2c471157eea049ce1b5ca8001174570b5"
     },
     "src/views/features/application/smart-bid/authoring/model/review/submission/content-submission-scenario-views.ts": {
@@ -8345,7 +8351,7 @@
     "src/views/features/application/smart-bid/authoring/model/review/submission/content-tender-outcome-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/review/submission/content-tender-outcome-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/review/submission/content-tender-outcome-reader.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.196Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.745Z",
       "declarationFingerprint": "201657253e9db1b4aaec4c1e2425cd0ce36f45b0b466c4dcab162f64eee53eab"
     },
     "src/views/features/application/smart-bid/authoring/ui/content-candidate-workspace.vue": {
@@ -8459,7 +8465,7 @@
     "src/views/features/application/smart-bid/authority/original-registration-view.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authority/original-registration-view.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authority/original-registration-view.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:42:32.366Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.752Z",
       "declarationFingerprint": "e9f23088cf58d8b017a5427b735324c4aad5a1792214e096e4e36034c6d10a78"
     },
     "src/views/features/application/smart-bid/authority/published-enterprise-owner.ts": {
@@ -8489,13 +8495,13 @@
     "src/views/features/application/smart-bid/authority/resource-version-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authority/resource-version-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authority/resource-version-reader.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.233Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.741Z",
       "declarationFingerprint": "77d5b66b564801a157e60f07af32a51c5f1b8dbc366b50edb29b7669d69173e7"
     },
     "src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-reader.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.235Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.756Z",
       "declarationFingerprint": "e429ba2eecaf9cce2b686011c025e793b7da0063b1b2ef62587a8c6bafd6c9d3"
     },
     "src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-script-host.ts": {
@@ -9365,7 +9371,7 @@
     "src/views/features/application/smart-bid/followup/submission-obligation-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/followup/submission-obligation-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/followup/submission-obligation-reader.ts.json",
-      "sourceModifiedAt": "2026-12-07T09:00:16.706Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.761Z",
       "declarationFingerprint": "90cd7d3ff6454d2cb0b6b1d74dd1c77db18f9606fe0111ae700afa5dfa687241"
     },
     "src/views/features/application/smart-bid/followup/tender-addendum-reader.ts": {
@@ -9395,7 +9401,7 @@
     "src/views/features/application/smart-bid/followup/tender-followup-notice-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/followup/tender-followup-notice-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/followup/tender-followup-notice-reader.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.249Z",
+      "sourceModifiedAt": "2026-12-09T01:18:05.762Z",
       "declarationFingerprint": "27c43b477ffbaa0387865380f64d376794a1b2cbba6a44760e4d5f805f81158c"
     },
     "src/views/features/application/smart-bid/followup/tender-followup-script-host.ts": {
@@ -9947,7 +9953,7 @@
     "src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-sheet-layout-pane.vue": {
       "sourceFile": "src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-sheet-layout-pane.vue",
       "shardFile": "files/src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-sheet-layout-pane.vue.json",
-      "sourceModifiedAt": "2026-11-23T08:02:15.258Z",
+      "sourceModifiedAt": "2026-12-09T01:38:12.203Z",
       "declarationFingerprint": "8043c7a08a0f7629760b54781a27826ba9b2d40f796bb8e81981c3c82bbbeb75"
     },
     "src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-target-dialog.vue": {
@@ -10289,7 +10295,7 @@
     "src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts": {
       "sourceFile": "src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts",
       "shardFile": "files/src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts.json",
-      "sourceModifiedAt": "2026-11-26T12:00:54.327Z",
+      "sourceModifiedAt": "2026-12-09T01:38:12.151Z",
       "declarationFingerprint": "a8817b447124072045e3b9c06e889ad59f0d5ab599e185cf08c26f9a97cd5203"
     },
     "src/views/features/integration/api-management/ui/public-parameter-binding/api-public-parameter-binding-dialog.vue": {
@@ -10307,7 +10313,7 @@
     "src/views/features/integration/mp-open/ui/application-detail.vue": {
       "sourceFile": "src/views/features/integration/mp-open/ui/application-detail.vue",
       "shardFile": "files/src/views/features/integration/mp-open/ui/application-detail.vue.json",
-      "sourceModifiedAt": "2026-11-27T03:58:32.471Z",
+      "sourceModifiedAt": "2026-12-09T01:38:12.155Z",
       "declarationFingerprint": "77fa1f63cd31691f486b4b4a3443d38299514b6ead0141735825627f91256570"
     },
     "src/views/features/integration/mp-open/ui/application-fields.ts": {
@@ -10427,7 +10433,7 @@
     "src/views/features/organization/master-directory/ui/department-related-register.vue": {
       "sourceFile": "src/views/features/organization/master-directory/ui/department-related-register.vue",
       "shardFile": "files/src/views/features/organization/master-directory/ui/department-related-register.vue.json",
-      "sourceModifiedAt": "2026-12-07T15:53:43.936Z",
+      "sourceModifiedAt": "2026-12-09T01:38:12.197Z",
       "declarationFingerprint": "16f20ff7fb435e0f22f6eb0f92b0282bb3f320beb7201b82b4771c160b7cc024"
     },
     "src/views/features/organization/master-directory/ui/hr-master-directory.vue": {
@@ -10457,13 +10463,13 @@
     "src/views/features/organization/master-directory/ui/organization-record-editor.vue": {
       "sourceFile": "src/views/features/organization/master-directory/ui/organization-record-editor.vue",
       "shardFile": "files/src/views/features/organization/master-directory/ui/organization-record-editor.vue.json",
-      "sourceModifiedAt": "2026-12-07T08:35:56.270Z",
+      "sourceModifiedAt": "2026-12-09T01:38:12.164Z",
       "declarationFingerprint": "ed133625846421efbd964c1506bd969f5ba1565db3e5cb615caa18bbe9acfe8c"
     },
     "src/views/features/organization/master-directory/ui/personnel-appointment-register.vue": {
       "sourceFile": "src/views/features/organization/master-directory/ui/personnel-appointment-register.vue",
       "shardFile": "files/src/views/features/organization/master-directory/ui/personnel-appointment-register.vue.json",
-      "sourceModifiedAt": "2026-12-07T15:53:44.063Z",
+      "sourceModifiedAt": "2026-12-09T01:38:12.171Z",
       "declarationFingerprint": "df7ec3b2f55a3474621731238e0a4b4551899af83335c63ba5af4ba4f8c183b5"
     },
     "src/views/features/organization/master-directory/ui/personnel-master-page.vue": {

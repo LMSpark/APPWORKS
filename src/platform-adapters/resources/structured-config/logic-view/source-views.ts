@@ -54,7 +54,7 @@ export class LogicViewSourceViews {
       view.validateQueryResult=result=>{assertQuery();if(!result.countReported||result.rows.length!==1||result.total!==1)throw Error('输出发布来源不存在或不唯一')}
       await view.refresh();assertQuery();if(view.loadingError)throw view.loadingError
       const row=view.rows[0]
-      if(view.requestState!==RequestState.Loaded||!row||!view.countReported||view.total!==1||view.rows.length!==1)throw Error('输出发布来源尚未完整确认')
+      if(view.requestState!==RequestState.Loaded||!row||!view.isCompleteResult(1))throw Error('输出发布来源尚未完整确认')
       const source=LowcodeDataSpaceSourceCatalog.source(type,view,row)
       const identity=spec.dbid?source.dbid:spec.providerId?source.providerId:source.id
       if(identity!==input.DbId||source.name!==input.MetaName)throw Error('输出发布来源身份不一致')

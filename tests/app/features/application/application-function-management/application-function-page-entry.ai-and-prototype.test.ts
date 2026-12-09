@@ -487,7 +487,7 @@ describe('application function page AI and prototype', () => {
     await flushPromises()
     const view = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
     if (!view) throw new Error('missing version view')
-    vi.spyOn(view, 'countReported', 'get').mockReturnValue(false)
+    vi.spyOn(view, 'isCompleteResult').mockReturnValue(false)
     await expect(page.prototype.loadVersions()).resolves.toBe(false)
     expect(wrapper.text()).toContain('需求原型版本读取不完整')
     expect(wrapper.findAll('.renderer-list-item-shell')).toHaveLength(0)

@@ -69,7 +69,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-05T10:21:44.996Z",
+  "generatedAt": "2026-12-09T02:08:56.339Z",
   "models": {
     "EnterpriseAppAuthorizationTarget": {
       "name": "EnterpriseAppAuthorizationTarget",

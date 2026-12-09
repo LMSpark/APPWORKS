@@ -124,7 +124,7 @@ export function applyDatabaseCatalogPreviewColumns(view: SparkData.DataView, col
 
 function resolvePrimaryKey(dataSet: SparkData.DataSet, tblid: string): string | undefined {
   const fieldView = dataSet.getView(DATABASE_CATALOG_FIELD_MODEL, DATABASE_CATALOG_FIELD_TABLE_VIEW)
-  if (!fieldView?.countReported || fieldView.rows.length !== fieldView.total) return undefined
+  if (!fieldView?.isCompleteResult()) return undefined
   if (fieldView.rows.some(row => scalar(row['tblid']) !== tblid
     || ['tblid', 'enname', 'IsPKey'].some(field => fieldView.fieldAccess(row, field).read !== 'visible'))) return undefined
   const keys = fieldView.rows.filter(row => isPrimaryKey(row['IsPKey'])).map(row => scalar(row['enname']))

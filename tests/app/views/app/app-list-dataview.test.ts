@@ -36,6 +36,7 @@ vi.mock('@spark-appworks/spark-project-model', async importOriginal => ({
       return {
         getView: () => ({primaryKey: 'rowid', queryConfig: {allPages: state.allPages, distinct: state.distinct}, dataTable: {modelBinding: {modelName: 'Base_AppSystemList'}},
           countReported: true, get total() { return state.catalogTotal ?? state.rows.length },
+          isCompleteResult: (expected?: number) => (state.catalogTotal ?? state.rows.length) === state.rows.length && (expected === undefined || state.rows.length === expected),
           get rows() { return state.rows }, fieldAccess: () => ({read: 'visible'}), requestRefresh: state.dataViewLoad,
           getPkKey: (row: {rowid: string}) => row.rowid,
           captureReadResult: () => () => {if (!state.catalogCurrent) throw Error('应用目录原读取失效')},

@@ -346,7 +346,7 @@ export class DictionaryWorkspace {
   }
 
   private assertEntriesComplete(): void {
-    if (!this.entries.countReported || this.entries.rows.length !== this.entries.total) {
+    if (!this.entries.isCompleteResult()) {
       throw new Error('字典条目未完整读取，不能核验新建身份或编码类型')
     }
   }

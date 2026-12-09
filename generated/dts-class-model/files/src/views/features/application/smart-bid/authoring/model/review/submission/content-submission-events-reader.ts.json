@@ -142,7 +142,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-03T09:34:02.188Z",
+  "generatedAt": "2026-12-09T01:18:05.748Z",
   "models": {
     "Recovery": {
       "name": "Recovery",

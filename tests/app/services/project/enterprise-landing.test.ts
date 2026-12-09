@@ -39,6 +39,7 @@ const view = vi.hoisted(() => ({
   get rows() { return state.rows },
   get total() {return state.rows.length},
   get countReported() {return state.countReported},
+  isCompleteResult: (expected?: number) => state.countReported && (expected === undefined || state.rows.length === expected),
   getPkKey: (row: EnterpriseRow) => row['rowid'],
   requestRefresh: vi.fn(async () => state.refresh),
   fieldAccess: (_row: EnterpriseRow, field: string) => ({read: field === 'rowid' ? state.rowidRead

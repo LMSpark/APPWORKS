@@ -164,7 +164,7 @@ export class LogicViewOutputEdit{
   }
   view.validateQueryResult=validate
   await view.refresh();assertCurrent();if(view.loadingError)throw view.loadingError
-  if(!validation.accepted||!Object.is(view.validateQueryResult,validate)||view.requestState!==RequestState.Loaded||!view.countReported||view.rows.length!==view.total)throw Error('消费者查询尚未完整确认或已被替代')
+  if(!validation.accepted||!Object.is(view.validateQueryResult,validate)||view.requestState!==RequestState.Loaded||!view.isCompleteResult())throw Error('消费者查询尚未完整确认或已被替代')
   if(view.rows.length)throw Error('输出存在正式模型消费者，不能删除、改名或改变类型与主键')
  }
  /** 全部预检完成后通过原API暂存；失败保留已登记身份，仍可明确取消。 */

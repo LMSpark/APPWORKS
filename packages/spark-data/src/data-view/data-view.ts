@@ -53,7 +53,7 @@ import { SelectionDelegate } from '../strategies/selection/selection-delegate'
 import { LocalMutationDelegate } from '../strategies/crud/local-mutation-delegate'
 import { PrimaryKeyDelegate } from '../strategies/primary-key-delegate'
 import { ComputedColumnDelegate } from '../strategies/computed-column-delegate'
-import { DirtyTrackingDelegate } from '../strategies/crud/dirty-tracking-delegate'
+import { DirtyTrackingDelegate, type RowDiff, type SaveChangesData } from '../strategies/crud/dirty-tracking-delegate'
 import { AggregateDelegate } from '../strategies/aggregate-delegate'
 import { SourceLifecycleDelegate } from '../strategies/query/source-lifecycle-delegate'
 import { OptionQueryDelegate } from '../strategies/query/option-query-delegate'
@@ -70,7 +70,6 @@ import { ViewConfigDelegate } from '../strategies/request/view-config-delegate'
 import { NewRowDelegate } from '../strategies/query/new-row-delegate'
 import { QuerySaveDelegate } from '../strategies/query-save/query-save-delegate'
 import { QuerySaveDispatchDelegate } from '../strategies/query-save/query-save-dispatch-delegate'
-import type { RowDiff, SaveChangesData } from '../strategies/crud/dirty-tracking-delegate'
 
 import type { DataViewActionState, DataViewFieldAccess } from './data-view-field-access'
 import type { DataViewEventMap } from './data-view-events'
@@ -488,6 +487,8 @@ rows: DataRow[] = []
   get countReported(): boolean | undefined { return this.queryReadResultDelegate.countReported() }
   /** 当次原查询结果已确认的下一页状态，不另外维护分页真源。 */
   get nextPageAvailable(): boolean | undefined { return this.queryReadResultDelegate.nextPageAvailable() }
+  /** 当次正式结果已读全：总数已报告、无下一页且总数等于返回行数；给出expectedCount时还须恰为该行数。 */
+  isCompleteResult(expectedCount?: number): boolean { return this.queryReadResultDelegate.isCompleteResult(expectedCount) }
   /** 来源报告的实际键，仅作结果信息，不授予实体操作身份。 */
   get reportedPrimaryKey(): string | undefined { return this.queryReadResultDelegate.reportedPrimaryKey() }
 
@@ -1056,7 +1057,6 @@ treeManager?: TreeManager | undefined
   private _srCache: { selVer: number; rowsVer: number; rows: DataRow[] } = { selVer: -1, rowsVer: -1, rows: [] }
   /** 整棵 rows 树的 ID → row 缓存（含 nested children） */
   private _rowByIdCache: { ver: number; rows: Map<string | number, DataRow> } = { ver: -1, rows: new Map() }
-
 
   /** 当前 loadFromServer 请求 ID（用于防止竞态） */
   private currentLoadRequestId = 0
@@ -2450,7 +2450,6 @@ protected logger = Logger('DataView')
   private rebaseQuerySaveDirty(id: string | number, baseline: DataViewQueryRow): void {
     this.querySaveDelegate.rebaseQuerySaveDirty(id, baseline)
   }
-
 
   // ─────────────────────────────────────────────
   // 状态重置

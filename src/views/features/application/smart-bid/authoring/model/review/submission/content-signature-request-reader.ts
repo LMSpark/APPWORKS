@@ -32,7 +32,7 @@ export function readOriginalSignatureRequest(host:ContentRevisionReadHost,input:
   }
   await view.refresh()
   assertScope()
-  if(view.countReported!==true||view.total!==view.rows.length||view.nextPageAvailable===true||view.rows.length>1)
+  if(!view.isCompleteResult()||view.rows.length>1)
    throw Error('BID_SIGNATURE_RECOVERY_INCOMPLETE')
   const assertResult=view.captureReadResult(),row=view.rows[0]
   if(!row)return {request,state:'UNKNOWN',assertCurrent:()=>{assertScope();assertResult()}}

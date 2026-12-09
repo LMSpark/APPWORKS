@@ -822,7 +822,7 @@ async function readApplicationDeleteView(view: DataView, appId: string): Promise
 }
 
 function assertDeleteCount(view: DataView, label: string): void {
-  if (view.countReported !== true || view.total !== view.rows.length || view.nextPageAvailable === true) {
+  if (!view.isCompleteResult()) {
     throw new Error(`未能确认${label}已读全`)
   }
 }

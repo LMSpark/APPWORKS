@@ -44,7 +44,7 @@ export function readRegisteredOriginalContentDraftSave(host:ContentRevisionReadH
    const refreshed=await view.requestRefresh({defer:false})
    if(refreshed.refreshStatus!=='read')throw Error('CONTENT_DRAFT_SAVE_RECEIPT_STALE')
    assertScope()
-   if(view.countReported!==true||view.total!==view.rows.length||view.nextPageAvailable===true||view.rows.length>1)
+   if(!view.isCompleteResult()||view.rows.length>1)
     throw Error('CONTENT_DRAFT_SAVE_RECEIPT_INCOMPLETE')
    const assertResult=view.captureReadResult(),row=view.rows[0]
    if(!row)return {...request,state:'UNKNOWN',assertCurrent:()=>{assertScope();assertResult()}}

@@ -40,6 +40,7 @@ AI用途：迁移导航宿主时核对宿主记录写入字段、空间→资源
 import {computed, defineAsyncComponent, onBeforeUnmount, ref, watch} from 'vue'
 import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute} from 'vue-router'
 import {buildDataViewKey, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
+import {withQueryView} from '@spark-appworks/spark-data'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import type {RFilterProps, RToolbarProps} from '@spark-appworks/spark-component'
 
@@ -181,25 +182,23 @@ async function closeEdit(): Promise<void> {
 /** 通过原模型派生一次只读查询，按原正式键核对删除，再刷新当前列表。 */
 async function reportDeleteReadback(target: DataView, id: string | number): Promise<void> {
   if (catalogView.value !== target || target.destroyed) return
-  let verification: DataView | undefined
   try {
     const fields = target.effectivePkFields
     const [field] = fields
     if (fields.length !== 1 || !field || field === '_pk') throw new Error('缺少可按键回读的正式主键')
-    verification = target.createQueryView(`navigationHostDelete_${crypto.randomUUID()}`)
-    verification.queryConfig = {...verification.queryConfig, cacheType: 'none', fields}
-    const exact = await verification.loadFromServer({page: 1, pageSize: 1, filter: {field, operator: 'eq', value: id}})
-    if (!exact.success || verification.countReported !== true || verification.total !== 0 || verification.rows.length !== 0) {
-      throw new Error(exact.message ?? '原记录删除未通过精确回读')
-    }
-    if (catalogView.value !== target || target.destroyed) return
-    const result = await target.requestRefresh({defer: false})
-    if (result.refreshStatus !== 'read') throw new Error(result.message ?? '列表未完成读取')
-    if (catalogView.value === target) message.value = '删除成功'
+    await withQueryView(target, 'navigationHostDelete', async verification => {
+      verification.queryConfig = {...verification.queryConfig, cacheType: 'none', fields}
+      const exact = await verification.loadFromServer({page: 1, pageSize: 1, filter: {field, operator: 'eq', value: id}})
+      if (!exact.success || !verification.isCompleteResult(0)) {
+        throw new Error(exact.message ?? '原记录删除未通过精确回读')
+      }
+      if (catalogView.value !== target || target.destroyed) return
+      const result = await target.requestRefresh({defer: false})
+      if (result.refreshStatus !== 'read') throw new Error(result.message ?? '列表未完成读取')
+      if (catalogView.value === target) message.value = '删除成功'
+    })
   } catch (cause) {
     if (catalogView.value === target) message.value = `删除已确认，回读失败：${failure(cause)}`
-  } finally {
-    if (verification && !verification.destroyed) verification.dataTable?.destroyView(verification.viewId)
   }
 }
 

@@ -108,8 +108,8 @@ function pk(view: DataView, row: DataRow): string {
 }
 function recordOf(view: DataView, field: string, key: string): DataRow | undefined {
   view.captureReadResult()
-  if (!key || view.queryContext['enterpriseId'] !== props.recordId || view.countReported !== true
-    || view.rows.length !== view.total || view.nextPageAvailable === true) throw new Error('当前企业授权关系尚未完整确认')
+  if (!key || view.queryContext['enterpriseId'] !== props.recordId
+    || !view.isCompleteResult()) throw new Error('当前企业授权关系尚未完整确认')
   if (view.rows.some(row => readText(view, row, 'enterprise_id') !== props.recordId
     || !readText(view, row, view.primaryKey) || !readText(view, row, field))) throw new Error('当前企业授权原关系键不可读或范围不一致')
   const matches = view.rows.filter(row => readText(view, row, field) === key)

@@ -40,8 +40,8 @@
 
 ### RC-03 SPARK Data“完整读取”原语与迁移（L，中高风险，价值最高）
 - 原语（spark-data，DataView 公共面新增，需批准）：
-  1. `view.assertCompleteResult({expect: 'absent' | 'one' | 'all'})`：对当前结果做唯一一份完整性判定，未读全、多读或分页未尽时显式失败。
-  2. `view.readIsolated({filter, pageSize, expect}, {signal})`：内部创建唯一命名查询视图 → 读取 → 判定 → `finally` 销毁。返回冻结的行快照，不作为可编辑基线，也不授予写权限。
+  1. `DataView.isCompleteResult(expectedCount?)`：唯一一份完整性判定，要求来源已报告总数、无下一页且总数等于行数，给出 `expectedCount` 时还须恰为该行数。实现位于读取结果委托，与 `countReported`、`nextPageAvailable` 同处。
+  2. `withQueryView(source, name, use)`（spark-data 包入口导出的独立函数，避免继续扩大已超限的 DataView 类）：创建一次性命名查询视图，`use` 结束后无论成败都释放。
 - 迁移分批：(a) `platform-adapters` 约 41 文件；(b) 应用管理、应用授权、企业注册约 15 文件；(c) smart-bid 26 文件；(d) 组织、集成及其余功能页。每批是一个完整业务阶段。
 - 约束：只读语义；不改变各调用方的业务谓词、身份校验和错误文案；不替代多表业务预检和编辑视图。
 - 退出条件：手写 `countReported` 判定只剩原语内部；临时视图都由原语释放。每批完成定向测试，并对原语与消费者运行 `pnpm run verify:cross-layer`；ClassModel 正式生成。预算：原语加试点批（a 中 8 个已核实文件）1 批，其余每批 1 令。
@@ -114,3 +114,13 @@
 - 行为变化：spark-utils `Logger` 的传输器同步抛错或异步拒绝，现在与 AppLogger 一致，写 `console.error`；此前同步错误被静默吞掉，异步拒绝不处理。
 - 新增测试：一个全局传输器同时收到 AppLogger 与 spark-utils Logger 的输出，各一次。改前 AppLogger 不发往 spark-utils 列表，该测试会失败。
 - 验证：`pnpm run verify` 0（随测试行号变化重新生成 `appworks-consumer-ledger.json`）；spark-app 84、spark-utils 48 项通过；`verify:class-model` 52 项通过。全量 848 个文件中 846 个通过，2 个 data-space 设计集成用例超时（预算 10 s 和 15 s）；单独重跑 2 个文件、83 项全部通过，与本令改动无关。
+- 交付：提交 `82c8ae4e4`，三个远端回读一致。
+
+### RC-03 SPARK Data 完整读取原语与迁移（2026-12-09）
+- 原语：`DataView.isCompleteResult(expectedCount?)`（实现于 `QueryReadResultDelegate`）和独立函数 `withQueryView(source, name, use)`（`data-view/data-view-query-scope.ts`，经 spark-data 包入口导出）。`data-view.ts` 受 `verify:file-size` 约束只能缩小：方法写成单行委托，合并来自同一模块的重复导入，删除两处连续空行，净减 1 行，基线收紧为 2891。
+- 迁移：分 5 批共改 78 个文件。生产代码中的 `countReported` 从 129 处降到 44 处，`isCompleteResult` 用到 87 处，`withQueryView` 用到 16 处，`createQueryView` 从 72 处降到 56 处。
+  - 只改写语义等价或更严格的判定：原条件缺少“无下一页”一项的，改写后补上了这项检查，因而更严格。
+  - 以下情形未改，留在原处：宽松写法（`countReported === false`，或允许总数未报告）、wire 查询结果、`validateQueryResult` 的回调参数、只读快照、视图长期持有、随机后缀格式不同。
+- 测试替身：3 个测试里的 DataView 替身（`application-switch`、`app-list-dataview`、`enterprise-landing`）补上与 DataView 同义的 `isCompleteResult`。`application-manager-model.ts` 已有 8 个 spark-data 命名导入，达到 `verify:ai-codegen` 的上限，因此该处地址回读保留原生命周期写法，只改写完整性判定。
+- 新增测试：`complete-result.test.ts` 共 11 项，覆盖完整性判定的 7 种结果状态、查询视图在成功和失败后都被释放，以及无效名称被拒绝。
+- 验证：`pnpm run verify` 0；spark-data 1707、spark-project-model 343 项包测试通过；`verify:class-model` 52 项通过（已还原 4 个源码未变、只有时间戳或顺序变化的 shard）。全量 849 个文件中 848 个通过，失败的 1 项是一个用例用 spy 改写 `countReported` getter 来模拟“未读全”，而原语从读取委托取值，spy 不起作用。该用例改为 stub 页面实际调用的 `isCompleteResult` 后，所在文件 32 项通过。

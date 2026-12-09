@@ -151,7 +151,7 @@ export async function readRegisteredProducedFileReviewVersions(host:ContentRevis
    JSON.stringify(view.filterExpression)!==signature)throw Error('CONTENT_PRODUCED_FILE_STALE')
  }
  await view.refresh();assertScope()
- if(view.countReported!==true||view.total!==targets.length||view.rows.length!==targets.length||view.nextPageAvailable===true)
+ if(!view.isCompleteResult(targets.length))
   throw Error('CONTENT_PRODUCED_FILE_NOT_UNIQUE')
  const assertResult=view.captureReadResult()
  const records=new Map<string,RegisteredFile>()

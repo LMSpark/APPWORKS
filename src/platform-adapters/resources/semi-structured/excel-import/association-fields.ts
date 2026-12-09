@@ -24,12 +24,12 @@ export class ExcelAssociationFields {
     const owner = parent ? node['pid'] : nodes.getPkKey(node)
     if (parent && (owner === undefined || owner === null || owner === '' || owner === scheme)) return []
     if (parent) {
-      if (parentNode?.requestState !== RequestState.Loaded || parentNode.loadingError || !parentNode.countReported || parentNode.total !== 1 || parentNode.rows.length !== 1) return []
+      if (parentNode?.requestState !== RequestState.Loaded || parentNode.loadingError || !parentNode.isCompleteResult(1)) return []
       const parentRow = parentNode.readSnapshot().rows[0]
       if (!parentRow || parentRow['rowid'] !== owner || parentRow['schemeid'] !== scheme) return []
     }
     const source = this.dataSet.getView('Base_ImportData_Field', parent ? 'parentFields' : 'foreignKeyFields')
-    if (!source || source.loadingError || source.requestState !== RequestState.Loaded || !source.countReported || source.total !== source.rows.length) return []
+    if (!source || source.loadingError || source.requestState !== RequestState.Loaded || !source.isCompleteResult()) return []
     return source.rows.flatMap(row => {
       if (['configid','name'].some(field => source.fieldAccess(row,field).read !== 'visible')) return []
       if (row['configid'] !== owner || typeof row['name'] !== 'string' || !row['name'].trim()) throw new Error('关联候选字段归属或名称异常')

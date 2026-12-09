@@ -37,7 +37,7 @@ function valid(view:DataView,parameter:string,status:string):boolean {
 function identity(value:unknown):value is string{return typeof value==='string'&&value.length>0&&value.trim()===value}
 /** 正式查询已报告完整且唯一的匹配结果。 */
 export function hasCompleteSingleContentResult(view:DataView):boolean {
- return view.countReported===true&&view.total===1&&view.rows.length===1&&view.nextPageAvailable!==true
+ return view.isCompleteResult(1)
 }
 function available(view:DataView,target:{projectId:string;id:string;status:string}):boolean {
  const {projectId,id,status}=target

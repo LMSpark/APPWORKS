@@ -40,7 +40,7 @@ export async function readRegisteredReceiptCandidates(host:ContentRevisionReadHo
  const refreshed=await view.requestRefresh({defer:false})
  if(refreshed.refreshStatus!=='read')throw Error(stale)
  assertScope()
- if(view.countReported!==true||view.total!==view.rows.length||view.nextPageAvailable===true)
+ if(!view.isCompleteResult())
   throw Error('CHANNEL_RECEIPT_CANDIDATE_INCOMPLETE')
  const assertRead=view.captureReadResult(),proofs=view.rows.map(row=>view.captureReadRow(row,fields))
  const attempts=view.rows.map(row=>{

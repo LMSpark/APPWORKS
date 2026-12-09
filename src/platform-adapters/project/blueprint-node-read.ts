@@ -110,7 +110,7 @@ export async function readSavedBlueprintNodeView(dataSet: DataSet, input: SavedB
     fields: input.fields?.filter(field => outputs.has(field)),
   })
   assertRead()
-  if (view.countReported !== true || view.nextPageAvailable === true || view.total !== view.rows.length) {
+  if (!view.isCompleteResult()) {
     throw Error('蓝图节点读取不完整')
   }
   const ids = new Set<string>()
@@ -148,8 +148,8 @@ export async function readSavedBlueprintNodeRecord(dataSet: DataSet, input: Save
   const fields = [...required, ...ENTRY_LABEL_FIELDS.filter(field => outputs.has(field))]
   const assertRead = await refreshSavedBlueprintView(dataSet, view, {assertCurrent: input.assertCurrent, parameters: {projectId, nodeId}, fields})
   assertRead()
-  if (view.reportedPrimaryKey !== 'rowid' || view.countReported !== true || view.nextPageAvailable === true
-    || view.total !== view.rows.length || view.rows.length > 1) throw Error('正式蓝图原节点查询不完整或不唯一')
+  if (view.reportedPrimaryKey !== 'rowid' || !view.isCompleteResult()
+    || view.rows.length > 1) throw Error('正式蓝图原节点查询不完整或不唯一')
   const row = view.rows[0]
   if (!row) return undefined
   if (view.getPkKey(row) !== nodeId || row['rowid'] !== nodeId || row['SysId'] !== projectId) {

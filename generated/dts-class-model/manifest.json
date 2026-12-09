@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1797,
+  "scannedFileCount": 1798,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -10056,6 +10056,19 @@
           "DataViewQuerySaveAcceptance",
           "DataViewRefreshRequest"
         ]
+      }
+    },
+    "packages/spark-data/src/data-view/data-view-query-scope.ts": {
+      "file": "files/packages/spark-data/src/data-view/data-view-query-scope.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:data-view/data-view-query-scope",
+        "sourcePath": "packages/spark-data/src/data-view/data-view-query-scope.ts",
+        "sourceFile": "packages/spark-data/src/data-view/data-view-query-scope.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "data-view/data-view-query-scope",
+        "jsdoc": "@module @spark-appworks/spark-data:data-view/data-view-query-scope\n职责：为独立回读、存在性和引用核对提供一次性命名查询视图的创建与释放。\n边界：只复用源视图所属DataTable的查询owner和配置，不复制行、选择、草稿或权限；视图不得在使用结束后继续持有。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
       }
     },
     "packages/spark-data/src/data-view/data-view-rows.ts": {

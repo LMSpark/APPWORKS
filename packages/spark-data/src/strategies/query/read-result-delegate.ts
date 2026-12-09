@@ -124,6 +124,13 @@ export class QueryReadResultDelegate {
 
   nextPageAvailable(): boolean | undefined { return this.currentQueryResult()?.nextPageAvailable }
 
+  /** 来源明确报告总数、没有下一页且总数等于返回行数；给出expectedCount时还须恰为该行数。 */
+  isCompleteResult(expectedCount?: number): boolean {
+    if (this.countReported() !== true || this.nextPageAvailable() === true) return false
+    const count = this.host.getRows().length
+    return this.host.getTotal() === count && (expectedCount === undefined || count === expectedCount)
+  }
+
   reportedPrimaryKey(): string | undefined { return this.currentQueryResult()?.reportedPrimaryKey }
 
   captureReadResult(): () => void {

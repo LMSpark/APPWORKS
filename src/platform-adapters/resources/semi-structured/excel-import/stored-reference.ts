@@ -5,6 +5,7 @@
  * AI用途：重开Excel引用选择器时复用同一DataSet的独立查询范围和服务路径校验。
  */
 import {RequestState,type DataSet,type DataView,type DataRow,type DataViewFilterTree} from '@spark-appworks/spark-data'
+import {withQueryView} from '@spark-appworks/spark-data'
 /** 已存引用的身份及两个字段；描述不参与定位。 */
 export type ExcelStoredReference=Readonly<{
  /** 正式字典标志。 */
@@ -43,20 +44,20 @@ function text(source:DataView,row:DataRow,field:string):string{
 async function load(source:DataView,filter:DataViewFilterTree|undefined,check:()=>void):Promise<void>{
  check();source.filterExpression=filter;await source.refresh();check()
  if(source.loadingError)throw source.loadingError
- if(source.requestState!==RequestState.Loaded||!source.countReported||source.total!==source.rows.length||source.hasEditingChanges()||source.dirtyTracking.hasPendingChanges())throw new Error('已存引用未取得完整正式结果')
+ if(source.requestState!==RequestState.Loaded||!source.isCompleteResult()||source.hasEditingChanges()||source.dirtyTracking.hasPendingChanges())throw new Error('已存引用未取得完整正式结果')
  source.readSnapshot()
 }
 function pick(source:DataView,row:DataRow,check:()=>void):void{check();source.setCurrentRow(row);check();source.setSelectedRows([row]);check()}
 /** 按服务的表优先、名称或主键别名匹配规则核对精确物理路径。 */
 export async function assertExcelReferencePath(input:Readonly<{source:DataSet;databaseId:string;name:string;id:string;kind:'Table'|'View';check():void}>):Promise<void>{
  const read=async(table:string,nameField:string)=>{
-  const original=view(input.source,table,'default'),query=original.createQueryView(`excelReferenceRoute_${crypto.randomUUID()}`)
-  try{
+  const original=view(input.source,table,'default')
+  await withQueryView(original, 'excelReferenceRoute',async query=>{
    query.treeMode='flat';query.queryConfig={fields:table==='_Base_TblList'?['rowid','tblname']:['rowid','dbid','vewname'],allPages:true}
    await load(query,{logic:'and',filters:[{field:'dbid',operator:'eq',value:input.databaseId},{logic:'or',filters:[{field:nameField,operator:'eq',value:input.name},{field:'rowid',operator:'eq',value:input.name}]}]},input.check)
    if(table==='_Base_TblList'&&input.kind==='View'){if(query.total!==0)throw new Error('同库存在优先匹配的数据表，不能保存为视图引用')}
    else{const row=query.rows[0];if(query.total!==1||!row||query.getPkKey(row)!==input.id||text(query,row,nameField)!==input.name||table==='_Base_ViewList'&&text(query,row,'dbid')!==input.databaseId)throw new Error('物理引用路径不唯一或已变化')}
-  }finally{query.dataTable?.destroyView(query.viewId)}
+     })
  }
  await read('_Base_TblList','tblname');if(input.kind==='View')await read('_Base_ViewList','vewname')
 }
@@ -88,7 +89,7 @@ export async function restoreExcelStoredObject(input:Readonly<{source:DataSet;re
  let databaseId=kind==='View'?text(views,row,'dbid'):databaseIds.length===1?databaseIds[0]:undefined
  if(!databaseId){
   const matches:string[]=[]
-  for(const candidate of databaseIds){const query=tables.createQueryView(`excelStoredDatabase_${crypto.randomUUID()}`);try{await load(query,objectFilter(reference,{databaseId:candidate,name,field:'tblname'}),check);if(query.rows.length===1)matches.push(candidate);else if(query.rows.length>1)throw new Error('已存表注册身份不唯一')}finally{query.dataTable?.destroyView(query.viewId)}}
+  for(const candidate of databaseIds){await withQueryView(tables, 'excelStoredDatabase',async query=>{await load(query,objectFilter(reference,{databaseId:candidate,name,field:'tblname'}),check);if(query.rows.length===1)matches.push(candidate);else if(query.rows.length>1)throw new Error('已存表注册身份不唯一')})}
   if(matches.length!==1)throw new Error('已存引用的物理库无法唯一确定');databaseId=matches[0]
  }
  if(!databaseId||!databaseIds.includes(databaseId))throw new Error('已存引用的物理库归属不匹配')

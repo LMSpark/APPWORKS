@@ -853,6 +853,18 @@
           ],
           "additionalProperties": false
         },
+        "method.isCompleteResult.params": {
+          "type": "object",
+          "properties": {
+            "expectedCount": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.isCompleteResult.return": {
+          "type": "boolean"
+        },
         "method.captureReadResult.params": {
           "type": "object",
           "properties": {},
@@ -2233,7 +2245,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-07T10:06:25.922Z",
+  "generatedAt": "2026-12-09T02:08:38.394Z",
   "models": {
     "DataViewSaveNotAppliedError": {
       "name": "DataViewSaveNotAppliedError",
@@ -3476,6 +3488,26 @@
                     "name": "{\n        /** 原owner提供的直接子结果。 */\n        result: DataViewQueryResult;\n        /** 本次公开父行引用，null表示未选父行。 */\n        parentRow: DataRow | null;\n        /** 原父查询请求代次，同键刷新也必须重新捕获。 */\n        version: number;\n        /** 复核父行选择过程、查询代次、结果与执行域仍然一致。 */\n        assertCurrent: () => void;\n    }"
                   }
                 ]
+              }
+            },
+            {
+              "name": "isCompleteResult",
+              "jsdoc": "当次正式结果已读全：总数已报告、无下一页且总数等于返回行数；给出expectedCount时还须恰为该行数。",
+              "parameters": [
+                {
+                  "name": "expectedCount",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "number"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
               }
             },
             {

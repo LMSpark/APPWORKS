@@ -38,7 +38,7 @@ export async function readApiDefinitionRows(input:ApiDefinitionQuery):Promise<Da
   view.treeMode='flat';view.sortExpression=[];view.filterExpression=filter;view.queryConfig={fields:[...fields],allPages:true}
   await view.refresh();check()
   if(view.loadingError)throw view.loadingError
-  if(view.requestState!==RequestState.Loaded||!view.countReported||view.total!==view.rows.length)throw Error('API_REFERENCE_INCOMPLETE: 未取得完整正式引用结果')
+  if(view.requestState!==RequestState.Loaded||!view.isCompleteResult())throw Error('API_REFERENCE_INCOMPLETE: 未取得完整正式引用结果')
   return view.rows.map(row=>Object.fromEntries(fields.map(field=>{
    if(view.fieldAccess(row,field).read!=='visible'||!Object.hasOwn(row,field)||row[field]===undefined)throw Error(`API_REFERENCE_FIELD: ${modelName}.${field}不可读或缺失`)
    return[field,row[field]]

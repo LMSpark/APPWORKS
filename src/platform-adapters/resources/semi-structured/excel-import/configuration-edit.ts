@@ -180,7 +180,7 @@ export class ExcelConfigurationEdit {
     references.filterExpression = {field: 'config_id', operator: 'eq', value: this.input.nodeId}
     fields.filterExpression = {field: 'configid', operator: 'eq', value: this.input.nodeId}
     try {
-      for (const view of [nodes, fields, references]) {await view.refresh(); this.guard(); if (this.signature() !== originalDraft) throw new Error('引用预检期间原草稿已变化，修改已保留'); if (view.loadingError || view.requestState !== RequestState.Loaded || !view.countReported || view.total !== view.rows.length) throw new Error('Excel换表引用未完整重读')}
+      for (const view of [nodes, fields, references]) {await view.refresh(); this.guard(); if (this.signature() !== originalDraft) throw new Error('引用预检期间原草稿已变化，修改已保留'); if (view.loadingError || view.requestState !== RequestState.Loaded || !view.isCompleteResult()) throw new Error('Excel换表引用未完整重读')}
       this.assertOriginalFields(fields)
       if(fields.addActionState()!=='enabled'||fields.rows.some(row=>fields.deleteActionState(row)!=='enabled'))throw new Error('当前正式字段查询不允许替换')
       const node=nodes.rows.find(row=>nodes.getPkKey(row)===this.input.nodeId), changed=[...new Set([...Object.keys(this.#nodes.getEditingPatch(this.input.nodeId)??{}),...Object.keys(this.#nodes.getDirtyChanges(this.input.nodeId))])]

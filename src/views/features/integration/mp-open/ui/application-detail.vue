@@ -33,8 +33,8 @@ watch(ready, value => {
   const source = session.runtime?.resolveView(viewKey.value)
   const row = source?.rows[0]
   try {
-    if (!source || !row || source.primaryKey !== 'id' || source.countReported !== true ||
-      source.total !== 1 || source.rows.length !== 1 || row['id'] !== props.applicationKey) {
+    if (!source || !row || source.primaryKey !== 'id' || !source.isCompleteResult(1) ||
+      row['id'] !== props.applicationKey) {
       throw new Error('无法按原申请键确认唯一详情')
     }
     source.captureReadRow(row, ['id'])()

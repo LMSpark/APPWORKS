@@ -2,7 +2,7 @@
   "description": "源文件行数超过 1000、测试文件行数超过 1500 的存量，只允许缩小；拆分完成后用 node tools/verify-file-size.mjs --update 收紧。",
   "limit": 1000,
   "files": {
-    "packages/spark-data/src/data-view/data-view.ts": 2892
+    "packages/spark-data/src/data-view/data-view.ts": 2891
   },
   "testLimit": 1500,
   "testFiles": {

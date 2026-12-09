@@ -31,7 +31,7 @@ function captureParameters(parameters:DataView,interfaces:DataView,interfaceId:s
    &&cascade.parentViewId===interfaces.viewId?dataSet?.resolveCascadeFilter(cascade):null
   if(!filter||'logic'in filter||filter.field!=='pid'||filter.operator!=='in'
    ||!Array.isArray(filter.value)||filter.value.length!==1||filter.value[0]!==interfaceId
-   ||parameters.queryConfig.allPages!==true||parameters.resultKind!=='entity'||parameters.countReported!==true||parameters.rows.length!==parameters.total
+   ||parameters.queryConfig.allPages!==true||parameters.resultKind!=='entity'||!parameters.isCompleteResult()
    ||parameters.scopeFilter||parameters.filterExpression||parameters.refreshPending||parameters.mutating
    ||parameters.hasUnconfirmedSave||parameters.dirtyTracking.hasPendingChanges()){
    throw Error('INTERFACE_CALL_PARAMETERS: 请先完整读取当前接口的输入参数')

@@ -46,7 +46,7 @@ export async function readContentReviewFindings(host:ContentRevisionReadHost,sel
  }
  await view.refresh();assertScope()
  const assertResult=view.captureReadResult()
- if(view.countReported!==true||view.total!==view.rows.length||view.nextPageAvailable===true)throw Error('CONTENT_REVIEW_FINDINGS_INCOMPLETE')
+ if(!view.isCompleteResult())throw Error('CONTENT_REVIEW_FINDINGS_INCOMPLETE')
  const seen=new Set<string>(),proofs:Array<()=>void>=[]
  const records=view.rows.map(row=>{
   const {id,targetHash,checkerHash}=row

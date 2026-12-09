@@ -45,7 +45,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-05T11:48:19.071Z",
+  "generatedAt": "2026-12-09T02:08:56.316Z",
   "models": {
     "ApplicationCreateMain": {
       "name": "ApplicationCreateMain",

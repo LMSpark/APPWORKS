@@ -96,8 +96,8 @@ async function readBack(): Promise<void> {
     assertScope()
     if (!result.success || result.refreshStatus !== 'read') throw result.error ?? Error(result.message ?? '查询未完成')
     const [saved] = view.rows
-    if (!saved || !submitted || view.total !== 1 || view.countReported !== true || view.rows.length !== 1
-      || view.nextPageAvailable === true || view.getPkKey(saved) !== props.recordId) throw Error('未读取到唯一的原记录')
+    if (!saved || !submitted || !view.isCompleteResult(1)
+      || view.getPkKey(saved) !== props.recordId) throw Error('未读取到唯一的原记录')
     view.captureReadRow(saved, [view.primaryKey, ...Array.from(submitted.keys(), field => field.name)])()
     if ([...submitted].some(([field, value]) => normalizeValue(field, saved[field.name]) !== value)) {
       throw Error(`${spec.recordName}与本次提交不一致`)

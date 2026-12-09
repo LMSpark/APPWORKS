@@ -1,5 +1,6 @@
 /** 原应用开通的依附项。只接纳本批新增回执，独立回读不触碰表单视图。 */
 import type {DataSetSaveChangesViewResult, DataSetSaveJournal, DataView} from '@spark-appworks/spark-data'
+import {withQueryView} from '@spark-appworks/spark-data'
 
 type CompanionKind = 'database' | 'navigation'
 type OriginalKey = string | number
@@ -43,22 +44,21 @@ export class ApplicationCreateCompanion {
     const id = this.savedId
     try {
       if (id === undefined) throw Error('新增回执缺少对应的正式键')
-      const view = this.view.createQueryView(`applicationCompanion_${crypto.randomUUID()}`)
-      const key = view.primaryKey, fields = [key, ...this.expected.map(item => item.field)]
-      try {
+      await withQueryView(this.view, 'applicationCompanion', async view => {
+        const key = view.primaryKey, fields = [key, ...this.expected.map(item => item.field)]
         view.queryConfig = {...view.queryConfig, cacheType: 'none', fields}
         view.queryContext = {...view.queryContext, appId}
         const result = await view.requestRefresh({defer: false})
         if (result.refreshStatus !== 'read') throw result.error ?? Error(result.message ?? '未完成独立读取')
         const row = view.rows[0]
-        if (!row || view.countReported !== true || view.nextPageAvailable === true || view.total !== 1 || view.rows.length !== 1
+        if (!row || !view.isCompleteResult(1)
           || row[key] !== id || view.getPkKey(row) !== id) throw Error('未返回唯一原记录')
         view.captureReadRow(row, fields)()
         if (this.expected.some(({field, value}) => !Object.hasOwn(row, field) || !Object.is(row[field], value))) {
           throw Error('回读字段与原提交不一致')
         }
         this.read = true
-      } finally {view.dataTable?.destroyView(view.viewId)}
+      })
     } catch (cause) {
       throw Error(`${this.label}回读未确认：${cause instanceof Error ? cause.message : String(cause)}`)
     }

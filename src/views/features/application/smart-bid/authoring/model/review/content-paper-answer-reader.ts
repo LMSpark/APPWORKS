@@ -55,7 +55,7 @@ export async function readPaperRegistration(host:ContentRevisionReadHost,scope:O
  await view.refresh()
  assertScope()
  const row=view.rows[0]
- if(view.countReported!==true||view.total!==view.rows.length||view.nextPageAvailable===true||view.rows.length>1)
+ if(!view.isCompleteResult()||view.rows.length>1)
   throw Error('CONTENT_PAPER_REGISTRATION_NOT_UNIQUE')
  const assertResult=view.captureReadResult()
  if(!row)return Object.freeze({state:'UNKNOWN' as const,assertCurrent:()=>{assertScope();assertResult()}})

@@ -117,7 +117,7 @@ export class BlueprintNodeSave{
 function verifyReadback(original:OriginalSave,savedId:RecordKey):void{
  const {view,nodeId,scope,operation}=original.intent
  const readResult=view.captureReadResult()
- if(view.countReported!==true||view.nextPageAvailable===true||view.rows.length!==view.total)
+ if(!view.isCompleteResult())
   throw Error('原节点查询结果不完整')
  const keys=new Set<RecordKey>()
  for(const row of view.rows){

@@ -171,7 +171,7 @@ export class ExcelFieldReference{
   const witnesses:Source[]=[],views=input.scope==='stored'?(input.kind==='Table'?['storedTableText','storedTableValue'] as const:['storedViewText','storedViewValue'] as const):(input.kind==='Table'?['textFields','valueFields'] as const:['viewTextFields','viewValueFields'] as const)
   const field=(viewId:string)=>{
    const source=selected(input.source,'Base_TblField',viewId),names=new Set<string>();witnesses.push(source)
-   if(!source.view.countReported||source.view.total!==source.view.rows.length)throw new Error('引用字段尚未完整读取')
+   if(!source.view.isCompleteResult())throw new Error('引用字段尚未完整读取')
    for(const row of source.view.rows){const candidate={view:source.view,row},name=text(candidate,'enname');if(text(candidate,'tblid')!==input.id||names.has(name.toLowerCase()))throw new Error('引用字段归属错误或名称重复');names.add(name.toLowerCase())}
    return {name:text(source,'enname'),label:text(source,'cnname',true)||text(source,'enname')}
   }

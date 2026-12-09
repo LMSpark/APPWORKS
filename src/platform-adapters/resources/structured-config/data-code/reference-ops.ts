@@ -63,7 +63,7 @@ export function readCodeStoredReference(view: DataView, kind: 'class' | 'busines
 async function loadStoredView(view: DataView, check: () => void): Promise<void> {
   check(); await view.refresh(); check()
   if (view.loadingError) throw view.loadingError
-  if (view.requestState !== RequestState.Loaded || !view.countReported || view.total !== view.rows.length || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) {
+  if (view.requestState !== RequestState.Loaded || !view.isCompleteResult() || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) {
     throw new Error('编码引用未取得完整正式结果')
   }
   view.readSnapshot()

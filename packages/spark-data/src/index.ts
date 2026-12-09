@@ -29,6 +29,7 @@ export { hasDetachedCreateDrafts } from './strategies/query-save/detached-create
 export { DataTable, type DataTableQuerySaveRule, type DataTableQuerySaveRuleGroup, type DataTableQuerySaveRuleInput, type DataTableQueryReferenceChange, type DataTableQuerySaveReferences } from './data-table'
 export { DataView, DataViewSaveNotAppliedError, type DataViewNewRowIdentity, type DataViewChildRowInput,
   type DataViewSaveResolution, type DataSetSaveResolution } from './data-view/data-view'
+export { withQueryView } from './data-view/data-view-query-scope'
 export type {DataViewSourceHistoryStatus, DataViewSourceHistoryAttempt, DataViewSourceVersion, DataViewSourceWriteAttemptStatus} from './query/data-view-source'
 export {bindFileDirectoryQueryAdapter, bindFileResourceAdapter, createFileResourceAdapterExecutor, getOrCreateFileResourceView,isFileResourceReadbackConfirmed,listDetachedFileResourceDeletionTargets,listPendingFileResourceHistoryTargets,verifyDetachedFileResourceDeletion} from './query/file-resource-adapter'
 export type {BindFileDirectoryQueryAdapterOptions, BindFileResourceAdapterOptions, FileResourceHistoryAttempt, FileResourceSnapshot, FileResourceTarget, FileResourceTransport} from './query/file-resource-adapter'

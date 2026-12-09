@@ -21,7 +21,7 @@ async function read(scope: Scope, table: string, filter: DataViewFilterTree): Pr
   result.queryConfig={...result.queryConfig,allPages:true}
   await result.refresh();scope.check()
   if(result.loadingError)throw result.loadingError
-  if(result.requestState!==RequestState.Loaded||!result.countReported||result.total!==result.rows.length)throw new Error(`Excel正式关联未完整回读: ${table}/${result.requestState}/${result.rows.length}/${result.total}/${result.countReported}`)
+  if(result.requestState!==RequestState.Loaded||!result.isCompleteResult())throw new Error(`Excel正式关联未完整回读: ${table}/${result.requestState}/${result.rows.length}/${result.total}/${result.countReported}`)
   return result
 }
 function value(source:DataView,row:DataRow,field:string):unknown{if(source.fieldAccess(row,field).read!=='visible')throw new Error('Excel关联身份或值不可读');return row[field]}

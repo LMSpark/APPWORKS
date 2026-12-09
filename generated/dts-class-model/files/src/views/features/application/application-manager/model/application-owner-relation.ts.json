@@ -38,7 +38,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-05T11:39:10.427Z",
+  "generatedAt": "2026-12-09T02:08:56.331Z",
   "models": {
     "ApplicationOwnerRelation": {
       "name": "ApplicationOwnerRelation",

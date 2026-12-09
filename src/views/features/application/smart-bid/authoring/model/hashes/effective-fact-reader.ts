@@ -58,7 +58,7 @@ export async function readEffectiveFactsFromBaseline(host:ContentRevisionReadHos
  }
  await view.refresh();assertScope()
  const assertResult=view.captureReadResult()
- if(view.countReported!==true||view.total!==usedFactIds.length||view.rows.length!==usedFactIds.length||view.nextPageAvailable===true)
+ if(!view.isCompleteResult(usedFactIds.length))
   throw Error('EFFECTIVE_FACT_RESULT_INCOMPLETE')
  const proofs=view.rows.map(row=>view.captureReadRow(row,EFFECTIVE_FACT_FIELDS))
  const records=view.rows.map(row=>Object.fromEntries(EFFECTIVE_FACT_FIELDS.map(field=>[field,row[field]])))

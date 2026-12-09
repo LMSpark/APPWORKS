@@ -38,7 +38,7 @@ export async function readBaselineSubmissionObligations(host:ContentRevisionRead
  const read=await view.requestRefresh({defer:false})
  if(read.refreshStatus!=='read')throw Error(error)
  assertScope()
- if(view.countReported!==true||view.nextPageAvailable===true||view.total!==view.rows.length)
+ if(!view.isCompleteResult())
   throw Error('BID_SUBMISSION_OBLIGATION_INCOMPLETE')
  const assertRead=view.captureReadResult(),seen=new Set<string>(),proofs:Array<()=>void>=[]
  const obligations=view.rows.map(row=>{

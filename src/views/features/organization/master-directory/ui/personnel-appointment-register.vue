@@ -111,7 +111,7 @@ async function verifyNumber(input: Readonly<{id: string; number: string; assertC
   if (!result.success || result.refreshStatus !== 'read') throw numberView.loadingError ?? Error('人员编号核验未完成')
   if (numberView.countReported === true && numberView.total > 1) throw Error('当前可见范围内存在同编号人员，无法关联任职登记')
   const row = numberView.rows[0]
-  if (!row || numberView.countReported !== true || numberView.total !== 1 || numberView.nextPageAvailable === true || numberView.rows.length !== 1) {
+  if (!row || !numberView.isCompleteResult(1)) {
     throw Error('未能按编号确认同一原人员档案')
   }
   const assertResult = numberView.captureReadResult(), assertRow = numberView.captureReadRow(row, ['ID', 'rowid'])

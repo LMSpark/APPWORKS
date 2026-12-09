@@ -4,6 +4,7 @@
  * 边界：经 spark-data DataView 提交变更，不从前端 Vue 直接调用 lowcodeApi。
  */
 import {DataViewFilter, type DataSetSaveChangesViewResult, type DataView, type DataRow, RequestState} from '@spark-appworks/spark-data'
+import {withQueryView} from '@spark-appworks/spark-data'
 import {isRecord, toError} from '@spark-appworks/spark-utils'
 import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 
@@ -267,8 +268,7 @@ export class WorkflowFlowModelManager {
   async #readSavedRow({submission, savedId}: Extract<FlowModelRecovery, {state: 'confirmed'}>): Promise<void> {
     if (savedId === undefined) throw new Error('原保存回执未提供已确认的正式行键')
     const view = this.#view
-    const probe = view.createQueryView(`flowModelReadback_${crypto.randomUUID()}`)
-    try {
+    await withQueryView(view, 'flowModelReadback', async probe => {
       const fields = Object.keys(submission.values).filter(field => field !== 'rowid')
       probe.queryContext = {...view.queryContext}
       probe.filterExpression = DataViewFilter.condition({field:'rowid', operator:'eq', value:savedId}).toJSON()
@@ -277,7 +277,7 @@ export class WorkflowFlowModelManager {
       this.#assertCurrent()
       if (!result.success || result.refreshStatus !== 'read') throw result.error ?? new Error(result.message ?? '未读取到原流程模型结果')
       const expected = submission.action === 'delete' ? 0 : 1
-      if (!probe.countReported || probe.nextPageAvailable || probe.total !== expected || probe.rows.length !== expected) {
+      if (!probe.isCompleteResult(expected)) {
         throw new Error('原流程模型回读记录数不符')
       }
       if (expected === 0) return
@@ -287,7 +287,7 @@ export class WorkflowFlowModelManager {
       if (fields.some(field => !Object.hasOwn(row, field) || !Object.is(submission.values[field], row[field]))) {
         throw new Error('原流程模型回读与本次提交值不一致')
       }
-    } finally {if (!probe.destroyed) probe.dataTable?.destroyView(probe.viewId)}
+    })
   }
 
   readModelKey(row: DataRow): string {

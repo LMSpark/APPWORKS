@@ -168,7 +168,7 @@ export async function readSubmittedPlatformFields(host:ContentRevisionReadHost,i
  }
  await view.refresh();assertScope()
  const assertResult=view.captureReadResult()
- if(view.countReported!==true||view.total!==requested.size||view.rows.length!==requested.size||view.nextPageAvailable===true)
+ if(!view.isCompleteResult(requested.size))
   throw Error('CONTENT_PLATFORM_FIELD_OBSERVATION_INCOMPLETE')
  const rows=new Map(view.rows.map(row=>[row['id'],row]))
  if(rows.size!==requested.size)throw Error('CONTENT_PLATFORM_FIELD_OBSERVATION_SCOPE')

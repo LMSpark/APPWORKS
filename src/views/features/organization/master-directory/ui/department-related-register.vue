@@ -299,7 +299,7 @@ async function checkRegistration(): Promise<() => void> {
   if (!checked.success || checked.refreshStatus !== 'read') throw codeCheck.loadingError ?? Error('机构编号核对未完成')
   if (codeCheck.countReported === true && codeCheck.total > 1) throw Error(`当前可见范围内存在同编号机构，无法确认${title}对象`)
   const row = codeCheck.rows[0]
-  if (codeCheck.countReported !== true || codeCheck.total !== 1 || codeCheck.nextPageAvailable === true || codeCheck.rows.length !== 1
+  if (!codeCheck.isCompleteResult(1)
     || !row || registrationFields.some(field => codeCheck.fieldAccess(row, field).read !== 'visible')
     || row['rowid'] !== department.id || codeCheck.getPkKey(row) !== department.id
     || row['DepID'] !== department.code || (qualifier && row[qualifier.field] !== department.qualifierValue)) {

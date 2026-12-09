@@ -4,6 +4,7 @@
  * 边界：沿各自原企业查询 owner。比较依据仅随本次操作保留，不用于写入或显示。
  */
 import {DataFieldMember, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {withQueryView} from '@spark-appworks/spark-data'
 
 /** 企业配置编辑与回读共用的持久字段。 */
 export const ENTERPRISE_CONFIG_FIELDS = ['loginPolicy', 'ent_config'] as const
@@ -25,8 +26,7 @@ type ConfigReadCheck = Readonly<{against: ConfigComparison; assertCurrent: () =>
 /** 只接纳本次原企业查询返回的唯一正式行。 */
 export function readEnterpriseConfigRow(view: DataView, enterpriseId: string): DataRow | undefined {
   const row = view.rows[0]
-  if (!row || view.queryContext['enterpriseId'] !== enterpriseId || view.countReported !== true
-    || view.total !== 1 || view.rows.length !== 1 || view.nextPageAvailable === true
+  if (!row || view.queryContext['enterpriseId'] !== enterpriseId || !view.isCompleteResult(1)
     || view.fieldAccess(row, 'rowid').read !== 'visible' || row['rowid'] !== enterpriseId || view.getPkKey(row) !== enterpriseId) {
     return undefined
   }
@@ -96,8 +96,7 @@ export async function verifyEnterpriseConfig(
 ): Promise<void> {
   const {assertCurrent, against} = check
   assertCurrent()
-  const probe = source.createQueryView(`enterpriseConfigurationReadback_${crypto.randomUUID()}`)
-  try {
+  await withQueryView(source, 'enterpriseConfigurationReadback', async probe => {
     const fields = ['rowid', ...submission.fields.map(item => item.field)]
     probe.queryContext = {...source.queryContext, enterpriseId: submission.enterpriseId}
     probe.queryConfig = {...probe.queryConfig, cacheType: 'none', fields}
@@ -105,7 +104,5 @@ export async function verifyEnterpriseConfig(
     assertCurrent()
     if (!result.success || result.refreshStatus !== 'read') throw result.error ?? Error(result.message ?? '企业配置查询未完成')
     assertEnterpriseConfigValues(probe, submission, against)
-  } finally {
-    if (!probe.destroyed) probe.dataTable?.destroyView(probe.viewId)
-  }
+  })
 }

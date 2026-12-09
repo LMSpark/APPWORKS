@@ -84,7 +84,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-07T08:35:54.946Z",
+  "generatedAt": "2026-12-09T01:19:24.883Z",
   "models": {
     "Candidate": {
       "name": "Candidate",

@@ -5,6 +5,7 @@
  */
 import type {PageServiceCapability} from '@spark-appworks/spark-component'
 import type {DataSetSaveChangesResult, DataSetSaveChangesViewResult, DataView} from '@spark-appworks/spark-data'
+import {withQueryView} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {saveAuthorizationRelation} from '@/platform-adapters/resources/system/application-authorization/authorization-relation-save'
 
@@ -46,8 +47,8 @@ type AppAuthRelationReadTarget = Readonly<{
 /** 验证原关系的完整唯一读取，返回仍绑定同次查询的可读状态。 */
 export function verifyAppAuthRelationRead(view: DataView, target: AppAuthRelationReadTarget) {
   const row = view.rows[0]
-  if (view.primaryKey !== 'id' || !row || view.countReported !== true || view.total !== 1 || view.rows.length !== 1
-    || view.nextPageAvailable === true || row['id'] !== target.id || view.getPkKey(row) !== target.id) {
+  if (view.primaryKey !== 'id' || !row || !view.isCompleteResult(1)
+    || row['id'] !== target.id || view.getPkKey(row) !== target.id) {
     throw Error('未读到唯一可核对的原申请关系')
   }
   const conditions = Object.entries(target.fields)
@@ -65,15 +66,12 @@ type AppAuthRelationInspection = Readonly<{view: DataView}> & ReturnType<typeof 
 export async function readAppAuthRelation<Result extends string | void>(
   source: DataView, query: AppAuthRelationQuery, inspect: (read: AppAuthRelationInspection) => Result,
 ): Promise<Result> {
-  const probe = source.createQueryView(`appAuthRelation_${crypto.randomUUID()}`)
-  try {
+  return await withQueryView(source, 'appAuthRelation', async probe => {
     probe.queryContext = query.queryContext
     const result = await probe.requestRefresh({defer: false})
     if (!result.success || result.refreshStatus !== 'read') throw probe.loadingError ?? Error('原申请关系未读取完成')
     return inspect({view: probe, ...verifyAppAuthRelationRead(probe, query.target)})
-  } finally {
-    if (!probe.destroyed) probe.dataTable?.destroyView(probe.viewId)
-  }
+  })
 }
 
 /** 本企业英文简称（范围查询参数）与当前用户ID（operator）；缺失即失败，不用空值查询。 */

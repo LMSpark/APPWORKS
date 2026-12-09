@@ -1,5 +1,5 @@
 {
-  "gapCount": 11873,
+  "gapCount": 11874,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -22835,6 +22835,17 @@
     },
     {
       "kind": "module",
+      "className": "@spark-appworks/spark-data:data-view/data-view-query-scope",
+      "moduleName": "@spark-appworks/spark-data:data-view/data-view-query-scope",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "@spark-appworks/spark-data:data-view/data-view-query-scope 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 packages/spark-data/src/data-view/data-view-query-scope.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "packages/spark-data/src/data-view/data-view-query-scope.ts",
+      "declarationLine": 1,
+      "sourceFile": "packages/spark-data/src/data-view/data-view-query-scope.ts"
+    },
+    {
+      "kind": "module",
       "className": "@spark-appworks/spark-data:data-view/data-view-rows",
       "moduleName": "@spark-appworks/spark-data:data-view/data-view-rows",
       "reason": "inferred-module-jsdoc",
@@ -37063,7 +37074,7 @@
       "chainBreak": "QueryReadResultDelegate.reportedPrimaryKey 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/query/read-result-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/query/read-result-delegate.ts",
-      "declarationLine": 79,
+      "declarationLine": 81,
       "sourceFile": "packages/spark-data/src/strategies/query/read-result-delegate.ts",
       "declarationKind": "class"
     },
@@ -37075,7 +37086,7 @@
       "chainBreak": "QueryReadResultDelegate.captureReadResult 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/query/read-result-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/query/read-result-delegate.ts",
-      "declarationLine": 80,
+      "declarationLine": 82,
       "sourceFile": "packages/spark-data/src/strategies/query/read-result-delegate.ts",
       "declarationKind": "class"
     },
@@ -37087,7 +37098,7 @@
       "chainBreak": "QueryReadResultDelegate.captureReadRow 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/query/read-result-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/query/read-result-delegate.ts",
-      "declarationLine": 81,
+      "declarationLine": 83,
       "sourceFile": "packages/spark-data/src/strategies/query/read-result-delegate.ts",
       "declarationKind": "class"
     },
@@ -37099,7 +37110,7 @@
       "chainBreak": "QueryReadResultDelegate.readSnapshot 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-data/src/strategies/query/read-result-delegate.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-data/src/strategies/query/read-result-delegate.ts",
-      "declarationLine": 82,
+      "declarationLine": 84,
       "sourceFile": "packages/spark-data/src/strategies/query/read-result-delegate.ts",
       "declarationKind": "class"
     },

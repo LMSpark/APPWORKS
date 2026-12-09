@@ -50,7 +50,7 @@ export class ApplicationOwnerCandidates {
     const result = await view.requestRefresh({defer: false})
     const row = view.rows[0]
     if (result.refreshStatus !== 'read' || view.queryContext['ownerCandidateId'] !== id
-      || row?.['rowid'] !== id || !view.countReported || view.total !== 1 || view.rows.length !== 1 || view.nextPageAvailable) {
+      || row?.['rowid'] !== id || !view.isCompleteResult(1)) {
       throw Error('未能按原键读取唯一可用的负责人')
     }
     return readCandidate(view, row)

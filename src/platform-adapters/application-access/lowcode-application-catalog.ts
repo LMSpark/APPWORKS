@@ -146,7 +146,7 @@ export async function readLowcodeApplicationCatalogView(
   const result = await view.requestRefresh({defer: false})
   assertDirectory()
   if (!result.success || result.refreshStatus !== 'read') throw result.error ?? new Error(result.message ?? '正式应用目录 DataView 查询失败')
-  if (view.countReported !== true || view.nextPageAvailable === true || view.total !== view.rows.length) {
+  if (!view.isCompleteResult()) {
     throw new Error('正式应用目录查询结果不完整')
   }
   const assertRead = view.captureReadResult()
@@ -194,7 +194,7 @@ export async function findLowcodeApplicationById(
     const result = await view.requestRefresh()
     assertCurrent()
     if (!result.success || result.refreshStatus !== 'read') throw result.error ?? new Error(result.message ?? '正式应用目录单项目查询未完成')
-    if (view.countReported !== true || view.nextPageAvailable === true || view.rows.length !== view.total || view.total > 1) {
+    if (!view.isCompleteResult() || view.total > 1) {
       throw new Error('正式应用目录单项目查询返回了重复或不完整的结果')
     }
     const row = view.rows[0]

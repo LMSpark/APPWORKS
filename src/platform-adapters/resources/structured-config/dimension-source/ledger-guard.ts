@@ -25,7 +25,7 @@ export async function hasDimensionLedgerRecords(ledger: DataSet, bindingId: stri
       if (deleted === undefined) throw new Error('维度台账删除状态无法确认')
       if (deleted === 0) active = true
     }
-    if (!active && (!view.countReported || view.total !== view.rows.length || view.nextPageAvailable === true)) {
+    if (!active && !view.isCompleteResult()) {
       throw new Error('维度台账记录未能完整核验')
     }
     return active

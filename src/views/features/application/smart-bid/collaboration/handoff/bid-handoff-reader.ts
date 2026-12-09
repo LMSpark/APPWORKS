@@ -64,7 +64,7 @@ export async function readRegisteredBidHandoff(host:ContentRevisionReadHost,
  await view.refresh()
  assertScope()
  const row=view.rows[0]
- if(!row||view.countReported!==true||view.total!==1||view.rows.length!==1||view.nextPageAvailable===true)throw Error(error)
+ if(!row||!view.isCompleteResult(1))throw Error(error)
  const assertRead=view.captureReadResult(),assertRow=view.captureReadRow(row,[...keys,'items'])
  const assertCurrent=()=>{assertScope();assertRead();assertRow()}
  assertCurrent()

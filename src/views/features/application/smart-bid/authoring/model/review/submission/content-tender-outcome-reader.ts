@@ -46,7 +46,7 @@ export async function readRegisteredTenderOutcome(host:ContentRevisionReadHost,s
   const refreshed=await view.requestRefresh({defer:false})
   if(refreshed.refreshStatus!=='read')throw Error(stale)
   assertScope()
-  if(view.countReported!==true||view.total!==view.rows.length||view.nextPageAvailable===true)throw Error('TENDER_OUTCOME_READ_INCOMPLETE')
+  if(!view.isCompleteResult())throw Error('TENDER_OUTCOME_READ_INCOMPLETE')
   const assertRead=view.captureReadResult()
   const events=view.rows.map((row):Event=>{
    const assertRow=view.captureReadRow(row,fields)

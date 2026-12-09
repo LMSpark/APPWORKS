@@ -27,7 +27,7 @@ export async function readPdfExecutionRule(dataSet: DataSet, ruleId: string, ass
   await view.refresh()
   assertScope()
   const row = view.rows[0]
-  if (!row || view.countReported !== true || view.total !== 1 || view.rows.length !== 1 || view.nextPageAvailable === true ||
+  if (!row || !view.isCompleteResult(1) ||
     view.getPkKey(row) !== ruleId || row['id'] !== ruleId) {
     throw Error('PDF_EXECUTION_RULE: 未读取到唯一正式规则')
   }

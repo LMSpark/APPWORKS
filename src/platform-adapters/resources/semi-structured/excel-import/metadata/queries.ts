@@ -29,7 +29,7 @@ export async function readExcelTransformRows(input:ExcelTransformQuery):Promise<
   view.treeMode='flat';view.sortExpression=[];view.filterExpression=input.filter;view.queryConfig={fields:[...input.fields],allPages:true}
   await view.refresh();input.check()
   if(view.loadingError)throw view.loadingError
-  if(view.requestState!==RequestState.Loaded||!view.countReported||view.total!==view.rows.length)throw Error('转换引用未取得完整正式查询结果')
+  if(view.requestState!==RequestState.Loaded||!view.isCompleteResult())throw Error('转换引用未取得完整正式查询结果')
   return view.rows.map(row=>Object.fromEntries(input.fields.map(field=>{
    if(view.fieldAccess(row,field).read!=='visible'||row[field]===undefined)throw Error(`转换引用字段不可读或缺失: ${input.table}.${field}`)
    return [field,row[field]]

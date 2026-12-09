@@ -36,7 +36,7 @@ export async function readContentAdoption(host:ContentRevisionReadHost,input:Con
  }
  await view.refresh();assertScope()
  const assertResult=view.captureReadResult()
- const completeEmpty=view.countReported===true&&view.total===0&&view.rows.length===0&&view.nextPageAvailable!==true
+ const completeEmpty=view.isCompleteResult(0)
  if(completeEmpty)return Object.freeze({dataViewKey,recordFound:false,requiresOriginalResultEvidence:true,assertCurrent:()=>{assertScope();assertResult()}})
  if(!hasCompleteSingleContentResult(view))throw Error('CONTENT_ADOPTION_NOT_UNIQUE')
  const row=view.rows[0]

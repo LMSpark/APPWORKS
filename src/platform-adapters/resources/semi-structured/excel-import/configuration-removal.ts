@@ -65,7 +65,7 @@ export class ExcelConfigurationRemoval {
   }
   private async load(): Promise<void> {
     this.clean()
-    for (const view of this.#views) {await view.refresh(); this.guard(); this.clean(); if (view.loadingError || view.requestState !== RequestState.Loaded || !view.countReported || view.rows.length !== view.total) throw new Error(`Excel删除依赖未完整读取: ${view.tableName}`)}
+    for (const view of this.#views) {await view.refresh(); this.guard(); this.clean(); if (view.loadingError || view.requestState !== RequestState.Loaded || !view.isCompleteResult()) throw new Error(`Excel删除依赖未完整读取: ${view.tableName}`)}
   }
   private read(view: DataView, row: DataRow, field: string): unknown {
     if (view.fieldAccess(row, field).read !== 'visible') throw new Error(`Excel删除引用不可读: ${field}`)
@@ -139,7 +139,7 @@ export class ExcelConfigurationRemoval {
       this.#views[0].filterExpression={logic:'or',filters:[{field:'rowid',operator:'eq',value:id},{field:'pid',operator:'eq',value:id}]}
       for(const view of this.#views){
         await view.refresh();this.guard(false)
-        if(view.loadingError||view.requestState!==RequestState.Loaded||!view.countReported||view.rows.length!==view.total)throw new Error('删除后依赖未完整回读')
+        if(view.loadingError||view.requestState!==RequestState.Loaded||!view.isCompleteResult())throw new Error('删除后依赖未完整回读')
         if(view.total!==0)throw new Error('删除后仍有配置或关联记录，保留原核验入口')
       }
       for(const view of this.#originals){this.clean(true);await view.refresh();this.guard(false);this.clean(true);if(view.loadingError)throw view.loadingError}

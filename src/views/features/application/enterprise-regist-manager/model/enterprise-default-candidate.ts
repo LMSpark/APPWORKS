@@ -19,7 +19,7 @@ export async function verifyEnterpriseDefaultCandidate(view: DataView, target: C
   }
   if (!result.success || result.refreshStatus !== 'read') throw result.error ?? Error(result.message ?? '目标项目资格查询未完成')
   const row = view.rows[0]
-  if (view.countReported !== true || view.nextPageAvailable === true || view.total !== view.rows.length || view.total > 1) {
+  if (!view.isCompleteResult() || view.total > 1) {
     throw Error('未能确认完整唯一的默认应用候选结果')
   }
   if (!row) throw Error('目标项目已不符合默认应用候选条件')

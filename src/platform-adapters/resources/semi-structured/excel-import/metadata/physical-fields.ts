@@ -74,7 +74,7 @@ export class ExcelPhysicalFieldDirectory{
     guarded()
     if(JSON.stringify(view.filterExpression)!==filter||JSON.stringify(view.queryContext)!==viewContext||JSON.stringify(view.queryConfig)!==queryConfig||view.hasUnconfirmedSave)throw Error('物理字段目录查询身份已变化')
     if(view.loadingError)throw view.loadingError
-    if(view.requestState!==RequestState.Loaded||!view.countReported||view.total!==view.rows.length||view.hasEditingChanges()||view.dirtyTracking.hasPendingChanges())throw Error('物理字段目录尚未取得完整正式结果')
+    if(view.requestState!==RequestState.Loaded||!view.isCompleteResult()||view.hasEditingChanges()||view.dirtyTracking.hasPendingChanges())throw Error('物理字段目录尚未取得完整正式结果')
     view.readSnapshot();const names=new Set<string>(),ids=new Set<unknown>()
     for(const field of view.rows){if(['rowid','tblid','enname'].some(name=>view.fieldAccess(field,name).read!=='visible')||field['tblid']!==physical.objectId||typeof field['enname']!=='string'||!field['enname'].trim()||names.has(field['enname'])||ids.has(field['rowid']))throw Error('物理字段目录身份或名称不唯一');names.add(field['enname']);ids.add(field['rowid'])}
    }

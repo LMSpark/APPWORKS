@@ -426,6 +426,18 @@
         "method.nextPageAvailable.return": {
           "type": "boolean"
         },
+        "method.isCompleteResult.params": {
+          "type": "object",
+          "properties": {
+            "expectedCount": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.isCompleteResult.return": {
+          "type": "boolean"
+        },
         "method.reportedPrimaryKey.params": {
           "type": "object",
           "properties": {},
@@ -473,7 +485,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-07T09:00:16.261Z",
+  "generatedAt": "2026-12-09T02:08:38.396Z",
   "models": {
     "QueryReadResultHost": {
       "name": "QueryReadResultHost",
@@ -1017,6 +1029,26 @@
                   "type": "intrinsic",
                   "name": "boolean"
                 }
+              }
+            },
+            {
+              "name": "isCompleteResult",
+              "jsdoc": "来源明确报告总数、没有下一页且总数等于返回行数；给出expectedCount时还须恰为该行数。",
+              "parameters": [
+                {
+                  "name": "expectedCount",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "number"
+                  },
+                  "flags": {
+                    "isOptional": true
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
               }
             },
             {

@@ -271,7 +271,7 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
       const readback = await reading
       if (request !== versionRequest || !isCurrentIntent(context, nodeId)) return false
       if (readback.refreshStatus !== 'read') throw new Error(readback.message ?? '原版本读取未完成')
-      if (view.countReported !== true || view.total !== view.rows.length) throw new Error('需求原型版本读取不完整')
+      if (!view.isCompleteResult()) throw new Error('需求原型版本读取不完整')
       const keys = new Set<string | number>()
       const assertRead = view.captureReadResult()
       for (const row of view.rows) {

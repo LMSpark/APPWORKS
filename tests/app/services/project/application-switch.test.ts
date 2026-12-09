@@ -64,6 +64,7 @@ vi.mock('@spark-appworks/spark-project-model', async importOriginal => {
     async load() {for (const id of this.options.scenarioIds) await this.options.loadScenario(id)}
     getDataSet() {return {getView: () => ({primaryKey: 'rowid', queryConfig: {allPages: true, distinct: true},
       dataTable: {modelBinding: {modelName: 'Base_AppSystemList'}}, rows: appListData.rows, countReported: true,
+      isCompleteResult: (expected?: number) => expected === undefined || appListData.rows.length === expected,
       total: appListData.rows.length, fieldAccess: () => ({read: 'visible'}), requestRefresh: appListData.refresh,
       getPkKey: (row: {rowid: string}) => row.rowid, captureReadResult: () => () => undefined,
       captureReadRow: (row: (typeof appListData.rows)[number]) => () => {

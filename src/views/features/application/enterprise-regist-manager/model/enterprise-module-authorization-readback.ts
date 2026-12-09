@@ -4,6 +4,7 @@
  * 边界：只消费已登记的有效授权范围，不能据此推断非生效关系或个人运行许可。
  */
 import type {DataView} from '@spark-appworks/spark-data'
+import {withQueryView} from '@spark-appworks/spark-data'
 
 /** 原模块关系撤销所指的企业与蓝图节点。 */
 export type EnterpriseModuleRevocationTarget = Readonly<{enterpriseId: string; navId: string}>
@@ -15,8 +16,7 @@ export async function readRevokedModuleAuthorization(
   assertCurrent()
   const [key] = source.effectivePkFields
   if (!key || key === '_pk' || source.effectivePkFields.length !== 1) throw Error('原模块授权模型缺少唯一正式主键')
-  const probe = source.createQueryView(`enterpriseModuleRevocationReadback_${crypto.randomUUID()}`)
-  try {
+  await withQueryView(source, 'enterpriseModuleRevocationReadback', async probe => {
     probe.queryContext = {...source.queryContext}
     probe.queryConfig = {...probe.queryConfig, allPages: false, pagination: 'paged', cacheType: 'none',
       fields: [key, 'enterprise_id', 'nav_id', 'authorized']}
@@ -31,11 +31,9 @@ export async function readRevokedModuleAuthorization(
     assertCurrent()
     if (!result.success) throw Error(result.message ?? '读取原模块授权关系失败')
     probe.captureReadResult()()
-    if (probe.countReported !== true || probe.nextPageAvailable === true || probe.total !== probe.rows.length) {
+    if (!probe.isCompleteResult()) {
       throw Error('原模块的生效授权查询结果不完整')
     }
     if (probe.total !== 0) throw Error('原关系或同节点仍有生效授权')
-  } finally {
-    if (!probe.destroyed) probe.dataTable?.destroyView(probe.viewId)
-  }
+  })
 }

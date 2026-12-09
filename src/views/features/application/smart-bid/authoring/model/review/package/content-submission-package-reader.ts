@@ -43,7 +43,7 @@ export async function readPackingRegistrationIdentity(host:ContentRevisionReadHo
  }
  await view.refresh()
  assertScope()
- if(view.countReported!==true||view.total!==view.rows.length||view.nextPageAvailable===true||view.rows.length>1)
+ if(!view.isCompleteResult()||view.rows.length>1)
   throw Error('SUBMISSION_ORIGINAL_PACKAGE_NOT_UNIQUE')
  const assertResult=view.captureReadResult(),row=view.rows[0]
  if(!row)return Object.freeze({status:'REGISTRATION_UNKNOWN' as const,assertCurrent:()=>{assertScope();assertResult()}})

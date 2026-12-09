@@ -39,7 +39,7 @@ export async function readWorkflowCopyTarget(dataSet:DataSet,value:unknown,asser
   view.filterExpression={logic:'and',filters:[{field:'DbName',operator:'eq',value:config.targetDbName},{field:'tblname',operator:'eq',value:config.targetTableName}]}
   assertCurrent();await view.refresh();assertCurrent()
   const row=view.rows[0]
-  if(view.loadingError||view.requestState!==RequestState.Loaded||view.rows.length!==1||view.total!==1||!view.countReported||!row)throw Error('迁移目标来源不存在或不唯一')
+  if(view.loadingError||view.requestState!==RequestState.Loaded||!view.isCompleteResult(1)||!row)throw Error('迁移目标来源不存在或不唯一')
   const source=LowcodeDataSpaceSourceCatalog.source('table',view,row)
   const result=await LowcodeDataSpaceModelSourceReader.readTableTarget(dataSet,source,assertCurrent)
   DataSpaceDesignApi.resolveSourcePrimaryKey(result.fields.map(field=>({name:field.Name,primaryKey:field.IsPKey===1})))

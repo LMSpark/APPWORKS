@@ -63,7 +63,7 @@ export async function readRegisteredSubmissionEvents(host:ContentRevisionReadHos
  const refreshed=await view.requestRefresh({defer:false})
  if(refreshed.refreshStatus!=='read')throw Error('SUBMISSION_EVENTS_STALE')
  assertScope()
- if(view.countReported!==true||view.total!==view.rows.length||view.nextPageAvailable===true||view.rows.length>1)
+ if(!view.isCompleteResult()||view.rows.length>1)
   throw Error('SUBMISSION_EVENTS_INCOMPLETE')
  const assertRead=view.captureReadResult(),row=view.rows[0]
  if(!row)return Object.freeze({recordFound:false,events:Object.freeze([]),assertCurrent:()=>{assertScope();assertRead()}})

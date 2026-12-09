@@ -49,7 +49,7 @@ export function readRegisteredDeliveryFreeze(host:ContentRevisionReadHost,reques
   }
   await view.refresh()
   assertScope()
-  if(view.countReported!==true||view.total!==view.rows.length||view.nextPageAvailable===true||view.rows.length>1)
+  if(!view.isCompleteResult()||view.rows.length>1)
    throw Error('DELIVERY_FREEZE_READ_INCOMPLETE')
   const assertResult=view.captureReadResult(),row=view.rows[0]
   if(!row)return {status:'UNKNOWN',request:selection,assertCurrent:()=>{assertScope();assertResult()}}

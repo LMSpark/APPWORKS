@@ -71,7 +71,7 @@ export async function readOriginalRegistrationView(host:RegistrationViewHost,tar
  const refreshed=await view.requestRefresh({defer:false})
  if(!refreshed.success||refreshed.refreshStatus!=='read'||view.loadingError)throw Error(error)
  assertScope()
- if(view.countReported!==true||view.nextPageAvailable===true||view.rows.length>1||view.total!==view.rows.length)
+ if(!view.isCompleteResult()||view.rows.length>1)
   throw Error(error)
  const assertResult=view.captureReadResult(),row=view.rows[0]
  const assertCurrent=()=>{

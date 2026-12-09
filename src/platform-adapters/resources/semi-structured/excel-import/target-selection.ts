@@ -79,7 +79,7 @@ export function projectExcelTarget(dataSet: DataSet): ExcelTarget {
     || JSON.stringify(cascade.filterBindings) !== JSON.stringify([{sourceField: 'conid', targetField: 'dbid', operator: 'eq'}])
     || JSON.stringify(dataSet.resolveCascadeFilter(cascade)) !== JSON.stringify({field: 'dbid', operator: 'eq', value: text(databases, database, 'conid')})) throw new Error('Excel目标数据库查询范围已变化')
   if (!tables.readSnapshot().rows.some(row => row['rowid'] === tableId)) throw new Error('Excel目标不属于本次正式数据库查询')
-  if (!fields.countReported || fields.total !== fields.rows.length) throw new Error('Excel目标字段尚未完整查询')
+  if (!fields.isCompleteResult()) throw new Error('Excel目标字段尚未完整查询')
   const physical = `${text(databases, database, 'conName')}@${text(tables, table, 'tblname')}`
   const names = new Set<string>(), ids = new Set<string>()
   const mappings = fields.rows.map(row => {
@@ -112,7 +112,7 @@ export async function stageExcelTarget(input: Readonly<{nodes: DataView; fields:
     if(!Array.isArray(layout)&&Boolean(layout['enabled']))throw new Error('相对版式启用时不能使用经典映射换源，请在版式定义中修改目标')
   }
   if (fields.hasEditingChanges() || fields.dirtyTracking.hasPendingChanges()) throw new Error('请先保存或取消已有字段修改')
-  if (!fields.countReported || fields.rows.length !== fields.total) throw new Error('当前配置字段尚未完整查询')
+  if (!fields.isCompleteResult()) throw new Error('当前配置字段尚未完整查询')
   const originalFields=new Map(fields.rows.map(field=>[fields.getPkKey(field),field]))
   const oldIds = fields.rows.map(field => {
     const id = fields.getPkKey(field)
@@ -120,7 +120,7 @@ export async function stageExcelTarget(input: Readonly<{nodes: DataView; fields:
     return id
   })
   const rules = ready(nodes.dataSet.getView('Base_Import_Transform_Rule'))
-  if (!rules.countReported || rules.rows.length !== rules.total || rules.hasEditingChanges() || rules.dirtyTracking.hasPendingChanges()) throw new Error('请先完整读取并处理当前配置规则修改')
+  if (!rules.isCompleteResult() || rules.hasEditingChanges() || rules.dirtyTracking.hasPendingChanges()) throw new Error('请先完整读取并处理当前配置规则修改')
   if (nodes.rows.length + nodes.dirtyTracking.pendingDeleteIds.size - nodes.dirtyTracking.pendingCreateIds.size !== nodes.total) throw new Error('配置父子范围尚未完整读取')
   const children = nodes.rows.filter(child => child['pid'] === nodeId)
   for (const child of children) if (['pid', 'parentField'].some(name => nodes.fieldAccess(child, name).read !== 'visible') || nodes.hasEditingChanges(nodes.getPkKey(child)) || nodes.dirtyTracking.hasPendingChanges(nodes.getPkKey(child))) throw new Error('直接子配置引用不可读或存在尚未处理的修改')

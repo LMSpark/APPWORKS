@@ -4,6 +4,7 @@
  * 边界：复用蓝图运行实例的目录查询 owner，只证明候选可见。引用资格和业务数据权限由正式服务分别核定。
  */
 import {buildDataViewKey, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {withQueryView} from '@spark-appworks/spark-data'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
 
 const SCENARIO = getSystemScenarioResource('dataSpaceCatalog').scenarioId
@@ -36,8 +37,7 @@ export async function verifyBlueprintBindingCandidates(catalog: DataView | undef
   if (!catalog || catalog.destroyed || catalog.dataSet?.scenarioId !== SCENARIO || catalog.viewId !== VIEW
     || catalog.dataTable?.modelBinding?.modelName !== MODEL) throw Error('蓝图运行实例缺少正式数据空间目录')
   if ([...ids].some(id => !id.trim() || id.trim() !== id)) throw Error('拟绑定的数据空间身份无效')
-  const probe = catalog.createQueryView(`blueprintBindingCatalog_${crypto.randomUUID()}`)
-  try {
+  await withQueryView(catalog, 'blueprintBindingCatalog', async probe => {
     probe.queryContext = {...catalog.queryContext}
     probe.sortExpression = []
     probe.filterExpression = {field: 'rowid', operator: 'in', value: [...ids]}
@@ -45,7 +45,7 @@ export async function verifyBlueprintBindingCandidates(catalog: DataView | undef
       distinct: false, maxRows: ids.size + 1}
     const result = await probe.requestRefresh({defer: false})
     if (!result.success || result.refreshStatus !== 'read') throw result.error ?? Error(result.message ?? '拟绑定的数据空间查询未完成')
-    if (probe.countReported !== true || probe.nextPageAvailable === true || probe.total !== ids.size || probe.rows.length !== ids.size) {
+    if (!probe.isCompleteResult(ids.size)) {
       throw Error('拟绑定的数据空间已不在可见目录中或结果不唯一，请重新选择')
     }
     const remaining = new Set(ids)
@@ -57,7 +57,5 @@ export async function verifyBlueprintBindingCandidates(catalog: DataView | undef
         throw Error('拟绑定的数据空间目录身份或名称无法确认，请重新选择')
       }
     }
-  } finally {
-    if (!probe.destroyed) probe.dataTable?.destroyView(probe.viewId)
-  }
+  })
 }

@@ -1,5 +1,6 @@
 /** 维度来源配置按提交前的正式查询范围、行键和字段核对回读。 */
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
+import {withQueryView} from '@spark-appworks/spark-data'
 import {changed, formalBit, refreshView, type FieldKind, type Id} from './view-support'
 
 export type ExpectedSourceRow = Readonly<{id: Id; fields: ReadonlyArray<readonly [string, unknown]>}>
@@ -48,7 +49,7 @@ export async function readCompleteSourceView(view: DataView, assertRead: () => v
   assertRead()
   await refreshView(view, assertRead)
   const assertResult = view.captureReadResult()
-  if (view.countReported !== true || view.nextPageAvailable === true || view.rows.length !== view.total) {
+  if (!view.isCompleteResult()) {
     throw Error('来源配置原查询未返回完整结果')
   }
   return () => {assertRead(); assertResult()}
@@ -63,8 +64,7 @@ export async function readDimensionReference<T>({template, queryContext, assertC
   consume: (view: DataView) => T,
 ): Promise<T> {
   assertCurrent()
-  const probe = template.createQueryView(`dimensionReference_${crypto.randomUUID()}`)
-  try {
+  return await withQueryView(template, 'dimensionReference', async probe => {
     probe.queryContext = queryContext
     probe.queryConfig = {...probe.queryConfig, cacheType: 'none'}
     const assertScope = captureSourceReadScope(probe)
@@ -77,9 +77,7 @@ export async function readDimensionReference<T>({template, queryContext, assertC
     }
     probe.captureReadResult()()
     return consume(probe)
-  } finally {
-    if (!probe.destroyed) probe.dataTable?.destroyView(probe.viewId)
-  }
+  })
 }
 
 type SourceRowInspection = Readonly<{

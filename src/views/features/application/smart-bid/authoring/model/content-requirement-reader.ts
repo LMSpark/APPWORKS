@@ -84,7 +84,7 @@ export async function readEffectiveRequirementVersions(host:ContentRevisionReadH
  }
  await view.refresh();assertScope()
  const assertResult=view.captureReadResult()
- if(view.countReported!==true||view.total!==members.size||view.rows.length!==members.size||view.nextPageAvailable===true)
+ if(!view.isCompleteResult(members.size))
   throw Error('CONTENT_EFFECTIVE_REQUIREMENT_INCOMPLETE')
  const seen=new Set<string>(),proofs:Array<()=>void>=[]
  const records=await Promise.all(view.rows.map(async row=>{

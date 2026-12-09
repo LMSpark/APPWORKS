@@ -54,8 +54,8 @@ export async function resetInterfaceOutputs(input: InterfaceOutputResetInput): P
     }
   }
   assertTarget()
-  if (outputs.queryConfig.allPages !== true || outputs.resultKind !== 'entity' || outputs.countReported !== true
-    || outputs.rows.length !== outputs.total || outputs.scopeFilter || outputs.filterExpression || outputs.refreshPending) {
+  if (outputs.queryConfig.allPages !== true || outputs.resultKind !== 'entity' || !outputs.isCompleteResult()
+    || outputs.scopeFilter || outputs.filterExpression || outputs.refreshPending) {
     throw Error('请先完整读取当前接口的输出定义')
   }
 

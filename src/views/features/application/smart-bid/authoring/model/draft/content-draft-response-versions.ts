@@ -54,7 +54,7 @@ export async function readDraftResponseVersions(host:ContentRevisionReadHost,sel
  }
  await view.refresh()
  assertScope()
- if(view.countReported!==true||view.total!==wanted.size||view.rows.length!==wanted.size||view.nextPageAvailable===true)throw Error(error)
+ if(!view.isCompleteResult(wanted.size))throw Error(error)
  const resultProof=view.captureReadResult(),rowProofs:Array<()=>void>=[],seen=new Set<string>()
  const responses=view.rows.map(row=>{
   if(optional.some(field=>view.fieldAccess(row,field).read!=='visible'))throw Error(error)

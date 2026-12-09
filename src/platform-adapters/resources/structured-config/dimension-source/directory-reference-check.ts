@@ -3,6 +3,7 @@
  * 职责：按维度目录原代码和正式行键确认删除前的正式引用。
  */
 import type {DataRow, DataSet, DataView} from '@spark-appworks/spark-data'
+import {withQueryView} from '@spark-appworks/spark-data'
 import {readDimensionReference} from './source-readback'
 import {requireView} from './view-support'
 
@@ -19,23 +20,20 @@ async function assertOriginalDirectoryRecord(view: DataView, original: Directory
   assertCurrent()
   const {id, codeField, code} = original
   const key = view.primaryKey
-  const probe = view.createQueryView(`dimensionDirectory_${crypto.randomUUID()}`)
-  try {
+  await withQueryView(view, 'dimensionDirectory', async probe => {
     probe.queryContext = {...view.queryContext}
     probe.queryConfig = {...probe.queryConfig, allPages: false, pagination: 'paged', cacheType: 'none', fields: [key, codeField]}
     const result = await probe.loadFromServer({page: 1, pageSize: 2, filter: {field: key, operator: 'eq', value: id}})
     assertCurrent()
     const row = probe.rows[0]
-    if (!result.success || probe.countReported !== true || probe.rows.length !== 1 || probe.total !== 1
-      || probe.nextPageAvailable === true || row?.[key] !== id || probe.getPkKey(row) !== id) {
+    if (!result.success || !probe.isCompleteResult(1)
+      || row?.[key] !== id || probe.getPkKey(row) !== id) {
       throw Error('无法重新确认唯一原目录记录', {cause: result.error ?? probe.loadingError})
     }
     probe.captureReadRow(row, [key, codeField])()
     if (row[codeField] !== code) throw Error('原目录编码已变化，请重新打开该记录')
     if (probe.deleteActionState(row) !== 'enabled') throw Error('当前原目录记录不允许删除')
-  } finally {
-    if (!probe.destroyed) probe.dataTable?.destroyView(probe.viewId)
-  }
+  })
 }
 
 async function assertReferenceAbsent(dataSet: DataSet, reference: DirectoryReference, assertCurrent: () => void): Promise<void> {

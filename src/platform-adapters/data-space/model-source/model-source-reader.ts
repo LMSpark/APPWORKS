@@ -1,4 +1,4 @@
-import { DataViewFilter, RequestState, type DataSet, type DataView, type DataRow } from '@spark-appworks/spark-data'
+import { DataViewFilter, RequestState, type DataSet, type DataView } from '@spark-appworks/spark-data'
 import type { PageDataSpaceModelSourceReader } from './source-catalog'
 import * as LowcodePlatform from '@/platform-adapters/api'
 import {DictionarySchema} from '@/platform-adapters/resources/structured-config/dictionary/schema'
@@ -13,26 +13,11 @@ type PageDataSpaceModelSourceType = PageDataSpaceModelSource['type']
 type PlatformApiSourceQuery = PageDataSpaceModelSourceQuery & Readonly<{resourceId?:string}>
 import {LowcodeDataSpaceSourceCatalog} from './source-catalog'
 import {readPlatformApiInputFields,readPlatformApiOutputFields} from './platform-api-route-spec'
+import {scalar, visible} from './model-source-shared'
 function sameSource(first:PageDataSpaceModelSource,second:PageDataSpaceModelSource):boolean{
   return first.type===second.type&&first.id===second.id&&first.name===second.name&&first.description===second.description&&first.dbid===second.dbid&&first.databaseName===second.databaseName&&first.providerId===second.providerId
 }
-type VisibleField = Readonly<{context: DataView; row: DataRow; fieldName: string; optionalPresentation?: boolean}>
 type SourceRead = Readonly<{metaName: string; dataSet: DataSet; filter: ReturnType<typeof DataViewFilter.condition> | undefined; page?: Readonly<{index: number; size: number}>}>
-function scalar(value: unknown): string {
-  if (value === null || value === undefined) return ''
-  if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {
-    throw new Error('模型来源字段不是标量值')
-  }
-  return String(value).trim()
-}
-
-function visible({context, row, fieldName, optionalPresentation}: VisibleField): string {
-  if (context.fieldAccess(row, fieldName).read !== 'visible') {
-    if (!optionalPresentation) throw new Error(`模型来源字段 ${fieldName} 不可读`)
-    return ''
-  }
-  return scalar(row[fieldName])
-}
 
 
 function field(values: Partial<PageDataSpaceModelSourceField> & Pick<PageDataSpaceModelSourceField, 'Name' | 'description' | 'FieldType'>): PageDataSpaceModelSourceField {

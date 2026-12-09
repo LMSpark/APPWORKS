@@ -6,10 +6,10 @@
  */
 import {DataViewFilterCodec, type DataRow} from '@spark-appworks/spark-data'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
+import {isRecord} from '@spark-appworks/spark-utils'
 import type {ExcelTarget} from './target-selection'
 import {validateExcelLayoutTarget} from './layout-target-references'
 import {visitExcelTransformExpression} from './transform/expression'
-function record(value: unknown): value is Record<string, unknown> {return value !== null && typeof value === 'object' && !Array.isArray(value)}
 function json(value: unknown, path: string): unknown {
   if (value === undefined || value === null || value === '') return undefined
   if (typeof value !== 'string') throw new Error(`${path}必须是正式JSON文本`)
@@ -33,7 +33,7 @@ export function validateExcelTargetReferences(input: Readonly<{node: Readonly<Da
   }
   const sorted = json(node['sorted'], 'sorted')
   if (sorted !== undefined && sorted !== null) list(sorted, 'sorted').forEach((item, index) => {
-    if (!record(item) || typeof item['Field'] !== 'string' || !item['Field'] || !['ascending', 'descending'].includes(String(item['Type']))) throw new Error(`sorted[${index}]排序合同无效`)
+    if (!isRecord(item) || typeof item['Field'] !== 'string' || !item['Field'] || !['ascending', 'descending'].includes(String(item['Type']))) throw new Error(`sorted[${index}]排序合同无效`)
     exists(item['Field'], `sorted[${index}].Field`)
   })
   const layout = json(node['sheet_layout_json'], 'sheet_layout_json')
@@ -53,7 +53,7 @@ export function validateExcelTargetReferences(input: Readonly<{node: Readonly<Da
     if (condition !== undefined) visitExcelTransformExpression({value: condition, path: `${path}.condition_json`, objectRoot: true, field: reference})
     const config = json(rule['config_json'], `${path}.config_json`)
     if (config === undefined || config === null) return
-    if (!record(config)) throw new Error(`${path}.config_json必须是对象`)
+    if (!isRecord(config)) throw new Error(`${path}.config_json必须是对象`)
     if (['COMPUTE', 'OVERRIDE', 'VALIDATE', 'FILTER'].includes(String(kind))) expression(config['expression'], `${path}.config_json.expression`)
     if (kind === 'VALIDATE') list(config['requiredFields'] ?? [], `${path}.requiredFields`).forEach(field => reference(field, `${path}.requiredFields`))
     if (kind === 'DEDUPLICATE') list(config['fields'] ?? [], `${path}.fields`).forEach(field => reference(field, `${path}.fields`))

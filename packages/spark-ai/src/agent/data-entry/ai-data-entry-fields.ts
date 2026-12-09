@@ -4,7 +4,9 @@
  * 边界：只投影列定义和已有权限，不保存第二份字段配置、不扩大写权限；最终领域校验与新增仍交回原 DataView。
  * AI用途：构造本轮请求的字段 schema 与确认前基础校验时，从这里取得正式字段白名单，不能依据业务行或页面配置自行补列。
  */
-import type {DataColumn, DataRow, DataView} from '@spark-appworks/spark-data'
+import type {DataColumn, DataView} from '@spark-appworks/spark-data'
+
+import {isRecord} from './ai-data-entry-shared.js'
 
 /** 当前正式 DataView 允许 AI 生成并供 readback 校验的最小字段元数据；此类型不授予写权限。 */
 export type AiDataEntryField = Readonly<{
@@ -80,12 +82,6 @@ export function deriveAiDataEntryFields(view: DataView): readonly AiDataEntryFie
     })
   }
   return result
-}
-
-function isRecord(value: unknown): value is DataRow {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
-  const prototype = Reflect.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
 }
 
 /** Performs fail-closed runtime checks before delegating formal constraints to DataView.validator. */

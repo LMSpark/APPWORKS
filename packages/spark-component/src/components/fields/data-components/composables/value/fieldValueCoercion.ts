@@ -6,6 +6,8 @@
  */
 // 这里不再为 JS 基础类型保留导出别名，字段值归一化结果直接使用原生联合类型。
 
+import { isPrimitiveOptionValue } from '../../../../option-value-shared.js'
+
 export function coerceStringValue(value: unknown): string {
   return typeof value === 'string' ? value : String(value ?? '')
 }
@@ -78,10 +80,6 @@ function coerceOptionalNumberValue(value: unknown): number | undefined {
   if (value === null || value === undefined || value === '') return undefined
   const numericValue = Number(value)
   return Number.isFinite(numericValue) ? numericValue : undefined
-}
-
-function isPrimitiveOptionValue(value: unknown): value is string | number | boolean {
-  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
 }
 
 function isPrimitiveOptionPath(value: unknown): value is Array<string | number | boolean> {

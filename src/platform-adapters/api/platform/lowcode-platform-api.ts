@@ -6,6 +6,7 @@
 import { isRecord, type HttpClientBase } from '@spark-appworks/spark-utils'
 
 import { LowcodeApiError } from '../core/lowcode-api-error.js'
+import { requiredText as requiredInput } from '../request-input-shared.js'
 import { LowcodeClient } from '../core/lowcode-client.js'
 import type { LowcodeApplication } from './lowcode-application.js'
 import type { LowcodeApplicationStore } from './lowcode-application-store.js'
@@ -191,12 +192,6 @@ function firstString(record: Record<string, unknown>, keys: readonly string[]): 
 function registrationResult(value: unknown): LowcodeRegistrationResult {
   const id = isRecord(value) ? firstString(value, ['rowid', 'ROWID', 'userId', 'id']) : null
   return { id, raw: value }
-}
-
-function requiredInput(value: string, name: string): string {
-  const normalized = value.trim()
-  if (!normalized) throw new LowcodeApiError(0, `${name} 不能为空`)
-  return normalized
 }
 
 function stripBearer(token: string): string {

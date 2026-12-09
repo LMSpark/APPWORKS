@@ -7,6 +7,7 @@
 import { isRecord, isRequestError, type HttpClientBase, type RequestConfig } from '@spark-appworks/spark-utils'
 
 import { LowcodeApiError } from '../core/lowcode-api-error.js'
+import { fingerprint, requiredText } from '../request-input-shared.js'
 import { FileMutationNotDispatchedError, markFileMutationMayHaveApplied } from './file-mutation-state.js'
 import { LowcodeDesignApi,type LowcodeFileLocator } from './lowcode-design-api.js'
 import { assertExactTextUpload, exactFileContentPath, exactFileName, matchesFileUploadPath } from './lowcode-file-identity.js'
@@ -53,7 +54,6 @@ export type LowcodeBinaryFileUploadReceipt=Readonly<{
   locator:LowcodeFileLocator
 }>
 
-function binaryScope(scope:DataSpaceRequestScope):string{return JSON.stringify([scope.token,Object.entries(scope.headers).sort(([a],[b])=>a.localeCompare(b))])}
 function binaryUnconfirmed(cause:unknown):Error{return Object.assign(new Error(`二进制文件上传结果未确认：${cause instanceof Error?cause.message:String(cause)}`,{cause}),{fileResourceMutationMayHaveApplied:true})}
 
 function uploadSha256(receipt:Readonly<Record<string,unknown>>):string|null{
@@ -68,12 +68,6 @@ function v2UploadUnavailable(error:unknown):boolean{
   return error instanceof LowcodeApiError&&([404,405].includes(error.code)
     || error.code===500&&error.message.includes('No static resource api/File/v2/UploadFile'))
     ||isRequestError(error)&&[404,405].includes(error.status??0)
-}
-
-function requiredText(value: string, name: string): string {
-  const normalized = value.trim()
-  if (!normalized) throw new LowcodeApiError(0, `${name} 不能为空`)
-  return normalized
 }
 
 /** 保存 designfile 工作文本并回读；版本上传保持禁止覆盖。 */
@@ -107,7 +101,7 @@ export class LowcodeDesignFileUpload {
    * @remarks 仅供已声明命令的存储适配调用，页面通过DataSet/DataView保存；适配先保留返回回执再调用verifyBinaryVersion。派发后错误可能已写入，禁止自动重传。
    */
   public async uploadBinaryVersion(command:LowcodeBinaryFileUploadCommand):Promise<LowcodeBinaryFileUploadReceipt>{
-    const scope=this.readScope(),captured=binaryScope(scope),tenant=requiredText(scope.headers['tenant-id']??'','tenant-id'),scenarioId=requiredText(command.scenarioId,'scenarioId')
+    const scope=this.readScope(),captured=fingerprint(scope),tenant=requiredText(scope.headers['tenant-id']??'','tenant-id'),scenarioId=requiredText(command.scenarioId,'scenarioId')
     const excel=command.appType==='xlsxtemp',image=command.appType==='wwwroot'
     if(!scope.token.trim()||!scope.headers['X-AppId']?.trim()||/[\\/]/.test(tenant))throw new LowcodeApiError(0,'二进制模板缺少原执行身份或目录合同')
     const name=requiredText(command.file.name,'file.name')
@@ -142,7 +136,7 @@ export class LowcodeDesignFileUpload {
     if(bytes.length!==original.bytes.length||original.bytes.some((value,index)=>bytes[index]!==value))throw new LowcodeApiError(0,'二进制文件写入后回读不一致')
   }
 
-  private assertBinaryScope(expected:string):void{if(binaryScope(this.readScope())!==expected)throw new Error('SPARK_EXECUTION_SCOPE_STALE: 二进制文件原执行域已失效')}
+  private assertBinaryScope(expected:string):void{if(fingerprint(this.readScope())!==expected)throw new Error('SPARK_EXECUTION_SCOPE_STALE: 二进制文件原执行域已失效')}
 
   private async uploadText(
     command: LowcodeDesignFileUploadCommand,

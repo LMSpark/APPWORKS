@@ -11,11 +11,11 @@ import {parseDataViewKey} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {createPublishedContentAuthoringHost} from './content-authoring-script-host'
 import {bindPublishedPageRuntime,matchesPublishedPageBinding} from './publication/published-page-binding'
+import {identity} from '@/views/features/application/smart-bid/domain/identity-shared'
 
 const applicationId='D8490EC99436A8B9AFDE205BE3153802',scenarioId='D3BBA1F0780056C837AC35E9825CAD5A'
 const publishedAuthoringToolId='smart-bid-authoring-page11'
 const originalSaveReceiptDataViewKey=`${scenarioId}@SaveReceipt@originalSave`
-function identity(value:unknown):value is string {return typeof value==='string'&&value.length>0&&value.trim()===value}
 
 /** 消费正式工具导航元信息；调用场景由正式工具运行时同样读取的query明确声明。 */
 export type ContentAuthoringRoute=Readonly<{path:string;meta:Readonly<Record<string,unknown>>;query:Readonly<Record<string,unknown>>}>

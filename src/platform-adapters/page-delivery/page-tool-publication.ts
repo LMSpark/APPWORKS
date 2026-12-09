@@ -13,6 +13,7 @@ import {
 } from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-file-identity'
+import {sha256} from '@/platform-adapters/sha256-shared'
 
 type Progress = 'pending' | 'confirmed'
 type Snapshot = Readonly<{version: number; state: Progress; sha256?: string}>
@@ -114,11 +115,6 @@ function assertDatasetPlanSnapshot(dataset: readonly PageToolPublicationDatasetS
   if (!call || !dataset.length || dataset.some(item => item.text === undefined || item.modelBindingVersion !== 2)) {
     throw Error('发布 manifest 缺少 Dataset 原文、正式执行证明或原蓝图调用证明')
   }
-}
-
-async function sha256(text: string): Promise<string> {
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
-  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
 /** 活动文件 owner 若仍持有原尝试，以原编号和文件名核该次实际状态。 */

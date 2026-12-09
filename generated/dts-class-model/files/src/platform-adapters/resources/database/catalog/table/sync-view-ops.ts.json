@@ -41,7 +41,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.645Z",
+  "generatedAt": "2026-12-09T04:06:35.489Z",
   "models": {
     "DatabaseCatalogSyncTableMetadataInput": {
       "name": "DatabaseCatalogSyncTableMetadataInput",

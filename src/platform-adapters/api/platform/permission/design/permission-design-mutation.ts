@@ -3,6 +3,7 @@
  * 调用方须持 preimage、journal 与 readback 后再由 provision 层执行；remove 能力须 preimage 存在目标。
  */
 import { LowcodeApiError } from '../../../core/lowcode-api-error.js'
+import { requiredText } from '../../../request-input-shared.js'
 import type {
   PermissionDataObjectPolicy,
   PermissionDesignSnapshot,
@@ -53,12 +54,6 @@ export type PermissionDesignMutationCommand = Readonly<{
     preimage: PermissionDesignSnapshot
   }>
 }>
-
-function requiredText(value: string, name: string): string {
-  const normalized = value.trim()
-  if (!normalized) throw new LowcodeApiError(0, `${name} 不能为空`)
-  return normalized
-}
 
 function mutationTargetId(input: PermissionDesignMutationInput): string {
   if (input.capability === 'upsert-feature-tag') return requiredText(input.change.tagId, 'tagId')

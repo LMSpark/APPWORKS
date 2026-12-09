@@ -10,7 +10,8 @@ type CreatorLookup = Readonly<{
   referenceField: string
 }>
 
-function isKey(value: unknown): value is string | number {
+/** 判定值为可用正式行键：非空白字符串或有限数字。 */
+export function isKey(value: unknown): value is string | number {
   return typeof value === 'string' ? value.trim().length > 0 : typeof value === 'number' && Number.isFinite(value)
 }
 

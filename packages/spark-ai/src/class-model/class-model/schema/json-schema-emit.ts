@@ -14,6 +14,7 @@ import {
   type StandardJsonSchema,
   type StandardJsonSchemaObject,
 } from '@spark-appworks/spark-json-document'
+import { isRecord } from '@spark-appworks/spark-utils'
 
 /** 从 JSDoc 字段提取 description；空白则省略。 */
 export function modelDescription(jsdoc: string): string | undefined {
@@ -68,7 +69,7 @@ function collectLocalDefRefs(
   includeDefs: boolean,
 ): void {
   if (typeof value === 'boolean') return
-  if (!isUnknownRecord(value)) return
+  if (!isRecord(value)) return
   const record = value
 
   const ref = record['$ref']
@@ -81,10 +82,6 @@ function collectLocalDefRefs(
     if (key === '$schema') continue
     collectLocalDefRefs(child, refs, includeDefs)
   }
-}
-
-function isUnknownRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function collectReferencedDefs(

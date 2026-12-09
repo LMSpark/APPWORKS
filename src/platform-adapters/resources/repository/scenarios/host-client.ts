@@ -5,6 +5,7 @@
  * AI用途：仅由仓内场景资源执行器调用，不作为页面或通用文件API使用。
  */
 import {ScenarioViewVersionNotAppliedError, ScenarioViewWriteNotAppliedError} from '@spark-appworks/spark-project-model'
+import {isRecord} from '@spark-appworks/spark-utils'
 import {isNonnegativeSafeInteger, isRepositoryScenarioFailure, isRepositoryScenarioSuccess, REPOSITORY_SCENARIO_ENDPOINT, type RepositoryScenarioHistoryList, type RepositoryScenarioVersionSuccess} from './protocol'
 import type {SystemScenarioResource} from '@/registries/system-scenario-registry'
 import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-file-identity'
@@ -153,7 +154,6 @@ async function readResponse(response: Response): Promise<unknown> {
   catch { throw new Error('REPOSITORY_SCENARIO_RESPONSE_INVALID: 开发宿主 JSON 响应无效') }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {return typeof value === 'object' && value !== null && !Array.isArray(value)}
 function isVersionSummary(value: unknown): value is RepositoryScenarioHistoryList['versions'][number] {
   if (!isRecord(value)) return false
   const version = value['version'], lastModified = value['lastModified']

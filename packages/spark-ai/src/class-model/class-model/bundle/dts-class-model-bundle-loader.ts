@@ -6,15 +6,18 @@
  */
 import type { JsonSchema } from '@spark-appworks/spark-json-document'
 import type {
-  AttributeMeta,
   DtsTypeDeclarationModel,
-  ConstructorMeta,
   DtsTypeMeta,
-  MethodMeta,
   ComponentClassModelLayer,
   ComponentClassModelLevel,
 } from '../types'
 import { resolveMethodReturnType, visitDtsTypeMeta } from '../declaration/dts-type-meta-ops'
+import {
+  containsTypeReference,
+  declarationAttributes,
+  declarationConstructor,
+  declarationMethods,
+} from '../../declaration-model-shared'
 import type {
   DtsClassModelBundleComponentEntry,
   DtsClassModelBundleManifest,
@@ -195,7 +198,7 @@ public buildLoadedSurface(configPath = ''): DtsClassModelSurfaceDocument {
 function listLinkedClassNames(manifest: DtsClassModelBundleManifest, model: DtsTypeDeclarationModel): readonly string[] {
   const linked = new Set<string>()
   collectFromSchema(manifest, linked, model.jsonSchema)
-  const constructorMeta = linkedConstructor(model)
+  const constructorMeta = declarationConstructor(model)
   if (constructorMeta !== undefined) {
     collectFromTypeText(manifest, linked, constructorMeta.signatureText)
     for (const parameter of constructorMeta.parameters ?? []) {
@@ -207,8 +210,8 @@ function listLinkedClassNames(manifest: DtsClassModelBundleManifest, model: DtsT
       }
     }
   }
-  for (const attribute of linkedAttributes(model)) collectFromSchema(manifest, linked, attribute.schema ?? true)
-  for (const method of linkedMethods(model)) {
+  for (const attribute of declarationAttributes(model)) collectFromSchema(manifest, linked, attribute.schema ?? true)
+  for (const method of declarationMethods(model)) {
     collectFromTypeText(manifest, linked, method.signatureText)
     for (const parameter of method.parameters ?? []) {
       collectFromDtsType(manifest, linked, parameter.type)
@@ -312,29 +315,6 @@ function collectFromSchema(
   for (const child of schema.anyOf ?? []) collectFromSchema(manifest, linked, child)
   for (const child of schema.oneOf ?? []) collectFromSchema(manifest, linked, child)
   for (const child of schema.allOf ?? []) collectFromSchema(manifest, linked, child)
-}
-
-function linkedConstructor(model: DtsTypeDeclarationModel): ConstructorMeta | undefined {
-  return model.declarationKind === 'class' ? model.classDecl.constructorMeta : undefined
-}
-
-function linkedAttributes(model: DtsTypeDeclarationModel): readonly AttributeMeta[] {
-  if (model.declarationKind === 'class') return model.classDecl.members.attributes
-  if (model.declarationKind === 'interface') return model.interfaceDecl.members.attributes
-  if (model.declarationKind === 'typeAlias') return model.typeAlias.members.attributes
-  return model.enumDecl.members
-}
-
-function linkedMethods(model: DtsTypeDeclarationModel): readonly MethodMeta[] {
-  if (model.declarationKind === 'class') return model.classDecl.members.methods
-  if (model.declarationKind === 'interface') return model.interfaceDecl.members.methods
-  if (model.declarationKind === 'typeAlias') return model.typeAlias.members.methods
-  return []
-}
-
-function containsTypeReference(typeText: string, className: string): boolean {
-  const escaped = className.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`\\b${escaped}\\b`, 'u').test(typeText)
 }
 
 async function defaultFetchJson(url: string): Promise<unknown> {

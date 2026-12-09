@@ -130,7 +130,7 @@
       "additionalProperties": true
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.655Z",
+  "generatedAt": "2026-12-09T03:55:28.409Z",
   "models": {
     "AgentWorkflowDesignTableName": {
       "name": "AgentWorkflowDesignTableName",

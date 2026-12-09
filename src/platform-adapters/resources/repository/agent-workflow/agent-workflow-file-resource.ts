@@ -6,6 +6,7 @@
  */
 import {RequestState, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import type {LowcodeDesignFileUpload, LowcodeFileDirectory, LowcodeFileEntry, LowcodeFileLocator} from '@/platform-adapters/api'
+import {equalBytes} from './agent-workflow-shared'
 
 export const AGENT_WORKFLOW_FILE_TABLE = 'AgentWorkflowFiles'
 export const AGENT_WORKFLOW_FILE_RESOURCE_ID = 'agent-workflow-files'
@@ -131,10 +132,6 @@ export type AgentWorkflowFileCommitCommand = Readonly<{
 }>
 
 type PendingFileCommit = Readonly<{workflowId: string; fileName: AgentWorkflowFileName; baseline: string; submitted: string}>
-
-function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
-  return left.length === right.length && left.every((value, index) => value === right[index])
-}
 
 export function agentWorkflowSaveIdentityError(message: string): Error {return new Error(`AGENT_WORKFLOW_FILE_SAVE_IDENTITY: ${message}`)}
 

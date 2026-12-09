@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-ai:agent/native-runtime/native-runtime-shared",
+    "sourcePath": "packages/spark-ai/src/agent/native-runtime/native-runtime-shared.ts",
+    "sourceFile": "packages/spark-ai/src/agent/native-runtime/native-runtime-shared.ts",
+    "packageName": "@spark-appworks/spark-ai",
+    "modulePath": "agent/native-runtime/native-runtime-shared",
+    "jsdoc": "@module @spark-appworks/spark-ai:agent/native-runtime/native-runtime-shared\n职责：为 native script 与 DTS native script 两条运行入口构造同一形态的根路径上下文，避免两处各自拼装 host 注入。\n边界：只描述根路径段与可选宿主上下文，不执行脚本、不校验参数，也不读取 ClassModel 元数据。\nAI用途：排查脚本根上下文的 segments 或 host 为何缺失时，用本模块确认唯一构造规则。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-09T03:42:56.931Z",
+  "models": {}
+}

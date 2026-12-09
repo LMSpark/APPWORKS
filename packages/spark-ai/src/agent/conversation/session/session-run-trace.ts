@@ -11,6 +11,7 @@
  * not the durable conversation source; the backend DB owns persisted history.
  */
 
+import { isRecord } from '@spark-appworks/spark-utils'
 import type { AiAgentStreamEvent, AiAgentToolCallRecord } from '../chat/chat-types'
 import { previewAiAgentDiagnosticValue } from './session-diagnostics'
 
@@ -415,13 +416,9 @@ function findLastEntryIndex(
   return -1
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
 function readErrorMessage(data: unknown): string {
   if (typeof data === 'string' && data.trim().length > 0) return data
-  if (isPlainObject(data)) {
+  if (isRecord(data)) {
     const message = data['message']
     if (typeof message === 'string' && message.trim().length > 0) return message
   }

@@ -6,6 +6,7 @@
  */
 import {computed, onScopeDispose, ref, shallowRef, watch, type Ref} from 'vue'
 import {buildDataViewKey, ensureDataSetStaticInputTable, type DataRow, type DataSet, type DataView, type SparkNode} from '@spark-appworks/spark-data'
+import {toErrorMessage} from '@spark-appworks/spark-utils'
 import type {BlueprintModuleCreateCandidate} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import type {BlueprintTreeContext} from './use-application-function-page'
 import {
@@ -57,8 +58,6 @@ export type ApplicationFunctionAiInput = Readonly<{
   error:Ref<string>
   notice:Ref<string>
 }>
-
-function describe(cause:unknown):string{return cause instanceof Error?cause.message:String(cause)}
 
 function appendCandidate(view:DataView,candidate:Readonly<Record<string,unknown>>):void{view.appendRow({...candidate})}
 
@@ -183,7 +182,7 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
       const text=await input.createRunner(context).run(prompt,current.signal)
       return request===revision&&input.isLive(context,nodeId)?text:undefined
     }catch(cause){
-      if(request===revision&&input.isLive(context,nodeId))input.error.value=`AI生成失败：${describe(cause)}`
+      if(request===revision&&input.isLive(context,nodeId))input.error.value=`AI生成失败：${toErrorMessage(cause)}`
       return undefined
     }finally{
       if(request===revision){aiGenerating.value=false;controller=undefined}
@@ -205,7 +204,7 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
     const parentLabel=nodeId?nodeLabel(context,nodeId):''
     let prompt:string
     try{prompt=buildBlueprintTreeAiPrompt({applicationLabel:input.applicationLabel(),parentLabel,requirement})}
-    catch(cause){input.error.value=describe(cause);return}
+    catch(cause){input.error.value=toErrorMessage(cause);return}
     const text=await generate(context,nodeId,prompt)
     if(text===undefined)return
     try{
@@ -229,7 +228,7 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
     }catch(cause){
       clearViews()
       treeAiPreview.value=undefined
-      input.error.value=`${BLUEPRINT_AI_REJECTED}：${describe(cause)}`
+      input.error.value=`${BLUEPRINT_AI_REJECTED}：${toErrorMessage(cause)}`
     }
   }
 
@@ -265,10 +264,10 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
         }catch(cause){
           if(request!==revision)return
           const unknown=context.owner.hasUnconfirmedSave||context.owner.hasPendingRootCreate||context.owner.hasPendingChildCreate
-          setResult(candidateId,unknown?'结果未知':'失败',describe(cause))
+          setResult(candidateId,unknown?'结果未知':'失败',toErrorMessage(cause))
           input.error.value=unknown
-            ?`AI 草案已写入 ${treeAiCreated.value}/${current.candidate.rows.length} 个节点，第 ${candidate['candidateOrder']} 项结果未知：${describe(cause)}；请再次确认核验原候选`
-            :`AI 草案已写入 ${treeAiCreated.value}/${current.candidate.rows.length} 个节点，其余未写入：${describe(cause)}；可再次确认继续`
+            ?`AI 草案已写入 ${treeAiCreated.value}/${current.candidate.rows.length} 个节点，第 ${candidate['candidateOrder']} 项结果未知：${toErrorMessage(cause)}；请再次确认核验原候选`
+            :`AI 草案已写入 ${treeAiCreated.value}/${current.candidate.rows.length} 个节点，其余未写入：${toErrorMessage(cause)}；可再次确认继续`
           return
         }
         if(!input.isLive(context,preview.parentNodeId??'')){
@@ -312,7 +311,7 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
     }catch(cause){
       clearViews()
       formAiPreview.value=undefined
-      input.error.value=`${BLUEPRINT_AI_REJECTED}：${describe(cause)}`
+      input.error.value=`${BLUEPRINT_AI_REJECTED}：${toErrorMessage(cause)}`
     }
   }
 
@@ -345,7 +344,7 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
     }
     let draft:BlueprintAiDraft
     try{draft=parseBlueprintAiForm(JSON.stringify(values))}
-    catch(cause){clearViews();input.error.value=`${BLUEPRINT_AI_REJECTED}：${describe(cause)}`;return}
+    catch(cause){clearViews();input.error.value=`${BLUEPRINT_AI_REJECTED}：${toErrorMessage(cause)}`;return}
     const fields=Object.entries(blueprintAiDraftFields(draft))
     const denied=fields.find(([field])=>!owner.canWrite(field))
     if(denied){clearViews();input.error.value=`当前 DataView 不允许写入字段 ${denied[0]}，AI 回填未写入`;return}
@@ -353,7 +352,7 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
       for(const [field,value] of fields)owner.update(field,value)
       input.error.value=''
       input.notice.value='AI内容已回填到表单'
-    }catch(cause){input.error.value=`AI 回填失败：${describe(cause)}`}
+    }catch(cause){input.error.value=`AI 回填失败：${toErrorMessage(cause)}`}
     finally{clearViews();input.notifyChanged()}
   }
 

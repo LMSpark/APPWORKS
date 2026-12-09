@@ -7,6 +7,7 @@
  */
 import {computed, ref, watch, type Ref} from 'vue'
 import {buildDataViewKey, dataSetCommandQueryResultFromLocalRows, ensureDataSetStaticInputTable, type DataSet, type DataView, type SparkNode} from '@spark-appworks/spark-data'
+import {toErrorMessage} from '@spark-appworks/spark-utils'
 import type {BlueprintTreeContext} from './use-application-function-page'
 import {blueprintEditingFields} from './application-function-page-contract'
 
@@ -43,10 +44,6 @@ export type ApplicationFunctionDataSpaceInput = Readonly<{
   /** 页面成功提示。 */
   notice: Ref<string>
 }>
-
-function describe(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause)
-}
 
 /** 数据空间页签状态及动作。 */
 export function useApplicationFunctionDataSpace(input: ApplicationFunctionDataSpaceInput) {
@@ -141,7 +138,7 @@ export function useApplicationFunctionDataSpace(input: ApplicationFunctionDataSp
       if (input.persistedDataSpaceId.value !== scenarioId) throw new Error('蓝图节点数据空间保存回读不一致')
       input.notice.value = '数据空间绑定已保存'
     } catch (cause) {
-      input.error.value = describe(cause)
+      input.error.value = toErrorMessage(cause)
     } finally {
       bindingSaving.value = false
     }
@@ -163,7 +160,7 @@ export function useApplicationFunctionDataSpace(input: ApplicationFunctionDataSp
       }
     } catch (cause) {
       releaseImpact()
-      input.error.value = describe(cause)
+      input.error.value = toErrorMessage(cause)
       return
     }
     const target: ImpactTarget = {contextKey: context.key, nodeId, dataSpaceId, request: ++impactRequest}
@@ -178,7 +175,7 @@ export function useApplicationFunctionDataSpace(input: ApplicationFunctionDataSp
       if (!isTargetCurrent(target)) return
       if (impact.view.loadingError) throw impact.view.loadingError
     } catch (cause) {
-      if (isTargetCurrent(target)) impactError.value = describe(cause)
+      if (isTargetCurrent(target)) impactError.value = toErrorMessage(cause)
     } finally {
       if (impactTarget === target && impactRequest === target.request) impactLoading.value = false
       input.notifyChanged()

@@ -17,6 +17,7 @@ import { getVuePageEntry, matchesLegacyVueTarget, readVuePageTargetScope } from 
 import { loadLowcodeRuntimeScenario, readLowcodeExecutionProject, readLowcodeSavedBlueprintNode } from '../data-space/runtime'
 import { readLowcodeApplicationById, readLowcodeNavigationRootId } from './lowcode-application-catalog'
 import { lowcodeApi } from '../lowcode-http'
+import { sha256 } from '../sha256-shared'
 import { createPageToolFilesIo, toolFilePath } from '../page-delivery/file-transport'
 import { BLUEPRINT_NODE_FIELDS, projectBlueprintNodeRows, readSavedBlueprintNodeView } from '../project/blueprint-node-read'
 import { isRootBlueprintParent, sortBlueprintRecords } from '../project/blueprint-record-tree'
@@ -54,11 +55,6 @@ function receipt(state: RuntimePageNavigationReceipt['state'], details: LowcodeP
 
 function rawPublicationPointer(record: ProjectModel.ProjectBlueprintRecord): unknown {
   return record.source['VersionId'] ?? record.source['versionId']
-}
-
-async function proofDigest(text: string): Promise<string> {
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
-  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
 /** 旧多场景发布只有规则已验证局部绑定时，现有写入链才能证明首项原来是主场景。 */
@@ -188,7 +184,7 @@ export async function resolveLowcodePageNavigationReceipt(
     return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '发布清单的主场景与当前蓝图不一致'})
   }
   if (publishedCall) {
-    const navigationSha256 = await proofDigest(target)
+    const navigationSha256 = await sha256(target)
     assertCurrent()
     if (publishedCall.projectId !== command.projectId || publishedCall.nodeId !== command.nodeId
       || publishedCall.navigationSha256 !== navigationSha256) {
@@ -220,7 +216,7 @@ export async function resolveLowcodePageNavigationReceipt(
     if (text === undefined || proof === undefined) {
       return receipt('MANIFEST_MISSING', {assertCurrent, reason: `${fileName} 发布 proof 不完整`})
     }
-    if (await proofDigest(text) !== proof.sha256) {
+    if (await sha256(text) !== proof.sha256) {
       return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: `${fileName} 发布 proof 冲突`})
     }
     files.push({fileName, version: proof.version, text})

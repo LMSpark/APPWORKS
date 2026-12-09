@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-component:spark-node-shared",
+    "sourcePath": "packages/spark-component/src/spark-node-shared.ts",
+    "sourceFile": "packages/spark-component/src/spark-node-shared.ts",
+    "packageName": "@spark-appworks/spark-component",
+    "modulePath": "spark-node-shared",
+    "jsdoc": "@module @spark-appworks/spark-component:spark-node-shared\n职责：提供 SparkNode children 元素的共享判定，供透传组件工厂与页面 children 绑定器共用。\n边界：只做纯类型判定，不归并节点、不绑定事件，也不改变 SparkNodeChildren 的定义。\nAI用途：排查哪些值允许进入渲染树 children（字符串、数字或合法 SparkNode）时，用本模块确认唯一规则。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-09T03:48:11.721Z",
+  "models": {}
+}

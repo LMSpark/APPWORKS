@@ -7,6 +7,7 @@
 import type {BindCommandSubmitOptions,DataRow,DataSet,DataView} from '@spark-appworks/spark-data'
 import {isRecord,type HttpClientBase} from '@spark-appworks/spark-utils'
 import type {DataSpaceRequestScope} from '@spark-appworks/spark-data'
+import {fingerprint} from '../../../../request-input-shared.js'
 
 /** 宿主捕获的原业务目标；须持本次正式新增已确认事实及当前写编码权限，不能由空coding推断尚未分配。 */
 export type PreparedBusinessCodeAssignment=Readonly<{
@@ -26,7 +27,6 @@ type Intent={view:DataView;id:string;target:string;prepared:PreparedBusinessCode
 class CodeAssignmentUnconfirmed extends Error{}
 const dataSetOwners=new WeakMap<DataSet,BusinessCodeAssignmentResource>()
 function text(value:unknown,label:string):string{if(typeof value!=='string'||!value.trim()||value.trim()!==value)throw Error(`领码${label}无效`);return value}
-function fingerprint(scope:DataSpaceRequestScope):string{return JSON.stringify([scope.token,Object.entries(scope.headers).sort(([a],[b])=>a.localeCompare(b))])}
 
 /** 一个实例只绑定一个DataSet，同目标/规则仅保留一个活动意图；命令ID不是后端幂等键。 */
 export class BusinessCodeAssignmentResource{

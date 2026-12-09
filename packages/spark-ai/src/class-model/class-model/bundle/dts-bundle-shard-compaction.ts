@@ -17,6 +17,7 @@ import { attachModelJsonSchemas } from '../schema/class-model-to-json-schema'
 import type { ClassModelDeclarationSchema } from '../schema/class-model-declaration-schema'
 import { stripRedundantModelSchemas } from '../schema/class-model-schema-projection'
 import { modelJsonSchemaRefForBundleFile } from '../schema/model-json-schema-ref'
+import { isJsonSchemaObject } from '../json-schema-object-shared'
 import { dtsSourcePathToBundleRelativeJson } from './dts-bundle-url'
 
 /** 单个 shard 内可被 $ref 指向的跨文件类型声明目标。 */
@@ -304,10 +305,6 @@ function compactMethodMetaForBundle(method: MethodMeta, refContext: BundleSchema
     throw new Error(`DTS method is missing signatureText: ${method.name}`)
   }
   return { ...compact, signatureText }
-}
-
-function isJsonSchemaObject(schema: JsonSchema | undefined): schema is JsonSchemaObject {
-  return schema !== undefined && schema !== true && schema !== false && typeof schema === 'object' && !Array.isArray(schema)
 }
 
 function referenceRequiredSchemaForBundle(

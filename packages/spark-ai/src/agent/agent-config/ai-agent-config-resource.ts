@@ -8,7 +8,8 @@ import {
   bindDataSetCommandSubmit, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView,
   type DataColumn, type DataRow, type DataSet, type DataView,
 } from '@spark-appworks/spark-data'
-import {AjaxResultError, isRecord, requestAjaxResult, type HttpClientBase} from '@spark-appworks/spark-utils'
+import {isRecord, requestAjaxResult, type HttpClientBase} from '@spark-appworks/spark-utils'
+import {isExplicitFailure} from '../data-resource-shared.js'
 
 /**
  * Inputs for the narrow Agent create/read resources during configuration setup.
@@ -92,10 +93,6 @@ function nullableToolRounds(value: unknown): number | null {
     throw new Error('Agent配置maxToolRounds必须是1到100之间的整数或null')
   }
   return value
-}
-
-function isExplicitFailure(error: unknown): boolean {
-  return error instanceof AjaxResultError && error.code > 0 && (error.code < 500 || error.code > 599)
 }
 
 function toUnknown(error: unknown, message: string): AiAgentConfigResultUnknownError {

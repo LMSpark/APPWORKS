@@ -5,6 +5,7 @@
  * AI用途：平台接口来源创建或重开时，以 route_spec 生成正式模型字段。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
+import {text} from '@/platform-adapters/wire-text-shared'
 
 export type PlatformApiRouteField = Readonly<{
   name: string
@@ -12,10 +13,6 @@ export type PlatformApiRouteField = Readonly<{
   fieldType: string
   source: string
 }>
-
-function text(value: unknown): string {
-  return value === undefined || value === null ? '' : String(value).trim()
-}
 
 function field(value: unknown): PlatformApiRouteField | null {
   if (!isRecord(value)) return null

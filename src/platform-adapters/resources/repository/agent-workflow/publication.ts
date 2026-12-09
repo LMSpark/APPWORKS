@@ -4,11 +4,13 @@
  * 边界：已有 Definition 的更新仍由原文件 DataView 负责；本命令只消费已保存设计的精确快照。
  */
 import type {BindCommandSubmitOptions, DataRow, DataView} from '@spark-appworks/spark-data'
+import {isRecord} from '@spark-appworks/spark-utils'
 import { LowcodeApiError, type LowcodeDesignApi, type LowcodeDesignFileUpload } from '@/platform-adapters/api'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/assembler'
 import {AGENT_WORKFLOW_SCENARIO} from './creation'
 import {agentWorkflowDirectory, agentWorkflowId} from './agent-workflow-file-resource'
+import {equalBytes} from './agent-workflow-shared'
 
 export const AGENT_WORKFLOW_PUBLICATION_TABLE = 'AgentWorkflowPublication'
 export const AGENT_WORKFLOW_PUBLICATION_RESOURCE = 'agent-workflow-publication'
@@ -21,10 +23,6 @@ type Input = Readonly<{
   assertCurrent: () => void
 }>
 type Attempt = Readonly<{row: DataRow; customPath: string; designContent: string; definitionContent: string}>
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function assertDefinitionIdentity(designText: string, definitionText: string): void {
   let design: unknown, definition: unknown
@@ -47,10 +45,6 @@ function unknown(cause: unknown): Error {
 function isUnknown(error: unknown): boolean {
   return error instanceof Error && 'agentWorkflowPublicationMayHaveApplied' in error
     && error.agentWorkflowPublicationMayHaveApplied === true
-}
-
-function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
-  return left.length === right.length && left.every((value, index) => value === right[index])
 }
 
 function commandOptions(view: DataView, input: Input): BindCommandSubmitOptions {
@@ -134,7 +128,7 @@ function commandOptions(view: DataView, input: Input): BindCommandSubmitOptions 
         guard()
         const bytes = await input.api.readFileBytes(locator(workflowId, 'definition.json'))
         guard()
-        if (!sameBytes(bytes, new TextEncoder().encode(definitionContent))) {
+        if (!equalBytes(bytes, new TextEncoder().encode(definitionContent))) {
           throw new Error('definition.json 上传后字节回读不一致')
         }
         return receipt(attempt)
@@ -149,7 +143,7 @@ function commandOptions(view: DataView, input: Input): BindCommandSubmitOptions 
       }
       const bytes = await input.api.readFileBytes(locator(String(attempt.row['workflowId']), 'definition.json'))
       guard()
-      if (!sameBytes(bytes, new TextEncoder().encode(attempt.definitionContent))) {
+      if (!equalBytes(bytes, new TextEncoder().encode(attempt.definitionContent))) {
         throw unknown(new Error('原 Definition 字节仍未确认'))
       }
       return receipt(attempt)

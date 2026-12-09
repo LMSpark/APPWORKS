@@ -5,7 +5,7 @@
  * AI用途：编写或审查 AI 生成脚本时，用本模块确认脚本能调用哪些 API、错误如何返回。
  */
 import { readJsonProperty } from '@spark-appworks/spark-json-document'
-import { deepClone } from '@spark-appworks/spark-utils'
+import { deepClone, isRecord } from '@spark-appworks/spark-utils'
 import { JsonSchemaValidator, type JsonParams, type JsonSchemaValidateOptions } from '@spark-appworks/spark-json-document'
 import { AiAgentToolResult, type AiAgentRuntimeHostContext } from '../tool-runtime'
 import type { AiApiActionMetadata, AiApiObjectMetadata, AiApiResultApiRef } from '../../class-model'
@@ -824,10 +824,6 @@ function schemaAcceptsObject(schema: unknown, definitions: unknown, visited = ne
 
 function actionParamNames(action: AiApiActionMetadata): string[] {
   return Object.keys(action.paramsSchema.properties ?? {})
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function samePath(left: readonly string[], right: readonly string[]): boolean {

@@ -10,12 +10,7 @@ import {
   DATABASE_TABLE_SYNC_META_TABLE,
   DATABASE_UNREGISTERED_VIEW_NAMES_TABLE,
 } from '../table-view'
-
-function scalar(value: unknown): string {
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value).trim()
-  return ''
-}
+import {scalar} from '../../database-shared'
 
 export function requireDatabaseTableSyncMetaView(dataSet: DataSet): DataView {
   const view = dataSet.getView(DATABASE_TABLE_SYNC_META_TABLE, 'default')

@@ -12,7 +12,7 @@
  * 页面配置、数据任务、通知和 lowcode Agent turn 等业务动作在各自订阅方处理。
  */
 
-import { Logger, isRecord, type ApiEnvelopeContext, type ApiEnvelopeEvent } from '@spark-appworks/spark-utils'
+import { Logger, isRecord, toErrorMessage, type ApiEnvelopeContext, type ApiEnvelopeEvent } from '@spark-appworks/spark-utils'
 import type {
   AiAgentAppSseEvent,
   LowcodeNotificationMessage,
@@ -246,7 +246,7 @@ function finishConnection(connection: SharedConnection, error?: unknown): void {
   }
   if (sharedConnection !== connection) return
   sharedConnection = null
-  if (error !== undefined) logger.warn('lowcode SSE 连接已关闭', { error: errorMessage(error) })
+  if (error !== undefined) logger.warn('lowcode SSE 连接已关闭', { error: toErrorMessage(error) })
 }
 
 function dispatchLowcodeRealtimeEvent(connection: SharedConnection, event: LowcodeRealtimeEvent): void {
@@ -279,7 +279,7 @@ function dispatchLowcodeRealtimeEvent(connection: SharedConnection, event: Lowco
     logger.warn('丢弃畸形 lowcode SSE 事件', {
       eventType: event.event,
       totalMalformed: malformedEventCount,
-      error: errorMessage(error),
+      error: toErrorMessage(error),
     })
   }
 }
@@ -481,8 +481,4 @@ function normalizeTimestamp(value: unknown): number {
     if (Number.isFinite(parsed)) return parsed
   }
   return Date.now()
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

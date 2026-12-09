@@ -103,7 +103,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-07T08:51:00.573Z",
+  "generatedAt": "2026-12-09T03:40:58.359Z",
   "models": {
     "ParsedAgentCompleteArgs": {
       "name": "ParsedAgentCompleteArgs",

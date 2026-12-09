@@ -7,8 +7,8 @@
 import * as SparkData from '@spark-appworks/spark-data'
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import {PageRuntime, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
-import {isRecord} from '@spark-appworks/spark-utils'
 import type {DesignSessionCommandGate} from '../../model-source/data-space-definition-save'
+import {record} from '../view-design-helpers'
 
 /** 一次预览调用的参数值；不修改参数声明或场景文件。 */
 type DataSpacePreviewQuery = Readonly<{
@@ -177,11 +177,6 @@ export class LowcodeDataSpaceQueryPreview {
     this.#disposeListeners.clear()
     for (const listener of listeners) listener()
   }
-}
-
-function record(value: unknown, label: string): Record<string, unknown> {
-  if (!isRecord(value)) throw new Error(`${label} 配置无效`)
-  return value
 }
 
 function treeRelationMode(value: unknown): 'child' | 'parent' {

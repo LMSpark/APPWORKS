@@ -26,7 +26,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:31.760Z",
+  "generatedAt": "2026-12-09T03:48:11.610Z",
   "models": {
     "PassthroughOptions": {
       "name": "PassthroughOptions",

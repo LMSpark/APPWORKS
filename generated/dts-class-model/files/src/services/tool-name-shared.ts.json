@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:services/tool-name-shared",
+    "sourcePath": "src/services/tool-name-shared.ts",
+    "sourceFile": "src/services/tool-name-shared.ts",
+    "packageName": "app",
+    "modulePath": "services/tool-name-shared",
+    "jsdoc": "@module app:services/tool-name-shared\n职责：应用侧 service 比较 AI 工具名时共用的归一化规则，供页面设计门禁与项目规划工作流绑定使用。\n边界：只做大小写与字符集归一化，不校验工具是否已注册，也不改变工具声明。\nAI用途：排查工具名匹配为何忽略大小写、空白或分隔符时，用本模块确认唯一归一化规则。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-09T04:03:35.268Z",
+  "models": {}
+}

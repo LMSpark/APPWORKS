@@ -9,6 +9,7 @@ import {FLOW_DESIGN_SCENARIO_ID} from '../flow-design-client'
 import {FLOW_MONITOR_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID} from '../flow-runtime-client'
 import type {FlowAppendUserContext} from '../flow-append-user'
 import {captureFlowAppendStep} from '../flow-append-user/flow-append-user-list'
+import {text as formText} from '@/platform-adapters/resources/wire-value-shared'
 
 const FLOW_OBJ_MODEL = 'WFOBJ_FLOW'
 const FORM_MODEL = 'WFM_WORKFORM'
@@ -75,10 +76,6 @@ function assertCompleteForms(view: DataView): void {
   if (view.total !== view.rows.length || view.countReported === false || view.nextPageAvailable === true) {
     throw Error('流程表单查询结果不完整')
   }
-}
-
-function formText(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : ''
 }
 
 function formLabel(view: DataView, row: DataView['rows'][number], fallback: string): string {

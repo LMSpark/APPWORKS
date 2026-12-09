@@ -10,6 +10,7 @@
  */
 import type { JsonParams } from '@spark-appworks/spark-json-document'
 import { PAGE_TOOL_FILE_NAMES } from '@spark-appworks/spark-project-model'
+import { normalizeToolName } from '../tool-name-shared'
 import type {
   PageToolFileName,
   ProjectBlueprintImplGate,
@@ -293,10 +294,6 @@ function findForbiddenScriptMarker(
     }
   }
   return undefined
-}
-
-function normalizeToolName(toolName: string): string {
-  return toolName.trim().toLowerCase().replace(/[^a-z0-9_]/gu, '')
 }
 
 function formatPageDesignGateFailure(result: PageDesignGateValidationResult): string {

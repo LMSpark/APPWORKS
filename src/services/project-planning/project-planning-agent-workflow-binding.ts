@@ -21,6 +21,7 @@ import type {
 import { decodeProjectBlueprintRows, encodeProjectBlueprintFields } from '@spark-appworks/spark-project-model'
 import type { BlueprintLeafMoveBatchCommand, BlueprintNodeFormData, BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import { planProjectBlueprintReplacement, type ProjectBlueprintReplacementCommand } from './project-planning-blueprint-diff'
+import { normalizeToolName } from '../tool-name-shared'
 
 export const PROJECT_PLANNING_MODULE_ID = 'projectPlanning'
 
@@ -685,7 +686,7 @@ const PROJECT_PARAM_TYPE_NAMES = [
 export function evaluateProjectPlanningToolGate(
   options: Pick<AiAgentBeforeFunctionCallOptions, 'toolName' | 'args'>,
 ): ProjectPlanningGateValidationResult {
-  const toolName = normalizeProjectPlanningToolName(options.toolName)
+  const toolName = normalizeToolName(options.toolName)
   const actionLookupGate = evaluateProjectActionLookupGate(toolName, options.args)
   if (!actionLookupGate.ok) return actionLookupGate
   if (toolName !== 'model_script') {
@@ -781,8 +782,4 @@ function isProjectActionName(value: string): value is typeof PROJECT_ACTION_NAME
 
 function isProjectParamTypeName(value: string): value is typeof PROJECT_PARAM_TYPE_NAMES[number] {
   return PROJECT_PARAM_TYPE_NAMES.some(typeName => typeName === value)
-}
-
-function normalizeProjectPlanningToolName(toolName: string): string {
-  return toolName.trim().toLowerCase().replace(/[^a-z0-9_]/gu, '')
 }

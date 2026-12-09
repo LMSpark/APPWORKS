@@ -35,7 +35,7 @@ AI用途：画布关系设置对话框复用同一工作流实例及正式连线
 import {computed,onBeforeUnmount,ref,watch} from 'vue'
 import {buildDataViewKey,RequestState,type DataSet} from '@spark-appworks/spark-data'
 import * as SparkComponent from '@spark-appworks/spark-component'
-import {parseJsonDocument} from '@spark-appworks/spark-json-document'
+import {validateJson} from '@/views/features/data-platform/json-text-shared'
 import {WorkflowConnectorCondition} from '@/platform-adapters/resources/structured-config/workflow-definition/connector-condition'
 import {WorkflowConnectors} from '@/platform-adapters/resources/structured-config/workflow-definition/connectors'
 const props=defineProps<{
@@ -74,7 +74,6 @@ const acting=ref(false),error=ref('');let generation=0,active=true
 const busy=computed(()=>props.busy||acting.value),unconfirmed=computed(()=>props.unconfirmed),locked=computed(()=>props.disabled||acting.value||!selectedEdge.value||view(edgesTable)?.getPkKey(selectedEdge.value)!==props.edgeId)
 function pending(key:string,value:boolean):void{emit('pendingChange',key,value)}
 function pendingPart(prefix:string):boolean{return [...props.pendingKeys].some(key=>key.startsWith(prefix+'.'))}
-function validateJson(value:unknown):void{if(typeof value!=='string')throw Error('配置必须是JSON文本');if(value.trim())parseJsonDocument(value)}
 function isUnconfirmed(table:string):boolean{return view(table)?.hasUnconfirmedSave===true}
 function assertScope():void{if(!active||props.dataSet!==scopeDataSet||props.workflowId!==scopeWorkflow||scopeDataSet.destroyed||!selectedEdge.value||view(edgesTable)?.getPkKey(selectedEdge.value)!==props.edgeId)throw Error('原连线配置目标已变化')}
 watch(acting,value=>emit('pendingChange','object.running',value),{flush:'sync'})

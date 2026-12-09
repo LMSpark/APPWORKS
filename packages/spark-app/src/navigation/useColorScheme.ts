@@ -7,6 +7,7 @@
 import { ref, computed, watch } from 'vue'
 import { isRecord } from '@spark-appworks/spark-utils'
 import { readProperty } from '@spark-appworks/spark-utils/internal'
+import { normalizeScopeKey } from '../storage-scope-shared'
 
 // ── Color utilities ──
 
@@ -566,12 +567,6 @@ type SchemeState = {
   primaryColor: string
   navIndex: number
   styleIndex: number}
-
-function normalizeScopeKey(scopeKey: string | null | undefined): string | null {
-  if (typeof scopeKey !== 'string') return null
-  const trimmed = scopeKey.trim()
-  return trimmed.length > 0 ? trimmed : null
-}
 
 function getScopedStorageKey(scopeKey: string | null): string {
   return scopeKey === null ? STORAGE_KEY : `${STORAGE_KEY}:${scopeKey}`

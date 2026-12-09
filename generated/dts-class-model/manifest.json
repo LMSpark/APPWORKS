@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1799,
+  "scannedFileCount": 1821,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -596,6 +596,32 @@
         ]
       }
     },
+    "packages/spark-ai/src/agent/data-entry/ai-data-entry-shared.ts": {
+      "file": "files/packages/spark-ai/src/agent/data-entry/ai-data-entry-shared.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-ai:agent/data-entry/ai-data-entry-shared",
+        "sourcePath": "packages/spark-ai/src/agent/data-entry/ai-data-entry-shared.ts",
+        "sourceFile": "packages/spark-ai/src/agent/data-entry/ai-data-entry-shared.ts",
+        "packageName": "@spark-appworks/spark-ai",
+        "modulePath": "agent/data-entry/ai-data-entry-shared",
+        "jsdoc": "@module @spark-appworks/spark-ai:agent/data-entry/ai-data-entry-shared\n职责：提供 AI 批量录入字段校验与会话共用的普通 JSON 对象守卫，确保候选行与业务上下文只接受原型为 Object 或 null 的对象。\n边界：只做纯类型判定，不读取 DataView、不校验字段约束，也不复制或改写候选值。\nAI用途：排查 AI 候选行或业务上下文为何被判定为“不是普通对象”时，用本模块确认唯一判定规则。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "packages/spark-ai/src/agent/data-resource-shared.ts": {
+      "file": "files/packages/spark-ai/src/agent/data-resource-shared.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-ai:agent/data-resource-shared",
+        "sourcePath": "packages/spark-ai/src/agent/data-resource-shared.ts",
+        "sourceFile": "packages/spark-ai/src/agent/data-resource-shared.ts",
+        "packageName": "@spark-appworks/spark-ai",
+        "modulePath": "agent/data-resource-shared",
+        "jsdoc": "@module @spark-appworks/spark-ai:agent/data-resource-shared\n职责：集中 AI 语义资源在 SPARK data 提交链路上共用的纯函数：判定服务端明确失败、构造单视图 saveChanges 提交范围。\n边界：只做错误分类与提交范围描述，不发请求、不持有 DataSet，也不决定重试、回读或结果未知的处理。\nAI用途：排查 Agent 配置、轮次或批量录入资源为何把错误视为明确失败、或一次提交覆盖哪个视图时，用本模块定位唯一实现。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
     "packages/spark-ai/src/agent/index.ts": {
       "file": "files/packages/spark-ai/src/agent/index.ts.json",
       "module": {
@@ -633,6 +659,19 @@
         "packageName": "@spark-appworks/spark-ai",
         "modulePath": "agent/native-runtime/index",
         "jsdoc": "@module @spark-appworks/spark-ai:agent/native-runtime/index\n职责：支撑 AI Agent 运行链路中的 native-runtime 能力，围绕 模块入口、副作用注册或内部组合逻辑 定义业务会话、工具循环、传输或脚本执行契约。\n边界：只处理 agent 层协议和运行编排，不承载具体页面业务规则，也不绕过 Host 注入的工具与审批。\nAI用途：排查会话、工具调用、SSE 传输或 native script 链路时，用本模块理解 agent/native-runtime/index 的位置。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "packages/spark-ai/src/agent/native-runtime/native-runtime-shared.ts": {
+      "file": "files/packages/spark-ai/src/agent/native-runtime/native-runtime-shared.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-ai:agent/native-runtime/native-runtime-shared",
+        "sourcePath": "packages/spark-ai/src/agent/native-runtime/native-runtime-shared.ts",
+        "sourceFile": "packages/spark-ai/src/agent/native-runtime/native-runtime-shared.ts",
+        "packageName": "@spark-appworks/spark-ai",
+        "modulePath": "agent/native-runtime/native-runtime-shared",
+        "jsdoc": "@module @spark-appworks/spark-ai:agent/native-runtime/native-runtime-shared\n职责：为 native script 与 DTS native script 两条运行入口构造同一形态的根路径上下文，避免两处各自拼装 host 注入。\n边界：只描述根路径段与可选宿主上下文，不执行脚本、不校验参数，也不读取 ClassModel 元数据。\nAI用途：排查脚本根上下文的 segments 或 host 为何缺失时，用本模块确认唯一构造规则。",
         "jsdocSource": "leading-jsdoc",
         "symbols": []
       }
@@ -1526,6 +1565,19 @@
         "symbols": []
       }
     },
+    "packages/spark-ai/src/class-model/class-model/json-schema-object-shared.ts": {
+      "file": "files/packages/spark-ai/src/class-model/class-model/json-schema-object-shared.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-ai:class-model/class-model/json-schema-object-shared",
+        "sourcePath": "packages/spark-ai/src/class-model/class-model/json-schema-object-shared.ts",
+        "sourceFile": "packages/spark-ai/src/class-model/class-model/json-schema-object-shared.ts",
+        "packageName": "@spark-appworks/spark-ai",
+        "modulePath": "class-model/class-model/json-schema-object-shared",
+        "jsdoc": "@module @spark-appworks/spark-ai:class-model/class-model/json-schema-object-shared\n职责：提供 DTS 知识链路中判定 JSON Schema 对象形态的共享守卫，供 bundle 分片压缩与 schema 投影共用。\n边界：只做纯类型判定，不改写 schema，也不读写 bundle 文件。\nAI用途：当需要确认 bundle 或 schema 投影如何区分对象 schema 与布尔/缺省 schema 时，用本模块定位唯一实现。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
     "packages/spark-ai/src/class-model/class-model/model-projection.ts": {
       "file": "files/packages/spark-ai/src/class-model/class-model/model-projection.ts.json",
       "module": {
@@ -1705,6 +1757,19 @@
           "MethodParameterMeta",
           "MethodMeta"
         ]
+      }
+    },
+    "packages/spark-ai/src/class-model/declaration-model-shared.ts": {
+      "file": "files/packages/spark-ai/src/class-model/declaration-model-shared.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-ai:class-model/declaration-model-shared",
+        "sourcePath": "packages/spark-ai/src/class-model/declaration-model-shared.ts",
+        "sourceFile": "packages/spark-ai/src/class-model/declaration-model-shared.ts",
+        "packageName": "@spark-appworks/spark-ai",
+        "modulePath": "class-model/declaration-model-shared",
+        "jsdoc": "@module @spark-appworks/spark-ai:class-model/declaration-model-shared\n职责：集中 DtsTypeDeclarationModel 声明成员读取、声明头、类型文本引用匹配与 JSDoc 摘要等纯函数，供 bundle、schema、runtime API 与知识投影共用。\n边界：只读取声明模型与文本，不加载文件、不改写模型，也不依赖编译期 node 模块。\nAI用途：当需要判断各条 DTS 知识链路如何读取构造器、属性、方法或声明头时，用本模块定位唯一实现。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
       }
     },
     "packages/spark-ai/src/class-model/index.ts": {
@@ -2665,6 +2730,19 @@
           "ThemeServiceOptions",
           "ThemeServiceReactive"
         ]
+      }
+    },
+    "packages/spark-app/src/storage-scope-shared.ts": {
+      "file": "files/packages/spark-app/src/storage-scope-shared.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-app:storage-scope-shared",
+        "sourcePath": "packages/spark-app/src/storage-scope-shared.ts",
+        "sourceFile": "packages/spark-app/src/storage-scope-shared.ts",
+        "packageName": "@spark-appworks/spark-app",
+        "modulePath": "storage-scope-shared",
+        "jsdoc": "@module @spark-appworks/spark-app:storage-scope-shared\n职责：提供应用壳本地存储作用域键的共享归一化，供主题模式与配色方案的 localStorage 作用域切换共用。\n边界：只做作用域键文本归一化，不读写 localStorage，也不决定存储键前缀或持久化时机。\nAI用途：排查主题或配色在切换租户/应用作用域后为何回落到默认存储键时，用本模块确认空作用域判定规则。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
       }
     },
     "packages/spark-app/src/types.ts": {
@@ -8984,6 +9062,19 @@
         "symbols": []
       }
     },
+    "packages/spark-component/src/components/option-value-shared.ts": {
+      "file": "files/packages/spark-component/src/components/option-value-shared.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-component:components/option-value-shared",
+        "sourcePath": "packages/spark-component/src/components/option-value-shared.ts",
+        "sourceFile": "packages/spark-component/src/components/option-value-shared.ts",
+        "packageName": "@spark-appworks/spark-component",
+        "modulePath": "components/option-value-shared",
+        "jsdoc": "@module @spark-appworks/spark-component:components/option-value-shared\n职责：提供选项值（string / number / boolean）的共享判定，供字段选项归一化、字段值转换与筛选表达式列表值编辑共用。\n边界：只做纯类型判定，不归一化选项、不转换字段值，也不读取 DataView 或组件状态。\nAI用途：排查哪些值可作为选项值或列表筛选值时，用本模块确认唯一判定规则。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
     "packages/spark-component/src/components/register-renderers.ts": {
       "file": "files/packages/spark-component/src/components/register-renderers.ts.json",
       "module": {
@@ -9730,6 +9821,19 @@
           "ScriptContext",
           "PageComponentAccessInScript"
         ]
+      }
+    },
+    "packages/spark-component/src/spark-node-shared.ts": {
+      "file": "files/packages/spark-component/src/spark-node-shared.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-component:spark-node-shared",
+        "sourcePath": "packages/spark-component/src/spark-node-shared.ts",
+        "sourceFile": "packages/spark-component/src/spark-node-shared.ts",
+        "packageName": "@spark-appworks/spark-component",
+        "modulePath": "spark-node-shared",
+        "jsdoc": "@module @spark-appworks/spark-component:spark-node-shared\n职责：提供 SparkNode children 元素的共享判定，供透传组件工厂与页面 children 绑定器共用。\n边界：只做纯类型判定，不归并节点、不绑定事件，也不改变 SparkNodeChildren 的定义。\nAI用途：排查哪些值允许进入渲染树 children（字符串、数字或合法 SparkNode）时，用本模块确认唯一规则。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
       }
     },
     "packages/spark-data/src/core/data-field-member.ts": {
@@ -11286,6 +11390,19 @@
         "packageName": "@spark-appworks/spark-data",
         "modulePath": "runtime-data-set-plan/parser",
         "jsdoc": "@module @spark-appworks/spark-data:runtime-data-set-plan/parser\n职责：严格解析后端独立 `spark.runtimeDataSetPlan` 文件并冻结跨层结构。\n边界：只校验 Plan JSON、身份与引用完整性，不读取模型 rows、权限或文件。\nAI用途：装配独立 Dataset 前，先用同一解析器确认 schemaVersion、scenarioId、views 与 dependencies。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
+    "packages/spark-data/src/runtime-data-set-plan/plan-wire-shared.ts": {
+      "file": "files/packages/spark-data/src/runtime-data-set-plan/plan-wire-shared.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:runtime-data-set-plan/plan-wire-shared",
+        "sourcePath": "packages/spark-data/src/runtime-data-set-plan/plan-wire-shared.ts",
+        "sourceFile": "packages/spark-data/src/runtime-data-set-plan/plan-wire-shared.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "runtime-data-set-plan/plan-wire-shared",
+        "jsdoc": "@module @spark-appworks/spark-data:runtime-data-set-plan/plan-wire-shared\n职责：提供 Dataset Plan 解析与编译共用的 wire 对象校验原语，统一“必须是对象”的 fail-fast 报错格式。\n边界：只校验单个 wire 值的对象形态并抛带路径的错误，不理解 Plan 字段语义，也不复制或冻结输入。\nAI用途：排查 `RUNTIME_DATA_SET_PLAN.<path>: 必须是对象` 报错来源时，用本模块确认唯一校验规则。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": []
       }
@@ -14862,6 +14979,32 @@
         ]
       }
     },
+    "src/platform-adapters/api/platform/resources/upload-outcome-shared.ts": {
+      "file": "files/src/platform-adapters/api/platform/resources/upload-outcome-shared.ts.json",
+      "module": {
+        "name": "app:platform-adapters/api/platform/resources/upload-outcome-shared",
+        "sourcePath": "src/platform-adapters/api/platform/resources/upload-outcome-shared.ts",
+        "sourceFile": "src/platform-adapters/api/platform/resources/upload-outcome-shared.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/api/platform/resources/upload-outcome-shared",
+        "jsdoc": "@module @/platform-adapters/api:platform/resources/upload-outcome-shared\n职责：文件上传类运行时命令资源共用的结果判定：识别文件资源写入“可能已生效”的错误，用于转入结果未知而非明确失败。\n边界：只读取错误对象上的 fileResourceMutationMayHaveApplied 标记，不重传、不回读，也不改写错误。\nAI用途：排查上传命令为何显示“结果未知、请核验原提交”时，用本模块确认唯一判定规则。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/platform-adapters/api/request-input-shared.ts": {
+      "file": "files/src/platform-adapters/api/request-input-shared.ts.json",
+      "module": {
+        "name": "app:platform-adapters/api/request-input-shared",
+        "sourcePath": "src/platform-adapters/api/request-input-shared.ts",
+        "sourceFile": "src/platform-adapters/api/request-input-shared.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/api/request-input-shared",
+        "jsdoc": "@module @/platform-adapters/api:request-input-shared\n职责：lowcode API 客户端共用的请求输入原语：必填文本参数校验，以及按会话令牌与请求头生成执行域指纹。\n边界：只校验或序列化调用方传入的参数与 DataSpaceRequestScope，不发请求、不保存会话，也不比较指纹以外的身份。\nAI用途：排查 API 参数“不能为空”报错来源，或上传资源为何判定执行域已变化时，用本模块确认唯一规则。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
     "src/platform-adapters/application-access/application-scope.ts": {
       "file": "files/src/platform-adapters/application-access/application-scope.ts.json",
       "module": {
@@ -15351,6 +15494,21 @@
         "jsdocSource": "inferred",
         "symbols": [
           "LowcodeDataSpaceModelSourceReader"
+        ]
+      }
+    },
+    "src/platform-adapters/data-space/model-source/model-source-shared.ts": {
+      "file": "files/src/platform-adapters/data-space/model-source/model-source-shared.ts.json",
+      "module": {
+        "name": "app:platform-adapters/data-space/model-source/model-source-shared",
+        "sourcePath": "src/platform-adapters/data-space/model-source/model-source-shared.ts",
+        "sourceFile": "src/platform-adapters/data-space/model-source/model-source-shared.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/data-space/model-source/model-source-shared",
+        "jsdoc": "@module app:lowcode/data-space/model-source/model-source-shared\n职责：模型来源目录与精确读取共用的字段取值原语：按本次查询字段权限读取来源字段并归一化为标量文本。\n边界：只消费调用方传入的正式 DataView 与原始行，不查询、不缓存候选，也不放宽字段读取权限。\nAI用途：排查来源字段为何报“不可读”或“不是标量值”时，用本模块确认唯一读取规则。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "VisibleField"
         ]
       }
     },
@@ -17029,6 +17187,19 @@
         "symbols": []
       }
     },
+    "src/platform-adapters/resources/database/database-shared.ts": {
+      "file": "files/src/platform-adapters/resources/database/database-shared.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/database/database-shared",
+        "sourcePath": "src/platform-adapters/resources/database/database-shared.ts",
+        "sourceFile": "src/platform-adapters/resources/database/database-shared.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/database/database-shared",
+        "jsdoc": "@module app:lowcode/resources/database/database-shared\n职责：Db 专题各视图操作（库目录、表、服务器与命令扩展）共用的无状态原语：标量文本归一化与按正式行键取当前行。\n边界：只读取调用方传入的值或 DataView 当前行，不查询、不保存，也不推断行键。\nAI用途：排查 Db 专题视图操作为何把值读成空文本或找不到当前行时，用本模块确认唯一规则。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
     "src/platform-adapters/resources/database/dataset-extensions.ts": {
       "file": "files/src/platform-adapters/resources/database/dataset-extensions.ts.json",
       "module": {
@@ -17250,6 +17421,19 @@
           "AgentWorkflowFileCommit",
           "AgentWorkflowFileResource"
         ]
+      }
+    },
+    "src/platform-adapters/resources/repository/agent-workflow/agent-workflow-shared.ts": {
+      "file": "files/src/platform-adapters/resources/repository/agent-workflow/agent-workflow-shared.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/repository/agent-workflow/agent-workflow-shared",
+        "sourcePath": "src/platform-adapters/resources/repository/agent-workflow/agent-workflow-shared.ts",
+        "sourceFile": "src/platform-adapters/resources/repository/agent-workflow/agent-workflow-shared.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/repository/agent-workflow/agent-workflow-shared",
+        "jsdoc": "@module app:lowcode/resources/repository/agent-workflow/agent-workflow-shared\n职责：Agent 工作流文件提交与发布共用的字节回读比较原语。\n边界：只逐字节比较两段内存字节，不读写文件、不计算摘要。\nAI用途：排查工作流文件回读核验为何判定内容不一致时，用本模块确认唯一比较规则。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
       }
     },
     "src/platform-adapters/resources/repository/agent-workflow/creation-scaffold.ts": {
@@ -17550,6 +17734,19 @@
         "symbols": [
           "ExcelSingleExportLayout"
         ]
+      }
+    },
+    "src/platform-adapters/resources/semi-structured/excel-import/layout/layout-shared.ts": {
+      "file": "files/src/platform-adapters/resources/semi-structured/excel-import/layout/layout-shared.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/semi-structured/excel-import/layout/layout-shared",
+        "sourcePath": "src/platform-adapters/resources/semi-structured/excel-import/layout/layout-shared.ts",
+        "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/layout/layout-shared.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/semi-structured/excel-import/layout/layout-shared",
+        "jsdoc": "@module app:lowcode/resources/semi-structured/excel-import/layout/layout-shared\n职责：导出版式定义校验与引用校验共用的结构等值判定。\n边界：按 JSON 序列化文本比较，成员顺序不同视为不等；不规范化、不保存。\nAI用途：排查版式定义或引用为何被判定为已变化时，用本模块确认唯一比较规则。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
       }
     },
     "src/platform-adapters/resources/semi-structured/excel-import/layout/references.ts": {
@@ -19192,6 +19389,19 @@
         "symbols": []
       }
     },
+    "src/platform-adapters/resources/structured-config/workflow-definition/workflow-definition-shared.ts": {
+      "file": "files/src/platform-adapters/resources/structured-config/workflow-definition/workflow-definition-shared.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/structured-config/workflow-definition/workflow-definition-shared",
+        "sourcePath": "src/platform-adapters/resources/structured-config/workflow-definition/workflow-definition-shared.ts",
+        "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/workflow-definition-shared.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/structured-config/workflow-definition/workflow-definition-shared",
+        "jsdoc": "@module app:lowcode/resources/structured-config/workflow-definition/workflow-definition-shared\n职责：工作流定义开始参数与查询输出等本地新增行共用的标识生成原语。\n边界：只生成本地新行的候选 32 位大写十六进制标识，不保证服务端唯一性，也不替代正式回执中的行键。\nAI用途：排查开始参数或输出行的本地标识格式时，用本模块确认唯一生成规则。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
     "src/platform-adapters/resources/system/application-authorization/authorization-relation-save.ts": {
       "file": "files/src/platform-adapters/resources/system/application-authorization/authorization-relation-save.ts.json",
       "module": {
@@ -19989,6 +20199,32 @@
         "symbols": []
       }
     },
+    "src/platform-adapters/resources/wire-value-shared.ts": {
+      "file": "files/src/platform-adapters/resources/wire-value-shared.ts.json",
+      "module": {
+        "name": "app:platform-adapters/resources/wire-value-shared",
+        "sourcePath": "src/platform-adapters/resources/wire-value-shared.ts",
+        "sourceFile": "src/platform-adapters/resources/wire-value-shared.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/resources/wire-value-shared",
+        "jsdoc": "@module app:lowcode/resources/wire-value-shared\n职责：资源适配层读取配置行 wire 值的共享原语：判定空值、读取去空白字符串，供逻辑视图、工作流定义、Excel 模板与流程运行页共用。\n边界：只做值形态判定与字符串归一化，不做类型转换、不校验必填，也不保存。\nAI用途：排查资源配置字段为何被视为空或非字符串值为何读成空文本时，用本模块确认唯一规则。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/platform-adapters/sha256-shared.ts": {
+      "file": "files/src/platform-adapters/sha256-shared.ts.json",
+      "module": {
+        "name": "app:platform-adapters/sha256-shared",
+        "sourcePath": "src/platform-adapters/sha256-shared.ts",
+        "sourceFile": "src/platform-adapters/sha256-shared.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/sha256-shared",
+        "jsdoc": "@module app:lowcode/sha256-shared\n职责：平台适配层计算 UTF-8 文本 SHA-256 小写十六进制摘要的共享原语，供导航发布证明与页面工具发布核验共用。\n边界：只对传入文本做浏览器 WebCrypto 摘要，不规范化文本、不缓存结果，也不决定摘要用于何种证明。\nAI用途：排查发布证明或工具文件摘要为何不一致时，用本模块确认摘要编码规则（UTF-8 → SHA-256 → 小写 hex）。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
     "src/platform-adapters/tenant/enterprise-catalog.ts": {
       "file": "files/src/platform-adapters/tenant/enterprise-catalog.ts.json",
       "module": {
@@ -19998,6 +20234,19 @@
         "packageName": "app",
         "modulePath": "platform-adapters/tenant/enterprise-catalog",
         "jsdoc": "@module app:lowcode/tenant/enterprise-catalog\n职责：在无应用的认证目录中装配企业配置正式模型。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/platform-adapters/wire-text-shared.ts": {
+      "file": "files/src/platform-adapters/wire-text-shared.ts.json",
+      "module": {
+        "name": "app:platform-adapters/wire-text-shared",
+        "sourcePath": "src/platform-adapters/wire-text-shared.ts",
+        "sourceFile": "src/platform-adapters/wire-text-shared.ts",
+        "packageName": "app",
+        "modulePath": "platform-adapters/wire-text-shared",
+        "jsdoc": "@module app:lowcode/wire-text-shared\n职责：平台适配层把 wire 值归一化为去首尾空白文本的共享原语，供 API、数据空间与资源适配共用。\n边界：只做文本归一化（undefined/null 视为空文本，其余值 String 后 trim），不校验必填、不解析业务含义。\nAI用途：排查 wire 字段为何被读成空文本或数字为何以文本比较时，用本模块确认唯一归一化规则。",
         "jsdocSource": "leading-jsdoc",
         "symbols": []
       }
@@ -20455,6 +20704,19 @@
         "symbols": []
       }
     },
+    "src/services/tool-name-shared.ts": {
+      "file": "files/src/services/tool-name-shared.ts.json",
+      "module": {
+        "name": "app:services/tool-name-shared",
+        "sourcePath": "src/services/tool-name-shared.ts",
+        "sourceFile": "src/services/tool-name-shared.ts",
+        "packageName": "app",
+        "modulePath": "services/tool-name-shared",
+        "jsdoc": "@module app:services/tool-name-shared\n职责：应用侧 service 比较 AI 工具名时共用的归一化规则，供页面设计门禁与项目规划工作流绑定使用。\n边界：只做大小写与字符集归一化，不校验工具是否已注册，也不改变工具声明。\nAI用途：排查工具名匹配为何忽略大小写、空白或分隔符时，用本模块确认唯一归一化规则。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
     "src/services/workflow-design-definition.ts": {
       "file": "files/src/services/workflow-design-definition.ts.json",
       "module": {
@@ -20659,7 +20921,7 @@
         "packageName": "app",
         "modulePath": "views/features/application/application-function-management/ui/application-function-page-contract",
         "jsdoc": "@module app:views/features/application/application-function-management/ui/application-function-page-contract\n职责：项目蓝图页面的纯领域合同：AI 草案严格协议与提示词、节点类型映射、需求原型版本命名、当前行编辑字段判定。\n边界：不发请求、不写 DataView；只读取 owner 的 DataView 编辑状态。AI 草案必须先经本模块严格校验，未通过不得写入。\nAI用途：生成或修改蓝图 AI/原型流程时，以本模块的字段集合、取值范围和提示词为唯一协议来源。",
-        "jsdocSource": "leading-jsdoc",
+        "jsdocSource": "source-file-jsdoc",
         "symbols": [
           "BlueprintAiDraft"
         ]
@@ -24410,6 +24672,19 @@
         ]
       }
     },
+    "src/views/features/application/smart-bid/domain/identity-shared.ts": {
+      "file": "files/src/views/features/application/smart-bid/domain/identity-shared.ts.json",
+      "module": {
+        "name": "app:views/features/application/smart-bid/domain/identity-shared",
+        "sourcePath": "src/views/features/application/smart-bid/domain/identity-shared.ts",
+        "sourceFile": "src/views/features/application/smart-bid/domain/identity-shared.ts",
+        "packageName": "app",
+        "modulePath": "views/features/application/smart-bid/domain/identity-shared",
+        "jsdoc": "@module app:views/features/application/smart-bid/domain/identity-shared\n职责：智能投标领域与编写读取器共用的正式身份文本判定：非空且无首尾空白的字符串。\n边界：只做纯类型判定，不规范化、不补全身份，也不读取 DataView。\nAI用途：排查内容修订、事实版本、编写目标或工序选择为何拒绝某个身份值时，用本模块确认唯一判定规则。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": []
+      }
+    },
     "src/views/features/application/smart-bid/domain/operation/agent-module/models/authoring-action-modules.ts": {
       "file": "files/src/views/features/application/smart-bid/domain/operation/agent-module/models/authoring-action-modules.ts.json",
       "module": {
@@ -26210,6 +26485,19 @@
         "packageName": "app",
         "modulePath": "views/features/data-platform/database-management/ui/service-management-page",
         "jsdoc": "@module app:views/features/data-platform/database-management/ui/service-management-page\n职责：装配正式服务器目录场景及原调用的 PageTool，向工具提供原 DataView 身份和命令。\n边界：列元数据、注册、连接测试、编辑与删除由原资源和 DataView 承接。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
+      }
+    },
+    "src/views/features/data-platform/json-text-shared.ts": {
+      "file": "files/src/views/features/data-platform/json-text-shared.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/json-text-shared",
+        "sourcePath": "src/views/features/data-platform/json-text-shared.ts",
+        "sourceFile": "src/views/features/data-platform/json-text-shared.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/json-text-shared",
+        "jsdoc": "@module app:views/features/data-platform/json-text-shared\n职责：数据平台设计页（Excel 导入编辑、工作流定义设计及其节点/连线面板）共用的 JSON 配置文本校验。\n边界：只校验文本可被严格解析为 JSON 文档，空白文本视为未填写；不保存、不规范化原文。\nAI用途：排查 JSON 配置输入为何报“配置必须是JSON文本”或解析错误时，用本模块确认唯一校验规则。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": []
       }
@@ -37958,6 +38246,10 @@
     "VisibilityContainerZeroCodeOptions": {
       "sourcePath": "packages/spark-component/src/components/containers/support/visibility-container-zero-code.ts",
       "file": "files/packages/spark-component/src/components/containers/support/visibility-container-zero-code.ts.json"
+    },
+    "VisibleField": {
+      "sourcePath": "src/platform-adapters/data-space/model-source/model-source-shared.ts",
+      "file": "files/src/platform-adapters/data-space/model-source/model-source-shared.ts.json"
     },
     "VuePageOption": {
       "sourcePath": "src/registries/vue-page-registry.ts",

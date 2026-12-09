@@ -30,6 +30,13 @@ import {
   renderMethodSignatureFromMeta,
 } from '../class-model/signature-renderer'
 import {
+  declarationAttributes,
+  declarationConstructor,
+  declarationMethods,
+  modelDeclarationHeader,
+  summarizeJsDoc,
+} from '../declaration-model-shared'
+import {
   renderAttributeGuide,
   renderMethodGuide,
   renderModelGuide,
@@ -137,13 +144,13 @@ public query(input: ClassModelKnowledgeQueryInput): JsonValue {
           ...(input.includeMembers
             ? {
                 ...constructorQueryProperty(model),
-                attributes: knowledgeAttributes(model).map(attribute => ({
+                attributes: declarationAttributes(model).map(attribute => ({
                   name: attribute.name,
                   jsdoc: attribute.jsdoc,
                   summary: summarizeJsDoc(attribute.jsdoc),
                   typeText: jsonSchemaToTypeText(attribute.schema ?? true),
                 })),
-                methods: knowledgeMethods(model).map(method => ({
+                methods: declarationMethods(model).map(method => ({
                   name: method.name,
                   jsdoc: method.jsdoc,
                   summary: summarizeJsDoc(method.jsdoc),
@@ -173,13 +180,13 @@ public query(input: ClassModelKnowledgeQueryInput): JsonValue {
         ...(input.includeMembers
           ? {
               ...constructorQueryProperty(model),
-              attributes: knowledgeAttributes(model).map(attribute => ({
+              attributes: declarationAttributes(model).map(attribute => ({
                 name: attribute.name,
                 jsdoc: attribute.jsdoc,
                 summary: summarizeJsDoc(attribute.jsdoc),
                   typeText: renderAttributeTypeText(document, model.name, attribute),
               })),
-              methods: knowledgeMethods(model).map(method => ({
+              methods: declarationMethods(model).map(method => ({
                 name: method.name,
                 jsdoc: method.jsdoc,
                 summary: summarizeJsDoc(method.jsdoc),
@@ -210,7 +217,7 @@ public modelGuide(input: ClassModelModelGuideInput): string {
 public attributeGuide(input: ClassModelAttributeGuideInput): string {
     if (this.backend.mode === 'surface') {
       const model = readSurfaceModel(this.backend.surface, input.kind)
-      const attribute = knowledgeAttributes(model).find(candidate => candidate.name === input.attributeName)
+      const attribute = declarationAttributes(model).find(candidate => candidate.name === input.attributeName)
       if (attribute === undefined) throw new Error(`DtsTypeDeclarationModel attribute not found: ${input.kind}.${input.attributeName}`)
       const alias = renderTypeAliasDeclaration(model)
       if (alias !== undefined) return [renderComponentProfile(model), renderDeclarationRelations(model), model.jsdoc.trim(), alias,
@@ -235,7 +242,7 @@ public attributeGuide(input: ClassModelAttributeGuideInput): string {
 public methodGuide(input: ClassModelMethodGuideInput): string {
     if (this.backend.mode === 'surface') {
       const model = readSurfaceModel(this.backend.surface, input.kind)
-      const method = knowledgeMethods(model).find(candidate => candidate.name === input.methodName)
+      const method = declarationMethods(model).find(candidate => candidate.name === input.methodName)
       if (method === undefined) throw new Error(`DtsTypeDeclarationModel method not found: ${input.kind}.${input.methodName}`)
       const chunks = [
         renderComponentProfile(model),
@@ -296,7 +303,7 @@ function listSurfaceLinkedClassNames(surface: DtsClassModelSurfaceDocument, mode
   for (const relation of knowledgeDeclarationRelations(model)) {
     collectTypeRefs(surface, linked, relation.targetName ?? relation.typeText)
   }
-  const constructorMeta = knowledgeConstructor(model)
+  const constructorMeta = declarationConstructor(model)
   if (constructorMeta !== undefined) {
     collectTypeRefs(surface, linked, constructorMeta.signatureText)
     for (const parameter of constructorMeta.parameters ?? []) {
@@ -308,8 +315,8 @@ function listSurfaceLinkedClassNames(surface: DtsClassModelSurfaceDocument, mode
       }
     }
   }
-  for (const attribute of knowledgeAttributes(model)) collectSchemaTypeRefs(surface, linked, attribute.schema ?? true)
-  for (const method of knowledgeMethods(model)) {
+  for (const attribute of declarationAttributes(model)) collectSchemaTypeRefs(surface, linked, attribute.schema ?? true)
+  for (const method of declarationMethods(model)) {
     collectTypeRefs(surface, linked, method.signatureText)
     for (const parameter of method.parameters ?? []) {
       collectDtsTypeRefs(surface, linked, parameter.type)
@@ -367,9 +374,9 @@ function renderSurfaceClassModel(model: DtsTypeDeclarationModel): string {
   const alias = renderTypeAliasDeclaration(model)
   if (alias !== undefined) return [renderComponentProfile(model), renderDeclarationRelations(model), model.jsdoc.trim(), alias,
     'Member index (projected types; the complete declaration above retains branch constraints):',
-    ...knowledgeAttributes(model).map(renderSurfaceAttribute), ...knowledgeMethods(model).map(renderSurfaceMethod)]
+    ...declarationAttributes(model).map(renderSurfaceAttribute), ...declarationMethods(model).map(renderSurfaceMethod)]
     .filter(line => line.length > 0).join('\n')
-  const constructorMeta = knowledgeConstructor(model)
+  const constructorMeta = declarationConstructor(model)
   const parts = [
     renderComponentProfile(model),
     renderDeclarationRelations(model),
@@ -378,8 +385,8 @@ function renderSurfaceClassModel(model: DtsTypeDeclarationModel): string {
     ...(constructorMeta === undefined
       ? []
       : [indent(renderSurfaceConstructor(constructorMeta))]),
-    ...knowledgeAttributes(model).map(attribute => indent(renderSurfaceAttribute(attribute))),
-    ...knowledgeMethods(model).map(method => indent(renderSurfaceMethod(method))),
+    ...declarationAttributes(model).map(attribute => indent(renderSurfaceAttribute(attribute))),
+    ...declarationMethods(model).map(method => indent(renderSurfaceMethod(method))),
     '}',
   ]
   return parts.filter(part => part.length > 0).join('\n')
@@ -499,7 +506,7 @@ function renderComponentProfile(model: Pick<DtsTypeDeclarationModel, 'component'
 function constructorQueryProperty(
   model: DtsTypeDeclarationModel,
 ): { constructorSignature?: { summary: string; jsdoc: string; signature: string } } {
-  const constructorMeta = knowledgeConstructor(model)
+  const constructorMeta = declarationConstructor(model)
   return constructorMeta === undefined
     ? {}
     : {
@@ -535,7 +542,7 @@ function renderSurfaceMethod(method: MethodMeta): string {
 type ProjectedModel = ReturnType<typeof projectClassModelForGuide>
 
 function modelMatchesKeyword(model: ProjectedModel, keyword: string): boolean {
-  const constructorMeta = knowledgeConstructor(model)
+  const constructorMeta = declarationConstructor(model)
   const component = componentProfile(model)
   const haystacks = [
     model.name,
@@ -548,33 +555,10 @@ function modelMatchesKeyword(model: ProjectedModel, keyword: string): boolean {
     component?.directory ?? '',
     summarizeJsDoc(constructorMeta?.jsdoc ?? ''),
     constructorMeta === undefined ? '' : renderConstructorSignature(constructorMeta),
-    ...knowledgeAttributes(model).flatMap(attribute => [attribute.name, summarizeJsDoc(attribute.jsdoc)]),
-    ...knowledgeMethods(model).flatMap(method => [method.name, summarizeJsDoc(method.jsdoc)]),
+    ...declarationAttributes(model).flatMap(attribute => [attribute.name, summarizeJsDoc(attribute.jsdoc)]),
+    ...declarationMethods(model).flatMap(method => [method.name, summarizeJsDoc(method.jsdoc)]),
   ]
   return haystacks.some(value => value.toLowerCase().includes(keyword))
-}
-
-function modelDeclarationHeader(model: DtsTypeDeclarationModel): string {
-  if (model.declarationKind === 'typeAlias') return `type ${model.name}`
-  return `${model.declarationKind} ${model.name}`
-}
-
-function knowledgeConstructor(model: DtsTypeDeclarationModel): ConstructorMeta | undefined {
-  return model.declarationKind === 'class' ? model.classDecl.constructorMeta : undefined
-}
-
-function knowledgeAttributes(model: DtsTypeDeclarationModel): readonly AttributeMeta[] {
-  if (model.declarationKind === 'class') return model.classDecl.members.attributes
-  if (model.declarationKind === 'interface') return model.interfaceDecl.members.attributes
-  if (model.declarationKind === 'typeAlias') return model.typeAlias.members.attributes
-  return model.enumDecl.members
-}
-
-function knowledgeMethods(model: DtsTypeDeclarationModel): readonly MethodMeta[] {
-  if (model.declarationKind === 'class') return model.classDecl.members.methods
-  if (model.declarationKind === 'interface') return model.interfaceDecl.members.methods
-  if (model.declarationKind === 'typeAlias') return model.typeAlias.members.methods
-  return []
 }
 
 function knowledgeDeclarationRelations(model: DtsTypeDeclarationModel): readonly ClassModelDeclarationRelation[] {
@@ -586,16 +570,6 @@ function knowledgeDeclarationRelations(model: DtsTypeDeclarationModel): readonly
 
 function knowledgeDeclarationTypeText(model: DtsTypeDeclarationModel): string | undefined {
   return model.declarationKind === 'typeAlias' ? model.typeAlias.declarationTypeText : undefined
-}
-
-function summarizeJsDoc(jsdoc: string): string {
-  const lines = jsdoc
-    .replace(/^\/\*\*/u, '')
-    .replace(/\*\/$/u, '')
-    .split(/\r?\n/u)
-    .map(line => line.replace(/^\s*\*\s?/u, '').trim())
-    .filter(line => line.length > 0 && !line.startsWith('@'))
-  return lines[0] ?? ''
 }
 
 function indent(text: string): string {

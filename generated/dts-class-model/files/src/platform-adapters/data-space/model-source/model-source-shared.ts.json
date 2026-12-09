@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/data-space/model-source/model-source-shared",
+    "sourcePath": "src/platform-adapters/data-space/model-source/model-source-shared.ts",
+    "sourceFile": "src/platform-adapters/data-space/model-source/model-source-shared.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/data-space/model-source/model-source-shared",
+    "jsdoc": "@module app:lowcode/data-space/model-source/model-source-shared\n职责：模型来源目录与精确读取共用的字段取值原语：按本次查询字段权限读取来源字段并归一化为标量文本。\n边界：只消费调用方传入的正式 DataView 与原始行，不查询、不缓存候选，也不放宽字段读取权限。\nAI用途：排查来源字段为何报“不可读”或“不是标量值”时，用本模块确认唯一读取规则。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "VisibleField"
+    ]
+  },
+  "$defs": {
+    "VisibleField": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "VisibleField",
+      "properties": {
+        "context": {
+          "$ref": "../../../../packages/spark-data/src/data-view/data-view.ts.json#/$defs/DataView"
+        },
+        "row": {
+          "$ref": "../../../../packages/spark-data/src/types/foundation.ts.json#/$defs/DataRow"
+        },
+        "fieldName": {
+          "type": "string"
+        },
+        "optionalPresentation": {
+          "enum": [
+            false,
+            true
+          ]
+        }
+      },
+      "required": [
+        "context",
+        "row",
+        "fieldName"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-09T04:03:15.790Z",
+  "models": {
+    "VisibleField": {
+      "name": "VisibleField",
+      "jsdoc": "按本次查询权限读取一个来源字段的输入。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    /** 持有本次查询及权限的视图。 */\n    context: DataView;\n    /** 本次查询中的原始候选行。 */\n    row: DataRow;\n    /** 正式输出字段名。 */\n    fieldName: string;\n    /** 仅展示字段不可读时返回空文本，必要身份不可使用此选项。 */\n    optionalPresentation?: boolean;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    /** 持有本次查询及权限的视图。 */\n    context: DataView;\n    /** 本次查询中的原始候选行。 */\n    row: DataRow;\n    /** 正式输出字段名。 */\n    fieldName: string;\n    /** 仅展示字段不可读时返回空文本，必要身份不可使用此选项。 */\n    optionalPresentation?: boolean;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "context",
+              "jsdoc": "持有本次查询及权限的视图。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "row",
+              "jsdoc": "本次查询中的原始候选行。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "fieldName",
+              "jsdoc": "正式输出字段名。",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "optionalPresentation",
+              "jsdoc": "仅展示字段不可读时返回空文本，必要身份不可使用此选项。",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

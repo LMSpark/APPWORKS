@@ -7,6 +7,7 @@
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from './content-revision-reader'
 import {canonicalSnapshotValue} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
+import {identity} from '@/views/features/application/smart-bid/domain/identity-shared'
 import type {prepareApprovedCommitmentFacts} from '@/views/features/application/smart-bid/domain/content/references/commercial/commitment-approval-coverage'
 
 /** factId为项目内事实键；version是显式原版本，不从状态或当前项目指针推导。 */
@@ -16,7 +17,6 @@ export type ContentFactVersionBinding=Readonly<{
  dataViewKey:string;requiresBaselineMembershipCheck:true;requiresUseCheck:true;assertCurrent:()=>void
 }>
 const fields=['id','projectId','key','version','kind','value','unit','sourceIds','claimId','scopeRef','decisionRefs','dependencyRefs','promiseTerms','sourceRecord','status']
-function identity(value:unknown):value is string{return typeof value==='string'&&value.length>0&&value.trim()===value}
 function validScope(view:DataView):boolean{
  return view.dataTable?.modelBinding?.modelName==='FactVersion'&&view.commitMode==='staged'
   &&['projectId','key','version'].every(field=>hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName:field}))

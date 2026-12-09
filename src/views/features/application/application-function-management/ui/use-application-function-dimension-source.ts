@@ -9,6 +9,7 @@
  */
 import {computed, ref, shallowRef, watch, type Ref} from 'vue'
 import type {DataRow, DataView, SparkNode} from '@spark-appworks/spark-data'
+import {toErrorMessage} from '@spark-appworks/spark-utils'
 import {DimensionSourceBindingEditor, type DimensionSourceBindingEditorInput, type DimensionSourceKind}
   from '@/platform-adapters/resources/structured-config/dimension-source/binding-editor'
 import {DimensionSourceCommitPolicyEditor} from '@/platform-adapters/resources/structured-config/dimension-source/commit-policy-editor'
@@ -99,9 +100,6 @@ export type ApplicationFunctionDimensionSourceInput = Readonly<{
 
 type DimensionSourceSession = Readonly<{dataSet: DimensionSourceBindingEditorInput['dataSet']; target: DimensionSourceTarget}>
 
-function describe(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause)
-}
 function columnType(view: DataView, field: string): string {
   return view.columns.find(column => column.name === field)?.type.toLowerCase() ?? ''
 }
@@ -337,7 +335,7 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
       current.discard()
       return ''
     } catch (cause) {
-      return describe(cause)
+      return toErrorMessage(cause)
     }
   }
 
@@ -356,7 +354,7 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
       current.discard()
       return ''
     } catch (cause) {
-      return describe(cause)
+      return toErrorMessage(cause)
     }
   }
 
@@ -377,7 +375,7 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
       try {
         current.discard()
       } catch (cause) {
-        failures.push(describe(cause))
+        failures.push(toErrorMessage(cause))
       } finally {
         current.dispose()
       }
@@ -421,7 +419,7 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
       await created.loadModels()
       candidateKind.value = created.modelCount > 0 ? 'data-model' : 'platform-event'
     } catch (cause) {
-      if (request === revision) dialogError.value = describe(cause)
+      if (request === revision) dialogError.value = toErrorMessage(cause)
     } finally {
       if (request === revision) {loading.value = false; generation.value++}
     }
@@ -437,7 +435,7 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
     try {
       await action(current)
     } catch (cause) {
-      if (request === revision) report.value = describe(cause)
+      if (request === revision) report.value = toErrorMessage(cause)
     } finally {
       if (request === revision) {busy.value = false; generation.value++}
     }

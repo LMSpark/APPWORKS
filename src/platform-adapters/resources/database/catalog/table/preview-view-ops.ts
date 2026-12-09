@@ -3,12 +3,13 @@
  * 职责：物理表数据预览（builtin tableData 语义 → GetData 物理表描述 + 只读命令 SparkData.DataView）。
  */
 import * as SparkData from '@spark-appworks/spark-data'
-import type {HttpClientBase} from '@spark-appworks/spark-utils'
+import {isRecord, type HttpClientBase} from '@spark-appworks/spark-utils'
 import { LowcodeApiError } from '@/platform-adapters/api'
 import {
   DATABASE_CATALOG_FIELD_MODEL,
   DATABASE_CATALOG_FIELD_TABLE_VIEW,
 } from '../table-view'
+import {scalar} from '../../database-shared'
 
 export const DATABASE_TABLE_PREVIEW_INPUT_TABLE = 'DatabaseTablePreviewInput'
 export const DATABASE_TABLE_PREVIEW_RESULT_TABLE = 'DatabaseTablePreviewRows'
@@ -39,16 +40,6 @@ type PreviewFieldWire = Readonly<{
   IsPKey: boolean
   Order: number
 }>
-
-function scalar(value: unknown): string {
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value).trim()
-  return ''
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 type PreviewPage = Readonly<{items: SparkData.DataRow[]; total: number; primaryKey: string | null; columns?: readonly SparkData.DataColumn[] }>
 

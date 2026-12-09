@@ -416,7 +416,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-20T20:59:31.404Z",
+  "generatedAt": "2026-12-09T03:40:57.637Z",
   "models": {
     "AiAgentRunTraceToolCall": {
       "name": "AiAgentRunTraceToolCall",

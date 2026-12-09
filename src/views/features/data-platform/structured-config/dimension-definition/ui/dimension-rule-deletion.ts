@@ -1,4 +1,5 @@
 import {DataViewSaveNotAppliedError, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {toErrorMessage} from '@spark-appworks/spark-utils'
 
 type Id = string | number
 type Target = Readonly<{view: DataView; ids: readonly Id[]; context: string}>
@@ -37,7 +38,6 @@ function assertOwned(state: DimensionRuleDeletion): void {
     }
   }
 }
-function describe(cause: unknown): string {return cause instanceof Error ? cause.message : String(cause)}
 
 export async function stageRuleDeletion({rule, children, id}: DeleteCommand): Promise<DimensionRuleDeletion> {
   const dataSet = rule.dataSet
@@ -90,14 +90,14 @@ function fail(state: DimensionRuleDeletion, cause: unknown): void {
     if (cause instanceof Error && unresolved.every(target => target.view.hasUnconfirmedSaveFor(target.ids, cause))) {
       state.failure = cause
       state.phase = 'verify'
-      state.message = `${describe(cause)}；请核验原删除结果，勿重复提交`
+      state.message = `${toErrorMessage(cause)}；请核验原删除结果，勿重复提交`
     } else {
       state.phase = 'broken'
       state.message = '待核验删除不属于本次操作，请保留原状态并核对'
     }
   } else {
     state.phase = 'settle'
-    state.message = `${describe(cause)}；部分删除可能已生效，请放弃剩余本地修改并回读`
+    state.message = `${toErrorMessage(cause)}；部分删除可能已生效，请放弃剩余本地修改并回读`
   }
 }
 
@@ -129,7 +129,7 @@ export async function submitRuleDeletion(state: DimensionRuleDeletion): Promise<
     return
   }
   try {await reload(state, true)}
-  catch (cause) {state.message = `删除已提交，但回读失败：${describe(cause)}；勿重复删除`}
+  catch (cause) {state.message = `删除已提交，但回读失败：${toErrorMessage(cause)}；勿重复删除`}
 }
 
 export async function verifyRuleDeletion(state: DimensionRuleDeletion): Promise<void> {
@@ -171,7 +171,7 @@ export async function verifyRuleDeletion(state: DimensionRuleDeletion): Promise<
     return
   }
   try {await reload(state, true)}
-  catch (cause) {state.message = `删除已提交，但回读失败：${describe(cause)}；勿重复删除`}
+  catch (cause) {state.message = `删除已提交，但回读失败：${toErrorMessage(cause)}；勿重复删除`}
 }
 
 export async function settleRuleDeletion(state: DimensionRuleDeletion): Promise<void> {
@@ -181,7 +181,7 @@ export async function settleRuleDeletion(state: DimensionRuleDeletion): Promise<
   for (const target of state.targets) target.view.discardPendingChanges(target.ids)
   if(state.batchId)state.dataSet.abandonPreparedSaveJournal(state.batchId)
   try {await reload(state, false)}
-  catch (cause) {state.phase = 'settle'; state.message = `本地删除已放弃，但回读失败：${describe(cause)}`}
+  catch (cause) {state.phase = 'settle'; state.message = `本地删除已放弃，但回读失败：${toErrorMessage(cause)}`}
 }
 
 export async function abandonRuleDeletion(state: DimensionRuleDeletion): Promise<void> {
@@ -210,5 +210,5 @@ export async function abandonRuleDeletion(state: DimensionRuleDeletion): Promise
 export async function retryRuleDeletionReadback(state: DimensionRuleDeletion): Promise<void> {
   if (state.phase !== 'reload') throw new Error('当前没有待回读的规则删除')
   try {await reload(state, true)}
-  catch (cause) {state.message = `删除已提交，但回读失败：${describe(cause)}；勿重复删除`}
+  catch (cause) {state.message = `删除已提交，但回读失败：${toErrorMessage(cause)}；勿重复删除`}
 }

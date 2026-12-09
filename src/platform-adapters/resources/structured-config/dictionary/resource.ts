@@ -6,6 +6,7 @@
  */
 import {DataViewFilter, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import type {AiDataEntryAdapter} from '@spark-appworks/spark-ai/agent'
+import {isRecord} from '@spark-appworks/spark-utils'
 import { DATA_SPACE_DESIGN_FORM_KEY } from '@/platform-adapters/api'
 import type { DictionaryWorkspace } from './workspace'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
@@ -19,10 +20,6 @@ import catalogViewsSource from '../../../../../config/pages/data-platform/data-d
 const CATALOG_SCENARIO_TOKEN = '__SCENARIO__'
 
 type CatalogModelIdentity = Readonly<{id: string; metaName: string}>
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function catalogDocument(source: string): Record<string, unknown> {
   let parsed: unknown

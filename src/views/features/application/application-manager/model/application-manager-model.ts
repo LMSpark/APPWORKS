@@ -7,7 +7,7 @@
 import {buildDataViewKey, resolveDataViewKey, type DataRow, type DataSet, type DataSetSaveChangesOptions,
   type DataSetSaveChangesViewResult, type DataSetSaveChangesViewSelector, type DataView} from '@spark-appworks/spark-data'
 import type {DataViewEntityPickerProof} from '@spark-appworks/spark-component'
-import {isRecord} from '@spark-appworks/spark-utils'
+import {isRecord, toErrorMessage as failure} from '@spark-appworks/spark-utils'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {STOPPED_APPLICATION_STATUS} from '@/platform-adapters/application-access/lowcode-application-catalog'
 import {ApplicationDeletion, isOriginalStagedDelete, type StagedApplicationDelete} from './application-delete-settlement'
@@ -30,10 +30,6 @@ export type ApplicationManagerSaveOutcome = Readonly<{success: boolean; mainSave
 export function readText(row: Readonly<DataRow> | null | undefined, field: string): string {
   const raw = row?.[field]
   return typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : ''
-}
-
-function failure(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause)
 }
 
 function requireView(dataSet: DataSet, modelName: string, viewId = 'default'): DataView {

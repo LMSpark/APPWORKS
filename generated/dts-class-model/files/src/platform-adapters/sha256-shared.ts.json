@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/sha256-shared",
+    "sourcePath": "src/platform-adapters/sha256-shared.ts",
+    "sourceFile": "src/platform-adapters/sha256-shared.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/sha256-shared",
+    "jsdoc": "@module app:lowcode/sha256-shared\n职责：平台适配层计算 UTF-8 文本 SHA-256 小写十六进制摘要的共享原语，供导航发布证明与页面工具发布核验共用。\n边界：只对传入文本做浏览器 WebCrypto 摘要，不规范化文本、不缓存结果，也不决定摘要用于何种证明。\nAI用途：排查发布证明或工具文件摘要为何不一致时，用本模块确认摘要编码规则（UTF-8 → SHA-256 → 小写 hex）。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-09T04:03:15.772Z",
+  "models": {}
+}

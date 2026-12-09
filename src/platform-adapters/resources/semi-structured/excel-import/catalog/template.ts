@@ -8,6 +8,7 @@ import type {DataSet,DataView,DataRow,BindCommandSubmitOptions} from '@spark-app
 import { ExcelTemplateUploadResource, LowcodeDesignFileUpload } from '@/platform-adapters/api'
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
 import {settleSemiStructuredSave} from '../../save-receipt'
+import {empty} from '@/platform-adapters/resources/wire-value-shared'
 
 const model='Base_Import_solution',scene='36B01771C627B9BF5CD493DC75B996A1'
 /** 模板交互阶段；文件确认与方案发布分开，retained明确表示已保留而未发布。 */
@@ -16,7 +17,6 @@ type Intent={id:string;file:File|undefined;name:string;phase:ExcelTemplatePhase;
 type State={ds:DataSet;list:DataView;target:DataView;command:DataView;resource:ExcelTemplateUploadResource;guard:()=>void;creationReady:()=>boolean;intent:Intent|undefined;busy:boolean;permit:boolean}
 const states=new WeakMap<DataSet,State>()
 function clean(view:DataView):boolean{return !view.hasUnconfirmedSave&&!view.mutating&&!view.hasEditingChanges()&&!view.dirtyTracking.hasPendingChanges()}
-function empty(value:unknown):boolean{return value===undefined||value===null||value===''}
 function stateFor(ds:DataSet):State{const state=states.get(ds);if(!state)throw Error('模板命令尚未绑定');state.guard();return state}
 function original(state:State,intent:Intent):void{state.guard();if(state.intent!==intent)throw Error('模板原输入已变化')}
 function targetRow(state:State,intent:Intent):DataRow{

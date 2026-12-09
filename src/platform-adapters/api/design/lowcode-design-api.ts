@@ -7,6 +7,7 @@
 import { isRecord, isRequestError, type HttpClientBase } from '@spark-appworks/spark-utils'
 
 import { LowcodeApiError } from '../core/lowcode-api-error.js'
+import { requiredText } from '../request-input-shared.js'
 import { LowcodeClient } from '../core/lowcode-client.js'
 import { exactFileContentPath, exactFileDirectoryPath, exactFileName, parseFileSnapshotName } from './lowcode-file-identity.js'
 import type { DataSpaceRequestScope } from '@spark-appworks/spark-data'
@@ -53,12 +54,6 @@ export type LowcodeFileStat = Readonly<{
 }>
 
 const SHA256_PATTERN = /^[0-9a-f]{64}$/i
-
-function requiredText(value: string, name: string): string {
-  const normalized = value.trim()
-  if (!normalized) throw new LowcodeApiError(0, `${name} 不能为空`)
-  return normalized
-}
 
 /** 删除派发后的不确定结果沿既有文件变更标记交回同一DataView核验，不表示可以重试。 */
 function deletionUnconfirmed(error: unknown): Error {

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/api/request-input-shared",
+    "sourcePath": "src/platform-adapters/api/request-input-shared.ts",
+    "sourceFile": "src/platform-adapters/api/request-input-shared.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/api/request-input-shared",
+    "jsdoc": "@module @/platform-adapters/api:request-input-shared\n职责：lowcode API 客户端共用的请求输入原语：必填文本参数校验，以及按会话令牌与请求头生成执行域指纹。\n边界：只校验或序列化调用方传入的参数与 DataSpaceRequestScope，不发请求、不保存会话，也不比较指纹以外的身份。\nAI用途：排查 API 参数“不能为空”报错来源，或上传资源为何判定执行域已变化时，用本模块确认唯一规则。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-09T04:03:35.263Z",
+  "models": {}
+}

@@ -41,7 +41,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-08T22:12:34.447Z",
+  "generatedAt": "2026-12-09T04:06:35.497Z",
   "models": {
     "PlatformApiRouteField": {
       "name": "PlatformApiRouteField",

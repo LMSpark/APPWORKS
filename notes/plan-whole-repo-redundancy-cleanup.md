@@ -133,3 +133,13 @@
   - 有 2 个文件原本就有名为 `current` 的变量，守卫变量改名为 `currentCall`，避免同名冲突或遮蔽。
   - spark-app `page-runtime-pool.ts` 加载期间不检查 `isLoaded`，语义不同，保持不变。
 - 验证：`pnpm run verify` 0；smart-bid 相关 141 个文件、1019 项通过；`verify:class-model` 52 项通过；全量 849 个文件、14,591 项全部通过。
+- 交付：提交 `8ca2e8161`，三个远端回读一致。
+
+### RC-05 同体重复合并（2026-12-09）
+- 扫描到 80 个函数体逐字相同的簇（已去掉空白和注释），合并 49 个，约删除 141 份副本，涉及 116 个文件。
+  - 可复用 spark-utils 现有原语的直接复用：只接受对象的 `isRecord`，以及 `toErrorMessage`（与 `cause instanceof Error ? cause.message : String(cause)` 等价，字符串原样返回）。
+  - 同一包内的副本，归入最近公共目录已有的共享模块；没有合适模块的，新建 22 个 `*-shared.ts` 小模块。
+  - 两组语义相同的跨簇函数一并合并：文本 trim 的两种写法；`throw Error()` 与 `throw new Error()`。
+- 跳过 31 个簇：事件处理函数或依赖组件局部状态、签名类型不一致、各自是导出 API、只有跨包成员、受分层约束，或位于 `script.js`。被 Node 侧 vite 插件导入的模块保持零依赖。
+- 结果：逐字相同簇从 80 个降到 36 个，其中多余副本从 157 处降到 50 处；生产代码中的本地 `isRecord` 类守卫从 27 份降到 10 份，剩下的允许数组或返回类型不同。
+- 验证：`pnpm run verify` 0（随测试行号变化重新生成 `appworks-consumer-ledger.json`）；json-document 25、data 1707、app 84、component 239、ai 310 项包测试通过；宿主定向 123 个文件、3662 项通过；`verify:class-model` 52 项通过。全量 849 个文件中 848 个通过，`api-pages.providers-and-receipts` 在挂载阶段 `waitFor` 超时（该轮总耗时 992 s，高于平常约 825 s）；单独重跑该文件 18 项全部通过。

@@ -19,6 +19,7 @@ import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute} from 'vue-router'
 import {buildDataViewKey, RequestState, type DataSet} from '@spark-appworks/spark-data'
 import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
+import {validateJson} from '@/views/features/data-platform/json-text-shared'
 import {PageTool,type PageRuntime} from '@spark-appworks/spark-project-model'
 import treeRule from './design-tool/rule.json?raw'
 import treeScript from './design-tool/script.js?raw'
@@ -152,7 +153,6 @@ const queryError = computed(() => {revision.value; return views.value.find(item 
 function pending(id: string, editing: boolean): void {if (editing) inputs.value.add(id); else inputs.value.delete(id)}
 function pendingPart(prefix: string): boolean {return [...inputs.value].some(id => id.startsWith(prefix + '.'))}
 function isUnconfirmed(table: string): boolean {revision.value; return view(table)?.hasUnconfirmedSave === true}
-function validateJson(value: unknown): void {if (typeof value !== 'string') throw new Error('配置必须是JSON文本'); if (value.trim()) parseJsonDocument(value)}
 function validateSorted(value:unknown):void{readExcelSortFields(value)}
 function activeLayout(value:unknown):boolean {
   if(typeof value!=='string'||!value.trim())return false

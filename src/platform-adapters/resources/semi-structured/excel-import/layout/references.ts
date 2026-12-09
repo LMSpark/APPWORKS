@@ -10,6 +10,7 @@ import {readExcelTransformRows} from '../metadata/queries'
 import {resolveExcelPhysicalObject} from '../metadata/physical-source'
 import {readSingleExportLayout,validateSingleExportLayout} from './definition'
 import {excelLayoutTableKey,hasExcelLayoutReferences as configured,readExcelLayoutDeleteTargets} from './routes'
+import {same} from './layout-shared'
 const design='0F93B82141CF40852021D704B0E30BF4',sourceId='34BDBE645F461A3D83282A941D6037F4',table='Base_ImportData_Config'
 const dependencies=['schemeid','pid','relatedappid','table','sheet_layout_json','exportType'],fields=['rowid',...dependencies]
 /** 本次原设计实例及按需原宿主。 */
@@ -19,7 +20,6 @@ export type ExcelLayoutContext=Readonly<{
  /** 页面原PageRuntime；无版式时不要求装配物理来源。 */
  getPage?:()=>PageRuntime
 }>
-function equal(a:unknown,b:unknown):boolean{return JSON.stringify(a)===JSON.stringify(b)}
 function scope(context:ExcelLayoutContext){
  const ds=context.dataSet,nodes=ds.getView(table),page=context.getPage?.()
  if(ds.destroyed||ds.scenarioId!==design||!nodes||nodes.dataTable?.modelBinding?.modelName!==table)throw Error('版式引用缺少原节点模型')
@@ -41,7 +41,7 @@ export function createExcelLayoutReferences(context:ExcelLayoutContext):DataTabl
   for(const change of changes){
    check();if(change.values['schemeid']!==scheme)throw Error('版式节点不属于当前方案')
    const id=identify(change),formal=change.kind==='create'?undefined:await exact(id)
-   if(formal&&(!change.originalValues||dependencies.some(field=>!equal(formal[field],change.originalValues?.[field]))))throw Error('版式节点正式原值已变化，请重新读取')
+   if(formal&&(!change.originalValues||dependencies.some(field=>!same(formal[field],change.originalValues?.[field]))))throw Error('版式节点正式原值已变化，请重新读取')
    const row:DataRow={...formal,...change.values,rowid:id};planned.set(id,row)
    const parent=row['pid'];if(typeof parent!=='string'||!parent)throw Error('版式节点缺少正式父身份')
    if(configured(row['sheet_layout_json'])){if(parent!==scheme)throw Error('单组版式须保存在根配置');roots.add(id)}

@@ -876,7 +876,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-24T10:10:45.280Z",
+  "generatedAt": "2026-12-09T04:06:35.492Z",
   "models": {
     "DataColumn": {
       "name": "DataColumn",

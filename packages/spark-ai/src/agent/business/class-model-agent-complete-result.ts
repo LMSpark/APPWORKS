@@ -5,6 +5,7 @@
  * AI用途：agent_complete 被拒绝或返回值无法识别时，用本模块确认 ok/completed/checks/requiredCapabilities 的归一化规则。
  */
 import { coerceJsonValue, type JsonValue } from '@spark-appworks/spark-json-document'
+import { isRecord } from '@spark-appworks/spark-utils'
 import { CLASS_MODEL_TOOL_NAMES, type AiRuntimeApiMetadataJson } from '../../class-model'
 import { AiAgentToolCheck, AiAgentToolResult } from '../tool-runtime'
 import type { AiAgentRuntimeContext } from './scope-types'
@@ -101,7 +102,7 @@ export function normalizeAgentCompleteActionResult(
       knowledgeContext,
     )
     if (result.ok) {
-      const summary = isUnknownRecord(data)
+      const summary = isRecord(data)
         ? readStringRecordField(data, 'summary') ?? fallbackSummary
         : fallbackSummary
       return AiAgentToolResult.ok(normalizeAgentCompleteSuccessData(data, summary), result.checks, raw.state)
@@ -127,8 +128,8 @@ export function normalizeAgentCompleteActionResult(
     })
   }
 
-  if (isUnknownRecord(raw)) {
-    const data = isUnknownRecord(raw['data']) ? raw['data'] : undefined
+  if (isRecord(raw)) {
+    const data = isRecord(raw['data']) ? raw['data'] : undefined
     const checks = [
       ...(readAgentCompleteChecks(raw['checks']) ?? []),
       ...(readAgentCompleteChecks(data?.['checks']) ?? []),
@@ -181,7 +182,7 @@ export function normalizeAgentCompleteActionResult(
 }
 
 function normalizeAgentCompleteSuccessData(raw: unknown, summary: string): JsonValue {
-  if (isUnknownRecord(raw)) {
+  if (isRecord(raw)) {
     return {
       ...raw,
       completed: true,
@@ -329,7 +330,7 @@ function readAgentCompleteChecks(value: unknown): readonly AiAgentToolCheck[] | 
 }
 
 function readAgentCompleteCheck(value: unknown): AiAgentToolCheck | undefined {
-  if (!isUnknownRecord(value)) return undefined
+  if (!isRecord(value)) return undefined
   const level = value['level']
   const code = readStringRecordField(value, 'code')
   const message = readStringRecordField(value, 'message')
@@ -350,10 +351,6 @@ function isMethodContainer(value: unknown): value is Record<string, unknown> {
 
 function isAgentCompleteMethod(value: unknown): value is AgentCompleteMethod {
   return typeof value === 'function'
-}
-
-function isUnknownRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function readStringRecordField(value: Record<string, unknown>, key: string): string | undefined {

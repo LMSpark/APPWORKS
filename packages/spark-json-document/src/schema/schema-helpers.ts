@@ -123,3 +123,15 @@ export function noParamsSchema(description = '不接受参数，请传 {} 或留
     description,
   })
 }
+
+// ═══════════════════════════════════════════════════════════════
+// 第 5 节 · 字面量判定 — enum / const 可承载的 JSON 标量
+// ═══════════════════════════════════════════════════════════════
+
+/** 判定值为 JSON 标量字面量（string / number / boolean / null）。 */
+export function isJsonLiteralValue(value: unknown): value is string | number | boolean | null {
+  return typeof value === 'string'
+    || typeof value === 'number'
+    || typeof value === 'boolean'
+    || value === null
+}

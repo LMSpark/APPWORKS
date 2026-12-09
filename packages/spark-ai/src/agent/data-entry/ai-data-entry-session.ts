@@ -8,7 +8,9 @@ import {RequestState, bindDataSetReadonlyCommandQuery, ensureDataSetStaticInputT
   type DataColumn, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 
 import type {AiTurnResource} from '../conversation/turn/ai-turn-resource.js'
+import {selectedView} from '../data-resource-shared.js'
 import {deriveAiDataEntryFields, validateAiDataEntryValue, type AiDataEntryField} from './ai-data-entry-fields.js'
+import {isRecord} from './ai-data-entry-shared.js'
 
 const INPUT_TABLE = 'AiDataEntryInput'
 const CANDIDATE_TABLE = 'AiDataEntryCandidates'
@@ -51,12 +53,6 @@ type SessionCapture = Readonly<{
   businessContext: DataRow | undefined
   fields: readonly AiDataEntryField[]
 }>
-
-function isRecord(value: unknown): value is DataRow {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
-  const prototype = Reflect.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
-}
 
 function stableJson(value: unknown, ancestors = new WeakSet<object>()): string {
   if (value === null) return 'null'
@@ -113,8 +109,6 @@ function candidateColumn(source: DataColumn): DataColumn {
     ...(source.enumOptions === undefined ? {} : {enumOptions: source.enumOptions}),
   }
 }
-
-function selectedView(view: DataView) { return {views: [{tableName: view.tableName, viewId: view.viewId}]} }
 
 /** A single active staged batch-entry conversation; its target DataView never changes after construction. */
 export class AiDataEntrySession {

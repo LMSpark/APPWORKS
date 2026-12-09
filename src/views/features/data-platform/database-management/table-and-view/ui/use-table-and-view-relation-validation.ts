@@ -6,6 +6,7 @@
  */
 import {DataViewFilter, DataViewFilterCodec, RequestState} from '@spark-appworks/spark-data'
 import type {DataColumn, DataRow, DataSet, DataView} from '@spark-appworks/spark-data'
+import {text as relationText} from '@/platform-adapters/wire-text-shared'
 import {
   DATABASE_CATALOG_FIELD_MODEL,
   DATABASE_CATALOG_RELATION_ENDPOINT_VIEW,
@@ -75,10 +76,6 @@ function relationExpressionColumnType(value: unknown): DataColumn['type'] | unde
   if (['TIME', 'TIME WITHOUT TIME ZONE'].includes(type)) return 'time'
   if (['CHAR', 'NCHAR', 'VARCHAR', 'NVARCHAR', 'TEXT', 'NTEXT', 'STRING'].includes(type)) return 'string'
   return undefined
-}
-
-function relationText(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : value === null || value === undefined ? '' : String(value).trim()
 }
 
 function expressionReferenceError(options: RelationExpressionReferenceOptions): string {

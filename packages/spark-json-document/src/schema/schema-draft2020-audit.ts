@@ -5,6 +5,7 @@
  * AI用途：生成或校验 JSON 配置结构时，用本模块确认 schema/schema-draft2020-audit 的 schema 语义。
  */
 import { isRecord } from '@spark-appworks/spark-utils'
+import { isJsonLiteralValue } from './schema-helpers'
 
 const VALID_SCHEMA_TYPES = new Set([
   'null',
@@ -183,11 +184,4 @@ function readLiteralBranchValues(branch: unknown): readonly unknown[] | undefine
   const enumValues = branch['enum']
   if (Array.isArray(enumValues) && enumValues.length > 0) return enumValues.filter(isJsonLiteralValue)
   return undefined
-}
-
-function isJsonLiteralValue(value: unknown): value is string | number | boolean | null {
-  return typeof value === 'string'
-    || typeof value === 'number'
-    || typeof value === 'boolean'
-    || value === null
 }

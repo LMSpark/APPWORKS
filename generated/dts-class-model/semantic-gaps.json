@@ -60319,7 +60319,7 @@
       "chainBreak": "LowcodeDataSpaceModelForkDefinition.prepare 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/model-source/model/model-fork-definition.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/model-source/model/model-fork-definition.ts",
-      "declarationLine": 14,
+      "declarationLine": 16,
       "sourceFile": "src/platform-adapters/data-space/model-source/model/model-fork-definition.ts",
       "declarationKind": "class"
     },
@@ -95650,7 +95650,7 @@
       "chainBreak": "BlueprintAiDraft.navigationTitle 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-function-management/ui/application-function-page-contract.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-function-management/ui/application-function-page-contract.ts",
-      "declarationLine": 10,
+      "declarationLine": 4,
       "sourceFile": "src/views/features/application/application-function-management/ui/application-function-page-contract.ts",
       "declarationKind": "interface"
     },
@@ -95662,7 +95662,7 @@
       "chainBreak": "BlueprintAiDraft.capabilityName 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-function-management/ui/application-function-page-contract.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-function-management/ui/application-function-page-contract.ts",
-      "declarationLine": 11,
+      "declarationLine": 5,
       "sourceFile": "src/views/features/application/application-function-management/ui/application-function-page-contract.ts",
       "declarationKind": "interface"
     },
@@ -95674,7 +95674,7 @@
       "chainBreak": "BlueprintAiDraft.description 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-function-management/ui/application-function-page-contract.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-function-management/ui/application-function-page-contract.ts",
-      "declarationLine": 12,
+      "declarationLine": 6,
       "sourceFile": "src/views/features/application/application-function-management/ui/application-function-page-contract.ts",
       "declarationKind": "interface"
     },
@@ -95686,7 +95686,7 @@
       "chainBreak": "BlueprintAiDraft.kind 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-function-management/ui/application-function-page-contract.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-function-management/ui/application-function-page-contract.ts",
-      "declarationLine": 13,
+      "declarationLine": 7,
       "sourceFile": "src/views/features/application/application-function-management/ui/application-function-page-contract.ts",
       "declarationKind": "interface"
     },
@@ -95698,7 +95698,7 @@
       "chainBreak": "BlueprintAiDraft.deliveryStatus 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-function-management/ui/application-function-page-contract.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-function-management/ui/application-function-page-contract.ts",
-      "declarationLine": 14,
+      "declarationLine": 8,
       "sourceFile": "src/views/features/application/application-function-management/ui/application-function-page-contract.ts",
       "declarationKind": "interface"
     },
@@ -136931,7 +136931,7 @@
       "chainBreak": "TableAndViewRelationValidationOptions.state 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 7,
+      "declarationLine": 8,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -136943,7 +136943,7 @@
       "chainBreak": "TableAndViewRelationValidationOptions.projection 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 8,
+      "declarationLine": 9,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -136954,7 +136954,7 @@
       "chainBreak": "RelationSessionMatchOptions 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 10,
+      "declarationLine": 11,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "typeAlias"
     },
@@ -136966,7 +136966,7 @@
       "chainBreak": "RelationSessionMatchOptions.session 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 11,
+      "declarationLine": 12,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -136978,7 +136978,7 @@
       "chainBreak": "RelationSessionMatchOptions.dataSet 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 12,
+      "declarationLine": 13,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -136990,7 +136990,7 @@
       "chainBreak": "RelationSessionMatchOptions.view 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 13,
+      "declarationLine": 14,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -137002,7 +137002,7 @@
       "chainBreak": "RelationSessionMatchOptions.context 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 14,
+      "declarationLine": 15,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -137013,7 +137013,7 @@
       "chainBreak": "RelationSnapshotOptions 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 16,
+      "declarationLine": 17,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "typeAlias"
     },
@@ -137025,7 +137025,7 @@
       "chainBreak": "RelationSnapshotOptions.view 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 17,
+      "declarationLine": 18,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -137037,7 +137037,7 @@
       "chainBreak": "RelationSnapshotOptions.session 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 18,
+      "declarationLine": 19,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -137049,7 +137049,7 @@
       "chainBreak": "RelationSnapshotOptions.context 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 19,
+      "declarationLine": 20,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -137061,7 +137061,7 @@
       "chainBreak": "RelationSnapshotOptions.selection 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 20,
+      "declarationLine": 21,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -137072,7 +137072,7 @@
       "chainBreak": "RelationSnapshotAssertOptions 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 22,
+      "declarationLine": 23,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "typeAlias"
     },
@@ -137084,7 +137084,7 @@
       "chainBreak": "RelationSnapshotAssertOptions.expected 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 23,
+      "declarationLine": 24,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -137095,7 +137095,7 @@
       "chainBreak": "RelationValidateOptions 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 25,
+      "declarationLine": 26,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "typeAlias"
     },
@@ -137107,7 +137107,7 @@
       "chainBreak": "RelationValidateOptions.dataSet 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 26,
+      "declarationLine": 27,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -137119,7 +137119,7 @@
       "chainBreak": "RelationValidateOptions.view 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 27,
+      "declarationLine": 28,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -137131,7 +137131,7 @@
       "chainBreak": "RelationValidateOptions.session 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 28,
+      "declarationLine": 29,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -137143,7 +137143,7 @@
       "chainBreak": "RelationValidateOptions.context 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 29,
+      "declarationLine": 30,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -137155,7 +137155,7 @@
       "chainBreak": "RelationValidateOptions.selection 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 30,
+      "declarationLine": 31,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -137166,7 +137166,7 @@
       "chainBreak": "RelationExpressionReferenceOptions 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 32,
+      "declarationLine": 33,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "typeAlias"
     },
@@ -137178,7 +137178,7 @@
       "chainBreak": "RelationExpressionReferenceOptions.expression 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 33,
+      "declarationLine": 34,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -137190,7 +137190,7 @@
       "chainBreak": "RelationExpressionReferenceOptions.childTable 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 34,
+      "declarationLine": 35,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -137202,7 +137202,7 @@
       "chainBreak": "RelationExpressionReferenceOptions.parentTable 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 35,
+      "declarationLine": 36,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -137214,7 +137214,7 @@
       "chainBreak": "RelationExpressionReferenceOptions.childNames 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 36,
+      "declarationLine": 37,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -137226,7 +137226,7 @@
       "chainBreak": "RelationExpressionReferenceOptions.mappedChildNames 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 37,
+      "declarationLine": 38,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },
@@ -137238,7 +137238,7 @@
       "chainBreak": "RelationExpressionReferenceOptions.parentNames 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
-      "declarationLine": 38,
+      "declarationLine": 39,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-relation-validation.ts",
       "declarationKind": "interface"
     },

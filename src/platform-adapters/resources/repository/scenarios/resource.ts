@@ -5,6 +5,7 @@
  * AI用途：系统应用程序定义统一从本模块读取，不能直接读取配置文件或改走lowcode补救。
  */
 import {DataSet, DataViewLocalQuery, type DataRow, type DataView, type QueryParams} from '@spark-appworks/spark-data'
+import {isRecord} from '@spark-appworks/spark-utils'
 import type {SystemScenarioResource} from '@/registries/system-scenario-registry'
 import {readRepositoryScenarioFromHost} from './host-client'
 
@@ -14,10 +15,6 @@ const repositoryFiles = import.meta.glob<string>('../../../../../config/pages/**
 const columns = ['id', 'text', 'sourceRevision']
 const REPOSITORY_SCENARIO_TOKEN = '__SCENARIO__'
 
-function isJsonObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 /** 将仓内占位场景身份解析为登记 scenarioId，供 ScenarioViewConfig 消费。 */
 export function materializeRepositoryScenarioText(scenarioId: string, text: string): string {
   const id = scenarioId.trim()
@@ -25,7 +22,7 @@ export function materializeRepositoryScenarioText(scenarioId: string, text: stri
   if (!text.includes(REPOSITORY_SCENARIO_TOKEN)) return text
   let parsed: unknown
   try {parsed = JSON.parse(text)} catch {return text}
-  if (!isJsonObject(parsed)) return text
+  if (!isRecord(parsed)) return text
   const config = parsed
   if (config['scenarioId'] !== REPOSITORY_SCENARIO_TOKEN) return text
   const next = JSON.stringify({...config, scenarioId: id})

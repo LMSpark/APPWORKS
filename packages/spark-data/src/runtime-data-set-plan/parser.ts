@@ -4,7 +4,6 @@
  * 边界：只校验 Plan JSON、身份与引用完整性，不读取模型 rows、权限或文件。
  * AI用途：装配独立 Dataset 前，先用同一解析器确认 schemaVersion、scenarioId、views 与 dependencies。
  */
-import { isRecord } from '@spark-appworks/spark-utils'
 import { DataViewFieldCascadeDefinition } from '../strategies/cascade/field-cascade-definition'
 import { DataViewFilter } from '../query/filter/data-view-filter'
 import type { SortField } from '../types'
@@ -17,6 +16,7 @@ import {
   type RuntimeDataSetPlanModelViewOptions,
   type RuntimeDataSetPlanResource,
 } from './types'
+import { object } from './plan-wire-shared'
 
 function exactKeys(value: Record<string, unknown>, allowed: readonly string[], path: string): void {
   const unknown = Object.keys(value).find(key => !allowed.includes(key))
@@ -41,11 +41,6 @@ function boolean(value: unknown, path: string): boolean {
 
 function array(value: unknown, path: string): unknown[] {
   if (!Array.isArray(value)) throw new Error(`RUNTIME_DATA_SET_PLAN.${path}: 必须是数组`)
-  return value
-}
-
-function object(value: unknown, path: string): Record<string, unknown> {
-  if (!isRecord(value)) throw new Error(`RUNTIME_DATA_SET_PLAN.${path}: 必须是对象`)
   return value
 }
 

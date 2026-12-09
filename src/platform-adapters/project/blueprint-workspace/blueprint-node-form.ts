@@ -5,6 +5,7 @@
  */
 import type { ProjectBlueprintRecord, ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'
 import { decodeProjectBlueprintRows, encodeProjectBlueprintFields } from '@spark-appworks/spark-project-model'
+import { sameWireValue } from './blueprint-workspace-shared'
 
 type OptionalFormFields<T> = { [Key in keyof T]?: T[Key] | undefined }
 export type BlueprintNodeFormData = Omit<ProjectBlueprintTreeNodeData, 'capability' | 'navigation' | 'dataSpace' | 'prototype'> & {
@@ -24,16 +25,6 @@ export type BlueprintNodeDataBatchItem = Readonly<{
 
 const NAVIGATION_FIELDS = ['FunName', 'FunOrderValue', 'NavigationImageWxz', 'NavigationUrl', 'MobileUrl', 'NavigationType', 'ChildItemLocation',
   'NavigationShowType', 'HorizontalAlignment', 'IsShowAtNav', 'IsShowChildItem', 'BeginGroup']
-
-function sameWireValue(left: unknown, right: unknown): boolean {
-  if (Object.is(left, right)) return true
-  if (typeof left === 'number' || typeof right === 'number') {
-    if (left === null || left === undefined || right === null || right === undefined
-      || (typeof left === 'string' && !left.trim()) || (typeof right === 'string' && !right.trim())) return false
-    return Number(left) === Number(right)
-  }
-  return String(left ?? '') === String(right ?? '')
-}
 
 /** 已按当前行可见字段收窄后的正式节点投影。 */
 export function readBlueprintNodeForm(visible: Readonly<Record<string, unknown>>): BlueprintNodeFormData {

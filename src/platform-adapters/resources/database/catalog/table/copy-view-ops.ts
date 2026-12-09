@@ -13,6 +13,7 @@ import {
 } from '../table-view'
 import {requireDatabaseCatalogFieldView} from './field-view-ops'
 import {requireDatabaseCatalogTableView} from './view-ops'
+import {scalar} from '../../database-shared'
 
 const fieldCopyKeys = [
   'enname', 'cnname', 'DataTypeName', 'DataType', 'DataLen',
@@ -64,12 +65,6 @@ type CopyCapture = {
 }
 
 const captures = new WeakMap<DataSet, CopyCapture>()
-
-function scalar(value: unknown): string {
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value).trim()
-  return ''
-}
 
 function compareName(value: unknown): string {
   return scalar(value).toLowerCase()

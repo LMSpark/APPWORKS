@@ -73,7 +73,7 @@ import {computed,onBeforeUnmount,ref,shallowRef,watch} from 'vue'
 import {onBeforeRouteLeave,onBeforeRouteUpdate,useRoute} from 'vue-router'
 import {buildDataViewKey,RequestState,type DataSet} from '@spark-appworks/spark-data'
 import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'
-import {parseJsonDocument} from '@spark-appworks/spark-json-document'
+import {validateJson} from '@/views/features/data-platform/json-text-shared'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import {LowcodeWorkflowDefinition} from '@/platform-adapters/resources/structured-config/workflow-definition/resource'
 import {WORKFLOW_LAYOUT_TABLE} from '@/platform-adapters/resources/structured-config/workflow-definition/layout/layout-resource'
@@ -143,7 +143,6 @@ const layoutEditableKeys=computed(()=>{
 const queryError=computed(()=>{revision.value;return views.value.find(v=>v.loadingError)?.loadingError?.message??''})
 function pending(id:string,value:boolean):void{if(value)inputs.value.add(id);else inputs.value.delete(id)}
 function pendingPart(prefix:string):boolean{return [...inputs.value].some(id=>id.startsWith(prefix+'.'))}
-function validateJson(value:unknown):void{if(typeof value!=='string')throw new Error('配置必须是JSON文本');if(value.trim())parseJsonDocument(value)}
 function isUnconfirmed(table:string):boolean{revision.value;return view(table)?.hasUnconfirmedSave===true}
 const connectableKeys=computed(()=>{
  revision.value;const nodes=view(nodesTable),edges=view(edgesTable)

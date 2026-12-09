@@ -12,10 +12,7 @@ import {
   classModelMethodParamsDefKey,
   classModelMethodReturnDefKey,
 } from './class-model-json-schema-def-keys'
-
-function isJsonSchemaObject(schema: JsonSchema | undefined): schema is JsonSchemaObject {
-  return schema !== undefined && schema !== true && schema !== false && typeof schema === 'object' && !Array.isArray(schema)
-}
+import { isJsonSchemaObject } from '../json-schema-object-shared'
 
 /** bundle 写盘：保留 jsonSchema，去掉与其重复的 schema 副本。 */
 export function stripRedundantModelSchemas(model: DtsTypeDeclarationModel): DtsTypeDeclarationModel {

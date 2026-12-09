@@ -13,6 +13,7 @@ import {LowcodeDataSpaceFieldValue} from './field-value'
 import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch, type DataSpaceDefinitionSavePart, type DesignSessionCommandGate} from '../data-space-definition-save'
 import type {FieldRemoveHandle} from '../removal/field-remove-session'
 import {LowcodeDataSpacePrimaryKey} from './primary-key'
+import {viewName} from '../../view-design/view-design-helpers'
 
 type FieldEditStatus = 'idle' | 'pending' | 'unsubmitted' | 'unknown' | 'readback'
 
@@ -588,13 +589,6 @@ export async function fieldEditReloadBatch(owners: readonly FieldEditSession[], 
 
 export function fieldEditPrepareReloadBatch(owners: readonly FieldEditSession[], discardPending: boolean) {
   return FieldEditSession.prepareReloadBatch(owners, discardPending)
-}
-
-function viewName(value: unknown, label: string): string {
-  if (typeof value !== 'string') throw new Error(`${label} 无效`)
-  const name = value.trim()
-  if (!name || name.includes('@') || name.startsWith('#')) throw new Error(`${label} 身份非法`)
-  return name
 }
 
 export function assertDesignFieldViewEditable(gate: DesignSessionCommandGate, fieldId: string, viewId: string) {

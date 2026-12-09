@@ -11,6 +11,7 @@ import { DtsClassModelBundleLoader } from '../../class-model/class-model/bundle/
 import type { AiRuntimeApiMetadataJson } from '../../class-model/metadata'
 import { executeModuleScript } from './native-script-sandbox'
 import { createAiApiScriptContext } from './native-script-context'
+import { createNativePathContext } from './native-runtime-shared'
 
 /** Dts Native Script Run Command 的命令参数。 */
 export type DtsNativeScriptRunCommand<TInstance = unknown> = Readonly<{
@@ -63,13 +64,4 @@ export async function createDtsNativeRuntimeApiMetadata(command: Readonly<{
     ...(command.fetchJson === undefined ? {} : { fetchJson: command.fetchJson }),
   })
   return await loader.buildRuntimeApiMetadata(command.rootClassName)
-}
-
-function createNativePathContext(host: AiAgentRuntimeHostContext | undefined): Readonly<{
-  segments: readonly string[]
-  host?: AiAgentRuntimeHostContext
-}> {
-  return host === undefined
-    ? { segments: [] }
-    : { segments: [], host }
 }

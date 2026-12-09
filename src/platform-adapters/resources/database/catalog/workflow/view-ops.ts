@@ -3,15 +3,12 @@
  * 职责：Base_WorkflowDefinition 按表级查询级联查询；用户条件只由标准 DataView filter 追加。
  */
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
+import {text} from '@/platform-adapters/wire-text-shared'
 import {
   DATABASE_CATALOG_TABLE_MODEL,
   DATABASE_CATALOG_WORKFLOW_MODEL,
   DATABASE_CATALOG_WORKFLOW_TABLE_VIEW,
 } from '../table-view'
-
-function text(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : value === null || value === undefined ? '' : String(value).trim()
-}
 
 export function databaseCatalogHasWorkflowCatalog(dataSet: DataSet): boolean {
   return Boolean(dataSet.getView(DATABASE_CATALOG_WORKFLOW_MODEL, DATABASE_CATALOG_WORKFLOW_TABLE_VIEW))

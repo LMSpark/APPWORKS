@@ -5,6 +5,7 @@
  * AI用途：来源选择器以配置绑定真实字段，确认后交原owner精确重读。
  */
 import {RequestState, type DataSet, type DataView, type DataRow} from '@spark-appworks/spark-data'
+import {visible} from './model-source-shared'
 export type PageDataSpaceModelSourceType = 'table' | 'dict' | 'interface' | 'platformApi' | 'json' | 'logicView' | 'databaseView'
 export type PageDataSpaceModelSource = Readonly<{
   type: PageDataSpaceModelSourceType; id: string; name: string; description: string
@@ -49,17 +50,6 @@ type SourceConfig = Readonly<{
   /** 接口提供方身份输出字段。 */
   providerId?: string
 }>
-/** 按本次查询权限读取一个来源字段的输入。 */
-type VisibleField = Readonly<{
-  /** 持有本次查询及权限的视图。 */
-  context: DataView
-  /** 本次查询中的原始候选行。 */
-  row: DataRow
-  /** 正式输出字段名。 */
-  fieldName: string
-  /** 仅展示字段不可读时返回空文本，必要身份不可使用此选项。 */
-  optionalPresentation?: boolean
-}>
 const sourceConfigs: Record<PageDataSpaceModelSourceType, SourceConfig> = {
   table: { metaName: 'View_TblList', label: '数据库表', name: 'tblname', description: 'tbldesc', dbid: 'dbid', databaseName: 'DbName' },
   dict: { metaName: '_Base_DictType', label: '字典', name: 'TypeName', description: 'functiondesc' },
@@ -68,22 +58,6 @@ const sourceConfigs: Record<PageDataSpaceModelSourceType, SourceConfig> = {
   json: { metaName: 'Base_JsonData', label: 'JSON', name: 'name' },
   logicView: { metaName: 'Base_DataViewList', label: '视图', name: 'name' },
   databaseView: { metaName: 'View_ViewList', label: '数据库视图', name: 'vewname', description: 'vewdesc', dbid: 'dbid', databaseName: 'DbName' },
-}
-
-function scalar(value: unknown): string {
-  if (value === null || value === undefined) return ''
-  if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') {
-    throw new Error('模型来源字段不是标量值')
-  }
-  return String(value).trim()
-}
-
-function visible({context, row, fieldName, optionalPresentation}: VisibleField): string {
-  if (context.fieldAccess(row, fieldName).read !== 'visible') {
-    if (!optionalPresentation) throw new Error(`模型来源字段 ${fieldName} 不可读`)
-    return ''
-  }
-  return scalar(row[fieldName])
 }
 
 

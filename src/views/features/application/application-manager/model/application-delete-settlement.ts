@@ -4,6 +4,7 @@
  * 边界：派发与回执状态以原 DataSet 日志为准。核验、回读与结束不派发写入。
  */
 import type {DataRow, DataSet, DataSetSaveJournalView, DataView} from '@spark-appworks/spark-data'
+import {toErrorMessage} from '@spark-appworks/spark-utils'
 import {readFormalRecordAbsence} from '@/platform-adapters/data-space/formal-record-absence'
 
 type RecordId = string | number
@@ -22,8 +23,6 @@ type ApplicationDeletionInput = Readonly<{
 }>
 
 type Outcome = Readonly<{action: 'verify' | 'finish' | 'none'; message: string}>
-
-function failure(cause: unknown): string {return cause instanceof Error ? cause.message : String(cause)}
 
 /** 仅原暂存删除快照仍在时可以撤回，不碰同键后来编辑。 */
 export function isOriginalStagedDelete(item: StagedApplicationDelete): boolean {
@@ -113,6 +112,6 @@ export class ApplicationDeletion {
     })))
     this.assertOwner()
     const incomplete = results.find(result => result.status === 'rejected')
-    return incomplete ? failure(incomplete.reason) : undefined
+    return incomplete ? toErrorMessage(incomplete.reason) : undefined
   }
 }

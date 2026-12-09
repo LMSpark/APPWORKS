@@ -17,16 +17,13 @@
 import { h, computed, defineComponent, resolveComponent, type Component } from 'vue'
 import SparkComponentRenderer from './SparkComponentRenderer.vue'
 import { useSparkPageComponent, type SparkNodeInput } from './internal.js'
-import { type SparkNodeChildren, getSparkNodeChildren, isSparkNode, nodeId } from '@spark-appworks/spark-data'
+import { type SparkNodeChildren, getSparkNodeChildren, nodeId } from '@spark-appworks/spark-data'
+import { isSparkNodeChild } from '../spark-node-shared.js'
 
 /** 透传组件配置 */
 type PassthroughOptions = {
   /** 属性默认值，key 为透传给目标渲染节点的 prop 名。 */
   propDefaults?: Record<string, unknown>}
-
-function isSparkNodeChild(value: unknown): value is SparkNodeChildren[number] {
-  return typeof value === 'string' || typeof value === 'number' || isSparkNode(value)
-}
 
 function readSparkNodeChildren(value: unknown, context: string): SparkNodeChildren | undefined {
   if (value === undefined) return undefined

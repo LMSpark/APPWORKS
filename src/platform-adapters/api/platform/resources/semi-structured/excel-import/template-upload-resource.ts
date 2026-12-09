@@ -7,6 +7,8 @@
 import type {BindCommandSubmitOptions,DataRow,DataSet,DataView} from '@spark-appworks/spark-data'
 import type {LowcodeDesignFileUpload,LowcodeBinaryFileUploadReceipt} from '../../../../design/lowcode-design-file-upload.js'
 import type {DataSpaceRequestScope} from '@spark-appworks/spark-data'
+import {fingerprint} from '../../../../request-input-shared.js'
+import {mayHaveApplied} from '../../upload-outcome-shared.js'
 
 /** 宿主基于原正式方案DataView提供的输入与同步证明；回调不返回替代数据或重新查询。 */
 export type PreparedExcelTemplateUpload=Readonly<{
@@ -35,9 +37,7 @@ export type ExcelTemplateUploadResourceInput=Readonly<{
 type Intent={view:DataView;id:string;schemeId:string;scenarioId:string;name:string;size:number;file:File|undefined;ack:LowcodeBinaryFileUploadReceipt|undefined;dispatched:boolean;released:boolean;assertReady:(()=>void)|undefined;assertPublished:((path:string)=>void)|undefined;assertUnpublished:((path:string)=>void)|undefined}
 class TemplateUploadUnconfirmed extends Error{}
 const owners=new WeakMap<DataSet,ExcelTemplateUploadResource>()
-function fingerprint(scope:DataSpaceRequestScope):string{return JSON.stringify([scope.token,Object.entries(scope.headers).sort(([a],[b])=>a.localeCompare(b))])}
 function text(value:unknown):string{if(typeof value!=='string'||!value.trim()||value.trim()!==value)throw Error('模板命令缺少正式字符串身份');return value}
-function mayHaveApplied(error:unknown):boolean{return typeof error==='object'&&error!==null&&'fileResourceMutationMayHaveApplied'in error&&error.fileResourceMutationMayHaveApplied===true}
 function pending(view:DataView):boolean{return view.hasUnconfirmedSave||view.mutating||view.hasEditingChanges()||view.dirtyTracking.hasPendingChanges()}
 
 /** 一DataSet一资源；同方案只有一个活动上传，File及ACK不进入JSON命令行。 */

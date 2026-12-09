@@ -75,7 +75,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-08T22:09:36.970Z",
+  "generatedAt": "2026-12-09T03:46:11.359Z",
   "models": {
     "StringSchemaOptions": {
       "name": "StringSchemaOptions",

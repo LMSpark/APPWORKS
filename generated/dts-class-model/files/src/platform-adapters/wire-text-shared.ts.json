@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/wire-text-shared",
+    "sourcePath": "src/platform-adapters/wire-text-shared.ts",
+    "sourceFile": "src/platform-adapters/wire-text-shared.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/wire-text-shared",
+    "jsdoc": "@module app:lowcode/wire-text-shared\n职责：平台适配层把 wire 值归一化为去首尾空白文本的共享原语，供 API、数据空间与资源适配共用。\n边界：只做文本归一化（undefined/null 视为空文本，其余值 String 后 trim），不校验必填、不解析业务含义。\nAI用途：排查 wire 字段为何被读成空文本或数字为何以文本比较时，用本模块确认唯一归一化规则。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-09T04:03:15.777Z",
+  "models": {}
+}

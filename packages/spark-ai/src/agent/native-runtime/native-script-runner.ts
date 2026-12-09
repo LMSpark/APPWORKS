@@ -18,6 +18,7 @@ import {
 } from '../../class-model'
 import { executeModuleScript } from './native-script-sandbox'
 import { createAiApiScriptContext } from './native-script-context'
+import { createNativePathContext } from './native-runtime-shared'
 
 /** Ai Native Runtime Schema Defs 的语义模型。 */
 export type AiNativeRuntimeSchemaDefs = Readonly<Record<string, JsonSchema>>
@@ -66,15 +67,6 @@ export async function executeAiNativeScript(
   }
   const context = createAiNativeScriptContext(command)
   return await executeModuleScript(command.script, context)
-}
-
-function createNativePathContext(host: AiAgentRuntimeHostContext | undefined): Readonly<{
-  segments: readonly string[]
-  host?: AiAgentRuntimeHostContext
-}> {
-  return host === undefined
-    ? { segments: [] }
-    : { segments: [], host }
 }
 
 function createSchemaValidateOptions(

@@ -228,7 +228,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-03T06:31:57.576Z",
+  "generatedAt": "2026-12-09T04:06:35.503Z",
   "models": {
     "TableAndViewRelationValidationOptions": {
       "name": "TableAndViewRelationValidationOptions",

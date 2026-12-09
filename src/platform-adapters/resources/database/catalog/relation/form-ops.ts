@@ -3,6 +3,7 @@
  * 职责：Base_TblRln 单行编辑会话及多字段关系端点操作；字段值始终由原 DataView 持有。
  */
 import {RequestState, type CrudResult, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {text} from '@/platform-adapters/wire-text-shared'
 
 export type DatabaseCatalogTableContext = Readonly<{
   tableId: string
@@ -22,10 +23,6 @@ export type DatabaseCatalogRelationSession = Readonly<{
   queryIdentity: string
   checkpoint?: {restore(): void; release(): void}
 }>
-
-function text(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : value === null || value === undefined ? '' : String(value).trim()
-}
 
 function queryIdentity(view: DataView): string {
   return JSON.stringify({queryContext: view.queryContext, filterExpression: view.filterExpression,

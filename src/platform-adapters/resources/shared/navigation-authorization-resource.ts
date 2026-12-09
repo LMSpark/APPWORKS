@@ -1,4 +1,5 @@
 import {DataSet, DataViewLocalQuery, type DataView, type QueryParams} from '@spark-appworks/spark-data'
+import {isRecord} from '@spark-appworks/spark-utils'
 import {lowcodeApi, lowcodeHttp} from '@/platform-adapters/lowcode-http'
 import {createNavigationAuthorizationReader, type LowcodeNavigationAuthorizationContext,
   type LowcodeNavigationAuthorizationEvidence, type LowcodeNavigationAuthorizationItem} from './navigation-authorization-wire'
@@ -135,10 +136,6 @@ function parseEvidence(payload: string): LowcodeNavigationAuthorizationEvidence 
     throw new Error('NAVIGATION_AUTHORIZATION_RESULT_INVALID: 授权响应结构无效')
   }
   return value
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function isAuthorizationEvidence(value: unknown): value is LowcodeNavigationAuthorizationEvidence {

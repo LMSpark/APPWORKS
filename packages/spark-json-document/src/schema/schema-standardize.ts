@@ -11,6 +11,7 @@
  */
 
 import type { JsonSchemaType } from './schema-types'
+import { isJsonLiteralValue } from './schema-helpers'
 
 export const JSON_SCHEMA_DRAFT_2020_12 = 'https://json-schema.org/draft/2020-12/schema'
 
@@ -336,13 +337,6 @@ function readLiteralBranchValues(branch: StandardJsonSchema): readonly JsonLiter
 function isLiteralOnlyBranch(branch: StandardJsonSchemaObject): boolean {
   const allowedKeys = new Set(['type', 'enum', 'const', 'title', 'description'])
   return Object.keys(branch).every(key => allowedKeys.has(key))
-}
-
-function isJsonLiteralValue(value: unknown): value is JsonLiteralValue {
-  return typeof value === 'string'
-    || typeof value === 'number'
-    || typeof value === 'boolean'
-    || value === null
 }
 
 function uniqueJsonValues(values: readonly JsonLiteralValue[]): readonly JsonLiteralValue[] {

@@ -5,6 +5,7 @@
  * AI用途：设计页编辑节点或连线需要落到 DataView 行，或排查 design.json 往返差异时，用本模块定位投影规则。
  */
 import type {DataColumn, DataRow} from '@spark-appworks/spark-data'
+import {isRecord as isJson} from '@spark-appworks/spark-utils'
 
 export const AGENT_WORKFLOW_DESIGN_TABLE = 'AgentWorkflowDesign'
 export const AGENT_WORKFLOW_NODE_TABLE = 'AgentWorkflowNodes'
@@ -76,10 +77,6 @@ const LIST_FIELDS: Readonly<Record<'variables' | 'capabilities', readonly string
 }
 const NODE_DATA_COLUMNS = ['inputs', 'outputs', 'capabilities', 'models', 'llm', 'validation', 'state', 'result'] as const
 const CARRIERS = ['loop', 'iteration'] as const
-
-function isJson(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function projectionError(message: string): Error {return new Error(`AGENT_WORKFLOW_DESIGN_PROJECTION: ${message}`)}
 

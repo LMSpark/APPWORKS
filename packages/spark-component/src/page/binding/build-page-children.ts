@@ -20,7 +20,8 @@
 
 import type { ActionExecutionContext } from '../actions'
 import { normalizeOnProps } from './bind-normalize.js'
-import { type SparkNodeChildren, type SparkNode, normalizeSparkNode, isSparkNode } from '@spark-appworks/spark-data'
+import { type SparkNode, normalizeSparkNode, isSparkNode } from '@spark-appworks/spark-data'
+import { isSparkNodeChild } from '../../spark-node-shared.js'
 
 // ── 导出类型 ───────────────────────────────────────────────────────────────
 
@@ -55,18 +56,6 @@ export function buildPageChildren(
 
   // 同一轮 build 内的 id 去重表。作用域只限当前规则树，避免跨页面污染。
   const usedIds = new Set<string>()
-
-  // ── 基础判定 ───────────────────────────────────────────────────────────
-
-  /**
-   * 仅允许字符串、数字或合法 SparkNode 进入 children。
-   *
-   * 这样可以把 bindValue 后的中间结果安全收敛到 SparkNodeChildren，
-   * 同时过滤掉对象空壳、布尔值等不应进入渲染树的值。
-   */
-  function isSparkChild(value: unknown): value is SparkNodeChildren[number] {
-    return typeof value === 'string' || typeof value === 'number' || isSparkNode(value)
-  }
 
   // ── 局部归并辅助 ───────────────────────────────────────────────────────
 
@@ -148,7 +137,7 @@ export function buildPageChildren(
 
     // children 保持结构位置，不在绑定层做额外结构提升；这里只做递归绑定与类型收敛。
     if (Array.isArray(normalized.children)) {
-      const children = normalized.children.map(bindValue).filter(isSparkChild)
+      const children = normalized.children.map(bindValue).filter(isSparkNodeChild)
       if (children.length > 0) cloned.children = children
     }
 

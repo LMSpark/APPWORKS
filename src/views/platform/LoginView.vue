@@ -35,6 +35,7 @@ import {useRouter} from 'vue-router'
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import {buildDataViewKey, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, useSparkComponent, type DataViewRecordEditingFinish, consumeRequiredPageService} from '@spark-appworks/spark-component'
+import {toErrorMessage} from '@spark-appworks/spark-utils'
 import {getPublicScenarioResource} from '@/registries/system-scenario-registry'
 import {loadLowcodePublicScenario} from '@/platform-adapters/data-space/lowcode-public-scenario'
 import {enterEnterpriseLanding} from '@/services/tenant/enterprise-landing'
@@ -69,10 +70,6 @@ let active = true
 
 function assertCurrent(): void {
   if (!active) throw new Error('PLATFORM_LOGIN_STALE: 登录页已关闭')
-}
-
-function message(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause)
 }
 
 function view(table: string): DataView {
@@ -123,7 +120,7 @@ async function rejectLogin(reason: string): Promise<void> {
   try {
     loginId.value = await reopenCommand(tables.login, id, ['enterpriseName', 'account'])
     loginRejection.value = reason
-  } catch (cause) {if (active) pageService.showMessage(message(cause), 'error')}
+  } catch (cause) {if (active) pageService.showMessage(toErrorMessage(cause), 'error')}
 }
 
 async function rejectUserRegistration(reason: string): Promise<void> {
@@ -132,7 +129,7 @@ async function rejectUserRegistration(reason: string): Promise<void> {
   try {
     userId.value = await reopenCommand(tables.user, id, ['enterpriseName', 'account', 'displayName', 'sex', 'channel', 'contact', 'verificationCode'])
     userRejection.value = reason
-  } catch (cause) {if (active) pageService.showMessage(message(cause), 'error')}
+  } catch (cause) {if (active) pageService.showMessage(toErrorMessage(cause), 'error')}
 }
 
 async function rejectTenantRegistration(reason: string): Promise<void> {
@@ -142,7 +139,7 @@ async function rejectTenantRegistration(reason: string): Promise<void> {
     tenantId.value = await reopenCommand(tables.tenant, id,
       ['domainKey', 'englishName', 'chineseName', 'chineseShortName', 'administratorAccount', 'channel', 'verificationAccount', 'verificationCode'])
     tenantRejection.value = reason
-  } catch (cause) {if (active) pageService.showMessage(message(cause), 'error')}
+  } catch (cause) {if (active) pageService.showMessage(toErrorMessage(cause), 'error')}
 }
 
 async function load(): Promise<void> {
@@ -157,7 +154,7 @@ async function load(): Promise<void> {
     try {
       await catalog.refresh()
       if (catalog.loadingError) throw catalog.loadingError
-    } catch (cause) {catalogError.value = message(cause)}
+    } catch (cause) {catalogError.value = toErrorMessage(cause)}
     assertCurrent()
     sparkProvide(PAGE_RUNTIME, current)
     await openLogin({enterpriseName: localStorage.getItem(ENTERPRISE_KEY) ?? '', account: ''})
@@ -165,7 +162,7 @@ async function load(): Promise<void> {
     if (requestedTab === 'register') await openUserRegistration()
     else if (requestedTab === 'register-tenant') await openTenantRegistration()
   } catch (cause) {
-    if (active) loadError.value = message(cause)
+    if (active) loadError.value = toErrorMessage(cause)
   }
 }
 
@@ -176,7 +173,7 @@ async function enter(identity: Readonly<{enterpriseName: string; account: string
     if (active) await enterEnterpriseLanding({router, ui: pageService})
   } catch (cause) {
     // 应用范围切换会卸载本页，失败只能经全局提示呈现，不得因本页已关闭而吞掉。
-    pageService.showMessage(message(cause), 'error')
+    pageService.showMessage(toErrorMessage(cause), 'error')
     if (active) await openLogin(identity)
   } finally {
     if (active) entering.value = false
@@ -201,7 +198,7 @@ async function openUserRegistration(): Promise<void> {
     userRejection.value = ''
     userId.value = await addCommand(tables.user, {enterpriseName: localStorage.getItem(ENTERPRISE_KEY) ?? '', account: '', displayName: '',
       sex: 'F', channel: 'EMAIL', contact: '', verificationCode: '', password: '', confirmPassword: ''})
-  } catch (cause) {if (active) pageService.showMessage(message(cause), 'error')}
+  } catch (cause) {if (active) pageService.showMessage(toErrorMessage(cause), 'error')}
 }
 
 async function openTenantRegistration(): Promise<void> {
@@ -210,7 +207,7 @@ async function openTenantRegistration(): Promise<void> {
     tenantRejection.value = ''
     tenantId.value = await addCommand(tables.tenant, {domainKey: '', englishName: '', chineseName: '', chineseShortName: '',
       administratorAccount: 'admin', administratorPassword: '', channel: 'MOBILE', verificationAccount: '', verificationCode: ''})
-  } catch (cause) {if (active) pageService.showMessage(message(cause), 'error')}
+  } catch (cause) {if (active) pageService.showMessage(toErrorMessage(cause), 'error')}
 }
 
 async function finishRegistration(kind: 'user' | 'tenant', result: DataViewRecordEditingFinish): Promise<void> {

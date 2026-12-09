@@ -6,6 +6,7 @@
  */
 import { LowcodeApiError } from '@/platform-adapters/api'
 import { isRecord, requestAjaxResult, type HttpClientBase } from '@spark-appworks/spark-utils'
+import { text } from '@/platform-adapters/wire-text-shared'
 
 /** 导航目标类型；由 NavigationUrl/url 解析得出。 */
 export type LowcodeNavigationTargetKind = 'cfg' | 'empty' | 'external' | 'route' | 'vue'
@@ -49,10 +50,6 @@ function rows(value: unknown, context: string): readonly unknown[] {
   if (value === undefined || value === null) return []
   if (Array.isArray(value)) return value
   throw new LowcodeApiError(0, `${context} 不是数组`)
-}
-
-function text(value: unknown): string {
-  return value === undefined || value === null ? '' : String(value).trim()
 }
 
 function targetKind(value: string): LowcodeNavigationTargetKind {

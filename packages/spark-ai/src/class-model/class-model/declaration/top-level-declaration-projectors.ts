@@ -11,6 +11,7 @@ import {
   sourceFileFromEmitPath,
   hasExportModifier,
   isPrivateMember,
+  readDeclarationName,
   readMemberName,
 } from './dts-ast-utils'
 import { readJsDoc } from './dts-jsdoc-reader'
@@ -298,10 +299,6 @@ export function projectEnumDeclaration(
     },
   })
   return name
-}
-
-function readDeclarationName(node: ts.ClassDeclaration | ts.InterfaceDeclaration): string | undefined {
-  return node.name?.text
 }
 
 function projectionSite(

@@ -7,6 +7,7 @@
 
 import type { JsonObject, JsonParams, JsonValue } from '@spark-appworks/spark-json-document'
 import { coerceStrictJsonValue } from '@spark-appworks/spark-json-document'
+import { toErrorMessage } from '@spark-appworks/spark-utils'
 import { latestUserInput } from '../business/business-scope'
 import type { AiAgentChatRequest } from '../conversation/chat/chat-types'
 import type { AiAgentTransportMessage } from '../conversation/transport/transport-types'
@@ -44,7 +45,7 @@ export function parseToolArgs(raw: string | undefined): JsonParams {
   } catch (error) {
     throw new ToolArgsParseError(
       'TOOL_ARGS_INVALID_JSON',
-      `工具调用参数不是有效 JSON: ${errorMessage(error)}`,
+      `工具调用参数不是有效 JSON: ${toErrorMessage(error)}`,
       raw,
     )
   }
@@ -110,8 +111,4 @@ export function stringifyAiAgentPayload(data: unknown): string {
 
 function isJsonObject(value: JsonValue | undefined): value is JsonObject {
   return value !== null && value !== undefined && typeof value === 'object' && !Array.isArray(value)
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

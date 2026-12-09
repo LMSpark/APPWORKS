@@ -110,7 +110,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-07T08:51:00.579Z",
+  "generatedAt": "2026-12-09T03:41:25.715Z",
   "models": {
     "DeclarationKindReadCommand": {
       "name": "DeclarationKindReadCommand",

@@ -5,10 +5,10 @@
  */
 import type {DataSet,DataRow,DataView} from '@spark-appworks/spark-data'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
+import {isRecord} from '@spark-appworks/spark-utils'
+import {id} from '../workflow-definition-shared'
 
 type ObjectRow=Record<string,unknown>
-function object(value:unknown):value is ObjectRow{return value!==null&&typeof value==='object'&&!Array.isArray(value)}
-function id():string{return crypto.randomUUID().replaceAll('-','').toUpperCase()}
 function text(value:unknown):string{return typeof value==='string'?value:''}
 function parameterId(value:unknown):string{
  if(value!==undefined&&value!==null&&typeof value!=='string')throw Error('已有输入参数身份不是字符串，不能自动替换')
@@ -16,7 +16,7 @@ function parameterId(value:unknown):string{
 }
 function rows(value:unknown):ObjectRow[]{
  const parsed=value===null||value===undefined?[]:typeof value==='string'?(value.trim()?parseJsonDocument(value):[]):value
- if(!Array.isArray(parsed)||!parsed.every(object))throw Error('开始参数或输出必须是对象数组')
+ if(!Array.isArray(parsed)||!parsed.every(isRecord))throw Error('开始参数或输出必须是对象数组')
  return parsed
 }
 /** 标准JSON对象行适配；打开时不补默认值，确认时只修改当前行并保留未声明成员。 */

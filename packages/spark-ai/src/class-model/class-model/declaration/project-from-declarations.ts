@@ -13,6 +13,7 @@ import {
   sourceFileFromEmitPath,
   hasExportModifier,
   isClassModelEmitPath,
+  readDeclarationName,
 } from './dts-ast-utils'
 import { readSourceModifiedAtIso } from '../bundle/class-model-emit-fs'
 import { CLASS_MODEL_EMIT_SOURCE } from '../bundle/class-model-emit-path'
@@ -208,10 +209,6 @@ function projectTopLevelDeclaration(
     return projectEnumDeclaration(context, sourceFile, node)
   }
   return undefined
-}
-
-function readDeclarationName(node: ts.ClassDeclaration | ts.InterfaceDeclaration): string | undefined {
-  return node.name?.text
 }
 
 function isSyntheticDeclarationName(name: string): boolean {

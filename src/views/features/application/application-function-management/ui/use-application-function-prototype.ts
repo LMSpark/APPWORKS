@@ -8,6 +8,7 @@
 import {computed, onScopeDispose, ref, shallowRef, toRaw, watch, type Ref} from 'vue'
 import {buildDataViewKey, DataViewFilter, type DataRow, type DataView, type DataViewRefreshResult} from '@spark-appworks/spark-data'
 import {sanitizeRichTextHtml, type RichTextImageUploadState} from '@spark-appworks/spark-component'
+import {toErrorMessage} from '@spark-appworks/spark-utils'
 import type {BlueprintTreeContext} from './use-application-function-page'
 import {blueprintEditingFields, buildPrototypeVersionName, readBlueprintCurrentText} from './application-function-page-contract'
 
@@ -46,10 +47,6 @@ export type ApplicationFunctionPrototypeInput = Readonly<{
   error: Ref<string>
   notice: Ref<string>
 }>
-
-function describe(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause)
-}
 
 function rowId(row: DataRow | undefined): string {
   const value = row?.['rowid']
@@ -206,7 +203,7 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
     try {
       normalizeCurrentHtml(context)
     } catch (cause) {
-      input.error.value = `原型内容清洗失败：${describe(cause)}`
+      input.error.value = `原型内容清洗失败：${toErrorMessage(cause)}`
       return false
     }
     const saved = await input.saveOwner()
@@ -220,7 +217,7 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
     try {
       if (!context.owner.canRead('htmlDesc')) throw new Error('当前原型正文不可读')
       previewHtml.value = sanitizeRichTextHtml(readBlueprintCurrentText(context.owner, 'htmlDesc'))
-    } catch (cause) {input.error.value = describe(cause)}
+    } catch (cause) {input.error.value = toErrorMessage(cause)}
   }
 
   function openVersionPreview(): void {
@@ -286,7 +283,7 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
       return true
     } catch (cause) {
       if (request === versionRequest && isCurrentIntent(context, nodeId)) {
-        const message = `需求原型版本读取失败：${describe(cause)}`
+        const message = `需求原型版本读取失败：${toErrorMessage(cause)}`
         versionHistory.value = {status:'failed', message}
         input.error.value = message
       }
@@ -378,7 +375,7 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
         input.error.value = result.draftCleanup === 'discarded' ? '原版本提交未生效，已撤销原草稿' : '原版本提交未生效，草稿仍保留'
       } else input.error.value = result.verificationError?.message ?? '原版本提交仍待核验'
     } catch (cause) {
-      if (isCurrentTarget(context, nodeId)) input.error.value = `原版本提交核验失败：${describe(cause)}`
+      if (isCurrentTarget(context, nodeId)) input.error.value = `原版本提交核验失败：${toErrorMessage(cause)}`
     } finally { versionBusy.value = false }
   }
 
@@ -433,7 +430,7 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
       input.notice.value = input.error.value ? '历史版本新增已确认' : '历史版本保存成功'
     } catch (cause) {
       if (pendingCommand.value) versionDialogOpen.value = false
-      if (isCurrentTarget(context, nodeId)) input.error.value = pendingCommand.value ? '版本新增结果未知，请核验原提交' : `保存历史版本失败：${describe(cause)}`
+      if (isCurrentTarget(context, nodeId)) input.error.value = pendingCommand.value ? '版本新增结果未知，请核验原提交' : `保存历史版本失败：${toErrorMessage(cause)}`
     } finally {
       versionBusy.value = false
     }
@@ -461,7 +458,7 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
       if (!isCurrentTarget(context, nodeId)) throw new Error('接收原型版本的节点已变化')
       if (await input.saveOwner() && isCurrentTarget(context, nodeId)) input.notice.value = '设置当前版本成功'
     } catch (cause) {
-      if (isCurrentTarget(context, nodeId)) input.error.value = `设置当前版本失败：${describe(cause)}`
+      if (isCurrentTarget(context, nodeId)) input.error.value = `设置当前版本失败：${toErrorMessage(cause)}`
     } finally {
       versionBusy.value = false
     }
@@ -507,7 +504,7 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
       input.error.value = versionReadbackError(view, {id})
       input.notice.value = input.error.value ? '删除已确认' : '删除成功'
     } catch (cause) {
-      if (isCurrentTarget(context, nodeId)) input.error.value = pendingCommand.value ? '版本删除结果未知，请核验原提交' : `删除历史版本失败：${describe(cause)}`
+      if (isCurrentTarget(context, nodeId)) input.error.value = pendingCommand.value ? '版本删除结果未知，请核验原提交' : `删除历史版本失败：${toErrorMessage(cause)}`
     } finally {
       versionBusy.value = false
     }

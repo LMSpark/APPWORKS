@@ -189,7 +189,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-08T22:12:23.597Z",
+  "generatedAt": "2026-12-09T03:55:28.397Z",
   "models": {
     "StagedDesignColumn": {
       "name": "StagedDesignColumn",

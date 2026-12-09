@@ -6,6 +6,7 @@
  */
 
 import type { JsonParams } from '@spark-appworks/spark-json-document'
+import { isRecord } from '@spark-appworks/spark-utils'
 import { CLASS_MODEL_TOOL_NAMES } from '../../class-model'
 import { toAiAgentRuntimeScope } from '../business/business-scope'
 import type {
@@ -418,8 +419,4 @@ function completeDirectiveFromToolResult(
     reason: 'agent_complete',
     ...(summary.length === 0 ? {} : { finalAssistantMessage: summary }),
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }

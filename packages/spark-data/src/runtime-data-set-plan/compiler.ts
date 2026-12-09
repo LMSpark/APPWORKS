@@ -11,8 +11,7 @@ import type {
 } from '../types'
 import type { DataViewFilterOperator, DataViewFilterTree } from '../query/filter/data-view-filter-contract'
 import type { RuntimeDataSetPlanFile, RuntimeDataSetPlanView } from './types'
-
-type RuntimePlanWireFilter = Record<string, unknown>
+import { object } from './plan-wire-shared'
 
 /** 正式模型资源身份；只覆盖 owner，不改变 Plan 的模型/字段合同。 */
 export type RuntimeDataSetPlanModelResource = Readonly<{
@@ -39,11 +38,6 @@ export type CompiledRuntimeDataSetPlan = Readonly<{
   /** 由 GetDependValue 生成的查询级联。 */
   viewCascades: readonly DataViewCascade[]
 }>
-
-function record(value: unknown, path: string): RuntimePlanWireFilter {
-  if (!isRecord(value)) throw new Error(`RUNTIME_DATA_SET_PLAN.${path}: 必须是对象`)
-  return value
-}
 
 const operators: Readonly<Record<string, DataViewFilterOperator>> = Object.freeze({
   equal: 'eq', notequal: 'ne', greaterthan: 'gt', greaterthanorequal: 'gte',
@@ -90,7 +84,7 @@ type ConvertFilterNodeInput = Readonly<{
 function convertFilterNode(options: ConvertFilterNodeInput): ConvertedFilter {
   const {input, view, path, allowOr = true} = options
   if (input === undefined || input === null || input === false) return {dependent: false, dependencies: []}
-  const node = record(input, path)
+  const node = object(input, path)
   const logic = String(node['logic'] ?? node['Type'] ?? '').toLowerCase()
   if (logic === 'and' || logic === 'or') {
     if (logic === 'or' && !allowOr) throw new Error(`RUNTIME_DATA_SET_PLAN.${path}: OR 分支不能包含 GetDependValue`)

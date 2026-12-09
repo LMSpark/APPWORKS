@@ -8,7 +8,8 @@ import { resolve } from 'node:path'
 
 import type ts from 'typescript'
 
-import type { AttributeMeta, DtsTypeDeclarationModel, ConstructorMeta, MethodMeta } from '../types'
+import type { DtsTypeDeclarationModel } from '../types'
+import { declarationAttributes, declarationConstructor, declarationMethods } from '../../declaration-model-shared'
 import type { DtsFileProjectionDocument } from '../bundle/dts-bundle-types'
 import {
   assertDraft2020Schema,
@@ -42,7 +43,7 @@ function schemaTitleMeta(model: DtsTypeDeclarationModel): Readonly<{ title: stri
 
 function buildClassModelDraft(model: DtsTypeDeclarationModel): StandardJsonSchemaObject {
   if (model.declarationKind === 'enum') {
-    const enumValues = jsonSchemaAttributes(model)
+    const enumValues = declarationAttributes(model)
       .map(attribute => extractConstOrSingleEnumValue(standardizeJsonSchema(attribute.schema ?? true)))
       .filter((value): value is string | number | boolean | null => value !== undefined)
 
@@ -55,7 +56,7 @@ function buildClassModelDraft(model: DtsTypeDeclarationModel): StandardJsonSchem
   const properties: Record<string, StandardJsonSchema> = {}
   const required: string[] = []
 
-  for (const attribute of jsonSchemaAttributes(model)) {
+  for (const attribute of declarationAttributes(model)) {
     if (!attribute.readable) continue
     properties[attribute.name] = standardizeJsonSchema(attribute.schema ?? true)
     if (isWritableRequiredAttribute(attribute.readable, attribute.writable)) {
@@ -103,12 +104,12 @@ function attachExecutableSchemaDefs(
 
 function executableSchemaDefsForModel(model: DtsTypeDeclarationModel): Record<string, StandardJsonSchema> {
   const defs: Record<string, StandardJsonSchema> = {}
-  const constructorParamsSchema = jsonSchemaConstructor(model)?.paramsSchema
+  const constructorParamsSchema = declarationConstructor(model)?.paramsSchema
   if (constructorParamsSchema !== undefined) {
     defs[CLASS_MODEL_CONSTRUCTOR_PARAMS_DEF_KEY] = standardizeJsonSchema(constructorParamsSchema)
   }
 
-  for (const method of jsonSchemaMethods(model)) {
+  for (const method of declarationMethods(model)) {
     if (method.paramsSchema !== undefined) {
       defs[classModelMethodParamsDefKey(method.name)] = standardizeJsonSchema(method.paramsSchema)
     }
@@ -140,24 +141,6 @@ function shouldAttachModelJsonSchema(model: DtsTypeDeclarationModel): boolean {
   return !(model.declarationKind === 'typeAlias'
     && model.typeAlias.members.attributes.length === 0
     && model.typeAlias.members.methods.length === 0)
-}
-
-function jsonSchemaAttributes(model: DtsTypeDeclarationModel): readonly AttributeMeta[] {
-  if (model.declarationKind === 'class') return model.classDecl.members.attributes
-  if (model.declarationKind === 'interface') return model.interfaceDecl.members.attributes
-  if (model.declarationKind === 'typeAlias') return model.typeAlias.members.attributes
-  return model.enumDecl.members
-}
-
-function jsonSchemaMethods(model: DtsTypeDeclarationModel): readonly MethodMeta[] {
-  if (model.declarationKind === 'class') return model.classDecl.members.methods
-  if (model.declarationKind === 'interface') return model.interfaceDecl.members.methods
-  if (model.declarationKind === 'typeAlias') return model.typeAlias.members.methods
-  return []
-}
-
-function jsonSchemaConstructor(model: DtsTypeDeclarationModel): ConstructorMeta | undefined {
-  return model.declarationKind === 'class' ? model.classDecl.constructorMeta : undefined
 }
 
 function classModelToJsonSchemaWithLocalRelations(

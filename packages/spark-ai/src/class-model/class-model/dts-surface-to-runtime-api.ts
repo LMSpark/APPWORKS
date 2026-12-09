@@ -12,10 +12,17 @@ import type {
   AiRuntimeApiMetadataJson,
 } from '../metadata'
 import { resolveMethodReturnType } from './declaration/dts-type-meta-ops'
-import { parseModelJsonSchemaRef } from './schema/model-json-schema-ref'
+import { parseModelJsonSchemaRef, decodeJsonPointerToken } from './schema/model-json-schema-ref'
 import { ClassModelRuntimeSchema } from './schema/class-model-runtime-schema'
 import type { DtsClassModelSurfaceDocument } from './dts-surface-types'
-import type { AttributeMeta, DtsTypeDeclarationModel, ConstructorMeta, DtsTypeMeta, MethodMeta } from './types'
+import type { ConstructorMeta, DtsTypeMeta, MethodMeta } from './types'
+import {
+  containsTypeReference,
+  declarationAttributes,
+  declarationConstructor,
+  declarationMethods,
+  summarizeJsDoc,
+} from '../declaration-model-shared'
 
 type MutableAiApiObjectMetadata = {
   className: string
@@ -59,7 +66,7 @@ function createApiObjectMetadataFromSurface(
       throw new Error(`DTS DtsTypeDeclarationModel surface missing class "${className}".`)
     }
 
-    const constructorMeta = runtimeConstructor(model)
+    const constructorMeta = declarationConstructor(model)
     const api: MutableAiApiObjectMetadata = {
       className: model.name,
       kind: model.name,
@@ -82,7 +89,7 @@ function createApiObjectMetadataFromSurface(
     }
     cache.set(className, api)
 
-    api.attributes = runtimeAttributes(model).map(attribute => ({
+    api.attributes = declarationAttributes(model).map(attribute => ({
       name: attribute.name,
       description: summarizeJsDoc(attribute.jsdoc),
       ...(attribute.jsdoc.trim().length === 0 ? {} : { jsdoc: attribute.jsdoc }),
@@ -93,7 +100,7 @@ function createApiObjectMetadataFromSurface(
       ...apiRefProperty(surface, attribute.schema ?? true, toApi),
     }))
 
-    api.actions = runtimeMethods(model)
+    api.actions = declarationMethods(model)
       .filter(method => !method.name.startsWith('static '))
       .map((method) => {
         const paramsSchema = schemas.bind(requiredMethodParamsSchema(model.name, method))
@@ -165,12 +172,12 @@ function isRuntimeApiModel(
   const model = surface.models[className]
   if (model === undefined) return false
   visited.add(className)
-  if (model.declarationKind === 'class' || runtimeMethods(model).some(method => !method.name.startsWith('static '))) return true
+  if (model.declarationKind === 'class' || declarationMethods(model).some(method => !method.name.startsWith('static '))) return true
   const relations = model.declarationKind === 'interface' ? model.interfaceDecl.declarationRelations
     : model.declarationKind === 'typeAlias' ? model.typeAlias.declarationRelations : []
   return (relations ?? []).some(relation => relation.targetName !== undefined
       && isRuntimeApiModel(surface, relation.targetName, visited))
-    || runtimeAttributes(model).some(attribute => schemaRequiresApi(surface, attribute.schema, visited))
+    || declarationAttributes(model).some(attribute => schemaRequiresApi(surface, attribute.schema, visited))
     || schemaRequiresApi(surface, model.jsonSchema, visited)
 }
 
@@ -217,24 +224,6 @@ function resolveMethodReturnClassName(
 ): string | undefined {
   return resolveClassNameFromDtsType(surface, resolveMethodReturnType(method))
     ?? resolveSchemaClassName(surface, method.returnSchema)
-}
-
-function runtimeConstructor(model: DtsTypeDeclarationModel): ConstructorMeta | undefined {
-  return model.declarationKind === 'class' ? model.classDecl.constructorMeta : undefined
-}
-
-function runtimeAttributes(model: DtsTypeDeclarationModel): readonly AttributeMeta[] {
-  if (model.declarationKind === 'class') return model.classDecl.members.attributes
-  if (model.declarationKind === 'interface') return model.interfaceDecl.members.attributes
-  if (model.declarationKind === 'typeAlias') return model.typeAlias.members.attributes
-  return model.enumDecl.members
-}
-
-function runtimeMethods(model: DtsTypeDeclarationModel): readonly MethodMeta[] {
-  if (model.declarationKind === 'class') return model.classDecl.members.methods
-  if (model.declarationKind === 'interface') return model.interfaceDecl.members.methods
-  if (model.declarationKind === 'typeAlias') return model.typeAlias.members.methods
-  return []
 }
 
 function resolveClassNameFromDtsType(
@@ -304,23 +293,4 @@ function resolveClassNameFromTypeText(
   if (typeof typeText !== 'string' || typeText.length === 0) return undefined
   const classNames = Object.keys(surface.models).sort((left, right) => right.length - left.length)
   return classNames.find(className => containsTypeReference(typeText, className))
-}
-
-function containsTypeReference(typeText: string, className: string): boolean {
-  const escaped = className.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`\\b${escaped}\\b`, 'u').test(typeText)
-}
-
-function decodeJsonPointerToken(value: string): string {
-  return value.replaceAll('~1', '/').replaceAll('~0', '~')
-}
-
-function summarizeJsDoc(jsdoc: string): string {
-  const lines = jsdoc
-    .replace(/^\/\*\*/u, '')
-    .replace(/\*\/$/u, '')
-    .split(/\r?\n/u)
-    .map(line => line.replace(/^\s*\*\s?/u, '').trim())
-    .filter(line => line.length > 0 && !line.startsWith('@'))
-  return lines[0] ?? ''
 }

@@ -5,6 +5,7 @@
  * AI用途：运行负责人交已核条件记录后，确定执行、待核、冲突或必办项阻断。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
+import {identity} from '../identity-shared'
 
 /** 运行条件的固定使用对象；artifactHash属于本次稿，不借用历史检查。 */
 export type OperationChoiceContext=Readonly<{runId:string;targetId:string;artifactHash:string}>
@@ -36,7 +37,6 @@ function list(value:unknown):value is readonly unknown[]{
  }
  return true
 }
-function identity(value:unknown):value is string{return typeof value==='string'&&value.length>0&&value.trim()===value}
 const contextKeys=['runId','targetId','artifactHash'] as const
 function context(value:Record<string,unknown>):boolean{return contextKeys.every(key=>identity(value[key]))}
 function evaluation(value:unknown):boolean {

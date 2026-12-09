@@ -5,6 +5,7 @@
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import { DataViewFilterCodec, RequestState, type DataSet, type DataResourceRelation, type DataViewFilter, type DataViewFilterTree } from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
+import { text } from '@/platform-adapters/wire-text-shared'
 
 type Model = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
 /** 正式关系查询返回的一条定义；保留源身份、端点、完整过滤表达式和删除配置，不代表已转换为本仓关系。 */
@@ -19,8 +20,6 @@ type ReferenceBindingsInput<T extends Pick<Model, 'id' | 'name'>> = Readonly<{
   endpoint: Pick<DataResourceRelation, 'parentTable' | 'childTable'>
   bindings: ReadonlyMap<string, T>
 }>
-
-function text(value: unknown): string { return value === undefined || value === null ? '' : String(value).trim() }
 
 function fieldReference(value: unknown): Readonly<{ qualifier: string; field: string }> | null {
   const reference = text(value)

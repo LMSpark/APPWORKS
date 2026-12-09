@@ -7,6 +7,7 @@
 // 这里不再为 JS 基础类型保留导出别名，选项值直接使用原生联合类型。
 
 import { isRecord } from '@spark-appworks/spark-utils'
+import { isPrimitiveOptionValue } from '../../option-value-shared.js'
 
 /** Field Option 的语义模型。 */
 export type FieldOption = {
@@ -30,10 +31,6 @@ childrenField: string
     /** disabled Field 字段。 */
 disabledField: string}
 
-function isFieldOptionValue(value: unknown): value is string | number | boolean {
-  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
-}
-
 export function normalizeOption(
   raw: unknown,
   fields: NormalizeOptionFields,
@@ -47,7 +44,7 @@ export function normalizeOption(
 
   const label = raw[labelField] ?? raw['label'] ?? raw['text'] ?? raw['name'] ?? raw[valueField] ?? raw['value']
   const value = raw[valueField] ?? raw['value'] ?? raw['id'] ?? raw['code'] ?? label
-  if (label === undefined || !isFieldOptionValue(value)) return null
+  if (label === undefined || !isPrimitiveOptionValue(value)) return null
 
   const rawChildren = raw[childrenField] ?? raw['children'] ?? raw['items'] ?? raw['nodes']
   const children = Array.isArray(rawChildren)
@@ -72,14 +69,14 @@ export function normalizeOption(
 }
 
 export function normalizeMultiValue(value: unknown, separator = ','): Array<string | number | boolean> {
-  if (Array.isArray(value)) return value.filter(isFieldOptionValue)
+  if (Array.isArray(value)) return value.filter(isPrimitiveOptionValue)
   if (typeof value === 'string') {
     if (!value.trim()) return []
     if (separator === '') return [value]
     return value.split(separator).map(item => item.trim())
   }
   if (value === null || value === undefined || value === '') return []
-  return isFieldOptionValue(value) ? [value] : []
+  return isPrimitiveOptionValue(value) ? [value] : []
 }
 
 export function flattenOptions(source: FieldOption[]): FieldOption[] {

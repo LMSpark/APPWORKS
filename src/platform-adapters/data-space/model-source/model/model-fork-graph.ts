@@ -5,7 +5,7 @@
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
-import {LowcodeDataSpaceModelForkDefinition,isModelForkBusinessMember} from './model-fork-definition'
+import {LowcodeDataSpaceModelForkDefinition,copy} from './model-fork-definition'
 import {LowcodeDataSpaceModelNameProjection} from '../rename/model-name-projection'
 import {LowcodeDataSpaceFilterMigration} from '../migration/filter-migration'
 
@@ -15,7 +15,6 @@ type Binding=Readonly<{from:string;to:string;name:string}>
 type Input=ScopeInput&Readonly<{fields:readonly Row[];bindings:readonly Binding[]}>
 type Projection=Readonly<{from:string;value:Row}>
 function identity(row:Row,key:string):string{const value=row[key];if(typeof value!=='string'||!value.trim())throw Error(`隔离定义身份缺失：${key}`);return value}
-function business(row:Row):Record<string,unknown>{return structuredClone(Object.fromEntries(Object.entries(row).filter(([key])=>isModelForkBusinessMember(key))))}
 
 /** 原图与副本图完全分离；节点条件不属于模型关系图。 */
 export class LowcodeDataSpaceModelForkGraph{
@@ -71,7 +70,7 @@ export class LowcodeDataSpaceModelForkGraph{
     fields.push({from:identity(row,'rowid'),value:field})
    })
   }
-  for(const row of input.relations.filter(relation=>scope.relationIds.includes(String(relation['rowid'])))){const parent=identity(row,'parentModId'),child=identity(row,'childModId'),value=business(row)
+  for(const row of input.relations.filter(relation=>scope.relationIds.includes(String(relation['rowid'])))){const parent=identity(row,'parentModId'),child=identity(row,'childModId'),value=copy(row)
    const parentBinding=byId.get(parent),childBinding=byId.get(child);if(!parentBinding||!childBinding)throw Error('隔离关系映射缺失')
    value['dataSetId']=input.dataSpaceId;value['parentModId']=parentBinding.to;value['childModId']=childBinding.to
    // parentTable/childTable为关系自身的限定名；注册名迁移不得改变物理及关系限定名。

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:platform-adapters/resources/structured-config/workflow-definition/workflow-definition-shared",
+    "sourcePath": "src/platform-adapters/resources/structured-config/workflow-definition/workflow-definition-shared.ts",
+    "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/workflow-definition-shared.ts",
+    "packageName": "app",
+    "modulePath": "platform-adapters/resources/structured-config/workflow-definition/workflow-definition-shared",
+    "jsdoc": "@module app:lowcode/resources/structured-config/workflow-definition/workflow-definition-shared\n职责：工作流定义开始参数与查询输出等本地新增行共用的标识生成原语。\n边界：只生成本地新行的候选 32 位大写十六进制标识，不保证服务端唯一性，也不替代正式回执中的行键。\nAI用途：排查开始参数或输出行的本地标识格式时，用本模块确认唯一生成规则。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-09T04:03:15.800Z",
+  "models": {}
+}

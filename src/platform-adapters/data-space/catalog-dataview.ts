@@ -4,6 +4,7 @@
  */
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
+import {isRecord} from '@spark-appworks/spark-utils'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
 import {lowcodeApi, lowcodeCatalogDataSpace, lowcodeHttp} from '../lowcode-http'
 import {readRepositoryScenarioText} from '../resources/repository/scenarios/resource'
@@ -75,10 +76,6 @@ export async function loadCatalogDataSet(modelName: string, scenarioName: 'dataS
     assertCurrent()
     throw error
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 export function getFormalModelView(dataSet: DataSet, modelName: string, viewId: string): DataView {

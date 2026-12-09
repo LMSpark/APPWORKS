@@ -3,10 +3,7 @@
  * 职责：_Base_TblList / _Base_ViewList 目录行删除（模型 remove + saveChanges）。
  */
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
-
-function row(view: DataView, id: string) {
-  return view.rows.find(item => view.getPkKey(item) === id)
-}
+import {row} from '../database-shared'
 
 export function databaseCatalogCanDeleteRow(view: DataView, id: string): boolean {
   if (!id || view.mutating || view.hasUnconfirmedSave) return false

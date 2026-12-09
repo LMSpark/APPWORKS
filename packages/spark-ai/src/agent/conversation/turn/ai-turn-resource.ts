@@ -5,7 +5,8 @@
  * AI用途：需要将已配置 Agent 的轮次请求、状态查询和取消命令绑定到当前 DataSet 时使用。提供四个轮次 DataView；候选解析、预览和确认由 AiDataEntrySession 领域与组件消费，不属于轮次 owner。
  */
 import {bindDataSetCommandSubmit, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView, type DataColumn, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
-import {AjaxResultError, isRecord, requestAjaxResult, type HttpClientBase} from '@spark-appworks/spark-utils'
+import {isRecord, requestAjaxResult, type HttpClientBase} from '@spark-appworks/spark-utils'
+import {isExplicitFailure} from '../../data-resource-shared.js'
 
 const TURN_RESOURCES = {
   AiTurnAgents: {resourceType: 'service-query', resourceId: 'ai-turn:AiTurnAgents'},
@@ -109,10 +110,6 @@ function dataColumn(name: string, type: DataColumn['type'], primary = false): Da
 }
 
 function encodePathSegment(value: string): string { return encodeURIComponent(value) }
-
-function isExplicitFailure(error: unknown): boolean {
-  return error instanceof AjaxResultError && error.code > 0 && (error.code < 500 || error.code > 599)
-}
 
 function toUnknown(error: unknown, message: string): AiTurnResultUnknownError {
   return error instanceof AiTurnResultUnknownError ? error : new AiTurnResultUnknownError(message, {cause: error})

@@ -61,7 +61,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-08T22:56:32.571Z",
+  "generatedAt": "2026-12-09T03:57:19.254Z",
   "models": {
     "FileChangeEvent": {
       "name": "FileChangeEvent",

@@ -7,6 +7,7 @@
  */
 import {computed, ref, watch, type Ref} from 'vue'
 import {buildDataViewKey} from '@spark-appworks/spark-data'
+import {toErrorMessage} from '@spark-appworks/spark-utils'
 import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config/dictionary/resource'
 import type {BlueprintTreeContext} from '../use-application-function-page'
 import {readBlueprintCurrentText} from '../application-function-page-contract'
@@ -24,10 +25,6 @@ export type BlueprintNavigationInput = Readonly<{
   /** 读取导航相关的正式字典视图。 */
   loadDictionaries: () => Promise<void>
 }>
-
-function describe(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause)
-}
 
 const dictionaryKey = (viewId: string): string => buildDataViewKey('_Base_DictData', viewId, LowcodeDictionary.editorScenarioId)
 
@@ -53,7 +50,7 @@ export function useBlueprintNavigation(input: BlueprintNavigationInput) {
     try {
       await input.loadDictionaries()
     } catch (cause) {
-      if (request === dictionaryRequest) dictionaryError.value = `导航字典读取失败：${describe(cause)}`
+      if (request === dictionaryRequest) dictionaryError.value = `导航字典读取失败：${toErrorMessage(cause)}`
     }
   }, {immediate: true})
 

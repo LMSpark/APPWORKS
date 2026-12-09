@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
 import ts from 'typescript'
+import { isRecord } from '@spark-appworks/spark-utils'
 
 import {
   DTS_CLASS_MODEL_BUNDLE_PROTOCOL,
@@ -21,7 +22,8 @@ import {
   type DtsClassModelBundleComponentIndex,
   type DtsFileProjectionDocument,
 } from './dts-bundle-types'
-import type { AttributeMeta, DtsTypeDeclarationModel, MethodMeta, SourceProvenanceMeta, ComponentProfileMeta } from '../types'
+import type { DtsTypeDeclarationModel, SourceProvenanceMeta, ComponentProfileMeta } from '../types'
+import { declarationAttributes, declarationMethods } from '../../declaration-model-shared'
 import {
   compactDtsFileProjectionForBundle,
   componentProfileFromModel,
@@ -477,17 +479,13 @@ function readExistingShardSchemaClassNames(outputDir: string, sourcePath: string
   const shardPath = resolve(outputDir, dtsSourcePathToBundleRelativeJson(sourcePath))
   try {
     const shard: unknown = JSON.parse(readFileSync(shardPath, 'utf8'))
-    if (!isUnknownRecord(shard)) return new Set()
+    if (!isRecord(shard)) return new Set()
     const defs = shard['$defs']
     if (defs === null || typeof defs !== 'object' || Array.isArray(defs)) return new Set()
     return new Set(Object.keys(defs))
   } catch {
     return new Set()
   }
-}
-
-function isUnknownRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function collectSemanticGaps(projection: DtsFileProjectionDocument): readonly DtsClassModelSemanticGap[] {
@@ -512,7 +510,7 @@ function collectSemanticGaps(projection: DtsFileProjectionDocument): readonly Dt
         memberName: 'constructor',
       }))
     }
-    for (const attribute of semanticGapAttributes(model)) {
+    for (const attribute of declarationAttributes(model)) {
       if (isMissingJsDoc(attribute.jsdoc)) {
         gaps.push(createSemanticGap({
           kind: 'attribute',
@@ -522,7 +520,7 @@ function collectSemanticGaps(projection: DtsFileProjectionDocument): readonly Dt
         }))
       }
     }
-    for (const method of semanticGapMethods(model)) {
+    for (const method of declarationMethods(model)) {
       if (isMissingJsDoc(method.jsdoc)) {
         gaps.push(createSemanticGap({
           kind: 'method',
@@ -534,20 +532,6 @@ function collectSemanticGaps(projection: DtsFileProjectionDocument): readonly Dt
     }
   }
   return gaps
-}
-
-function semanticGapAttributes(model: DtsTypeDeclarationModel): readonly AttributeMeta[] {
-  if (model.declarationKind === 'class') return model.classDecl.members.attributes
-  if (model.declarationKind === 'interface') return model.interfaceDecl.members.attributes
-  if (model.declarationKind === 'typeAlias') return model.typeAlias.members.attributes
-  return model.enumDecl.members
-}
-
-function semanticGapMethods(model: DtsTypeDeclarationModel): readonly MethodMeta[] {
-  if (model.declarationKind === 'class') return model.classDecl.members.methods
-  if (model.declarationKind === 'interface') return model.interfaceDecl.members.methods
-  if (model.declarationKind === 'typeAlias') return model.typeAlias.members.methods
-  return []
 }
 
 function createModuleSemanticGap(module: DtsFileModuleSemanticMeta): DtsClassModelSemanticGap {

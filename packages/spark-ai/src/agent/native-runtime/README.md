@@ -6,6 +6,7 @@ DTS ClassModel / Runtime API metadata → 可执行脚本 API 的运行时层。
 
 - `native-script-context.ts`：`createAiApiScriptContext`、`executeAiApiAction`；Proxy 链式 API、参数归一化、schema 校验、反射调用。
 - `native-script-runner.ts`：`createAiNativeScriptContext`、`executeAiNativeScript`；metadata 解析 + 沙箱入口。
+- `native-runtime-shared.ts`：`createNativePathContext`；native / DTS native 两条运行入口共用的根路径上下文构造。
 
 ## 消费方
 

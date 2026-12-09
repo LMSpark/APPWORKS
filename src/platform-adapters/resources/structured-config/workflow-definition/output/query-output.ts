@@ -5,13 +5,13 @@
  */
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
+import {text} from '@/platform-adapters/resources/wire-value-shared'
+import {id} from '../workflow-definition-shared'
 
 type Row=Record<string,unknown>
 /** 调用方完成正式引用检查与独立回读后提供的身份迁移；候选身份不能进入持久输出。 */
 type Transition=Readonly<{fromModelId:string;fields:ReadonlyArray<Readonly<Row>>;removedIds:readonly string[];fieldIds:ReadonlyArray<Readonly<{from:string;to:string}>>}>
 type Input=Readonly<{workflowId:string;modelId:string;fields:ReadonlyArray<Readonly<Row>>;original?:unknown;transition?:Transition}>
-function text(value:unknown):string{return typeof value==='string'?value.trim():''}
-function id():string{return crypto.randomUUID().replaceAll('-','').toUpperCase()}
 function mapping(value:unknown):Row[]{
  const parsed=value===undefined||value===null||value===''?[]:typeof value==='string'?parseJsonDocument(value):value
  if(!Array.isArray(parsed)||!parsed.every(isRecord))throw Error('查询输出必须是对象数组')

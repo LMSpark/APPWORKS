@@ -4,7 +4,8 @@
  * 边界：仅供本目录的 directory、server/resource、catalog/table-view 调用；页面与 view-ops 只消费 DataView.refresh/saveChanges。
  */
 import * as SparkData from '@spark-appworks/spark-data'
-import type {HttpClientBase} from '@spark-appworks/spark-utils'
+import {isRecord, type HttpClientBase} from '@spark-appworks/spark-utils'
+import {scalar} from './database-shared'
 
 type DataColumn = SparkData.DataColumn
 type DataRow = SparkData.DataRow
@@ -16,12 +17,6 @@ type DatabaseCommandAttachInput = Readonly<{
   http: HttpClientBase
   assertScope: DataSetCommandScopeGuard
 }>
-
-function scalar(value: unknown): string {
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value).trim()
-  return ''
-}
 
 const catalogInputColumns = [
   {name: 'commandId', primary: true}, {name: 'serverId'}, {name: 'dbId'}, {name: 'addDefaultFields'}, {name: 'batchId'},
@@ -166,10 +161,6 @@ export function attachCatalogCommandViews(input: AttachCatalogCommandViewsInput)
     binding.bind()
     catalogResultBindings.set(view, {input: identity, binding})
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** 当前服务实现的逐项成功回执：精确名称键和值，不接受参考文档中的其它猜测形态。 */

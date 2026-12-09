@@ -7,6 +7,7 @@
  */
 import {computed, ref, shallowRef, watch, type Ref} from 'vue'
 import {buildDataViewKey, type DataView} from '@spark-appworks/spark-data'
+import {toErrorMessage} from '@spark-appworks/spark-utils'
 import type {BlueprintTreeContext} from '../use-application-function-page'
 import {readBlueprintCurrentText} from '../application-function-page-contract'
 import {BlueprintNodeSave} from './blueprint-node-save'
@@ -23,10 +24,6 @@ export type BlueprintDesktopInput = Readonly<{
   active: () => boolean
   notice: Ref<string>
 }>
-
-function describe(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause)
-}
 
 /** 桌面显示状态与动作。 */
 export function useBlueprintDesktop(input: BlueprintDesktopInput) {
@@ -102,7 +99,7 @@ export function useBlueprintDesktop(input: BlueprintDesktopInput) {
       if (target.loadingError) throw target.loadingError
       view.value = target
     } catch (cause) {
-      if (current === generation) unavailable.value = `桌面显示不可用：${describe(cause)}`
+      if (current === generation) unavailable.value = `桌面显示不可用：${toErrorMessage(cause)}`
     } finally {
       if (current === generation) loading.value = false
       revision.value++
@@ -143,7 +140,7 @@ export function useBlueprintDesktop(input: BlueprintDesktopInput) {
       if (!target.setCurrentRowById(nodeId.value)) throw new Error('桌面新增行未进入当前视图')
       dialogOpen.value = true
     } catch (cause) {
-      unavailable.value = describe(cause)
+      unavailable.value = toErrorMessage(cause)
     } finally {
       revision.value++
     }
@@ -158,7 +155,7 @@ export function useBlueprintDesktop(input: BlueprintDesktopInput) {
     try {
       await action(target, () => assertScope(target, key, epoch))
     } catch (cause) {
-      if (isCurrent(target, key, epoch)) dialogError.value = describe(cause)
+      if (isCurrent(target, key, epoch)) dialogError.value = toErrorMessage(cause)
     } finally {
       busy.value = false
       revision.value++

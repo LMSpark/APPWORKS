@@ -1,5 +1,6 @@
 import {ref, shallowRef} from 'vue'
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
+import {toErrorMessage} from '@spark-appworks/spark-utils'
 
 const RECOVERY_TABLE = 'Base_TableData_Recovery'
 const SCOPE_FIELDS = ['table_id', 'db_id', 'sys_id'] as const
@@ -32,10 +33,6 @@ function text(row: DataRow | null | undefined, field: string): string {
 
 function visibleKey(view: DataView, row: DataRow, field: string): string {
   return view.fieldAccess(row, field).read === 'visible' ? text(row, field) : ''
-}
-
-function failure(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause)
 }
 
 /** 数据恢复提交会话：记录变更仍只由绑定的恢复记录DataView暂存、提交和核验。 */
@@ -128,7 +125,7 @@ export class DataRecoverySession {
         id, scope, discard: () => this.input.target.discardPendingChanges([id]), done: '恢复登记已确认',
       })
     } catch (cause) {
-      this.messageState.value = `恢复失败：${failure(cause)}`
+      this.messageState.value = `恢复失败：${toErrorMessage(cause)}`
     } finally {
       this.busyState.value = false
     }
@@ -158,7 +155,7 @@ export class DataRecoverySession {
         id, scope: selection.scope, discard: () => target.discardPendingChanges([id]), done: '撤销恢复登记已确认',
       })
     } catch (cause) {
-      this.messageState.value = `撤销恢复失败：${failure(cause)}`
+      this.messageState.value = `撤销恢复失败：${toErrorMessage(cause)}`
     } finally {
       this.busyState.value = false
     }
@@ -192,7 +189,7 @@ export class DataRecoverySession {
         this.messageState.value = result.verificationError?.message ?? '原保存结果尚未核定'
       }
     } catch (cause) {
-      this.messageState.value = failure(cause)
+      this.messageState.value = toErrorMessage(cause)
     } finally {
       this.busyState.value = false
     }
@@ -283,7 +280,7 @@ export class DataRecoverySession {
         if (result.refreshStatus === 'read') return undefined
         return `${label}（${result.message ?? '列表未完成读取'}）`
       } catch (cause) {
-        return `${label}（${failure(cause)}）`
+        return `${label}（${toErrorMessage(cause)}）`
       }
     }))
     if (!this.isCurrentScope(operation.scope)) {

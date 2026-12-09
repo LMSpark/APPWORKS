@@ -12,7 +12,8 @@ type Input=Readonly<{dataSpaceId:string;modelId:string;name:string;models:readon
 const maintained=new Set(['rowid','datasetid','datamodelid','createuser','createtime','updateuser','updatetime','wfid','flowstate','reportid','_pk'])
 /** 正式定义复制边界，不包含原身份、查询凭据及自动维护成员。 */
 export function isModelForkBusinessMember(key:string):boolean{const normalized=key.toLowerCase();return !maintained.has(normalized)&&!normalized.startsWith('lingma_sys_')}
-function copy(row:Row):Record<string,unknown>{return structuredClone(Object.fromEntries(Object.entries(row).filter(([key])=>isModelForkBusinessMember(key))))}
+/** 复制行的业务成员（排除身份、查询凭据及自动维护成员），返回深拷贝。 */
+export function copy(row:Row):Record<string,unknown>{return structuredClone(Object.fromEntries(Object.entries(row).filter(([key])=>isModelForkBusinessMember(key))))}
 /** 返回不可编辑的创建值与原字段顺序，真正新身份仍由原DataView.addRow生成。 */
 export class LowcodeDataSpaceModelForkDefinition{
  static prepare(input:Input):{model:Readonly<Record<string,unknown>>;fields:ReadonlyArray<Readonly<Record<string,unknown>>>;sourceFieldIds:readonly string[]}{

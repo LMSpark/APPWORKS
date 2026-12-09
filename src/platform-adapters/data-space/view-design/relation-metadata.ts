@@ -12,6 +12,7 @@ import {LowcodeModelRelationAdapter} from '../lowcode-model-relation-adapter'
 import type {ScenarioViewFile} from '@spark-appworks/spark-project-model'
 import type {ScenarioDefinitionResource} from '@spark-appworks/spark-project-model'
 import type {DesignSessionCommandGate} from '../model-source/data-space-definition-save'
+import {viewName} from './view-design-helpers'
 
 /** 接入原生关系定义视图；导入来源不限制原生关系结构编辑。 */
 export class LowcodeDataSpaceRelationMetadata {
@@ -63,13 +64,6 @@ export class LowcodeDataSpaceRelationMetadata {
 }
 
 type FormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
-
-function viewName(value: unknown, label: string): string {
-  if (typeof value !== 'string') throw new Error(`${label} 无效`)
-  const name = value.trim()
-  if (!name || name.includes('@') || name.startsWith('#')) throw new Error(`${label} 身份非法`)
-  return name
-}
 
 export function designRelationDefinitionSnapshot(gate: DesignSessionCommandGate) {
     return JSON.stringify([gate.generation, gate.file?.getText(),

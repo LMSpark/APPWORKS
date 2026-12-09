@@ -12,7 +12,7 @@ import type { NavigationContext } from './nav-types'
 import { NAV_KEY } from './nav-types'
 import { getDynamicRouter, refreshRoutes } from './nav-access'
 import { CROSS_PROJECT_REF_HOST_ROUTE_NAME } from '../router/cross-project-ref-route'
-import { resolveNavNodeRuntimeTarget } from './runtime-target'
+import { normalizeNavRuntimePath, resolveNavNodeRuntimeTarget } from './runtime-target'
 import type { NavigationActionRegistry } from './action-registry'
 import type { ContextItem } from '@spark-appworks/spark-utils'
 import type {
@@ -145,16 +145,8 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
     return path
   }
 
-  function normalizePath(path: string): string {
-    const trimmed = path.trim()
-    if (trimmed === '') return '/'
-    const withLeadingSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
-    if (withLeadingSlash.length === 1) return withLeadingSlash
-    return withLeadingSlash.replace(/\/+$/, '')
-  }
-
   function normalizeComparablePath(path: string): string {
-    return normalizePath(stripWorkspacePrefix(path))
+    return normalizeNavRuntimePath(stripWorkspacePrefix(path))
   }
 
   function resolveNodeRoutePath(node: RuntimeNavigationItem): string | null {
@@ -164,23 +156,23 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
 
   /** 为裸路径添加当前应用前缀（/xxx → /apps/{projectId}/xxx） */
   function addApplicationPrefix(path: string): string {
-    const normalized = normalizePath(path)
+    const normalized = normalizeNavRuntimePath(path)
     const projectId = route.params['projectId']
 
     // 兼容导航里写了应用模板路径的场景：替换为当前应用 ID。
     if (normalized.startsWith('/apps/:projectId')) {
       const resolvedProject = typeof projectId === 'string' && projectId ? projectId : 'homepage'
-      return normalizePath(normalized.replace('/apps/:projectId', `/apps/${resolvedProject}`))
+      return normalizeNavRuntimePath(normalized.replace('/apps/:projectId', `/apps/${resolvedProject}`))
     }
 
     if (normalized.startsWith('/apps/')) return normalized
     if (normalized === PLATFORM_PATH_PREFIX || normalized.startsWith(`${PLATFORM_PATH_PREFIX}/`)) return normalized
 
     if (route.path === PLATFORM_PATH_PREFIX || route.path.startsWith(`${PLATFORM_PATH_PREFIX}/`)) {
-      return normalizePath(`${PLATFORM_PATH_PREFIX}${normalized}`)
+      return normalizeNavRuntimePath(`${PLATFORM_PATH_PREFIX}${normalized}`)
     }
 
-    if (typeof projectId === 'string' && projectId) return normalizePath(`/apps/${projectId}${normalized}`)
+    if (typeof projectId === 'string' && projectId) return normalizeNavRuntimePath(`/apps/${projectId}${normalized}`)
     return normalized
   }
 
@@ -526,12 +518,12 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
       }
     }
 
-    const normalizedInputPath = normalizePath(path.split(/[?#]/, 1)[0] ?? '')
+    const normalizedInputPath = normalizeNavRuntimePath(path.split(/[?#]/, 1)[0] ?? '')
     const exactSystemRoute = router
       .getRoutes()
       .find((routeRecord) =>
         routeRecord.meta['type'] === 'system-page' &&
-        normalizePath(routeRecord.path) === normalizedInputPath
+        normalizeNavRuntimePath(routeRecord.path) === normalizedInputPath
       )
 
     if (exactSystemRoute?.name !== undefined) {

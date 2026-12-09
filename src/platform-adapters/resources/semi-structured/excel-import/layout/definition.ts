@@ -4,6 +4,7 @@
  * 边界：不查询、不规范化历史定义、不保存；未知成员保持原文归属。
  */
 import {isJsonObject,parseJsonDocument,type JsonObject} from '@spark-appworks/spark-json-document'
+import {same} from './layout-shared'
 /** 单组定义中的原对象与路径；仅供读取/显式命令操作其独立解析副本。 */
 export type ExcelSingleExportLayout=Readonly<{
  /** 本次解析的完整独立JSON对象。 */
@@ -24,7 +25,6 @@ export type ExcelSingleExportLayout=Readonly<{
 function text(value:unknown):value is string{return typeof value==='string'&&value.trim()!==''&&value===value.trim()}
 function object(value:unknown,label:string):JsonObject{if(!isJsonObject(value))throw Error(`${label}必须是对象`);return value}
 function objects(value:unknown,label:string):JsonObject[]{if(!Array.isArray(value)||!value.every(isJsonObject))throw Error(`${label}必须是对象数组`);return value}
-function same(a:unknown,b:unknown):boolean{return JSON.stringify(a)===JSON.stringify(b)}
 /** 仅显式新建命令生成v3骨架；字段、坐标和关联键均等待用户填写。 */
 export function createSingleExportLayout(root:string,detail:string):JsonObject{
  if(!text(root)||!text(detail)||root===detail||[root,detail].some(path=>path.split('@').length!==2||path.split('@').some(part=>!text(part))))throw Error('主表与明细须为不同的完整物理路由')

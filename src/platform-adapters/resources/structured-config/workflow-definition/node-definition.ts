@@ -7,6 +7,7 @@
 import {RequestState,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {workflowFieldChanges,workflowQueryDraftSignature} from './fields/query-field-context'
+import {empty} from '@/platform-adapters/resources/wire-value-shared'
 
 /** 本次普通节点的原运行实例及正式身份。 */
 type Target=Readonly<{
@@ -45,7 +46,6 @@ type TypeChanges=Pick<Target,'dataSet'|'workflowId'>&Readonly<{
 const kinds=['query','copy','add','edit','delete','merge']
 const columns=['rowid','workflow_id','position_type','node_type','node_config','dataOperateModId','input_mapping','output_mapping','config']
 function read(view:DataView,row:DataRow,key:string):unknown{if(view.fieldAccess(row,key).read!=='visible')throw Error(`节点定义不可读: ${key}`);return row[key]}
-function empty(value:unknown):boolean{return value===undefined||value===null||value===''}
 function arrayEmpty(value:unknown):boolean{const parsed=empty(value)?[]:typeof value==='string'?parseJsonDocument(value):value;return Array.isArray(parsed)&&parsed.length===0}
 function unbound(view:DataView,row:DataRow):boolean{return ['node_config','dataOperateModId'].every(key=>empty(read(view,row,key)))&&arrayEmpty(read(view,row,'output_mapping'))}
 function blank(view:DataView,row:DataRow):boolean{return unbound(view,row)&&arrayEmpty(read(view,row,'input_mapping'))&&empty(read(view,row,'config'))}

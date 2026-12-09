@@ -71,6 +71,7 @@ import { getDataViewFilterFieldOperators, isUnaryDataViewFilterOperator, type Da
 import type { FilterExpressionGroupProps } from './FilterExpressionGroup.props'
 import { FilterExpressionEditorDraft, type FilterExpressionEditorCondition } from '../FilterExpressionEditor/FilterExpressionEditor.props'
 import SparkJsonEditor from '../../../../editors/SparkJsonEditor.vue'
+import { isPrimitiveOptionValue } from '../../../../option-value-shared'
 const props = withDefaults(defineProps<FilterExpressionGroupProps>(), {functionContext: () => ({})})
 const emit = defineEmits<{ change: []; remove: []; valueFunction: [condition: FilterExpressionEditorCondition] }>()
 const operatorLabels = FilterExpressionEditorDraft.operatorLabels
@@ -108,7 +109,7 @@ function valueMode(node: FilterExpressionEditorCondition): ValueMode {
   const value = literalValue(node), type = field(node)?.type
   if (value && typeof value === 'object' && !Array.isArray(value) && 'Type' in value && typeof value['Type'] === 'string') return 'function'
   if (node.valueText && value === undefined || value === null) return 'json'
-  if (node.operator === 'in' || node.operator === 'not-in') return value === undefined || Array.isArray(value) && value.every(isOption) ? 'list' : 'json'
+  if (node.operator === 'in' || node.operator === 'not-in') return value === undefined || Array.isArray(value) && value.every(isPrimitiveOptionValue) ? 'list' : 'json'
   if (type === 'number') return value === undefined || typeof value === 'number' ? 'number' : 'json'
   if (type === 'boolean') return value === undefined || typeof value === 'boolean' ? 'boolean' : 'json'
   if (value !== undefined && typeof value !== 'string') return 'json'
@@ -120,8 +121,7 @@ function setValueMode(node: FilterExpressionEditorCondition, value: 'json' | 'au
   jsonRevision.value++
   valueModes[node.id] = value
 }
-function isOption(value: unknown): value is string | number | boolean {return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'}
-function listValue(node: FilterExpressionEditorCondition): (string | number | boolean)[] {const value = literalValue(node); return Array.isArray(value) ? value.filter(isOption) : []}
+function listValue(node: FilterExpressionEditorCondition): (string | number | boolean)[] {const value = literalValue(node); return Array.isArray(value) ? value.filter(isPrimitiveOptionValue) : []}
 function updateList(node: FilterExpressionEditorCondition, value: unknown): void {
   if (!Array.isArray(value)) return
   const previous = listValue(node)

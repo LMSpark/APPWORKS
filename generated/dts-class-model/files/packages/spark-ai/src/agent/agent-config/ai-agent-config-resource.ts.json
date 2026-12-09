@@ -62,7 +62,7 @@
       }
     }
   },
-  "generatedAt": "2026-11-23T07:04:03.675Z",
+  "generatedAt": "2026-12-09T03:42:02.265Z",
   "models": {
     "AgentConfigResourceInput": {
       "name": "AgentConfigResourceInput",

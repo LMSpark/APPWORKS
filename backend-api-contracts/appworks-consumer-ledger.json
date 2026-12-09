@@ -13,13 +13,13 @@
     {
       "expression": "/api/ai-agent/create",
       "sourceFile": "packages/spark-ai/src/agent/agent-config/ai-agent-config-resource.ts",
-      "sourceLine": 246,
+      "sourceLine": 243,
       "scope": "tooling"
     },
     {
       "expression": "/api/ai-agent/get",
       "sourceFile": "packages/spark-ai/src/agent/agent-config/ai-agent-config-resource.ts",
-      "sourceLine": 261,
+      "sourceLine": 258,
       "scope": "tooling"
     },
     {
@@ -55,13 +55,13 @@
     {
       "expression": "/api/ai/v1/agents",
       "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts",
-      "sourceLine": 233,
+      "sourceLine": 230,
       "scope": "tooling"
     },
     {
       "expression": "/api/ai/v1/turns",
       "sourceFile": "packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts",
-      "sourceLine": 256,
+      "sourceLine": 253,
       "scope": "tooling"
     },
     {
@@ -859,37 +859,37 @@
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
-      "sourceLine": 141,
+      "sourceLine": 136,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/content/text",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
-      "sourceLine": 155,
+      "sourceLine": 150,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/v2/stat",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
-      "sourceLine": 171,
+      "sourceLine": 166,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/lastModifiedTime",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
-      "sourceLine": 203,
+      "sourceLine": 198,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/list",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
-      "sourceLine": 220,
+      "sourceLine": 215,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/RemoveFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
-      "sourceLine": 261,
+      "sourceLine": 256,
       "scope": "app-composition"
     },
     {
@@ -1015,19 +1015,19 @@
     {
       "expression": "/api/File/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.ts",
-      "sourceLine": 123,
+      "sourceLine": 117,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.ts",
-      "sourceLine": 169,
+      "sourceLine": 163,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.ts",
-      "sourceLine": 173,
+      "sourceLine": 167,
       "scope": "app-composition"
     },
     {
@@ -1105,43 +1105,43 @@
     {
       "expression": "/api/LoginAuthority/UserLoginByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 285,
+      "sourceLine": 280,
       "scope": "app-composition"
     },
     {
       "expression": "/api/DataOperation/GetBaseData",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 319,
+      "sourceLine": 314,
       "scope": "app-composition"
     },
     {
       "expression": "/api/message/code/send/public",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 330,
+      "sourceLine": 325,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/register",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 345,
+      "sourceLine": 340,
       "scope": "app-composition"
     },
     {
       "expression": "/api/Ent/AddEnterprise",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 369,
+      "sourceLine": 364,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/refresh",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 418,
+      "sourceLine": 413,
       "scope": "app-composition"
     },
     {
       "expression": "/api/LoginAuthority/UserLogoutByEnt",
       "sourceFile": "src/platform-adapters/api/platform/lowcode-platform-api.ts",
-      "sourceLine": 448,
+      "sourceLine": 443,
       "scope": "app-composition"
     },
     {
@@ -1321,25 +1321,25 @@
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts",
-      "sourceLine": 219,
+      "sourceLine": 210,
       "scope": "app-composition"
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts",
-      "sourceLine": 245,
+      "sourceLine": 236,
       "scope": "app-composition"
     },
     {
       "expression": "/api/Db/registerServer",
       "sourceFile": "src/platform-adapters/resources/database/dataset-extensions.ts",
-      "sourceLine": 324,
+      "sourceLine": 315,
       "scope": "app-composition"
     },
     {
       "expression": "/api/Db/testConnection",
       "sourceFile": "src/platform-adapters/resources/database/dataset-extensions.ts",
-      "sourceLine": 835,
+      "sourceLine": 826,
       "scope": "app-composition"
     },
     {
@@ -1351,7 +1351,7 @@
     {
       "expression": "/api/FormDesign/GetNavigationMenus/{dynamic}/{dynamic}",
       "sourceFile": "src/platform-adapters/resources/shared/navigation-authorization-wire.ts",
-      "sourceLine": 165,
+      "sourceLine": 162,
       "scope": "app-composition"
     },
     {

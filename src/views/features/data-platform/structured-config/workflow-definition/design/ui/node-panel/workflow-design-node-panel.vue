@@ -93,7 +93,8 @@ import {settleWorkflowSave} from '@/platform-adapters/resources/structured-confi
 import {computed,onBeforeUnmount,ref,watch} from 'vue'
 import {buildDataViewKey,RequestState,type DataSet,type DataRow,type SparkNode} from '@spark-appworks/spark-data'
 import * as SparkComponent from '@spark-appworks/spark-component'
-import {parseJsonDocument,type JsonPath,type JsonSchemaObject} from '@spark-appworks/spark-json-document'
+import type {JsonPath,JsonSchemaObject} from '@spark-appworks/spark-json-document'
+import {validateJson} from '@/views/features/data-platform/json-text-shared'
 
 import {workflowStartParameterAdapter,saveWorkflowStartParameters} from '@/platform-adapters/resources/structured-config/workflow-definition/trigger/start-parameters'
 import {saveWorkflowOperationFields,cancelWorkflowOperationFields} from '@/platform-adapters/resources/structured-config/workflow-definition/fields/operation-fields'
@@ -164,7 +165,6 @@ const isStartNode=computed(()=>{revision.value;const row=selectedNode.value;retu
 const isEndNode=computed(()=>{revision.value;const row=selectedNode.value;return !!row&&view(nodesTable)?.fieldAccess(row,'position_type').read==='visible'&&String(row['position_type'])==='2'})
 function pending(key:string,value:boolean):void{emit('pendingChange',key,value)}
 function pendingPart(prefix:string):boolean{return [...props.pendingKeys].some(key=>key.startsWith(prefix+'.'))}
-function validateJson(value:unknown):void{if(typeof value!=='string')throw Error('配置必须是JSON文本');if(value.trim())parseJsonDocument(value)}
 function isUnconfirmed(table:string):boolean{return view(table)?.hasUnconfirmedSave===true}
 function assertScope():void{if(!active||props.dataSet!==scopeDataSet||props.workflowId!==scopeWorkflow||scopeDataSet.destroyed||!selectedNode.value||view(nodesTable)?.getPkKey(selectedNode.value)!==props.nodeId)throw Error('原节点配置目标已变化')}
 watch(acting,value=>emit('pendingChange','object.running',value),{flush:'sync'})

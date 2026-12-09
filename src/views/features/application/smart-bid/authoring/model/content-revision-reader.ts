@@ -7,6 +7,7 @@
 import {buildDataViewKey,type DataView,type DataViewFilterTree} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
+import {identity} from '@/views/features/application/smart-bid/domain/identity-shared'
 
 /** 当前正文宿主提供的运行实例和作用域，不从候选重建认证信息。 */
 export type ContentRevisionReadHost=Readonly<{
@@ -34,7 +35,6 @@ function valid(view:DataView,parameter:string,status:string):boolean {
   &&hasContentScopeCondition(view,'projectId',{Type:'GetInputParam',ParamName:'projectId'})
   &&hasContentScopeCondition(view,'id',{Type:'GetInputParam',ParamName:parameter})&&hasContentScopeCondition(view,'status',status)
 }
-function identity(value:unknown):value is string{return typeof value==='string'&&value.length>0&&value.trim()===value}
 /** 正式查询已报告完整且唯一的匹配结果。 */
 export function hasCompleteSingleContentResult(view:DataView):boolean {
  return view.isCompleteResult(1)

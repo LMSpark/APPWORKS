@@ -47,3 +47,8 @@ export function readMemberName(name: ts.PropertyName): string | undefined {
   if (ts.isNumericLiteral(name)) return name.text
   return undefined
 }
+
+/** 读取 class / interface 声明名；匿名默认导出 class 返回 undefined。 */
+export function readDeclarationName(node: ts.ClassDeclaration | ts.InterfaceDeclaration): string | undefined {
+  return node.name?.text
+}

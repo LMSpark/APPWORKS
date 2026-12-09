@@ -25,6 +25,7 @@
 
 import { isThemeMode, type ThemeCapability as ComponentThemeCapability, type ThemeMode } from '@spark-appworks/spark-component'
 import { computed, getCurrentScope, inject, onScopeDispose, ref, watch, type ComputedRef, type InjectionKey, type Ref } from 'vue'
+import { normalizeScopeKey } from '../../storage-scope-shared'
 
 /** 应用壳主题能力：组件 ThemeCapability + 存储作用域切换。 */
 export type AppThemeCapability = ComponentThemeCapability & {
@@ -50,12 +51,6 @@ export type ThemeServiceReactive = AppThemeCapability & {
     readonly modeRef: Ref<ThemeMode>
     /** 响应式 isDark */
     readonly isDarkRef: ComputedRef<boolean>}
-
-function normalizeScopeKey(scopeKey: string | null | undefined): string | null {
-  if (typeof scopeKey !== 'string') return null
-  const trimmed = scopeKey.trim()
-  return trimmed.length > 0 ? trimmed : null
-}
 
 function getScopedStorageKey(storageKey: string, scopeKey: string | null): string {
   return scopeKey === null ? storageKey : `${storageKey}:${scopeKey}`

@@ -45,7 +45,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-07T08:42:46.128Z",
+  "generatedAt": "2026-12-09T04:06:35.513Z",
   "models": {
     "LogicViewOutputField": {
       "name": "LogicViewOutputField",

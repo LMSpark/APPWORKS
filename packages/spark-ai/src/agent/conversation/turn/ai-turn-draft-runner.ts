@@ -4,8 +4,9 @@
  * 边界：只经 DataView/DataSet 提交与查询，不直连 HTTP；不解析草稿、不写业务数据。创建回执未知时保留原命令，不重放；取消只发正式取消命令，不代表已停止。
  * AI用途：页面需要“AI 生成 → 严格校验 → 预览 → 用户确认后写入”而非批量追加候选行时，用本运行器取得草稿，再由页面领域解析与确认。
  */
-import type {DataSet, DataView} from '@spark-appworks/spark-data'
+import type {DataSet} from '@spark-appworks/spark-data'
 
+import {selectedView} from '../../data-resource-shared.js'
 import type {AiTurnResource} from './ai-turn-resource.js'
 
 const TERMINAL = new Set(['COMPLETED', 'FAILED', 'CANCELLED'])
@@ -24,8 +25,6 @@ export type AiTurnDraftRunnerInput = Readonly<{
   /** 最长等待终态时间（毫秒），默认 180000；超时会发出取消命令。 */
   timeoutMs?: number
 }>
-
-function selected(view: DataView) { return {views: [{tableName: view.tableName, viewId: view.viewId}]} }
 
 function wait(ms: number, signal: AbortSignal | undefined): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -91,7 +90,7 @@ export class AiTurnDraftRunner {
         this.#turns.requests.discardPendingChanges([key])
         throw new Error('AI生成已取消')
       }
-      const saved = await this.#dataSet.saveChanges(selected(this.#turns.requests))
+      const saved = await this.#dataSet.saveChanges(selectedView(this.#turns.requests))
       if (!saved.success) throw saved.error ?? new Error(saved.message ?? 'AI轮次创建命令未确认')
       const request = this.#turns.requests.rows.find(row => row['idempotencyKey'] === key)
       if (typeof request?.['turnId'] !== 'string' || !request['turnId']) throw new Error('AI轮次创建未返回正式turnId')
@@ -129,7 +128,7 @@ export class AiTurnDraftRunner {
   private async cancel(turnId: string): Promise<void> {
     await this.#turns.cancellations.refresh()
     await this.#turns.cancellations.addRow({turnId})
-    const saved = await this.#dataSet.saveChanges(selected(this.#turns.cancellations))
+    const saved = await this.#dataSet.saveChanges(selectedView(this.#turns.cancellations))
     if (!saved.success) throw saved.error ?? new Error(saved.message ?? 'AI轮次取消命令未确认')
   }
 }

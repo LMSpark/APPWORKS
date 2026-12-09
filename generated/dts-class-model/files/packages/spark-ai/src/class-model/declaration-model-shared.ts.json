@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-ai:class-model/declaration-model-shared",
+    "sourcePath": "packages/spark-ai/src/class-model/declaration-model-shared.ts",
+    "sourceFile": "packages/spark-ai/src/class-model/declaration-model-shared.ts",
+    "packageName": "@spark-appworks/spark-ai",
+    "modulePath": "class-model/declaration-model-shared",
+    "jsdoc": "@module @spark-appworks/spark-ai:class-model/declaration-model-shared\n职责：集中 DtsTypeDeclarationModel 声明成员读取、声明头、类型文本引用匹配与 JSDoc 摘要等纯函数，供 bundle、schema、runtime API 与知识投影共用。\n边界：只读取声明模型与文本，不加载文件、不改写模型，也不依赖编译期 node 模块。\nAI用途：当需要判断各条 DTS 知识链路如何读取构造器、属性、方法或声明头时，用本模块定位唯一实现。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-09T03:37:09.430Z",
+  "models": {}
+}

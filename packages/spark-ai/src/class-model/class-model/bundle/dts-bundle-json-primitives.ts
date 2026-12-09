@@ -5,6 +5,7 @@
  * AI用途：加载 generated/dts-class-model 报 "<path> must be ..." 类错误时，用本模块确认字段级校验规则。
  */
 import type { JsonSchema, JsonSchemaObject } from '@spark-appworks/spark-json-document'
+import { isRecord } from '@spark-appworks/spark-utils'
 
 export type DeclarationKindReadCommand<T extends string> = Readonly<{
   record: Record<string, unknown>
@@ -78,12 +79,12 @@ export function readOptionalJsonSchema(
 
 export function parseJsonSchema(value: unknown, path: string): JsonSchema {
   if (value === true || value === false) return value
-  if (isJsonRecord(value)) return value
+  if (isRecord(value)) return value
   throw new Error(`${path} must be a JSON Schema object or boolean.`)
 }
 
 export function parseJsonSchemaObject(value: unknown, path: string): JsonSchemaObject {
-  if (!isJsonRecord(value)) {
+  if (!isRecord(value)) {
     throw new Error(`${path} must be a JSON Schema object.`)
   }
   return value
@@ -97,7 +98,7 @@ export function readRequiredStringKeyedRecord<T>(
     throw new Error(`${path} is required.`)
   }
   const raw = record[field]
-  if (!isJsonRecord(raw)) {
+  if (!isRecord(raw)) {
     throw new Error(`${path} must be an object.`)
   }
   const result: Record<string, T> = {}
@@ -213,12 +214,8 @@ export function readOptionalBoolean(
 }
 
 export function requireJsonRecord(value: unknown, label: string): Record<string, unknown> {
-  if (!isJsonRecord(value)) {
+  if (!isRecord(value)) {
     throw new Error(`${label} must be an object.`)
   }
   return value
-}
-
-export function isJsonRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }

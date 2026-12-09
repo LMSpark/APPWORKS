@@ -91,7 +91,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-23T06:57:05.314Z",
+  "generatedAt": "2026-12-09T03:42:39.487Z",
   "models": {
     "AiDataEntryField": {
       "name": "AiDataEntryField",

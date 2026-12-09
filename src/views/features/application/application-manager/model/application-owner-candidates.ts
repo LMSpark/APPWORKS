@@ -1,6 +1,7 @@
 /** 应用负责人候选的分页选择及原人员引用精确核验。候选使用既有 FB29 正式人员视图。 */
 import {buildDataViewKey, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import {isKey} from '@/views/features/shared/runtime/use-creator-reference-lookup'
 
 export const PERSON_SCENARIO = 'FB291E325272007AEED8921C28B93CFD'
 export const applicationOwnerPickerKey = buildDataViewKey('Base_UserInfo', 'applicationOwnerCandidates', PERSON_SCENARIO)
@@ -8,10 +9,6 @@ const lookupKey = buildDataViewKey('Base_UserInfo', 'applicationOwnerByKey', PER
 const fields = ['rowid', 'UserName']
 
 type Candidate = Readonly<{id: string | number; label: string; assertCurrent: () => void}>
-
-function isKey(value: unknown): value is string | number {
-  return typeof value === 'string' ? value.trim().length > 0 : typeof value === 'number' && Number.isFinite(value)
-}
 
 function readCandidate(view: DataView, row: Readonly<DataRow>): Candidate {
   const primaryKey = view.primaryKey, key = view.getPkKey(row)

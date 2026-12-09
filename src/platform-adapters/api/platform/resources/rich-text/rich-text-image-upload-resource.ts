@@ -7,6 +7,8 @@
 import {bindDataSetCommandSubmit,ensureDataSetResourceView,type DataRow,type DataSet,type DataView} from '@spark-appworks/spark-data'
 import type {LowcodeBinaryFileUploadReceipt,LowcodeDesignFileUpload} from '../../../design/lowcode-design-file-upload.js'
 import type {DataSpaceRequestScope} from '@spark-appworks/spark-data'
+import {fingerprint} from '../../../request-input-shared.js'
+import {mayHaveApplied} from '../upload-outcome-shared.js'
 
 /** 构造输入：同一请求身份下的上传 SDK 与执行域读取。 */
 export type RichTextImageUploadResourceInput=Readonly<{
@@ -21,8 +23,6 @@ type Intent={file:File;ack:LowcodeBinaryFileUploadReceipt|undefined;dispatched:b
 class RichTextImageUploadUnconfirmed extends Error{}
 const IMAGE_NAME=/\.(?:png|jpe?g|gif|webp)$/i
 const TABLE='RichTextImageUpload'
-function mayHaveApplied(error:unknown):boolean{return typeof error==='object'&&error!==null&&'fileResourceMutationMayHaveApplied'in error&&error.fileResourceMutationMayHaveApplied===true}
-function fingerprint(scope:DataSpaceRequestScope):string{return JSON.stringify([scope.token,Object.entries(scope.headers).sort(([a],[b])=>a.localeCompare(b))])}
 
 /** 一 DataSet 一实例；上传串行，未知回执须先核验或确认未生效后才接受下一张图片。 */
 export class RichTextImageUploadResource{

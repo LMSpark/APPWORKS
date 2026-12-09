@@ -7,6 +7,7 @@
  */
 import {computed, ref, shallowRef, watch, type Ref} from 'vue'
 import {buildDataViewKey, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {toErrorMessage} from '@spark-appworks/spark-utils'
 import type {BlueprintTreeContext} from '../use-application-function-page'
 import {readBlueprintCurrentText} from '../application-function-page-contract'
 import {BlueprintNodeSave} from './blueprint-node-save'
@@ -24,10 +25,6 @@ export type BlueprintNavHostInput = Readonly<{
   active: () => boolean
   notice: Ref<string>
 }>
-
-function describe(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause)
-}
 
 /** 导航宿主状态与动作。 */
 export function useBlueprintNavHost(input: BlueprintNavHostInput) {
@@ -108,7 +105,7 @@ export function useBlueprintNavHost(input: BlueprintNavHostInput) {
       if (failure) throw failure
       view.value = target
     } catch (cause) {
-      if (current === generation) error.value = `导航宿主不可用：${describe(cause)}`
+      if (current === generation) error.value = `导航宿主不可用：${toErrorMessage(cause)}`
     } finally {
       if (current === generation) loading.value = false
       revision.value++
@@ -126,7 +123,7 @@ export function useBlueprintNavHost(input: BlueprintNavHostInput) {
     try {
       await action(target, () => assertScope(target, key, epoch))
     } catch (cause) {
-      if (isCurrent(target, key, epoch)) onError.value = describe(cause)
+      if (isCurrent(target, key, epoch)) onError.value = toErrorMessage(cause)
     } finally {
       busy.value = false
       revision.value++
@@ -186,7 +183,7 @@ export function useBlueprintNavHost(input: BlueprintNavHostInput) {
       editingId.value = undefined
       dialogError.value = ''
     } catch (cause) {
-      dialogError.value = describe(cause)
+      dialogError.value = toErrorMessage(cause)
     } finally {
       revision.value++
     }

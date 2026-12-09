@@ -4,13 +4,19 @@
  * 边界：只服务 .d.ts => JSON => guide 的知识索引链路，不直接执行业务页面逻辑。
  * AI用途：当需要判断 DtsTypeDeclarationModel 在 class-model/projection/dts-renderer 这一段如何生成、加载或投影时，用本模块定位职责。
  */
-import type { AttributeMeta, DtsTypeDeclarationModel, ClassModelDocument, ConstructorMeta, JsDocMeta, MethodMeta } from '../../class-model/types'
+import type { AttributeMeta, DtsTypeDeclarationModel, ClassModelDocument, JsDocMeta, MethodMeta } from '../../class-model/types'
 import { projectClassModelForGuide } from '../../class-model/model-projection'
 import {
   renderAttributeDeclarationLine,
   renderConstructorSignature,
   renderMethodDeclarationLine,
 } from '../../class-model/signature-renderer'
+import {
+  declarationAttributes,
+  declarationConstructor,
+  declarationMethods,
+  modelDeclarationHeader,
+} from '../../declaration-model-shared'
 
 /** Model Guide Render Input 的输入数据。 */
 export type ModelGuideRenderInput = Readonly<{
@@ -145,29 +151,6 @@ export function renderMethodGuide(input: MethodGuideRenderInput): MethodGuide {
     declaration: declarationLine,
     text,
   }
-}
-
-function modelDeclarationHeader(model: DtsTypeDeclarationModel): string {
-  if (model.declarationKind === 'typeAlias') return `type ${model.name}`
-  return `${model.declarationKind} ${model.name}`
-}
-
-function declarationConstructor(model: DtsTypeDeclarationModel): ConstructorMeta | undefined {
-  return model.declarationKind === 'class' ? model.classDecl.constructorMeta : undefined
-}
-
-function declarationAttributes(model: DtsTypeDeclarationModel): readonly AttributeMeta[] {
-  if (model.declarationKind === 'class') return model.classDecl.members.attributes
-  if (model.declarationKind === 'interface') return model.interfaceDecl.members.attributes
-  if (model.declarationKind === 'typeAlias') return model.typeAlias.members.attributes
-  return model.enumDecl.members
-}
-
-function declarationMethods(model: DtsTypeDeclarationModel): readonly MethodMeta[] {
-  if (model.declarationKind === 'class') return model.classDecl.members.methods
-  if (model.declarationKind === 'interface') return model.interfaceDecl.members.methods
-  if (model.declarationKind === 'typeAlias') return model.typeAlias.members.methods
-  return []
 }
 
 export function renderMethodDeclaration(

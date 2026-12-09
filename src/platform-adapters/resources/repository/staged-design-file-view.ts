@@ -8,6 +8,7 @@ import {
   type DataRow,
   type DataView,
 } from '@spark-appworks/spark-data'
+import { isRecord } from '@spark-appworks/spark-utils'
 import { DesignResourceRejection } from '@/platform-adapters/api'
 
 export type StagedDesignColumn = Readonly<{name: string; primary?: boolean}>
@@ -26,15 +27,11 @@ export type StagedDesignExecutorOptions = Readonly<{
   persistRow: (row: Readonly<DataRow>) => Promise<void>
 }>
 
-function isJsonObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
 export function parseJsonObject(raw: string): Record<string, unknown> {
   const trimmed = raw.trim()
   if (!trimmed) return {}
   const value: unknown = JSON.parse(trimmed)
-  if (!isJsonObject(value)) throw new DesignResourceRejection('设计内容必须是JSON对象')
+  if (!isRecord(value)) throw new DesignResourceRejection('设计内容必须是JSON对象')
   return value
 }
 
@@ -74,7 +71,7 @@ export function createStagedDesignExecutor(options: StagedDesignExecutorOptions,
   }
   const canonical = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(canonical)
-    if (isJsonObject(value)) return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]))
+    if (isRecord(value)) return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]))
     return value
   }
   const matches = (field: string, left: unknown, right: unknown): boolean => {

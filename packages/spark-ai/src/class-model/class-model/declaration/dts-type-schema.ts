@@ -8,6 +8,7 @@ import ts from 'typescript'
 
 import type { JsonSchema, JsonSchemaObject } from '@spark-appworks/spark-json-document'
 import { extractConstOrSingleEnumValue } from '../schema/json-schema-emit'
+import { readMemberName } from './dts-ast-utils'
 
 /** 将 `.d.ts` 类型节点按语法结构投影为 JSON Schema。 */
 export function typeNodeToJsonSchema(
@@ -92,7 +93,7 @@ function typeLiteralNodeToJsonSchema(
   const required: string[] = []
   for (const member of node.members) {
     if (!ts.isPropertySignature(member)) continue
-    const name = readPropertyName(member.name)
+    const name = readMemberName(member.name)
     if (name === undefined) continue
     properties[name] = typeNodeToJsonSchema(member.type, sourceFile)
     if (member.questionToken === undefined) required.push(name)
@@ -216,13 +217,6 @@ function mergeLiteralUnionToEnum(
 
 function isUndefinedLikeTypeNode(node: ts.TypeNode): boolean {
   return node.kind === ts.SyntaxKind.UndefinedKeyword || node.kind === ts.SyntaxKind.VoidKeyword
-}
-
-function readPropertyName(name: ts.PropertyName): string | undefined {
-  if (ts.isIdentifier(name)) return name.text
-  if (ts.isStringLiteral(name)) return name.text
-  if (ts.isNumericLiteral(name)) return name.text
-  return undefined
 }
 
 function isJsonSchemaObject(schema: JsonSchema): schema is JsonSchemaObject {

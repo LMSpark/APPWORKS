@@ -36,13 +36,6 @@ export function normalizeCollection(id: string, row: Readonly<Record<string, unk
   }
 }
 
-/** 集合配置签名；用于判断已有正式结果时集合是否变化。 */
-export function collectionSignature(collection: DimensionSourceCollection): string {
-  return JSON.stringify([collection.id, collection.binding_id, collection.parent_collection_id, collection.collection_name,
-    collection.source_model_id, collection.source_model_meta_name, collection.parent_key_field_id, collection.parent_key_field_name,
-    collection.child_key_field_id, collection.child_key_field_name, collection.child_pk_field_id, collection.child_pk_field_name, collection.sort_no])
-}
-
 /** 集合树结构：父集合存在、名称不用保留字且同层不重复、无环。 */
 export function validateCollectionTree(collections: readonly DimensionSourceCollection[]): void {
   const byId = new Map(collections.map(collection => [collection.id, collection]))

@@ -11,8 +11,6 @@
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "FileChangeEvent",
-      "DataBatchJobEvent",
-      "DataChangeEvent",
       "AppSseConnectionLease"
     ]
   },
@@ -35,81 +33,6 @@
       "required": [
         "pageId",
         "file",
-        "timestamp"
-      ],
-      "additionalProperties": false
-    },
-    "DataBatchJobEvent": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataBatchJobEvent",
-      "properties": {
-        "tenantId": {
-          "type": "string"
-        },
-        "projectId": {
-          "type": "string"
-        },
-        "jobId": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        },
-        "completed": {
-          "type": "number"
-        },
-        "total": {
-          "type": "number"
-        },
-        "timestamp": {
-          "type": "number"
-        },
-        "result": true,
-        "error": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "tenantId",
-        "projectId",
-        "jobId",
-        "status",
-        "completed",
-        "total",
-        "timestamp"
-      ],
-      "additionalProperties": false
-    },
-    "DataChangeEvent": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "DataChangeEvent",
-      "properties": {
-        "tenantId": {
-          "type": "string"
-        },
-        "projectId": {
-          "type": "string"
-        },
-        "tableName": {
-          "type": "string"
-        },
-        "operation": {
-          "type": "string"
-        },
-        "timestamp": {
-          "type": "number"
-        },
-        "jobId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "tenantId",
-        "projectId",
-        "tableName",
-        "operation",
         "timestamp"
       ],
       "additionalProperties": false
@@ -138,7 +61,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T08:03:15.563Z",
+  "generatedAt": "2026-12-08T22:56:32.571Z",
   "models": {
     "FileChangeEvent": {
       "name": "FileChangeEvent",
@@ -165,120 +88,6 @@
               "jsdoc": "事件时间戳。",
               "readable": true,
               "writable": true
-            }
-          ]
-        }
-      }
-    },
-    "DataBatchJobEvent": {
-      "name": "DataBatchJobEvent",
-      "jsdoc": "Data Batch Job Event 的事件载荷。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "{\n    /** tenant Id 标识。 */\n    tenantId: string;\n    /** project Id 标识。 */\n    projectId: string;\n    /** job Id 标识。 */\n    jobId: string;\n    /** 当前状态。 */\n    status: string;\n    /** completed 字段。 */\n    completed: number;\n    /** 总记录数。 */\n    total: number;\n    /** 事件时间戳。 */\n    timestamp: number;\n    /** 操作结果。 */\n    result?: unknown;\n    /** 错误对象或错误信息。 */\n    error?: string;\n}",
-        "members": {
-          "attributes": [
-            {
-              "name": "tenantId",
-              "jsdoc": "tenant Id 标识。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "projectId",
-              "jsdoc": "project Id 标识。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "jobId",
-              "jsdoc": "job Id 标识。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "status",
-              "jsdoc": "当前状态。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "completed",
-              "jsdoc": "completed 字段。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "total",
-              "jsdoc": "总记录数。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "timestamp",
-              "jsdoc": "事件时间戳。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "result",
-              "jsdoc": "操作结果。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "error",
-              "jsdoc": "错误对象或错误信息。",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "DataChangeEvent": {
-      "name": "DataChangeEvent",
-      "jsdoc": "Data Change Event 的事件载荷。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "{\n    /** tenant Id 标识。 */\n    tenantId: string;\n    /** project Id 标识。 */\n    projectId: string;\n    /** 数据表名。 */\n    tableName: string;\n    /** operation 字段。 */\n    operation: string;\n    /** 事件时间戳。 */\n    timestamp: number;\n    /** job Id 标识。 */\n    jobId?: string;\n}",
-        "members": {
-          "attributes": [
-            {
-              "name": "tenantId",
-              "jsdoc": "tenant Id 标识。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "projectId",
-              "jsdoc": "project Id 标识。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "tableName",
-              "jsdoc": "数据表名。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "operation",
-              "jsdoc": "operation 字段。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "timestamp",
-              "jsdoc": "事件时间戳。",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "jobId",
-              "jsdoc": "job Id 标识。",
-              "readable": true,
-              "writable": false
             }
           ]
         }

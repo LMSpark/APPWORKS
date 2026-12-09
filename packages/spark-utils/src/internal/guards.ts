@@ -64,37 +64,13 @@ export function copyOwnEnumerableProperties(value: unknown): Record<string, unkn
   return record
 }
 
-/** 读取 string 类型自有属性。 */
-export function readStringProperty(value: unknown, key: string): string | undefined {
-  const property = readProperty(value, key)
-  return typeof property === 'string' ? property : undefined
-}
-
-/** 读取非空 string 类型自有属性；只校验 trim 后非空，返回原始字符串。 */
-export function readNonEmptyStringProperty(value: unknown, key: string): string | undefined {
-  const property = readStringProperty(value, key)
-  return property !== undefined && property.trim() !== '' ? property : undefined
-}
-
 /** 读取 number 类型自有属性。 */
 export function readNumberProperty(value: unknown, key: string): number | undefined {
   const property = readProperty(value, key)
   return typeof property === 'number' ? property : undefined
 }
 
-/** 读取 boolean 类型自有属性。 */
-export function readBooleanProperty(value: unknown, key: string): boolean | undefined {
-  const property = readProperty(value, key)
-  return typeof property === 'boolean' ? property : undefined
-}
-
 /** 判定值为 string[]。 */
 export function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string')
-}
-
-/** 读取 string[] 类型自有属性。 */
-export function readStringArrayProperty(value: unknown, key: string): string[] | undefined {
-  const property = readProperty(value, key)
-  return isStringArray(property) ? property : undefined
 }

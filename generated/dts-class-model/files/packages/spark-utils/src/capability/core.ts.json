@@ -120,7 +120,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.472Z",
+  "generatedAt": "2026-12-08T22:16:50.037Z",
   "models": {
     "CapabilityReader": {
       "name": "CapabilityReader",

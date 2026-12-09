@@ -43,7 +43,7 @@
       "@spark-appworks/spark-project-model": ["./packages/spark-project-model/src/index.ts"],
       "@spark-appworks/spark-json-document": ["./packages/spark-json-document/src/index.ts"],
       // during development we prefer to resolve to source so that new exports
-      // (e.g. setupAutoRegister) are picked up without rebuilding the package
+      // (e.g. newly added helpers) are picked up without rebuilding the package
       "@spark-appworks/spark-app": ["./packages/spark-app/src/index.ts"],
       "@spark-appworks/spark-ai": ["./packages/spark-ai/src/index.ts"],
       "@spark-appworks/spark-ai/agent": ["./packages/spark-ai/src/agent/index.ts"],

@@ -7,10 +7,7 @@ export {
 } from './scan-config.ts'
 
 export {
-  buildImplicitSkillDescription,
   createLogger,
-  inferSkillType,
   normalizePath,
-  parseSkillMeta,
   toKebabCase,
 } from './utils.ts'

@@ -15,8 +15,6 @@
 import { Logger, isRecord, type ApiEnvelopeContext, type ApiEnvelopeEvent } from '@spark-appworks/spark-utils'
 import type {
   AiAgentAppSseEvent,
-  AiAgentAppSseEventName,
-  AiAgentAppSseEventSource,
   LowcodeNotificationMessage,
   LowcodeRealtimeEvent,
   LowcodeRealtimeSubscription,
@@ -29,8 +27,6 @@ const logger = Logger('SSE')
 
 const ServerEventType = Object.freeze({
   PAGE_CONFIG: 'page-config',
-  DATA_BATCH_JOB: 'data-batch-job',
-  DATA_CHANGE: 'data-change',
 })
 
 // Payload contracts ---------------------------------------------------------
@@ -45,50 +41,11 @@ file: string
 timestamp: number
 }
 
-/** Data Batch Job Event 的事件载荷。 */
-export type DataBatchJobEvent = {
-    /** tenant Id 标识。 */
-tenantId: string
-    /** project Id 标识。 */
-projectId: string
-    /** job Id 标识。 */
-jobId: string
-    /** 当前状态。 */
-status: string
-    /** completed 字段。 */
-completed: number
-    /** 总记录数。 */
-total: number
-    /** 事件时间戳。 */
-timestamp: number
-    /** 操作结果。 */
-result?: unknown
-    /** 错误对象或错误信息。 */
-error?: string
-}
-
-/** Data Change Event 的事件载荷。 */
-export type DataChangeEvent = {
-    /** tenant Id 标识。 */
-tenantId: string
-    /** project Id 标识。 */
-projectId: string
-    /** 数据表名。 */
-tableName: string
-    /** operation 字段。 */
-operation: string
-    /** 事件时间戳。 */
-timestamp: number
-    /** job Id 标识。 */
-jobId?: string
-}
-
 type EventNormalizer<T> = (data: unknown) => T | null
 
 // Shared connection state ---------------------------------------------------
 
 const eventSubscribers = new Map<string, Set<(data: unknown) => void>>()
-const envelopeEventSubscribers = new Map<string, Set<(event: AiAgentAppSseEvent) => void>>()
 type EnvelopeEventSubscriber = (event: AiAgentAppSseEvent, connectionGeneration: number) => void
 const allEnvelopeEventSubscribers = new Set<EnvelopeEventSubscriber>()
 const notificationSubscribers = new Set<(message: LowcodeNotificationMessage) => void>()
@@ -144,37 +101,6 @@ export function onServerEvent(
     if (totalSubscribers() === 0) {
       teardownConnection()
     }
-  }
-}
-
-export function onServerEnvelopeEvent(
-  eventType: AiAgentAppSseEventName,
-  callback: (event: AiAgentAppSseEvent) => void,
-): () => void {
-  const eventKey = String(eventType)
-  let subscribers = envelopeEventSubscribers.get(eventKey)
-  if (subscribers === undefined) {
-    subscribers = new Set()
-    envelopeEventSubscribers.set(eventKey, subscribers)
-  }
-  subscribers.add(callback)
-
-  ensureConnection()
-
-  return () => {
-    subscribers.delete(callback)
-    if (subscribers.size === 0) {
-      envelopeEventSubscribers.delete(eventKey)
-    }
-    if (totalSubscribers() === 0) {
-      teardownConnection()
-    }
-  }
-}
-
-export function createAppSseEventSource(): AiAgentAppSseEventSource {
-  return {
-    on: onServerEnvelopeEvent,
   }
 }
 
@@ -248,28 +174,6 @@ export function onPageConfigChange(
     eventType: ServerEventType.PAGE_CONFIG,
     normalize: normalizeFileChangeEvent,
     label: '页面配置',
-    callback,
-  })
-}
-
-export function onDataBatchJob(
-  callback: (event: DataBatchJobEvent) => void,
-): () => void {
-  return onTypedServerEvent({
-    eventType: ServerEventType.DATA_BATCH_JOB,
-    normalize: normalizeDataBatchJobEvent,
-    label: '数据任务',
-    callback,
-  })
-}
-
-export function onDataChange(
-  callback: (event: DataChangeEvent) => void,
-): () => void {
-  return onTypedServerEvent({
-    eventType: ServerEventType.DATA_CHANGE,
-    normalize: normalizeDataChangeEvent,
-    label: '数据变更',
     callback,
   })
 }
@@ -400,7 +304,7 @@ function readEnvelopeName(payload: unknown): string | null {
 function dispatchPayload(eventType: string, parsed: unknown, connectionGeneration: number): void {
   const rawData = typeof parsed === 'string' ? parsed : JSON.stringify(parsed)
   const envelopeEvent = normalizeServerEnvelopeEvent(eventType, rawData, parsed)
-  dispatchEnvelopeEvent(eventType, envelopeEvent, connectionGeneration)
+  dispatchEnvelopeEvent(envelopeEvent, connectionGeneration)
 
   if (!eventSubscribers.has(eventType)) return
   const data = unwrapServerEventPayload(eventType, parsed)
@@ -432,9 +336,6 @@ function totalSubscribers(): number {
   for (const subscribers of eventSubscribers.values()) {
     count += subscribers.size
   }
-  for (const subscribers of envelopeEventSubscribers.values()) {
-    count += subscribers.size
-  }
   return count
 }
 
@@ -453,14 +354,8 @@ function unwrapServerEventPayload(eventType: string, payload: unknown): unknown 
   throw new Error(readEnvelopeErrorMessage(payload))
 }
 
-function dispatchEnvelopeEvent(eventType: string, event: AiAgentAppSseEvent, connectionGeneration: number): void {
+function dispatchEnvelopeEvent(event: AiAgentAppSseEvent, connectionGeneration: number): void {
   for (const callback of allEnvelopeEventSubscribers) callback(event, connectionGeneration)
-  const subscribers = envelopeEventSubscribers.get(eventType)
-  if (subscribers === undefined) return
-
-  for (const callback of subscribers) {
-    callback(event)
-  }
 }
 
 function normalizeServerEnvelopeEvent(
@@ -576,63 +471,6 @@ function normalizeFileChangeEvent(data: unknown): FileChangeEvent | null {
   }
 }
 
-function normalizeDataBatchJobEvent(data: unknown): DataBatchJobEvent | null {
-  if (!isRecord(data)) return null
-
-  const tenantId = data['tenantId']
-  const projectId = data['projectId']
-  const jobId = data['jobId']
-  const status = data['status']
-  if (
-    typeof tenantId !== 'string'
-    || typeof projectId !== 'string'
-    || typeof jobId !== 'string'
-    || typeof status !== 'string'
-  ) {
-    return null
-  }
-
-  const event: DataBatchJobEvent = {
-    tenantId,
-    projectId,
-    jobId,
-    status,
-    completed: normalizeNumber(data['completed']),
-    total: normalizeNumber(data['total']),
-    timestamp: normalizeTimestamp(data['timestamp']),
-  }
-  if ('result' in data) event.result = data['result']
-  if (typeof data['error'] === 'string') event.error = data['error']
-  return event
-}
-
-function normalizeDataChangeEvent(data: unknown): DataChangeEvent | null {
-  if (!isRecord(data)) return null
-
-  const tenantId = data['tenantId']
-  const projectId = data['projectId']
-  const tableName = data['tableName']
-  const operation = data['operation']
-  if (
-    typeof tenantId !== 'string'
-    || typeof projectId !== 'string'
-    || typeof tableName !== 'string'
-    || typeof operation !== 'string'
-  ) {
-    return null
-  }
-
-  const event: DataChangeEvent = {
-    tenantId,
-    projectId,
-    tableName,
-    operation,
-    timestamp: normalizeTimestamp(data['timestamp']),
-  }
-  if (typeof data['jobId'] === 'string') event.jobId = data['jobId']
-  return event
-}
-
 // Scalar readers ------------------------------------------------------------
 
 
@@ -643,15 +481,6 @@ function normalizeTimestamp(value: unknown): number {
     if (Number.isFinite(parsed)) return parsed
   }
   return Date.now()
-}
-
-function normalizeNumber(value: unknown, fallback = 0): number {
-  if (typeof value === 'number' && Number.isFinite(value)) return value
-  if (typeof value === 'string') {
-    const parsed = Number(value)
-    if (Number.isFinite(parsed)) return parsed
-  }
-  return fallback
 }
 
 function errorMessage(error: unknown): string {

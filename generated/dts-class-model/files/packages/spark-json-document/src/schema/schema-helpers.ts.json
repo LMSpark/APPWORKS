@@ -12,8 +12,6 @@
     "symbols": [
       "StringSchemaOptions",
       "NumberSchemaOptions",
-      "BooleanSchemaOptions",
-      "EnumSchemaOptions",
       "ObjectSchemaOptions"
     ]
   },
@@ -40,40 +38,6 @@
       "type": "object",
       "title": "NumberSchemaOptions",
       "properties": {
-        "nullable": {
-          "enum": [
-            false,
-            true
-          ]
-        }
-      },
-      "additionalProperties": false
-    },
-    "BooleanSchemaOptions": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "BooleanSchemaOptions",
-      "properties": {
-        "nullable": {
-          "enum": [
-            false,
-            true
-          ]
-        }
-      },
-      "additionalProperties": false
-    },
-    "EnumSchemaOptions": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "EnumSchemaOptions",
-      "properties": {
-        "type": {
-          "enum": [
-            "string",
-            "number"
-          ]
-        },
         "nullable": {
           "enum": [
             false,
@@ -111,7 +75,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:32.185Z",
+  "generatedAt": "2026-12-08T22:09:36.970Z",
   "models": {
     "StringSchemaOptions": {
       "name": "StringSchemaOptions",
@@ -162,62 +126,6 @@
             {
               "name": "nullable",
               "jsdoc": "是否允许 null 值（type 变为 ['number', 'null']）。",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "BooleanSchemaOptions": {
-      "name": "BooleanSchemaOptions",
-      "jsdoc": "Boolean Schema Options 的调用配置。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 是否允许 null 值（type 变为 ['boolean', 'null']）。 */\n    nullable?: boolean;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    /** 是否允许 null 值（type 变为 ['boolean', 'null']）。 */\n    nullable?: boolean;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "nullable",
-              "jsdoc": "是否允许 null 值（type 变为 ['boolean', 'null']）。",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
-    "EnumSchemaOptions": {
-      "name": "EnumSchemaOptions",
-      "jsdoc": "Enum Schema Options 的调用配置。",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    /** 枚举值的 JSON Schema 类型（默认按 values 推断）。 */\n    type?: 'string' | 'number';\n    /** 是否允许 null 值（enum 追加 null）。 */\n    nullable?: boolean;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    /** 枚举值的 JSON Schema 类型（默认按 values 推断）。 */\n    type?: 'string' | 'number';\n    /** 是否允许 null 值（enum 追加 null）。 */\n    nullable?: boolean;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "type",
-              "jsdoc": "枚举值的 JSON Schema 类型（默认按 values 推断）。",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "nullable",
-              "jsdoc": "是否允许 null 值（enum 追加 null）。",
               "readable": true,
               "writable": false
             }

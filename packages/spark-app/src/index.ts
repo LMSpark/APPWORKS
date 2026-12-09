@@ -12,8 +12,6 @@
 // 符号常量表（SPARK_REGISTRY_KEY 不在此转发；消费方直连 @spark-appworks/spark-component）
 export {
   ErrorCodes,
-  DefaultConfig,
-  getErrorMessage,
 } from './constants'
 
 export type {
@@ -38,8 +36,7 @@ export {
   createPluginRegister,
   createPluginRegistry,
   getGlobalPluginRegistry,
-  registerBuiltinPlugins,
-  registerAllPresetPlugins
+  registerBuiltinPlugins
 } from './shell/plugins'
 
 export type {
@@ -88,7 +85,7 @@ export {
 } from './app/app-context'
 
 // Router Guards
-export { setupRouterGuards, setupLoadingGuard } from './router/guards'
+export { setupRouterGuards } from './router/guards'
 
 // 动态路由
 export { DynamicRouter, createDynamicRouter } from './router/dynamic'
@@ -103,9 +100,6 @@ export type {
 // Error Handler
 export { setupErrorHandler, createErrorBoundary } from './app/error-handler'
 
-// Config
-export { isFeatureEnabled } from './app/config'
-
 // Page UI Service
 export {
   appPageUiState,
@@ -117,10 +111,6 @@ export {
   cancelAppSelector,
   closeAppSelector,
 } from './shell/page-ui/pageUiService'
-
-// 运行时组件注册辅助（可选，经典模式使用）
-export { setupAutoRegister } from './app/auto-register'
-export type { AutoRegisterOptions } from './app/auto-register'
 
 // Composables
 // ⚠️ DI 架构已统一到 SPARK 能力系统（管道 B）

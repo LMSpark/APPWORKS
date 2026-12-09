@@ -29,12 +29,10 @@ export type {
 
 export {
   createClassModelDocumentFromRuntimeApiMetadata,
-  createClassModelDocumentFromRuntimeDocument,
 } from './from-runtime-metadata'
 
 export {
   classNameForKind,
-  collectModuleApiKinds,
   listAttributeReachableKinds,
   projectClassModelForGuide,
   projectClassModelFromApi,
@@ -43,16 +41,8 @@ export {
 } from './model-projection'
 
 export {
-  compareClassModelDocumentsForBuildConsistency,
-} from './consistency'
-
-export {
   auditClassModelReflectionConnectivity,
 } from './declaration/reflection-connectivity'
-
-export type {
-  ClassModelBuildConsistencyIssue,
-} from './consistency'
 
 export type {
   ClassModelReflectionConnectivityIssue,

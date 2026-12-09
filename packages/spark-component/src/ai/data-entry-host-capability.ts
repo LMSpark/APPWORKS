@@ -5,7 +5,7 @@
  * AI用途：应用宿主通过此能力把已配置的AI录入会话附着到标准组件，临时卸载时只撤销附件。
  */
 import {defineCapability, isCallable, isRecord} from '@spark-appworks/spark-utils'
-import {DataView} from '@spark-appworks/spark-data'
+import type {DataView} from '@spark-appworks/spark-data'
 
 /** 标准组件消费的单次批量录入会话表面；实际状态由正式DataView和会话owner提供。 */
 export type AiDataEntrySessionSurface = Readonly<{
@@ -73,19 +73,6 @@ export type AiDataEntryHostCapability = Readonly<{
   openSession(targetView: DataView): AiDataEntryAttachment
 }>
 
-function isSessionSurface(value: unknown): value is AiDataEntrySessionSurface {
-  return isRecord(value) && value['targetView'] instanceof DataView
-    && value['input'] instanceof DataView && value['candidates'] instanceof DataView && value['turn'] instanceof DataView
-    && isCallable(value['subscribe']) && isCallable(value['start']) && isCallable(value['refresh'])
-    && isCallable(value['confirm']) && isCallable(value['cancel']) && isCallable(value['discard'])
-}
-
-function isAttachment(value: unknown): value is AiDataEntryAttachment {
-  return isRecord(value) && isSessionSurface(value['session'])
-    && typeof AbortSignal !== 'undefined' && value['signal'] instanceof AbortSignal
-    && isCallable(value['detach'])
-}
-
 function isHostCapability(value: unknown): value is AiDataEntryHostCapability {
   return isRecord(value) && isCallable(value['openSession'])
 }
@@ -94,8 +81,3 @@ function isHostCapability(value: unknown): value is AiDataEntryHostCapability {
 export const AI_DATA_ENTRY_HOST = defineCapability<AiDataEntryHostCapability>(
   'spark:capability:ai-data-entry-host', isHostCapability,
 )
-
-/** 便于能力边界验证的附件合同守卫。 */
-export function isAiDataEntryAttachment(value: unknown): value is AiDataEntryAttachment {
-  return isAttachment(value)
-}

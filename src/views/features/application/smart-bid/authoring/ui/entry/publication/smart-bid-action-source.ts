@@ -4,7 +4,7 @@
  * 边界：复用场景绑定，不创建命令视图。流结束只证明轮次完成，动作确认仍须原业务回执。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
-import {coerceStrictJsonValue,type JsonParams,type JsonValue} from '@spark-appworks/spark-json-document'
+import type {JsonValue} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {createSmartBidCommand} from '@/views/features/application/smart-bid/domain/operation/agent-module/smart-bid-command'
 import {createSmartBidAgentDispatcher} from '@/views/features/application/smart-bid/domain/operation/agent-module/smart-bid-agent-dispatch'
@@ -34,12 +34,6 @@ export function createSmartBidPageActionSubmit(runtime:PageRuntime,projectId:str
   }
   return result
  }
-}
-
-export function smartBidActionInputs(record:unknown):JsonParams{
- const value=coerceStrictJsonValue(record)
- if(!isRecord(value))throw Error('SMART_BID_PAGE_ACTION_RECORD_REQUIRED')
- return {record:value}
 }
 
 export function withSmartBidPageActionSubmit<Sources extends object>(

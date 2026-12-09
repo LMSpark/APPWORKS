@@ -515,8 +515,6 @@ export class ModelEditSession {
   }
 }
 
-export const modelEditRequestSchemeFields = ModelEditSession.requestSchemeFields
-
 export function createModelEditHost(input: ModelEditSessionInput): ModelEditSession {
   return new ModelEditSession(input.dataSet, input.targetId, input.modelId, input.lifecycle)
 }

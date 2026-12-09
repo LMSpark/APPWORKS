@@ -52,32 +52,6 @@ export type AiDeliveryResultExtras = Readonly<{
 
 const AI_DELIVERY_ERROR_EXTRAS_KEY = '__sparkAiDeliveryExtras'
 
-type AiDeliveryErrorCarrier = Error & {
-  [AI_DELIVERY_ERROR_EXTRAS_KEY]?: AiDeliveryResultExtras
-}
-
-export const noopDeliveryPort: AiDeliveryPort<unknown> = {
-  mode: 'manual',
-  save() {
-    return Promise.resolve(createSkippedAiDeliveryResult('manual'))
-  },
-  trace() {
-    return Promise.resolve()
-  },
-  rollback() {
-    return Promise.resolve(createSkippedAiDeliveryResult('manual'))
-  },
-}
-
-export function createSkippedAiDeliveryResult(mode: AiDeliveryMode, message?: string): AiDeliveryResult {
-  return {
-    mode,
-    status: 'skipped',
-    artifacts: [],
-    ...(message === undefined ? {} : { message }),
-  }
-}
-
 export function createAiDeliveryResultExtras(result: AiDeliveryResult): AiDeliveryResultExtras {
   return { delivery: result }
 }
@@ -97,15 +71,6 @@ export function createAiDeliveryFailureError(message: string, result: AiDelivery
   return attachAiDeliveryResult(new Error(message), result)
 }
 
-export function readAiDeliveryErrorExtras(error: unknown): AiDeliveryResultExtras | undefined {
-  if (!(error instanceof Error)) return undefined
-  return isAiDeliveryErrorCarrier(error) ? error[AI_DELIVERY_ERROR_EXTRAS_KEY] : undefined
-}
-
 export function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error))
-}
-
-function isAiDeliveryErrorCarrier(error: Error): error is AiDeliveryErrorCarrier {
-  return AI_DELIVERY_ERROR_EXTRAS_KEY in error
 }

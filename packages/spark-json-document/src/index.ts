@@ -73,8 +73,6 @@ export type {
 export {
   anySchema,
   arraySchema,
-  booleanSchema,
-  enumSchema,
   noParamsSchema,
   numberSchema,
   objectSchema,
@@ -83,8 +81,6 @@ export {
 } from './schema/schema-helpers'
 
 export type {
-  BooleanSchemaOptions,
-  EnumSchemaOptions,
   NumberSchemaOptions,
   ObjectSchemaOptions,
   StringSchemaOptions,
@@ -151,7 +147,6 @@ export type {
 } from './tree/tree-types'
 
 export {
-  buildJsonTreeRows,
   buildTreeModel,
   buildValueTree,
   exportJsonDocument,
@@ -172,8 +167,6 @@ export {
 } from './tree/tree-mutation'
 
 export {
-  flattenJsonDocumentForEdit,
-  restoreJsonDocumentByOriginalType,
   restoreJsonDocumentFromFlat,
 } from './tree/tree-flatten'
 

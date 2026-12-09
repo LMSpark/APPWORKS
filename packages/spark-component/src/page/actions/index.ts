@@ -54,9 +54,7 @@ export type { ButtonTemplateProps, ResolvedButtonStyle } from './button-template
 export {
   BUILTIN_ACTION_META,
   isBuiltinActionName,
-  getBuiltinActionLabelByName,
   getBuiltinActionName,
   isBuiltinAction,
-  getBuiltinActionLabel,
 } from './executor-helpers'
 export type { BuiltinActionName } from './executor-helpers'

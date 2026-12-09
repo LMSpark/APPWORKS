@@ -20,7 +20,6 @@ export {
   createSparkCapabilityConsumer,
   createSparkCapabilityContext,
   defineCapability,
-  getSparkCapabilityProvider,
   sparkConsume,
   sparkProvide,
   sparkRemove,
@@ -35,7 +34,6 @@ export type {
 } from './core.js'
 
 export {
-  sparkConsumeFromProvider,
   sparkFindNearestProvider,
   sparkFindNearestProviderByKeys,
 } from './helpers.js'

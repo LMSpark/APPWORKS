@@ -7,14 +7,6 @@
 /** 页面三文件：路径常量、IO 类型、文本 parse/serialize。 */
 import { getSparkNodeChildren, SparkNodeTree, type SparkNode } from '@spark-appworks/spark-data'
 
-export function assertNonEmptyPageId(pageId: string): string {
-  const normalized = pageId.trim()
-  if (normalized.length === 0) {
-    throw new Error('pageId must be a non-empty string')
-  }
-  return normalized
-}
-
 export const PAGE_TOOL_FILE_NAMES: readonly ['rule.json', 'script.js', 'style.css'] = [
   'rule.json',
   'script.js',

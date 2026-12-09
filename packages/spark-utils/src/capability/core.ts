@@ -134,11 +134,3 @@ export function createSparkCapabilityConsumer(
 ): SparkCapabilityConsumer {
   return <T>(name: CapabilityKey<T>): T | null => consumeSparkCapability(context, name)
 }
-
-/** 仅读取本层 capabilities map 中指定键，不向上查找。 */
-export function getSparkCapabilityProvider(
-  context: CapabilityContext,
-  name: CapabilityKey<unknown>,
-): unknown {
-  return context.capabilities.get(name)
-}

@@ -87,13 +87,6 @@ export function toDisplayRows(model: TreeModel, policy?: Partial<JsonTreePolicy>
   return rows
 }
 
-/**
- * 便捷入口：直接将对象/数组文档展开为平坦树行。
- */
-export function buildJsonTreeRows(doc: JsonDocument, policy?: Partial<JsonTreePolicy>): TreeDisplayNode[] {
-  return toDisplayRows(buildTreeModel(doc, policy), policy)
-}
-
 // ═══════════════════════════════════════════════════════════════
 // 路径
 // ═══════════════════════════════════════════════════════════════

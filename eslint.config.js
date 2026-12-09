@@ -57,7 +57,7 @@ export default [
       // 能力系统符号用选择器限制具名导入，不限制包根命名空间导入（包根已不再导出这些符号）。
       'no-restricted-syntax': ['error',
         {
-          selector: "ImportDeclaration[source.value='@spark-appworks/spark-component'] > ImportSpecifier[imported.name=/^(defineCapability|sparkProvide|sparkRemove|sparkConsume|createSparkCapabilityContext|consumeSparkCapability|createSparkCapabilityConsumer|getSparkCapabilityProvider)$/]",
+          selector: "ImportDeclaration[source.value='@spark-appworks/spark-component'] > ImportSpecifier[imported.name=/^(defineCapability|sparkProvide|sparkRemove|sparkConsume|createSparkCapabilityContext|consumeSparkCapability|createSparkCapabilityConsumer)$/]",
           message: '能力系统 core 位于 @spark-appworks/spark-utils，请从 @spark-appworks/spark-utils 导入对应符号。'
         },
         {

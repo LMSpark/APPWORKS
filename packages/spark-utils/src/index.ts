@@ -38,7 +38,6 @@ export {
   createSparkCapabilityContext,
   consumeSparkCapability,
   createSparkCapabilityConsumer,
-  getSparkCapabilityProvider,
 } from './capability/index'
 
 export type {
@@ -126,13 +125,9 @@ export type { PermissionMode } from './contract/permission-mode'
 
 export {
   RUNTIME_NAVIGATION_ITEM_KINDS,
-  isRuntimeNavigationItemKind,
   NAVIGATION_PLACEMENTS,
-  isNavigationPlacement,
   NAVIGATION_ROOT_PLACEMENTS,
-  isNavigationRootPlacement,
   NAVIGATION_LINK_TARGETS,
-  isNavigationLinkTarget,
 } from './contract/navigation-surface'
 
 export type {
@@ -148,5 +143,4 @@ export type {
 export {
   sparkFindNearestProvider,
   sparkFindNearestProviderByKeys,
-  sparkConsumeFromProvider,
 } from './capability/helpers.js'

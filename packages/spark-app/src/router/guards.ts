@@ -98,16 +98,3 @@ export function setupRouterGuards(
     hasPermissionChecker: checkPermission !== undefined,
   })
 }
-
-/**
- * 添加加载状态守卫（可选）
- */
-export function setupLoadingGuard(router: Router, showLoading: () => void, hideLoading: () => void): void {
-  router.beforeEach(() => {
-    showLoading()
-  })
-
-  router.afterEach(() => {
-    hideLoading()
-  })
-}

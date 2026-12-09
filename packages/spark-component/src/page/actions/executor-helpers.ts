@@ -434,11 +434,6 @@ export function isBuiltinActionName(value: string): value is BuiltinActionName {
   return value in BUILTIN_ACTION_META
 }
 
-/** 通过动作名直接获取默认标签（已知类型，无需 SparkNode）。 */
-export function getBuiltinActionLabelByName(name: BuiltinActionName): string {
-  return BUILTIN_ACTION_META[name].label
-}
-
 /**
  * 从 SparkNode（r-button 等）的 `action` prop 中读取并验证内置动作名。
  * 非内置动作名（如自定义 onClick）返回 null，由调用方走 onClick 路径。
@@ -453,22 +448,6 @@ export function getBuiltinActionName(action: SparkNode): BuiltinActionName | nul
 /** 判断 SparkNode 是否声明了内置 action（快捷布尔判断）。 */
 export function isBuiltinAction(action: SparkNode): boolean {
   return getBuiltinActionName(action) !== null
-}
-
-/**
- * 获取 SparkNode（r-button）的按钮显示标签：
- * 1. 优先使用 `label` prop（用户显式配置）
- * 2. 降级到内置动作默认标签
- * 3. 非内置动作且无 label → 返回 `'执行'`
- */
-export function getBuiltinActionLabel(action: SparkNode): string {
-  const propsMap = nodeInputProps(action)
-  const explicit = readString(propsMap['label'])
-  if (explicit) return explicit
-
-  const actionName = getBuiltinActionName(action)
-  if (!actionName) return '执行'
-  return getBuiltinActionLabelByName(actionName)
 }
 
 // ── ActionDescriptor 语义禁用判断 ─────────────────────────────────────────

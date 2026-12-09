@@ -28,12 +28,6 @@ export type NumberSchemaOptions = Readonly<{
   nullable?: boolean
 }>
 
-/** Boolean Schema Options 的调用配置。 */
-export type BooleanSchemaOptions = Readonly<{
-  /** 是否允许 null 值（type 变为 ['boolean', 'null']）。 */
-  nullable?: boolean
-}>
-
 /** 任意类型 schema（无 type 约束，仅带可选描述） */
 export function anySchema(description?: string): JsonSchemaObject {
   return {
@@ -61,39 +55,9 @@ export function numberSchema(description: string, options: NumberSchemaOptions =
   }
 }
 
-/** 布尔 schema，可选 nullable */
-export function booleanSchema(description: string, options: BooleanSchemaOptions = {}): JsonSchemaObject {
-  return {
-    type: options.nullable === true ? ['boolean', 'null'] : 'boolean',
-    description,
-  }
-}
-
 // ═══════════════════════════════════════════════════════════════
-// 第 3 节 · 复合构造器 — 枚举 / 数组 / 对象
+// 第 3 节 · 复合构造器 — 数组 / 对象
 // ═══════════════════════════════════════════════════════════════
-
-/** Enum Schema Options 的调用配置。 */
-export type EnumSchemaOptions = Readonly<{
-  /** 枚举值的 JSON Schema 类型（默认按 values 推断）。 */
-  type?: 'string' | 'number'
-  /** 是否允许 null 值（enum 追加 null）。 */
-  nullable?: boolean
-}>
-
-/** 枚举 schema，自动推断 type（string/number），可选 nullable */
-export function enumSchema(
-  values: ReadonlyArray<string | number | boolean | null>,
-  description: string,
-  options: EnumSchemaOptions = {},
-): JsonSchemaObject {
-  const type = options.type ?? (values.some(value => typeof value === 'number') ? 'number' : 'string')
-  return {
-    type: options.nullable === true ? [type, 'null'] : type,
-    enum: options.nullable === true ? [...values, null] : [...values],
-    description,
-  }
-}
 
 /** 数组 schema，items 默认为 anySchema() */
 export function arraySchema(items: JsonSchema = anySchema(), description?: string): JsonSchemaObject {

@@ -80,12 +80,3 @@ export function createFlowBusinessPageRegistry<T extends FlowRunBusinessPageExpo
     clear: () => instances.clear(),
   }
 }
-
-export function readRegisteredVuePagePaths(pages: ReadonlyArray<{path?: string}>): Set<string> {
-  const paths = new Set<string>()
-  for (const page of pages) {
-    const text = normalizeText(page.path)
-    if (text) paths.add(text)
-  }
-  return paths
-}

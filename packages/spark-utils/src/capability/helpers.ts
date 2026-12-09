@@ -13,7 +13,6 @@
 
 import type { CapabilityContext } from './core.js'
 import type { CapabilityKey } from './core.js'
-import { consumeSparkCapability } from './core.js'
 
 // ==================== 内部工具 ====================
 
@@ -71,29 +70,4 @@ export function sparkFindNearestProviderByKeys(
     current = current.parent ?? null
   }
   return null
-}
-
-/**
- * 从指定 provider context 读取能力。
- *
- * @param provider        目标上下文（通常来自 sparkFindNearestProvider）
- * @param key             能力键
- * @param options.localOnly  true 时只读该层本地（不向上继续消费）
- */
-export function sparkConsumeFromProvider<T>(
-  provider: CapabilityContext | null | undefined,
-  key: CapabilityKey<T>,
-  options?: { localOnly?: boolean },
-): T | null {
-  if (!provider) return null
-  if (options?.localOnly) {
-    const value = provider.capabilities.get(key)
-    if (value === undefined) return null
-    const capability = key.read(value)
-    if (capability === null) {
-      throw new TypeError(`[spark] capability "${key.name}" failed runtime validation`)
-    }
-    return capability
-  }
-  return consumeSparkCapability(provider, key)
 }

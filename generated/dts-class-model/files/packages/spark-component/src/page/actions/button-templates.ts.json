@@ -134,7 +134,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-20T20:59:31.944Z",
+  "generatedAt": "2026-12-08T22:16:49.734Z",
   "models": {
     "ButtonTemplateProps": {
       "name": "ButtonTemplateProps",

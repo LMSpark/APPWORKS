@@ -11,55 +11,7 @@
  */
 
 import type { JsonValue, JsonObject, JsonDocument } from '../core/json-types'
-import { isJsonObject, toPrimitive } from '../core/json-types'
 import type { JsonTreeNode, FlatJsonTreeDocument } from './tree-types'
-import { generateUid, inferNodeType } from './tree-utils'
-
-/**
- * 将 JsonDocument 展开为平铺行数组（带 UUID），用于编辑态。
- *
- * 不包含虚拟根节点——顶层条目的 parentId 为 null，根类型由 rootType 字段表达。
- */
-export function flattenJsonDocumentForEdit(doc: JsonDocument): FlatJsonTreeDocument {
-  const rootType: FlatJsonTreeDocument['rootType'] = Array.isArray(doc) ? 'array' : 'object'
-  const rows: JsonTreeNode[] = []
-
-  type JsonDocumentWalkInput = Readonly<{
-    value: JsonValue
-    parentId: string | null
-    segment: string | number
-    order: number
-  }>
-
-  function walk(input: JsonDocumentWalkInput): void {
-    const { value, parentId, segment, order } = input
-    const id = generateUid()
-    const type = inferNodeType(value)
-    const isContainer = type === 'object' || type === 'array'
-
-    rows.push({
-      id, parentId, segment, type,
-      value: isContainer ? null : toPrimitive(value),
-      order,
-    })
-
-    if (Array.isArray(value)) {
-      value.forEach((item, i) => walk({ value: item, parentId: id, segment: i, order: i }))
-    } else if (isJsonObject(value)) {
-      let idx = 0
-      for (const [k, v] of Object.entries(value)) walk({ value: v, parentId: id, segment: k, order: idx++ })
-    }
-  }
-
-  if (Array.isArray(doc)) {
-    doc.forEach((item, i) => walk({ value: item, parentId: null, segment: i, order: i }))
-  } else {
-    let idx = 0
-    for (const [k, v] of Object.entries(doc)) walk({ value: v, parentId: null, segment: k, order: idx++ })
-  }
-
-  return { rootType, rows }
-}
 
 /**
  * 从平铺行还原 JsonDocument。按 `order` 字段排序同级子节点。
@@ -113,15 +65,4 @@ export function restoreJsonDocumentFromFlat(flat: FlatJsonTreeDocument): JsonDoc
     obj[key] = buildValue(r)
   }
   return obj
-}
-
-/**
- * 便捷入口：按 originalData 的类型还原（对象 → 对象，数组 → 数组）。
- */
-export function restoreJsonDocumentByOriginalType(
-  rows: JsonTreeNode[],
-  originalData: JsonDocument,
-): JsonDocument {
-  const rootType: FlatJsonTreeDocument['rootType'] = Array.isArray(originalData) ? 'array' : 'object'
-  return restoreJsonDocumentFromFlat({ rootType, rows })
 }

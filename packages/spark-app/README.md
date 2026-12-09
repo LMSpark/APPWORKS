@@ -49,7 +49,6 @@ await SparkApp.start({
 - `PluginManager`、`PluginRegistry` 与 preset 注册能力
 - `createThemeService`、`useTheme`
 - `AppPageUiHost`、页面对话框/选择器服务
-- `setupAutoRegister`
 - `useSystemPageDirtySource`
 
 ### 日志、错误与 AI 适配

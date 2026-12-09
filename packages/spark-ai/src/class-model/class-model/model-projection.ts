@@ -10,7 +10,6 @@ import type {
   AiApiJsDocMetadata,
   AiApiObjectMetadata,
   AiApiSourceProvenanceMetadata,
-  AiRuntimeApiMetadataJson,
 } from '../metadata'
 import type {
   AttributeMeta,
@@ -111,33 +110,6 @@ export function findNestedAttributeApi(
   const childKind = readAttributeLinkedKind(attribute)
   if (childKind === undefined) return undefined
   return resolveModuleApiOrUndefined(document, childKind)
-}
-
-export function collectModuleApiKinds(module: AiRuntimeApiMetadataJson): readonly string[] {
-  const kinds = new Set<string>()
-  const pending: AiApiObjectMetadata[] = [module.rootApi, ...Object.values(module.apiRegistry ?? {})]
-  while (pending.length > 0) {
-    const api = pending.shift()
-    if (api === undefined || kinds.has(api.kind)) continue
-    kinds.add(api.kind)
-    for (const attribute of api.attributes ?? []) {
-      const childKind = readAttributeLinkedKind(attribute)
-      if (childKind !== undefined) {
-        const childApi = resolveModuleApiFromRegistry(module, childKind)
-        if (childApi !== undefined) pending.push(childApi)
-        continue
-      }
-      if (attribute.api !== undefined && 'kind' in attribute.api) {
-        pending.push(attribute.api)
-      }
-    }
-    for (const action of api.actions) {
-      for (const ref of action.resultApis ?? []) {
-        if (ref.api !== undefined) pending.push(ref.api)
-      }
-    }
-  }
-  return [...kinds].sort()
 }
 
 function createConstructorMeta(api: AiApiObjectMetadata): ConstructorMeta | undefined {
@@ -248,10 +220,3 @@ function readAttributeLinkedKind(attribute: AiApiAttributeMetadata): string | un
   return undefined
 }
 
-function resolveModuleApiFromRegistry(
-  module: AiRuntimeApiMetadataJson,
-  kind: string,
-): AiApiObjectMetadata | undefined {
-  if (module.rootApi.kind === kind) return module.rootApi
-  return module.apiRegistry?.[kind]
-}

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1804,
+  "scannedFileCount": 1797,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -1224,21 +1224,6 @@
         "symbols": []
       }
     },
-    "packages/spark-ai/src/class-model/class-model/consistency.ts": {
-      "file": "files/packages/spark-ai/src/class-model/class-model/consistency.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-ai:class-model/class-model/consistency",
-        "sourcePath": "packages/spark-ai/src/class-model/class-model/consistency.ts",
-        "sourceFile": "packages/spark-ai/src/class-model/class-model/consistency.ts",
-        "packageName": "@spark-appworks/spark-ai",
-        "modulePath": "class-model/class-model/consistency",
-        "jsdoc": "@module @spark-appworks/spark-ai:class-model/class-model/consistency\n职责：维护 DTS DtsTypeDeclarationModel 知识链路中的 consistency 能力，围绕 ClassModelBuildConsistencyIssue 提供声明投影、协议读取、知识查询或运行时适配。\n边界：只服务 .d.ts => JSON => guide 的知识索引链路，不直接执行业务页面逻辑。\nAI用途：当需要判断 DtsTypeDeclarationModel 在 class-model/class-model/consistency 这一段如何生成、加载或投影时，用本模块定位职责。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": [
-          "ClassModelBuildConsistencyIssue"
-        ]
-      }
-    },
     "packages/spark-ai/src/class-model/class-model/declaration/component-provenance.ts": {
       "file": "files/packages/spark-ai/src/class-model/class-model/declaration/component-provenance.ts.json",
       "module": {
@@ -1523,7 +1508,7 @@
         "sourceFile": "packages/spark-ai/src/class-model/class-model/from-runtime-metadata.ts",
         "packageName": "@spark-appworks/spark-ai",
         "modulePath": "class-model/class-model/from-runtime-metadata",
-        "jsdoc": "@module @spark-appworks/spark-ai:class-model/class-model/from-runtime-metadata\n职责：维护 DTS DtsTypeDeclarationModel 知识链路中的 from-runtime-metadata 能力，围绕 RuntimeDocumentInput 提供声明投影、协议读取、知识查询或运行时适配。\n边界：只服务 .d.ts => JSON => guide 的知识索引链路，不直接执行业务页面逻辑。\nAI用途：当需要判断 DtsTypeDeclarationModel 在 class-model/class-model/from-runtime-metadata 这一段如何生成、加载或投影时，用本模块定位职责。",
+        "jsdoc": "@module @spark-appworks/spark-ai:class-model/class-model/from-runtime-metadata\n职责：维护 DTS DtsTypeDeclarationModel 知识链路中的 from-runtime-metadata 能力，围绕 runtime API metadata 提供声明投影、协议读取、知识查询或运行时适配。\n边界：只服务 .d.ts => JSON => guide 的知识索引链路，不直接执行业务页面逻辑。\nAI用途：当需要判断 DtsTypeDeclarationModel 在 class-model/class-model/from-runtime-metadata 这一段如何生成、加载或投影时，用本模块定位职责。",
         "jsdocSource": "leading-jsdoc",
         "symbols": []
       }
@@ -2174,21 +2159,6 @@
         "symbols": []
       }
     },
-    "packages/spark-app/src/app/auto-register.ts": {
-      "file": "files/packages/spark-app/src/app/auto-register.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-app:app/auto-register",
-        "sourcePath": "packages/spark-app/src/app/auto-register.ts",
-        "sourceFile": "packages/spark-app/src/app/auto-register.ts",
-        "packageName": "@spark-appworks/spark-app",
-        "modulePath": "app/auto-register",
-        "jsdoc": "@module @spark-appworks/spark-app:app/auto-register\n职责：提供 spark-app 应用壳中的 auto register 能力，连接路由、导航、认证、插件、页面 UI 或 AI 桥接。\n边界：负责应用层编排，不下沉实现底层数据模型，也不直接改写组件包的渲染协议。\nAI用途：排查页面打开、导航状态、权限上下文或应用侧 AI 接线时，用本模块确认 app 层入口。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": [
-          "AutoRegisterOptions"
-        ]
-      }
-    },
     "packages/spark-app/src/app/bootstrap.ts": {
       "file": "files/packages/spark-app/src/app/bootstrap.ts.json",
       "module": {
@@ -2257,22 +2227,6 @@
         "jsdocSource": "leading-jsdoc",
         "symbols": [
           "ErrorCode"
-        ]
-      }
-    },
-    "packages/spark-app/src/env.ts": {
-      "file": "files/packages/spark-app/src/env.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-app:env",
-        "sourcePath": "packages/spark-app/src/env.ts",
-        "sourceFile": "packages/spark-app/src/env.ts",
-        "packageName": "@spark-appworks/spark-app",
-        "modulePath": "env",
-        "jsdoc": "@module @spark-appworks/spark-app:env\n职责：提供 spark-app 应用壳中的 env 能力，连接路由、导航、认证、插件、页面 UI 或 AI 桥接。\n边界：负责应用层编排，不下沉实现底层数据模型，也不直接改写组件包的渲染协议。\nAI用途：排查页面打开、导航状态、权限上下文或应用侧 AI 接线时，用本模块确认 app 层入口。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": [
-          "SimpleEnvironment",
-          "SimpleEnvironmentInfo"
         ]
       }
     },
@@ -12914,8 +12868,6 @@
         "symbols": [
           "StringSchemaOptions",
           "NumberSchemaOptions",
-          "BooleanSchemaOptions",
-          "EnumSchemaOptions",
           "ObjectSchemaOptions"
         ]
       }
@@ -13211,19 +13163,6 @@
         "packageName": "@spark-appworks/spark-project-model",
         "modulePath": "index",
         "jsdoc": "@module @spark-appworks/spark-project-model:index\n职责：提供项目蓝图和页面配置域的公共入口，支撑 blueprint、page content、project session 与远程 IO。\n边界：只描述配置和项目结构，不渲染 Vue 组件，也不直接操作 spark-data 运行态。\nAI用途：读取、生成或同步项目页面配置时，用本模块确认项目模型字段和 IO 边界。\n\n@spark-appworks/spark-project-model\n领域模型：class 层级为主语。\n运行态页面加载与 ProjectWorkspace 均从根入口导出。",
-        "jsdocSource": "leading-jsdoc",
-        "symbols": []
-      }
-    },
-    "packages/spark-project-model/src/io/http.ts": {
-      "file": "files/packages/spark-project-model/src/io/http.ts.json",
-      "module": {
-        "name": "@spark-appworks/spark-project-model:io/http",
-        "sourcePath": "packages/spark-project-model/src/io/http.ts",
-        "sourceFile": "packages/spark-project-model/src/io/http.ts",
-        "packageName": "@spark-appworks/spark-project-model",
-        "modulePath": "io/http",
-        "jsdoc": "@module @spark-appworks/spark-project-model:io/http\n职责：提供项目模型和页面配置域中的 http 能力，支撑 navigation、page content、project session 或远程 IO。\n边界：只描述配置和项目结构，不渲染 Vue 组件，也不直接操作 spark-data 运行态。\nAI用途：读取、生成或同步项目页面配置时，用本模块确认项目模型字段和 IO 边界。\n\nHTTP 客户端辅助：路径归一化、请求头拦截器。",
         "jsdocSource": "leading-jsdoc",
         "symbols": []
       }
@@ -14084,19 +14023,6 @@
         "symbols": []
       }
     },
-    "src/composables/useApplicationRouter.ts": {
-      "file": "files/src/composables/useApplicationRouter.ts.json",
-      "module": {
-        "name": "app:composables/useApplicationRouter",
-        "sourcePath": "src/composables/useApplicationRouter.ts",
-        "sourceFile": "src/composables/useApplicationRouter.ts",
-        "packageName": "app",
-        "modulePath": "composables/useApplicationRouter",
-        "jsdoc": "@module app:composables/useApplicationRouter\n职责：提供主应用 useApplicationRouter 能力，按应用 projectId 解析和构建前端路由。\n边界：只处理 app 层编排和 UI 入口，不定义底层包的核心协议，也不绕过配置真源。\nAI用途：需要理解应用入口、平台视图或业务服务接线时，用本模块定位 composables/useApplicationRouter。",
-        "jsdocSource": "source-file-jsdoc",
-        "symbols": []
-      }
-    },
     "src/composables/useNotifications.ts": {
       "file": "files/src/composables/useNotifications.ts.json",
       "module": {
@@ -14112,19 +14038,6 @@
           "DesktopNotificationPermission",
           "OfflineNotificationStatus"
         ]
-      }
-    },
-    "src/composables/useProjectRouter.ts": {
-      "file": "files/src/composables/useProjectRouter.ts.json",
-      "module": {
-        "name": "app:composables/useProjectRouter",
-        "sourcePath": "src/composables/useProjectRouter.ts",
-        "sourceFile": "src/composables/useProjectRouter.ts",
-        "packageName": "app",
-        "modulePath": "composables/useProjectRouter",
-        "jsdoc": "app 的 composables/useProjectRouter 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
-        "jsdocSource": "inferred",
-        "symbols": []
       }
     },
     "src/layout/AppBreadcrumb.vue": {
@@ -20203,7 +20116,7 @@
         "sourceFile": "src/services/page-design/page-design-agent-workflow-binding.ts",
         "packageName": "app",
         "modulePath": "services/page-design/page-design-agent-workflow-binding",
-        "jsdoc": "@module app:services/page-design/page-design-agent-workflow-binding\n职责：承载 pageDesign 领域的 AI workflow binding 能力——合法业务逻辑（MODULE_ID、类型、resolve/build、SOP、gate）+ binding 片段（editorGetter / gateExecutor / systemPromptInterpolator）。\n边界：只做 pageDesign 领域能力注入，不手写 workflow definition（definition 由设计器落盘 JSON 承载），也不承载解释器组合（由 agent-workflow-bindings.ts 薄组合入口完成）。\nAI用途：排查 pageDesign AI 注册如何从 definition + binding 解释而来时，用本模块定位领域 binding 片段。",
+        "jsdoc": "@module app:services/page-design/page-design-agent-workflow-binding\n职责：承载 pageDesign 领域的 AI workflow binding 能力——合法业务逻辑（MODULE_ID、类型、resolve/build、SOP、gate）。\n边界：只做 pageDesign 领域能力注入，不手写 workflow definition（definition 由设计器落盘 JSON 承载），也不承载解释器组合（由 agent-workflow-bindings.ts 薄组合入口完成）。\nAI用途：排查 pageDesign AI 注册如何从 definition + binding 解释而来时，用本模块定位领域 binding 片段。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
           "PageDesignRunInput",
@@ -20480,8 +20393,6 @@
         "jsdocSource": "leading-jsdoc",
         "symbols": [
           "FileChangeEvent",
-          "DataBatchJobEvent",
-          "DataChangeEvent",
           "AppSseConnectionLease"
         ]
       }
@@ -26431,19 +26342,6 @@
         "symbols": []
       }
     },
-    "src/views/features/data-platform/shared/model/design-json-ui.ts": {
-      "file": "files/src/views/features/data-platform/shared/model/design-json-ui.ts.json",
-      "module": {
-        "name": "app:views/features/data-platform/shared/model/design-json-ui",
-        "sourcePath": "src/views/features/data-platform/shared/model/design-json-ui.ts",
-        "sourceFile": "src/views/features/data-platform/shared/model/design-json-ui.ts",
-        "packageName": "app",
-        "modulePath": "views/features/data-platform/shared/model/design-json-ui",
-        "jsdoc": "@module app:views/features/data-platform/shared/model/design-json-ui\n设计页 JSON 编辑辅助（无 type assertion，供 semi/structured 窄交互复用）。",
-        "jsdocSource": "source-file-jsdoc",
-        "symbols": []
-      }
-    },
     "src/views/features/data-platform/shared/model/use-staged-design-page.ts": {
       "file": "files/src/views/features/data-platform/shared/model/use-staged-design-page.ts.json",
       "module": {
@@ -29519,10 +29417,6 @@
       "sourcePath": "packages/spark-json-document/src/tree/tree-types.ts",
       "file": "files/packages/spark-json-document/src/tree/tree-types.ts.json"
     },
-    "AutoRegisterOptions": {
-      "sourcePath": "packages/spark-app/src/app/auto-register.ts",
-      "file": "files/packages/spark-app/src/app/auto-register.ts.json"
-    },
     "BaseCondition": {
       "sourcePath": "backend-api-contracts/common.ts",
       "file": "files/backend-api-contracts/common.ts.json"
@@ -29803,10 +29697,6 @@
       "sourcePath": "src/platform-adapters/project/blueprint-workspace/blueprint-workspace-tree-loader.ts",
       "file": "files/src/platform-adapters/project/blueprint-workspace/blueprint-workspace-tree-loader.ts.json"
     },
-    "BooleanSchemaOptions": {
-      "sourcePath": "packages/spark-json-document/src/schema/schema-helpers.ts",
-      "file": "files/packages/spark-json-document/src/schema/schema-helpers.ts.json"
-    },
     "BootstrapAuthenticate": {
       "sourcePath": "packages/spark-app/src/types.ts",
       "file": "files/packages/spark-app/src/types.ts.json"
@@ -29994,10 +29884,6 @@
     "ClassModelAttributeGuideInput": {
       "sourcePath": "packages/spark-ai/src/class-model/knowledge/class-model-knowledge-service.ts",
       "file": "files/packages/spark-ai/src/class-model/knowledge/class-model-knowledge-service.ts.json"
-    },
-    "ClassModelBuildConsistencyIssue": {
-      "sourcePath": "packages/spark-ai/src/class-model/class-model/consistency.ts",
-      "file": "files/packages/spark-ai/src/class-model/class-model/consistency.ts.json"
     },
     "ClassModelDeclarationRelation": {
       "sourcePath": "packages/spark-ai/src/class-model/class-model/types.ts",
@@ -30826,14 +30712,6 @@
     "DatabaseServerEditState": {
       "sourcePath": "src/platform-adapters/resources/database/server/view-ops.ts",
       "file": "files/src/platform-adapters/resources/database/server/view-ops.ts.json"
-    },
-    "DataBatchJobEvent": {
-      "sourcePath": "src/services/sse-events.ts",
-      "file": "files/src/services/sse-events.ts.json"
-    },
-    "DataChangeEvent": {
-      "sourcePath": "src/services/sse-events.ts",
-      "file": "files/src/services/sse-events.ts.json"
     },
     "DataColumn": {
       "sourcePath": "packages/spark-data/src/types/column-and-table.ts",
@@ -32878,10 +32756,6 @@
     "EnumMemberConstSchemaResult": {
       "sourcePath": "packages/spark-ai/src/class-model/class-model/declaration/dts-enum-schema.ts",
       "file": "files/packages/spark-ai/src/class-model/class-model/declaration/dts-enum-schema.ts.json"
-    },
-    "EnumSchemaOptions": {
-      "sourcePath": "packages/spark-json-document/src/schema/schema-helpers.ts",
-      "file": "files/packages/spark-json-document/src/schema/schema-helpers.ts.json"
     },
     "EnvironmentInfo": {
       "sourcePath": "packages/spark-app/src/types.ts",
@@ -36994,14 +36868,6 @@
     "SignatureRecord": {
       "sourcePath": "src/views/features/application/smart-bid/domain/operation/agent-module/models/production-action-modules.ts",
       "file": "files/src/views/features/application/smart-bid/domain/operation/agent-module/models/production-action-modules.ts.json"
-    },
-    "SimpleEnvironment": {
-      "sourcePath": "packages/spark-app/src/env.ts",
-      "file": "files/packages/spark-app/src/env.ts.json"
-    },
-    "SimpleEnvironmentInfo": {
-      "sourcePath": "packages/spark-app/src/env.ts",
-      "file": "files/packages/spark-app/src/env.ts.json"
     },
     "Sm2PublicKeyResult": {
       "sourcePath": "backend-api-contracts/common.ts",

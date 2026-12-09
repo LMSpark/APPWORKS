@@ -17,7 +17,7 @@
 ```text
 ClassModelAgentAdapter.register({ host, alias, metadata, moduleClass, options })
   ├─ resolveRuntimeApiMetadataJson(metadata)
-  ├─ createClassModelDocumentFromRuntimeDocument()
+  ├─ createClassModelDocumentFromRuntimeApiMetadata()
   ├─ new ClassModelRuntime({ document, knowledge, scriptExecutor })
   │    └─ model_script → executeAiNativeScript(instance, rootApi, script)
   └─ host.register(AiAgentRegistration)

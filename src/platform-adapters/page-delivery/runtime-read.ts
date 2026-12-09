@@ -38,12 +38,6 @@ export async function readLowcodePageFiles(commands: readonly ProjectModel.PageF
   }
 }
 
-export async function readLowcodePageFile(command: ProjectModel.PageFileReadCommand): Promise<string> {
-  const [text] = await readLowcodePageFiles([command])
-  if (text === undefined) throw new Error('PAGE_TOOL_FILE_MISSING: 未找到指定工具文件')
-  return text
-}
-
 /** 记录文件对象和登录代次，保留原导航指针供精确回读。 */
 export function capturePublicationManifestFile(versions: ReturnType<typeof ProjectModel.parsePageToolPublicationVersions>):
 NonNullable<RuntimePagePublicationResolution['manifestFile']> {

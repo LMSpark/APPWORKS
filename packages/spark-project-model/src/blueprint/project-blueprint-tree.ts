@@ -10,7 +10,6 @@ import { ProjectBlueprintNode, projectNodeDeliveryKind, formatProjectDescription
 import type { ProjectPageSurface, ProjectDescriptionContext, ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData, ProjectBlueprintTreeNodeLocation, ProjectPageNodeSummary } from './project-blueprint-node'
 
 export function normalizePageIdFromPath(path: string | undefined | null): string { return path ? path.replace(/^cfg:/, '').replace(/^\/+/, '').split('?')[0]?.trim() ?? '' : '' }
-export function normalizeConfigPageId(value: string | undefined | null): string { return value?.trim() ?? '' }
 export function parseConfigToolPageId(target: string | undefined | null): string {
   if (!target?.startsWith('cfg:')) return ''
   const separator = target.indexOf('?')
@@ -39,7 +38,6 @@ export function normalizeBlueprintTree(config: Partial<ProjectBlueprintTreeData>
   if (!config.nodeId || !config.projectId || !config.capability || !config.kind || !config.source) throw new Error('项目蓝图根缺少正式合同')
   return { ...normalizeProjectBlueprintTreeNodeData({ ...config, nodeId: config.nodeId, parentNodeId: config.parentNodeId ?? '', projectId: config.projectId, capability: config.capability, kind: config.kind, source: config.source }), children: (config.children ?? []).map(normalizeProjectBlueprintTreeNodeData) }
 }
-export function buildBlueprintTree(children: ProjectBlueprintTreeNodeData[], options?: Partial<Omit<ProjectBlueprintTreeData, 'children'>>): ProjectBlueprintTreeData { return normalizeBlueprintTree({ ...options, children }) }
 export function findNodeById(nodes: readonly ProjectBlueprintTreeNodeData[], targetId: string): ProjectBlueprintTreeNodeData | null {
   for (const node of nodes) { if (node.nodeId === targetId) return node; const found = findNodeById(node.children ?? [], targetId); if (found) return found }
   return null
@@ -54,7 +52,6 @@ export function resolvePageNodePageId(node: ProjectBlueprintTreeNodeData | null 
   return target?.startsWith('cfg:') === true ? parseConfigToolPageId(target) : target?.startsWith('/__page/') === true ? normalizePageIdFromPath(target.slice('/__page/'.length)) : ''
 }
 export function resolveNavPageSummaryId(node: ProjectBlueprintTreeNodeData): string { return resolvePageNodePageId(node) || (projectNodeDeliveryKind(node) === 'system-page' ? normalizePageIdFromPath(node.navigation?.target) : '') }
-export function findConfigNodeByPageId(nodes: readonly ProjectBlueprintTreeNodeData[], pageId: string): ProjectBlueprintTreeNodeData | null { return findPageNodeByPageId(nodes, pageId) }
 export function findPageNodeByPageId(nodes: readonly ProjectBlueprintTreeNodeData[], pageId: string): ProjectBlueprintTreeNodeData | null {
   for (const node of nodes) { if (resolvePageNodePageId(node) === pageId) return node; const found = findPageNodeByPageId(node.children ?? [], pageId); if (found) return found }
   return null

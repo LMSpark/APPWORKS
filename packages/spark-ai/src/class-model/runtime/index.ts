@@ -6,7 +6,6 @@
  */
 export {
   createClassModelDocumentFromRuntimeApiMetadata,
-  createClassModelDocumentFromRuntimeDocument,
 } from '../class-model/from-runtime-metadata'
 
 export {

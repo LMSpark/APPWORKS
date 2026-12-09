@@ -38,11 +38,6 @@ export function parseJsonObject(raw: string): Record<string, unknown> {
   return value
 }
 
-export function readJsonArray(record: Record<string, unknown>, key: string): unknown[] {
-  const value = record[key]
-  return Array.isArray(value) ? value : []
-}
-
 export function parseJsonValue(raw: string, empty: unknown): unknown {
   const trimmed = raw.trim()
   if (!trimmed) return empty

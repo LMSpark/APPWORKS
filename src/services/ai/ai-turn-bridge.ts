@@ -23,16 +23,6 @@ const AI_TURN_EVENT_TIMEOUT_MS = 300_000
 const AI_TURN_IDLE_TIMEOUT_MS = 90_000
 const TOOL_CALL_SETTLE_MS = 40
 const MAX_UNBOUND_EVENTS = 100
-const MAX_AI_TURN_DIAGNOSTICS = 300
-
-type AiTurnBridgeDiagnostic = Readonly<{
-  at: number
-  type: string
-  sessionId?: string
-  turnId?: string
-  message?: string
-  details?: Record<string, unknown>
-}>
 
 type AiTurnTimeouts = Readonly<{
   timeoutMs: number
@@ -75,34 +65,17 @@ export type AiAgentTurnBridgeOptions = Readonly<{
   onAccepted?: (identity: Readonly<{sessionId:string;turnId:string;localTurnId:string}>) => void
 }>
 
-const aiTurnDiagnostics: AiTurnBridgeDiagnostic[] = []
-
 export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {}): AiAgentTurnCallbacks {
   const timeouts = readTimeouts(options)
   const toolBindings = new Map<string, LowcodeToolBinding>()
   const continuations = new Map<string, PendingContinuation>()
 
   return {
-    prepareSession: (input) => {
-      recordAiTurnDiagnostic({
-        type: 'prepare-session-lowcode-owned',
-        sessionId: input.sessionId,
-        details: {
-          agentId: input.scope.businessRegistrationId,
-          toolCount: input.tools.length,
-        },
-      })
-      return Promise.resolve()
-    },
+    prepareSession: () => Promise.resolve(),
     executeTurn: async (input) => {
       const continuation = continuations.get(input.sessionId)
       if (continuation !== undefined) {
         continuations.delete(input.sessionId)
-        recordAiTurnDiagnostic({
-          type: 'turn-continue-wait',
-          sessionId: input.sessionId,
-          turnId: input.turn.turnId,
-        })
         const outcome = await continuation.collector.result
         retainToolBinding(toolBindings, input, outcome)
         return outcome.result
@@ -117,12 +90,6 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
       try {
         const connection = await waitForAppSseConnectionLease()
         collector = createLowcodeTurnCollector(input, timeouts, connection)
-        recordAiTurnDiagnostic({
-          type: 'turn-start-request',
-          sessionId: input.sessionId,
-          turnId: input.turn.turnId,
-          details: { agentId },
-        })
         connection.assertCurrent()
         // lowcode /api/ai/turns 每次创建一段新的持久会话；不复用 spark-ai
         // 的本地业务 sessionId，避免覆盖或重复创建已有后端会话。
@@ -131,21 +98,9 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
         collector.bind(ack)
         const outcome = await collector.result
         retainToolBinding(toolBindings, input, outcome)
-        recordAiTurnDiagnostic({
-          type: 'turn-complete',
-          sessionId: ack.sessionId,
-          turnId: ack.turnId,
-          details: { toolCallCount: outcome.result.toolCalls.length },
-        })
         return outcome.result
       } catch (error) {
         collector?.close()
-        recordAiTurnDiagnostic({
-          type: 'turn-error',
-          sessionId: input.sessionId,
-          turnId: input.turn.turnId,
-          message: errorMessage(error),
-        })
         throw error
       }
     },
@@ -176,12 +131,6 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
       continuations.set(input.sessionId, { collector })
       try {
         connection.assertCurrent()
-        recordAiTurnDiagnostic({
-          type: 'tool-results-append',
-          sessionId: binding.sessionId,
-          turnId: binding.pendingTurnId,
-          details: { toolResultCount: toolResults.length },
-        })
         await lowcodeRealtime.appendAgentToolResults({
           sessionId: binding.sessionId,
           turnId: binding.pendingTurnId,
@@ -194,14 +143,6 @@ export function createAiAgentTurnCallbacks(options: AiAgentTurnBridgeOptions = {
       }
     },
   }
-}
-
-export function readAiTurnBridgeDiagnostics(): readonly AiTurnBridgeDiagnostic[] {
-  return aiTurnDiagnostics.map(item => ({ ...item }))
-}
-
-export function clearAiTurnBridgeDiagnostics(): void {
-  aiTurnDiagnostics.length = 0
 }
 
 function createLowcodeTurnCollector(
@@ -441,12 +382,6 @@ function emitStreamEvent(input: AiAgentStreamTurnInput, type: 'delta' | 'result'
       turnId: input.turn.turnId,
     },
   })
-  recordAiTurnDiagnostic({
-    type: 'turn-frame',
-    sessionId: input.sessionId,
-    turnId: input.turn.turnId,
-    details: { frameType: type },
-  })
 }
 
 function toToolBindingKey(sessionId: string, turnId: string): string {
@@ -459,26 +394,3 @@ function readText(value: unknown): string | undefined {
   return normalized === '' ? undefined : normalized
 }
 
-type RecordAiTurnDiagnosticCommand = Readonly<{
-  type: string
-  sessionId?: string
-  turnId?: string
-  message?: string
-  details?: Record<string, unknown>
-}>
-
-function recordAiTurnDiagnostic(command: RecordAiTurnDiagnosticCommand): void {
-  aiTurnDiagnostics.push({
-    at: Date.now(),
-    type: command.type,
-    ...(command.sessionId === undefined ? {} : { sessionId: command.sessionId }),
-    ...(command.turnId === undefined ? {} : { turnId: command.turnId }),
-    ...(command.message === undefined ? {} : { message: command.message }),
-    ...(command.details === undefined ? {} : { details: command.details }),
-  })
-  while (aiTurnDiagnostics.length > MAX_AI_TURN_DIAGNOSTICS) aiTurnDiagnostics.shift()
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}

@@ -40,12 +40,6 @@ export function isPrivateMember(member: ts.Declaration): boolean {
   return ts.isClassElement(member) && member.name !== undefined && ts.isPrivateIdentifier(member.name)
 }
 
-/** 判断类属性声明是否为私有成员（private 关键字或 # 前缀）。 */
-export function isPrivateProperty(member: ts.PropertyDeclaration | ts.PropertySignature): boolean {
-  if (ts.isPropertyDeclaration(member)) return isPrivateMember(member)
-  return false
-}
-
 /** 从属性名节点提取名称文本。 */
 export function readMemberName(name: ts.PropertyName): string | undefined {
   if (ts.isIdentifier(name)) return name.text

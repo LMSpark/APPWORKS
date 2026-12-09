@@ -26,11 +26,3 @@ const DEFAULT_CONFIG: AppConfig = {
 export function loadConfig(config: Partial<AppConfig> = {}): Promise<AppConfig> {
   return Promise.resolve({ ...DEFAULT_CONFIG, ...config })
 }
-
-/**
- * 获取功能开关
- */
-export function isFeatureEnabled(config: AppConfig, feature: keyof AppConfig['features']): boolean {
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- features 可选，?. 结果可能为 undefined
-  return config.features?.[feature] ?? false
-}

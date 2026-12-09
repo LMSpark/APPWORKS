@@ -14,38 +14,6 @@
     ]
   },
   "$defs": {
-    "AiTurnBridgeDiagnostic": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "title": "AiTurnBridgeDiagnostic",
-      "properties": {
-        "at": {
-          "type": "number"
-        },
-        "type": {
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string"
-        },
-        "turnId": {
-          "type": "string"
-        },
-        "message": {
-          "type": "string"
-        },
-        "details": {
-          "type": "object",
-          "properties": {},
-          "additionalProperties": true
-        }
-      },
-      "required": [
-        "at",
-        "type"
-      ],
-      "additionalProperties": false
-    },
     "AiAgentTurnBridgeOptions": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -90,57 +58,8 @@
       }
     }
   },
-  "generatedAt": "2026-12-02T08:03:15.551Z",
+  "generatedAt": "2026-12-08T22:55:10.900Z",
   "models": {
-    "AiTurnBridgeDiagnostic": {
-      "name": "AiTurnBridgeDiagnostic",
-      "jsdoc": "",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "Readonly<{\n    at: number;\n    type: string;\n    sessionId?: string;\n    turnId?: string;\n    message?: string;\n    details?: Record<string, unknown>;\n}>",
-        "declarationRelations": [
-          {
-            "kind": "alias",
-            "typeText": "Readonly<{\n    at: number;\n    type: string;\n    sessionId?: string;\n    turnId?: string;\n    message?: string;\n    details?: Record<string, unknown>;\n}>",
-            "targetName": "Readonly"
-          }
-        ],
-        "members": {
-          "attributes": [
-            {
-              "name": "at",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "type",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "sessionId",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "turnId",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "message",
-              "readable": true,
-              "writable": false
-            },
-            {
-              "name": "details",
-              "readable": true,
-              "writable": false
-            }
-          ]
-        }
-      }
-    },
     "AiAgentTurnBridgeOptions": {
       "name": "AiAgentTurnBridgeOptions",
       "jsdoc": "",

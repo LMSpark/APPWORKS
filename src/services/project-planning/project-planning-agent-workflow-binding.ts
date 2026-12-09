@@ -177,20 +177,6 @@ export function resolveProjectPlanningRunInput(
   }
 }
 
-export function resolveBlueprintPlanningRunInput(
-  project: ProjectBlueprint,
-  nodeId: string,
-): BlueprintPlanningRunInput {
-  const node = project.readBlueprintNodePlanningInput(nodeId)
-  return {
-    nodeId: node.nodeId,
-    title: node.title,
-    kind: node.kind,
-    requirement: node.requirement,
-    ...(node.planningAttachmentRef === undefined ? {} : { planningAttachmentRef: node.planningAttachmentRef }),
-  }
-}
-
 export function formatProjectPlanningPromptContext(input: ProjectPlanningRunInput): string {
   const lines = [
     '项目策划输入（短需求 + 附件详细说明）：',
@@ -649,24 +635,6 @@ export function createProjectPlanningSystemPrompt(input: ProjectPlanningAgentInp
     '输出要求: children 节点使用稳定英文 nodeId；parentNodeId/projectId 明确归属，kind 表达业务种类，capability.name/description 承载需求；navigation/dataSpace/prototype 按真实事实填写，source 保留后端源字段。场景 ID 仅放 dataSpace.scenarioId，不推导工具或物理模型身份。',
     '模型来源: generated/dts-class-model。',
   ].join('\n')
-}
-
-export function createProjectPlanningToolLoopNudge(context: {
-  reason: 'plan_without_tool' | 'execution_phase' | 'model_script_retry'
-  moduleInstanceId: string
-}): string | undefined {
-  const projectId = context.moduleInstanceId.trim()
-  if (projectId.length === 0) return undefined
-  switch (context.reason) {
-    case 'plan_without_tool':
-      return `projectId="${projectId}"；禁止只输出计划，下一回合必须发起 tool_call（见 model_action_guide / RECOVERY_HINT）。`
-    case 'execution_phase':
-      return `projectId="${projectId}"；目录/指南阶段已完成，直接 model_script：根对象是 this（ProjectBlueprint），先 await this.readProjectPlanningInput() / await this.readBlueprintPlanningInputs()，再 await this.replaceBlueprintChildren({ children })。当前正式 DataView 命令允许一轮混合新增多个独立叶子并更新多个原树现存叶节点的正式 name/memo，或单独新增/更新；另允许纯 move/reorder 批次，但只移动当前完整原树的同项目现存叶节点，必要 sibling reorder 必须显式提供正式 prowid/FunOrderValue，批次不得混入 create/update/delete，目标父节点须来自原树且不得与移动节点同批。删除及其他字段更新必须保留结果并停止，不能拆批。每个节点必须声明真实 kind 与 capability，交付资源只写 navigation.target。`
-    case 'model_script_retry':
-      return `projectId="${projectId}"；按 RECOVERY_HINT 修正后重试 model_script；项目蓝图必须包含至少一个有明确 kind 的业务节点。`
-    default:
-      return undefined
-  }
 }
 
 export function evaluateProjectPlanningBeforeFunctionCall(

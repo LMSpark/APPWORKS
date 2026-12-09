@@ -227,10 +227,3 @@ export function getActionDefaultLabel(action: BuiltinActionName): string {
   return ACTION_TEMPLATE_MAP[action].label
 }
 
-/**
- * 判断是否为已知 action 名。
- */
-export function isKnownAction(action: string): action is BuiltinActionName {
-  return action in ACTION_TEMPLATE_MAP
-}
-

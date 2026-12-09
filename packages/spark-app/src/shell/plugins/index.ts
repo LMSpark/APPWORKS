@@ -18,8 +18,7 @@ export {
 } from './registry'
 
 export {
-  registerBuiltinPlugins,
-  registerAllPresetPlugins
+  registerBuiltinPlugins
 } from './presets'
 
 export type {

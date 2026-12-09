@@ -23,10 +23,6 @@ export function databaseCatalogStagedViewCanSave(view: DataView): boolean {
     && (view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())
 }
 
-export function databaseCatalogFieldCanSave(view: DataView): boolean {
-  return databaseCatalogStagedViewCanSave(view)
-}
-
 /** 在本次已查询表下准备字段草稿；物理加列仍由原 DataSet 保存处理。 */
 export async function databaseCatalogFieldBeginCreate(input: Readonly<{fields: DataView; tables: DataView}>): Promise<void> {
   const {fields, tables} = input

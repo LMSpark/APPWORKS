@@ -189,20 +189,6 @@ export function databaseCatalogRelationChoosePeer(options: Readonly<{
   })
 }
 
-export function databaseCatalogRelationCanChangePeer(
-  view: DataView | undefined,
-  session: DatabaseCatalogRelationSession | undefined,
-  context: DatabaseCatalogTableContext | undefined,
-): boolean {
-  if (!view || !session || !context || view.requestState !== RequestState.Loaded || view.mutating || view.hasUnconfirmedSave) return false
-  try {
-    const row = databaseCatalogRelationAssertSession(view, session, context)
-    const prefix = session.currentRole === 'master' ? 'fk' : 'pk'
-    return [`${prefix}dbid`, `${prefix}tbid`, `${prefix}table`, 'RelshipExp']
-      .every(field => view.fieldAccess(row, field).read === 'visible' && view.fieldAccess(row, field).write === 'allowed')
-  } catch { return false }
-}
-
 export function databaseCatalogRelationCancel(view: DataView, session: DatabaseCatalogRelationSession): void {
   if (view.mutating || view.hasUnconfirmedSave) throw new Error('关系保存结果待确认，不能取消编辑')
   if (session.mode === 'add') {

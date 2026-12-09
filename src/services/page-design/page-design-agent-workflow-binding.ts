@@ -1,29 +1,20 @@
 /**
  * @module app:services/page-design/page-design-agent-workflow-binding
- * 职责：承载 pageDesign 领域的 AI workflow binding 能力——合法业务逻辑（MODULE_ID、类型、resolve/build、SOP、gate）+ binding 片段（editorGetter / gateExecutor / systemPromptInterpolator）。
+ * 职责：承载 pageDesign 领域的 AI workflow binding 能力——合法业务逻辑（MODULE_ID、类型、resolve/build、SOP、gate）。
  * 边界：只做 pageDesign 领域能力注入，不手写 workflow definition（definition 由设计器落盘 JSON 承载），也不承载解释器组合（由 agent-workflow-bindings.ts 薄组合入口完成）。
  * AI用途：排查 pageDesign AI 注册如何从 definition + binding 解释而来时，用本模块定位领域 binding 片段。
  */
-import {
-  CLASS_MODEL_TOOL_NAMES,
-  createWorkerDtsClassModelKnowledgeProvider,
-  type ClassModelKnowledgeProvider,
-} from '@spark-appworks/spark-ai/class-model'
+import type { ClassModelKnowledgeProvider } from '@spark-appworks/spark-ai/class-model'
 import type {
   AiAgentBeforeFunctionCallDirective,
   AiAgentBeforeFunctionCallOptions,
-  AgentWorkflowRuntimeGateCommand,
-  AgentWorkflowRuntimeGateResult,
   AiAgentRuntimeContext,
-  AiAgentToolLoopNudgeContext,
   AiAgentToolLoopNudgeReason,
 } from '@spark-appworks/spark-ai/agent'
 import type { ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import type { ProjectBlueprint } from '@spark-appworks/spark-project-model'
-import { classModelKnowledgeWorkerUrl, getDtsClassModelManifestUrl } from '@/services/class-model-artifacts/artifact-urls'
 import {
   evaluatePageDesignMutationToolGate,
-  evaluatePageDesignScriptOperationGate,
   isPageDesignDataSetOnlyMode,
   readPageDesignRunContext,
   type PageDesignAllowedOperations,
@@ -34,9 +25,6 @@ import { APPLICATION_CATALOG_PROJECT_ID } from '@/platform-adapters/application-
 export type { PageDesignAllowedOperations, PageDesignRunMode }
 
 export const PAGE_DESIGN_MODULE_ID = 'pageDesign'
-
-/** pageDesign editorSource — 薄组合入口据此路由 editorGetter。 */
-export const PAGE_DESIGN_EDITOR_SOURCE = 'pageDesign'
 
 /** pageDesign SOP：toolLoopNudge 触发时机与 pageId / allowedOperations 上下文。 */
 export function buildPageDesignToolLoopNudge(
@@ -168,11 +156,6 @@ function leaveRequestPageDesignHintLines(input: PageDesignRunInput): readonly st
   ]
 }
 
-/** pageDesign gate 规则 kind 白名单——未知 kind fail-fast。 */
-const PAGE_DESIGN_GATE_RULE_KINDS = new Set([
-  'pageDesignMutationToolGate',
-])
-
 /** Page Design Editor Getter Options 的调用配置。 */
 export type PageDesignEditorGetterOptions = Readonly<{
   /** 按 moduleInstanceId（即 requestId）返回 pageDesign 编辑器。 */
@@ -232,87 +215,6 @@ export function evaluatePageDesignBeforeFunctionCall(
     reason: gate.reason ?? 'pageDesign gate rejected mutation tool.',
     ...(gate.fix === undefined ? {} : { fix: gate.fix }),
   }
-}
-
-/**
- * 创建 pageDesign editorGetter 片段——解释器 resolveInstance 据此拿 ProjectWorkspace。
- * editorSource=pageDesign 时，薄组合入口把此 getter 注入 editorGetterRegistry。
- */
-export function createPageDesignEditorGetter(
-  options: PageDesignEditorGetterOptions,
-): (context: AiAgentRuntimeContext) => ProjectWorkspace {
-  return context => resolvePageDesignProject(options, context)
-}
-
-/**
- * pageDesign gateExecutor 片段——读运行时上下文，复用 evaluatePageDesignMutationToolGate。
- * 未知 rule kind fail-fast。
- */
-export function executePageDesignGate(
-  command: AgentWorkflowRuntimeGateCommand,
-): AgentWorkflowRuntimeGateResult {
-  for (const rule of command.rules) {
-    if (!PAGE_DESIGN_GATE_RULE_KINDS.has(rule.kind)) {
-      throw new Error(`pageDesign gateExecutor: unknown gate rule kind "${rule.kind}".`)
-    }
-  }
-  const pageId = command.options.moduleInstanceId.trim()
-  if (pageId.length === 0) {
-    return { ok: true }
-  }
-  const runContext = readPageDesignRunContext(pageId)
-  if (runContext === undefined) return { ok: false, reason: 'PAGE_DESIGN_REQUEST_MISSING' }
-  const allowedOperations = runContext.allowedOperations
-  const gate = evaluatePageDesignScriptOperationGate({
-    toolName: command.options.toolName,
-    ...(allowedOperations === undefined ? {} : { allowedOperations }),
-    args: command.options.args,
-  })
-  if (gate.ok) return { ok: true }
-  return {
-    ok: false,
-    reason: gate.reason ?? 'pageDesign gate rejected mutation tool.',
-    ...(gate.fix === undefined ? {} : { fix: gate.fix }),
-  }
-}
-
-/** pageDesign toolLoopNudge 上下文读取——复用 buildPageDesignToolLoopNudge。 */
-export function createPageDesignToolLoopNudge(
-  context: AiAgentToolLoopNudgeContext,
-): string | undefined {
-  const requestId = context.moduleInstanceId.trim()
-  const runContext = readPageDesignRunContext(requestId)
-  if (runContext === undefined) return undefined
-  const pageId = runContext.pageId
-  return buildPageDesignToolLoopNudge(
-    context.reason,
-    pageId,
-    runContext.allowedOperations,
-  )
-}
-
-/** pageDesign executionToolNames——视为已进入执行阶段的工具名。 */
-export const PAGE_DESIGN_EXECUTION_TOOL_NAMES = new Set<string>([
-  CLASS_MODEL_TOOL_NAMES.script,
-])
-
-/** pageDesign planWithoutToolMarkers——扩展 plan-without-tool 检测关键词。 */
-export const PAGE_DESIGN_PLAN_WITHOUT_TOOL_MARKERS = [
-  'openpagedesign',
-  'editnodetree',
-  'loadscenarioviews',
-  'settext',
-] as const
-
-/**
- * pageDesign 知识 provider 工厂——Worker URL 在 app 层，rootClassName 来自 definition 声明。
- */
-export function createPageDesignKnowledgeProvider(rootClassName: string): ClassModelKnowledgeProvider {
-  return createWorkerDtsClassModelKnowledgeProvider({
-    workerUrl: classModelKnowledgeWorkerUrl,
-    dtsClassModelManifestUrl: getDtsClassModelManifestUrl(),
-    rootClassName,
-  })
 }
 
 export {

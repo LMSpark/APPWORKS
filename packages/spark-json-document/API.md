@@ -326,30 +326,6 @@ function numberSchema(description: string, options?: NumberSchemaOptions): JsonS
 
 数字 schema。
 
-#### `booleanSchema(description, options?)`
-
-```ts
-type BooleanSchemaOptions = Readonly<{ nullable?: boolean }>
-
-function booleanSchema(description: string, options?: BooleanSchemaOptions): JsonSchemaObject
-```
-
-布尔 schema。
-
-#### `enumSchema(values, description, options?)`
-
-```ts
-type EnumSchemaOptions = Readonly<{ type?: 'string' | 'number'; nullable?: boolean }>
-
-function enumSchema(
-  values: ReadonlyArray<string | number | boolean | null>,
-  description: string,
-  options?: EnumSchemaOptions,
-): JsonSchemaObject
-```
-
-枚举 schema。自动推断 type：值中含 `number` 则为 `'number'`，否则为 `'string'`。
-
 #### `arraySchema(items?, description?)`
 
 ```ts
@@ -638,14 +614,6 @@ function toDisplayRows(model: TreeModel, policy?: Partial<JsonTreePolicy>): Tree
 
 将 `TreeModel` 展开为深度优先的显示行数组。每行附加策略派生的 UI 元数据。
 
-#### `buildJsonTreeRows(doc, policy?)`
-
-```ts
-function buildJsonTreeRows(doc: JsonDocument, policy?: Partial<JsonTreePolicy>): TreeDisplayNode[]
-```
-
-便捷入口：`toDisplayRows(buildTreeModel(doc, policy), policy)`。
-
 #### `filterTreeNodes(rows, predicate)`
 
 ```ts
@@ -753,14 +721,6 @@ function applyAutoPopulatePatches(doc: JsonDocument, patches: AutoPopulateEntry[
 
 ### 3.5 平铺往返
 
-#### `flattenJsonDocumentForEdit(doc)`
-
-```ts
-function flattenJsonDocumentForEdit(doc: JsonDocument): FlatJsonTreeDocument
-```
-
-将 `JsonDocument` 展开为平铺行数组（带 UUID），用于编辑态。顶层条目的 `parentId` 为 `null`。
-
 #### `restoreJsonDocumentFromFlat(flat)`
 
 ```ts
@@ -768,14 +728,6 @@ function restoreJsonDocumentFromFlat(flat: FlatJsonTreeDocument): JsonDocument
 ```
 
 从平铺行还原 `JsonDocument`。按 `order` 排序同级子节点。`parentId` 引用缺失节点时抛异常。
-
-#### `restoreJsonDocumentByOriginalType(rows, originalData)`
-
-```ts
-function restoreJsonDocumentByOriginalType(rows: TreeNode[], originalData: JsonDocument): JsonDocument
-```
-
-便捷入口：按 `originalData` 的类型（对象/数组）还原。
 
 ---
 

@@ -106,9 +106,3 @@ function outputFields(spec: Record<string, unknown>, outputPath: unknown): Platf
 export function readPlatformApiOutputFields(routeSpec: unknown, outputPath: unknown): readonly PlatformApiRouteField[] {
   return outputFields(parsePlatformApiRouteSpec(routeSpec), outputPath)
 }
-
-export function readPlatformApiPrimaryRoute(value: unknown): string {
-  const spec = parsePlatformApiRouteSpec(value)
-  const routes = spec['routes'] ?? spec['Routes']
-  return Array.isArray(routes) ? text(routes[0]) : ''
-}

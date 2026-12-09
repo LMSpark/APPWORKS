@@ -10,7 +10,7 @@ SPARK 组件扫描配置与命名工具。
 - `COMPONENT_EXCLUDE_PATTERNS`
 - `SYNC_COMPONENTS`
 - `ASYNC_COMPONENTS`
-- `toKebabCase()` / `inferSkillType()`
+- `toKebabCase()`
 
 ## 测试
 

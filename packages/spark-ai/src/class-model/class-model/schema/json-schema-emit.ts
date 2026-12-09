@@ -235,23 +235,3 @@ export function buildStandaloneTypeSchema(input: Readonly<{
   }
   return result
 }
-
-/** 组装 function 形态 JSON Schema draft（params + return）。 */
-export function buildFunctionJsonSchema(input: Readonly<{
-  title: string
-  description?: string
-  paramsSchema?: StandardJsonSchemaObject
-  returnSchema?: StandardJsonSchema
-}>): StandardJsonSchemaObject {
-  if (input.paramsSchema === undefined) {
-    return buildObjectJsonSchema(titleDescription(input))
-  }
-
-  return buildObjectJsonSchema({
-    ...titleDescription(input),
-    properties: {
-      params: input.paramsSchema,
-      return: input.returnSchema === undefined ? true : standardizeJsonSchema(input.returnSchema),
-    },
-  })
-}

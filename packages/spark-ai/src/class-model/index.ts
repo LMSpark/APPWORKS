@@ -41,11 +41,9 @@ export { CLASS_MODEL_DOCUMENT_VERSION } from './class-model/types'
 
 export {
   createClassModelDocumentFromRuntimeApiMetadata,
-  createClassModelDocumentFromRuntimeDocument,
 } from './class-model/from-runtime-metadata'
 
 export {
-  collectModuleApiKinds,
   listAttributeReachableKinds,
   projectClassModelForGuide,
   projectClassModelFromApi,

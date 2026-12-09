@@ -21,8 +21,6 @@ export type {
 export {
   anySchema,
   arraySchema,
-  booleanSchema,
-  enumSchema,
   noParamsSchema,
   numberSchema,
   objectSchema,
@@ -31,8 +29,6 @@ export {
 } from './schema-helpers'
 
 export type {
-  BooleanSchemaOptions,
-  EnumSchemaOptions,
   NumberSchemaOptions,
   ObjectSchemaOptions,
   StringSchemaOptions,

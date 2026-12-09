@@ -24,7 +24,6 @@ export type {
 
 // ── 值：构建 / 导出 / 显示 ──
 export {
-  buildJsonTreeRows,
   buildTreeModel,
   buildValueTree,
   exportJsonDocument,
@@ -47,8 +46,6 @@ export {
 
 // ── 值：平铺往返 ──
 export {
-  flattenJsonDocumentForEdit,
-  restoreJsonDocumentByOriginalType,
   restoreJsonDocumentFromFlat,
 } from './tree-flatten'
 

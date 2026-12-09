@@ -39,7 +39,7 @@ src/services/ai/agent-workflow-bindings.ts
   -> activateAgentWorkflowFromDefinition(...)
   -> ClassModelAgentAdapter.createRegistration()
      -> resolveRuntimeApiMetadataJson()
-     -> createClassModelDocumentFromRuntimeDocument()
+     -> createClassModelDocumentFromRuntimeApiMetadata()
      -> new ClassModelRuntime({ document, knowledge, scriptExecutor })
      -> host.register(AiAgentRegistration)
 ```

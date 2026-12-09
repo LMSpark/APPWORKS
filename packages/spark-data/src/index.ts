@@ -211,7 +211,6 @@ export type {
   SparkNodeTreeRuleJsonInput,
 } from './node-tree'
 export {
-  clearDataSetSnapshots,
   commitDataSetSnapshot,
   createLocalStorageHistoryAdapter,
   formatPageDataSnapshot,

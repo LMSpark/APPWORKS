@@ -4625,8 +4625,8 @@
     "packages/spark-project-model/src/index.ts": {
       "sourceFile": "packages/spark-project-model/src/index.ts",
       "shardFile": "files/packages/spark-project-model/src/index.ts.json",
-      "sourceModifiedAt": "2026-12-09T02:26:13.597Z",
-      "declarationFingerprint": "6ad48d9eead164ff674d1697f0e554505ab4d82c4016d7fdfbc06736c031f614"
+      "sourceModifiedAt": "2026-12-09T01:36:32.726Z",
+      "declarationFingerprint": "d7a55035ea685e2604eeaee69cb573ebd036a28dfd94e12c420901c7b6af5e95"
     },
     "packages/spark-project-model/src/io/project-blueprint-client.ts": {
       "sourceFile": "packages/spark-project-model/src/io/project-blueprint-client.ts",
@@ -4687,6 +4687,12 @@
       "shardFile": "files/packages/spark-project-model/src/page/page-tool.ts.json",
       "sourceModifiedAt": "2026-11-20T20:59:32.431Z",
       "declarationFingerprint": "906763feabb31eca418fb744cba7c2e0c41a7b3069bd014e774d3b9bd44f06fa"
+    },
+    "packages/spark-project-model/src/page/runtime-call.ts": {
+      "sourceFile": "packages/spark-project-model/src/page/runtime-call.ts",
+      "shardFile": "files/packages/spark-project-model/src/page/runtime-call.ts.json",
+      "sourceModifiedAt": "2026-12-09T01:36:32.871Z",
+      "declarationFingerprint": "f7b3ed6b0456e2afa988e60a317f4857926b8dbff74c4d523601648e73d43dd9"
     },
     "packages/spark-project-model/src/page/runtime-page.ts": {
       "sourceFile": "packages/spark-project-model/src/page/runtime-page.ts",
@@ -8063,7 +8069,7 @@
     "src/views/features/application/smart-bid/authoring/model/content-authoring-host.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/model/content-authoring-host.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/model/content-authoring-host.ts.json",
-      "sourceModifiedAt": "2026-12-07T09:00:16.697Z",
+      "sourceModifiedAt": "2026-12-09T02:55:33.434Z",
       "declarationFingerprint": "f64f5b3bc9c94f6099726537db986901ccedbbb0b5689e6e2fe7ee324d9a91de"
     },
     "src/views/features/application/smart-bid/authoring/model/content-baseline-reader.ts": {
@@ -8375,7 +8381,7 @@
     "src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-script-host.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-script-host.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-script-host.ts.json",
-      "sourceModifiedAt": "2026-12-07T09:00:16.704Z",
+      "sourceModifiedAt": "2026-12-09T02:49:00.845Z",
       "declarationFingerprint": "848ae9f9c8bf9975496abc7f609ed328bd5fb702158d6dcd1e24ca4ec15067c6"
     },
     "src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-target.ts": {
@@ -8387,7 +8393,7 @@
     "src/views/features/application/smart-bid/authoring/ui/entry/content-operation-script-host.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/ui/entry/content-operation-script-host.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/ui/entry/content-operation-script-host.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.203Z",
+      "sourceModifiedAt": "2026-12-09T02:49:00.846Z",
       "declarationFingerprint": "f142f8c9e5820b8d89ffe154da74883f2a44b774f75f51069bc6d4c51ef798d1"
     },
     "src/views/features/application/smart-bid/authoring/ui/entry/content-operation-target.ts": {
@@ -8399,13 +8405,13 @@
     "src/views/features/application/smart-bid/authoring/ui/entry/content-operation-workspace.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/ui/entry/content-operation-workspace.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/ui/entry/content-operation-workspace.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.206Z",
+      "sourceModifiedAt": "2026-12-09T02:48:36.340Z",
       "declarationFingerprint": "df369d48ae376fb163735aaa586053e76ab06f6f0a45184051b3406da48d4e2e"
     },
     "src/views/features/application/smart-bid/authoring/ui/entry/content-review-script-host.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/ui/entry/content-review-script-host.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/ui/entry/content-review-script-host.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.208Z",
+      "sourceModifiedAt": "2026-12-09T02:48:36.341Z",
       "declarationFingerprint": "42f5e10cfddb7899d9550d8e121bcd75b4b977f78c9c402091df47bf64cf7134"
     },
     "src/views/features/application/smart-bid/authoring/ui/entry/content-review-target.ts": {
@@ -8417,7 +8423,7 @@
     "src/views/features/application/smart-bid/authoring/ui/entry/content-submission-script-host.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authoring/ui/entry/content-submission-script-host.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authoring/ui/entry/content-submission-script-host.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.219Z",
+      "sourceModifiedAt": "2026-12-09T02:48:36.344Z",
       "declarationFingerprint": "67a277f5c446584bae07d403c6c62d7117bbdb99e4ceb6d5bf59da22221c8cf2"
     },
     "src/views/features/application/smart-bid/authoring/ui/entry/publication/published-page-binding.ts": {
@@ -8453,7 +8459,7 @@
     "src/views/features/application/smart-bid/authority/authority-grant-script-host.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authority/authority-grant-script-host.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authority/authority-grant-script-host.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.225Z",
+      "sourceModifiedAt": "2026-12-09T02:48:36.345Z",
       "declarationFingerprint": "01b73bc7a47d815f0712a0454269c055a0c6127ad7723aa615bd29e8b0e5775e"
     },
     "src/views/features/application/smart-bid/authority/authority-scenario-views.ts": {
@@ -8477,7 +8483,7 @@
     "src/views/features/application/smart-bid/authority/resource-allocation-script-host.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authority/resource-allocation-script-host.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authority/resource-allocation-script-host.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.229Z",
+      "sourceModifiedAt": "2026-12-09T02:48:36.346Z",
       "declarationFingerprint": "d84bf95f0fa214e6e4fb524bf220d4e86eeeb03f4a2cb31936da94a33157cb14"
     },
     "src/views/features/application/smart-bid/authority/resource-use-registration-reader.ts": {
@@ -8489,13 +8495,13 @@
     "src/views/features/application/smart-bid/authority/resource-use-script-host.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authority/resource-use-script-host.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authority/resource-use-script-host.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.232Z",
+      "sourceModifiedAt": "2026-12-09T02:48:36.347Z",
       "declarationFingerprint": "e3d920e4f93902c86186f6e7c46b5ef4ff57cda18a9be223f5cc7b7f619792c0"
     },
     "src/views/features/application/smart-bid/authority/resource-version-reader.ts": {
       "sourceFile": "src/views/features/application/smart-bid/authority/resource-version-reader.ts",
       "shardFile": "files/src/views/features/application/smart-bid/authority/resource-version-reader.ts.json",
-      "sourceModifiedAt": "2026-12-09T01:18:05.741Z",
+      "sourceModifiedAt": "2026-12-09T02:48:36.348Z",
       "declarationFingerprint": "77d5b66b564801a157e60f07af32a51c5f1b8dbc366b50edb29b7669d69173e7"
     },
     "src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-reader.ts": {
@@ -8507,7 +8513,7 @@
     "src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-script-host.ts": {
       "sourceFile": "src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-script-host.ts",
       "shardFile": "files/src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-script-host.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.238Z",
+      "sourceModifiedAt": "2026-12-09T02:53:05.674Z",
       "declarationFingerprint": "70d9d713869f7a7059f4d94c964162a426b3d3279c1cafb57a2bd75fcdf080af"
     },
     "src/views/features/application/smart-bid/collaboration/handoff/bid-project-scope-reader.ts": {
@@ -8537,7 +8543,7 @@
     "src/views/features/application/smart-bid/collaboration/tasks/bid-findings-script-host.ts": {
       "sourceFile": "src/views/features/application/smart-bid/collaboration/tasks/bid-findings-script-host.ts",
       "shardFile": "files/src/views/features/application/smart-bid/collaboration/tasks/bid-findings-script-host.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.241Z",
+      "sourceModifiedAt": "2026-12-09T02:48:36.351Z",
       "declarationFingerprint": "71b315b2a210d04d7c169dba6eda2c806273cd2833abfb1a3812cdca99f7b593"
     },
     "src/views/features/application/smart-bid/configuration/configuration-channel-reader.ts": {
@@ -8555,7 +8561,7 @@
     "src/views/features/application/smart-bid/configuration/configuration-release-script-host.ts": {
       "sourceFile": "src/views/features/application/smart-bid/configuration/configuration-release-script-host.ts",
       "shardFile": "files/src/views/features/application/smart-bid/configuration/configuration-release-script-host.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.244Z",
+      "sourceModifiedAt": "2026-12-09T02:48:36.352Z",
       "declarationFingerprint": "a53d931083053959f48e43242f44674c6c12e72fc7676d38e2ee0c74189fa895"
     },
     "src/views/features/application/smart-bid/domain/content-draft-save-rule.ts": {
@@ -9407,13 +9413,13 @@
     "src/views/features/application/smart-bid/followup/tender-followup-script-host.ts": {
       "sourceFile": "src/views/features/application/smart-bid/followup/tender-followup-script-host.ts",
       "shardFile": "files/src/views/features/application/smart-bid/followup/tender-followup-script-host.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.250Z",
+      "sourceModifiedAt": "2026-12-09T02:53:05.675Z",
       "declarationFingerprint": "6e877733c770bfc592840e9d0a9e3e737bfe412922f93f1565035dce39aab2ac"
     },
     "src/views/features/application/smart-bid/knowledge/class-model-catalog-script-host.ts": {
       "sourceFile": "src/views/features/application/smart-bid/knowledge/class-model-catalog-script-host.ts",
       "shardFile": "files/src/views/features/application/smart-bid/knowledge/class-model-catalog-script-host.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.252Z",
+      "sourceModifiedAt": "2026-12-09T02:48:36.354Z",
       "declarationFingerprint": "30763fc56e475b707d731fd8e405cf6a01dc42c25be9e6b16b3134a9ce1c871e"
     },
     "src/views/features/application/smart-bid/knowledge/knowledge-directory-script-host.ts": {
@@ -9461,19 +9467,19 @@
     "src/views/features/application/smart-bid/response/ui/entry/approved-price-script-host.ts": {
       "sourceFile": "src/views/features/application/smart-bid/response/ui/entry/approved-price-script-host.ts",
       "shardFile": "files/src/views/features/application/smart-bid/response/ui/entry/approved-price-script-host.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.261Z",
+      "sourceModifiedAt": "2026-12-09T02:48:36.355Z",
       "declarationFingerprint": "9be14681ba3b409e7fcf98c1046045db3a0b92405dcbfb023ba7293fb5a26847"
     },
     "src/views/features/application/smart-bid/response/ui/entry/bid-security-script-host.ts": {
       "sourceFile": "src/views/features/application/smart-bid/response/ui/entry/bid-security-script-host.ts",
       "shardFile": "files/src/views/features/application/smart-bid/response/ui/entry/bid-security-script-host.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.262Z",
+      "sourceModifiedAt": "2026-12-09T02:48:36.357Z",
       "declarationFingerprint": "dfb6bb8fc5667a4701f2cee0619608f0ce93694ea11ba04c499ada69f88c0e13"
     },
     "src/views/features/application/smart-bid/response/ui/entry/response-script-host.ts": {
       "sourceFile": "src/views/features/application/smart-bid/response/ui/entry/response-script-host.ts",
       "shardFile": "files/src/views/features/application/smart-bid/response/ui/entry/response-script-host.ts.json",
-      "sourceModifiedAt": "2026-12-03T09:34:02.263Z",
+      "sourceModifiedAt": "2026-12-09T02:48:36.357Z",
       "declarationFingerprint": "7254c64cdc1d6f64476ab75ce164cbb2a1cff032652e54bff1685b64030d04a7"
     },
     "src/views/features/data-platform/data-set-management/design/graph/data-space-layout-edit.ts": {

@@ -113,6 +113,8 @@ export type {
 } from './page/page-file'
 
 export { PageRuntime } from './page/runtime-page'
+export { capturePageRuntimeCall } from './page/runtime-call'
+export type { PageRuntimeCallTarget } from './page/runtime-call'
 export type { PageRuntimeOptions, PageRuntimeCall, PageRuntimeMode, PageRuntimeSource } from './page/runtime-page'
 export {ScenarioViewFile, ScenarioViewWriteNotAppliedError} from './scenario/scenario-view-file'
 export type {ScenarioViewSubmission} from './scenario/scenario-view-file'

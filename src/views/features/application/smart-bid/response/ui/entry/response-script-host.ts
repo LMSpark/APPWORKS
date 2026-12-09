@@ -3,6 +3,7 @@
  * 职责：在同一页10运行实例提供报价、担保及固定事实读取。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {createApprovedPriceScriptHost} from './approved-price-script-host'
 import {createBidSecurityScriptHost} from './bid-security-script-host'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -51,11 +52,11 @@ export function createBidResponseScriptHost<Runtime extends Pick<PageRuntime,'re
    const basis=sources.commitmentBasis
    if(!basis||!isRecord(input)||Object.keys(input).length!==1||!identity(input['commitmentRef']))
     throw Error('BID_RESPONSE_COMMITMENT_REQUEST')
-   const {commitmentRef}=input,generation=runtime.generation
+   const {commitmentRef}=input,current=capturePageRuntimeCall(runtime,signal)
    const assertCurrent=()=>{
     assertOwner()
     basis.assertCurrent()
-    if(signal.aborted||runtime.destroyed||!runtime.isLoaded||runtime.generation!==generation)
+    if(!current())
      throw Error('BID_RESPONSE_COMMITMENT_STALE')
    }
    assertCurrent()
@@ -77,11 +78,11 @@ export function createBidResponseScriptHost<Runtime extends Pick<PageRuntime,'re
    const basis=sources.appointmentBasis
    if(!basis||!isRecord(input)||Object.keys(input).length!==1||!identity(input['appointmentRef']))
     throw Error('BID_RESPONSE_APPOINTMENT_REQUEST')
-   const {appointmentRef}=input,generation=runtime.generation
+   const {appointmentRef}=input,current=capturePageRuntimeCall(runtime,signal)
    const assertCurrent=()=>{
     assertOwner()
     basis.assertCurrent()
-    if(signal.aborted||runtime.destroyed||!runtime.isLoaded||runtime.generation!==generation)
+    if(!current())
      throw Error('BID_RESPONSE_APPOINTMENT_STALE')
    }
    assertCurrent()
@@ -99,11 +100,11 @@ export function createBidResponseScriptHost<Runtime extends Pick<PageRuntime,'re
    const {assignmentBasis}=sources
    if(!assignmentBasis||!isRecord(input)||Object.keys(input).length!==1||!identity(input['assignmentId']))
     throw Error('BID_RESPONSE_ASSIGNMENT_REQUEST')
-   const generation=runtime.generation
+   const current=capturePageRuntimeCall(runtime,signal)
    const assertCurrent=()=>{
     assertOwner()
     assignmentBasis.assertCurrent()
-    if(signal.aborted||runtime.destroyed||!runtime.isLoaded||runtime.generation!==generation)
+    if(!current())
      throw Error('BID_RESPONSE_ASSIGNMENT_STALE')
    }
    return readRegisteredResponseAssignment({...assignmentBasis,runtime,scenarioId:scope.scenarioId,assertCurrent},input['assignmentId'])
@@ -112,11 +113,11 @@ export function createBidResponseScriptHost<Runtime extends Pick<PageRuntime,'re
    const {fixedFacts}=sources
    if(!fixedFacts||!isRecord(input)||Object.keys(input).length!==1||!identity(input['factId']))
     throw Error('BID_RESPONSE_FACT_REQUEST')
-   const generation=runtime.generation
+   const current=capturePageRuntimeCall(runtime,signal)
    const assertCurrent=()=>{
     assertOwner()
     fixedFacts.assertCurrent()
-    if(signal.aborted||runtime.destroyed||!runtime.isLoaded||runtime.generation!==generation)
+    if(!current())
      throw Error('BID_RESPONSE_FACT_STALE')
    }
    return readContentBaselineFactUse({runtime,scenarioId:scope.scenarioId,projectId:fixedFacts.projectId,assertCurrent},

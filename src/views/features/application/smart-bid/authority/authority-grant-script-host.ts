@@ -3,6 +3,7 @@
  * 职责：页04宿主在当前企业和页面实例内回查原代表委托登记。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredAuthorityGrantRegistration} from './authority-grant-registration-reader'
@@ -16,10 +17,10 @@ export function createAuthorityGrantScriptHost<Runtime extends Pick<PageRuntime,
   const {grantId,requestKey,requestDigest}=input
   if(!identity(grantId)||!identity(requestKey)||!identity(requestDigest)||Object.hasOwn(input,'enterpriseId'))
    throw Error('AUTHORITY_GRANT_PAGE_REQUEST')
-  const generation=runtime.generation
+  const current=capturePageRuntimeCall(runtime,signal)
   const assertCurrent=()=>{
    scope.assertCurrent()
-   if(signal.aborted||runtime.destroyed||!runtime.isLoaded||runtime.generation!==generation)
+   if(!current())
     throw Error('AUTHORITY_GRANT_PAGE_STALE')
   }
   return readRegisteredAuthorityGrantRegistration({...scope,runtime,assertCurrent},

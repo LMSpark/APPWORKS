@@ -3,6 +3,7 @@
  * 职责：页09以当前招标范围读取原通知时间线。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredTenderFollowupNotices} from './tender-followup-notice-reader'
@@ -40,10 +41,10 @@ export function createTenderFollowupScriptHost<Runtime extends Pick<PageRuntime,
  const assertOwner=()=>{host.assertCurrent();options.assertCurrent?.()}
  return {runtime,assertCurrent:assertOwner,async invoke(name:string,input:unknown,signal:AbortSignal){
   if(!isRecord(input))throw Error('TENDER_FOLLOWUP_PAGE_REQUEST')
-  const generation=runtime.generation
+  const currentCall=capturePageRuntimeCall(runtime,signal)
   const assertCurrent=()=>{
    assertOwner()
-   if(signal.aborted||runtime.destroyed||!runtime.isLoaded||runtime.generation!==generation)
+   if(!currentCall())
     throw Error('TENDER_FOLLOWUP_PAGE_STALE')
   }
   if(name==='tender.followup.readAddendum'){

@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-project-model:page/runtime-call",
+    "sourcePath": "packages/spark-project-model/src/page/runtime-call.ts",
+    "sourceFile": "packages/spark-project-model/src/page/runtime-call.ts",
+    "packageName": "@spark-appworks/spark-project-model",
+    "modulePath": "page/runtime-call",
+    "jsdoc": "@module @spark-appworks/spark-project-model:page/runtime-call\n职责：捕获一次页面调用开始时的运行实例代次，供宿主命令在异步步骤之间复核调用仍有效。\n边界：只判断实例释放、卸载、重载和调用中止；业务执行域、授权和结果身份由调用方另行核对。",
+    "jsdocSource": "leading-jsdoc",
+    "symbols": [
+      "PageRuntimeCallTarget"
+    ]
+  },
+  "$defs": {
+    "PageRuntimeCallTarget": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "PageRuntimeCallTarget",
+      "properties": {
+        "generation": {
+          "type": "number"
+        },
+        "isLoaded": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "destroyed": {
+          "enum": [
+            false,
+            true
+          ]
+        }
+      },
+      "required": [
+        "generation",
+        "isLoaded",
+        "destroyed"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-09T01:36:32.871Z",
+  "models": {
+    "PageRuntimeCallTarget": {
+      "name": "PageRuntimeCallTarget",
+      "jsdoc": "调用守卫只读取运行实例的生命周期状态。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Pick<PageRuntime, 'generation' | 'isLoaded' | 'destroyed'>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Pick<PageRuntime, 'generation' | 'isLoaded' | 'destroyed'>",
+            "targetName": "Pick"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "generation",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "isLoaded",
+              "readable": true,
+              "writable": true
+            },
+            {
+              "name": "destroyed",
+              "readable": true,
+              "writable": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}

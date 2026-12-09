@@ -3,6 +3,7 @@
  * 职责：在页10可信编制范围及观察时点核担保。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredBidSecurity} from '../../model/bid-security-reader'
@@ -18,10 +19,10 @@ export function createBidSecurityScriptHost<Runtime extends Pick<PageRuntime,'re
    throw Error('BID_SECURITY_PAGE_REQUEST')
   const {requirementVersion,liablePartyRef}=input
   if(!identity(requirementVersion)||!identity(liablePartyRef))throw Error('BID_SECURITY_PAGE_REQUEST')
-  const generation=runtime.generation
+  const current=capturePageRuntimeCall(runtime,signal)
   const assertCurrent=()=>{
    scope.assertCurrent()
-   if(signal.aborted||runtime.destroyed||!runtime.isLoaded||runtime.generation!==generation)
+   if(!current())
     throw Error('BID_SECURITY_PAGE_STALE')
   }
   return readRegisteredBidSecurity({...scope,runtime,assertCurrent},{requirementVersion,liablePartyRef,asOf:scope.asOf},readReceipts)

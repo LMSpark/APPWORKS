@@ -4,6 +4,7 @@
  */
 import {CLASS_MODEL_TOOL_NAMES,type ClassModelRuntime} from '@spark-appworks/spark-ai/class-model'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 
@@ -14,10 +15,10 @@ export function createBidClassModelCatalogHost<Runtime extends Pick<PageRuntime,
  return {runtime,assertCurrent:scope.assertCurrent,async invoke(name:string,input:unknown,signal:AbortSignal){
   const error='BID_CLASS_MODEL_CATALOG_SCOPE'
   if(name!=='bid.models.readCatalog'||!isRecord(input)||Object.keys(input).length!==0||!identity(rootKind))throw Error(error)
-  const generation=runtime.generation
+  const current=capturePageRuntimeCall(runtime,signal)
   const assertCurrent=()=>{
    scope.assertCurrent()
-   if(signal.aborted||runtime.destroyed||!runtime.isLoaded||runtime.generation!==generation)throw Error('BID_CLASS_MODEL_CATALOG_STALE')
+   if(!current())throw Error('BID_CLASS_MODEL_CATALOG_STALE')
   }
   assertCurrent()
   const result=await classModel.executeTool(CLASS_MODEL_TOOL_NAMES.query,{includeMembers:true})

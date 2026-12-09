@@ -3,6 +3,7 @@
  * 职责：页06在当前项目及企业上下文回查原资料使用决定。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredResourceUseRegistration} from './resource-use-registration-reader'
@@ -17,10 +18,10 @@ export function createResourceUseScriptHost<Runtime extends Pick<PageRuntime,'re
   if(!identity(sourceEnterpriseId)||!identity(recipientEnterpriseId)||!identity(applicationRef)||!identity(resourceVersionId)||
    !identity(decisionChainId)||!identity(requestKey)||!identity(requestDigest)||Object.hasOwn(input,'projectId')||Object.hasOwn(input,'enterpriseId'))
    throw Error('RESOURCE_USE_PAGE_REQUEST')
-  const generation=runtime.generation
+  const current=capturePageRuntimeCall(runtime,signal)
   const assertCurrent=()=>{
    scope.assertCurrent()
-   if(signal.aborted||runtime.destroyed||!runtime.isLoaded||runtime.generation!==generation)throw Error('RESOURCE_USE_PAGE_STALE')
+   if(!current())throw Error('RESOURCE_USE_PAGE_STALE')
   }
   return readRegisteredResourceUseRegistration({...scope,runtime,assertCurrent},{
    projectId:scope.projectId,sourceEnterpriseId,recipientEnterpriseId,applicationRef,resourceVersionId,decisionChainId,requestKey,requestDigest,

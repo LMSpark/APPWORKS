@@ -6,6 +6,7 @@
 import {ContentAuthoringHost,type ContentAuthoringBinding,type ContentAuthoringTarget} from '../../model/content-authoring-host'
 import {ContentAuthoringCommands} from './content-authoring-commands'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import type {JsonPath} from '@spark-appworks/spark-json-document'
 import {contentTreeDraftActionLayout,contentTreeEditorLayout,type ContentTreeEditorLayoutInput} from '@/views/features/application/smart-bid/domain/content-tree-editor-layout'
 import {isCallable,isRecord} from '@spark-appworks/spark-utils'
@@ -64,9 +65,10 @@ export function createPublishedContentAuthoringHost(runtime:PageRuntime,target:C
   name:string,input:unknown,signal:AbortSignal,
  )=>{
    const generation=runtime.generation
+   const current=capturePageRuntimeCall(runtime,signal)
    const assertRender=()=>{
     assertCurrent()
-    if(signal.aborted||!runtime.isLoaded||runtime.generation!==generation)throw Error('CONTENT_PAGE_RENDER_STALE')
+    if(!current())throw Error('CONTENT_PAGE_RENDER_STALE')
    }
    assertRender()
    if(name==='content.authoring.connect'&&input!==undefined)throw Error('CONTENT_PAGE_COMMAND_UNKNOWN')

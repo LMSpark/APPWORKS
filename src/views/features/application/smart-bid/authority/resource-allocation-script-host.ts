@@ -3,6 +3,7 @@
  * 职责：页07在正式占用快照上核指定项目的时段和份额。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {checkResourceAllocationConflict} from '@/views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-conflict'
@@ -29,10 +30,10 @@ export function createResourceAllocationScriptHost<Runtime extends Pick<PageRunt
  return {runtime,assertCurrent:scope.assertCurrent,async invoke(name:string,input:unknown,signal:AbortSignal){
   const error='BID_RESOURCE_ALLOCATION_PAGE_SCOPE'
   if(!isRecord(input)||!identity(scope.enterpriseId)||!identity(scope.projectId))throw Error(error)
-  const generation=runtime.generation
+  const current=capturePageRuntimeCall(runtime,signal)
   const assertCurrent=()=>{
    scope.assertCurrent()
-   if(signal.aborted||runtime.destroyed||!runtime.isLoaded||runtime.generation!==generation)
+   if(!current())
     throw Error('BID_RESOURCE_ALLOCATION_PAGE_STALE')
   }
   assertCurrent()

@@ -23,12 +23,14 @@
         {
           "type": "object",
           "properties": {
-            "resolveView": {
-              "type": "object",
-              "title": "(binding: string) => DataView | undefined"
-            },
             "generation": {
               "type": "number"
+            },
+            "isLoaded": {
+              "enum": [
+                false,
+                true
+              ]
             },
             "destroyed": {
               "enum": [
@@ -36,18 +38,16 @@
                 true
               ]
             },
-            "isLoaded": {
-              "enum": [
-                false,
-                true
-              ]
+            "resolveView": {
+              "type": "object",
+              "title": "(binding: string) => DataView | undefined"
             }
           },
           "required": [
-            "resolveView",
             "generation",
+            "isLoaded",
             "destroyed",
-            "isLoaded"
+            "resolveView"
           ],
           "additionalProperties": false
         },
@@ -171,7 +171,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-03T09:34:02.203Z",
+  "generatedAt": "2026-12-09T02:49:00.846Z",
   "models": {
     "Open": {
       "name": "Open",

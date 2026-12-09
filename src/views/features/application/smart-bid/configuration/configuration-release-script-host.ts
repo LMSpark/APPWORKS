@@ -3,6 +3,7 @@
  * 职责：页19按已绑定作用域回查配置启停的原请求。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredConfigurationRelease} from './configuration-release-reader'
@@ -41,10 +42,10 @@ export function createConfigurationReleaseScriptHost<Runtime extends Pick<PageRu
  return {runtime,assertCurrent:host.assertCurrent,invoke(name:string,input:unknown,signal:AbortSignal){
   const error='CONFIGURATION_RELEASE_PAGE_REQUEST'
   if(!isRecord(input)||Object.hasOwn(input,'scopeId'))throw Error(error)
-  const generation=runtime.generation
+  const current=capturePageRuntimeCall(runtime,signal)
   const assertCurrent=()=>{
    host.assertCurrent()
-   if(signal.aborted||runtime.destroyed||!runtime.isLoaded||runtime.generation!==generation)
+   if(!current())
     throw Error('CONFIGURATION_RELEASE_PAGE_STALE')
   }
   const {scopeId}=host

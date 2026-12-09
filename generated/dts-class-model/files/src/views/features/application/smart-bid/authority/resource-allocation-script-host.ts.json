@@ -191,7 +191,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-03T09:34:02.229Z",
+  "generatedAt": "2026-12-09T02:48:36.346Z",
   "models": {
     "Allocation": {
       "name": "Allocation",

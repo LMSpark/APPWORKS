@@ -5,6 +5,7 @@
  * AI用途：核对查询命令是否保留原请求和渠道身份。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {recoverSubmissionAttempt} from '@/views/features/application/smart-bid/domain/content/review/submission-attempt-recovery'
@@ -115,10 +116,10 @@ export function createContentSubmissionScriptHost<Runtime extends Pick<PageRunti
  return {runtime,assertCurrent:assertOwner,
   async invoke(name:string,input:unknown,signal:AbortSignal){
    if(!isRecord(input))throw Error('SUBMISSION_PAGE_COMMAND_REQUIRED')
-   const generation=runtime.generation,projectId=scope.projectId
+   const current=capturePageRuntimeCall(runtime,signal),projectId=scope.projectId
    const assertCurrent=()=>{
     assertOwner()
-    if(signal.aborted||runtime.destroyed||!runtime.isLoaded||runtime.generation!==generation)throw Error('SUBMISSION_PAGE_STALE')
+    if(!current())throw Error('SUBMISSION_PAGE_STALE')
    }
    const host={...scope,runtime,assertCurrent}
    if(name==='content.submission.recoverSignature'&&sources.readOriginalSignatureSelection){

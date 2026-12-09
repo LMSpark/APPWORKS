@@ -124,3 +124,12 @@
 - 测试替身：3 个测试里的 DataView 替身（`application-switch`、`app-list-dataview`、`enterprise-landing`）补上与 DataView 同义的 `isCompleteResult`。`application-manager-model.ts` 已有 8 个 spark-data 命名导入，达到 `verify:ai-codegen` 的上限，因此该处地址回读保留原生命周期写法，只改写完整性判定。
 - 新增测试：`complete-result.test.ts` 共 11 项，覆盖完整性判定的 7 种结果状态、查询视图在成功和失败后都被释放，以及无效名称被拒绝。
 - 验证：`pnpm run verify` 0；spark-data 1707、spark-project-model 343 项包测试通过；`verify:class-model` 52 项通过（已还原 4 个源码未变、只有时间戳或顺序变化的 shard）。全量 849 个文件中 848 个通过，失败的 1 项是一个用例用 spy 改写 `countReported` getter 来模拟“未读全”，而原语从读取委托取值，spy 不起作用。该用例改为 stub 页面实际调用的 `isCompleteResult` 后，所在文件 32 项通过。
+- 交付：提交 `129a32aba`，三个远端回读一致。
+
+### RC-04 PageRuntime 调用过期守卫（2026-12-09）
+- 原语：spark-project-model 新增 `capturePageRuntimeCall(runtime, signal?)`（`page/runtime-call.ts`，经包入口导出）。它在调用开始时捕获代次，返回的守卫在实例被释放、未加载、已重载或调用被中止时返回 false。新增测试覆盖中止、重载和释放。
+- 迁移：smart-bid 共 18 个文件、20 处改用该守卫，`src` 中不再有手写的 `runtime.generation` 比较。
+  - 有 2 个宿主还把 `generation` 用作缓存键，这个变量保留，过期判定仍改用守卫。
+  - 有 2 个文件原本就有名为 `current` 的变量，守卫变量改名为 `currentCall`，避免同名冲突或遮蔽。
+  - spark-app `page-runtime-pool.ts` 加载期间不检查 `isLoaded`，语义不同，保持不变。
+- 验证：`pnpm run verify` 0；smart-bid 相关 141 个文件、1019 项通过；`verify:class-model` 52 项通过；全量 849 个文件、14,591 项全部通过。

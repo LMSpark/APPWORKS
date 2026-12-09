@@ -3,6 +3,7 @@
  * 职责：页15回查当前任务固定目标的原检查问题。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readFindingsForCompletedCoverage} from '../../authoring/model/review/content-review-findings-reader'
@@ -26,10 +27,10 @@ export function createBidFindingsScriptHost<Runtime extends Pick<PageRuntime,'re
  const assertOwner=()=>{host.assertCurrent();sources.assertCurrent?.()}
  return {runtime,assertCurrent:assertOwner,async invoke(name:string,input:unknown,signal:AbortSignal){
   if(!isRecord(input))throw Error('BID_FINDINGS_PAGE_REQUEST')
-  const generation=runtime.generation
+  const current=capturePageRuntimeCall(runtime,signal)
   const assertCurrent=()=>{
    assertOwner()
-   if(signal.aborted||runtime.destroyed||!runtime.isLoaded||runtime.generation!==generation)throw Error('BID_FINDINGS_PAGE_STALE')
+   if(!current())throw Error('BID_FINDINGS_PAGE_STALE')
   }
   assertCurrent()
   if(name==='bid.tasks.readFindingRegistration'){

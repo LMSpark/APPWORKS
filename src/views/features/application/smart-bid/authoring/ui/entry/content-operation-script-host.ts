@@ -4,6 +4,7 @@
  * 边界：把本次 PageRuntime 的工艺能力交给脚本，读写仍由原绑定负责。
  * AI用途：核对页18脚本能够调用哪些当前实例能力。
  */
+import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {openContentOperationWorkspace} from './content-operation-workspace'
@@ -35,10 +36,11 @@ export function createContentOperationScriptHost<Runtime extends Open[0]>(runtim
    if(!isRecord(input))throw Error('OPERATION_PAGE_COMMAND_REQUIRED')
    const workspace=openContentOperationWorkspace(runtime,classModel,{...scope,signal})
    const generation=runtime.generation
+   const current=capturePageRuntimeCall(runtime,signal)
    if(issuedGeneration!==generation){issued.clear();issuedGeneration=generation}
    const assertCurrent=()=>{
     scope.assertCurrent()
-    if(signal.aborted||runtime.destroyed||!runtime.isLoaded||runtime.generation!==generation)
+    if(!current())
      throw Error('OPERATION_WORKSPACE_STALE')
    }
    const parameterScope={projectId:scope.projectId,assertCurrent,

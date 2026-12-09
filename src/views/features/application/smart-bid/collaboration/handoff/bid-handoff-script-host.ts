@@ -3,6 +3,7 @@
  * 职责：页08按当前项目与轮次回查原移交清单及原任务签收。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {compareBidHandoffVersions} from '@/views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence'
@@ -23,10 +24,10 @@ export function createBidHandoffScriptHost<Runtime extends Pick<PageRuntime,'res
  return {runtime,assertCurrent:assertOwner,async invoke(name:string,input:unknown,signal:AbortSignal){
   const error='BID_HANDOFF_PAGE_REQUEST'
   if(!isRecord(input))throw Error(error)
-  const generation=runtime.generation
+  const currentCall=capturePageRuntimeCall(runtime,signal)
   const assertCurrent=()=>{
    assertOwner()
-   if(signal.aborted||runtime.destroyed||!runtime.isLoaded||runtime.generation!==generation)throw Error('BID_HANDOFF_PAGE_STALE')
+   if(!currentCall())throw Error('BID_HANDOFF_PAGE_STALE')
   }
   if(name==='bid.project.readFrozenBaseline'&&Object.keys(input).length===1&&identity(input['baselineId']))
    return readBidFrozenBaseline({...host,runtime,assertCurrent},input['baselineId'])

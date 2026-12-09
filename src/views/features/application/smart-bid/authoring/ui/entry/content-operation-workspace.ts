@@ -5,6 +5,7 @@
  * AI用途：追踪页18从目录发现到原试次回查的操作顺序。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import type {ClassModelRuntime} from '@spark-appworks/spark-ai/class-model'
 import {readDiscoveredOperationGuide} from '@/views/features/application/smart-bid/domain/operation/guides/operation-guide-discovery'
 import {freezeOperationRouteContext} from '@/views/features/application/smart-bid/domain/operation/operation-route-context'
@@ -17,10 +18,10 @@ export function openContentOperationWorkspace(
  scope:Readonly<{scenarioId:string;projectId:string;rootKind:string;assertCurrent:()=>void;signal:AbortSignal}>,
 ){
  const {scenarioId,projectId,rootKind,assertCurrent:assertScope,signal}=scope
- const generation=runtime.generation
+ const current=capturePageRuntimeCall(runtime,signal)
  const assertCurrent=()=>{
   assertScope()
-  if(runtime.destroyed||!runtime.isLoaded||runtime.generation!==generation||signal.aborted)
+  if(!current())
    throw Error('OPERATION_WORKSPACE_STALE')
  }
  assertCurrent()

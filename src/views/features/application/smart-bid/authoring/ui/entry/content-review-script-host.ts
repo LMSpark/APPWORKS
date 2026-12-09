@@ -5,6 +5,7 @@
  * AI用途：核对页12脚本命令、审定范围和证据失效条件。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readContentReviewWorkspace} from '../../model/review/content-review-workspace'
@@ -60,10 +61,10 @@ export function createContentReviewScriptHost<Runtime extends Pick<PageRuntime,'
   async invoke(name:string,input:unknown,signal:AbortSignal){
    if(!isRecord(input)||!identity(input['selectionRef']))
     throw Error('CONTENT_REVIEW_PAGE_COMMAND_REQUIRED')
-   const {selectionRef}=input,generation=runtime.generation
+   const {selectionRef}=input,current=capturePageRuntimeCall(runtime,signal)
    const assertCurrent=()=>{
     assertOwner()
-    if(signal.aborted||runtime.destroyed||!runtime.isLoaded||runtime.generation!==generation)
+    if(!current())
      throw Error('CONTENT_REVIEW_PAGE_STALE')
    }
    assertCurrent()

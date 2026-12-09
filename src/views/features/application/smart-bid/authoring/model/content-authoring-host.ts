@@ -7,6 +7,7 @@
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import {buildDataViewKey, type DataView, type DataViewFilterTree} from '@spark-appworks/spark-data'
 import type {PageRuntime,PageTool} from '@spark-appworks/spark-project-model'
+import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
@@ -131,8 +132,8 @@ export class ContentAuthoringHost {
     scenarioInputs:session.scenarioInputs,
     loadScenario:scenarioId=>loadLowcodeRuntimeScenario({projectId:target.applicationId,scenarioId})})
    if(!borrowed)await runtime.load()
-   const generation=runtime.generation
-   const runtimeCurrent=()=>runtime.isLoaded&&runtime.generation===generation
+   const runtimeCall=capturePageRuntimeCall(runtime)
+   const runtimeCurrent=()=>runtimeCall()
     &&(borrowed!==undefined||this.#session.isCurrent(runtime))
    const projectKey=buildDataViewKey('ContentProject','selectedProject',target.scenarioId)
    const draftKey=buildDataViewKey('WorkingDraft','personalDraft',target.scenarioId)

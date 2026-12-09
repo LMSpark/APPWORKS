@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { DataSet } from '@spark-appworks/spark-data'
 import { PageRuntime } from '../page/runtime-page'
+import { capturePageRuntimeCall } from '../page/runtime-call'
 import { PageTool } from '../page/page-tool'
 import { ScenarioViewFile } from '../scenario/scenario-view-file'
 function tool():PageTool { const result=new PageTool({pageId:'shared'});result.markLoaded();return result }
@@ -409,5 +410,19 @@ describe('PageRuntime standard component and event bindings', () => {
       await runtime.load()
       expect(() => runtime.materialize()).toThrow(`页面绑定的视图不存在: ${location(missing)}`)
     } finally {runtime.dispose()}
+  })
+})
+
+describe('capturePageRuntimeCall', () => {
+  it('stays current only for the captured loaded generation and the live call signal', async () => {
+    const runtime = new PageRuntime({tool: tool(), scenarioIds: ['a'], loadScenario: async id => data(id)})
+    await runtime.load()
+    const controller = new AbortController()
+    const current = capturePageRuntimeCall(runtime, controller.signal), unsignalled = capturePageRuntimeCall(runtime)
+    expect(current()).toBe(true); expect(unsignalled()).toBe(true)
+    controller.abort(); expect(current()).toBe(false); expect(unsignalled()).toBe(true)
+    await runtime.reload(); expect(unsignalled()).toBe(false)
+    const reloaded = capturePageRuntimeCall(runtime); expect(reloaded()).toBe(true)
+    runtime.dispose(); expect(reloaded()).toBe(false)
   })
 })

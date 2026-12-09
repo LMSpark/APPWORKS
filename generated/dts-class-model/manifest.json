@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1798,
+  "scannedFileCount": 1799,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -13338,6 +13338,21 @@
           "PageToolDefinition",
           "PageToolFileBindingOptions",
           "PageTool"
+        ]
+      }
+    },
+    "packages/spark-project-model/src/page/runtime-call.ts": {
+      "file": "files/packages/spark-project-model/src/page/runtime-call.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-project-model:page/runtime-call",
+        "sourcePath": "packages/spark-project-model/src/page/runtime-call.ts",
+        "sourceFile": "packages/spark-project-model/src/page/runtime-call.ts",
+        "packageName": "@spark-appworks/spark-project-model",
+        "modulePath": "page/runtime-call",
+        "jsdoc": "@module @spark-appworks/spark-project-model:page/runtime-call\n职责：捕获一次页面调用开始时的运行实例代次，供宿主命令在异步步骤之间复核调用仍有效。\n边界：只判断实例释放、卸载、重载和调用中止；业务执行域、授权和结果身份由调用方另行核对。",
+        "jsdocSource": "leading-jsdoc",
+        "symbols": [
+          "PageRuntimeCallTarget"
         ]
       }
     },
@@ -35051,6 +35066,10 @@
     "PageRuntimeCall": {
       "sourcePath": "packages/spark-project-model/src/page/runtime-page.ts",
       "file": "files/packages/spark-project-model/src/page/runtime-page.ts.json"
+    },
+    "PageRuntimeCallTarget": {
+      "sourcePath": "packages/spark-project-model/src/page/runtime-call.ts",
+      "file": "files/packages/spark-project-model/src/page/runtime-call.ts.json"
     },
     "PageRuntimeMode": {
       "sourcePath": "packages/spark-project-model/src/page/runtime-page.ts",

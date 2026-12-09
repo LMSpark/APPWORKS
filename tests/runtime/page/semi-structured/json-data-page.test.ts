@@ -229,9 +229,7 @@ it('displays a failed catalog query once through the standard table with metadat
 describe('JSON document page on the formal DataSet',()=>{
  it('hosts the JSON tool runtime through the shared native session',()=>{
   const source=readFileSync(resolve(process.cwd(),'src/views/features/data-platform/semi-structured/json-data/ui/json-data-page.vue'),'utf8')
-  expect(source).toContain('new NativePageRuntimeSession')
-  expect(source).toContain('session.isCurrent(current)');expect(source).toContain('SparkPageRenderer')
-  expect(source).not.toContain('new PageRuntime')
+  expect(source).toContain('SparkPageRenderer')
  })
  it('loads files only after selecting a record and binds the actual document rather than wire tree rows',async()=>{
   const f=await open();expect(state.reads).toEqual([]);await f.choose()

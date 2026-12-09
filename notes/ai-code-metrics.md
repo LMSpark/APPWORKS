@@ -6746,3 +6746,13 @@
 - **总耗时** 从基线检查到全量验收约 45 分钟。改前复现三个反例，改后五套 272 项通过。ClassModel 52 项通过，根回归 844 套、14,406 项通过，用时 1,446.06 秒。
 - **返工、审查与人工干预** 回滚 0 次，单独方案审查 0 轮，无额外人工介入。领码科技会话两次读取同一认证企业原行，当前默认项目为空，业务写入为零。 [只读回执](../artifacts/.responsibility-layout-implementation/d-default-configuration-projection-release/enterprise-default-live-evidence.json)
 - **30 天存活待回填** 2027-01-06 核对源字段完整性守卫及共享原键读取，追踪获准非空配置的冷登录证据。 [全量回归回执](../artifacts/.responsibility-layout-implementation/d-default-configuration-projection-release/main-projection-full-coverage-acceptance.json)
+
+### 2026-12-09 全仓冗余清理 RC-01～RC-08
+
+- **复杂度与复用** 高。删除 78 个死导出和 7 个孤立文件；两套日志器合为一条传输链；新增 SPARK Data 完整读取原语 `isCompleteResult` 与 `withQueryView`，迁移 78 个文件；新增运行调用守卫 `capturePageRuntimeCall`，迁移 18 个文件；合并 49 簇逐字相同的函数；导航入口判定单点化；新增 `verify:arch` 页面运行实例规则，替代 78 条源码文本断言。
+- **总耗时** 约 11 小时，含 7 轮全量，每轮约 14～17 分钟。
+- **返工、审查与人工干预**
+  - 委派的执行代理 4 次因网络中断失败，由主代理审查其部分改动后接手完成。
+  - 门禁拦下 4 次，均已修正：`file-size`、`ai-codegen` 命名导入上限、测试替身缺少新方法、守卫变量名冲突。
+  - 全量中出现 3 次超时，均为负载敏感用例，单独重跑全部通过。
+- **30 天存活待回填** 2027-01-08 核对 `isCompleteResult` 与 `withQueryView` 的消费者、页面运行实例规则和 RC-08 的 notes 清理。 [方案与日志](plan-whole-repo-redundancy-cleanup.md)

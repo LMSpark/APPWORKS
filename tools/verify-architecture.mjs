@@ -43,6 +43,15 @@ const allowedSparkAiExportKeys = new Set(['.', './agent', './class-model'])
 
 const HOST_LAYERING_BASELINE_PATH = 'tools/host-layering-baseline.json'
 
+/**
+ * 宿主 src 只经 spark-app NativePageRuntimeSession 创建页面运行实例，调用代次与释放由会话统一持有。
+ * 下列宿主 owner 另有登记理由：本地静态数据工作区与页面设计的离线校验运行实例。
+ */
+const SRC_PAGE_RUNTIME_OWNERS = new Set([
+  'src/layout/host-local-runtime.ts',
+  'src/views/features/application/application-function-management/ui/page-design/use-page-design.ts',
+])
+
 export function scanArchitectureRules(options = {}) {
   const root = options.root ?? process.cwd()
   const exclude = createDefaultExcluder(root)
@@ -190,6 +199,10 @@ function checkSrcImplementationRules(root, exclude, {violations, packages}) {
     checkPattern(content, rel, /function\s+render[A-Z]\w*/u, 'src/ must not implement render* functions', violations)
     checkPattern(content, rel, /function\s+compileTemplate/u, 'src/ must not implement template compilation', violations)
     checkPattern(content, rel, /function\s+createSandbox/u, 'src/ must not implement sandbox creation', violations)
+    if (!SRC_PAGE_RUNTIME_OWNERS.has(rel)) {
+      checkPattern(content, rel, /\bnew\s+(?:ProjectModel\s*\.\s*)?PageRuntime\s*\(/u,
+        'src/ must create page runtimes through NativePageRuntimeSession or a registered host owner', violations)
+    }
 
     if (isPathWithin(legacyFeaturesRoot, filePath)) continue
     forEachParsedSource(filePath, root, ({ file, sourceFile, lineOffset }) => {

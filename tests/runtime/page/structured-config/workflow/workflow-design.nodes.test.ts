@@ -45,10 +45,7 @@ describe('workflow formal design page',()=>{
  })
  it('hosts the workflow design runtime through the shared native session',()=>{
   const source=readFileSync(resolve(process.cwd(),'src/views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-design-page.vue'),'utf8')
-  expect(source).toContain('new NativePageRuntimeSession')
-  expect(source).toContain('session.isCurrent(current)')
   expect(source).toContain('scenarioInputs:{[scene]:{workflowId:id}}')
-  expect(source).not.toContain('new PageRuntime')
  })
  it.each(['button','dataSet'] as const)('rejects changed ancestor declarations after asynchronous execution preflight before dispatch through %s',async entry=>{
   const backend=new ExecutionBackend();backend.records=state.http.records;state.http=backend;state.runtime=new DataSpaceRuntimeApi({http:backend,readScope:()=>({token:'scope',headers:{'X-AppId':'APP'}})})

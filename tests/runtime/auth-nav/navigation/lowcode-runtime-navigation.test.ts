@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -249,11 +248,6 @@ function record(input: BlueprintFixtureInput): ProjectBlueprintRecord {
 }
 
 describe('lowcode project navigation projection', () => {
-  it('hosts startup navigation through the shared native session', () => {
-    const source = readFileSync('src/platform-adapters/application-access/lowcode-navigation.ts', 'utf8')
-    expect(source).toContain('new NativePageRuntimeSession')
-    expect(source).not.toContain('new ProjectModel.PageRuntime')
-  })
 
   it('returns a current receipt for the application catalog state', () => {
     saveExecutionScope('APP-A')

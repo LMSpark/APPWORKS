@@ -137,6 +137,26 @@ describe('architecture feature import paths', () => {
     expect(result.status, output).toBe(1)
     expect(output).toContain('src/views/features/shared/page.ts:1 src/ must not import features outside tests')
   })
+
+  it.each([
+    ['src/views/page.vue', '<script setup lang="ts">\nconst runtime = new PageRuntime({pageId: "page"})\n</script>'],
+    ['src/platform-adapters/loader.ts', 'const runtime = new ProjectModel.PageRuntime({pageId: "page"})\n'],
+  ] as const)('rejects %s creating a page runtime outside the native session', (file, content) => {
+    const root = createTempRoot()
+    writeFile(root, file, content)
+    const result = runArchitectureCheck(root)
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain(`${file}:`)
+    expect(result.stderr).toContain('NativePageRuntimeSession or a registered host owner')
+  })
+
+  it('allows page runtimes through the native session and in registered host owners', () => {
+    const root = createTempRoot()
+    writeFile(root, 'src/views/page.ts', 'const session = new NativePageRuntimeSession()\nvoid session\n')
+    writeFile(root, 'src/layout/host-local-runtime.ts', 'const runtime = new PageRuntime({pageId: "host-local"})\nvoid runtime\n')
+    const result = runArchitectureCheck(root)
+    expect(result.status, result.stderr).toBe(0)
+  })
 })
 
 function runArchitectureCheck(root: string): CommandResult {

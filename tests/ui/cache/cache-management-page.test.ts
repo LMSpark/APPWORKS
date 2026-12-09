@@ -67,10 +67,7 @@ async function activateDelete(actions:RToolbarProps|undefined,row:DataRow|undefi
 }
 it('hosts the cache manager runtime through the shared native session',()=>{
  const source=readFileSync(resolve(process.cwd(),'src/views/features/system/cache-management/ui/cache-management-page.vue'),'utf8')
- expect(source).toContain('new NativePageRuntimeSession')
- expect(source).toContain('runtimeSession.isCurrent(current)')
  expect(source).toContain('loadLowcodeRuntimeScenario({projectId,scenarioId:id})')
- expect(source).not.toContain('new PageRuntime')
 })
 it('keeps the cache workspace unavailable after a command query failure',async()=>{
  const f=await fixture(false,false,true)

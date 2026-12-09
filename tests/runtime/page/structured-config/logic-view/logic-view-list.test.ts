@@ -74,12 +74,6 @@ async function openList() {
 }
 
 describe('logic-view list page', () => {
-  it('hosts the logic view catalog runtime through the shared native session', () => {
-    const source = readFileSync(resolve(process.cwd(), 'src/views/features/data-platform/structured-config/logic-view/ui/logic-view-list-page.vue'), 'utf8')
-    expect(source).toContain('new NativePageRuntimeSession')
-    expect(source).toContain('session.isCurrent(current)')
-    expect(source).not.toContain('new PageRuntime')
-  })
   it('renders the directory tool with the original formal view and row selection', async () => {
     const {wrapper} = await openList()
     try {

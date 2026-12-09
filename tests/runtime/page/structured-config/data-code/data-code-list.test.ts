@@ -1,4 +1,3 @@
-import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import catalogText from '../../../../../config/pages/structured-config/data-code-catalog/pagedata.json?raw'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -82,12 +81,6 @@ async function openList(select = true) {
 }
 
 describe('data-code list page', () => {
-  it('hosts the code catalog runtime through the shared native session', () => {
-    const source = readFileSync(resolve(process.cwd(), 'src/views/features/data-platform/structured-config/data-code/ui/data-code-list-page.vue'), 'utf8')
-    expect(source).toContain('new NativePageRuntimeSession')
-    expect(source).toContain('session.isCurrent(current)')
-    expect(source).not.toContain('new PageRuntime')
-  })
   it('gives the application selector a usable form column instead of the default 24-slot grid', async () => {
     const {wrapper} = await openList(false)
     await vi.waitFor(() => expect(wrapper.findComponent(RendererForm).exists()).toBe(true))

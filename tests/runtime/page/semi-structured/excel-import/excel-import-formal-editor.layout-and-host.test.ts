@@ -57,11 +57,8 @@ describe('formal Excel design editor', () => {
   })
   it('hosts the Excel design runtime through the shared native session', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-editor-page.vue'), 'utf8')
-    expect(source).toContain('new NativePageRuntimeSession')
-    expect(source).toContain('session.isCurrent(current)')
     expect(source).toContain('deferredScenarioIds:[LowcodeExcelImport.referenceScenarioId,LowcodeDictionary.editorScenarioId]')
     expect(source).toContain('scenarioInputs:{[catalogScene]:{importConfigId:id},[scene]:{importConfigId:id}}')
-    expect(source).not.toContain('new PageRuntime')
   })
   it.each(['ready', 'rejected', 'unmounted'] as const)('waits for the actual Excel design host before changing tabs (%s)', async mode => {
     let release!: () => void

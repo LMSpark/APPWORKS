@@ -1,4 +1,4 @@
-状态：implementing（2026-12-09 用户批准 RC-01～RC-08，RC-03 全量迁移；每令验收后提交并同步推送三个远端）
+状态：done（RC-01～RC-07 已交付；RC-08 核对后本轮不删除，2027-01-06 存活回填后复核）
 
 # 全仓结构与数据链路冗余清理方案
 
@@ -153,3 +153,39 @@
 - 菜单装配把维护态节点显示为禁用、不剔除，语义不同，保持不变。
 - 验证：typecheck、目标 ESLint 和 `pnpm run verify` 均为 0；导航与授权 9 个文件 375 项、回执与 Plan 8 个文件 357 项通过；`verify:class-model` 52 项通过。
 - 全量 849 个文件中 848 个通过。`api-pages.providers-and-receipts` 连续两轮全量在挂载阶段 `waitFor` 超时（RC-05 与本令），两轮总耗时 962–992 s，高于此前约 825 s，期间本机另有一个外部交易程序持续占用 CPU。该目录 4 个文件单独连跑 3 次均为 120 项全部通过，判定为受负载影响，与改动无关。
+- 交付：提交 `569f7dd95`，三个远端回读一致。
+
+### RC-08 notes 收敛（2026-12-09，只读核对后结论：本轮不删除）
+- 逐份对照了 25 份计划（另有两份在执行中，不在核对范围）。
+  - 1 份局部完成：`plan-flow-monitor-creator-query`，本地工作和实服只读验收都已完成。
+  - 2 份疑似已被取代：`plan-appworks-implementation-takeover`、`plan-data-space-save-follow-up-receipt`。
+  - 其余 15 份仍等外部合同或实服样本，4 份尚有本地工作，3 份证据不足以判定。
+- 不删除的原因：
+  - 上述 3 份都还被唯一台账、归档台账或 AI 度量台账按文件名或章节锚点引用。例如台账第 334 行引用 `plan-appworks-implementation-takeover.md#f-维度目录接续批次`。
+  - 度量台账中链向 `plan-flow-monitor-creator-query` 的 30 天存活回填要到 2027-01-05 才到期。
+  - 现在删除或移动会断开证据链。
+- 不拆分的原因：`plan-responsibility-based-directory-layout.md`（494 KB）约 61% 是分批执行记录，但台账按章节锚点引用其中的批次。`notes/archive` 的 12 份历史台账也都有引用。
+- 后续：2027-01-06 存活回填完成后，删除流程监控计划，并把台账和归档中的链接改指向台账条目；疑似已被取代的两份，待台账引用改指向后再删除。计划状态行由各计划的负责方更新，本轮不代改。
+
+### RC-07 源码文本测试收敛（2026-12-09）
+- 27 个测试文件读取生产源码并断言代码文本。其中约 20 个用例重复同一条规则：宿主页面经 `NativePageRuntimeSession` 创建运行实例，不直接 `new PageRuntime`。
+- 新门禁：`verify:arch`（`tools/verify-architecture.mjs`）新增对 `src` 的规则：只能经 `NativePageRuntimeSession` 或登记的宿主 owner 创建页面运行实例。登记的 owner 有两个：`host-local-runtime.ts`，以及 `use-page-design.ts` 中的离线校验实例。`verify-architecture-feature-import-paths.test.ts` 新增 3 项夹具（违规 `.vue`、违规 `ProjectModel.PageRuntime`、允许的会话与 owner）。
+- 删除：23 个文件中被新规则取代或只断言实现形态的 78 条语句，分三类：
+  - 含 `new NativePageRuntimeSession`；
+  - 不含 `new PageRuntime`；
+  - 含 `*.isCurrent(*)`。
+  
+  其中 13 个用例因此不剩断言，一并删除，另清理不再使用的导入。各页面运行实例的行为仍由同文件挂载用例覆盖。
+- 保留（门禁不覆盖、改写成本过高）：
+  - 页面声明的场景输入与延后场景（`deferredScenarioIds`、`scenarioInputs`、`targetId`、`pageId`）；
+  - 配置页复用父运行实例、不另开会话；
+  - 前端无角色（`roles`、`SUPER_ADMIN`）；
+  - 设计页不直接使用 `lowcodeApi`；
+  - 字典资源不硬编码字段；
+  - 设计页不重建已移除的页面快照；
+  - 不迁移的 `AppList.vue` 的结构断言；
+  - 流程模型的跨页契约。
+- fake transport：3 份显式夹具各带领域语义（接口、字典、人员主数据），合并收益低，本令不合并。
+- 验证：受影响 24 个测试文件分两批运行，共 837 项通过；typecheck、ESLint、`pnpm run verify`（含新规则）均为 0。
+- 全量：849 个文件中 848 个通过。`data-space-design-page.entry-source-binding` 是 10 秒预算的集成用例，与 RC-02 那轮一样在负载下超时；本令未改动该用例及其覆盖的生产代码，单独重跑结果见提交说明。
+  单独重跑该文件 43 项全部通过。

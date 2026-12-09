@@ -62,10 +62,7 @@ async function setup(options: {companion?: boolean;pendingIntent?:()=>boolean} =
 describe('staged design current target', () => {
   it('creates the design runtime through the shared native session', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/views/features/data-platform/shared/model/use-staged-design-page.ts'), 'utf8')
-    expect(source).toContain('new NativePageRuntimeSession')
-    expect(source).toContain('runtimeSession.isCurrent(current)')
     expect(source).toContain('targetId: scope')
-    expect(source).not.toContain('new PageRuntime')
   })
   it('retains a clean original runtime while a domain publication is still unresolved',async()=>{
     const pending=ref(false),{scope,page,dataSet,reads}=await setup({pendingIntent:()=>pending.value}),original=page.runtime.value

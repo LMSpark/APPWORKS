@@ -1,5 +1,4 @@
 import {DataSet} from '@spark-appworks/spark-data'
-import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {resolve} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -187,24 +186,6 @@ describe('formal topic catalog pages', () => {
       expect(wrapper.text()).not.toMatch(/新增方案|选择模板|编辑方案/)
       expect(state.http.saves).toEqual([])
     }finally{fetchScenario.mockRestore()}
-  })
-  it('hosts the PDF catalog runtime through the shared native session', () => {
-    const source = readFileSync(resolve(process.cwd(), 'src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue'), 'utf8')
-    expect(source).toContain('new NativePageRuntimeSession')
-    expect(source).toContain('session.isCurrent(current)')
-    expect(source).not.toContain('new PageRuntime')
-  })
-  it('hosts the Excel catalog runtime through the shared native session', () => {
-    const source = readFileSync(resolve(process.cwd(), 'src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-list-page.vue'), 'utf8')
-    expect(source).toContain('new NativePageRuntimeSession')
-    expect(source).toContain('session.isCurrent(current)')
-    expect(source).not.toContain('new PageRuntime')
-  })
-  it('hosts the workflow catalog runtime through the shared native session', () => {
-    const source = readFileSync(resolve(process.cwd(), 'src/views/features/data-platform/structured-config/workflow-definition/ui/workflow-definition-page.vue'), 'utf8')
-    expect(source).toContain('new NativePageRuntimeSession')
-    expect(source).toContain('session.isCurrent(current)')
-    expect(source).not.toContain('new PageRuntime')
   })
   it('does not open Excel design from a selected scheme with a hidden formal identity',async()=>{
     state.http.hiddenFields['Base_Import_solution']=['rowid']

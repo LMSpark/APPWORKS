@@ -101,11 +101,8 @@ async function selectRow(table: VueWrapper): Promise<void> {
 describe('database directory page', () => {
   it('hosts the directory runtime through the shared native session', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/views/DataBaseManage/DataBaseManage/index.vue'), 'utf8')
-    expect(source).toContain('new NativePageRuntimeSession')
-    expect(source).toContain('session.isCurrent(current)')
     expect(source).toContain('TABLE_VIEW_PATH')
     expect(source).not.toContain('/DataBaseManage/TableAndView')
-    expect(source).not.toContain('new PageRuntime')
   })
   it('attaches a database-level connection test owner to the directory DataSet', async () => {
     const ds = await LowcodeDatabaseDirectory.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)

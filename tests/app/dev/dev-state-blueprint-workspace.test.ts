@@ -81,12 +81,6 @@ function createDynamicBlueprintDataSetFromFullScenario(){
 describe('DevState 页面文件闭环', () => {
   beforeEach(resetDevStatePageFileFixture)
 
-  it('hosts the blueprint workspace through the shared native session', () => {
-    const source = readFileSync(resolve(process.cwd(), 'src/views/features/application/application-function-management/ui/blueprint-state/useDevState.ts'), 'utf8')
-    expect(source).toContain('new NativePageRuntimeSession')
-    expect(source).toContain('runtimeSession.isCurrent(runtime)')
-    expect(source).not.toContain('new PageRuntime')
-  })
 
   it('selects the formal application root from its DataView even when it has no child nodes', async () => {
     const fixture=createBlueprintRuntimeDataSet('APP-A',blueprintRoot([],'APP-A'))

@@ -17,9 +17,7 @@ import {LowcodeDataSpaceQueryPreview} from '@/platform-adapters/data-space/view-
 describe('parent-result preview input ownership', () => {
   it('hosts the preview runtime through the shared native session', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/platform-adapters/data-space/view-design/preview/query-preview.ts'), 'utf8')
-    expect(source).toContain('new NativePageRuntimeSession')
     expect(source).toContain("targetId: [scenarioId, modelName, viewId].join(':')")
-    expect(source).not.toContain('new PageRuntime')
   })
   it.each(['RootModel', 'ChildModel', 'GrandModel'])('keeps derived views free of independent input cascades when previewing %s', async modelName => {
     const dataSet = DataSet.fromJson({scenarioId: 'SPACE', tables: {

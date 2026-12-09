@@ -175,8 +175,8 @@ function relationFromConfig(input: RuntimePlanRecord, index: number, modelsByTab
     depType: text(input['relationName']),
     filter: JSON.stringify(wireFilter(input['filterExpression'], `resourceRelations[${index}].filterExpression`) ?? {}),
     cascadeDel: flag(input['cascadeDelete']),
-    childTable,
-    parentTable,
+    childTable: child.metaName,
+    parentTable: parent.metaName,
   }
 }
 
@@ -502,8 +502,46 @@ function assertPlanTreeView(input: Readonly<{
   return published
 }
 
-/** 新发布前核对工作场景的视图、资源、树字段及可表达的查询级联。 */
+/** 原生工作定义以已保存的正式模型绑定限定新发布范围。兼容定义仍使用原目录范围。 */
+function nativePlanBindings(config: RuntimePlanRecord): ReadonlyMap<string, string> | undefined {
+  const version = config['schemaVersion']
+  if (typeof version !== 'number' || version < 2 || !Object.hasOwn(config, 'resourceRelations')) return undefined
+  const tables = config['tables']
+  if (!isRecord(tables)) throw new Error('RUNTIME_DATA_SET_PLAN_BUILD.tables: 必须是对象')
+  const bindings = new Map<string, string>()
+  for (const [tableName, table] of Object.entries(tables)) {
+    if (!isRecord(table) || table['resourceType'] === 'file' || table['resourceType'] === 'command') continue
+    const binding = table['modelBinding']
+    if (binding === undefined) continue
+    const path = `${tableName}.modelBinding`
+    if (!isRecord(binding)) throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${path}: 模型绑定无效`)
+    const id = identity(binding['modelId'], `${path}.modelId`)
+    const name = identity(binding['modelName'], `${path}.modelName`)
+    if (bindings.has(id) && bindings.get(id) !== name) {
+      throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${path}: 正式模型注册名冲突 ${id}`)
+    }
+    bindings.set(id, name)
+  }
+  return bindings
+}
+
+/** 新发布前核对工作场景的模型范围、视图、资源、树字段及可表达的查询级联。 */
 export function assertRuntimeDataSetPlanViewDefaults(input: RuntimePlanPreflightInput): void {
+  const plan = input.plan
+  const bindings = nativePlanBindings(input.scenarioConfig)
+  if (plan && bindings) {
+    const modelsById = new Map(plan.models.map(model => [model.id, model.metaName]))
+    for (const [id, name] of bindings) {
+      if (modelsById.get(id) !== name) {
+        throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.models: ${input.scenarioId} 发布模型缺失或注册名不一致 ${id} (${name})`)
+      }
+    }
+    for (const model of plan.models) {
+      if (!bindings.has(model.id)) {
+        throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.models: ${input.scenarioId} 发布 Plan 含未绑定模型 ${model.id} (${model.metaName})`)
+      }
+    }
+  }
   const resources = collectPlanResources(input)
   if (resources && JSON.stringify(resources) !== JSON.stringify(input.plan?.resources)) {
     throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.resources: ${input.scenarioId} 发布 Plan 资源与工作场景不一致`)
@@ -514,7 +552,6 @@ export function assertRuntimeDataSetPlanViewDefaults(input: RuntimePlanPreflight
   const cascades: readonly unknown[] = Array.isArray(rawCascades) ? rawCascades : []
   const workingModels = new Map<string, string>()
   const matchedTreeViewIds = new Set<string>()
-  const plan = input.plan
   const expectedViewIds = new Set<string>()
   for (const [tableName, table] of Object.entries(tables)) {
     if (!isRecord(table) || table['resourceType'] === 'file' || table['resourceType'] === 'command'
@@ -582,7 +619,8 @@ function collectPlanResources(input: RuntimePlanResourceInput) {
 export function buildRuntimeDataSetPlan(input: BuildRuntimeDataSetPlanInput): RuntimeDataSetPlanFile {
   const scenarioId = identity(input.scenarioId, 'scenarioId')
   if (input.space['rowid'] !== scenarioId) throw new Error('RUNTIME_DATA_SET_PLAN_BUILD.space: 目标空间身份不匹配')
-  const models = input.models.map(planModel)
+  const bindings = nativePlanBindings(input.scenarioConfig)
+  const models = input.models.filter(row => !bindings || bindings.has(text(row['rowid']))).map(planModel)
   const modelsById = new Map(models.map(model => [model.id, model]))
   const modelsByTable = new Map<string, RuntimeDataSetPlanModel>()
   const configTables = input.scenarioConfig['tables']
@@ -593,7 +631,8 @@ export function buildRuntimeDataSetPlan(input: BuildRuntimeDataSetPlanInput): Ru
       if (model) modelsByTable.set(tableName, model)
     }
   }
-  const modelFields = input.fields.map(planModelField).filter((item): item is RuntimeDataSetPlanModelField => item !== null)
+  const modelFields = input.fields.filter(row => !bindings || bindings.has(text(row['dataModelId'])))
+    .map(planModelField).filter((item): item is RuntimeDataSetPlanModelField => item !== null)
   const configRelations = input.scenarioConfig['resourceRelations']
   const relations = Array.isArray(configRelations)
     ? configRelations.map((item, index) => {

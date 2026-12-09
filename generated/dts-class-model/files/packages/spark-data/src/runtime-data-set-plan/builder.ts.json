@@ -152,7 +152,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-08T16:10:01.825Z",
+  "generatedAt": "2026-12-09T13:48:54.451Z",
   "models": {
     "RuntimePlanRecord": {
       "name": "RuntimePlanRecord",

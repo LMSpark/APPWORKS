@@ -465,23 +465,26 @@ describe('tool and shared scenario editing owners',()=>{
    } finally {wrapper.unmount()}
   })
 
-  it.each(['cold', 'assembly', 'pointer'])('blocks a saved v1 Plan when its named tree is removed at %s', async phase => {
+  it.each(['cold', 'assembly', 'pointer', 'unbound', 'regenerated'])('blocks a saved v1 Plan after a working binding changes at %s', async phase => {
    const {sources} = configurePublicationSources('Dataset Plan')
    const treeConfig = {idField:'id', parentIdField:'parentId'}
    const modelBinding = {modelId:'orders-model', modelName:'Orders'}
    const scenarioConfig = {scenarioId:'scene', tables:{Orders:{modelBinding,
     views:{default:{}, detail:{}, branches:{treeConfig}},
    }}}
+   const unboundConfig = {schemaVersion:2, resourceRelations:[], scenarioId:'scene', tables:{}}
    const planText = buildRuntimeDataSetPlanText({
     scenarioId:'scene', space:{rowid:'scene', Name:'scene'},
     models:[{rowid:'orders-model', Name:'Orders', Type:'数据库表'}],
     fields:['id','parentId'].map(name=>({rowid:`orders-${name}`,dataModelId:'orders-model',type:'dataModel',
      Name:name,FieldType:'varchar',IsOutput:1,IsPKey:name==='id'?1:0})),
-    relations:[],scenarioConfig,
+    relations:[],scenarioConfig:phase === 'regenerated' ? unboundConfig : scenarioConfig,
    })
    sources.set('scene', planText)
-   const {page,state,save,wrapper} = await openPublication('[]')
-   let removed = phase === 'cold'
+   const rule = phase === 'regenerated'
+    ? JSON.stringify([{id:'unbound-default',type:'r-table',props:{dataViewKey:'scene@Orders@default'}}]) : '[]'
+   const {page,state,save,wrapper} = await openPublication(rule)
+   let removed = phase === 'cold' || phase === 'unbound'
    const observeRemoval = async () => {
     removed = true
     await state.loadSelectedScenarioViews()
@@ -491,8 +494,9 @@ describe('tool and shared scenario editing owners',()=>{
     return DataSet.fromJson(compileRuntimeDataSetPlan(parseRuntimeDataSetPlanFile(text,scenarioId)).metadata)
    })
    httpGet.mockImplementation(async (url:string) => ({content:url==='scenario:scene'
-    ? (removed ? fixtureText(20) : JSON.stringify(scenarioConfig))
-    : url.startsWith('scenario:') ? null : url.endsWith('/rule.json') ? '[]' : ''}))
+    ? (phase === 'unbound' || phase === 'regenerated' ? JSON.stringify(unboundConfig)
+      : removed ? fixtureText(20) : JSON.stringify(scenarioConfig))
+    : url.startsWith('scenario:') ? null : url.endsWith('/rule.json') ? rule : ''}))
    try {
     expect(state.editor.getScenarioViews('scene')).toBeNull()
     if (phase === 'pointer') {
@@ -507,7 +511,9 @@ describe('tool and shared scenario editing owners',()=>{
     page.actions.value.saveDelivery()
     const status=()=>state.statusMessages.value.map(message=>message.text).join(' ')
     await vi.waitFor(()=>expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
-    expect(status()).toContain('scene Orders@branches 已从工作场景删除')
+    const error = phase === 'unbound' ? '发布 Plan 含未绑定模型 orders-model'
+     : phase === 'regenerated' ? 'scene@Orders@default' : 'scene Orders@branches 已从工作场景删除'
+    expect(status()).toContain(error)
     expect(savedVersions.has('orders-page-node')).toBe(false)
     if (phase === 'pointer') {
      expect(save).toHaveBeenCalledOnce()

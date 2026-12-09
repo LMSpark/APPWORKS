@@ -87,6 +87,44 @@ function planText(emptyValueMode: 'emptyResult' | 'omit' | 'asNull' = 'emptyResu
 }
 
 describe('runtime data set plan', () => {
+  it('projects native working bindings and fields while retaining compatibility Plan reads', () => {
+    const input = treePlanInput({})
+    const legacy = buildRuntimeDataSetPlan(input)
+    const scenarioConfig = {schemaVersion: 2, resourceRelations: [], ...input.scenarioConfig, tables: {}}
+    const unbound = buildRuntimeDataSetPlan({...input, scenarioConfig})
+    expect(unbound.models).toEqual([])
+    expect(unbound.modelFields).toEqual([])
+    expect(compileRuntimeDataSetPlan(parseRuntimeDataSetPlanFile(JSON.stringify(unbound))).metadata.tables).toEqual({})
+    expect(() => assertRuntimeDataSetPlanViewDefaults({...input, scenarioConfig, plan: legacy})).toThrow('未绑定模型 MODEL')
+    expect(() => compileRuntimeDataSetPlan(parseRuntimeDataSetPlanFile(JSON.stringify(legacy)))).not.toThrow()
+
+    const bound = {...scenarioConfig, tables: input.scenarioConfig.tables}
+    const catalog = [...input.models, {rowid: 'EXTRA', Name: 'Other', MetaName: 'source_other', Type: '数据库表'}]
+    const narrowed = buildRuntimeDataSetPlan({...input, models: catalog, scenarioConfig: bound})
+    expect(narrowed.models.map(model => model.id)).toEqual(['MODEL'])
+    expect(narrowed.modelFields.map(field => field.dataModelId)).toEqual(['MODEL', 'MODEL', 'MODEL'])
+    expect(() => buildRuntimeDataSetPlan({...input, models: [], scenarioConfig: bound})).toThrow('正式模型不存在')
+    expect(() => assertRuntimeDataSetPlanViewDefaults({...input, scenarioConfig: bound, plan: unbound})).toThrow('模型缺失')
+    const renamed = {...legacy, models: legacy.models.map(model => ({...model, metaName: 'Renamed'}))}
+    expect(() => assertRuntimeDataSetPlanViewDefaults({...input, scenarioConfig: bound, plan: renamed})).toThrow('注册名不一致')
+  })
+
+  it('projects native relation aliases onto the retained formal model names', () => {
+    const input = treePlanInput({})
+    const filterExpression = {field: 'parentId', operator: 'eq', value: 'parent-key'}
+    const orders = input.scenarioConfig.tables.Orders
+    const scenarioConfig = {schemaVersion: 2, scenarioId: 'SPACE', tables: {
+      OrderAlias: orders,
+      ParentAlias: {modelBinding: {modelId: 'PARENT', modelName: 'Parent'}, views: {default: {}}},
+    }, resourceRelations: [{relationId: 'parent-orders', parentTable: 'ParentAlias', childTable: 'OrderAlias', filterExpression}]}
+    const models = [...input.models, {rowid: 'PARENT', Name: 'Parent', MetaName: 'source_parent', Type: '数据库表'}]
+    const plan = parseRuntimeDataSetPlanFile(buildRuntimeDataSetPlanText({...input, models, scenarioConfig}))
+    expect(plan.relations).toEqual([expect.objectContaining({parentModelId: 'PARENT', childModelId: 'MODEL'})])
+    expect(compileRuntimeDataSetPlan(plan).metadata.resourceRelations).toEqual([expect.objectContaining({
+      relationId: 'parent-orders', parentTable: 'Parent', childTable: 'Orders', filterExpression,
+    })])
+  })
+
   it('parses the backend-owned schema without accepting extra compatibility fields', () => {
     const parsed = parseRuntimeDataSetPlanFile(planText(), 'SPACE')
     expect(parsed.kind).toBe('spark.runtimeDataSetPlan')

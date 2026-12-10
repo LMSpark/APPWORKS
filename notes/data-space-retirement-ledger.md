@@ -181,6 +181,16 @@
 
 ## 当前推进看板
 
+<a id="appworks-codex-handoff"></a>
+
+### 2026-12-10 Codex 统一接续
+
+AppWorks 持续迭代目标已在 Codex 侧栏「SPARK AppWorks · 统一接续」的「深度整合 Codex 进程」启用。该聊天统一接收材料、排定工作令和接收定时复查，目标范围与执行授权以本台账首页及根规约为准。原实施、移交及架构研读三个聊天已归档，可回查完整记录。并行研读和独立验收沿用现行分工，共享主仓同一时间只由一个已排定的工作令写入。交接记录只更新本看板，原日志和证据仍可从各批记录追溯。
+
+- **本地实施。** G2 已排工作令均有本地验收记录。`607523774` 是 RC-03、WO-11 与正式生成物的交付提交。`344bc00aa` 是第 19 批比较用的产品基线，本次对账时主仓 `main` 为 `b519bad0e`，两者之间仅更新了本台账。当前无待实施的已排工作令。[G2 工作令](#g2-本地工作令队列) · [第 19 批](#n7-n8-precheck-20261210)
+- **实服验收（N9）。** 任一阶段收到正式部署记录、服务合同或获准样本后，按对应责任方和原入口独立恢复。A 已从正式应用记录读到 `/apps/appworks`。发布方确认生效站点、在服版本和获准原应用直链后，先对照 `607523774` 的入口 HTML、JS 和 ClassModel 清单，再实测个人菜单、首页及直链。材料未变时沿用已有核对结果。[A–F 恢复条件](#appworks-formal-acceptance-resume)
+- **到期复查。** 原定时复查已转至「深度整合 Codex 进程」，北京时间 2027-01-06 23:30 核 N7 的维度目录和流程监控计划，2027-01-08 23:30 核 N8 的 30 天留存。按第 19 批清单与届时主仓复核后，将证据回填本台账及度量记录。原云端「SPARK AppWorks 持续推进与纠偏」和「SPARK AppWorks 持续迭代交付」均已核实处于暂停状态。[到期前证据](#n7-n8-precheck-20261210) · [维度回填](#n7-dimension-directory-readback)
+
 **2026-12-08 上轮 WO-04 至 WO-06 收口。** WO-05 定版全量 14,543/14,543 通过。WO-04 当时受阻的目录联接用例已在同一 Windows 主仓复验 12/12 通过。WO-06 根门禁通过，定版全量 14,548/14,549，退出 1。唯一超时用例按原设置单项复验 1/1 通过。下列各批记录中的“下一份”均指该批结束时的排期。[WO-05 定版全量](../artifacts/appworks-implementation-takeover/wo-05-final-full.log) · [WO-04 环境复验](../artifacts/appworks-implementation-takeover/wo-05-environment-check.log) · [WO-06 定版全量](../artifacts/appworks-implementation-takeover/wo-06-full-verification.log) · [超时用例复验](../artifacts/appworks-implementation-takeover/wo-06-designer-recheck.log)
 
 服务责任方继续补齐企业域负责人候选及人员引用合同、跨企业申请的正式请求键及条件提交合同、流程模型原请求的终态核验合同。收到对应合同与获准样本后，分别核验原负责人入口、申请与审核双方按同键重开、流程模型丢回执后按原提交核验且零重发。[工作令与恢复条件](plan-bounded-delivery-course-correction.md)
@@ -191,11 +201,13 @@
 
 **2026-12-08 第 16 包 WO-09。** 流程连线复用正式提交类型选项，关联表单按同一 DataView 编辑原字段，尺寸按正式列类型保存。隔离验收通过原行、权限、原回执与新实例的独立回读。原入口和标准组件定向 42 套 232 项，门禁及定版全量 848 套 14,572 项通过。G2 排定的 WO-07 至 WO-09 已达本地出口，停在 A–F 外部前置。[本批记录](plan-bounded-delivery-course-correction.md#wo-09-流程设计正式字段编辑2026-12-08)
 
+<a id="appworks-formal-acceptance-resume"></a>
+
 ### G2 退出时的 A–F 恢复条件
 
 | 阶段 | 责任方与待提供输入 | 具备条件后的首项验收 |
 | --- | --- | --- |
-| A 基线与目录 | 发布方提供与本次候选对应的正式构建标识、地址、获准测试者和原应用直链。 | 复用 WO-05、WO-07 的本地证据。用正式入口对比已保存蓝图、个人菜单、首页和直链的 Vue 目标及主场景。 |
+| A 基线与目录 | 已用获准账号读到原应用登记路径 `/apps/appworks`。发布方提供生效站点或可读的部署记录，明确在服构建标识、获准测试者和原应用直链。 | 先按在服版本比对入口 HTML、JS 和 ClassModel 清单。若在服版本与 `607523774` 不同，先取得对应版本的产物和验收依据。版本确认后，由获准测试者从原入口核对已保存蓝图、个人菜单、首页及直链的 Vue 目标和主场景，复用 WO-05、WO-07 的本地证据。 |
 | B 平台治理 | 部署方给出正式平台应用清单与逐应用委派记录。平台服务方给出无应用域中按当前人及有效委派返回正式入口的合同。 | 从已核领码租户和原入驻入口接续，逐应用核委派，再用同企业有权与无权样本核同一节点。 |
 | C 企业主数据 | 企业和服务方确认独立 HR 项目及获准机构、人员或任职样本，补企业域负责人候选、持久引用与正式人员键的映射和权限。 | 先按一个已认领项目的样本核正式归属及原键，随后核历史负责人引用、安全迁移、跨应用消费及撤销。 |
 | D 企业开通与登录 | 企业方给出已设有效默认项目的普通成员。服务方补原初始化终态、配置条件提交或原子成员更新。 | 先用已有配置做冷登录，再用两个入口交错保存同一企业的不同成员，按原键回读并确认普通成员的最终落点。 |
@@ -205,6 +217,14 @@
 **等待正式验收材料。** 整表解除绑定已按 WO-11 完成本地验收。当前合并候选包含 RC-03 与 WO-11，以 `6553ea0ff` 为基线，已记录 17 个输入路径及 7 份日志的 SHA-256。指纹在全量结束后采集，输入文件时间均早于 WO-11 全量开始。合同目录与会话附件未发现新增材料。任一阶段取得上表所列的正式材料后，从对应原入口恢复。发布方优先提供正式构建地址与标识、原应用直链和获准测试者。[合并候选指纹](../artifacts/appworks-implementation-takeover/wo-11-candidate-fingerprint.json) · [等待与接续规程](plan-bounded-delivery-course-correction.md#五c分级执行独立验收与自动排令本轮用户授权)
 
 **2026-12-09 A 阶段交付提交的本地产物复核。** 提交 `607523774` 经三个远端回读，17 个输入文件与合并候选指纹一致。`pnpm run verify:dist` 重建 7 个包并退出 0，ClassModel 52 项通过。正式包入口加载成功，生成并解析的 Plan 未保留已解绑模型。生产前端构建退出 0，共 2,251 个文件，36 个入口资源引用完整，ClassModel manifest 和 DataView、Plan 生成器的声明分片与仓内生成物一致。产物 SHA-256 为 `fd45e7f6766f60bba2ae27ea1e3da5384a46c9e1640bc440cf62428f917bc22d`。隔离浏览器 5 个用例通过，覆盖三个匿名入口、获准首页和直链、授权撤下后回目录、主场景不匹配回落。实服业务请求为零。主远端未找到该提交的推送构建或提交状态，GitLab 部署元数据返回 401。正式部署仍由发布方提供构建标识、地址及获准直链核验。[产物门禁](../artifacts/appworks-implementation-takeover/607523774-verify-dist.log) · [产物指纹](../artifacts/appworks-implementation-takeover/607523774-entry-integrity.log) · [匿名入口](../artifacts/appworks-implementation-takeover/607523774-anonymous-browser.log) · [登录后导航](../artifacts/appworks-implementation-takeover/607523774-authenticated-browser.log)
+
+**2026-12-10 A 阶段正式应用地址回读。** 用获准账号经 `Base_AppSystemList@form` 按原应用键读取可见字段 `WebUrl`，完整结果为 `/apps/appworks`。交付提交 `607523774` 用 `window.location.origin` 解析相对路径，生产站点由部署侧确定。GitLab 环境页需要登录，匿名部署查询返回 401。个人菜单、首页和直链待正式环境验收，本次业务写入为零。正式登记回读和部署链路原记录留在本机 `artifacts/appworks-implementation-takeover/`。该候选的三项 SHA-256 如下。
+
+| 构建文件 | SHA-256 |
+| --- | --- |
+| `index.html` | `4d2942f45454d9c2783d6f1736188f08073e23f7dc3c78a933ee8478b83b6da3` |
+| `js/index-DLR7WSM-.js` | `71723be85bd838eec3f4cd6b746d039c4c52e78609f81cc8b3db61eda3dcf03c` |
+| `dts-class-model/manifest.json` | `3cc4af7253832917af87fe6b0e5b172ef1d69f7a4ec3799711d29ae8c8b8b765` |
 
 **2026-12-09 候选及工作令收口对账。** 本地 `main` 和 `origin/main` 跟踪引用均为 `a64fd59d0`。74 个已跟踪修改、12 个未跟踪路径，暂存 0。已固化 82 个非笔记变更路径的当前 SHA-256 及原测试日志摘要。上述路径的文件时间未晚于 WO-10 全量日志，当时未留完整源码指纹，保留各日志原验收范围。本次复核沿用 WO-04 联接复验 12/12、WO-05 定版全量 14,543/14,543，保留 WO-06 定版 14,548/14,549 退出 1 和单项 1/1。WO-07 至 WO-10 本地出口均已记录。当前拟排的整表绑定范围须另行排定，A–F 实服按上表独立验收。[候选与日志指纹](../artifacts/appworks-implementation-takeover/g2-delivery-candidate-fingerprint.json)
 
@@ -252,13 +272,15 @@
 
 **2026-12-09 流程模型原提交的关联键。** 隔离传输复现编辑及新增已执行、回执丢失。本地批次 ID 未随通用保存发出。独立重开只能读现在的流程值或服务分配的新行键，原批次仍未知，两例均零重发。2 项隔离对照和 26 项原目录回归通过。服务方需补原请求定位、终态和新增正式键映射，实服请求为零。[保存传输对照](../artifacts/appworks-implementation-takeover/g2-flow-original-receipt-wire.log) · [目录回归](../artifacts/appworks-implementation-takeover/g2-flow-directory-receipt-regression.log)
 
+**2026-12-09 05:50（北京时间）三远端交付回读。** VS Code Copilot 的本机 Git 执行记录显示，从 `main` 推送提交 `fb5df346ca5667c59f3a6cf17344c1487e5378be` 后，分别以 `git ls-remote` 查询 `origin` 的 `refs/heads/main`、`gitlab` 的 `refs/heads/1031` 和 `github` 的 `refs/heads/master`。三处返回的完整哈希均与该本地提交一致。
+
 **2026-12-08 第 03 包 WO-04。** 授权申请、我的申请、审核和企业入驻授权已在首次提交前复核原查询与登录。隔离回归验证了同账号重登、同键记录重新查询和迟到回执。原批次根工程门禁通过，全量通过 14,534/14,536 项，因两项创建 NTFS 目录联接遇到 `EPERM` 而退出 1。WO-05 在同一主仓复验目录联接套件 12/12 后，WO-09 合并候选全量 848 套、14,572 项也通过。阶段 E 跨企业实服回读仍待正式申请键与条件提交合同。[原批次](plan-bounded-delivery-course-correction.md#wo-04-授权首次派发与原登录回读2026-12-08) · [环境复验](../artifacts/appworks-implementation-takeover/wo-05-environment-check.log) · [合并候选全量](../artifacts/appworks-implementation-takeover/wo-09-full.log)
 
 **2026-12-08 纠偏复核。** 第 03 包 U3-22 的原页面在模块撤销尚未核实生效时提示成功。现已接回正式关系核验，两个改前反例转绿，入驻管理、授权三页及运行导航共 243 项通过。第 02 包 WO-02 的负责人迁移等待服务责任方提供企业域正式候选来源及人员引用合同。恢复验证见[本批方案](plan-bounded-delivery-course-correction.md)。
 
-**2026-12-08 第 01、02 包 WO-05。** 运行导航读取正式 `savedProjectNodes` 和当前人的授权，按完整 Vue 目标与主场景核对菜单、首页及直链。保留已使用的机构、人员目录项目入口及原企业入口。定向 8 套 296 项、工程门禁及根全量 847 套 14,543 项通过。此前阻塞 WO-04 的目录联接用例在本 Windows 会话复验 12/12，当前合并候选全量通过。正式部署入口及实服授权合同另按各阶段验收。[工作令与回归证据](plan-bounded-delivery-course-correction.md#wo-05-运行导航第二批2026-12-08)
-
 **2026-12-09 RC-03 完整读取接管验收。** 完整性和原查询证明复用已加载结果的有效性校验。输入再选、同输入刷新中、刷新失败三例均拒绝旧空结果。新查询成功后按当次元信息判定。包级 1,710 项、跨层 14＋32 项、相邻入口 191 项、工程门禁及定版全量 849 套 14,583 项通过。三远端回读均为接手基线 `6553ea0ff`，本批修复留在本地工作区。整表解除绑定补批及 A–F 正式验收按既定材料条件接续。[实施记录](plan-whole-repo-redundancy-cleanup.md#rc-03-接管复验完整性须属于当次查询2026-12-09) · [全量日志](../artifacts/appworks-implementation-takeover/rc-03-followup-full.log)
+
+**2026-12-08 第 01、02 包 WO-05。** 运行导航读取正式 `savedProjectNodes` 和当前人的授权，按完整 Vue 目标与主场景核对菜单、首页及直链。保留已使用的机构、人员目录项目入口及原企业入口。定向 8 套 296 项、工程门禁及根全量 847 套 14,543 项通过。此前阻塞 WO-04 的目录联接用例在本 Windows 会话复验 12/12，当前合并候选全量通过。正式部署入口及实服授权合同另按各阶段验收。[工作令与回归证据](plan-bounded-delivery-course-correction.md#wo-05-运行导航第二批2026-12-08)
 
 **2026-12-08 第 16 包 WO-06。** 87F0 目录只保存或取消当前记录，保留其他草稿。确认完成后按原模型正式键独立回读并比对提交值，新增取原回执映射键。未确认时核验原批次，回读失败只重读该记录。定向 11 套 68 项、正式 ClassModel 及根门禁通过。定版全量 14,548/14,549，唯一设计器用例超时，按原设置复验 1/1。流程模型丢回执后的真实终态仍待服务责任方提供正式合同及获准样本。[工作令与回归证据](plan-bounded-delivery-course-correction.md#wo-06-流程模型目录2026-12-08)
 
@@ -716,7 +738,9 @@
 
 **全仓目录重规划 · A、F 本地工程验证通过。** 主仓以 `9da1d5841` 为本批基线。项目场景网关、页面文件传输和运行装配已解除循环依赖，正式场景登记与数据执行合同沿用。根测试 823 套／13,701 项、包级 161 套／2,676 项以及发布门禁均通过。目录工作、页面设计和生产 Worker 验证详见[实施方案](plan-responsibility-based-directory-layout.md#实施记录)。B 至 E 仍待已部署合同和实服核验。此项暂未提交、推送或改变任何业务包实服验收状态。
 
-### 接手就按这三条执行
+### 历史交接记录
+
+以下三条保留当时的版本和待验条件。现行排期与恢复入口见[统一接续](#appworks-codex-handoff)。
 
 1. **AW-03 JSON／Excel 新增确认后目录回读 · 已推送，待实服。** 远端 `origin/main` 已普通快进到 `745971842bda15c8c14a4fd01330ef5f499b4968`，父提交 `a18916b8`，树 `20da49bb957bce75d577b58f1d22589961317f02` 只含这五个文件，blob 与已验树 `24b63ca05c733a0a383796e69bb4551bf4dc683c` 相同。本地 `main` 仍是 `585d35ed`，领先 40、落后 40。原根门禁、6 套 195 项、全量 782 套 13,403 项及生产构建对应同字节候选，本轮未重跑。实服另需明确授权。场景历史保存仍待确认两路入口和公共接点范围。 [本轮证据与实服出口](archive/ledger/ledger-history-part-01.md#aw03-confirmed-directory-read-20261130) [场景历史范围](#aw03-scenario-history-decision-evidence)
 2. **D99 审批工作台等来源修正。** 最新授权只读复核仍在模型装配处停止。表单来源 17 个字段有两个非租户主键标记，其他三个工作台模型通过来源键检查。模型及源服务责任方交付正式逐表单唯一键、物理约束与同实例多表单样本后，再冷装配一次工作台。 [服务接手和复验条件](archive/ledger/ledger-history-part-01.md#d99-approval-workbench-source-key-20261125)

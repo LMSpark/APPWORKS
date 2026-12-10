@@ -20,11 +20,11 @@ PageRuntime: 一次工具调用 + 多个独立场景 DataSet
 
 ## 场景与调用
 
-ScenarioViewConfig 校验单场景 tables/modelBinding/views/viewCascades；正式模型字段与关系通过平台读入。动态项目的ScenarioViewFile位于`SysForm/<scenarioId>/pagedata.json`，与`<appId>/<pageId>`下工具文件分离。AppWorks系统程序的四个清单场景配置已迁入仓内`config/pages/**/pagedata.json`，不再从远端系统程序目录读取；四场景开发态可经SPARK data保存，构建态只读，场景历史和工具定义仍未迁入；其他正式业务目标仍使用其原ScenarioViewFile来源。ProjectWorkspace的场景文件方法是底层文件管理能力；数据空间设计页经ScenarioDefinitionResource接入元数据DataSet，目标先由Base_DataSet DataView核实，再经原ProjectWorkspace owner读取，查询、编辑、取消和提交使用DataView/DataSet API。
+`ScenarioViewConfig` 校验单场景的表、模型绑定、视图、资源关系和值级联。正式模型及字段通过正式来源装配。动态场景文件位于 `SysForm/<scenarioId>/pagedata.json`，工具文件位于 `<appId>/<pageId>`。仓内系统场景根据[登记](../../config/pages/system-scenarios.json)按场景身份定位正文。开发态可保存正文并使用场景历史，构建态只读正文。未登记场景使用各自正式来源。`ProjectWorkspace` 提供底层场景文件管理。数据空间设计页通过 `ScenarioDefinitionResource` 接入元数据 DataSet，先由 `Base_DataSet` 的正式视图核实目标，再沿原 owner 读取。查询、编辑、取消和提交使用 DataView 和 DataSet。
 
-PageRuntime 构造入口接收 tool 或系统页 pageId（二选一）、scenarioIds、loadScenario，可显式提供 mainScenarioId、instanceId；loadTool 仅用于工具。load() 加载全部声明场景并按需加载工具，拒绝共享 DataSet 和错误身份。工具 materialize() 返回调用内定义并校验视图绑定；系统页没有三文件，读取 tool 或 materialize 明确拒绝。resolveView/getDataSet 只解析本次调用的数据。
+`PageRuntime` 构造入口接收 tool 或系统页 pageId（二选一）、scenarioIds 和 loadScenario，可显式提供 mainScenarioId、instanceId 及延后装配的场景。load() 装配非延后场景并按需加载工具，拒绝共享 DataSet 和错误身份。已声明的延后场景按需装配。工具 `materialize()` 返回调用内定义并校验视图绑定。原生系统页由宿主提供运行会话，构造时拒绝 `loadTool`，读取 `tool` 或调用 `materialize()` 明确失败。resolveView 和 getDataSet 只解析本次调用的数据。
 
-页面绑定格式为 `scenarioId@modelName@viewId`，即数据空间 ID、模型名称、视图 ID；正式模型按 modelBinding.modelName 定位，本地模型按自身 tableName 定位，重名拒绝。已有带`#`三段配置仍可读取。局部格式需要明确主场景。dispose 释放本实例所有场景并使旧代次失效；工具 reload 拒绝未保存业务编辑，系统页则须由宿主重新打开完整会话，不能仅重载 DataSet。多个调用不能共享数据、脚本状态或组件 registry。
+页面绑定格式为 `scenarioId@modelName@viewId`，各段分别是场景 ID、模型名称和视图 ID。正式模型按 modelBinding.modelName 定位，本地模型按自身 tableName 定位，重名拒绝。已有带 `#` 的三段配置仍可读取。局部格式要求明确主场景。dispose 释放本实例所有场景并作废旧代次。工具 reload 遇未保存业务编辑即拒绝，系统页由宿主重开完整会话。数据、脚本状态和组件 registry 按调用隔离。
 
 ## IO、版本与保存
 
@@ -32,7 +32,7 @@ PageRuntime 构造入口接收 tool 或系统页 pageId（二选一）、scenari
 
 独立 Dataset 的第三版清单随发布快照保存各场景当次确认的 Plan 原文、SHA-256、`contentHash` 和正式模型执行证明。重开时从当前蓝图指向的发布快照取原文，并通过当前应用执行域读取正式空间和模型。业务查询仍由当次 DataView 按当前登录人的权限执行。第一版继续消费随清单保存的 pagedata，第二版继续核对原工作文件摘要。在途恢复沿用该次捕获的清单格式。
 
-工作文件用裸文件名，快照为后端真实 N__filename。列表摘要含 version/fileName/lastModified，没有独立版本表。创建候选编号后必须上传并读回最终字节；编号不表示发布状态。source.VersionId 的 rule/script/style 引用决定运行读取，缺段拒绝。恢复写回工作内容，dirty 目标拒绝覆盖，不修改发布引用。
+工作文件用裸文件名，快照为后端真实 `N__filename`。列表摘要含 version、fileName 和 lastModified。创建候选编号后必须上传并读回最终字节。正式运行按 `source.VersionId` 的 rule、script、style 和 manifest 四段读取并核整组发布证明，缺段拒绝。快照恢复写回工作内容，dirty 目标拒绝覆盖，发布引用由正式发布动作提交。
 
 ScenarioViewFile 保存执行写前原文比较与写后字节回读。无后端 CAS，不声称原子并发保护；保存失败可能已经发生远端写入。
 
@@ -40,13 +40,13 @@ ScenarioViewFile 保存执行写前原文比较与写后字节回读。无后端
 
 ```ts
 import { ProjectBlueprint, ProjectWorkspace, PageTool, PageRuntime,
-  PageRuntime, ScenarioViewFile, ScenarioViewConfig }
+  ScenarioViewFile, ScenarioViewConfig }
   from '@spark-appworks/spark-project-model'
 ```
 
 UI 通过 subscribe/read*Projection 消费项目状态；数据空间定义通过正式元数据DataView消费。blueprintDirty、工具 dirtyFiles、场景 isDirty 和运行业务 isDirty 各有明确归属，不能据此给业务页面另开保存入口。
 
-当前AI pageDesign仍经ProjectWorkspace直接编辑、交付场景文件，这是尚未统一到SPARK data的旧链路；见[工作流现状与差距](../spark-project-skills-to-appworks-ai-workflow-zh.md#现行接线)。它不是新页面或设计器可复用的例外，不能据本文宣称全仓数据操作已统一。
+当前 AI pageDesign 按目标场景加载正式元数据 DataView，按交付模式经 DataSet 捕获及提交场景定义。工具正文走绑定的 ProjectToolFile DataView，各自确认结果。 [现行接线](../spark-project-skills-to-appworks-ai-workflow-zh.md#现行接线) · [场景加载](../../src/services/page-design/page-design-ai-runner.ts) · [交付实现](../../src/services/page-design/page-design-inline-delivery.ts)
 
 ## 验证
 

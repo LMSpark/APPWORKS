@@ -57,7 +57,7 @@ LowcodeDataSpaceAssembler：正式模型 + ScenarioViewFile
 
 ## 保存与后端强验证
 
-DataView.saveChanges 和 DataSet 的统一保存入口使用原查询 owner。一次提交先核同场景运行实例、原查询字段和记录身份，再按 owner 分组；每个批次由自己的 owner 核验、提交并接纳回执，同一记录不能从多个视图重复提交。不同来源不共享权限或事务，后组失败不撤销前组已确认结果。当前低代码 runtime adapter 按执行域/场景/模型核验上下文归属并串行化同模型读写；该执行合同将迁入 SPARK Data，宿主只注入 scope/wire。请求为实际 `/api/DataOperation/BatchTableOperateRequestByCRUD`，场景身份通过 x-FormKey；不是旧 prepareMutation 准备命令。
+`DataView.saveChanges()` 和 DataSet 的统一保存入口使用原查询 owner。一次提交先核同场景运行实例、原查询字段和记录身份，再按 owner 分组。每个批次由自己的 owner 核验、派发并接纳回执，拒绝多个视图重复提交同一正式记录。不同来源各用自己的权限与提交结果，后组失败保留前组已确认结果。SPARK Data 的[正式运行 owner](../../packages/spark-data/src/query/formal-owner/request/runtime-api.ts)按执行域、场景和模型核上下文归属，对同模型变更排队并协调已在途的查询。宿主提供 scope 和 wire 传输等平台能力。正式批量 CRUD 默认使用 `/api/DataOperation/BatchTableOperateRequestByCRUD`。DataTable 明确配置时使用活动操作的[端点和超时](../../packages/spark-data/src/query/formal-owner/request/request-config.ts)，同批不一致时拒绝。请求用 `x-FormKey` 传递场景身份。
 
 更新与私有原行基线比较，仅封包真实差异；删除定位唯一原行。业务候选值不按前端 E/R 名单静默裁剪，正式模型负责字段身份与可提交输出校验，计算字段不能作为业务写入。调用方的系统字段及 `_pk` 被剥离，修改/删除回放对应原行 token，普通新增和树根新增使用原查询表级 token，树子新增回放唯一原父行 token。前端不解码 token 建立另一套授权。
 

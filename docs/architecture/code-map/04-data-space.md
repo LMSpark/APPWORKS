@@ -38,7 +38,7 @@
 
 `runtime.ts` 解析工作场景和发布来源，读取正式模型与关系并装配。运行页、设计器和蓝图读取复用这一入口。发布和原生工作 Plan 按各自来源核验 Dataset，再调用 `assembleRuntimePlan`。两类 DataSet 都登记接口模型、导航宿主和维度来源的保存规则。
 
-`ScenarioViewConfig` 与 Plan 的 builder、parser、compiler 对视图语义各做一套校验。发布 manifest 同时认识 v1 和 v2。两份配置都不含业务行、权限凭据和草稿。
+`ScenarioViewConfig` 与 Plan 的 builder、parser、compiler 分别校验各自格式的视图语义。发布清单兼容 v1 的场景文件和 v2 的工作 Plan 证明，也支持 v3 固定 Plan。v3 保留原 Plan 字节，正式装配仍重核当前模型和绑定证明。业务行、权限凭据及草稿归运行实例和原 owner。
 
 ## 查询和编辑
 

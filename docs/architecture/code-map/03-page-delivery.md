@@ -24,7 +24,7 @@
 
 发布运行的 `resolveSource` 走 `resolveLowcodePageNavigationReceipt`。回执不是 `READY`、缺文件 proof、缺 manifest 或 `publicationRef` 都抛错。授权入口与发布指针通过后，同一个目录场景 DataSet 的 ProjectToolFile 版本视图先读清单，再读取对应的规则、脚本和样式，完成或失败均释放该 DataSet。设计运行不读发布清单，`sourceRevision` 用 `working:` 加上项目、页面、`instanceId` 和 generation。
 
-`loadTool` 核对 manifest 的 `pageId`、场景集合和文件数。schema v2 用 dataset proof，v1 用 pagedata 全文并校验 sha256。两种 proof 不能同时出现。文件文本来自 READY 回执，否则来自注入的读取器，再按 sha256 核对。
+`loadTool` 核对 manifest 的 `pageId`、场景集合和文件数。v1 使用随清单固定的 pagedata 全文。v2 使用 Dataset proof 核正式工作 Plan。v3 使用清单中的固定 Plan 原文及证明。每份清单按其格式核摘要，Dataset proof 与 pagedata proof 互斥。文件文本来自 READY 回执或对应受注入读取器，并按正式 SHA-256 核对。
 
 `loadScenario` 把 proof 交给注入的装载器。发布实例在返回前 `bindFormalQueryGuard`，检查 generation、导航节点、宿主准备、回执和 publication。装载失败则 `dataSet.destroy()`。
 

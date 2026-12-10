@@ -48,9 +48,9 @@ classDiagram
 
 `ScenarioViewConfig` 校验单场景 tables、modelBinding、views 和显式 viewCascades。正式模型提供输出字段，场景配置可补允许的前端校验和计算列；装配核对字段身份及引用，数据权限由当次正式查询返回并在运行时消费。正式字段不等同于物理数据库字段。DataSet → DataTable → columns / 多个 DataView 及数据库与文件的持久边界统一见[数据空间主合同](../../../docs/architecture/DATAFLOW_ARCHITECTURE.md)。
 
-`ScenarioViewFile` 持有原文、savedText 基线、校验后的 value 和撤销历史。动态应用的`ProjectWorkspace.loadScenarioViews({scenarioId})` / `getScenarioViews(scenarioId)`获取正式场景owner，`saveScenarioViews({scenarioId})`执行写前原文比较和写后字节回读；AppWorks四个系统程序场景走仓内资源DataView，开发态保存仍经SPARK data适配，构建态只读，场景历史和工具定义未迁入。业务编辑与取消由正式元数据DataView承载，提交经DataSet，不从文件owner另开通道。身份改变、来源冲突、重复保存和回读不一致明确失败。后端没有CAS，客户端比较不能承诺原子保护；失败不表示已写内容已撤销。
+`ScenarioViewFile` 持有原文、savedText 基线、校验后的 value 和撤销历史。动态应用通过 `ProjectWorkspace.loadScenarioViews({scenarioId})` 或 `getScenarioViews(scenarioId)` 获取场景文件 owner，底层 `saveScenarioViews({scenarioId})` 执行写前原文比较和写后字节回读。业务编辑和取消经正式元数据 DataView，提交经 DataSet。身份改变、来源冲突、重复保存和回读不一致明确失败。客户端原文比较只验证写前快照，原子并发保护需要正式服务条件写入。收到失败后按原回执或字节核验实际状态。
 
-动态场景文件位于 `SysForm/<scenarioId>/pagedata.json`，与 `<appId>/<pageId>` 下的工具文件分离。AppWorks系统程序的四个登记场景改由仓内`config/pages/**/pagedata.json`提供；其余正式业务目标继续通过对应ProjectWorkspace场景owner访问。
+动态场景文件位于 `SysForm/<scenarioId>/pagedata.json`，与 `<appId>/<pageId>` 下的工具文件分离。AppWorks 仓内场景按[系统场景登记](../../../config/pages/system-scenarios.json)指向的 `pagedata.json` 读取。开发态可经 SPARK Data 保存，场景历史由开发宿主提供。构建态只读正文。未登记的业务场景按各自正式来源读取。
 
 ## IO、版本与发布
 
@@ -58,7 +58,7 @@ classDiagram
 
 工具工作内容使用裸文件名。快照是后端真实 `N__filename` 文件，列表摘要为 version/fileName/lastModified；没有独立版本表。创建候选号是同文件已有最大编号加一，上传最终路径和字节回读确认成功后才产生已确认事实。编号不能推断发布指针或 current。
 
-发布引用保留在真实记录 `source.VersionId` 的 rule/script/style 分段。运行工具读取明确引用，缺分段拒绝；恢复把指定快照写回工作文件，不切换发布引用。目标工作文件 dirty 时拒绝恢复，保存期间的新编辑保留。
+配置页发布引用保留在正式蓝图记录 `source.VersionId` 的 rule、script、style 和 manifest 四个分段。运行按引用核整组发布证明，缺段拒绝。恢复把指定快照写回工作文件，正式发布引用由发布动作提交。目标工作文件 dirty 时拒绝恢复，保存期间的新编辑保留。
 
 ## UI 与 AI 消费
 

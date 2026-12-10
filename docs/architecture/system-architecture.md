@@ -4,7 +4,7 @@
 
 ## 定位与边界
 
-AppWorks 是**纯前端**应用：浏览器经同源 `/api` 直连外部 SPARK 服务，仓内没有任何服务端。AppWorks 自身系统程序定义（本仓已登记的应用身份、导航和四个场景配置）来自仓库；用户动态应用的目录记录、蓝图与场景按正式 lowcode 来源读取。
+AppWorks 是**纯前端**应用。浏览器经同源 `/api` 访问外部 SPARK。系统导航和仓内场景分别来自页面登记和系统场景登记。动态应用目录、蓝图及其业务场景按正式 lowcode 来源读取。
 
 - 开发态：`vite.config.ts` 把 `/api` 代理到环境变量 `LOWCODE_GATEWAY_URL`；该变量缺失时 Vite 直接抛错拒绝启动，不做默认值兜底。
 - 生产态：由部署侧反向代理提供同源 `/api`，前端不感知网关地址。
@@ -33,7 +33,7 @@ flowchart LR
 
 - **动态应用项目蓝图**的正式节点种类为 `module/page/embedded/service/content`，唯一种类表是 `spark-utils` 的 `PROJECT_BLUEPRINT_NODE_KINDS`。后端 `conType` 中 `Model/Navitem` 对应 `module/page`；未知值保留为草稿 `unknown`，不能通过正式策划完成校验。**动态运行菜单**只是蓝图经候选筛选与后台授权后的输出。本仓系统壳页面（平台级、企业级及每个应用末尾的“应用设计”分组）由 `config/navigation/vue-pages.json` 登记并经 `src/platform-adapters/application-access/system-navigation.ts` 投影，不等同于动态业务应用的蓝图；SmartBid 等业务应用仍由正式项目蓝图、导航节点与场景声明组成。系统场景按 `config/pages/system-scenarios.json` 登记读取仓内 pagedata。本地定义不包含授权规则。
 - 候选筛选：后端字段 `IsShowAtNav` 为 1 时，wire 层把记录标为 `runtimeNavigationCandidate`；宿主只保留"候选且授权树中存在同一 id"的节点。
-- `PageTool` 仅持有 `rule.json`、`script.js`、`style.css` 三个工具文件。四个已登记系统程序场景的 `pagedata.json` 位于仓内 `config/pages/`，由 `applications/appworks.json` 按 scenario 身份固定映射；普通动态应用消费共享 7AB 时也读取这份声明，但其动态业务模型继续由正式 DataView/权限装配。其他动态业务场景继续从各自正式 lowcode 来源读取。运行数据依据对应场景配置、正式模型和权限装配，工具不持有业务数据。
+- `PageTool` 持有 `rule.json`、`script.js`、`style.css` 三个工具文件。仓内场景按 `scenarioId` 从[系统场景登记](../../config/pages/system-scenarios.json)定位相应 `pagedata.json`。动态应用调用共享 7AB 元数据场景时也按场景登记读取，并继续以目标应用和当前查询装配业务模型及权限。未登记业务场景使用各自的正式来源。页面运行的数据由本次调用的 DataSet 持有。
 
 ## 包分层与依赖方向
 
@@ -93,7 +93,7 @@ flowchart BT
 - 节点需求来自 `capability.description`。父级与本级描述通过 `readPlanningProjection()` 合成 `effectiveDescription`，消费方不另行拼接。
 - `navigation.target` 指向实际工具目标，`dataSpace.scenarioId` 指向业务场景；场景 ID 不代表物理模型或工具身份。
 
-工具工作内容使用裸文件名。快照列表来自后端真实文件名 `N__filename` 和 `lastModified`，编号只表示该文件的快照；发布引用读取 `source.VersionId` 的 rule/script/style 分段。创建候选号取同文件现有最大编号加一，经过上传最终文件名和字节回读确认；不据此推断 current。恢复把快照内容写回工作文件，不切换发布指针。
+工具工作内容使用裸文件名。快照列表来自后端真实文件名 `N__filename` 和 `lastModified`。创建候选号取同文件现有最大编号加一，经上传及字节回读确认快照。配置页发布读取原蓝图记录 `source.VersionId` 的 rule、script、style 和 manifest 四个分段，并核整组发布证明。恢复快照写入工作文件，正式发布指针由发布动作提交。
 
 ## 启动与路由
 

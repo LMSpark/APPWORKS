@@ -70,10 +70,6 @@
           "type": "object",
           "title": "import(\"vue\").ComputedRef<string>"
         },
-        "selectedApplicationLabel": {
-          "type": "object",
-          "title": "import(\"vue\").ComputedRef<string>"
-        },
         "workflowListFields": {
           "type": "object",
           "title": "import(\"vue\").ComputedRef<import(\"@spark-appworks/spark-data\").SparkNode[]>"
@@ -173,7 +169,6 @@
         "relationListError",
         "previewChildren",
         "viewPreviewListError",
-        "selectedApplicationLabel",
         "workflowListFields",
         "workflowListError",
         "objectRegisterHasUnconfirmed",
@@ -200,7 +195,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-03T06:30:07.143Z",
+  "generatedAt": "2026-12-10T05:31:42.667Z",
   "models": {
     "TableAndViewProjectionOptions": {
       "name": "TableAndViewProjectionOptions",
@@ -283,11 +278,6 @@
             },
             {
               "name": "viewPreviewListError",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "selectedApplicationLabel",
               "readable": true,
               "writable": true
             },

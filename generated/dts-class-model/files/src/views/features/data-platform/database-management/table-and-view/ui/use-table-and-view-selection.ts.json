@@ -7,7 +7,7 @@
     "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
     "packageName": "app",
     "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection",
-    "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection\n职责：目录页的行选择：切换数据库/表/视图/应用/关系前的可替换性校验、选择写入 DataView、选择代次与随后的字段/关系刷新。\n边界：选择只寻址当前已加载行（按原行身份比较）；不授予权限、不改写行键；表关系编辑期间或有未提交变更时取消切换并呈现原因。\nAI用途：点击行无反应、提示“表关系编辑期间不能切换…”、选择后字段不刷新或迟到结果覆盖新选择时从这里入手。",
+    "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection\n职责：目录页的行选择：切换数据库/表/视图/关系前的可替换性校验、选择写入 DataView、选择代次与随后的字段/关系刷新。\n边界：选择只寻址当前已加载行（按原行身份比较）；不授予权限、不改写行键；表关系编辑期间或有未提交变更时取消切换并呈现原因。\nAI用途：点击行无反应、提示“表关系编辑期间不能切换…”、选择后字段不刷新或迟到结果覆盖新选择时从这里入手。",
     "jsdocSource": "source-file-jsdoc",
     "symbols": [
       "TableAndViewSelectionOptions",
@@ -60,10 +60,6 @@
           "type": "object",
           "title": "import(\"packages/spark-component/src/components/containers/support\").RowClickHandler"
         },
-        "chooseApplication": {
-          "type": "object",
-          "title": "(row: DataRow) => void"
-        },
         "chooseRelation": {
           "type": "object",
           "title": "(row: DataRow) => void"
@@ -82,7 +78,6 @@
         "assertDatabaseSelectionReplaceable",
         "guardCatalogCurrentChange",
         "chooseDatabase",
-        "chooseApplication",
         "chooseRelation",
         "chooseTable",
         "chooseView"
@@ -90,7 +85,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-03T06:30:07.167Z",
+  "generatedAt": "2026-12-10T05:39:51.320Z",
   "models": {
     "TableAndViewSelectionOptions": {
       "name": "TableAndViewSelectionOptions",
@@ -163,11 +158,6 @@
             },
             {
               "name": "chooseDatabase",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "chooseApplication",
               "readable": true,
               "writable": true
             },

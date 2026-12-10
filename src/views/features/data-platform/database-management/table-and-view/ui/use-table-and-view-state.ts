@@ -25,7 +25,6 @@ export function useTableAndViewState(options: TableAndViewStateOptions) {
   const tableDesignOpen = ref(false)
   const relationSession = shallowRef<DatabaseCatalogRelationSession>()
   const viewDesignOpen = ref(false)
-  const applicationOptionOpen = ref(false)
   const copyTableOpen = ref(false)
   const objectRegisterOpen = ref(false)
   const objectRegisterType = ref<TableAndViewObjectKind>('table')
@@ -36,7 +35,6 @@ export function useTableAndViewState(options: TableAndViewStateOptions) {
   const relationView = shallowRef<DataView>()
   const previewView = shallowRef<DataView>()
   const viewPreviewView = shallowRef<DataView>()
-  const appSystemView = shallowRef<DataView>()
   const workflowView = shallowRef<DataView>()
   const fieldViewView = shallowRef<DataView>()
   const ready = ref(false), loading = ref(false), error = ref(''), revision = ref(0), objectTab = ref<string | number>('tables')
@@ -47,9 +45,9 @@ export function useTableAndViewState(options: TableAndViewStateOptions) {
   const generations = {action: 0, selection: 0}
   const catalogScenarioId = computed(() => dataSet.value?.scenarioId ?? scenarioId.value)
   return {
-    dataSet, dbView, tableEdit, tableDesignOpen, relationSession, viewDesignOpen, applicationOptionOpen, copyTableOpen,
+    dataSet, dbView, tableEdit, tableDesignOpen, relationSession, viewDesignOpen, copyTableOpen,
     objectRegisterOpen, objectRegisterType, deleteTarget, tableView, viewView, fieldTableView, relationView, previewView,
-    viewPreviewView, appSystemView, workflowView, fieldViewView, ready, loading, error, revision, objectTab, busy,
+    viewPreviewView, workflowView, fieldViewView, ready, loading, error, revision, objectTab, busy,
     actionError, message, unregisteredHint, unregisteredTableHint, previewFailure, workflowDesignId, generations,
     catalogScenarioId,
   }

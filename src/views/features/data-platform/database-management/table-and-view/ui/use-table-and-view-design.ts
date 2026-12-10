@@ -1,8 +1,8 @@
 /**
  * @module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design
- * 职责：表/视图设计对话框：字段设计保存与元数据同步、关闭设计窗口、应用选择确认，以及表工作流设计子窗口的选择、打开与关闭保护。
+ * 职责：表/视图设计对话框：字段设计保存与元数据同步、关闭设计窗口，以及表工作流设计子窗口的选择、打开与关闭保护。
  * 边界：保存经 databaseCatalogDesignSavePending（正式 DataView 提交，结果由其回执表达）；工作流编辑器有未提交/忙碌/未确认状态时不得关闭；关系会话或工作流窗口打开期间不关闭表设计。
- * AI用途：设计保存无反应、同步元数据报“请先选择…”、工作流设计窗口关不掉或应用选择未写入视图时从这里入手。
+ * AI用途：设计保存无反应、同步元数据报“请先选择…”或工作流设计窗口关不掉时从这里入手。
  */
 import {computed} from 'vue'
 import type {DataRow} from '@spark-appworks/spark-data'
@@ -29,8 +29,8 @@ export type TableAndViewDesignOptions = Readonly<{
 /** 创建设计簇。 */
 export function useTableAndViewDesign(options: TableAndViewDesignOptions) {
   const {
-    dataSet, dbView, tableView, viewView, fieldTableView, workflowView, appSystemView, relationSession, tableDesignOpen,
-    viewDesignOpen, applicationOptionOpen, workflowDesignId, busy, message, revision,
+    dataSet, dbView, tableView, fieldTableView, workflowView, relationSession, tableDesignOpen,
+    viewDesignOpen, workflowDesignId, busy, message, revision,
   } = options.state
   const {act} = options.action
   const {activeFieldView, designObjectView, designExtraViews} = options.projection
@@ -88,21 +88,7 @@ export function useTableAndViewDesign(options: TableAndViewDesignOptions) {
       await databaseCatalogSyncTableMetadata({dataSet: ds, dbId, tableId, fieldView: fields})
     }, '元数据已同步')
   }
-  async function confirmApplicationPick(): Promise<void> {
-    await act(async () => {
-      const apps = appSystemView.value
-      const catalog = viewView.value
-      if (!apps || !catalog) return
-      const appId = apps.getSelectedValues()[0]
-      const viewId = catalog.getSelectedValues()[0]
-      if (typeof appId !== 'string' || !appId) throw new Error('请选择应用')
-      if (typeof viewId !== 'string') throw new Error('请先选择视图')
-      await catalog.editRowById(viewId, {modid: appId})
-      applicationOptionOpen.value = false
-    })
-  }
   function closeViewDesign(): void {
-    applicationOptionOpen.value = false
     viewDesignOpen.value = false
   }
   function closeTableDesign(): void {
@@ -113,7 +99,7 @@ export function useTableAndViewDesign(options: TableAndViewDesignOptions) {
   }
   return {
     workflowDesignPending, closeWorkflowDesign, chooseTableWorkflow, openWorkflowDesign, saveDesignFields, syncDesignMetadata,
-    confirmApplicationPick, closeViewDesign, closeTableDesign,
+    closeViewDesign, closeTableDesign,
   }
 }
 

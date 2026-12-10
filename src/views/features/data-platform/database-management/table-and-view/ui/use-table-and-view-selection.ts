@@ -1,6 +1,6 @@
 /**
  * @module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection
- * 职责：目录页的行选择：切换数据库/表/视图/应用/关系前的可替换性校验、选择写入 DataView、选择代次与随后的字段/关系刷新。
+ * 职责：目录页的行选择：切换数据库/表/视图/关系前的可替换性校验、选择写入 DataView、选择代次与随后的字段/关系刷新。
  * 边界：选择只寻址当前已加载行（按原行身份比较）；不授予权限、不改写行键；表关系编辑期间或有未提交变更时取消切换并呈现原因。
  * AI用途：点击行无反应、提示“表关系编辑期间不能切换…”、选择后字段不刷新或迟到结果覆盖新选择时从这里入手。
  */
@@ -21,7 +21,7 @@ export type TableAndViewSelectionOptions = Readonly<{
 /** 创建选择簇。 */
 export function useTableAndViewSelection(options: TableAndViewSelectionOptions) {
   const {
-    dataSet, dbView, tableView, viewView, fieldTableView, fieldViewView, relationView, appSystemView, relationSession,
+    dataSet, dbView, tableView, viewView, fieldTableView, fieldViewView, relationView, relationSession,
     tableDesignOpen, busy, actionError, error, revision, generations,
   } = options.state
   const {refreshChildren, refreshFields, refreshTableRelations} = options.refresh
@@ -79,13 +79,6 @@ export function useTableAndViewSelection(options: TableAndViewSelectionOptions) 
       if (current()) actionError.value = cause instanceof Error ? cause.message : String(cause)
     }
   }
-  function chooseApplication(row: DataRow): void {
-    if (busy.value) return
-    const apps = appSystemView.value
-    const original = toRaw(row)
-    if (apps?.rows.includes(original)) apps.setSelectedRows([original])
-    revision.value++
-  }
   function chooseRelation(row: DataRow): void {
     if (busy.value || relationSession.value) return
     const view = relationView.value
@@ -136,7 +129,7 @@ export function useTableAndViewSelection(options: TableAndViewSelectionOptions) 
     }
   }
   return {
-    syncSelectedTableCurrentRow, assertDatabaseSelectionReplaceable, guardCatalogCurrentChange, chooseDatabase, chooseApplication,
+    syncSelectedTableCurrentRow, assertDatabaseSelectionReplaceable, guardCatalogCurrentChange, chooseDatabase,
     chooseRelation, chooseTable, chooseView,
   }
 }

@@ -19,7 +19,9 @@ export type DataViewEntityPickerSource = {
 }
 
 /** The dialog emits an original DataView row after verifying the fields its caller will consume. */
-export type DataViewEntityPickerDialogProps = DataViewEntityPickerSource & {
+export type DataViewEntityPickerDialogProps = Omit<DataViewEntityPickerSource, 'fields'> & {
+  /** 显式字段沿用传入的标准子组件；省略时表格按本次 DataView 的正式列显示。 */
+  fields?: SparkNode[]
   title: string
   /** Fields the caller will consume. The formal key is always verified. */
   requiredFields: readonly string[]
@@ -31,6 +33,8 @@ export type DataViewEntityPickerDialogProps = DataViewEntityPickerSource & {
   readonly?: boolean
   /** An issue from consuming the selected row. */
   issue?: string
+  /** 正常浏览时也显示手动刷新按钮，刷新当前候选页。 */
+  showRefresh?: boolean
   chooseLabel?: string
   /** Show a footer button that verifies the current row. */
   confirmLabel?: string

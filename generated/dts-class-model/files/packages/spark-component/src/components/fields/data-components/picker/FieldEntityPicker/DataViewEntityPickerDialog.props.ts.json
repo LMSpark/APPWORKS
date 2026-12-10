@@ -83,13 +83,13 @@
         "dataViewKey": {
           "type": "string"
         },
-        "fields": {
+        "filterFields": {
           "type": "array",
           "items": {
             "$ref": "../../../../../../../spark-data/src/node-tree/spark-node.ts.json#/$defs/SparkNode"
           }
         },
-        "filterFields": {
+        "fields": {
           "type": "array",
           "items": {
             "$ref": "../../../../../../../spark-data/src/node-tree/spark-node.ts.json#/$defs/SparkNode"
@@ -124,6 +124,12 @@
         "issue": {
           "type": "string"
         },
+        "showRefresh": {
+          "enum": [
+            false,
+            true
+          ]
+        },
         "chooseLabel": {
           "type": "string"
         },
@@ -136,14 +142,13 @@
       },
       "required": [
         "dataViewKey",
-        "fields",
         "title",
         "requiredFields"
       ],
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-08T01:48:04.305Z",
+  "generatedAt": "2026-12-10T05:37:23.087Z",
   "models": {
     "DataViewEntityPickerProof": {
       "name": "DataViewEntityPickerProof",
@@ -245,20 +250,26 @@
         "directory": "fields/data-components"
       },
       "typeAlias": {
-        "declarationTypeText": "DataViewEntityPickerSource & {\n    title: string;\n    /** Fields the caller will consume. The formal key is always verified. */\n    requiredFields: readonly string[];\n    /** Optional query context that the dialog installs while it holds the candidate view. */\n    queryContext?: DataView['queryContext'];\n    /** A caller operation is in progress. */\n    pending?: boolean;\n    /** Browse the candidates without selecting a value. */\n    readonly?: boolean;\n    /** An issue from consuming the selected row. */\n    issue?: string;\n    chooseLabel?: string;\n    /** Show a footer button that verifies the current row. */\n    confirmLabel?: string;\n    missingSelectionMessage?: string;\n}",
+        "declarationTypeText": "Omit<DataViewEntityPickerSource, 'fields'> & {\n    /** 显式字段沿用传入的标准子组件；省略时表格按本次 DataView 的正式列显示。 */\n    fields?: SparkNode[];\n    title: string;\n    /** Fields the caller will consume. The formal key is always verified. */\n    requiredFields: readonly string[];\n    /** Optional query context that the dialog installs while it holds the candidate view. */\n    queryContext?: DataView['queryContext'];\n    /** A caller operation is in progress. */\n    pending?: boolean;\n    /** Browse the candidates without selecting a value. */\n    readonly?: boolean;\n    /** An issue from consuming the selected row. */\n    issue?: string;\n    /** 正常浏览时也显示手动刷新按钮，刷新当前候选页。 */\n    showRefresh?: boolean;\n    chooseLabel?: string;\n    /** Show a footer button that verifies the current row. */\n    confirmLabel?: string;\n    missingSelectionMessage?: string;\n}",
         "declarationRelations": [
           {
             "kind": "intersection",
-            "typeText": "DataViewEntityPickerSource",
-            "targetName": "DataViewEntityPickerSource"
+            "typeText": "Omit<DataViewEntityPickerSource, 'fields'>",
+            "targetName": "Omit"
           },
           {
             "kind": "intersection",
-            "typeText": "{\n    title: string;\n    /** Fields the caller will consume. The formal key is always verified. */\n    requiredFields: readonly string[];\n    /** Optional query context that the dialog installs while it holds the candidate view. */\n    queryContext?: DataView['queryContext'];\n    /** A caller operation is in progress. */\n    pending?: boolean;\n    /** Browse the candidates without selecting a value. */\n    readonly?: boolean;\n    /** An issue from consuming the selected row. */\n    issue?: string;\n    chooseLabel?: string;\n    /** Show a footer button that verifies the current row. */\n    confirmLabel?: string;\n    missingSelectionMessage?: string;\n}"
+            "typeText": "{\n    /** 显式字段沿用传入的标准子组件；省略时表格按本次 DataView 的正式列显示。 */\n    fields?: SparkNode[];\n    title: string;\n    /** Fields the caller will consume. The formal key is always verified. */\n    requiredFields: readonly string[];\n    /** Optional query context that the dialog installs while it holds the candidate view. */\n    queryContext?: DataView['queryContext'];\n    /** A caller operation is in progress. */\n    pending?: boolean;\n    /** Browse the candidates without selecting a value. */\n    readonly?: boolean;\n    /** An issue from consuming the selected row. */\n    issue?: string;\n    /** 正常浏览时也显示手动刷新按钮，刷新当前候选页。 */\n    showRefresh?: boolean;\n    chooseLabel?: string;\n    /** Show a footer button that verifies the current row. */\n    confirmLabel?: string;\n    missingSelectionMessage?: string;\n}"
           }
         ],
         "members": {
           "attributes": [
+            {
+              "name": "fields",
+              "jsdoc": "显式字段沿用传入的标准子组件；省略时表格按本次 DataView 的正式列显示。",
+              "readable": true,
+              "writable": false
+            },
             {
               "name": "title",
               "readable": true,
@@ -291,6 +302,12 @@
             {
               "name": "issue",
               "jsdoc": "An issue from consuming the selected row.",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "showRefresh",
+              "jsdoc": "正常浏览时也显示手动刷新按钮，刷新当前候选页。",
               "readable": true,
               "writable": false
             },

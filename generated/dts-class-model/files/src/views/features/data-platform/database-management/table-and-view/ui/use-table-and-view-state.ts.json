@@ -68,10 +68,6 @@
           "type": "object",
           "title": "import(\"vue\").Ref<boolean, boolean>"
         },
-        "applicationOptionOpen": {
-          "type": "object",
-          "title": "import(\"vue\").Ref<boolean, boolean>"
-        },
         "copyTableOpen": {
           "type": "object",
           "title": "import(\"vue\").Ref<boolean, boolean>"
@@ -109,10 +105,6 @@
           "title": "import(\"vue\").ShallowRef<DataView | undefined, DataView | undefined>"
         },
         "viewPreviewView": {
-          "type": "object",
-          "title": "import(\"vue\").ShallowRef<DataView | undefined, DataView | undefined>"
-        },
-        "appSystemView": {
           "type": "object",
           "title": "import(\"vue\").ShallowRef<DataView | undefined, DataView | undefined>"
         },
@@ -200,7 +192,6 @@
         "tableDesignOpen",
         "relationSession",
         "viewDesignOpen",
-        "applicationOptionOpen",
         "copyTableOpen",
         "objectRegisterOpen",
         "objectRegisterType",
@@ -211,7 +202,6 @@
         "relationView",
         "previewView",
         "viewPreviewView",
-        "appSystemView",
         "workflowView",
         "fieldViewView",
         "ready",
@@ -232,7 +222,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-03T06:29:48.183Z",
+  "generatedAt": "2026-12-10T05:31:42.660Z",
   "models": {
     "TableAndViewObjectKind": {
       "name": "TableAndViewObjectKind",
@@ -323,11 +313,6 @@
               "writable": true
             },
             {
-              "name": "applicationOptionOpen",
-              "readable": true,
-              "writable": true
-            },
-            {
               "name": "copyTableOpen",
               "readable": true,
               "writable": true
@@ -374,11 +359,6 @@
             },
             {
               "name": "viewPreviewView",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "appSystemView",
               "readable": true,
               "writable": true
             },

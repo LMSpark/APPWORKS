@@ -26173,19 +26173,6 @@
         "symbols": []
       }
     },
-    "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/application-option-dialog.vue": {
-      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/dialogs/application-option-dialog.vue.json",
-      "module": {
-        "name": "app:views/features/data-platform/database-management/table-and-view/ui/dialogs/application-option-dialog",
-        "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/application-option-dialog.vue",
-        "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/application-option-dialog.vue",
-        "packageName": "app",
-        "modulePath": "views/features/data-platform/database-management/table-and-view/ui/dialogs/application-option-dialog",
-        "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/application-option-dialog\n职责：视图设计「应用选择」；列表绑定 Base_AppSystemList DataView。",
-        "jsdocSource": "source-file-jsdoc",
-        "symbols": []
-      }
-    },
     "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/copy-table-dialog.vue": {
       "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/dialogs/copy-table-dialog.vue.json",
       "module": {
@@ -26303,7 +26290,7 @@
         "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
         "packageName": "app",
         "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design",
-        "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design\n职责：表/视图设计对话框：字段设计保存与元数据同步、关闭设计窗口、应用选择确认，以及表工作流设计子窗口的选择、打开与关闭保护。\n边界：保存经 databaseCatalogDesignSavePending（正式 DataView 提交，结果由其回执表达）；工作流编辑器有未提交/忙碌/未确认状态时不得关闭；关系会话或工作流窗口打开期间不关闭表设计。\nAI用途：设计保存无反应、同步元数据报“请先选择…”、工作流设计窗口关不掉或应用选择未写入视图时从这里入手。",
+        "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design\n职责：表/视图设计对话框：字段设计保存与元数据同步、关闭设计窗口，以及表工作流设计子窗口的选择、打开与关闭保护。\n边界：保存经 databaseCatalogDesignSavePending（正式 DataView 提交，结果由其回执表达）；工作流编辑器有未提交/忙碌/未确认状态时不得关闭；关系会话或工作流窗口打开期间不关闭表设计。\nAI用途：设计保存无反应、同步元数据报“请先选择…”或工作流设计窗口关不掉时从这里入手。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": [
           "TableAndViewDesignEditors",
@@ -26448,7 +26435,7 @@
         "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
         "packageName": "app",
         "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection",
-        "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection\n职责：目录页的行选择：切换数据库/表/视图/应用/关系前的可替换性校验、选择写入 DataView、选择代次与随后的字段/关系刷新。\n边界：选择只寻址当前已加载行（按原行身份比较）；不授予权限、不改写行键；表关系编辑期间或有未提交变更时取消切换并呈现原因。\nAI用途：点击行无反应、提示“表关系编辑期间不能切换…”、选择后字段不刷新或迟到结果覆盖新选择时从这里入手。",
+        "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection\n职责：目录页的行选择：切换数据库/表/视图/关系前的可替换性校验、选择写入 DataView、选择代次与随后的字段/关系刷新。\n边界：选择只寻址当前已加载行（按原行身份比较）；不授予权限、不改写行键；表关系编辑期间或有未提交变更时取消切换并呈现原因。\nAI用途：点击行无反应、提示“表关系编辑期间不能切换…”、选择后字段不刷新或迟到结果覆盖新选择时从这里入手。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": [
           "TableAndViewSelectionOptions",
@@ -26487,6 +26474,19 @@
           "TableAndViewToolbarsOptions",
           "TableAndViewToolbars"
         ]
+      }
+    },
+    "src/views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker.ts": {
+      "file": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker",
+        "sourcePath": "src/views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker.ts",
+        "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker",
+        "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker\n视图设计用独立分页视图选应用，用按键查询呈现名称。确认只暂存打开选择器时的设计行。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
       }
     },
     "src/views/features/data-platform/database-management/ui/service-management-page.vue": {

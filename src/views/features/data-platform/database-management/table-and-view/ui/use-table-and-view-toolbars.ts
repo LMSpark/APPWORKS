@@ -89,7 +89,6 @@ export function useTableAndViewToolbars(options: TableAndViewToolbarsOptions) {
       }},
     ]}
   })
-  const appOptionToolbar = computed<RToolbarProps>(() => ({children: [{type: 'r-button', props: {label: '刷新', action: 'refresh'}}]}))
   const workflowToolbar = computed<RToolbarProps>(() => {
     revision.value
     const workflow = workflowView.value
@@ -205,7 +204,7 @@ export function useTableAndViewToolbars(options: TableAndViewToolbarsOptions) {
   const designFieldToolbar = computed<RToolbarProps>(() => buildDesignFieldToolbar(true))
   const tableDesignFieldToolbar = computed<RToolbarProps>(() => buildDesignFieldToolbar(false))
   return {
-    relationToolbar, viewPreviewToolbar, appOptionToolbar, workflowToolbar, dbToolbar, tableToolbar, viewToolbar, childToolbar,
+    relationToolbar, viewPreviewToolbar, workflowToolbar, dbToolbar, tableToolbar, viewToolbar, childToolbar,
     designFieldToolbar, tableDesignFieldToolbar,
   }
 }

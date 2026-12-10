@@ -42,7 +42,7 @@ export type TableAndViewProjectionOptions = Readonly<{state: TableAndViewState}>
 /** 创建只读投影簇。 */
 export function useTableAndViewProjection(options: TableAndViewProjectionOptions) {
   const {
-    dataSet, dbView, tableView, viewView, fieldTableView, fieldViewView, relationView, viewPreviewView, appSystemView,
+    dataSet, dbView, tableView, viewView, fieldTableView, fieldViewView, relationView, viewPreviewView,
     workflowView, tableEdit, tableDesignOpen, viewDesignOpen, relationSession, objectRegisterType, objectTab, busy, revision,
   } = options.state
   const fieldGridChildren = computed(() => {
@@ -109,21 +109,6 @@ export function useTableAndViewProjection(options: TableAndViewProjectionOptions
     }))
   })
   const viewPreviewListError = computed(() => {revision.value; return viewPreviewView.value?.loadingError?.message ?? ''})
-  const selectedApplicationLabel = computed(() => {
-    revision.value
-    const catalog = viewView.value
-    const apps = appSystemView.value
-    if (catalog?.getSelectedValues().length !== 1) return ''
-    const row = catalog.rows.find(item => catalog.getPkKey(item) === catalog.getSelectedValues()[0])
-    const modid = typeof row?.['modid'] === 'string' ? row['modid'].trim() : ''
-    if (!modid) return ''
-    if (!apps) return modid
-    const appRow = apps.rows.find(item => apps.getPkKey(item) === modid)
-    const desc = typeof appRow?.['AppDesc'] === 'string' ? appRow['AppDesc'] : ''
-    const name = typeof appRow?.['AppName'] === 'string' ? appRow['AppName'] : ''
-    if (desc && name) return `${desc}[${name}]`
-    return modid
-  })
   const workflowListFields = computed(() => {
     revision.value
     const ds = dataSet.value
@@ -231,7 +216,7 @@ export function useTableAndViewProjection(options: TableAndViewProjectionOptions
   })
   return {
     fieldGridChildren, designObjectView, designExtraViews, selectedTableContext, relationPeerField, designFieldHint,
-    relationListError, previewChildren, viewPreviewListError, selectedApplicationLabel, workflowListFields, workflowListError,
+    relationListError, previewChildren, viewPreviewListError, workflowListFields, workflowListError,
     objectRegisterHasUnconfirmed, objectRegisterHasPending, objectRegisterRequiresCancel, activeFieldView, activeFieldParentSelected,
     dbListError, tableEditing, tableCreateFormFields, selectedDatabaseLabel, canLoadUnregisteredTables, selectedTableLabel,
     selectedViewLabel, tableListError, viewListError, fieldListError, databaseSelected, resourceSelected, canDeleteSelectedTable,

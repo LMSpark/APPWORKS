@@ -66,6 +66,7 @@ describe('application database pickers through original routes', () => {
     expect(reads().at(-1)).toMatchObject({PageParam: {index: 1, size: 10}})
     expect(JSON.stringify(reads().at(-1))).toContain('候选库10')
     expect(databasePicker().textContent).not.toContain('候选库09')
+    expect(databasePicker().textContent).not.toContain('刷新候选')
     await pickDatabase('page server 10')
     assertExactDatabaseRead(reads().at(-1), 'DATABASE-PAGE-10')
     expect(inputValues()).toContain('候选库10 / 候选描述10')

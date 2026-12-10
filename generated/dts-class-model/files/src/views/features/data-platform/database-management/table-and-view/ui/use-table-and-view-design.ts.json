@@ -7,7 +7,7 @@
     "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
     "packageName": "app",
     "modulePath": "views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design",
-    "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design\n职责：表/视图设计对话框：字段设计保存与元数据同步、关闭设计窗口、应用选择确认，以及表工作流设计子窗口的选择、打开与关闭保护。\n边界：保存经 databaseCatalogDesignSavePending（正式 DataView 提交，结果由其回执表达）；工作流编辑器有未提交/忙碌/未确认状态时不得关闭；关系会话或工作流窗口打开期间不关闭表设计。\nAI用途：设计保存无反应、同步元数据报“请先选择…”、工作流设计窗口关不掉或应用选择未写入视图时从这里入手。",
+    "jsdoc": "@module app:views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design\n职责：表/视图设计对话框：字段设计保存与元数据同步、关闭设计窗口，以及表工作流设计子窗口的选择、打开与关闭保护。\n边界：保存经 databaseCatalogDesignSavePending（正式 DataView 提交，结果由其回执表达）；工作流编辑器有未提交/忙碌/未确认状态时不得关闭；关系会话或工作流窗口打开期间不关闭表设计。\nAI用途：设计保存无反应、同步元数据报“请先选择…”或工作流设计窗口关不掉时从这里入手。",
     "jsdocSource": "source-file-jsdoc",
     "symbols": [
       "TableAndViewDesignEditors",
@@ -120,10 +120,6 @@
           "type": "object",
           "title": "() => Promise<void>"
         },
-        "confirmApplicationPick": {
-          "type": "object",
-          "title": "() => Promise<void>"
-        },
         "closeViewDesign": {
           "type": "object",
           "title": "() => void"
@@ -140,14 +136,13 @@
         "openWorkflowDesign",
         "saveDesignFields",
         "syncDesignMetadata",
-        "confirmApplicationPick",
         "closeViewDesign",
         "closeTableDesign"
       ],
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-03T06:31:57.566Z",
+  "generatedAt": "2026-12-10T05:40:33.343Z",
   "models": {
     "TableAndViewDesignEditors": {
       "name": "TableAndViewDesignEditors",
@@ -254,11 +249,6 @@
             },
             {
               "name": "syncDesignMetadata",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "confirmApplicationPick",
               "readable": true,
               "writable": true
             },

@@ -29,12 +29,16 @@ export const DATABASE_CATALOG_RELATION_TABLE_VIEW = 'forTable'
 export const DATABASE_CATALOG_RELATION_PEER_VIEW = 'relationPeers'
 export const DATABASE_CATALOG_RELATION_ENDPOINT_VIEW = 'relationEndpoints'
 export const DATABASE_CATALOG_RELATION_FIELD_VIEW = 'relationEndpointFields'
-export const DATABASE_CATALOG_TABLE_REGISTER_VERIFY_VIEW = 'registrationVerify'
-export const DATABASE_CATALOG_VIEW_REGISTER_VERIFY_VIEW = 'registrationVerify'
+const DATABASE_CATALOG_TABLE_REGISTER_VERIFY_VIEW = 'registrationVerify'
+const DATABASE_CATALOG_VIEW_REGISTER_VERIFY_VIEW = 'registrationVerify'
 export const DATABASE_CATALOG_WORKFLOW_MODEL = 'Base_WorkflowDefinition'
 export const DATABASE_CATALOG_WORKFLOW_TABLE_VIEW = 'forTable'
 export const DATABASE_CATALOG_WORKFLOW_STATUS_DICT_MODEL = 'workflowStatus'
 export const DATABASE_CATALOG_APP_SYSTEM_MODEL = 'Base_AppSystemList'
+/** 视图设计器独占的分页应用候选。 */
+export const DATABASE_VIEW_APPLICATION_CANDIDATES = 'viewApplicationCandidates'
+/** 按设计行已存的应用键读取可显示名称。 */
+export const DATABASE_VIEW_APPLICATION_LABEL = 'viewApplicationLabel'
 export const DATABASE_CATALOG_COPY_INPUT_VIEW = 'copyTable'
 
 const CATALOG_TEXT_VALUE_DICT_MODELS = new Set<string>([
@@ -44,7 +48,7 @@ const CATALOG_TEXT_VALUE_DICT_MODELS = new Set<string>([
 ])
 
 /** 表和视图目录的可选功能扩展模型；单独读取，不参与四个核心模型的身份核验。 */
-export const DATABASE_CATALOG_OPTION_META_NAMES = [
+const DATABASE_CATALOG_OPTION_META_NAMES = [
   DATABASE_CATALOG_DESENSITIZATION_RULE_MODEL,
   DATABASE_CATALOG_ENCRYPTION_DICT_MODEL,
   DATABASE_CATALOG_FIELD_TYPE_DICT_MODEL,
@@ -72,7 +76,7 @@ export const DATABASE_CATALOG_FIELD_TABLE_VIEW = 'tableFields'
 export const DATABASE_CATALOG_FIELD_VIEW_VIEW = 'viewFields'
 export const DATABASE_CATALOG_FIELD_COPY_VIEW = 'copyTableFields'
 
-export const DATABASE_CATALOG_SCENARIO_META_NAMES = [
+const DATABASE_CATALOG_SCENARIO_META_NAMES = [
   DATABASE_CATALOG_DB_MODEL,
   DATABASE_CATALOG_TABLE_MODEL,
   DATABASE_CATALOG_VIEW_MODEL,
@@ -189,6 +193,14 @@ export class LowcodeDatabaseTableView {
       tables: Object.fromEntries(assemblyModelNames.map(name => {
         const model = byName.get(name)
         if (!model) throw new Error(`目录模型 ${name} 未装配`)
+        if (name === DATABASE_CATALOG_APP_SYSTEM_MODEL) {
+          const paged = {...defaultView(model), queryConfig: {pagination: 'paged', allPages: false, autoQuery: false, cacheType: 'none'}}
+          return [name, {modelBinding: {modelId: model.id, modelName: model.metaName}, views: {
+            default: defaultView(model),
+            [DATABASE_VIEW_APPLICATION_CANDIDATES]: paged,
+            [DATABASE_VIEW_APPLICATION_LABEL]: {...paged, pageSize: 2},
+          }}]
+        }
         if (name === DATABASE_CATALOG_FIELD_MODEL) {
           const fieldView = defaultView(model)
           fieldView['sortExpression'] = fieldSort

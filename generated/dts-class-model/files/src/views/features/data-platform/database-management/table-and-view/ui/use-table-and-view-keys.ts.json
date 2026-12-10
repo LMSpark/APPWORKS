@@ -78,10 +78,6 @@
           "type": "object",
           "title": "import(\"vue\").ComputedRef<string>"
         },
-        "appSystemKey": {
-          "type": "object",
-          "title": "import(\"vue\").ComputedRef<string>"
-        },
         "workflowKey": {
           "type": "object",
           "title": "import(\"vue\").ComputedRef<string>"
@@ -119,7 +115,6 @@
         "relationKey",
         "previewKey",
         "viewPreviewKey",
-        "appSystemKey",
         "workflowKey",
         "workflowFilter",
         "commandInputKey",
@@ -130,7 +125,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-03T06:21:24.768Z",
+  "generatedAt": "2026-12-10T05:31:42.670Z",
   "models": {
     "TableAndViewKeysOptions": {
       "name": "TableAndViewKeysOptions",
@@ -223,11 +218,6 @@
             },
             {
               "name": "viewPreviewKey",
-              "readable": true,
-              "writable": true
-            },
-            {
-              "name": "appSystemKey",
               "readable": true,
               "writable": true
             },

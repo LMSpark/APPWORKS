@@ -57,16 +57,16 @@
               ],
               "additionalProperties": false
             },
-            "children": {
-              "type": "array",
-              "items": {
-                "$ref": "../../../../../packages/spark-data/src/types/view-and-query.ts.json#/$defs/DataViewQueryChild"
-              }
-            },
             "fields": {
               "type": "array",
               "items": {
                 "type": "string"
+              }
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "../../../../../packages/spark-data/src/types/view-and-query.ts.json#/$defs/DataViewQueryChild"
               }
             },
             "pagination": {

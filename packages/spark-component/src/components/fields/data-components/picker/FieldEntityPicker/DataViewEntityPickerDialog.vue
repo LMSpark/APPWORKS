@@ -2,9 +2,9 @@
   <RendererDialog :model-value="true" :title="title" width="min(1200px, 94vw)" append-to-body
     :close-disabled="pending" @update:model-value="close">
     <p v-if="message || issue" role="alert">{{ message || issue }}</p>
-    <RendererTable v-if="view" :data-view-key="dataViewKey" :children="fields"
+    <RendererTable v-if="view" :data-view-key="dataViewKey" :children="fields ?? []"
       v-bind="{...(filter ? {filter} : {}), ...(actions ? {actions} : {})}"
-      :auto-columns="false" :highlight-current-row="!readonly" :disabled="pending"
+      :auto-columns="fields === undefined" :highlight-current-row="!readonly" :disabled="pending"
       :show-data-view-meta="false" :show-aggregate-summary="false" :show-selection-summary="false" />
     <template #footer>
       <RendererButton label="取消" :disabled="pending" @click="close" />
@@ -41,7 +41,7 @@ let open = true
 let queryVersion = 0
 let releaseCandidate: (() => void) | undefined
 const busy = computed(() => props.pending || !!attempt.value || reading.value)
-const canReload = computed(() => message.value !== '')
+const canReload = computed(() => props.showRefresh || message.value !== '')
 const filter = computed<RFilterProps | undefined>(() => props.filterFields?.length ? {
   children: props.filterFields, autoQuery: false, queryOnReset: true, firstPageOnSearch: true,
   showExpressionEditor: false, showDataViewMeta: false,

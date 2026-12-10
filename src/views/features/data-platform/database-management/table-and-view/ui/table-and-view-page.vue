@@ -94,10 +94,11 @@
         :toolbar="designFieldToolbar" :hint="designFieldHint"
         :preview-key="viewPreviewKey" :preview-toolbar="viewPreviewToolbar" :preview-error="viewPreviewListError"
         :busy="busy" :error="fieldListError" @close="closeViewDesign" @open-preview="refreshViewPreview"
-        @pick-application="applicationOptionOpen = true" />
-      <ApplicationOptionDialog v-if="applicationOptionOpen"
-        :app-key="appSystemKey" :busy="busy" :toolbar="appOptionToolbar" :on-row-click="chooseApplication"
-        @close="applicationOptionOpen = false" @confirm="confirmApplicationPick" />
+        @pick-application="openPicker" />
+      <DataViewEntityPickerDialog v-if="pickerTarget" title="选择应用" :data-view-key="candidateKey"
+        :required-fields="applicationLabelFields" show-refresh
+        :pending="busy" :issue="actionError" confirm-label="确定" missing-selection-message="请选择应用"
+        @close="closePicker" @choose="chooseApplication" />
       <RendererDialog v-if="deleteTarget" :model-value="true" title="删除确认" :width="420" :close-disabled="busy" @update:model-value="deleteTarget = undefined">
         <p>确认删除{{ deleteTarget.kind === 'table' ? '表' : '视图' }}「{{ deleteTarget.label }}」吗？</p>
         <p v-if="actionError" role="alert">{{ actionError }}</p>
@@ -132,7 +133,6 @@ import {
   DATABASE_CATALOG_RELATION_TABLE_VIEW,
   DATABASE_CATALOG_WORKFLOW_MODEL,
   DATABASE_CATALOG_WORKFLOW_TABLE_VIEW,
-  DATABASE_CATALOG_APP_SYSTEM_MODEL,
   LowcodeDatabaseTableView,
 } from '@/platform-adapters/resources/database/catalog/table-view'
 import {DATABASE_CATALOG_RELATION_LIST_FIELDS} from '@/platform-adapters/resources/database/catalog/relation/metadata'
@@ -144,7 +144,7 @@ import CopyTableDialog from './dialogs/copy-table-dialog.vue'
 import TableDesignDialog from './dialogs/table-design-dialog.vue'
 import TableRelationDialog from './dialogs/table-relation-dialog.vue'
 import ViewDesignDialog from './dialogs/view-design-dialog.vue'
-import ApplicationOptionDialog from './dialogs/application-option-dialog.vue'
+import {useViewApplicationPicker} from './use-view-application-picker'
 import {
   DATABASE_CATALOG_DB_LIST_FIELDS,
   DATABASE_CATALOG_TABLE_LIST_FIELDS,
@@ -168,7 +168,7 @@ import {useTableAndViewSelection} from './use-table-and-view-selection'
 import {useTableAndViewState} from './use-table-and-view-state'
 import {useTableAndViewToolbars} from './use-table-and-view-toolbars'
 
-const {PAGE_RUNTIME, RendererTable, RendererTabs, RendererTabPane, RendererDialog, RendererButton, useSparkComponent} = SparkComponent
+const {DataViewEntityPickerDialog, PAGE_RUNTIME, RendererTable, RendererTabs, RendererTabPane, RendererDialog, RendererButton, useSparkComponent} = SparkComponent
 
 const route = useRoute()
 const scenarioId = computed(() => typeof route.meta['blueprintScenarioId'] === 'string' ? route.meta['blueprintScenarioId'].trim() : '')
@@ -185,9 +185,9 @@ const session = new NativePageRuntimeSession({
 })
 const state = useTableAndViewState({scenarioId})
 const {
-  dataSet, dbView, tableEdit, tableDesignOpen, relationSession, viewDesignOpen, applicationOptionOpen, copyTableOpen,
+  dataSet, dbView, tableEdit, tableDesignOpen, relationSession, viewDesignOpen, copyTableOpen,
   objectRegisterOpen, objectRegisterType, deleteTarget, tableView, viewView, fieldTableView, fieldViewView, relationView,
-  previewView, viewPreviewView, appSystemView, workflowView, ready, loading, error, revision, objectTab, busy, actionError,
+  previewView, viewPreviewView, workflowView, ready, loading, error, revision, objectTab, busy, actionError,
   message, unregisteredHint, unregisteredTableHint, previewFailure, workflowDesignId, generations,
 } = state
 let unsubscribe: (() => void) | undefined, generation = 0, active = true
@@ -196,23 +196,25 @@ const workflowDesigner = ref<{hasPending: boolean; busy: boolean; unconfirmed: b
 const keys = useTableAndViewKeys({state})
 const {
   dbListFilter, tableListFilter, viewListFilter, relationPeerKey, dbKey, tableKey, viewKey, fieldKey, relationKey, previewKey,
-  viewPreviewKey, appSystemKey, workflowKey, workflowFilter, commandInputKey, copyInputKey, objectRegisterProgressKey,
+  viewPreviewKey, workflowKey, workflowFilter, commandInputKey, copyInputKey, objectRegisterProgressKey,
   objectRegisterListKey,
 } = keys
 const projection = useTableAndViewProjection({state})
 const {
   fieldGridChildren, relationPeerField, designFieldHint, relationListError, previewChildren, viewPreviewListError,
-  selectedApplicationLabel, workflowListFields, workflowListError, objectRegisterHasUnconfirmed, objectRegisterHasPending,
+  workflowListFields, workflowListError, objectRegisterHasUnconfirmed, objectRegisterHasPending,
   objectRegisterRequiresCancel, dbListError, tableEditing, tableCreateFormFields, selectedDatabaseLabel,
   canLoadUnregisteredTables, selectedTableLabel, selectedViewLabel, tableListError, viewListError, fieldListError,
   databaseSelected, resourceSelected, designSaveDisabled,
 } = projection
 const action = useTableAndViewAction({state})
 const {act} = action
+const {target: pickerTarget, openPicker, closePicker, chooseApplication, selectedApplicationLabel, candidateKey,
+  labelFields: applicationLabelFields} = useViewApplicationPicker(state, action)
 const refresh = useTableAndViewRefresh({state, action, projection})
 const {refreshTableWorkflows, refreshViewPreview, refreshTablePreview, refreshTableRelations, refreshChildren} = refresh
 const selection = useTableAndViewSelection({state, refresh, isActive: () => active})
-const {guardCatalogCurrentChange, chooseDatabase, chooseApplication, chooseRelation, chooseTable, chooseView} = selection
+const {guardCatalogCurrentChange, chooseDatabase, chooseRelation, chooseTable, chooseView} = selection
 const register = useTableAndViewRegister({state, action, projection, isActive: () => active})
 const {
   closeObjectRegister, loadObjectRegisterList, confirmObjectRegister, verifyObjectRegister,
@@ -232,12 +234,12 @@ const relation = useTableAndViewRelation({state, action, projection, refresh, va
 const {onRelationPeerChange, switchRelationRole, cancelRelationDialog, saveRelationDialog} = relation
 const design = useTableAndViewDesign({state, action, projection, editors: {workflowDesigner}})
 const {
-  workflowDesignPending, closeWorkflowDesign, chooseTableWorkflow, saveDesignFields, confirmApplicationPick, closeViewDesign,
+  workflowDesignPending, closeWorkflowDesign, chooseTableWorkflow, saveDesignFields, closeViewDesign,
   closeTableDesign,
 } = design
 const toolbars = useTableAndViewToolbars({state, action, projection, refresh, selection, register, objects, relation, design})
 const {
-  relationToolbar, viewPreviewToolbar, appOptionToolbar, workflowToolbar, dbToolbar, tableToolbar, viewToolbar, childToolbar,
+  relationToolbar, viewPreviewToolbar, workflowToolbar, dbToolbar, tableToolbar, viewToolbar, childToolbar,
   designFieldToolbar, tableDesignFieldToolbar,
 } = toolbars
 
@@ -266,7 +268,6 @@ function release(): void {
   relationView.value = undefined
   previewView.value = undefined
   viewPreviewView.value = undefined
-  appSystemView.value = undefined
   workflowView.value = undefined
   dataSet.value?.destroy()
   dataSet.value = undefined
@@ -319,7 +320,6 @@ watch([scenarioId, requestedDatabaseId], async ([id, databaseTarget]) => {
     relationView.value = ds.getView(DATABASE_CATALOG_RELATION_MODEL, DATABASE_CATALOG_RELATION_TABLE_VIEW) ?? undefined
     previewView.value = ds.getView(DATABASE_TABLE_PREVIEW_RESULT_TABLE, 'default') ?? undefined
     viewPreviewView.value = ds.getView(DATABASE_VIEW_PREVIEW_RESULT_TABLE, 'default') ?? undefined
-    appSystemView.value = ds.getView(DATABASE_CATALOG_APP_SYSTEM_MODEL, 'default') ?? undefined
     workflowView.value = ds.getView(DATABASE_CATALOG_WORKFLOW_MODEL, DATABASE_CATALOG_WORKFLOW_TABLE_VIEW) ?? undefined
     databaseCatalogSyncCommandInput(ds, db)
     const formKey = ds.scenarioId ?? id

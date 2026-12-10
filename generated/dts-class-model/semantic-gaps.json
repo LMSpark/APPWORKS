@@ -1,5 +1,5 @@
 {
-  "gapCount": 11895,
+  "gapCount": 11888,
   "notes": [
     ".d.ts 是类型关系真源；declarationRelations 保留 extends / alias / intersection / union 等直接声明边。",
     "module 是单个 DTS shard 的入口语义；必须来自源文件头 JSDoc（职责/边界/AI用途），路径推导只作定位日志。",
@@ -15811,7 +15811,7 @@
       "chainBreak": "DataViewEntityPickerDialogProps.title 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
-      "declarationLine": 20,
+      "declarationLine": 22,
       "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
       "componentName": "FieldEntityPicker",
       "componentType": "r-entity-picker",
@@ -15828,7 +15828,7 @@
       "chainBreak": "DataViewEntityPickerDialogProps.chooseLabel 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
-      "declarationLine": 31,
+      "declarationLine": 35,
       "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
       "componentName": "FieldEntityPicker",
       "componentType": "r-entity-picker",
@@ -15845,7 +15845,7 @@
       "chainBreak": "DataViewEntityPickerDialogProps.missingSelectionMessage 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
-      "declarationLine": 34,
+      "declarationLine": 38,
       "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
       "componentName": "FieldEntityPicker",
       "componentType": "r-entity-picker",
@@ -75291,7 +75291,7 @@
       "chainBreak": "LowcodeDatabaseTableView.loadCatalog 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/resources/database/catalog/table-view.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/resources/database/catalog/table-view.ts",
-      "declarationLine": 44,
+      "declarationLine": 43,
       "sourceFile": "src/platform-adapters/resources/database/catalog/table-view.ts",
       "declarationKind": "class"
     },
@@ -135628,17 +135628,6 @@
     },
     {
       "kind": "module",
-      "className": "app:views/features/data-platform/database-management/table-and-view/ui/dialogs/application-option-dialog",
-      "moduleName": "app:views/features/data-platform/database-management/table-and-view/ui/dialogs/application-option-dialog",
-      "reason": "weak-module-jsdoc",
-      "chainBreak": "app:views/features/data-platform/database-management/table-and-view/ui/dialogs/application-option-dialog 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
-      "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/dialogs/application-option-dialog.vue 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/application-option-dialog.vue",
-      "declarationLine": 1,
-      "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/application-option-dialog.vue"
-    },
-    {
-      "kind": "module",
       "className": "app:views/features/data-platform/database-management/table-and-view/ui/dialogs/copy-table-dialog",
       "moduleName": "app:views/features/data-platform/database-management/table-and-view/ui/dialogs/copy-table-dialog",
       "reason": "weak-module-jsdoc",
@@ -135817,7 +135806,7 @@
       "chainBreak": "TableAndViewDesign.chooseTableWorkflow 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
-      "declarationLine": 35,
+      "declarationLine": 34,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
       "declarationKind": "typeAlias"
     },
@@ -135829,7 +135818,7 @@
       "chainBreak": "TableAndViewDesign.closeTableDesign 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
-      "declarationLine": 35,
+      "declarationLine": 34,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
       "declarationKind": "typeAlias"
     },
@@ -135841,7 +135830,7 @@
       "chainBreak": "TableAndViewDesign.closeViewDesign 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
-      "declarationLine": 35,
+      "declarationLine": 34,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
       "declarationKind": "typeAlias"
     },
@@ -135853,19 +135842,7 @@
       "chainBreak": "TableAndViewDesign.closeWorkflowDesign 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
-      "declarationLine": 35,
-      "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
-      "kind": "attribute",
-      "className": "TableAndViewDesign",
-      "memberName": "confirmApplicationPick",
-      "reason": "missing-jsdoc",
-      "chainBreak": "TableAndViewDesign.confirmApplicationPick 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
-      "declarationLine": 35,
+      "declarationLine": 34,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
       "declarationKind": "typeAlias"
     },
@@ -135877,7 +135854,7 @@
       "chainBreak": "TableAndViewDesign.openWorkflowDesign 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
-      "declarationLine": 35,
+      "declarationLine": 34,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
       "declarationKind": "typeAlias"
     },
@@ -135889,7 +135866,7 @@
       "chainBreak": "TableAndViewDesign.saveDesignFields 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
-      "declarationLine": 35,
+      "declarationLine": 34,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
       "declarationKind": "typeAlias"
     },
@@ -135901,7 +135878,7 @@
       "chainBreak": "TableAndViewDesign.syncDesignMetadata 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
-      "declarationLine": 35,
+      "declarationLine": 34,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
       "declarationKind": "typeAlias"
     },
@@ -135913,7 +135890,7 @@
       "chainBreak": "TableAndViewDesign.workflowDesignPending 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
-      "declarationLine": 35,
+      "declarationLine": 34,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
       "declarationKind": "typeAlias"
     },
@@ -135932,24 +135909,12 @@
     {
       "kind": "attribute",
       "className": "TableAndViewKeys",
-      "memberName": "appSystemKey",
-      "reason": "missing-jsdoc",
-      "chainBreak": "TableAndViewKeys.appSystemKey 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
-      "declarationLine": 29,
-      "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
-      "kind": "attribute",
-      "className": "TableAndViewKeys",
       "memberName": "commandInputKey",
       "reason": "missing-jsdoc",
       "chainBreak": "TableAndViewKeys.commandInputKey 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
-      "declarationLine": 29,
+      "declarationLine": 28,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
       "declarationKind": "typeAlias"
     },
@@ -135961,7 +135926,7 @@
       "chainBreak": "TableAndViewKeys.copyInputKey 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
-      "declarationLine": 29,
+      "declarationLine": 28,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
       "declarationKind": "typeAlias"
     },
@@ -135973,7 +135938,7 @@
       "chainBreak": "TableAndViewKeys.dbKey 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
-      "declarationLine": 29,
+      "declarationLine": 28,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
       "declarationKind": "typeAlias"
     },
@@ -135985,7 +135950,7 @@
       "chainBreak": "TableAndViewKeys.dbListFilter 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
-      "declarationLine": 29,
+      "declarationLine": 28,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
       "declarationKind": "typeAlias"
     },
@@ -135997,7 +135962,7 @@
       "chainBreak": "TableAndViewKeys.fieldKey 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
-      "declarationLine": 29,
+      "declarationLine": 28,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
       "declarationKind": "typeAlias"
     },
@@ -136009,7 +135974,7 @@
       "chainBreak": "TableAndViewKeys.objectRegisterListKey 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
-      "declarationLine": 29,
+      "declarationLine": 28,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
       "declarationKind": "typeAlias"
     },
@@ -136021,7 +135986,7 @@
       "chainBreak": "TableAndViewKeys.objectRegisterProgressKey 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
-      "declarationLine": 29,
+      "declarationLine": 28,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
       "declarationKind": "typeAlias"
     },
@@ -136033,7 +135998,7 @@
       "chainBreak": "TableAndViewKeys.previewKey 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
-      "declarationLine": 29,
+      "declarationLine": 28,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
       "declarationKind": "typeAlias"
     },
@@ -136045,7 +136010,7 @@
       "chainBreak": "TableAndViewKeys.relationKey 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
-      "declarationLine": 29,
+      "declarationLine": 28,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
       "declarationKind": "typeAlias"
     },
@@ -136057,7 +136022,7 @@
       "chainBreak": "TableAndViewKeys.relationPeerKey 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
-      "declarationLine": 29,
+      "declarationLine": 28,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
       "declarationKind": "typeAlias"
     },
@@ -136069,7 +136034,7 @@
       "chainBreak": "TableAndViewKeys.tableKey 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
-      "declarationLine": 29,
+      "declarationLine": 28,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
       "declarationKind": "typeAlias"
     },
@@ -136081,7 +136046,7 @@
       "chainBreak": "TableAndViewKeys.tableListFilter 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
-      "declarationLine": 29,
+      "declarationLine": 28,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
       "declarationKind": "typeAlias"
     },
@@ -136093,7 +136058,7 @@
       "chainBreak": "TableAndViewKeys.viewKey 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
-      "declarationLine": 29,
+      "declarationLine": 28,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
       "declarationKind": "typeAlias"
     },
@@ -136105,7 +136070,7 @@
       "chainBreak": "TableAndViewKeys.viewListFilter 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
-      "declarationLine": 29,
+      "declarationLine": 28,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
       "declarationKind": "typeAlias"
     },
@@ -136117,7 +136082,7 @@
       "chainBreak": "TableAndViewKeys.viewPreviewKey 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
-      "declarationLine": 29,
+      "declarationLine": 28,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
       "declarationKind": "typeAlias"
     },
@@ -136129,7 +136094,7 @@
       "chainBreak": "TableAndViewKeys.workflowFilter 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
-      "declarationLine": 29,
+      "declarationLine": 28,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
       "declarationKind": "typeAlias"
     },
@@ -136141,7 +136106,7 @@
       "chainBreak": "TableAndViewKeys.workflowKey 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
-      "declarationLine": 29,
+      "declarationLine": 28,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
       "declarationKind": "typeAlias"
     },
@@ -136333,7 +136298,7 @@
       "chainBreak": "TableAndViewProjection.activeFieldParentSelected 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136345,7 +136310,7 @@
       "chainBreak": "TableAndViewProjection.activeFieldView 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136357,7 +136322,7 @@
       "chainBreak": "TableAndViewProjection.canDeleteSelectedTable 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136369,7 +136334,7 @@
       "chainBreak": "TableAndViewProjection.canDeleteSelectedView 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136381,7 +136346,7 @@
       "chainBreak": "TableAndViewProjection.canLoadUnregisteredTables 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136393,7 +136358,7 @@
       "chainBreak": "TableAndViewProjection.databaseSelected 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136405,7 +136370,7 @@
       "chainBreak": "TableAndViewProjection.dbListError 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136417,7 +136382,7 @@
       "chainBreak": "TableAndViewProjection.designExtraViews 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136429,7 +136394,7 @@
       "chainBreak": "TableAndViewProjection.designFieldHint 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136441,7 +136406,7 @@
       "chainBreak": "TableAndViewProjection.designObjectView 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136453,7 +136418,7 @@
       "chainBreak": "TableAndViewProjection.designSaveDisabled 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136465,7 +136430,7 @@
       "chainBreak": "TableAndViewProjection.fieldGridChildren 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136477,7 +136442,7 @@
       "chainBreak": "TableAndViewProjection.fieldListError 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136489,7 +136454,7 @@
       "chainBreak": "TableAndViewProjection.objectRegisterHasPending 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136501,7 +136466,7 @@
       "chainBreak": "TableAndViewProjection.objectRegisterHasUnconfirmed 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136513,7 +136478,7 @@
       "chainBreak": "TableAndViewProjection.objectRegisterRequiresCancel 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136525,7 +136490,7 @@
       "chainBreak": "TableAndViewProjection.previewChildren 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136537,7 +136502,7 @@
       "chainBreak": "TableAndViewProjection.relationListError 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136549,7 +136514,7 @@
       "chainBreak": "TableAndViewProjection.relationPeerField 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136561,19 +136526,7 @@
       "chainBreak": "TableAndViewProjection.resourceSelected 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
-      "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
-      "kind": "attribute",
-      "className": "TableAndViewProjection",
-      "memberName": "selectedApplicationLabel",
-      "reason": "missing-jsdoc",
-      "chainBreak": "TableAndViewProjection.selectedApplicationLabel 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136585,7 +136538,7 @@
       "chainBreak": "TableAndViewProjection.selectedDatabaseLabel 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136597,7 +136550,7 @@
       "chainBreak": "TableAndViewProjection.selectedTableContext 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136609,7 +136562,7 @@
       "chainBreak": "TableAndViewProjection.selectedTableLabel 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136621,7 +136574,7 @@
       "chainBreak": "TableAndViewProjection.selectedViewLabel 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136633,7 +136586,7 @@
       "chainBreak": "TableAndViewProjection.tableCreateFormFields 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136645,7 +136598,7 @@
       "chainBreak": "TableAndViewProjection.tableEditing 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136657,7 +136610,7 @@
       "chainBreak": "TableAndViewProjection.tableListError 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136669,7 +136622,7 @@
       "chainBreak": "TableAndViewProjection.viewListError 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136681,7 +136634,7 @@
       "chainBreak": "TableAndViewProjection.viewPreviewListError 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136693,7 +136646,7 @@
       "chainBreak": "TableAndViewProjection.workflowListError 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -136705,7 +136658,7 @@
       "chainBreak": "TableAndViewProjection.workflowListFields 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
-      "declarationLine": 59,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "declarationKind": "typeAlias"
     },
@@ -137696,19 +137649,7 @@
       "chainBreak": "TableAndViewSelection.assertDatabaseSelectionReplaceable 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
-      "declarationLine": 22,
-      "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
-      "kind": "attribute",
-      "className": "TableAndViewSelection",
-      "memberName": "chooseApplication",
-      "reason": "missing-jsdoc",
-      "chainBreak": "TableAndViewSelection.chooseApplication 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
-      "declarationLine": 22,
+      "declarationLine": 21,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
       "declarationKind": "typeAlias"
     },
@@ -137720,7 +137661,7 @@
       "chainBreak": "TableAndViewSelection.chooseDatabase 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
-      "declarationLine": 22,
+      "declarationLine": 21,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
       "declarationKind": "typeAlias"
     },
@@ -137732,7 +137673,7 @@
       "chainBreak": "TableAndViewSelection.chooseRelation 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
-      "declarationLine": 22,
+      "declarationLine": 21,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
       "declarationKind": "typeAlias"
     },
@@ -137744,7 +137685,7 @@
       "chainBreak": "TableAndViewSelection.chooseTable 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
-      "declarationLine": 22,
+      "declarationLine": 21,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
       "declarationKind": "typeAlias"
     },
@@ -137756,7 +137697,7 @@
       "chainBreak": "TableAndViewSelection.chooseView 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
-      "declarationLine": 22,
+      "declarationLine": 21,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
       "declarationKind": "typeAlias"
     },
@@ -137768,7 +137709,7 @@
       "chainBreak": "TableAndViewSelection.guardCatalogCurrentChange 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
-      "declarationLine": 22,
+      "declarationLine": 21,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
       "declarationKind": "typeAlias"
     },
@@ -137780,7 +137721,7 @@
       "chainBreak": "TableAndViewSelection.syncSelectedTableCurrentRow 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
-      "declarationLine": 22,
+      "declarationLine": 21,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
       "declarationKind": "typeAlias"
     },
@@ -137804,31 +137745,7 @@
       "chainBreak": "TableAndViewState.actionError 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
-      "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
-      "kind": "attribute",
-      "className": "TableAndViewState",
-      "memberName": "applicationOptionOpen",
-      "reason": "missing-jsdoc",
-      "chainBreak": "TableAndViewState.applicationOptionOpen 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
-      "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
-      "kind": "attribute",
-      "className": "TableAndViewState",
-      "memberName": "appSystemView",
-      "reason": "missing-jsdoc",
-      "chainBreak": "TableAndViewState.appSystemView 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -137840,7 +137757,7 @@
       "chainBreak": "TableAndViewState.busy 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -137852,7 +137769,7 @@
       "chainBreak": "TableAndViewState.catalogScenarioId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -137864,7 +137781,7 @@
       "chainBreak": "TableAndViewState.copyTableOpen 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -137876,7 +137793,7 @@
       "chainBreak": "TableAndViewState.dataSet 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -137888,7 +137805,7 @@
       "chainBreak": "TableAndViewState.dbView 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -137900,7 +137817,7 @@
       "chainBreak": "TableAndViewState.deleteTarget 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -137912,7 +137829,7 @@
       "chainBreak": "TableAndViewState.error 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -137924,7 +137841,7 @@
       "chainBreak": "TableAndViewState.fieldTableView 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -137936,7 +137853,7 @@
       "chainBreak": "TableAndViewState.fieldViewView 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -137948,7 +137865,7 @@
       "chainBreak": "TableAndViewState.generations 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -137960,7 +137877,7 @@
       "chainBreak": "TableAndViewState.loading 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -137972,7 +137889,7 @@
       "chainBreak": "TableAndViewState.message 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -137984,7 +137901,7 @@
       "chainBreak": "TableAndViewState.objectRegisterOpen 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -137996,7 +137913,7 @@
       "chainBreak": "TableAndViewState.objectRegisterType 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -138008,7 +137925,7 @@
       "chainBreak": "TableAndViewState.objectTab 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -138020,7 +137937,7 @@
       "chainBreak": "TableAndViewState.previewFailure 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -138032,7 +137949,7 @@
       "chainBreak": "TableAndViewState.previewView 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -138044,7 +137961,7 @@
       "chainBreak": "TableAndViewState.ready 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -138056,7 +137973,7 @@
       "chainBreak": "TableAndViewState.relationSession 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -138068,7 +137985,7 @@
       "chainBreak": "TableAndViewState.relationView 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -138080,7 +137997,7 @@
       "chainBreak": "TableAndViewState.revision 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -138092,7 +138009,7 @@
       "chainBreak": "TableAndViewState.tableDesignOpen 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -138104,7 +138021,7 @@
       "chainBreak": "TableAndViewState.tableEdit 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -138116,7 +138033,7 @@
       "chainBreak": "TableAndViewState.tableView 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -138128,7 +138045,7 @@
       "chainBreak": "TableAndViewState.unregisteredHint 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -138140,7 +138057,7 @@
       "chainBreak": "TableAndViewState.unregisteredTableHint 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -138152,7 +138069,7 @@
       "chainBreak": "TableAndViewState.viewDesignOpen 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -138164,7 +138081,7 @@
       "chainBreak": "TableAndViewState.viewPreviewView 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -138176,7 +138093,7 @@
       "chainBreak": "TableAndViewState.viewView 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -138188,7 +138105,7 @@
       "chainBreak": "TableAndViewState.workflowDesignId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -138200,7 +138117,7 @@
       "chainBreak": "TableAndViewState.workflowView 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
-      "declarationLine": 86,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "declarationKind": "typeAlias"
     },
@@ -138315,24 +138232,12 @@
     {
       "kind": "attribute",
       "className": "TableAndViewToolbars",
-      "memberName": "appOptionToolbar",
-      "reason": "missing-jsdoc",
-      "chainBreak": "TableAndViewToolbars.appOptionToolbar 的成员语义链断开：attribute 声明没有 JSDoc。",
-      "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
-      "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
-      "declarationLine": 37,
-      "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
-      "declarationKind": "typeAlias"
-    },
-    {
-      "kind": "attribute",
-      "className": "TableAndViewToolbars",
       "memberName": "childToolbar",
       "reason": "missing-jsdoc",
       "chainBreak": "TableAndViewToolbars.childToolbar 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
-      "declarationLine": 37,
+      "declarationLine": 36,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
       "declarationKind": "typeAlias"
     },
@@ -138344,7 +138249,7 @@
       "chainBreak": "TableAndViewToolbars.dbToolbar 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
-      "declarationLine": 37,
+      "declarationLine": 36,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
       "declarationKind": "typeAlias"
     },
@@ -138356,7 +138261,7 @@
       "chainBreak": "TableAndViewToolbars.designFieldToolbar 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
-      "declarationLine": 37,
+      "declarationLine": 36,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
       "declarationKind": "typeAlias"
     },
@@ -138368,7 +138273,7 @@
       "chainBreak": "TableAndViewToolbars.relationToolbar 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
-      "declarationLine": 37,
+      "declarationLine": 36,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
       "declarationKind": "typeAlias"
     },
@@ -138380,7 +138285,7 @@
       "chainBreak": "TableAndViewToolbars.tableDesignFieldToolbar 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
-      "declarationLine": 37,
+      "declarationLine": 36,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
       "declarationKind": "typeAlias"
     },
@@ -138392,7 +138297,7 @@
       "chainBreak": "TableAndViewToolbars.tableToolbar 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
-      "declarationLine": 37,
+      "declarationLine": 36,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
       "declarationKind": "typeAlias"
     },
@@ -138404,7 +138309,7 @@
       "chainBreak": "TableAndViewToolbars.viewPreviewToolbar 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
-      "declarationLine": 37,
+      "declarationLine": 36,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
       "declarationKind": "typeAlias"
     },
@@ -138416,7 +138321,7 @@
       "chainBreak": "TableAndViewToolbars.viewToolbar 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
-      "declarationLine": 37,
+      "declarationLine": 36,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
       "declarationKind": "typeAlias"
     },
@@ -138428,9 +138333,20 @@
       "chainBreak": "TableAndViewToolbars.workflowToolbar 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
-      "declarationLine": 37,
+      "declarationLine": 36,
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
       "declarationKind": "typeAlias"
+    },
+    {
+      "kind": "module",
+      "className": "app:views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker",
+      "moduleName": "app:views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker",
+      "reason": "weak-module-jsdoc",
+      "chainBreak": "app:views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker 的模块级语义链过弱：当前说明只复述包名、路径、组件目录或 symbol 列表，没有表达职责、边界和使用场景。",
+      "fixHint": "在 src/views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker.ts 文件顶部补高质量模块级 JSDoc：说明职责、边界和 AI 选择该模块的用途，然后重新运行 generate:class-model-surface。",
+      "declarationFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker.ts",
+      "declarationLine": 1,
+      "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker.ts"
     },
     {
       "kind": "module",

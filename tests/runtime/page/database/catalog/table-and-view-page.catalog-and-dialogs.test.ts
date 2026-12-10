@@ -4,7 +4,7 @@ import {config, DOMWrapper, flushPromises, type VueWrapper} from '@vue/test-util
 import {FieldCheckbox, RendererFilter, RendererForm, registerAllRenderers, RendererTable} from '@spark-appworks/spark-component'
 import {buildDataViewKey, DataView, type DataRow} from '@spark-appworks/spark-data'
 import {DATABASE_CATALOG_COMMAND_INPUT_TABLE, DATABASE_CATALOG_FIELD_MODEL, DATABASE_CATALOG_WORKFLOW_MODEL, DATABASE_CATALOG_WORKFLOW_TABLE_VIEW} from '@/platform-adapters/resources/database/catalog/table-view'
-import {DATABASE_CATALOG_DB_MODEL} from '@/platform-adapters/resources/database/catalog/table-view'
+import {DATABASE_CATALOG_APP_SYSTEM_MODEL, DATABASE_CATALOG_DB_MODEL, DATABASE_CATALOG_VIEW_MODEL} from '@/platform-adapters/resources/database/catalog/table-view'
 import {DATABASE_TABLE_VIEW_SCENARIO_ID, DatabaseTableViewHttp, bootstrapDatabaseTableViewRuntime, databaseTableViewModels} from './table-view.fixture'
 import {DATABASE_CATALOG_TABLE_MODEL} from '@/platform-adapters/resources/database/catalog/table-view'
 import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
@@ -55,6 +55,15 @@ async function openViewDesignOnView(wrapper: VueWrapper, viewName: string): Prom
   const designDialog = body.findAll('.el-dialog').find(dialog => dialog.text().includes('视图设计') && dialog.text().includes(`视图：${viewName}`))
   expect(designDialog).toBeTruthy()
   return designDialog!
+}
+
+async function openApplicationPicker(dialog: DOMWrapper<Element>) {
+  await dialog.findAll('button').find(button => button.text() === '...')!.trigger('click')
+  await flushPromises()
+  const body = new DOMWrapper(document.body)
+  const picker = body.findAll('.el-dialog').find(item => item.text().includes('选择应用'))
+  if (!picker) throw new Error(`选择器未打开：${body.findAll('[role="alert"]').map(alert => alert.text()).join(' ')}`)
+  return picker
 }
 
 function designSaveButton(wrapper: VueWrapper, designDialog: DOMWrapper<Element>) {
@@ -1231,6 +1240,125 @@ describe('table-and-view-page', () => {
       return table?.['Type'] === '数据库视图' && table?.['Name'] === 'OrderView'
     })).toBe(true)
     expect(wrapper.text()).toContain('100.00')
+  })
+
+
+  it('keeps the second-page application draft on cancel and verifies a lost receipt without another write', async () => {
+    const load = vi.spyOn(LowcodeDatabaseTableView, 'loadCatalog')
+    const apps = Array.from({length: 21}, (_, index) => ({
+      rowid: `APP${index + 1}`, AppDesc: `应用${index + 1}`, AppName: `App${index + 1}`,
+    }))
+    http.rows[DATABASE_CATALOG_APP_SYSTEM_MODEL] = apps
+    const writes = () => http.requests.filter(request => request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD')
+    const wrapper = await open(DATABASE_TABLE_VIEW_SCENARIO_ID)
+    const dialog = await openViewDesignOnView(wrapper, 'OrderView')
+    const ds = await load.mock.results[0]!.value
+    const directory = ds.getView(DATABASE_CATALOG_APP_SYSTEM_MODEL, 'default')!
+    const originalPage = directory.page
+    directory.setSelectedRows([directory.rows[1]!])
+    const originalSelection = directory.getSelectedValues()
+    const originalView = ds.getView(DATABASE_CATALOG_VIEW_MODEL, 'default')!
+    const label = () => dialog.get<HTMLInputElement>('input.view-design-app-row__input').element.value
+    const picker = await openApplicationPicker(dialog)
+    await picker.get('.btn-next').trigger('click')
+    await vi.waitFor(() => expect(picker.text()).toContain('App21'))
+    await picker.findAll('button').find(button => button.text() === '刷新候选')!.trigger('click')
+    await vi.waitFor(() => expect(picker.findAll('button').some(button => button.text() === '选择' && !button.element.disabled)).toBe(true))
+    await picker.findAll('button').find(button => button.text() === '选择')!.trigger('click')
+    await vi.waitFor(() => expect(label()).toBe('应用21[App21]'))
+    const reopened = await openApplicationPicker(dialog)
+    await vi.waitFor(() => expect(reopened.text()).toContain('App1'))
+    await reopened.findAll('tbody tr').find(row => row.text().includes('App1'))!.trigger('click')
+    await reopened.findAll('button').find(button => button.text() === '取消')!.trigger('click')
+    await flushPromises()
+    expect(label()).toBe('应用21[App21]')
+    expect(directory.page).toBe(originalPage)
+    expect(directory.getSelectedValues()).toEqual(originalSelection)
+    expect(originalView.getDirtyChanges('V1')).toEqual({modid: {from: '', to: 'APP21'}})
+    expect(http.rows[DATABASE_CATALOG_VIEW_MODEL]?.[0]?.['modid']).toBe('')
+    expect(writes()).toHaveLength(0)
+    await wrapper.findAll('.el-tabs__item').find(item => item.text() === '输出模型')!.trigger('click')
+    http.copySaveLostAck = true
+    await designSaveButton(wrapper, dialog).trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('回执中断'))
+    expect(writes()).toHaveLength(1)
+    expect(writes()[0]?.data).toMatchObject([{TableName: DATABASE_CATALOG_VIEW_MODEL, CrudModel: {Changed: [{rowid: 'V1', modid: 'APP21'}]}}])
+    expect(http.rows[DATABASE_CATALOG_VIEW_MODEL]?.[0]?.['modid']).toBe('APP21')
+    const readStart = http.requests.length
+    await designSaveButton(wrapper, dialog).trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('已保存'))
+    const readback = http.requests.slice(readStart).find(request => request.url === '/api/DataOperation/GetData')
+    expect(readback?.data).toMatchObject({Table: [{Name: DATABASE_CATALOG_VIEW_MODEL, Filter: {
+      Field: 'rowid', Operator: 'in', ValueFun: {Type: 'GetConstValue', Value: ['V1']},
+    }}]})
+    expect(writes()).toHaveLength(1)
+    wrapper.unmount()
+    wrappers.splice(wrappers.indexOf(wrapper), 1)
+    const other = await open(DATABASE_TABLE_VIEW_SCENARIO_ID)
+    const fresh = await openViewDesignOnView(other, 'OrderView')
+    await vi.waitFor(() => expect(fresh.get<HTMLInputElement>('input.view-design-app-row__input').element.value).toBe('应用21[App21]'))
+    expect(writes()).toHaveLength(1)
+  })
+
+  it('ignores a late verified application after the original design selection changes', async () => {
+    const load = vi.spyOn(LowcodeDatabaseTableView, 'loadCatalog')
+    const wrapper = await open(DATABASE_TABLE_VIEW_SCENARIO_ID)
+    const dialog = await openViewDesignOnView(wrapper, 'OrderView')
+    const picker = await openApplicationPicker(dialog)
+    const ds = await load.mock.results[0]!.value
+    const candidate = ds.getView(DATABASE_CATALOG_APP_SYSTEM_MODEL, 'viewApplicationCandidates')!
+    const catalog = ds.getView(DATABASE_CATALOG_VIEW_MODEL, 'default')!
+    const create = candidate.createQueryView.bind(candidate)
+    let unlock = () => {}
+    const hold = new Promise<void>(resolve => { unlock = resolve })
+    let read = false
+    vi.spyOn(candidate, 'createQueryView').mockImplementation(id => {
+      const exact = create(id)
+      const original = exact.loadFromServer.bind(exact)
+      vi.spyOn(exact, 'loadFromServer').mockImplementation(async options => {
+        const result = await original(options)
+        read = true
+        await hold
+        return result
+      })
+      return exact
+    })
+    try {
+      await picker.findAll('button').find(button => button.text() === '选择')!.trigger('click')
+      await vi.waitFor(() => expect(read).toBe(true))
+      catalog.setSelectedRows([])
+      await flushPromises()
+    } finally { unlock() }
+    await flushPromises()
+    expect(catalog.getDirtyChanges('V1')).toEqual({})
+    expect(http.requests.filter(request => request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD')).toHaveLength(0)
+  })
+
+  it.each(['rename', 'revoke'] as const)('rejects the originally displayed application after %s', async change => {
+    const wrapper = await open(DATABASE_TABLE_VIEW_SCENARIO_ID)
+    const dialog = await openViewDesignOnView(wrapper, 'OrderView')
+    const picker = await openApplicationPicker(dialog)
+    await vi.waitFor(() => expect(picker.text()).toContain('MainApp'))
+    if (change === 'rename') http.rows[DATABASE_CATALOG_APP_SYSTEM_MODEL]![0]!['AppDesc'] = '已改名'
+    else http.hiddenFieldsByModel[DATABASE_CATALOG_APP_SYSTEM_MODEL] = ['AppName']
+    await picker.findAll('button').find(button => button.text() === '选择')!.trigger('click')
+    await vi.waitFor(() => expect(picker.get('[role="alert"]').text()).toMatch(/变化|不可读/))
+    expect(dialog.get<HTMLInputElement>('input.view-design-app-row__input').element.value).toBe('')
+    expect(http.requests.filter(request => request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD')).toHaveLength(0)
+  })
+
+  it('does not resolve or change the stored application when the design row hides modid', async () => {
+    http.rows[DATABASE_CATALOG_VIEW_MODEL]![0]!['modid'] = 'APP1'
+    http.hiddenFieldsByModel[DATABASE_CATALOG_VIEW_MODEL] = ['modid']
+    const wrapper = await open(DATABASE_TABLE_VIEW_SCENARIO_ID)
+    const dialog = await openViewDesignOnView(wrapper, 'OrderView')
+    expect(dialog.get<HTMLInputElement>('input.view-design-app-row__input').element.value).toBe('')
+    await dialog.findAll('button').find(button => button.text() === '...')!.trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('应用字段不可编辑'))
+    expect(new DOMWrapper(document.body).findAll('.el-dialog').some(item => item.text().includes('刷新候选'))).toBe(false)
+    expect(http.requests.some(request => request.url === '/api/DataOperation/GetData'
+      && JSON.stringify(request.data).includes('"APP1"'))).toBe(false)
+    expect(http.requests.some(request => request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD')).toBe(false)
   })
 
   it('picks application for view design through application option dialog', async () => {

@@ -2771,13 +2771,13 @@
     "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts": {
       "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts",
       "shardFile": "files/packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts.json",
-      "sourceModifiedAt": "2026-12-08T01:48:04.305Z",
-      "declarationFingerprint": "3ba223ab0230da8602ff43cf9349e81772aec11e0a812241fe68c0d702b8f5d1"
+      "sourceModifiedAt": "2026-12-10T05:37:23.087Z",
+      "declarationFingerprint": "c724ed28d38b40d4d0af918243c48f43d28e005ba48406a06c750253d8fb0b82"
     },
     "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.vue": {
       "sourceFile": "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.vue",
       "shardFile": "files/packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.vue.json",
-      "sourceModifiedAt": "2026-12-08T01:50:49.793Z",
+      "sourceModifiedAt": "2026-12-10T05:37:23.088Z",
       "declarationFingerprint": "27d44a92dff52b1b9f31419a8b2ce7907630bc170a6da4dba7e03e94f2906947"
     },
     "packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts": {
@@ -6107,8 +6107,8 @@
     "src/platform-adapters/resources/database/catalog/table-view.ts": {
       "sourceFile": "src/platform-adapters/resources/database/catalog/table-view.ts",
       "shardFile": "files/src/platform-adapters/resources/database/catalog/table-view.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:42:46.025Z",
-      "declarationFingerprint": "536eb52200a5d2f729ca1ace0e2ca0751257e50b47e3e38e976ab1d1cecf23c5"
+      "sourceModifiedAt": "2026-12-10T05:36:10.293Z",
+      "declarationFingerprint": "d09a5e155e151d12c7aee37e496c252dab60b10922e8ee5d2cff9682efb41583"
     },
     "src/platform-adapters/resources/database/catalog/table/copy-view-ops.ts": {
       "sourceFile": "src/platform-adapters/resources/database/catalog/table/copy-view-ops.ts",
@@ -9938,12 +9938,6 @@
       "sourceModifiedAt": "2026-12-07T08:42:46.493Z",
       "declarationFingerprint": "c4a3463d0e2b0e0976ff77444950755abdc5855671549e7f981b20cf31878482"
     },
-    "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/application-option-dialog.vue": {
-      "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/application-option-dialog.vue",
-      "shardFile": "files/src/views/features/data-platform/database-management/table-and-view/ui/dialogs/application-option-dialog.vue.json",
-      "sourceModifiedAt": "2026-12-07T08:42:46.495Z",
-      "declarationFingerprint": "fe60d7235824336c75a89c78ba7878889e2e95989dac5f21660421ae8d5e11c7"
-    },
     "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/copy-table-dialog.vue": {
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/dialogs/copy-table-dialog.vue",
       "shardFile": "files/src/views/features/data-platform/database-management/table-and-view/ui/dialogs/copy-table-dialog.vue.json",
@@ -9983,7 +9977,7 @@
     "src/views/features/data-platform/database-management/table-and-view/ui/table-and-view-page.vue": {
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/table-and-view-page.vue",
       "shardFile": "files/src/views/features/data-platform/database-management/table-and-view/ui/table-and-view-page.vue.json",
-      "sourceModifiedAt": "2026-12-07T08:42:46.522Z",
+      "sourceModifiedAt": "2026-12-10T05:37:23.091Z",
       "declarationFingerprint": "720c2acbad2528546f9260e00b918ba43830a5f1497e24d738c9125ca36063d0"
     },
     "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-action.ts": {
@@ -9995,14 +9989,14 @@
     "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts": {
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts",
       "shardFile": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts.json",
-      "sourceModifiedAt": "2026-12-03T06:31:57.566Z",
-      "declarationFingerprint": "7bb3c3269dadc27131d7dd38c2d1c3e376d1e2cc599cbc22c8ece9e3a7b28012"
+      "sourceModifiedAt": "2026-12-10T05:40:33.343Z",
+      "declarationFingerprint": "8812077163df4108c5ce667ce69500ab08609c714b1e5001d605f8fe3419b3a5"
     },
     "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts": {
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts",
       "shardFile": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-keys.ts.json",
-      "sourceModifiedAt": "2026-12-03T06:21:24.768Z",
-      "declarationFingerprint": "206416b8e9865aa4e88633826716da0d1e80c05d21fdeb429b14b6fc043dab42"
+      "sourceModifiedAt": "2026-12-10T05:31:42.670Z",
+      "declarationFingerprint": "cb8d5d87c6d1cbd3da97b96e2a07afd93644be21277dd8488fbe0f55b57402ae"
     },
     "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-objects.ts": {
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-objects.ts",
@@ -10013,8 +10007,8 @@
     "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts": {
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts",
       "shardFile": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts.json",
-      "sourceModifiedAt": "2026-12-03T06:30:07.143Z",
-      "declarationFingerprint": "123d7e6037e2b07eebd1762cc2c8e6a9993d9e2648c645778c8c11100f62e661"
+      "sourceModifiedAt": "2026-12-10T05:31:42.667Z",
+      "declarationFingerprint": "41a3b65a9837e97b22185732909401561ac78d83faceb43e7e69cc0618f3c405"
     },
     "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-refresh.ts": {
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-refresh.ts",
@@ -10049,20 +10043,26 @@
     "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts": {
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts",
       "shardFile": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-selection.ts.json",
-      "sourceModifiedAt": "2026-12-03T06:30:07.167Z",
-      "declarationFingerprint": "20c67b16e65ce828a482dfc28121163ba9b3017ddadc3d9f82a56d9ec157273a"
+      "sourceModifiedAt": "2026-12-10T05:39:51.320Z",
+      "declarationFingerprint": "ac85d447a0bf9dad110602239e158212deaceaeb4ab2eeaaf5b80efe73cb4715"
     },
     "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts": {
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts",
       "shardFile": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state.ts.json",
-      "sourceModifiedAt": "2026-12-03T06:29:48.183Z",
-      "declarationFingerprint": "ea8285b77223811410029dc20f8a67435d31821f8bfd110aa61ea9ff4735f9af"
+      "sourceModifiedAt": "2026-12-10T05:31:42.660Z",
+      "declarationFingerprint": "803c08df5c928557dcd1d75f00cc7456bd017746be2f398e0d03a635e7daa9c4"
     },
     "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts": {
       "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts",
       "shardFile": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-toolbars.ts.json",
-      "sourceModifiedAt": "2026-12-03T06:31:03.214Z",
-      "declarationFingerprint": "db7372e65ecd70fc89136fdc269d8c871f6558654693090a3b6762585b864303"
+      "sourceModifiedAt": "2026-12-10T05:31:42.668Z",
+      "declarationFingerprint": "44bc99c5159b2edccfb0ca4cbb68dfbe60bf71f185501fb90decccee279bdc8a"
+    },
+    "src/views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker.ts": {
+      "sourceFile": "src/views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker.ts",
+      "shardFile": "files/src/views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker.ts.json",
+      "sourceModifiedAt": "2026-12-10T05:40:33.348Z",
+      "declarationFingerprint": "6c6583ce19c2c40c6dfd4e664c0db54073da568f9fc209f823634a4eb34992a3"
     },
     "src/views/features/data-platform/database-management/ui/service-management-page.vue": {
       "sourceFile": "src/views/features/data-platform/database-management/ui/service-management-page.vue",

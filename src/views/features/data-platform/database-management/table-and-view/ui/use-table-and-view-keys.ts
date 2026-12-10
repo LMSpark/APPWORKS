@@ -8,7 +8,6 @@ import {computed} from 'vue'
 import {buildDataViewKey} from '@spark-appworks/spark-data'
 import type {RFilterProps} from '@spark-appworks/spark-component'
 import {
-  DATABASE_CATALOG_APP_SYSTEM_MODEL,
   DATABASE_CATALOG_COMMAND_INPUT_TABLE,
   DATABASE_CATALOG_COPY_INPUT_VIEW,
   DATABASE_CATALOG_DB_MODEL,
@@ -45,7 +44,7 @@ export type TableAndViewKeysOptions = Readonly<{state: TableAndViewState}>
 /** 创建键与过滤配置簇。 */
 export function useTableAndViewKeys(options: TableAndViewKeysOptions) {
   const {
-    catalogScenarioId, revision, objectTab, objectRegisterType, relationView, previewView, viewPreviewView, appSystemView,
+    catalogScenarioId, revision, objectTab, objectRegisterType, relationView, previewView, viewPreviewView,
     workflowView,
   } = options.state
   const dbListFilter = computed<RFilterProps>(() => ({
@@ -84,11 +83,6 @@ export function useTableAndViewKeys(options: TableAndViewKeysOptions) {
     if (!viewPreviewView.value) return ''
     return buildDataViewKey(DATABASE_VIEW_PREVIEW_RESULT_TABLE, 'default', catalogScenarioId.value)
   })
-  const appSystemKey = computed(() => {
-    revision.value
-    if (!appSystemView.value) return ''
-    return buildDataViewKey(DATABASE_CATALOG_APP_SYSTEM_MODEL, 'default', catalogScenarioId.value)
-  })
   const workflowKey = computed(() => {
     revision.value
     if (!workflowView.value) return ''
@@ -117,7 +111,7 @@ export function useTableAndViewKeys(options: TableAndViewKeysOptions) {
   const objectRegisterListKey = computed(() => objectRegisterType.value === 'table' ? unregisteredTableNamesKey.value : unregisteredViewNamesKey.value)
   return {
     dbListFilter, tableListFilter, viewListFilter, relationPeerKey, dbKey, tableKey, viewKey, fieldKey, relationKey, previewKey,
-    viewPreviewKey, appSystemKey, workflowKey, workflowFilter, commandInputKey, copyInputKey, objectRegisterProgressKey,
+    viewPreviewKey, workflowKey, workflowFilter, commandInputKey, copyInputKey, objectRegisterProgressKey,
     objectRegisterListKey,
   }
 }

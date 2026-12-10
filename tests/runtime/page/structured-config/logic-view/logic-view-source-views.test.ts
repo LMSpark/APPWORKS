@@ -37,6 +37,37 @@ async function metadata(){
 }
 
 describe('logic view lazy source views',()=>{
+  it.each([
+    {stage: 'initial source lookup', read: 1},
+    {stage: 'formal definition preparation', read: 2},
+  ])('releases the stored-source lookup when the page closes during $stage', async ({read}) => {
+    http.records['Base_JsonData'] = [{rowid: 'JSON', name: 'Document'}]
+    const input = {Type: 'JSON', DbId: 'JSON', MetaName: 'Document'}
+    const dataSet = await metadata()
+    const page = pages[0]!
+    const table = dataSet.getTable('Base_JsonData')!
+    const originalViews = Object.keys(table.views)
+    let readCount = 0
+    let inFlightViews: string[] = []
+    http.beforeRead = async () => {
+      if (++readCount !== read) return
+      inFlightViews = Object.keys(table.views).filter(id => !originalViews.includes(id))
+      page.dispose()
+    }
+
+    await expect(new LogicViewSourceViews(dataSet).prepareStored(input)).rejects.toThrow(/已变化|已失效/u)
+    expect(inFlightViews).toEqual([expect.stringMatching(/^logicOutputSource_/u)])
+    expect(Object.keys(table.views)).toEqual(originalViews)
+
+    delete http.beforeRead
+    const reopened = await metadata()
+    const reopenedTable = reopened.getTable('Base_JsonData')!
+    const prepared = await new LogicViewSourceViews(reopened).prepareStored(input)
+    expect(prepared.source).toMatchObject({id: 'JSON', name: 'Document'})
+    expect(Object.keys(reopenedTable.views)).toEqual(originalViews)
+    expect(http.saves).toHaveLength(0)
+    expect(http.posts).toHaveLength(0)
+  })
   it.each(['rename','delete'])('rejects a JSON source %s between initial location and formal preparation',async change=>{
     http.records['Base_JsonData']=[{rowid:'JSON',name:'Document'}]
     const ds=await metadata(),sources=new LogicViewSourceViews(ds)

@@ -3,7 +3,7 @@
  * 职责：消费本次PageRuntime已装配的正式来源命名视图。
  * 边界：不读模型定义、不增表或复制配置；行查询和来源准备沿原DataView。
  */
-import {DataViewFilter,RequestState,type DataSet,type DataView} from '@spark-appworks/spark-data'
+import {DataViewFilter,RequestState,withQueryView,type DataSet,type DataView} from '@spark-appworks/spark-data'
 import { DATA_SPACE_DESIGN_FORM_KEY } from '@/platform-adapters/api'
 import {lowcodeApi} from '../../../lowcode-http'
 import {LowcodeDataSpaceSourceCatalog,type PageDataSpaceModelSource} from '../../../data-space/model-source/source-catalog'
@@ -44,8 +44,8 @@ export class LogicViewSourceViews {
     const type=types.find(value=>LowcodeDataSpaceSourceCatalog.config(value).label===input.Type)
     if(!type||!input.DbId.trim()||!input.MetaName.trim())throw Error('输出发布缺少已存来源身份或来源类型未确认')
     const spec=LowcodeDataSpaceSourceCatalog.config(type),identityField=spec.dbid??spec.providerId??'rowid'
-    const template=await this.details(spec.metaName),view=template.createQueryView(`logicOutputSource_${crypto.randomUUID().replaceAll('-','')}`)
-    try{
+    const template = await this.details(spec.metaName)
+    return withQueryView(template, 'logicOutputSource', async view => {
       view.queryConfig={...view.queryConfig,allPages:true}
       view.filterExpression=DataViewFilter.group({logic:'and',filters:[{field:identityField,operator:'eq',value:input.DbId},{field:spec.name,operator:'eq',value:input.MetaName}]}).toJSON()
       const signature=JSON.stringify([view.filterExpression,view.queryConfig,view.queryContext])
@@ -58,7 +58,7 @@ export class LogicViewSourceViews {
       const source=LowcodeDataSpaceSourceCatalog.source(type,view,row)
       const identity=spec.dbid?source.dbid:spec.providerId?source.providerId:source.id
       if(identity!==input.DbId||source.name!==input.MetaName)throw Error('输出发布来源身份不一致')
-      return await this.prepare(source)
-    }finally{if(!this.dataSet.destroyed)view.dataTable?.destroyView(view.viewId)}
+      return this.prepare(source)
+    })
   }
 }

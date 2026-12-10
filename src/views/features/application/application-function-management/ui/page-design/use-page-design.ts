@@ -29,6 +29,7 @@ import { assembleLowcodeRuntimeDataSetPlan, assembleLowcodeRuntimeScenario, Runt
 import {readRuntimeDataSetPlan,runtimePlanResourceTableNames} from '@/platform-adapters/data-space/runtime-data-set-plan-file'
 import type { DevState } from '../blueprint-state/useDevState'
 import { formatFileSnapshotName } from '@/platform-adapters/resources/repository/file-snapshot-name'
+import { sha256 as digestOf } from '@/platform-adapters/sha256-shared'
 import { useWorkingFileNotices } from './use-working-file-notices'
 const PAGE_DESIGN_PROMPT_ROW = 'page-design-prompt'
 const DELIVERY_FILES = ProjectModel.PAGE_TOOL_FILE_NAMES
@@ -431,10 +432,6 @@ export function usePageDesign(state: DevState) {
       }
     }
     try {
-      const digestOf = async (text: string) => {
-        const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
-        return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
-      }
       const call = await digestOf(JSON.stringify([pageId, originalNavigationUrl, mainScenarioId]))
       assertTarget()
       if (lowcodeApi.readRequestScope().headers['X-AppId'] !== projectId || pageId.trim() !== pageId

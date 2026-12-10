@@ -42,7 +42,7 @@ async function assertReferenceAbsent(dataSet: DataSet, reference: DirectoryRefer
   if (template.dataTable?.modelBinding?.modelName !== modelName) throw Error('维度目录引用模型身份不一致')
   await readDimensionReference({template, queryContext, assertCurrent, failure: '无法确认原目录引用'}, probe => {
     if (probe.rows.length > 0) throw Error(message)
-    if (probe.countReported !== true || probe.total !== 0 || probe.nextPageAvailable === true) throw Error('无法确认原目录引用')
+    if (!probe.isCompleteResult(0)) throw Error('无法确认原目录引用')
   })
 }
 

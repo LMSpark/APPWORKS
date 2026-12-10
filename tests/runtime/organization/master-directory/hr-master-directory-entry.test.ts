@@ -9,10 +9,13 @@ it('opens the two original directory entries and searches one personnel master r
   const f = await open()
   try {
     await f.navigate(departments)
+    // Each directory loads its registered scenario module after navigation.
+    await vi.dynamicImportSettled()
     await vi.waitFor(() => expect(f.wrapper.text()).toContain('经营中心'))
     expect(f.wrapper.text()).toContain('D-101')
     expect(f.http.reads.map(read => read.table)).toEqual(['Base_DepartInfo'])
     await f.navigate(people)
+    await vi.dynamicImportSettled()
     await vi.waitFor(() => expect(f.wrapper.text()).toContain('无任职人员甲'))
     expect(f.wrapper.text()).not.toContain('隐藏姓名')
     expect(f.wrapper.text()).toContain('U-111')

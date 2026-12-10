@@ -2,13 +2,13 @@
  * @module app:lowcode/resources/database/catalog/db-view-ops
  * 职责：_base_dbInfo 单行新增编排（非 query/save owner）。
  */
-import {DataViewFilter, RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {DataViewFilter, RequestState, withQueryView, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {
   DATABASE_CATALOG_COMMAND_INPUT_TABLE,
   DATABASE_CATALOG_DB_MODEL,
 } from './table-view'
 import {DATABASE_SERVER_MODEL} from '../server/resource'
-import {databaseCatalogDbSelectedId} from './table/view-ops'
+import {singleSelectedStringId} from '../database-shared'
 
 const createFields = ['serverId', 'Name', 'Type', 'ServerName', 'SchemaName', 'Remark'] as const
 const existingEditFields = ['Name', 'SchemaName', 'Remark'] as const
@@ -44,8 +44,7 @@ export function requireDatabaseCatalogServerView(dataSet: DataSet): DataView {
 }
 
 export function databaseCatalogServerSelectedId(view: DataView): string {
-  const values = view.getSelectedValues()
-  return values.length === 1 && typeof values[0] === 'string' ? values[0] : ''
+  return singleSelectedStringId(view)
 }
 
 export function databaseCatalogDbEditing(view: DataView, edit: DatabaseCatalogDbEditState | undefined): DatabaseCatalogDbEditingUi | undefined {
@@ -260,16 +259,16 @@ async function readSavedDatabase(view: DataView, id: string | number): Promise<v
   await view.refresh()
   if (view.loadingError) throw view.loadingError
   if (view.rows.some(row => view.getPkKey(row) === id)) return
-  const [keyField] = view.effectivePkFields
-  const table = view.dataTable
-  if (keyField && view.effectivePkFields.length === 1 && table) {
-    const verification = view.createQueryView(`databaseSaveReadback_${crypto.randomUUID().replaceAll('-', '')}`)
-    try {
+  const keyFields = view.effectivePkFields
+  const [keyField] = keyFields
+  if (keyField && keyFields.length === 1 && view.dataTable) {
+    const found = await withQueryView(view, 'databaseSaveReadback', async verification => {
       verification.configure({filterExpression: DataViewFilter.condition({field: keyField, operator: 'eq', value: id}).toJSON()})
       await verification.refresh()
       if (verification.loadingError) throw verification.loadingError
-      if (verification.rows.some(row => verification.getPkKey(row) === id)) return
-    } finally {table.destroyView(verification.viewId)}
+      return verification.rows.some(row => verification.getPkKey(row) === id)
+    })
+    if (found) return
   }
   throw new Error(`数据库保存回执成功，但重新读取目录未见该记录（${id}），请勿重复提交`)
 }
@@ -349,7 +348,7 @@ export function databaseCatalogSyncCommandInput(dataSet: DataSet, dbView?: DataV
       : undefined
     const serverId = selectedRow?.['serverId']
     if (typeof serverId === 'string' && serverId.trim()) inputRow['serverId'] = serverId.trim()
-    const dbId = databaseCatalogDbSelectedId(dbView)
+    const dbId = singleSelectedStringId(dbView)
     if (dbId) inputRow['dbId'] = dbId
   }
 }

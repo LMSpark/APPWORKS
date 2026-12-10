@@ -520,7 +520,7 @@ describe('database/catalog/db-view-ops', () => {
     } finally {remove()}
   })
 
-  it('reads the confirmed new identity beyond the current list page through a named query without changing the list', async () => {
+  it.each([false, true])('reads the confirmed identity beyond the current list page (retry=%s)', async failReadback => {
     http.databaseCreatedId = 'DB-LAST'
     const template = http.rows[DATABASE_CATALOG_DB_MODEL]![0]!
     http.rows[DATABASE_CATALOG_DB_MODEL] = Array.from({length: 25}, (_, i) => ({...template, rowid: `DB-${i}`}))
@@ -530,12 +530,31 @@ describe('database/catalog/db-view-ops', () => {
     servers.setSelectedRows([servers.rows[0]!])
     const edit = await databaseCatalogDbBeginCreate(view, servers)
     view.updateEditingValue(edit.id, 'Name', 'spark_bid')
+    const temporaryViews = () => Object.keys(view.dataTable!.views).filter(id => id.startsWith('databaseSaveReadback_'))
+    const refresh = view.refresh.bind(view)
+    let firstReadbackRequest: number | undefined
+    vi.spyOn(view, 'refresh').mockImplementation(async () => {
+      await refresh()
+      if (firstReadbackRequest === undefined) {
+        firstReadbackRequest = http.requests.length
+        if (failReadback) http.failNextCatalogRead = true
+      }
+    })
+    if (failReadback) {
+      await expect(databaseCatalogDbSaveEdit(ds, view, edit)).rejects.toThrow('目录查询连接中断')
+      expect(edit.savedId).toBe('DB-LAST')
+      expect(temporaryViews()).toEqual([])
+    }
     await databaseCatalogDbSaveEdit(ds, view, edit)
     expect(view.rows).toHaveLength(20)
     expect(view.rows.some(row => view.getPkKey(row) === 'DB-LAST')).toBe(false)
     expect(http.rows[DATABASE_CATALOG_DB_MODEL]?.find(row => row['rowid'] === 'DB-LAST')?.['Name']).toBe('spark_bid')
-    expect(http.requests.some(item => item.url === '/api/DataOperation/GetData' && JSON.stringify(item.data).includes('DB-LAST'))).toBe(true)
-    expect(Object.keys(view.dataTable!.views).filter(id => id.startsWith('databaseSaveReadback_'))).toEqual([])
+    expect(firstReadbackRequest).toBeDefined()
+    const readbacks = http.requests.slice(firstReadbackRequest).filter(item =>
+      item.url === '/api/DataOperation/GetData' && JSON.stringify(item.data).includes('DB-LAST'))
+    expect(readbacks).toHaveLength(failReadback ? 2 : 1)
+    if (failReadback) expect(readbacks[1]?.data).toEqual(readbacks[0]?.data)
+    expect(temporaryViews()).toEqual([])
     expect(http.requests.filter(item => item.url === '/api/DataOperation/BatchTableOperateRequestByCRUD')).toHaveLength(1)
   })
 

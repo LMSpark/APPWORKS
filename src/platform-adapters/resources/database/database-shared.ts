@@ -17,3 +17,9 @@ export function scalar(value: unknown): string {
 export function row(view: DataView, id: string): DataRow | undefined {
   return view.rows.find(item => view.getPkKey(item) === id)
 }
+
+/** 唯一选中键为字符串时返回原值，其余选择返回空串。 */
+export function singleSelectedStringId(view: DataView): string {
+  const values = view.getSelectedValues()
+  return values.length === 1 && typeof values[0] === 'string' ? values[0] : ''
+}

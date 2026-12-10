@@ -9,7 +9,7 @@ import {
   DATABASE_CATALOG_TABLE_MODEL,
   DATABASE_UNREGISTERED_TABLE_NAMES_TABLE,
 } from '../table-view'
-import {row} from '../../database-shared'
+import {row, singleSelectedStringId} from '../../database-shared'
 
 const createFields = ['dbid', 'tblname', 'tbldesc', 'schemaName', 'status'] as const
 const optionalCreateFields = new Set<string>(['schemaName', 'status'])
@@ -70,8 +70,7 @@ export function requireDatabaseCatalogDbViewForTable(dataSet: DataSet): DataView
 }
 
 export function databaseCatalogDbSelectedId(view: DataView): string {
-  const values = view.getSelectedValues()
-  return values.length === 1 && typeof values[0] === 'string' ? values[0] : ''
+  return singleSelectedStringId(view)
 }
 
 export function databaseCatalogTableEditing(view: DataView, edit: DatabaseCatalogTableEditState | undefined): DatabaseCatalogTableEditingUi | undefined {

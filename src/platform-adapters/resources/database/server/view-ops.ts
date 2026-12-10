@@ -10,7 +10,7 @@ import {
   DATABASE_SERVER_MODEL,
   DATABASE_SERVER_REGISTER_TABLE,
 } from './resource'
-import {row} from '../database-shared'
+import {row, singleSelectedStringId} from '../database-shared'
 
 const editFields = ['Type', 'ServerName', 'ip_address', 'Port', 'UserName', 'description'] as const
 const editSaveIgnoredFields = new Set<string>(['Password'])
@@ -48,8 +48,7 @@ export function requireDatabaseServerRegisterView(dataSet: DataSet): DataView {
 }
 
 export function databaseServerSelectedId(view: DataView): string {
-  const values = view.getSelectedValues()
-  return values.length === 1 && typeof values[0] === 'string' ? values[0] : ''
+  return singleSelectedStringId(view)
 }
 
 export function databaseServerEditing(view: DataView, edit: DatabaseServerEditState | undefined): DatabaseServerEditingUi | undefined {

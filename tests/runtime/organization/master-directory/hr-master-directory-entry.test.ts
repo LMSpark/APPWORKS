@@ -907,7 +907,10 @@ it.each([
       f.http.records[departments.model]?.push({rowid: 'PARENT-ROW-1', DepID: 'D-PARENT', DepName: '候选机构一'})
     }
     if (mode === 'duplicate') {
-      f.http.records[departments.model]?.push({rowid: 'PARENT-ROW-2', DepID: 'D-PARENT', DepName: '候选机构二'})
+      f.http.records[departments.model]?.push(
+        {rowid: 'PARENT-ROW-2', DepID: 'D-PARENT', DepName: '候选机构二'},
+        {rowid: 'PARENT-ROW-3', DepID: 'D-PARENT', DepName: '候选机构三'},
+      )
     }
     if (mode === 'masked-name') f.http.hiddenFieldsById[departments.model]!['PARENT-ROW-1'] = ['DepName']
     await f.navigate(departments)
@@ -919,6 +922,30 @@ it.each([
     expect(departmentDialog()?.textContent).not.toContain('候选机构')
     expect(f.http.reads).toHaveLength(3)
     expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
+it('rejects an incomplete parent-code page and retries the same formal query', async () => {
+  const http = new HrRelationPageBackend(departments.model, 'empty')
+  http.faultEnabled = false
+  const f = await open(http)
+  try {
+    http.records[departments.model]?.push({rowid: 'PARENT-ROW-KEY', DepID: 'D-PARENT', DepName: '集团总部'})
+    await f.navigate(departments)
+    await openRowDetail(f.wrapper, '经营中心')
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-PARENT'))
+    http.faultEnabled = true
+    checkParentCode()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('无法确认上级编号查询的完整结果'))
+    expect(departmentDialog()?.textContent).not.toMatch(/当前查询未返回可见的同编号机构|集团总部/u)
+
+    http.faultEnabled = false
+    checkParentCode()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('集团总部'))
+    expect(departmentDialog()?.textContent).toContain('经营中心')
+    expect(http.reads).toHaveLength(4)
+    expect(http.reads[3]?.data).toEqual(http.reads[2]?.data)
+    expect(http.saves).toHaveLength(0)
   } finally {f.wrapper.unmount()}
 })
 

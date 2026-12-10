@@ -93,9 +93,11 @@ async function read(): Promise<void> {
     reference.assertOriginal()
     if (!result.success || result.refreshStatus !== 'read') throw parent.loadingError ?? Error('上级编号查询未完成')
     const assertResult = parent.captureReadResult()
-    if (parent.countReported !== true || parent.total < parent.rows.length) throw Error('无法确认上级编号查询的完整结果')
-    if (parent.total > 1) {status.value = '当前可见范围内存在同编号机构，无法区分'; return}
-    if (parent.nextPageAvailable === true || parent.total !== parent.rows.length) throw Error('无法确认上级编号查询的完整结果')
+    if (parent.countReported === true && parent.total > 1 && parent.total >= parent.rows.length) {
+      status.value = '当前可见范围内存在同编号机构，无法区分'
+      return
+    }
+    if (!parent.isCompleteResult()) throw Error('无法确认上级编号查询的完整结果')
     const match = parent.rows[0]
     if (!match) {status.value = '当前查询未返回可见的同编号机构'; return}
     const assertMatch = parent.captureReadRow(match, ['rowid', 'DepID'])

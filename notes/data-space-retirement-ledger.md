@@ -109,10 +109,35 @@
 | 16. N3，设计器与业务页 | 原组 03、10、15、17、26、36。收敛远端预览、只读文本、蓝图原节点守卫、Excel 数组引用、节点／连线待处理状态。 | 在双入口核原输入与草稿、执行域、异常、原行身份及实际下游。其余簇按原清单复核保留依据。1 批。 |
 | 17. N7，两个已移交计划的引用 | 接管计划及原保存回执计划。迁移维度目录及 Plan 后续恢复的实测记录、链接和锚点，再清理两份旧计划。 | 原入口均能到达证据，A–F 与实服待验及 30 天回填可追溯。验证文档门禁、原计划无活动入链及历史版本可读取。1 批。 |
 | 18. N5，数据库视图设计应用选择 | 标准选择器的显式刷新、应用候选与名称的正式查询、原视图草稿及验收用例。 | 跨页选名、取消保留草稿、变化或撤权拒绝、丢回执只查原提交并独立重开。定向、公共包、工程门禁、正式生成、构建与一次定版全量。1 批。 |
+| 19. N7、N8，到期前交接 | 核流程监控旧计划的引用，逐路径对照八个原提交与已交付版本，复验受影响的代表性消费者。 | 列出所有原计划入链及证据目标，对八个提交分别确认祖先关系、原始路径数和后续差异，记录本地行为验证及到期剩余检查。1 批。 |
 
 第 13 至 16 批分别定向，阶段出口统一生成正式 ClassModel、验受影响公共包、工程门禁、构建和全量。第 9 至 12 批已由三个远端独立回读 `190cd4595997d305b241b18d1e6b9e04634b3ae4`。
 
 第 9 至 12 批在每批定向通过后顺序推进，共用一次阶段出口的工程门禁与定版全量。第 8 批提交 `9762ec13f836e5740d00a32c50d8e00ebb6ecf14` 已由三个远端分支独立回读。
+
+<a id="n7-n8-precheck-20261210"></a>
+
+**2026-12-10 第 19 批，到期前核对。** 固定产品提交 `344bc00aaefbf1148daa036f662773b5992899b8`，作为后续比较的中间版本。
+
+**N7 流程监控。** 旧计划在三份已跟踪 Markdown 中有 8 处链接。度量台账 1 处和实施台账 2 处直达双键交付章节，归档台账 5 处指向计划全文。另外 4 处仅在文字中提及计划名。原计划的 7 处证据链接及所指章节均已核实。1 月 5 日复查同域姓名、人员业务引用与正式主键、目录及版本各自的命名视图和独立重开。1 月 6 日处理计划时，3 处章节链接应指向双键交付证据，5 处全文链接须能追溯各自历史节点，随后再验证入链。旧计划及其证据在本批均保留。[引用逐项定位](../artifacts/appworks-implementation-takeover/rc08-references/precheck-344bc00aa-flow-links.tsv)
+
+**N8 全仓冗余清理。** 下表以每个原提交及其第一父提交确定变更范围。逐路径比较 Git 树条目的对象、类型、模式及存在性。同一路径在不同提交中分别计数。8 个提交均为产品提交的祖先。
+
+| 工作令及原提交 | 触及路径 | 与该提交完成时相同 | 后续变化 | 与该提交之前相同 |
+| --- | ---: | ---: | ---: | ---: |
+| RC-01 `b225bb406` | 130 | 97 | 33 | 0 |
+| RC-02 `82c8ae4e4` | 19 | 14 | 5 | 0 |
+| RC-03 `129a32aba` | 174 | 131 | 43 | 0 |
+| RC-03 接管复验 `d8c6712de` | 6 | 4 | 2 | 0 |
+| RC-04 `8ca2e8161` | 45 | 39 | 6 | 0 |
+| RC-05 `e640f13ff` | 278 | 245 | 33 | 0 |
+| RC-06 `569f7dd95` | 6 | 2 | 4 | 0 |
+| RC-07、RC-08 `6553ea0ff` | 27 | 24 | 3 | 0 |
+| 合计 | 685 | 556 | 129 | 0 |
+
+去重后共 616 个路径，有 102 个相对至少一份原提交发生了变化。2027-01-08 以届时提交重算全部路径，复核差异对应的现行声明、消费者及回归，再回填 30 天存活情况。[逐路径比较](../artifacts/appworks-implementation-takeover/rc08-references/precheck-344bc00aa-paths.tsv)
+
+**本地行为验证。** 监控和报表的创建人读取、共享日志器、页面调用有效性、查询结果完整性、Schema 标准化、授权导航和页面实例架构规则共 8 套 260 项通过。耗时 22.99 秒。实服合同和授权样本继续按 A–F 表逐项核验。[消费方回归](../artifacts/appworks-implementation-takeover/rc08-references/precheck-344bc00aa-consumers.log)
 
 **2026-12-10 第 18 批 N5 本地验收。** 从数据库目录打开 OrderView 的视图设计。标准选择器通过同一正式应用模型的独立分页视图浏览，以原键及 AppDesc、AppName 回读。显示名称由另一个命名视图按当前 modid 读取。用例从第二页选择 APP21，在重新打开的候选中选别行再取消，原草稿、原目录的页码及选中行均保持。原视图 V1 的字段差异只有 modid，选择期间业务写入为零。模拟服务已应用而回执丢失，点击原设计保存入口，核验请求限定在 `_Base_ViewList` 模型的 `rowid in [V1]`，数据库写请求合计一次。独立重开显示第二页的已存应用名。改名或字段撤权拒绝原选择，目标切换后忽略迟到回读。原 modid 隐藏时不查名称。公共包跨层 12＋53 项，组件包 239 项，目录 13 套 361 项通过。正式生成核实可选刷新、模型列和新宿主分片，旧弹窗分片随生成器移除。首轮全量中接口提供商页面首次挂载超时，另 14,611 项通过，原套件单独复验 18 项通过。生产代码的构建通过。收紧 N5 的正式模型和主键过滤断言后，工程门禁及定版全量 850 套、14,612 项通过。定版全量使用 8 个测试进程，用时 867.90s。旧弹窗已移除，受影响文件内四个装配常量收窄为内部声明。本批业务证据来自实际 Vue 入口和本地服务夹具，实服验收沿 A–F 恢复条件。[跨层](../artifacts/appworks-implementation-takeover/n5-database-view-application-picker/final-cross-layer.log) · [目录回归](../artifacts/appworks-implementation-takeover/n5-database-view-application-picker/database-consumers.log) · [生成核对](../artifacts/appworks-implementation-takeover/n5-database-view-application-picker/model-contract.log) · [工程门禁](../artifacts/appworks-implementation-takeover/n5-database-view-application-picker/final-engineering.log) · [构建](../artifacts/appworks-implementation-takeover/n5-database-view-application-picker/production-build.log) · [首次全量](../artifacts/appworks-implementation-takeover/n5-database-view-application-picker/first-full.log) · [超时套件复验](../artifacts/appworks-implementation-takeover/n5-database-view-application-picker/provider-suite-retry.log) · [定版全量](../artifacts/appworks-implementation-takeover/n5-database-view-application-picker/final-full.log)
 

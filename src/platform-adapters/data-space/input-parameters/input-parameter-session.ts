@@ -3,7 +3,7 @@
  * 职责：输入参数声明的暂存、提交与回读编排（无独立命令类 FSM）。
  * 边界：草稿归 DataView；流程状态由会话持有的 flow 记录。
  */
-import {RequestState, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {RequestState, withQueryView, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import type {DesignSessionCommandGate} from '../model-source/data-space-definition-save'
 
@@ -33,7 +33,7 @@ export type InputParameterEditHostConstruction = Readonly<{
   baseline: unknown
 }>
 
-export function createInputParameterEditHost(input: InputParameterEditHostConstruction): InputParameterEditHost {
+function createInputParameterEditHost(input: InputParameterEditHostConstruction): InputParameterEditHost {
   const {view, targetId, assertCurrent, baseline} = input
   if (!view.dataSet) throw new Error('DATA_SPACE_INPUT_PARAMETERS_CONTEXT: 缺少正式数据空间')
   return {view, targetId, dataSet: view.dataSet, assertCurrent,
@@ -155,15 +155,14 @@ export async function inputParameterSave(host: InputParameterEditHost,
     confirmed = true
     assertOwner(host)
     input.onReceipt?.()
-    const verification = view.createQueryView(`parameterCheck_${crypto.randomUUID().replaceAll('-', '')}`)
-    try {
+    return await withQueryView(view, 'parameterCheck', async verification => {
       const items = await readback(host, verification)
       if (JSON.stringify(items) !== submitted) throw new Error('DATA_SPACE_INPUT_PARAMETERS_READBACK: 输入参数保存后回读值与提交值不一致')
       flow.baseline = submitted
       flow.verificationRequired = false
       flow.inFlight = false
       return items
-    } finally {verification.dataTable?.destroyView(verification.viewId)}
+    })
   } catch (error) {
     captureFailure(host, confirmed, dispatched)
     throw error

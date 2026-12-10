@@ -314,6 +314,32 @@ describe('native data-space design entry', () => {
     expect(fresh.metadataDataSet.getView('Base_DataSet')!.rows[0]?.['inputParams']).toContain('回读期间新修改')
   })
 
+  it('releases the parameter readback registration when the design session is disposed', async () => {
+    const f = fixture({missing: true}), {wrapper} = await page('?scenarioId=A', true)
+    const session = f.sessions[0]!
+    const view = session.metadataDataSet.getView('Base_DataSet')!
+    const table = view.dataTable!
+    const createQueryView = vi.spyOn(view, 'createQueryView')
+    await select(wrapper, '输入参数')
+    await editParameter(wrapper, '描述 1', '释放前已确认')
+    const queryCount = f.requests.filter(request => request.url === '/api/DataOperation/GetData').length
+    const release = f.holdNextQuery()
+    try {
+      await sourceButton(wrapper, 'save-parameters').trigger('click')
+      await vi.waitFor(() => expect(f.requests.filter(request => request.url === '/api/DataOperation/GetData')).toHaveLength(queryCount + 1))
+      const [viewId] = createQueryView.mock.calls[0]!
+      const verification = table.getView(viewId)
+      expect(verification).toBeDefined()
+      expect(f.parameters).toContain('释放前已确认')
+      session.dispose()
+      expect(verification?.destroyed).toBe(true)
+      release()
+      await flushPromises()
+      expect(table.getView(viewId)).toBeUndefined()
+      expect(writes(f)).toHaveLength(1)
+    } finally {release()}
+  })
+
   it('explicitly discards a later parameter patch to recover a confirmed write after readback failure', async () => {
     const f = fixture({missing: true}), {wrapper, instance} = await page('?scenarioId=A', true)
     const view = f.sessions[0]!.metadataDataSet.getView('Base_DataSet')!
